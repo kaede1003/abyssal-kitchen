@@ -61,7 +61,7 @@ static func _retreat(cave,m:Dictionary,sky:int) -> bool:
 		if home.distance_squared_to(here)>=29:continue
 		for dir in DIRS:
 			var p:Vector2i=here+dir
-			if seen.has(p) or p.y<1 or p.y>=cave.DEPTH or not _free(cave,p):continue
+			if seen.has(p) or p.y<1 or p.y>=cave.depth or not _free(cave,p):continue
 			seen[p]=true
 			if Habitat.Zones.zone_at(p.x,p.y,cave.seed_id,sky)!=int(m.spec.zone):continue
 			if p.y>=44 and p.y<=53 and abs(p.x-cave.gate.x)<=9:continue

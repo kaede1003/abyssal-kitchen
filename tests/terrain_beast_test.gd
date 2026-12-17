@@ -43,7 +43,7 @@ func _mount() -> void:
 func _start(seed_id := 42) -> void:
 	if is_instance_valid(d):
 		d.free()
-	Game.new_game("story", seed_id)
+	Game.new_scenario("story", seed_id)
 	Game.s.gear.rope = 3
 	Game.go("base")
 	check(Game.start_dive(), "New day permits a dive")
@@ -263,6 +263,13 @@ func _guardian() -> void:
 		Game.s.clues = 3
 		d.cave.lift_pillars()
 		_player(Vector2i(gate.x + side * 7, floor_y - 1))
+		# Force only the attack input. Wait for the naturally travelling
+		# emitter to pass the low firing angle behind this particular wall.
+		for tick in 420:
+			d.elapsed+=DT
+			d.fauna.wyrm.pose(d,boss,DT)
+			if absf(boss.p.x-Dive.center_of(gate).x)<38 and boss.p.y>d.fauna.wyrm.floor_y(d)-43:
+				break
 		d.fauna._prepare(boss)
 		var targets: Array = d.fauna._supports(boss)
 		check(boss.state == "charge" and targets.size() == 1, "Beam predicts a single support at the pillar")

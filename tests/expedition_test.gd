@@ -2,6 +2,7 @@ extends Node
 ## Deterministic checks against the same fixed-step simulation used in play.
 ## Run with godot --headless res://tests/expedition_test.tscn.
 
+const HuntPilot = preload("res://tests/hunt_inputs.gd")
 const Dive = preload("res://game/world/expedition.gd")
 const DT := 1.0 / 60.0
 var errors := 0
@@ -39,7 +40,7 @@ func _enter() -> void:
 
 
 func _start(seed_id: int, rope_level := 1, parking := 0) -> void:
-	Game.new_game("story", seed_id)
+	Game.new_scenario("story", seed_id)
 	Game.s.gear.rope = rope_level
 	Game.s.site_x = parking
 	Game.go("base")
@@ -262,9 +263,15 @@ func _clone() -> void:
 func _vault() -> void:
 	_start(43, 3, -10)
 	Game.s.clues = 2
-	_down(650)
 	var gate: Vector2i = d.cave.gate
-	check(d.depth == gate.y and d.cave.tile(gate.x, gate.y) == "gate", "The third guest clue gates the vault")
+	var reached:=0
+	for i in 1150:
+		_down(1)
+		if d.depth>=gate.y and d.grounded:
+			reached=i+1
+			break
+	print("Locked gate reached on step ",reached," depth ",d.depth," exposure ",d.exposure)
+	check(reached>0 and d.depth == gate.y and d.cave.tile(gate.x, gate.y) == "gate", "The third guest clue gates the vault")
 	_key(KEY_3)
 	check(d.cave.tile(gate.x, gate.y) == "gate", "Bomb cannot bypass a seal")
 	Game.add_clue()
@@ -284,18 +291,22 @@ func _vault() -> void:
 	_reload()
 	check(d.fauna.guardian.state == "charge", "Boss windup resumes after reload")
 	var before: int = d.fauna.guardian.hp
-	var life: float = d.hp
+	var opening: Vector2 = d.actor
 	_attack(1)
 	check(d.fauna.guardian.hp == before - 3 * int(Game.attr("pulse")), "Pulse hits the charging weak point")
 	Game.carry("cap", 99)
 	var saw_quake := false
-	for i in 530:
-		if Game.s.boss_dead:
+	var evaded := false
+	var movement := 0.0
+	for i in 1850:
+		if Game.s.boss_dead or d.hp<=0:
 			break
 		if d.fauna.guardian.pattern == "quake" and d.fauna.guardian.state == "charge":
 			saw_quake = true
-		_attack(1)
-	check(saw_quake and d.hp < life, "Guardian alternates beam and ground warnings before applying damage")
+		evaded = evaded or d.fauna.guardian.ward==2
+		movement = maxf(movement,opening.distance_to(d.actor))
+		HuntPilot.run(d, DT)
+	check(saw_quake and evaded and movement>25, "Bolt and spike phases require real repositioning to break resonance")
 	check(Game.s.boss_dead and Game.s.achievements.has("boss"), "Guardian can be defeated at base weapon level")
 	var core_box: Dictionary = {}
 	for entry in d.caches:
@@ -305,11 +316,13 @@ func _vault() -> void:
 	if not core_box.is_empty():
 		_reload()
 		check(d.fauna.guardian.is_empty() and d.caches.has(core_box), "Restart cannot respawn a defeated guardian or remove its core")
-		var steer := int(signf(d.cache_pos(core_box).x - d.actor.x))
-		for i in 105:
+		if d.suspended:d.toggle_hover()
+		for i in 240:
 			if d.near_cache >= 0 and d.caches[d.near_cache].items.has("core"):
 				break
-			d.advance(DT, steer)
+			var offset:Vector2=d.cache_pos(core_box)-d.actor
+			var steer:=int(signf(offset.x)) if absf(offset.x)>6 else 0
+			d.advance(DT,steer,offset.y>5,offset.y< -20)
 		d.show_card("pack")
 		for i in 5:
 			d.drop_one("cap")

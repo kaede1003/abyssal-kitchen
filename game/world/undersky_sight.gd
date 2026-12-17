@@ -16,9 +16,9 @@ uniform sampler2D smoke : repeat_disable, filter_nearest;
 uniform vec2 camera;
 void fragment() {
 	vec2 world = camera + (floor(UV * vec2(960.0, 540.0)) + vec2(0.5)) * 0.5;
-	vec2 cell = world / 20.0 + vec2(48.0, 0.0);
-	vec2 bounds = vec2(97.0, 81.0);
-	bool inside = cell.x >= 0.0 && cell.x < 97.0 && cell.y >= 0.0 && cell.y < 81.0;
+	vec2 bounds = vec2(textureSize(chart, 0));
+	vec2 cell = world / 20.0 + vec2(floor(bounds.x * 0.5), 0.0);
+	bool inside = cell.x >= 0.0 && cell.x < bounds.x && cell.y >= 0.0 && cell.y < bounds.y;
 	vec2 flags = inside ? texelFetch(chart, ivec2(floor(cell)), 0).rg : vec2(0.0);
 	float row = mod(floor(cell.x), 4.0) + 4.0 * mod(floor(cell.y), 4.0);
 	vec2 texel = vec2(0.0, row * 40.0) + floor(fract(cell) * 40.0) + vec2(0.5);
@@ -47,6 +47,8 @@ void fragment() {
 }
 """
 var visible := PackedByteArray()
+var cells := CELLS
+var half := HALF
 var _live := PackedInt32Array()
 var _chart: Image
 var _atlas: ImageTexture
@@ -59,7 +61,7 @@ var _poll := 0.0
 
 
 func _init() -> void:
-	visible.resize(CELLS.x * CELLS.y)
+	visible.resize(cells.x * cells.y)
 
 
 func install(view: CanvasItem) -> void:
@@ -81,7 +83,7 @@ func install(view: CanvasItem) -> void:
 	shader.code = EFFECT
 	_filter.shader = shader
 	if _chart == null:
-		_chart = Image.create(CELLS.x, CELLS.y, false, Image.FORMAT_RGB8)
+		_chart = Image.create(cells.x, cells.y, false, Image.FORMAT_RGB8)
 	_atlas = ImageTexture.create_from_image(_chart)
 	_filter.set_shader_parameter("chart", _atlas)
 	_filter.set_shader_parameter("smoke", SMOKE)
@@ -148,38 +150,46 @@ static func ray(mine, a: Vector2i, b: Vector2i) -> bool:
 
 
 func _mark(seen: PackedByteArray, x: int, y: int) -> void:
-	var i := y * WIDTH + x + HALF
+	var i := y * cells.x + x + half
 	if visible[i]:
 		return
 	visible[i] = 1
 	seen[i] = 1
 	_live.append(i)
 	if _chart:
-		_chart.set_pixel(x + HALF, y, Color(1, 1, 0))
+		_chart.set_pixel(x + half, y, Color(1, 1, 0))
 
 
-func scan(mine, focus: Vector2i, seen: PackedByteArray, battle: bool, t: float) -> void:
-	if seen.size() != CELLS.x * CELLS.y:
+func scan(mine, focus: Vector2i, seen: PackedByteArray, battle: bool, t: float, lamp := 0) -> void:
+	if cells.x!=mine.width or cells.y!=mine.depth+1:
+		cells=Vector2i(mine.width,mine.depth+1)
+		half=mine.half_width
+		visible.resize(cells.x*cells.y)
+		visible.fill(0)
+		_live.clear()
+		_chart=null
+	if seen.size() != cells.x * cells.y:
 		return
 	if not _chart and DisplayServer.get_name() != "headless":
-		_chart = Image.create(CELLS.x, CELLS.y, false, Image.FORMAT_RGB8)
+		_chart = Image.create(cells.x, cells.y, false, Image.FORMAT_RGB8)
 		for i in seen.size():
 			if seen[i]:
-				_chart.set_pixel(i % WIDTH, i / WIDTH, Color(0, 1, 0))
+				_chart.set_pixel(i % cells.x, i / cells.x, Color(0, 1, 0))
 	for i in _live:
 		visible[i] = 0
 		if _chart:
-			_chart.set_pixel(i % WIDTH, i / WIDTH, Color(0, 1, 0))
+			_chart.set_pixel(i % cells.x, i / cells.x, Color(0, 1, 0))
 	_live.clear()
 	_poll = t + 0.12
 	_revision = mine._art.revision if mine._art != null else -1
 	_battle = battle
-	var vertical := lerpf(8.0, 6.5, smoothstep(5, 79, focus.y))
-	var horizontal := lerpf(11.5, 9.0, smoothstep(5, 79, focus.y))
+	var extra := clampi(lamp,0,3)
+	var vertical := lerpf(8.0, 6.5, smoothstep(5, 79, focus.y)) + extra
+	var horizontal := lerpf(11.5, 9.0, smoothstep(5, 79, focus.y)) + extra
 	var eye := focus + Vector2i.UP
 	var upper := focus.y > 0 and not opaque(mine, eye.x, eye.y)
-	for y in range(maxi(0, focus.y - 8), mini(mine.DEPTH, focus.y + 8) + 1):
-		for x in range(maxi(-HALF, focus.x - 13), mini(HALF, focus.x + 13) + 1):
+	for y in range(maxi(0, focus.y - 8 - extra), mini(mine.depth, focus.y + 8 + extra) + 1):
+		for x in range(maxi(-half, focus.x - 13 - extra), mini(half, focus.x + 13 + extra) + 1):
 			if focus.y < 0 and y == 0:
 				_mark(seen, x, y)
 				continue
@@ -194,12 +204,12 @@ func scan(mine, focus: Vector2i, seen: PackedByteArray, battle: bool, t: float) 
 	# air touching them. Stop at that first face, even inside a rich seam.
 	var open_count := _live.size()
 	for i in open_count:
-		var p := Vector2i(_live[i] % WIDTH - HALF, _live[i] / WIDTH)
+		var p := Vector2i(_live[i] % cells.x - half, _live[i] / cells.x)
 		if opaque(mine, p.x, p.y):
 			continue
 		for direction: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var q := p + direction
-			if q.y >= 0 and q.y <= mine.DEPTH and absi(q.x) <= HALF and opaque(mine, q.x, q.y):
+			if q.y >= 0 and q.y <= mine.depth and absi(q.x) <= half and opaque(mine, q.x, q.y):
 				_mark(seen, q.x, q.y)
 	# The open ancient chamber lights its full width for boss tells. Its
 	# outside walls still stop exploration into the galleries behind them.

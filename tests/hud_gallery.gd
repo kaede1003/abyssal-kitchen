@@ -15,7 +15,7 @@ func _ready() -> void:
 		if arg.begins_with("--shots="):
 			path = arg.trim_prefix("--shots=")
 	DirAccess.make_dir_recursive_absolute(path)
-	Game.new_game("story", 43)
+	Game.new_scenario("story", 43)
 	Game.go("base")
 	Game.start_dive()
 	d = Dive.new()

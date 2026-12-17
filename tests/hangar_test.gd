@@ -60,7 +60,7 @@ func _ready() -> void:
 			shots=value.trim_prefix("--shots=")
 			DirAccess.make_dir_recursive_absolute(shots)
 	Game.fleet={"F01":true}
-	Game.new_game("story",42)
+	Game.new_scenario("story",42)
 	Game.go("base")
 	Game.settings.motion=true
 	Game.settings.hints=true

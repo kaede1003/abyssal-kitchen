@@ -12,6 +12,8 @@ var figure: Control
 var special := false
 var locked := false
 var sold := false
+var ingredient := ""
+var regular_count := ""
 
 
 func setup(parent: Control, dish: String, index: int, portions: int, sealed: bool, choose: Callable) -> void:
@@ -34,13 +36,17 @@ func setup(parent: Control, dish: String, index: int, portions: int, sealed: boo
 		return
 	UI.icon(self,"coin",Vector2(28,157),2.25)
 	price = Art.soft(UI.label(self,"",Rect2(46,136,57,42),24,Art.MILK))
-	var available := "不限" if id == "bread" else "99+" if portions > 99 else "%d份" % portions
-	quantity = Art.soft(UI.label(self,available,Rect2(96,136,63,42),24,Art.FOG,UI.RIGHT))
+	regular_count = "不限" if id == "bread" else "99+" if portions > 99 else "%d份" % portions
+	quantity = Art.soft(UI.label(self,regular_count,Rect2(96,136,63,42),24,Art.FOG,UI.RIGHT))
 
 
-func select(mark: bool, value: int) -> void:
+func select(mark: bool, value: int, premium: Dictionary = {}, portions := 0) -> void:
 	special = mark
+	ingredient = premium.item if not premium.is_empty() and portions>0 and not button.disabled else ""
 	if not button.disabled:
+		nameplate.text = Game.item_name(id) if ingredient.is_empty() else premium.name
+		quantity.text = regular_count if ingredient.is_empty() else "99+" if portions>99 else "%d份" % portions
+		quantity.add_theme_color_override("font_color",Art.FOG if ingredient.is_empty() else Art.GLASS)
 		price.text = str(value)
 		price.add_theme_color_override("font_color", Art.BRIGHT if special else Art.MILK)
 		nameplate.add_theme_color_override("font_color", Art.BRIGHT if special else Art.MILK)
@@ -57,6 +63,10 @@ func _draw() -> void:
 	if special:
 		UI.Cast.item(self,Vector2(123,y-27),"star",2.3)
 		Art.dot(self,Vector2(40,y-10),Art.BRIGHT,3)
+	if not ingredient.is_empty():
+		Art.glow(self,Vector2(34,y+17),Vector2(29,23),Color("6be2d255"))
+		UI.Cast.item(self,Vector2(33,y+17),ingredient,2.8)
+		Art.dot(self,Vector2(20,y+2),Art.GLASS,2)
 	if locked:
 		Art.rounded(self,Rect2(76,145,14,16),Art.DIM,7)
 		Art.rounded(self,Rect2(79,148,8,10),Art.BLACK,4)

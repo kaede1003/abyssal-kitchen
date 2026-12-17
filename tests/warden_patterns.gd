@@ -79,7 +79,7 @@ func check(ok: bool, description: String) -> void:
 
 func _ready() -> void:
 	Game.test_mode = true
-	Game.new_game("endless",43)
+	Game.new_scenario("endless",43)
 	Game.s.clues = 3
 	Sound.set_levels(0,0,0)
 	for direction in [-1,1]:

@@ -13,7 +13,7 @@ func check(ok: bool, message: String) -> void:
 func _ready() -> void:
 	Game.test_mode = true
 	Sound.set_levels(0,0,0)
-	Game.new_game("story",287)
+	Game.new_scenario("story",287)
 	check(Game.s.phase=="intro" and Game.s.repaired==0, "Story opening")
 	check("lighthouse_port" in Game.dlc.packs, "Built-in extension")
 	check(not Game.dlc.install({"api":1,"id":"bad","contracts":[{"client":"x","item":"core","qty":1,"reward":99999}]}),"Reject invalid DLC")
@@ -109,7 +109,7 @@ func test_flight() -> void:
 		if i==0:
 			check(Game.s.world.get("lost",[]).size()==1 and Game.s.boss_dead,"Revisiting retains old mine, loot and boss")
 	check(Game.s.visited==26 and Game.s.fuel<=12 and Game.s.fuel>=0,"Travel loop")
-	Game.new_game("endless",283)
+	Game.new_scenario("endless",283)
 	check(Game.s.phase=="base" and Game.s.repaired==3 and Game.s.fuel==0,"Standalone endless")
 	Game.s.fuel=3
 	check(Game.launch(),"Minimum fuel reached")

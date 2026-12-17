@@ -26,7 +26,7 @@ func _ready() -> void:
 			push_error("Could not open film destination")
 			get_tree().quit(1)
 			return
-	Game.new_game("story", 43)
+	Game.new_scenario("story", 43)
 	Game.go("base")
 	Game.start_dive()
 	d = Dive.new()

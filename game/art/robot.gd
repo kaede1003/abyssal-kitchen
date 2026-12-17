@@ -2,6 +2,7 @@ extends RefCounted
 ## One actor renderer for the lander, dining room, field and portraits.
 ## Poses use the original 128 × 112 rig with its feet at (61,101). Each
 ## gameplay art unit corresponds to four pixels in the painted master.
+const Weapons=preload("res://game/art/weapon_art.gd")
 const Atlas = preload("res://game/art/robot/layout.gd")
 const SHEET: Texture2D = preload("res://game/art/robot/components.png")
 const LOOKS := 96
@@ -42,7 +43,7 @@ static func _part(canvas: CanvasItem, index: int, tint := Color.WHITE) -> void:
 	canvas.draw_texture_rect_region(SHEET, Rect2(v[4], v[5], v[2], v[3]), Rect2(v[0], v[1], v[2], v[3]), tint)
 
 
-static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: String, gear: String, size: float, aim: float, look: int) -> void:
+static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: String, gear: String, size: float, aim: float, look: int, swing: float=-1.0) -> void:
 	look = clampi(look, 0, LOOKS - 1)
 	var coat := look / 16
 	var hat := look / 4 % 4
@@ -65,7 +66,7 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 	canvas.draw_set_transform_matrix(root)
 	_part(canvas,body[1],tint)
 	if pose == "aim":
-		_armed(canvas,root,t,action,gear,aim,Atlas.TOOLS[coat])
+		_armed(canvas,root,t,action,gear,aim,Atlas.TOOLS[coat],swing)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -81,10 +82,11 @@ static func _glint(canvas: CanvasItem, tip: Vector2, color: Color, radius: int) 
 	canvas.draw_rect(Rect2(tip-Vector2.ONE,Vector2(3,3)),Color("ffffeb"))
 
 
-static func _armed(canvas: CanvasItem, root: Transform2D, t: float, action: String, gear: String, aim: float, tools: Array) -> void:
+static func _armed(canvas: CanvasItem, root: Transform2D, t: float, action: String, gear: String, aim: float, tools: Array, swing:float) -> void:
 	# The wrist reaches forward on upstrokes to keep equipment clear of the
 	# visor. Its low position lets the drill follow a vertical shaft.
 	var shooting := action == "shoot"
+	var u := clampf(swing,0.0,1.0) if swing>=0.0 else fposmod(t*4.0,1.0)
 	var cutting := shooting and gear == "blade"
 	var mining := action == "dig"
 	var tool := 5 if gear == "blade" else 4
@@ -95,10 +97,12 @@ static func _armed(canvas: CanvasItem, root: Transform2D, t: float, action: Stri
 		angle += sin(t*36.0)*0.023
 		recoil = sin(t*36.0)*1.8
 	elif cutting:
-		angle = clampf(angle+sin(t*17.5)*0.72,-1.55,1.96)
+		angle += lerpf(-1.15,1.15,1-pow(1.0-u,2.0))
 	elif shooting:
-		recoil = 3.0*maxf(0.0,cos(t*20.0))
-		angle -= recoil*0.02
+		var kick:float={"pulse":3.2,"scatter":7.0,"lance":6.0,"arc":2.4}.get(gear,3.2)
+		recoil=kick*maxf(0.0,1.0-u*2.3)
+		angle -= recoil*(.029 if gear=="scatter" else .012)
+		if gear=="arc":angle+=sin(u*16.0)*.046
 	elif action == "aim":
 		# Display a tool following the pointer without attacking or flashing.
 		if gear == "drill":
@@ -120,7 +124,10 @@ static func _armed(canvas: CanvasItem, root: Transform2D, t: float, action: Stri
 	canvas.draw_set_transform_matrix(root*Transform2D(0.0,shoulder))
 	_part(canvas,tools[6])
 	canvas.draw_set_transform_matrix(root*Transform2D(angle,hand))
-	_part(canvas,tools[tool])
+	if gear in Weapons.TOOLS:
+		Weapons.hand(canvas,gear,u if shooting else -1.0)
+	else:
+		_part(canvas,tools[tool])
 	_part(canvas,tools[7])
 	if mining:
 		_glint(canvas,Vector2(40,-6),Color("ffbc45"),2+tool)
@@ -129,5 +136,5 @@ static func _armed(canvas: CanvasItem, root: Transform2D, t: float, action: Stri
 		for j in 6:
 			var pixel := Vector2(54,-18).rotated(-j*0.085*signf(cos(t*17.5)))
 			canvas.draw_rect(Rect2(pixel.round(),Vector2(2,2)),Color("ffbc45"))
-	elif shooting:
-		_glint(canvas,Vector2(40,-6),MINT,4+roundi(recoil))
+	elif shooting and u<.42:
+		_glint(canvas,Weapons.MUZZLE.get(gear,Vector2(40,-6)),Weapons.FLASH.get(gear,MINT),3+roundi(recoil*.65))

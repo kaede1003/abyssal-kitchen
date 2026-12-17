@@ -73,14 +73,25 @@ class SurveyTip extends Control:
 			return "A / D 移动     空格跳跃\nS 下钻     W 收绳     F 悬停"
 		for foe in dive.fauna.mobs:
 			var boss: bool = foe.kind == "boss"
-			var near: bool = p.distance_squared_to(foe.p) < (900.0 if boss else 132.0)
-			if boss and dive.fauna.boss_active and not near:
-				for v in dive.fauna.wyrm.targets(foe, p, false):
-					if p.distance_squared_to(Vector2(v.x, v.y)) <= v.z * v.z:
-						near = true
-						break
+			if boss and not dive.fauna.boss_active: continue
+			if not boss and p.distance_squared_to(foe.p)>324: continue
+			var near:=false
+			var section:=-2
+			for hitbox in dive.fauna._targets(foe,false):
+				var point:=Vector2(hitbox.x,hitbox.y)
+				if p.distance_squared_to(point)>hitbox.z*hitbox.z: continue
+				if not dive.fauna._target_visible(foe,point): continue
+				near=true
+				if foe.has("plates"):section=dive.fauna.wyrm.section(point)
+				break
 			if near:
 				var name_text: String = dive.fauna.boss_name() if boss else dive.fauna.STATS[foe.kind][0]
+				if foe.get("elite",0)>0:
+					name_text=dive.fauna.Elites.HOMES[foe.elite][2]
+				if section>=0:
+					return "%s · 第 %d 节甲    %d / %d\n%s"%[name_text,section+1,foe.plates[section],foe.plate_hp,dive.fauna.boss_hint()]
+				if section==-1:
+					name_text+=" · 颅甲" if foe.plates.count(0)<6 else " · 头部"
 				var action := "右键攻击     K 自动锁定"
 				match foe.kind:
 					"boss": action = dive.fauna.boss_hint()
@@ -88,8 +99,13 @@ class SurveyTip extends Control:
 					"crab": action = "涨水时逃往高处，逃跑时受双倍伤害。"
 					"bat": action = "翅膀沾水会坠地，此时受双倍伤害。"
 					"golem": action = "引水冷却或排空熔岩，破甲后受双倍伤害。"
+				match int(foe.get("elite",0)):
+					26: action="钳击向两边扫过地面，收绳越过波峰。"
+					58: action="地刺会锁住三处落点，撤向空隙或攀高。"
+					92: action="炉心喷出三束射线。避开标线，引水冷却。"
 				return "%s    %d / %d\n%s" % [name_text, foe.hp, foe.total, action]
 		var tile: Vector2i = dive.tile_at(p)
+		if "harvest" in dive and not dive.harvest.tip(tile).is_empty():return dive.harvest.tip(tile)
 		if dive.cave.get("sites") != null:
 			var note: String = dive.cave.sites.tip(tile)
 			if not note.is_empty():
@@ -97,6 +113,9 @@ class SurveyTip extends Control:
 		if dive.life:
 			var hint:String=dive.life.tip(tile)
 			if not hint.is_empty():return hint
+		if "flora" in dive and dive.flora:
+			var plant: String=dive.flora.tip(tile)
+			if not plant.is_empty():return plant
 		var kind: String = dive.cave.tile(tile.x, tile.y)
 		match kind:
 			"air": return ""
@@ -220,7 +239,13 @@ func _tooltips() -> void:
 	_regions.position.tooltip_text = "Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x
 	_regions.minimap.tooltip_text = "Tab / M  ·  洞穴图"
 	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    F 悬停或松开" % [dive.rope.length / 20.0, int(Game.attr("rope"))]
-	_regions.weapon.tooltip_text = Game.item_name(Game.s.weapon) + "    ·    Q 切换\n右键攻击    K 自动锁定\n左键凿岩    J 定向开凿"
+	var gun:Dictionary=dive.weapon_stats()
+	var values:="%d × %d"%[gun.power,gun.count] if gun.id=="scatter" else str(gun.power)
+	var extras:=PackedStringArray()
+	for part in Game.s.modules:extras.append(Game.item_name(part))
+	_regions.weapon.tooltip_text = "%s    攻击 %s    间隔 %.2f 秒\nQ 换用%s    C 查看配件\n右键攻击    K 自动锁定" % [
+		Game.item_name(Game.s.weapon),values,gun.cooldown,Game.item_name(Game.Arsenal.spare(Game.s))]
+	if not extras.is_empty():_regions.weapon.tooltip_text+="\n"+"  ·  ".join(extras)
 	_regions.med.tooltip_text = "1   医疗包    ·    恢复 55% 生命"
 	_regions.air.tooltip_text = "2   氧气罐    ·    补充 60% 氧气"
 	_regions.bomb.tooltip_text = "3   爆破弹    ·    炸开附近岩层"
@@ -332,9 +357,16 @@ func _equipment() -> void:
 			var count := int(Game.s.consumables.get(id, 0))
 			Dial.readout(self, at + Vector2(24, 20), str(count), 23, Dial.WHITE if count > 0 else Color("b5bdc4"))
 		elif id == "weapon" and dive.strike_cooldown > 0:
-			var speed := 0.24 if Game.s.weapon == "pulse" else 0.36
+			var speed := maxf(.05,dive.strike_interval)
 			var fraction := clampf(dive.strike_cooldown / speed, 0.0, 1.0)
 			draw_arc(at, 31.0, -PI / 2.0, -PI / 2.0 + TAU * fraction, 48, Dial.CYAN, 2.5, true)
+	for i in Game.s.modules.size():
+		var part:String=Game.s.modules[i]
+		var point:=_tool_at(1)+Vector2(26-52*i,-24)
+		draw_circle(point,10.5,Dial.BLACK)
+		Cast.item(self,point,part,1.52)
+		if part=="siphon" and dive.siphon_timer>0:
+			draw_arc(point,10,-PI/2,-PI/2+TAU*dive.siphon_timer/Game.Arsenal.REPAIR_DELAY,20,Dial.CYAN,1.7)
 	_tool("map", "map", MAP, 43)
 	_tool("return", "ship", HOME, 45)
 	_tool("medals", "achievement", MEDALS, 44)
@@ -360,7 +392,22 @@ func _guardian() -> void:
 	Dial.backing(self, BOSS, 17)
 	Cast.item(self, Vector2(541, 43), "core", 2.65)
 	Dial.readout(self, Vector2(616, 42), dive.fauna.boss_name(), 20)
-	Dial.glass(self, Vector2(685, 43), 221, float(actor.hp) / actor.total, color, _active == "boss")
+	if actor.get("ward",0)==1:
+		color=Color("ffc458")
+	if not actor.has("plates"):
+		Dial.glass(self, Vector2(685,43),221,float(actor.hp)/actor.total,color,_active=="boss")
+		return
+	# One long heart bar followed by six separate physical carapaces.
+	var raw_head:float=maxf(1,actor.total-actor.plate_hp*actor.plates.size())
+	Dial.glass(self,Vector2(685,43),59,actor.skull_hp/raw_head,color,_active=="boss")
+	for j in actor.plates.size():
+		var at:=Vector2(751+j*26,43)
+		var remaining:=float(actor.plates[j])/float(actor.plate_hp)
+		if remaining>0:
+			var glow:=Color("fff7c0") if actor.flares[j]>0 else Color("84ecf5")
+			Dial.glass(self,at,22,remaining,glow,_active=="boss")
+		else:
+			draw_polyline(PackedVector2Array([at+Vector2(7,4),at+Vector2(11,0),at+Vector2(8,0),at+Vector2(14,-5)]),Color("77879a"),2)
 
 
 func _status() -> void:

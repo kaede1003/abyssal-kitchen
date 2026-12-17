@@ -53,7 +53,7 @@ func _save() -> void:
 
 
 func _rotation() -> void:
-	Game.new_game("endless",seed_id)
+	Game.new_scenario("endless",seed_id)
 	var home: String = Game.s.warden
 	var visited := {}
 	visited[home] = true

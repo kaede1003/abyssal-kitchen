@@ -1,0 +1,12 @@
+{
+  "base": {
+    "weapon": "pulse", "target": "golem", "count": 1, "distance": 6.0,
+    "seconds": 2, "still": true, "pilot": "hold"
+  },
+  "scenarios": [
+    {"name": "无遮挡"},
+    {"name": "五格硬岩", "cover": true}
+  ],
+  "control": false,
+  "trace": true
+}

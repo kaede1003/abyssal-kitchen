@@ -19,7 +19,7 @@ func _ready() -> void:
 		if arg == "--film":
 			film = true
 	DirAccess.make_dir_recursive_absolute(shots)
-	Game.new_game("story", 42)
+	Game.new_scenario("story", 42)
 	Game.go("base")
 	Game.start_dive()
 	d = Dive.new()

@@ -6,9 +6,16 @@ signal cue(event: String, seat: int, line: String)
 signal departing(kind: String)
 
 const DISHES := ["soup", "grill", "skewer", "rice", "feast", "bread"]
+# Optional deep ingredients improve the matching main course, independently
+# of the prepared snack served alongside it. Prices precede menu/hull bonuses.
+const SPECIALTIES := {
+	"rice":{"item":"pearls","name":"月白蚌釜饭","extra":32},
+	"feast":{"item":"cinder","name":"焰心果盛宴","extra":60}
+}
 const COOK_TIME := {"bread": 1.6, "soup": 2.1, "grill": 2.45, "skewer": 2.7, "rice": 2.9, "feast": 3.2}
 const REGULARS := ["mole", "moss", "slug"]
-const TRAVELLERS := ["pilot", "jelly", "lamp", "robot"]
+const Shuttle = preload("res://game/food/shuttle.gd")
+const TRAVELLERS := Shuttle.TRAVELLERS
 const GUESTS := {
 	"mole": ["矿工阿砾", "grill", "多烤点焦边！", "香！", "明天还来。"],
 	"moss": ["叶尾小青", "soup", "好香啊。", "热乎乎的！", "有家的味道。"],
@@ -35,6 +42,8 @@ func _init() -> void:
 	if Game.s.dinner.is_empty():
 		Game.s.dinner = _new_shift()
 	d = Game.s.dinner
+	if not d.has("shuttle"):
+		d.shuttle = Shuttle.manifest(d)
 	# Old saves only recorded the chosen dish. If other meals were available,
 	# bread had to be a deliberate choice. An empty pantry keeps auto-pairing.
 	if not d.has("bread_only"):
@@ -115,11 +124,36 @@ func servings(id: String, reserve_orders := false) -> int:
 	return maxi(0, portions)
 
 
+static func dish_name(id: String, ingredient := "") -> String:
+	if SPECIALTIES.has(id) and SPECIALTIES[id].item==ingredient:
+		return SPECIALTIES[id].name
+	return Game.item_name(id)
+
+
+func specialty_count(id: String, claims := false) -> int:
+	if not SPECIALTIES.has(id):
+		return 0
+	var item: String = SPECIALTIES[id].item
+	var available := Game.count(item)
+	if claims:
+		for order in d.slots:
+			if order.get("state") in ["arrive","wait"] and order.get("ingredient","")==item:
+				available -= 1
+	return maxi(0,available)
+
+
+func _ingredient(id: String) -> String:
+	return SPECIALTIES[id].item if specialty_count(id,true)>0 else ""
+
+
 func best_dish(reserve_orders := false) -> String:
 	var winner := "bread"
+	var best := price(winner,false)
 	for id in DISHES:
-		if int(recipes[id].price) > int(recipes[winner].price) and servings(id, reserve_orders) > 0:
+		var value := price(id,false,specialty_count(id,reserve_orders)>0)
+		if value > best and servings(id, reserve_orders) > 0:
 			winner = id
+			best = value
 	return winner
 
 
@@ -156,6 +190,7 @@ func _order(kind: String) -> String:
 func begin(docking_delay: float = 0.0) -> void:
 	if d.stage != "prep":
 		return
+	d.shuttle = Shuttle.manifest(d)
 	d.stage = "service"
 	d.next = maxf(0.0, docking_delay)
 	_arrival()
@@ -169,11 +204,14 @@ func _arrival() -> void:
 	if seat == -1:
 		return
 	var guest: Dictionary = d.queue[d.index].duplicate()
+	if guest.kind in TRAVELLERS and Shuttle.hatch_busy(d.shuttle):
+		return
 	guest.merge({
 		"dish": _order(guest.kind), "state": "arrive", "time": 0.0,
 		"wait": guest.limit, "duration": 1.1 if d.index == 0 else 1.25 + 0.2 * seat,
 		"saved": false, "lane": "", "paid": 0, "bonus": 0
 	})
+	guest.ingredient = _ingredient(guest.dish)
 	d.slots[seat] = guest
 	d.index += 1
 	d.next = ARRIVAL_GAP
@@ -237,11 +275,23 @@ func _cook(index: int, lane: String) -> void:
 	var guest: Dictionary = d.slots[index]
 	if d.ticket == index:
 		d.ticket = -1
-	if not Game.pay(recipes[guest.dish].cost):
+	# A waiting diner reserves one premium ingredient. Charge it in the same
+	# transaction as the base recipe, and allow a cancelled claim to be reused.
+	var cost: Dictionary = recipes[guest.dish].cost.duplicate()
+	var ingredient: String = guest.get("ingredient","")
+	if ingredient.is_empty():
+		ingredient = _ingredient(guest.dish)
+	if not ingredient.is_empty() and Game.count(ingredient)>0:
+		cost[ingredient] = 1
+	else:
+		ingredient = ""
+	if not Game.pay(cost):
+		ingredient = ""
 		if guest.dish=="soup" and Game.s.get("backup_meal",false):
 			Game.s.backup_meal=false
 		else:
 			guest.dish = "bread"
+	guest.ingredient = ingredient
 	guest.state = "cook"
 	guest.duration = COOK_TIME[guest.dish] * (1.0 - 0.08 * level("stove"))
 	if lane == "cook":
@@ -282,21 +332,23 @@ func _lose_patience(i: int) -> void:
 				other.wait = maxf(0.0, other.wait - 2.0)
 		Game.s.rep = maxi(0, int(Game.s.rep) - 3)
 		guest.state = "mad"
+		guest.time = 0.0
 		Game.inc("riots")
 		d.report.riots = int(d.report.get("riots", 0)) + 1
 		var complaint := "饼都凉了！" if wants_hot(guest) else "等太久了！"
 		cue.emit("angry", i, complaint)
 	else:
 		Game.s.rep = maxi(0, int(Game.s.rep) - 1)
-		guest.state = "leave"
+		Shuttle.leave(d, guest)
 		cue.emit("late", i, "先走了。")
-	guest.time = 0.0
 	Game.inc("lost_guests")
 	d.report.lost += 1
 
 
-func price(id: String, special: bool) -> int:
+func price(id: String, special: bool, rare := false) -> int:
 	var base: int = recipes[id].price
+	if rare and SPECIALTIES.has(id):
+		base += int(SPECIALTIES[id].extra)
 	if Game.s.get("hull", 0) == 1 and recipes[id].cost.has("eel"):
 		base = roundi(base * 1.12)
 	return roundi(base * 1.25) if special and id != "bread" else base
@@ -307,6 +359,13 @@ func _deliver(i: int) -> void:
 	var report: Dictionary = d.report
 	var alien := TRAVELLERS.has(guest.kind)
 	var base := price(guest.dish, d.special == guest.dish)
+	if not guest.get("ingredient","").is_empty() and SPECIALTIES.has(guest.dish):
+		var upgraded := price(guest.dish, d.special == guest.dish, true)
+		report.rare_sales = int(report.get("rare_sales",0)) + upgraded - base
+		if not report.has("specialties"):
+			report.specialties = {}
+		report.specialties[guest.dish] = int(report.specialties.get(guest.dish,0))+1
+		base = upgraded
 	# Decide per plate. The last signature order may still be on its way
 	# while a faster bread order is already reaching another seat.
 	var keep: bool = guest.dish == "bread" and keep_snacks_on_bread()
@@ -396,15 +455,16 @@ func _tick(i: int, dt: float) -> void:
 				_deliver(i)
 		"eat":
 			if guest.time >= EATING:
-				guest.state = "leave"
-				guest.time = 0.0
+				Shuttle.leave(d, guest)
 		"mad":
 			if guest.time >= 1.8:
-				guest.state = "leave"
-				guest.time = 0.0
+				Shuttle.leave(d, guest)
 		"leave":
 			if guest.time >= LEAVING:
-				departing.emit(guest.kind)
+				if guest.kind in TRAVELLERS:
+					Shuttle.enter_pier(d.shuttle, guest.kind)
+				else:
+					departing.emit(guest.kind)
 				d.slots[i] = {}
 
 
@@ -414,6 +474,9 @@ func advance(seconds: float) -> void:
 		var dt := minf(seconds, 0.05)
 		seconds -= dt
 		d.clock += dt
+		var sound := Shuttle.advance(d.shuttle, dt)
+		if not sound.is_empty():
+			cue.emit(sound, -1, "")
 		d.next -= dt
 		d.tea_time = maxf(0.0, d.tea_time - dt)
 		d.assistant -= dt
@@ -427,9 +490,13 @@ func advance(seconds: float) -> void:
 			if index != -1:
 				_cook(index, "cook")
 				d.assistant = 6.0 if level("cook") == 1 else 3.7
-		if d.index == d.queue.size() and d.slots.count({}) == d.slots.size():
+		if d.shuttle.phase == "away" and all_seats_clear():
 			d.stage = "report"
 			d.report.rep_delta = int(Game.s.rep) - int(d.rep_start)
 			if d.report.served == d.report.total:
 				Game.achieve("perfect")
 			cue.emit("close", -1, "")
+
+
+func all_seats_clear() -> bool:
+	return d.index == d.queue.size() and d.slots.count({}) == d.slots.size()

@@ -37,31 +37,38 @@ func generate(field)->void:
 	# real profiles without inheriting the old single-cell decorations.
 	for i in mine._grid.size():
 		if mine._grid[i] in MATERIALS:mine._grid[i]="rock"
-	for j in STOPS.size():
-		var origin:int=STOPS[j]
+	for j in mine.stops.size():
+		var origin:int=mine.stops[j]
 		var quay:Vector2i=mine._nurseries[j]
 		_port(origin,quay.y+1)
 	_foundry()
-	for j in STOPS.size():
-		var origin:int=STOPS[j]
+	for j in mine.stops.size():
+		var origin:int=mine.stops[j]
 		var quay:Vector2i=mine._nurseries[j]
 		_provisions(origin,quay.y+1)
 	for strand in FIELDS:
-		_range(strand)
+		if not field.continental:
+			_range(strand)
+		else:
+			var size:float=float(field.width*field.depth)/(97.0*80.0)
+			var band:Array=strand.duplicate()
+			band[1]=roundi(float(strand[1])*size*.74)
+			band[3]=mini(field.depth-2,roundi(float(strand[3])*field.depth/80.0))
+			_range(band)
 	mine=null
 
 func _index(p:Vector2i)->int:
-	return p.y*mine.WIDTH+mine.HALF_WIDTH+p.x
+	return p.y*mine.width+mine.half_width+p.x
 
 func _rock(p:Vector2i,soft:=false)->bool:
-	if p.x<=-47 or p.x>=47 or p.y<1 or p.y>=80 or CUP.has_point(p):return false
+	if absi(p.x)>=mine.half_width-1 or p.y<1 or p.y>=mine.depth or CUP.has_point(p):return false
 	var matter:String=mine._grid[_index(p)]
 	return matter=="rock" or (soft and matter=="dense")
 
 func _stamp(p:Vector2i,type:String,renew:int)->void:
 	var i:=_index(p)
 	mine._grid[i]=type
-	if renew>0 and (not p.x in STOPS or p.y>40):mine._gardens[i]=renew
+	if renew>0 and (not p.x in mine.stops or p.y>40):mine._gardens[i]=renew
 	for d in AXES:margin[p+d]=true
 
 func _vein_tile(x:int,y:int,type:String,renew:int)->bool:
@@ -105,7 +112,7 @@ func _foundry()->void:
 	for j in 3:
 		for k in 3:
 			var dx:int=[-7,-3,6][j]+k
-			_vein_tile(mine.gate.x+signi(mine.gate.x)*dx,55,["ore","stone","crystal"][j],2)
+			_vein_tile(mine.gate.x+signi(mine.gate.x)*dx,mine.ceiling+11,["ore","stone","crystal"][j],2)
 
 # An irregular, tilted ellipse is the potential field of a deposit.
 # A second softer centre pulls a lobe off the main body. Each expansion
@@ -221,11 +228,12 @@ func _provisions(x:int,bed:int)->void:
 
 func _range(spec:Array)->void:
 	var mat:String=spec[0]
-	var all:=Rect2i(-47,maxi(4,int(spec[2])-3),95,mini(79,int(spec[3])+5)-maxi(4,int(spec[2])-3)+1)
+	var edge:int=mine.half_width-1
+	var all:=Rect2i(-edge,maxi(4,int(spec[2])-3),edge*2+1,mini(mine.depth-1,int(spec[3])+5)-maxi(4,int(spec[2])-3)+1)
 	for j in int(spec[1]):
 		var size:=rng.randi_range(int(spec[4]),int(spec[5]))
 		for k in 10:
-			var p:=Vector2i(rng.randi_range(-46,46),rng.randi_range(spec[2],spec[3]))
+			var p:=Vector2i(rng.randi_range(1-edge,edge-1),rng.randi_range(spec[2],spec[3]))
 			if p.y<30 and absi(p.x)<24:continue
 			if not _rock(p) or margin.has(p):continue
 			var strike:float=strata.get_noise_2d(p.x*.5,p.y*.5)*1.41

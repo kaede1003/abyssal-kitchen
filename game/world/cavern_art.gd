@@ -25,12 +25,16 @@ const MOTES := [
 
 var _atlas := Atlas.new()
 var _ledges := Ledge.new()
+var _flora
 var _depth := Depth.new()
 var revision := 0
 var _sky_key := -1
+var _seed_key := -1
+var _width := 97
 var _tints := {}
 var _mantle: ArrayMesh
 var _cache_key := Vector2i(-1000, 0)
+var _active := Rect2i()
 var _known := {}
 var _lights: Array[Block] = []
 var _land: Array[Block] = []
@@ -71,11 +75,18 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 		c.draw_set_transform(Vector2(0, -206 - cam.y))
 		Vista.land(c, t, mine.biome, cam.x, 0.0, mine.seed_id, false)
 		c.draw_set_transform(Vector2.ZERO)
+	var dive: Variant = c.get("dive") if "dive" in c else null
+	_flora = dive.flora if is_instance_valid(dive) and "flora" in dive else null
+	if _ledges.live_cover != (_flora != null):
+		_ledges.live_cover = _flora != null
+		_cache_key = Vector2i(-1000, 0)
 	_cache(mine, cam)
 	_relief(c, cam)
 	for block in _land:
+		if _flora and block.cell.y > 0 and block.lower_growth != 5:
+			continue
 		var at := block.origin - cam
-		if block.upper_growth >= 0:
+		if block.upper_growth >= 0 and (not _flora or block.cell.y == 0):
 			Ledge.sprig(c, at, block, block.upper_growth, t)
 		if block.lower_growth >= 0:
 			Ledge.sprig(c, at + Vector2(0, 20), block, block.lower_growth, t)
@@ -98,6 +109,8 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 			and mine.fluid_level(down.x, down.y) < 1.0))
 		_liquid(c, pool.origin - cam, pool, t, jet, mine)
 	_depth.atmosphere.shoal(c, cam, mine, _water, t)
+	if _flora:
+		_flora.paint(c, cam, t)
 	for block in _land:
 		if block.facet.size.x > 0:
 			var at := block.origin - cam - Vector2(0, Atlas.FACET - TILE)
@@ -118,16 +131,15 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 				_mount(c, at)
 	var known := PackedByteArray()
 	var lit := PackedByteArray()
-	var dive: Variant = c.get("dive") if "dive" in c else null
 	if is_instance_valid(dive) and "seen" in dive:
 		known = dive.seen
 		if "sight" in dive:
 			lit = dive.sight.visible
 	var minerals: Array[Block] = []
 	for block in _land:
-		if block.deposit < 0 or not charted(known, block.cell):
+		if block.deposit < 0 or not charted(known, block.cell, _width):
 			continue
-		block.visible_joints = chart_links(known, block.cell, block.joints)
+		block.visible_joints = chart_links(known, block.cell, block.joints, _width)
 		minerals.append(block)
 	_atlas.ore_field(c, cam, minerals, mine.seed_id)
 	for pool in _water:
@@ -150,6 +162,8 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 
 
 func foreground(_mine, c: CanvasItem, cam: Vector2, _player: Vector2, t: float) -> void:
+	if _flora:
+		_flora.foreground(c, cam, t)
 	for pool in _water:
 		if pool.height <= 2:
 			continue
@@ -181,26 +195,19 @@ func _piece(c: CanvasItem, p: Vector2, column: int, row: int, tint: Color = Colo
 	c.draw_texture_rect_region(Atlas.sheet, Rect2(p, BLOCK), Rect2(Vector2(column, row) * TILE * Atlas.DETAIL + Atlas.BIAS, BLOCK * Atlas.DETAIL), tint)
 
 
-func _zone(y: int, biome: int) -> int:
+func _zone(x: int, y: int, biome: int) -> int:
 	if y < 2:
 		return biome
-	if y < 9:
-		return 3
-	if y < 20:
-		return 4
-	if y < 32:
-		return 5
-	if y < 44:
-		return 6
-	if y < 56:
-		return 7
-	return 8
+	return CANOPY[_ledges.label(Vector2i(x, y))]
 
 
 func invalidate(x: int, y: int) -> void:
 	revision += 1
 	# Corner seams also change when diagonal material disappears.
-	_cache_key = Vector2i(-1000, 0)
+	# A stream flowing at the far edge of the planet can evict old cached
+	# cells, but must not rebuild both meshes in a stationary viewport.
+	if _active.has_point(Vector2i(x,y)):
+		_cache_key = Vector2i(-1000, 0)
 	for d: Vector2i in NEIGHBOURS:
 		_known.erase(Vector2i(x, y) + d)
 	for dx in [-2, -1, 1, 2]:
@@ -212,13 +219,26 @@ func invalidate(x: int, y: int) -> void:
 func _cache(mine, cam: Vector2) -> void:
 	# Rebuild this compact slice only on entering a new tile or excavating.
 	var key := Vector2i((cam / TILE).floor())
-	if _sky_key != _depth.atmosphere.climate:
+	if _sky_key != _depth.atmosphere.climate or _seed_key != mine.seed_id or _width != mine.width:
 		_sky_key = _depth.atmosphere.climate
+		_seed_key = mine.seed_id
+		_width = mine.width
 		_known.clear()
 		_tints.clear()
 	elif key == _cache_key:
 		return
+	# The world may contain hundreds of columns. Keep a warm border
+	# around the active slice rather than preserving every explored cell.
+	if _known.size() > 3072 or _tints.size() > 4096:
+		var keep := Rect2i(key - Vector2i(12, 10), Vector2i(51, 37))
+		for pos: Vector2i in _known.keys():
+			if not keep.has_point(pos):
+				_known.erase(pos)
+		for pos: Vector2i in _tints.keys():
+			if not keep.has_point(pos):
+				_tints.erase(pos)
 	_cache_key = key
+	_active = Rect2i(key - Vector2i(3,4), Vector2i(31,23))
 	_land.clear()
 	_rear.clear()
 	_water.clear()
@@ -247,7 +267,7 @@ func _cache(mine, cam: Vector2) -> void:
 	_ground(mine.seed_id)
 
 
-func _vertex_tint(corner: Vector2i, seed_id: int) -> Color:
+func _vertex_tint(corner: Vector2i, _seed_id := -1) -> Color:
 	if _tints.has(corner):
 		return _tints[corner]
 	# Use the same colour at a shared corner, irrespective of which block
@@ -255,7 +275,7 @@ func _vertex_tint(corner: Vector2i, seed_id: int) -> Color:
 	var tone := Color(0, 0, 0, 0)
 	for u in range(-2, 2):
 		for v in range(-2, 2):
-			var z := Habitats.zone_at(corner.x + u, corner.y + v, seed_id, _sky_key)
+			var z := _ledges.label(corner + Vector2i(u,v))
 			tone += Atlas.TERRAIN[z]
 	tone = Color((tone / 16.0).darkened(0.08), 1.0)
 	_tints[corner] = tone
@@ -278,7 +298,7 @@ func _ground(seed_id: int) -> void:
 		for d: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.ONE, Vector2i.DOWN]:
 			xy.append(b.origin + Vector2(d) * BLOCK)
 			uv.append((b.matrix.position + Vector2(d) * INSET + Atlas.BIAS) / texture_size)
-			rgba.append(_vertex_tint(b.cell + d, seed_id))
+			rgba.append(_vertex_tint(b.cell + d))
 		ids.append_array(PackedInt32Array([i, i + 1, i + 2, i, i + 2, i + 3]))
 	_mantle = null
 	if xy.is_empty():
@@ -307,7 +327,7 @@ func _make_block(mine, x: int, y: int) -> Block:
 			return null
 	var b := Block.new()
 	b.cell = Vector2i(x, y)
-	b.socket = mine.physics.mount.has(y * mine.WIDTH + mine.HALF_WIDTH + x)
+	b.socket = mine.physics.mount.has(y * mine.width + mine.half_width + x)
 	b.cracked = x == 3 and y == 6 and kind == "rock" and mine.tile(4, 6) == "rock"
 	var h := absi(hash(Vector3i(x, y, mine.seed_id)))
 	b.origin = Vector2(x * TILE, y * TILE)
@@ -357,23 +377,24 @@ func _relief(c: CanvasItem, cam: Vector2) -> void:
 		c.draw_texture_rect_region(Atlas.CONTACT, Rect2(b.origin - cam, BLOCK), contact)
 
 
-static func charted(known: PackedByteArray, cell: Vector2i) -> bool:
+static func charted(known: PackedByteArray, cell: Vector2i, width := 97) -> bool:
 	# An editor panorama can explicitly omit the expedition's chart.
 	if known.is_empty():
 		return true
-	if absi(cell.x) > 48 or cell.y < 0 or cell.y > 80:
+	var half_width := width / 2
+	if absi(cell.x) > half_width or cell.y < 0:
 		return false
-	var index := cell.y * 97 + cell.x + 48
+	var index := cell.y * width + cell.x + half_width
 	return index < known.size() and known[index] != 0
 
 
-static func chart_links(known: PackedByteArray, p: Vector2i, raw: int) -> int:
+static func chart_links(known: PackedByteArray, p: Vector2i, raw: int, width := 97) -> int:
 	# A blind end must not point towards a resource behind unexplored stone.
 	if not raw or known.is_empty():
 		return raw
 	var joints := 0
 	for i in range(8):
-		if raw & (1 << i) and charted(known, p + NEIGHBOURS[i]):
+		if raw & (1 << i) and charted(known, p + NEIGHBOURS[i], width):
 			joints |= 1 << i
 	return joints
 
@@ -454,12 +475,11 @@ func _daylight(mine, c: CanvasItem, cam: Vector2, t: float) -> void:
 			_glow(c, p + Vector2(10, height - 4), 39, Color("ffe1a0"), 0.15)
 
 
-func _haze(c: CanvasItem, cam: Vector2, t: float, biome: int) -> void:
+func _haze(c: CanvasItem, cam: Vector2, t: float, _biome: int) -> void:
 	for i in range(4):
 		var x := fposmod(83 + 223 * i - cam.x * 0.38 + 19 * sin(t * 0.32 + i), 720) - 120
 		var y := fposmod(37 + 121 * i - cam.y * 0.55 + 6 * sin(t * 0.21 + 7 * i), 376) - 53
-		var row := _zone(floori((cam.y + y) / TILE), biome)
-		var col := Color(MOTES[row], 0.13)
+		var col := Color(_depth.atmosphere.tint_at(cam + Vector2(x,y)), 0.105)
 		var p := Vector2(x, y).round() - Vector2(137, 40)
 		c.draw_texture_rect(Atlas.halo, Rect2(p, Vector2(274, 80)), false, col)
 
@@ -574,7 +594,7 @@ func _glow(c: CanvasItem, p: Vector2, radius: int, col: Color, a: float) -> void
 
 func _emit(c: CanvasItem, cam: Vector2, t: float, lit: PackedByteArray) -> void:
 	for point in _lights:
-		if not charted(lit, point.cell):
+		if not charted(lit, point.cell, _width):
 			continue
 		if point.fluid and (point.height <= 2 or not point.above):
 			continue
@@ -604,7 +624,7 @@ func _dust(mine, c: CanvasItem, cam: Vector2, t: float) -> void:
 		var y := fposmod(47.0 * i - cam.y * 0.8 - t * speed, 270)
 		if y + cam.y < 8 or mine.solid(floori((x + cam.x) / TILE), floori((y + cam.y) / TILE)):
 			continue
-		var row := _zone(floori((y + cam.y) / TILE), mine.biome)
+		var row := _zone(floori((x + cam.x) / TILE), floori((y + cam.y) / TILE), mine.biome)
 		var col: Color = MOTES[row]
 		var a := 0.36 + 0.33 * sin(t * 1.7 + i * 1.8)
 		var p := Vector2(x, y).round()
@@ -660,13 +680,13 @@ func _mount(c: CanvasItem, p: Vector2) -> void:
 func _falling(mine, c: CanvasItem, cam: Vector2, t: float) -> void:
 	for i in mine.physics.falling:
 		var b: Dictionary = mine.physics.falling[i]
-		var x: int = i % mine.WIDTH - mine.HALF_WIDTH
-		var y: int = i / mine.WIDTH
+		var x: int = i % mine.width - mine.half_width
+		var y: int = i / mine.width
 		var p := Vector2(x * TILE, y * TILE + roundf(b.offset / 12.0)) - cam
 		if p.x < -24 or p.x > 486 or p.y < -24 or p.y > 274:
 			continue
-		var source_y: int = b.from / mine.WIDTH
-		var row: int = _zone(source_y, mine.biome)
+		var source_y: int = b.from / mine.width
+		var row: int = _zone(x, source_y, mine.biome)
 		var h := absi(hash(Vector3i(x, source_y, mine.seed_id)))
 		if b.delay > 0:
 			p.x += 1 if b.delay % 4 < 2 else -1

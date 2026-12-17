@@ -54,7 +54,11 @@ func _mount(below: bool) -> void:
 	panel = card.panel
 	await get_tree().process_frame
 	_check(panel.underground==below,"Mounted correct mode")
-	_check(panel.buttons.size()==(12 if below else 14),"Distinct sockets, lever and navigation")
+	_check(panel.buttons.size()==(13 if below else 15),"Distinct sockets, lever and navigation")
+	_click("go_armory")
+	_check(is_instance_valid(panel.bench) and panel.bench.underground==below,"Shared weapon bay")
+	_key(KEY_ESCAPE)
+	_check(not is_instance_valid(panel.bench) and returns==0,"The first Escape closes only the bay")
 	for id in panel.buttons:
 		_check(UI.RECT.encloses(panel.buttons[id].get_global_rect()),"Hit region "+id)
 

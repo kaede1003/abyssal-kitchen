@@ -19,6 +19,7 @@ const LEFT := 1
 const RIGHT := 2
 const BELOW := 4
 var _faces := {}
+var live_cover := false
 var _mesh: ArrayMesh
 var _xy := PackedVector2Array()
 var _uv := PackedVector2Array()
@@ -31,7 +32,7 @@ var _sky := -1
 
 
 func rebuild(land: Array, seed_id: int, climate: int) -> void:
-	if seed_id != _seed or climate != _sky:
+	if seed_id != _seed or climate != _sky or _labels.size() > 6144:
 		_seed = seed_id
 		_sky = climate
 		_palette.clear()
@@ -63,6 +64,12 @@ func rebuild(land: Array, seed_id: int, climate: int) -> void:
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
 
 
+func label(pos: Vector2i) -> int:
+	if not _labels.has(pos):
+		_labels[pos] = Habitats.zone_at(pos.x, pos.y, _seed, _sky)
+	return _labels[pos]
+
+
 func paint(c: CanvasItem, cam: Vector2) -> void:
 	if _mesh:
 		c.draw_mesh(_mesh, SCARPS, Transform2D(0.0, -cam))
@@ -77,9 +84,7 @@ func _ecotone(node: Vector2i) -> Color:
 	for dx in 6:
 		for dy in 6:
 			var pos := node + Vector2i(dx - 3, dy - 3)
-			if not _labels.has(pos):
-				_labels[pos] = Habitats.zone_at(pos.x,pos.y,_seed,_sky)
-			tint += TONE[_labels[pos]] * (TAP[dx] * TAP[dy])
+			tint += TONE[label(pos)] * (TAP[dx] * TAP[dy])
 	tint = Color(tint / 144.0,1.0)
 	var light := 0.94 + 0.055 * sin(.89 * node.x + .6 * node.y) + .035 * sin(.37 * node.x - .94 * node.y)
 	tint = Color(tint * light,1.0)
@@ -131,6 +136,10 @@ func _plates(p: Vector2, u: Vector2, v: Vector2, src: Rect2, a: Color, b: Color,
 
 
 func _crown(b, a: Color, e: Color) -> void:
+	# In an expedition, foreground leaves belong to the harvest ledger.
+	# Never bake them into a permanent mesh underneath a cut stem.
+	if live_cover:
+		return
 	var h: int = b.variation
 	var cell: Vector2i = b.cell
 	# Keep the compulsory fault, keystone and moving ledges clear.
@@ -189,21 +198,32 @@ static func exposure(mine,b) -> void:
 		if b.variation % 101 <= absi(hash(Vector3i(x+dx,y,mine.seed_id))) % 101:
 			return
 	# Excavating a fresh notch must not grow a mature plant immediately.
-	var index: int = y * mine.WIDTH + x + mine.HALF_WIDTH
-	if b.above and mine.tile(x,y-1)=="air" and int(mine._holes.get(str(index-mine.WIDTH),-1)) < mine.day:
+	var index: int = y * mine.width + x + mine.half_width
+	if b.above and mine.tile(x,y-1)=="air" and int(mine._holes.get(str(index-mine.width),-1)) < mine.day:
 		b.upper_growth = 8 + (b.variation >> 6) % 6
 	if b.below and mine.tile(x,y+1)=="air" and mine.tile(x,y+2)=="air":
-		if int(mine._holes.get(str(index+mine.WIDTH),-1)) >= mine.day or int(mine._holes.get(str(index+mine.WIDTH*2),-1)) >= mine.day:
+		if int(mine._holes.get(str(index+mine.width),-1)) >= mine.day or int(mine._holes.get(str(index+mine.width*2),-1)) >= mine.day:
 			return
-		var i: int = (b.variation >> 4) % 8
-		if b.habitat in [3,8,10,13,14,15]:
-			i = 5 if i % 2 else 7
-		elif b.habitat in [1,4] and i > 6:
-			i = 2
-		b.lower_growth = i
+		b.lower_growth = _tip(b.variation, b.habitat)
 
 
-static func sprig(c: CanvasItem, root: Vector2, b, index: int, t: float) -> void:
+static func _tip(h: int, habitat: int) -> int:
+	var i := (h >> 4) % 8
+	if habitat in [3,8,10,13,14,15]:
+		i = 5 if i % 2 else 7
+	elif habitat in [1,4] and i > 6:
+		i = 2
+	return i
+
+
+static func runner(x: int, y: int, h: int, habitat: int, seed_id: int) -> int:
+	for dx: int in [-2,-1,1,2]:
+		if h % 101 <= absi(hash(Vector3i(x+dx,y,seed_id))) % 101:
+			return -1
+	return _tip(h, habitat)
+
+
+static func sprig(c: CanvasItem, root: Vector2, b, index: int, t: float, bend := 0.0) -> void:
 	var band: int = LEAF[b.habitat]
 	if b.habitat in [1,2] and (b.variation >> 11) % 3 != 0:
 		band = 6
@@ -217,11 +237,22 @@ static func sprig(c: CanvasItem, root: Vector2, b, index: int, t: float) -> void
 		box = Rect2(root - Vector2(0,18),Vector2(20,20))
 		region = Rect2(u,v+40,40,40)
 	region.position += BIAS
-	c.draw_texture_rect_region(SPRIGS,box,region,Color("eff8ef"))
+	_draw_runner(c, box, region, Color("eff8ef"), bend)
 	if index in [0,2,4,5,6,9,11,13]:
 		var pulse := .58 + .36 * sin(2.5*t + b.variation%73)
 		region.position.y += 640
-		c.draw_texture_rect_region(SPRIGS,box,region,Color(Color.WHITE,pulse))
+		_draw_runner(c, box, region, Color(Color.WHITE,pulse), bend)
+
+
+static func _draw_runner(c: CanvasItem, box: Rect2, region: Rect2, tint: Color, bend: float) -> void:
+	if absf(bend) < .065:
+		c.draw_texture_rect_region(SPRIGS,box,region,tint)
+		return
+	# The collar stays buried, while the distal joints trail the contact.
+	for i in 20:
+		var drift := roundf(smoothstep(.08,1.0,i/19.0) * bend * 13) * .5
+		var strip := Rect2(box.position + Vector2(drift,i*2), Vector2(20,2))
+		c.draw_texture_rect_region(SPRIGS,strip,Rect2(region.position+Vector2(0,i*4),Vector2(40,4)),tint)
 
 
 static func seep(c: CanvasItem, p: Vector2, a: Vector2i, height: int, side: int,

@@ -4,8 +4,7 @@ extends RefCounted
 ## save. This cache can be completely reconstructed after a checkpoint.
 
 const Sheet = preload("res://game/art/wyrm_sheet.gd")
-const HEAD_SCALE := 0.264
-const PLATE_SCALE := 0.292
+const Chain = preload("res://game/art/wyrm_chain.gd")
 const TEMPER := Color("ff932d")
 const FLAME := Color("ff5e37")
 const ICE := Color("7cf7fc")
@@ -24,8 +23,12 @@ var blow := 0.0
 var fraction := 0.0
 var spin := 0
 var jaw := 0.0
-var _path := PackedVector2Array()
-var _distance := PackedFloat32Array()
+var owners := PackedInt32Array()
+var hits: Array[Vector3] = []
+var sections := PackedInt32Array()
+var armed := 0
+var _disabled := PackedByteArray()
+var _current: Dictionary = {}
 var _ink := Color.WHITE
 
 
@@ -48,50 +51,6 @@ static func _local(x: float, y: float, angle := 0.0, sx := 1.0, sy := 1.0) -> Tr
 	return Transform2D(angle, Vector2(sx, sy), 0, Vector2(x, y))
 
 
-func _point(p: Vector2) -> void:
-	var n := _path.size()
-	_distance.append(_distance[n - 1] + _path[n - 1].distance_to(p) if n else 0.0)
-	_path.append(p)
-
-
-func _bend(u: Vector2, v: Vector2, end: Vector2) -> void:
-	var start := _path[_path.size() - 1]
-	for i in range(1, 23):
-		_point(start.bezier_interpolate(u, v, end, i / 22.0))
-
-
-func _backbone(root: Transform2D, neck: Vector2, t: float) -> void:
-	# Arc-length sampling prevents expanding vertebrae. Extra plates emerge
-	# from the rear bore as the head reaches out over a fracture.
-	spine.clear()
-	vents.clear()
-	_path.clear()
-	_distance.clear()
-	var a := sin(1.9 * t)
-	var b := cos(2.7 * t)
-	_point(Vector2(86 + 5 * b, -11))
-	_bend(Vector2(90, -43), Vector2(147 + 10 * a, -65), Vector2(105 + 12 * b, -88 + 9 * a))
-	_bend(Vector2(88, -105 + b * 13), Vector2(54, -94 + a * 10), Vector2(7 + a * 11, -114 + b * 6))
-	_bend(Vector2(-35, -125 - a * 5), Vector2(-99, -125 + b * 7), Vector2(-119, -97 + a * 7))
-	_bend(Vector2(-145, -62 + b * 9), Vector2(-118, -54 + b * 7), neck)
-	var cursor := _path.size() - 1
-	var remaining := _distance[cursor] - 20.0
-	var i := 0
-	while remaining > 0.0:
-		while cursor > 1 and _distance[cursor - 1] > remaining:
-			cursor -= 1
-		var weight := (remaining - _distance[cursor - 1]) / maxf(0.001, _distance[cursor] - _distance[cursor - 1])
-		var p := _path[cursor - 1].lerp(_path[cursor], weight)
-		var axis := _path[mini(cursor + 1, _path.size() - 1)] - _path[maxi(0, cursor - 2)]
-		var s := PLATE_SCALE * (1.0 + 0.033 * sin(t * 3.0 - i * 0.73)) * (0.72 + 0.28 * _smooth(0, 70, remaining))
-		var joint := root * _local(p.x, p.y, axis.angle(), s, -s)
-		spine.append(joint)
-		if i % 5 == 3 and remaining > 20.0:
-			vents.append(joint * Vector2(-7, 13))
-		remaining -= 51.0 * s
-		i += 1
-
-
 func floor_y(d) -> float:
 	return d.center_of(d.cave.vault).y + 10.0
 
@@ -101,63 +60,43 @@ func pose(d, m: Dictionary, dt: float) -> void:
 	m.after = maxf(0.0, float(m.after) - dt)
 	origin = d.center_of(d.cave.vault) + Vector2(0, 10)
 	face = -1.0 if d.cave.vault.x > 0 else 1.0
-	var root := _local(origin.x, origin.y, 0.0, face, 1)
-	var inverse := root.affine_inverse()
 	var firing: bool = m.state == "strike"
 	var charging: bool = m.state == "charge"
-	var locked := firing or charging
-	var slam: bool = locked and m.pattern == "quake"
 	fraction = 1.0 if firing else (clampf(1.0 - m.timer / maxf(0.01, m.duration), 0.0, 1.0) if charging else 0.0)
 	blow = clampf(m.timer / GUARD_TIME, 0.0, 1.0) if firing else 0.0
-	heat = _smooth(0.02, 0.76, fraction) if not firing else 0.37 + 0.63 * blow
-	if not locked:
-		heat = 0.37 * _smooth(0.91, 1.36, m.cool)
-	var facing := 0.22 + 0.07 * sin(t * 2.8)
-	if locked:
-		# The warning is frozen in world space, independently of the player.
-		var anchor := Vector2(m.anchor_x, m.anchor_y)
-		var local: Vector2 = inverse * anchor
-		if slam:
-			var x := clampf((m.target.x - origin.x) * face - 46, -79, 79)
-			var reach := _smooth(0.08, 1.0, fraction)
-			local = local.lerp(Vector2(x, -68), reach)
-			local.y -= 15.0 * sin(PI * reach)
-			m.p = root * local
-			facing = lerpf(0.11, 1.055, _smooth(0.47, 0.995, fraction))
-		else:
-			m.p = anchor
-			var aim: Vector2 = m.target - anchor
-			facing = lerpf(0.11, clampf(atan2(aim.y, absf(aim.x)), -0.38, 0.67), _smooth(0.1, 0.85, fraction))
-		m.tilt = facing
-	elif dt > 0:
-		var rest := root * Vector2(-75 + 5 * sin(t * 2), -56 + 4 * sin(3.28 * t))
-		m.p = m.p.lerp(rest, 1.0 - exp(-dt * 10.5))
-		m.tilt = lerpf(m.tilt, facing, 1.0 - exp(-dt * 10.0))
-	var p: Vector2 = inverse * m.p
-	if not slam:
-		p.x += (9.0 * blow - 3.0 * heat)
-	head = root * _local(p.x, p.y, m.tilt, HEAD_SCALE, HEAD_SCALE)
-	tip = head * Vector2(317, -17)
+	heat = _smooth(0.02,0.76,fraction) if not firing else 0.37 + 0.63 * blow
+	if not charging and not firing:
+		heat = 0.37 * _smooth(0.91,1.36,m.cool)
+	if not m.has("plates"):
+		Chain.setup(m)
+	Chain.advance(m,dt)
+	Chain.place(self,m,t,dt)
+	_current = m
+	_disabled.resize(spine.size())
+	for i in spine.size():
+		var cell: Vector2i = d.tile_at(spine[i].origin)
+		_disabled[i] = int(d.cave.solid(cell.x,cell.y))
 	jaw = 0.038 + 0.048 * sin(t * 4.7) + heat * 0.24 - 0.17 * blow
 	spin = posmod(floori(t * 31 + 26 * fraction), 16)
-	_backbone(root, p, t)
 
 
-func targets(m: Dictionary, attacker: Vector2, ranged: bool) -> Array[Vector3]:
-	# A swing across multiple plates is still a single attack. In close
-	# quarters the drill and lower jaw are reachable from the vault floor.
-	var result: Array[Vector3] = [Vector3(m.p.x, m.p.y, 25)]
-	if spine.is_empty():
-		return result
-	if not ranged:
-		var edge := Geometry2D.get_closest_point_to_segment(attacker, head.origin, tip)
-		var jaw_tip := head * Vector2(106, 78)
-		result.append(Vector3(edge.x, edge.y, 11))
-		result.append(Vector3(jaw_tip.x, jaw_tip.y, 12))
-	if m.state == "charge":
-		for point in vents:
-			result.append(Vector3(point.x, point.y, 11))
-	return result
+func section(center: Vector2) -> int:
+	# Weapon contact supplies the *selected* collider centre. A nearby
+	# empty point must never be upgraded into a hit on an unseen segment.
+	for i in hits.size():
+		var c := hits[i]
+		if center.distance_squared_to(Vector2(c.x,c.y)) < 0.0001:
+			return sections[i]
+	return Chain.OFF
+
+
+func targets(m: Dictionary, _attacker: Vector2, _ranged: bool) -> Array[Vector3]:
+	var visible: Array[Vector3] = []
+	for i in hits.size():
+		if sections[i]>=0 and m.plates[sections[i]]<=0:
+			continue
+		visible.append(hits[i])
+	return visible
 
 
 func _part(c: CanvasItem, key: String, pose_xf: Transform2D, amount := 1.0) -> void:
@@ -176,13 +115,16 @@ static func _flare(c: CanvasItem, p: Vector2, radius: float, color: Color) -> vo
 
 func _plates(c: CanvasItem, camera: Transform2D, t: float) -> void:
 	for j in range(spine.size() - 1, -1, -1):
+		if _disabled[j] or _current.plates[owners[j]]<=0: continue
 		var leg := _local(8, 11, 0.44 + 0.13 * sin(t * 4.6 - j * 0.84), 0.72, 0.92)
 		_part(c, "farLeg", camera * spine[j] * leg)
 	for j in range(spine.size() - 1, -1, -1):
+		if _disabled[j] or _current.plates[owners[j]]<=0: continue
 		var joint := camera * spine[j]
 		_part(c, "trunk", joint)
 		_part(c, "heatrib", joint, heat)
 	for j in range(spine.size() - 1, -1, -1):
+		if _disabled[j] or _current.plates[owners[j]]<=0: continue
 		var joint := camera * spine[j]
 		var ripple := t * 4.6 - j * 0.84
 		var femur := joint * _local(-7, 12, 0.025 + 0.28 * sin(ripple), 1.0, 1.03 + 0.095 * cos(ripple))
@@ -190,8 +132,14 @@ func _plates(c: CanvasItem, camera: Transform2D, t: float) -> void:
 		_part(c, "fang", femur * _local(-12, 34, 0.17 + 0.29 * cos(ripple + 0.3), 0.93, 1.04))
 		var lift := heat * (0.88 + 0.1 * cos(ripple))
 		var shield := joint * _local(-3 * lift, -2 - 13 * lift, 0.04 * sin(ripple) - 0.06 * lift)
+		var key := owners[j]
+		var old_ink := _ink
+		var condition := float(_current.plates[key])/maxf(1.0,_current.plate_hp)
+		_ink = _ink.lerp(Color("da7552"),0.65*(1.0-condition))
+		if _current.flares[key]>0.0: _ink=Color(1.75,1.44,1.21)
 		_part(c, "cap" + ("1" if j % 5 == 0 else ("2" if j % 2 == 1 else "0")), shield)
-		_part(c, "liner", shield, heat)
+		_part(c, "liner", shield, maxf(heat,1.0-condition))
+		_ink = old_ink
 		_part(c, "pivot", joint * _local(-7, 13, 0.08 * sin(ripple), 0.71, 0.71))
 
 
@@ -251,6 +199,7 @@ func _warning(squad, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> vo
 					Color(LIGHT, alpha), 1.25)
 	# The bright pinion in each marked plate is a real attackable point.
 	for point in vents:
+		if section(point)<0 or not squad._target_visible(m,point): continue
 		var p := point - cam
 		_flare(c, p, 8.2 + sin(t * 7), ICE)
 		_signal(c, p, 5.6, t, ICE)
@@ -272,7 +221,7 @@ func draw(squad, c: CanvasItem, t: float, m: Dictionary) -> void:
 	_ink *= Color("d9deee")
 	_plates(c, camera, t)
 	c.draw_set_transform(Vector2.ZERO)
-	_bore(c, cam, t)
+	_joints(squad,c,m,cam,t)
 	_ink = head_tint
 	_skull(c, camera, t)
 	if m.after > 0:
@@ -295,21 +244,31 @@ static func _salt(i: int) -> float:
 	return float(absi(hash(Vector2i(1987, i))) % 1024) / 1024.0
 
 
-func _bore(c: CanvasItem, cam: Vector2, t: float) -> void:
-	# A dark socket and displaced flakes make the buried tail read as a
-	# contact with the floor, without damaging the solid foundation.
-	var at := origin - cam + Vector2(face * (86.0 + 5.0 * cos(t * 2.7)), 0)
-	for i in 12:
-		var dx := (i - 5.5) * 3.6
-		var h := (3 + 7 * _salt(i * 7)) * (1.0 - absf(dx) / 26.0)
-		var peak := at + Vector2(dx * 1.13, -h)
-		var base := at + Vector2(dx, 0)
-		c.draw_colored_polygon(PackedVector2Array([base + Vector2(-5, 1), peak, base + Vector2(5, 1)]), INK)
-		c.draw_line(base + Vector2(-3, -0.5), peak, TEMPER if i % 4 == 0 else Color("837884"), 1.1)
-	for i in 8:
-		var f := fposmod(t * (1.1 + 0.3 * _salt(i)) + _salt(31 + i), 1.0)
-		var v := at + Vector2((-1 if i % 2 == 0 else 1) * (7 + 13 * f), -4 * f * (1.0 - f) * (8 + _salt(9 + i) * 11))
-		c.draw_rect(Rect2(v.round(), Vector2(2, 2)), Color(TEMPER if i % 3 == 0 else Color("92879b"), 1.0 - f))
+func _joints(squad, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> void:
+	for j in range(1,spine.size(),Chain.BONES):
+		var key := owners[j]
+		if _disabled[j] or m.plates[key]<=0: continue
+		var point := spine[j]*Vector2(-7,13)
+		var p := point-cam
+		if section(point)!=key: continue
+		var available: bool = squad._target_visible(m,point)
+		var condition := float(m.plates[key])/maxf(1.0,m.plate_hp)
+		var lit := ICE if available else Color("827072")
+		var flash := clampf(m.flares[key]*5.5,0.0,1.0)
+		var color := TEMPER.lerp(lit,0.45+0.55*heat) if available else lit
+		c.draw_circle(p,5.1,INK)
+		c.draw_circle(p,3.5,color.darkened(0.36))
+		c.draw_arc(p,5.1,-PI/2,-PI/2+TAU*maxf(0.01,condition),19,color,1.5)
+		c.draw_rect(Rect2(p.round()-Vector2.ONE*1.5,Vector2.ONE*3),LIGHT if available else INK)
+		if flash>0.0:
+			_flare(c,p,9+12*flash,FLAME)
+			c.draw_arc(p,8+7*(1-flash),0,TAU,20,Color(LIGHT,flash),1.4)
+		if condition<0.65:
+			for k in 3:
+				var angle := 2.1*k+0.36*sin(t*12+key)
+				var q := p+Vector2.from_angle(angle)*10
+				c.draw_line(p.lerp(q,0.42),q,INK,1.8)
+				c.draw_line(q,q+Vector2.UP*2.1,FLAME,1.1)
 
 
 func _spike(c: CanvasItem, base: Vector2, u: float, seed_id: int) -> void:

@@ -4,6 +4,8 @@ extends Control
 signal closed
 signal navigate(section: String)
 
+const Armory = preload("res://game/field/armory.gd")
+const Gear = preload("res://game/world/arsenal.gd")
 const UI = preload("res://game/ui/ui.gd")
 const Dial = preload("res://game/ui/instruments.gd")
 const Catalog = preload("res://game/core/catalog.gd")
@@ -37,6 +39,7 @@ static var _glow: GradientTexture2D
 
 var underground := false
 var selected := WEAPON
+var bench: Armory
 var buttons := {}
 var _time := 0.0
 var _closing := false
@@ -64,6 +67,8 @@ func _ready() -> void:
 		var hint: String = ["人物装备    C","背包    B","成就    H","更改主厨造型","前往装备升级"][i]
 		_button("go_"+tab[0],Rect2(1345,151+i*103,87,97),_jump.bind(tab[0]),hint)
 		buttons["go_"+tab[0]].accessibility_name = caption
+	_button("go_armory",Rect2(1345,151+(3 if underground else TABS.size())*103,87,97),
+		_open_bench,"武器与战斗配件    X")
 	refresh()
 
 
@@ -122,13 +127,13 @@ func _state() -> Array:
 
 func refresh() -> void:
 	_last = _state()
-	var other := "blade" if Game.s.weapon=="pulse" else "pulse"
+	var other := Gear.spare(Game.s)
 	var change := "切换至"+Game.item_name(other)+"    Q"
 	buttons.lever.accessibility_name = change
 	UI.tip(buttons.lever,change)
 	for i in IDS.size():
 		var id := _gear(i)
-		var description: String = Catalog.GEAR[id][1]
+		var description: String = Gear.DESCRIPTIONS[id] if i==WEAPON else Catalog.GEAR[id][1]
 		if i == 5:
 			description = "容积 %d 格" % int(Game.attr("volume"))
 		elif i == WEAPON:
@@ -152,7 +157,7 @@ func _choose(index: int) -> void:
 
 func _toggle_weapon() -> void:
 	if _closing: return
-	Game.s.weapon = "blade" if Game.s.weapon=="pulse" else "pulse"
+	Gear.swap(Game.s)
 	if not underground:
 		Game.save_game()
 	selected = WEAPON
@@ -160,6 +165,26 @@ func _toggle_weapon() -> void:
 	if _aim == Vector2.ZERO:
 		_aim = LEVER.get_center()
 	Sound.fx("servo")
+	refresh()
+
+
+func _open_bench() -> void:
+	if _closing or is_instance_valid(bench):return
+	bench=Armory.new()
+	bench.name="Armory"
+	bench.setup(underground)
+	bench.closed.connect(_close_bench)
+	UI.place(self,bench,UI.RECT,Control.MOUSE_FILTER_STOP)
+	Sound.fx("open")
+
+
+func _close_bench() -> void:
+	remove_child(bench)
+	bench.queue_free()
+	bench=null
+	selected=WEAPON
+	_tool_time=1.1
+	_aim=LEVER.get_center()
 	refresh()
 
 
@@ -178,6 +203,7 @@ func _jump(section: String) -> void:
 
 
 func handle_back() -> bool:
+	if is_instance_valid(bench):return bench.handle_back()
 	if not _closing:
 		_closing = true
 		closed.emit()
@@ -185,12 +211,13 @@ func handle_back() -> bool:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if _closing or not is_visible_in_tree() or not event is InputEventKey or not event.pressed or event.echo:
+	if _closing or is_instance_valid(bench) or not is_visible_in_tree() or not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode not in [KEY_Q,KEY_C,KEY_ESCAPE,KEY_B,KEY_TAB,KEY_H]:
+	if event.keycode not in [KEY_X,KEY_Q,KEY_C,KEY_ESCAPE,KEY_B,KEY_TAB,KEY_H]:
 		return
 	get_viewport().set_input_as_handled()
 	match event.keycode:
+		KEY_X: _open_bench()
 		KEY_Q: _toggle_weapon()
 		KEY_ESCAPE, KEY_C: handle_back()
 		KEY_B: _jump("pack")
@@ -199,13 +226,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not event is InputEventMouseMotion or _closing or not is_visible_in_tree():
+	if is_instance_valid(bench) or not event is InputEventMouseMotion or _closing or not is_visible_in_tree():
 		return
 	_aim = get_global_transform_with_canvas().affine_inverse()*event.position
 	queue_redraw()
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(bench):return
 	if _state() != _last:
 		refresh()
 	if _tool_time>0:
@@ -324,7 +352,7 @@ func _display() -> void:
 
 
 func _rail() -> void:
-	var end := 495 if underground else 703
+	var end := 593 if underground else 793
 	for y in range(87,end):
 		var strength := smoothstep(87,207,y)*(1.0-smoothstep(end-122,end,y))
 		draw_rect(Rect2(1336,y,2,1),Color(.94,.72,.44,.69*strength))
@@ -345,6 +373,13 @@ func _rail() -> void:
 			var tint := Color.WHITE if i==0 or hot else Color("c6c0ad")
 			draw_texture_rect(Cast.Rig.texture(tab[1],2),Rect2(p-Vector2(25,25),Vector2(50,50)),false,tint)
 		Dial.print_at(self,p+Vector2(-43,52),tab[2],24,GOLD if hot or i==0 else PAPER,86,UI.CENTER,4)
+
+
+	var anchor:=Vector2(1389,195+(3 if underground else TABS.size())*103)
+	var active:=_hover("go_armory")
+	if active:_halo(anchor,Vector2.ONE*42,Color("ff9f3062"))
+	Cast.item(self,anchor,Game.s.weapon,4.2 if active else 3.93)
+	Dial.print_at(self,anchor+Vector2(-43,52),"武装",24,GOLD if active else PAPER,86,UI.CENTER,4)
 
 
 func _draw() -> void:

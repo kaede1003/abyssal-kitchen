@@ -63,6 +63,8 @@ func key_pressed(code: Key) -> void:
 		_open("chef")
 	elif code==KEY_Q and page==0:
 		_swap()
+	elif code==KEY_X and page==0:
+		_armory()
 	elif code in [KEY_PAGEUP,KEY_PAGEDOWN] and page==4 and pick[4]=="log":
 		_page(-1 if code==KEY_PAGEUP else 1)
 	elif code in [KEY_UP,KEY_DOWN]:
@@ -143,6 +145,9 @@ func _refresh(offset := Vector2.ZERO) -> void:
 
 
 func _attribute_text(id: String, level: int) -> String:
+	if id=="rope":return "%d 米"%Game.rope_range(level)
+	var restored:bool=Game.s.world.has("continent") and Game.s.mode=="story"
+	if id=="oxygen" and restored and Game.s.repaired>=1:return "%d 秒"%(C.ATTRS.oxygen[level-1]+35)
 	if id=="pack":
 		var weight: float = snappedf(C.ATTRS.weight[level-1]*float(Game.Records.gear_of(Game.s.hull).weight),.01)
 		return "%s kg / %d 格" % [L.number(weight),C.ATTRS.volume[level-1]]
@@ -150,6 +155,7 @@ func _attribute_text(id: String, level: int) -> String:
 		return "%d 席" % (level+Game.s.base_seats)
 	if id=="drill":
 		var speed: float = snappedf(C.ATTRS.drill[level-1]*float(Game.Records.gear_of(Game.s.hull).drill),.01)
+		if restored and Game.s.repaired>=2:speed=snappedf(speed*1.15,.01)
 		return "×"+L.number(speed)
 	if id=="stove" and level==0:
 		return "基础"
@@ -189,11 +195,12 @@ func _upgrades(host: Control) -> void:
 			L.rule(host,EDGE+58,155+(i+1)*step,308)
 	_upgrade_detail(host,chosen,int(levels[chosen]),equipment)
 	if equipment:
-		var other: String = "pulse" if s.weapon=="blade" else "blade"
+		var other: String = Game.Arsenal.spare(s)
 		var stats := "耐久 %d    供氧 %d 秒    绳长 %d 米\n载重 %s kg    容积 %d 格    攻击 %d" % [
 			Game.attr("hp"),Game.attr("oxygen"),Game.attr("rope"),L.number(Game.attr("weight")),Game.attr("volume"),Game.attr(s.weapon)]
 		L.link(host,"Profile",Rect2(EDGE,695,165,64),"cook","主厨机体",_open.bind("chef"),"人物装备    C\n"+stats,Ink.Fog,21)
 		L.link(host,"Swap",Rect2(254,695,217,64),other,"换用"+Game.item_name(other),_swap,"切换主武器    Q")
+		L.link(host,"Armory",Rect2(492,695,209,64),"scatter","武器与配件",_armory,"打开武装台    X",Ink.Gold)
 	else:
 		var seats: int = s.base_seats+s.shop.seats
 		var summary := "%d 席    机库 %d 级    厨师 %d 级    保安 %d 级" % [seats,s.shop.hangar,s.shop.cook,s.shop.guard]
@@ -258,8 +265,22 @@ func _upgrade(id: String) -> void:
 	_submit(Game.upgrade(id))
 
 
+func _armory() -> void:
+	if is_instance_valid(confirm):return
+	var bench:=preload("res://game/field/armory.gd").new()
+	bench.setup(false)
+	confirm=bench
+	frame.hide()
+	bench.closed.connect(func():
+		handle_back()
+		_refresh()
+	)
+	UI.place(self,bench,UI.RECT,Control.MOUSE_FILTER_STOP)
+	Sound.fx("open")
+
+
 func _swap() -> void:
-	Game.s.weapon = "blade" if Game.s.weapon=="pulse" else "pulse"
+	Game.Arsenal.swap(Game.s)
 	Game.notice("已装备"+Game.item_name(Game.s.weapon))
 	Game.save_game()
 	_refresh()
@@ -267,10 +288,13 @@ func _swap() -> void:
 
 func _warehouse(host: Control) -> void:
 	var key: String = pick[page]
-	for i in C.ITEMS.size():
-		var id: String = C.ITEMS.keys()[i]
+	var keys:=C.ITEMS.keys()
+	var start:=11 if keys.find(key)>=11 else 0
+	for i in mini(11,keys.size()-start):
+		var id: String = keys[i+start]
 		var n := Game.count(id)
 		L.token(host,Rect2(44+150*(i%3),147+122*(i/3),143,117),id,Game.item_name(id),n,key==id,n>0,_pick.bind(id),C.ITEMS[id][5])
+	L.link(host,"CargoPage",Rect2(60,637,350,45),"pack","特殊物资   ›" if start==0 else "‹   常用物资",_pick.bind(keys[11] if start==0 else keys[0]),"切换库存页",Ink.Aqua,20)
 	var item: Array = C.ITEMS[key]
 	L.display(host,Vector2(RIGHT+61,208),key)
 	L.label(host,item[0],RIGHT+148,159,260,60,36)
@@ -286,6 +310,11 @@ func _warehouse(host: Control) -> void:
 			var caption := "买入 1 份" if buying else "卖出 1 份"
 			var hint: String = (caption+item[0]) if available else ("星币不足" if buying else "仓库中没有"+item[0])
 			_price(host,"TradeBuy" if buying else "TradeSell",Rect2(RIGHT,475+i*72,WIDTH,61),caption,price,_trade.bind(key,buying),hint,available,not buying)
+	elif key in ["carapace","antitoxin"] and Game.s.world.has("continent"):
+		L.link(host,"DeepRig",Rect2(RIGHT,475,WIDTH,59),"drill","井下防护",_open.bind("protection"),"打造钻头    U")
+		if key=="carapace":L.link(host,"Dock",Rect2(RIGHT,545,WIDTH,59),"repair","修理飞船",select.bind(3),"与钻头共用首领甲核")
+	elif key in ["pearls","cinder"]:
+		L.label(host,"晚餐自动配菜",RIGHT,489,WIDTH,65,23,Ink.Aqua)
 	else:
 		L.link(host,"Dock",Rect2(RIGHT,489,WIDTH,65),"repair","前往船坞",select.bind(3),"在船坞维修或提炼燃料")
 	var stock: Dictionary = Game.s.consumables
@@ -374,7 +403,7 @@ func _dock(host: Control) -> void:
 	L.label(host,s.ship_name,EDGE,154,347,66,35)
 	L.label(host,"%d / 3" % s.repaired,EDGE+308,157,115,61,27,Ink.Aqua,UI.RIGHT)
 	for i in C.REPAIRS.size():
-		var job: Array = C.REPAIRS[i]
+		var job: Array = Game.repair_job(i)
 		var done: bool = i<s.repaired
 		var active: bool = i==s.repaired
 		var y := 248+i*126
@@ -383,13 +412,17 @@ func _dock(host: Control) -> void:
 		UI.tip(icon,job[1])
 		L.label(host,job[0],EDGE+72,y,229,50,24,Ink.White if active else Ink.Fog)
 		var missing := Game.cost_text(job[2],true)
-		var note: String = job[1] if done else Game.cost_text(job[2])
+		var note: String = job[1].get_slice("\n",1 if job[1].contains("\n") else 0) if done else Game.cost_text(job[2])
 		if active and not missing.is_empty():
 			note = "还缺  "+missing
+		if s.world.has("continent") and s.mode=="story" and not done:
+			note=note.replace(" ×1","").replace("   ","  ")
+			if active:
+				L.label(host,["供氧 +35s","钻速 +15%","启航"][i],EDGE+214,y,100,50,19,Ink.Aqua)
 		var details := L.para(host,note,Rect2(EDGE+3,y+48,493,57),19,Ink.Pink if active and not missing.is_empty() else Ink.Fog)
 		UI.tip(details,job[1]+"\n"+Game.cost_text(job[2]))
 		if active:
-			L.link(host,"Repair",Rect2(EDGE+327,y-4,132,57),"repair","维修",_fix,"所需  "+Game.cost_text(job[2]),Ink.Gold,23,missing.is_empty())
+			L.link(host,"Repair",Rect2(EDGE+327,y-4,132,57),"repair","维修",_fix,job[1]+"\n所需  "+Game.cost_text(job[2]),Ink.Gold,23,missing.is_empty())
 		else:
 			L.label(host,"已修复" if done else "待修复",EDGE+298,y,123,50,20,Ink.Aqua if done else L.BLUE,UI.RIGHT)
 		if i+1<C.REPAIRS.size():
@@ -490,7 +523,7 @@ func _quest(host: Control) -> void:
 		if i<2: L.rule(host,EDGE+67,y+91,359)
 	var place := "当地食客也许知道飞船需要什么。"
 	if s.clues>0:
-		place = "横坐标  %+d     ·     古门深度  44 m" % Cave.vault_column(s.seed_id)
+		place = "横坐标  %+d     ·     古门深度  %d m" % [Cave.vault_column(s.seed_id,s.world.has("continent")),Game.gate_depth()]
 	L.label(host,place,EDGE,680,553,54,21,Ink.Aqua)
 	if s.boss_dead:
 		L.label(host,"古门守卫已击败",EDGE,730,373,50,21,Ink.Gold)

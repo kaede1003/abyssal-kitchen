@@ -38,18 +38,18 @@ static func populate(squad) -> void:
 		used[bank] = true
 	# Other dens sit along mineral seams. Existing wildlife and the player's
 	# planned descent stay clear; this never inserts new enemies on reload.
-	var counts := [0, 0, 0]
+	var counts := {}
 	for spawn in d.cave.spawns:
 		var depth := int(spawn.y)
-		if depth < 13 or depth > 77 or (depth >= 39 and depth <= 54):
+		if depth < 13 or depth > d.cave.depth-3 or (depth>=d.cave.gate.y-5 and depth<=d.cave.vault.y+2 and absi(spawn.x-d.cave.gate.x)<15):
 			continue
-		var band := 0 if depth < 24 else (1 if depth < 40 else 2)
-		if counts[band] >= 2:
+		var band := 0 if depth < 24 else (1 if depth < 40 else 2+(depth-40)/28)
+		if counts.get(band,0) >= maxi(2,d.cave.width/54):
 			continue
 		for dx in [-4, 4, -3, 3]:
 			var x := int(spawn.x) + int(dx)
 			var den := Vector2i(x, depth)
-			if absi(x) > 46 or absi(x - int(Game.s.site_x)) < 7 or used.has(den):
+			if absi(x) > d.cave.half_width-2 or absi(x - int(Game.s.site_x)) < 7 or used.has(den):
 				continue
 			if d.cave.tile(x, depth) != "air" or not d.cave.solid(x, depth + 1):
 				continue
@@ -57,12 +57,12 @@ static func populate(squad) -> void:
 				continue
 			squad.add("mole", den)
 			used[den] = true
-			counts[band] += 1
+			counts[band] = counts.get(band,0)+1
 			break
 
 
 static func _permitted(d, cell: Vector2i) -> bool:
-	if cell.y <= 0 or cell.y >= d.cave.DEPTH or absi(cell.x) >= d.cave.HALF_WIDTH:
+	if cell.y <= 0 or cell.y >= d.cave.depth or absi(cell.x) >= d.cave.half_width:
 		return false
 	return not (cell.y >= d.cave.gate.y and cell.y <= d.cave.vault.y and absi(cell.x - d.cave.gate.x) <= 9)
 
@@ -156,7 +156,7 @@ static func _mole(squad, m: Dictionary, dt: float, visible: bool) -> bool:
 		if m.p.distance_squared_to(sound) <= EARSHOT * EARSHOT:
 			if m.echo <= 0.0:
 				d.view.ring(m.p, GOLD, 22, 0.32)
-				d.hud.float_text(m.p + Vector2.UP * 9, "追声", GOLD)
+				d.hud.float_text(m.p + (Vector2(-26,-14) if m.elite else Vector2.UP*9), "追声", GOLD)
 			m.sound_x = d.drill_cell.x
 			m.sound_y = d.drill_cell.y
 			m.echo = 6.1
@@ -256,7 +256,7 @@ static func _crab(squad, m: Dictionary, dt: float, wet: bool) -> bool:
 static func _reserve_heat(squad, m: Dictionary, dt: float, liquid: String) -> bool:
 	var d = squad.dive
 	var hot := liquid == "lava"
-	var rate := 1.65 if hot else (-4.4 if liquid in WATER else -0.43)
+	var rate := 1.65 if hot else (-4.4 if liquid in WATER else (-0.048 if m.elite else -0.43))
 	m.heat = clampf(m.heat + dt * rate, 0.0, 1.0)
 	if not m.cracked and m.heat <= 0.0:
 		m.cracked = true

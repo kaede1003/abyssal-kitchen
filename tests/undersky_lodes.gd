@@ -18,7 +18,7 @@ func _ready() -> void:
 	Sound.set_levels(0, 0, 0)
 	dest = OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(dest)
-	Game.new_game("story", 42)
+	Game.new_scenario("story", 42)
 	Game.go("base")
 	Game.start_dive()
 	d = Dive.new()

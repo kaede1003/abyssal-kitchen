@@ -8,6 +8,8 @@ const Relief = preload("res://game/world/cavern_volume.gd")
 const Artwork = preload("res://game/world/cavern_art.gd")
 const Strata = preload("res://game/world/cavern_physics.gd")
 const Sites = preload("res://game/field/sites.gd")
+const Land = preload("res://game/world/continent_terrain.gd")
+const Habitats = preload("res://game/world/habitats.gd")
 const TILE := 20
 const HALF_WIDTH := 48
 const WIDTH := HALF_WIDTH * 2 + 1
@@ -22,9 +24,18 @@ const DRILL_TIME := {
 	"site_wall": 0.34, "site_pot": 0.14, "site_crate": 0.22, "site_chest": 0.40,
 }
 
+# Runtime bounds in tiles. Only old worlds use the constants above.
+# y=depth is the bedrock row, with the surface at zero.
+var width: int = WIDTH
+var half_width: int = HALF_WIDTH
+var depth: int = DEPTH
+var ceiling: int = CEILING
+var stops: Array[int] = [-20, -10, 0, 10, 20]
+var continental := false
 var volume: Relief
 var physics: Strata
 var sites: Sites
+var mainland: Land
 var gate: Vector2i
 var vault: Vector2i
 var spawns: Array = []
@@ -41,12 +52,38 @@ var _rng := RandomNumberGenerator.new()
 var _art: RefCounted
 
 
-static func vault_column(planet_seed: int) -> int:
+static func dimensions(planet_seed: int, story: bool) -> Vector2i:
+	if story:
+		return Vector2i(257, 160)
+	return Vector2i(225 + 32 * posmod(hash(Vector2i(planet_seed, 2909)), 5),
+		144 + 8 * posmod(hash(Vector2i(planet_seed, 4099)), 7))
+
+
+static func docks(radius: int) -> Array[int]:
+	var list: Array[int] = [-20, -10, 0, 10, 20]
+	if radius <= HALF_WIDTH:
+		return list
+	for x in range(40, radius - 3, 20):
+		list.push_front(-x)
+		list.append(x)
+	return list
+
+
+static func special_sites(_seed_id: int, _story: bool) -> Array[Vector2i]:
+	return [Vector2i(-36, 48), Vector2i(76, 72), Vector2i(-85, 115)]
+
+
+static func vault_column(planet_seed: int, wide: bool = false) -> int:
+	if wide:
+		var slot := posmod(hash(Vector2i(planet_seed, 814)), 4)
+		return (-1 if slot < 2 else 1) * (10 + 10 * (slot % 2))
 	var roll := absi(hash(Vector2i(planet_seed, 817))) % 12
 	return (7 + roll % 6) * (-1 if roll < 6 else 1)
 
 
 func layer_name(y: int) -> String:
+	if continental:
+		return Habitats.NAMES[Habitats.zone_at(0, y, seed_id, 0)]
 	if y < 9:
 		return "荧苔浅层"
 	if y < 20:
@@ -68,16 +105,33 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 	_holes = state.get("tunnels", {})
 	_gardens = {}
 	_art = null
-	_grid.resize(WIDTH * (DEPTH + 1))
+	var layout: Dictionary = state.get("continent", {})
+	continental = int(layout.get("version", 0)) == 1
+	var story: bool = layout.get("story", false)
+	var size := dimensions(seed_id, story) if continental else Vector2i(WIDTH, DEPTH)
+	width = size.x
+	depth = size.y
+	half_width = width / 2
+	ceiling = depth - 24 if continental else CEILING
+	stops = docks(half_width)
+	Habitats.configure(seed_id, width, depth, story)
+	_grid.resize(width * (depth + 1))
 	_grid.fill("rock")
-	gate = Vector2i(vault_column(seed_id), CEILING)
+	gate = Vector2i(vault_column(seed_id, continental), ceiling)
 	vault = gate + Vector2i(0, 8)
 	_rng.seed = hash(Vector2i(seed_id, biome))
-	_cut_caves()
-	var old_profile:bool=state.get("geology",1 if state.has("tunnels") or state.has("strata") else 2)==1
-	state["geology"]=1 if old_profile else 2
-	if old_profile:_legacy_deposits()
-	_arrange_stops()
+	var legacy := state.has("tunnels") or state.has("strata")
+	var old_profile := not continental and int(state.get("geology", 1 if legacy else 2)) == 1
+	state["geology"] = 1 if old_profile else 2
+	mainland = null
+	if continental:
+		mainland = Land.new(self, special_sites(seed_id, story))
+		mainland.shape(self)
+	else:
+		_cut_caves()
+		if old_profile:
+			_legacy_deposits()
+		_arrange_stops()
 	_make_vault()
 	_support_lakes()
 	_anchor_fragments()
@@ -85,9 +139,14 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 	_cistern()
 	sites = Sites.new()
 	sites.setup(self, state)
+	if mainland != null:
+		mainland.connect_routes(self)
 	preload("res://game/field/life_habitat.gd").nurseries(self, state)
-	if not old_profile:preload("res://game/world/seams.gd").new().generate(self)
-	volume = Relief.new(_grid, WIDTH, gate, seed_id)
+	if not old_profile:
+		preload("res://game/world/seams.gd").new().generate(self)
+	if mainland != null:
+		mainland.stock(self)
+	volume = Relief.new(_grid, width, gate, seed_id)
 	var saved: Dictionary = state.get("strata", {})
 	physics = Strata.new()
 	physics.native_roots(self)
@@ -103,11 +162,11 @@ func sync_save() -> void:
 
 
 func tile(x: int, y: int) -> String:
-	if absi(x) > HALF_WIDTH or y > DEPTH:
+	if absi(x) > half_width or y > depth:
 		return "bedrock"
 	if y < 0:
 		return "air"
-	return _grid[y * WIDTH + HALF_WIDTH + x]
+	return _grid[y * width + half_width + x]
 
 
 func solid(x: int, y: int) -> bool:
@@ -121,7 +180,7 @@ func hardness(x: int, y: int) -> float:
 func dig(x: int, y: int) -> void:
 	if hardness(x, y) < 0:
 		return
-	var index := y * WIDTH + HALF_WIDTH + x
+	var index := y * width + half_width + x
 	_release(index)
 	physics.cut(index)
 
@@ -135,17 +194,17 @@ func _release(index: int) -> void:
 
 func _changed(index: int) -> void:
 	if _art != null:
-		_art.invalidate(index % WIDTH - HALF_WIDTH, index / WIDTH)
+		_art.invalidate(index % width - half_width, index / width)
 
 
 func can_break_support(x: int, y: int) -> bool:
-	return y > 0 and y < DEPTH and absi(x) < HALF_WIDTH and tile(x, y) in ["rock", "dense"]
+	return y > 0 and y < depth and absi(x) < half_width and tile(x, y) in ["rock", "dense"]
 
 
 func fluid_level(x: int, y: int) -> float:
-	if absi(x) > HALF_WIDTH or y < 0 or y > DEPTH:
+	if absi(x) > half_width or y < 0 or y > depth:
 		return 0.0
-	return physics.level(y * WIDTH + HALF_WIDTH + x)
+	return physics.level(y * width + half_width + x)
 
 
 func fluid_at(p: Vector2) -> String:
@@ -156,9 +215,9 @@ func fluid_at(p: Vector2) -> String:
 
 
 func falling_at(x: int, y: int) -> String:
-	if absi(x) > HALF_WIDTH or y < 0 or y > DEPTH:
+	if absi(x) > half_width or y < 0 or y > depth:
 		return "air"
-	return physics.falling.get(y * WIDTH + HALF_WIDTH + x, {}).get("kind", "air")
+	return physics.falling.get(y * width + half_width + x, {}).get("kind", "air")
 
 
 func step(dt: float) -> Array:
@@ -171,7 +230,7 @@ func lift_pillars() -> void:
 	physics.released = true
 	for side in [-6, 6]:
 		for j in range(2):
-			var index: int = (vault.y - j) * WIDTH + HALF_WIDTH + gate.x + side
+			var index: int = (vault.y - j) * width + half_width + gate.x + side
 			if _grid[index] == "air" and not physics.falling.has(index):
 				physics.install(self, index, "rock" if j == 0 else "dense")
 
@@ -188,8 +247,8 @@ func foreground(c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> void:
 
 
 func _put(x: int, y: int, kind: String) -> void:
-	if absi(x) <= HALF_WIDTH and y >= 0 and y <= DEPTH:
-		_grid[y * WIDTH + HALF_WIDTH + x] = kind
+	if absi(x) <= half_width and y >= 0 and y <= depth:
+		_grid[y * width + half_width + x] = kind
 
 
 func _chamber(x: int, y: int, rx: int, ry: int, liquid: String = "", level: int = 0) -> void:
@@ -204,14 +263,14 @@ func _chamber(x: int, y: int, rx: int, ry: int, liquid: String = "", level: int 
 			_put(x + u, bottom + 1, "eel" if liquid == "water" and u % 3 == 0 else "rock")
 
 
-func _passage(a: Vector2i, b: Vector2i, width: int) -> void:
+func _passage(a: Vector2i, b: Vector2i, span: int) -> void:
 	var steps := maxi(absi(b.x - a.x), absi(b.y - a.y))
 	var bend := _rng.randf_range(-2.2, 2.2)
 	var side := Vector2(b - a).normalized().orthogonal()
 	for i in range(steps + 1):
 		var f := float(i) / maxf(1.0, steps)
 		var p := (Vector2(a).lerp(Vector2(b), f) + side * (bend * sin(PI * f))).round()
-		for u in range(width):
+		for u in range(span):
 			for v in range(2):
 				if p.y + v >= 2:
 					_put(int(p.x) + u, int(p.y) + v, "air")
@@ -221,11 +280,11 @@ func _cut_caves() -> void:
 	# Each horizon contains an offset chain of lakes and pockets, with a
 	# handful of crooked fissures connecting it to the layer above.
 	var last: Array[Vector2i] = []
-	for depth: int in [5, 14, 25, 37, 48, 61, 74]:
+	for stratum: int in [5, 14, 25, 37, 48, 61, 74]:
 		var row: Array[Vector2i] = []
 		var x := -45 + _rng.randi_range(0, 6)
 		while x <= 46:
-			var p := Vector2i(x, depth + _rng.randi_range(-2, 2))
+			var p := Vector2i(x, stratum + _rng.randi_range(-2, 2))
 			if not row.is_empty() and _rng.randf() < 0.63:
 				_passage(row.back(), p, 2)
 			if not last.is_empty() and _rng.randf() < 0.45:
@@ -234,16 +293,16 @@ func _cut_caves() -> void:
 			x += _rng.randi_range(13, 18)
 		for p in row:
 			var water := ""
-			if depth == 14 and (absi(p.x) <= 10 or _rng.randf() < 0.57):
+			if stratum == 14 and (absi(p.x) <= 10 or _rng.randf() < 0.57):
 				water = "water"
-			elif depth == 25 and (absi(p.x) <= 10 or _rng.randf() < 0.56):
+			elif stratum == 25 and (absi(p.x) <= 10 or _rng.randf() < 0.56):
 				water = "swamp"
-			elif depth == 37 and (absi(p.x) > 3 or _rng.randf() < 0.24):
+			elif stratum == 37 and (absi(p.x) > 3 or _rng.randf() < 0.24):
 				water = "lava"
-			elif depth >= 60 and _rng.randf() < 0.36:
+			elif stratum >= 60 and _rng.randf() < 0.36:
 				water = "water" if _rng.randf() > 0.5 else "lava"
 			var rx := _rng.randi_range(4, 8)
-			var ry := _rng.randi_range(2, 3) if depth == 5 else _rng.randi_range(3, 5)
+			var ry := _rng.randi_range(2, 3) if stratum == 5 else _rng.randi_range(3, 5)
 			_chamber(p.x, p.y, rx, ry, water, p.y + ry - _rng.randi_range(1, 2))
 		last = row
 	# Tiny isolated air pockets vary the silhouettes between larger rooms.
@@ -261,7 +320,7 @@ func _legacy_deposits() -> void:
 	]
 	for vein in deposits:
 		for attempt in range(vein[1]):
-			var x := _rng.randi_range(-HALF_WIDTH, HALF_WIDTH)
+			var x := _rng.randi_range(-half_width, half_width)
 			var y := _rng.randi_range(vein[2], vein[3])
 			for step in range(_rng.randi_range(1, vein[4])):
 				if y > 0 and tile(x, y) == "rock":
@@ -274,7 +333,7 @@ func _legacy_deposits() -> void:
 
 func _garden(x: int, y: int, kind: String, cycle: int) -> void:
 	_put(x, y, kind)
-	_gardens[y * WIDTH + HALF_WIDTH + x] = cycle
+	_gardens[y * width + half_width + x] = cycle
 
 
 func _arrange_stops() -> void:
@@ -309,11 +368,11 @@ func _arrange_stops() -> void:
 			# only isolated points on which supplies could grow.
 			for dx in range(-3,4):
 				var lip:=3-absi(dx-side)/2
-				for depth in range(1,lip+1):
-					if tile(x+dx,floor_y+depth) != "air":
-						if not solid(x+dx,floor_y+depth):break
+				for below in range(1,lip+1):
+					if tile(x+dx,floor_y+below) != "air":
+						if not solid(x+dx,floor_y+below):break
 						continue
-					_put(x+dx,floor_y+depth,"rock")
+					_put(x+dx,floor_y+below,"rock")
 		_put(x, floor_y, "stone")
 		_put(x, floor_y + 1, "ore")
 		_put(x - side, _rng.randi_range(1, 2), "stone")
@@ -333,25 +392,25 @@ func _arrange_stops() -> void:
 func _make_vault() -> void:
 	for x in range(gate.x - 9, gate.x + 10):
 		var dx := absi(x - gate.x)
-		for y in range(CEILING, vault.y + 2):
-			var border := dx == 9 or y == CEILING or y == vault.y + 1
+		for y in range(ceiling, vault.y + 2):
+			var border := dx == 9 or y == ceiling or y == vault.y + 1
 			_put(x, y, "bedrock" if border else "air")
 		if dx <= 2:
-			_put(x, CEILING, "gate")
+			_put(x, ceiling, "gate")
 		if dx <= 5:
-			for y in range(CEILING - 3, CEILING):
+			for y in range(ceiling - 3, ceiling):
 				_put(x, y, "air")
 
 
 func _support_lakes() -> void:
 	# A shaft carved subsequently can intersect a lake. Give the initial
 	# pool a visible mineral basin rather than leaving suspended liquid.
-	for y in range(9, DEPTH + 1):
-		for x in range(-HALF_WIDTH, HALF_WIDTH + 1):
-			var current := _grid[y * WIDTH + x + HALF_WIDTH]
+	for y in range(9, depth + 1):
+		for x in range(-half_width, half_width + 1):
+			var current := _grid[y * width + x + half_width]
 			if current != "water" and current != "lava" and current != "swamp":
 				continue
-			if y + 1 >= CEILING - 3 and y <= CEILING and absi(x - gate.x) <= 5:
+			if y + 1 >= ceiling - 3 and y <= ceiling and absi(x - gate.x) <= 5:
 				_put(x, y, "rock")
 				continue
 			if tile(x, y + 1) == "air":
@@ -364,16 +423,16 @@ func _support_lakes() -> void:
 func _anchor_fragments() -> void:
 	# Small mineral pockets sometimes intersect natural chambers. Extend
 	# unsupported deposits towards the floor, leaving navigation shafts free.
-	for y in range(8, DEPTH):
-		for x in range(-HALF_WIDTH + 1, HALF_WIDTH):
-			var index := y * WIDTH + x + HALF_WIDTH
-			if _grid[index] in PASSABLE or _grid[index] == "bedrock" or y == CEILING:
+	for y in range(8, depth):
+		for x in range(-half_width + 1, half_width):
+			var index := y * width + x + half_width
+			if _grid[index] in PASSABLE or _grid[index] == "bedrock" or y == ceiling:
 				continue
-			if _grid[index - WIDTH] not in PASSABLE or _grid[index + WIDTH] not in PASSABLE:
+			if _grid[index - width] not in PASSABLE or _grid[index + width] not in PASSABLE:
 				continue
 			if _grid[index - 1] not in PASSABLE or _grid[index + 1] not in PASSABLE:
 				continue
-			if y < CEILING and y > CEILING - 9 and absi(x - gate.x) <= 5:
+			if y < ceiling and y > ceiling - 9 and absi(x - gate.x) <= 5:
 				continue
 			var end := y + 1
 			while end <= y + 6 and not solid(x, end):
@@ -386,15 +445,15 @@ func _anchor_fragments() -> void:
 
 
 func _weathering() -> void:
-	for y in range(DEPTH + 1):
-		var line := y * WIDTH
+	for y in range(depth + 1):
+		var line := y * width
 		_grid[line] = "bedrock"
-		_grid[line + WIDTH - 1] = "bedrock"
+		_grid[line + width - 1] = "bedrock"
 		if y < 2:
 			continue
-		for x in range(1, WIDTH - 1):
+		for x in range(1, width - 1):
 			var i := line + x
-			if y == DEPTH:
+			if y == depth:
 				_grid[i] = "bedrock"
 			elif _grid[i] == "rock" and absi(hash(Vector2i(i, seed_id))) % 100 < (4 if y < 20 else 8):
 				_grid[i] = "dense"
@@ -430,7 +489,7 @@ func _restore(protected: Dictionary) -> void:
 	for cache in _world.get("caches", []):
 		for y in range(int(cache.y) - 1, int(cache.y) + 2):
 			for x in range(int(cache.x) - 1, int(cache.x) + 2):
-				protected[y * WIDTH + HALF_WIDTH + x] = true
+				protected[y * width + half_width + x] = true
 	for key in _holes.keys():
 		var index := int(key)
 		if index < 0 or index >= _grid.size():
@@ -450,6 +509,9 @@ func _restore(protected: Dictionary) -> void:
 
 func _spawn_life() -> void:
 	spawns.clear()
+	if mainland != null:
+		mainland.populate(self, day)
+		return
 	_rng.seed = hash(Vector3i(seed_id, biome, day))
 	# One guaranteed crab per landing on a new planet. On return visits
 	# a removed ledge stays gone, so the crab looks for a nearby foothold.
@@ -460,12 +522,12 @@ func _spawn_life() -> void:
 				spawns.append({"x": tx, "y": p.y, "kind": "crab"})
 				break
 	var fauna := [["crab", "crab", "bat"], ["slime", "slime", "crab"], ["bat", "crab", "bat"]]
-	for floor_y in range(6, DEPTH, 6):
+	for floor_y in range(6, depth, 6):
 		for column in range(-47, 46, 12):
 			for trial in range(12):
 				var x := _rng.randi_range(column, column + 9)
 				var y := _rng.randi_range(floor_y - 1, floor_y + 4)
-				if y >= CEILING - 2 and y <= vault.y and absi(x - vault.x) <= 9:
+				if y >= ceiling - 2 and y <= vault.y and absi(x - vault.x) <= 9:
 					continue
 				if y < 10 and absi(x) < 28:
 					continue

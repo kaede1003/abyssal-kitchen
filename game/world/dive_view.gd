@@ -2,6 +2,7 @@ extends Node2D
 ## Renders the 480 × 270 pixel-art stage. Text and actionable controls live
 ## on the unscaled HUD instead, so Chinese characters stay sharp.
 
+const WeaponFX = preload("res://game/art/weapon_fx.gd")
 const Lighting = preload("res://game/world/dive_illumination.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Vista = preload("res://game/art/vista.gd")
@@ -48,12 +49,12 @@ func _target() -> Vector2:
 	var point: Vector2 = dive.actor - Vector2(240, 124)
 	point.x += clampf(dive.vel.x * 0.21, -22, 22)
 	point.y += clampf(dive.vel.y * 0.085, -12, 14)
-	if dive.fauna.boss_active:
+	if dive.fauna.boss_active or dive.fauna.aftermath.focus>0:
 		var arena: Vector2 = dive.center_of(dive.cave.vault)
 		point = Vector2(arena.x - 240, arena.y - 197)
 	# Keep the entire tool and helmet inside the frame at the bedrock edge.
-	var left: float = -(dive.cave.HALF_WIDTH + 1) * dive.TILE
-	var right: float = (dive.cave.HALF_WIDTH + 2) * dive.TILE - 480
+	var left: float = -(dive.cave.half_width + 1) * dive.TILE
+	var right: float = (dive.cave.half_width + 2) * dive.TILE - 480
 	point.x = clampf(point.x, left, right)
 	return point
 
@@ -123,13 +124,21 @@ func _draw() -> void:
 	var t: float = dive.elapsed
 	var feet: Vector2 = dive.actor + dive.FOOT
 	dive.cave.render(self, cam, feet, t)
+	if "harvest" in dive:dive.harvest.paint(self,dive,cam,t)
 	var rig: Vector2 = (dive.rope.anchor + dive.FOOT - cam).round()
 	if rig.y > -1 and rig.y < 372:
-		_surface(rig, t)
+		if is_zero_approx(dive.rope.anchor.y+dive.FOOT.y):
+			_surface(rig, t)
+		else:
+			# Short test-rig anchors hang from rock, never draw a ship underground.
+			_box(rig,-7,-15,14,7,INK)
+			_box(rig,-5,-14,10,3,AMBER)
+			_box(rig,-2,-11,4,4,CREAM)
 	# The immense upper coil must never hide the pilot's escape route.
 	if dive.fauna.boss_active and not dive.fauna.guardian.is_empty():
 		var worm: Dictionary = dive.fauna.guardian
 		_beast((worm.p - cam).round(), t, worm)
+	dive.fauna.aftermath.paint(self,cam,t)
 	_light.gather(dive,cam)
 	_wildlife()
 	_cable_layer.queue_redraw()
@@ -142,6 +151,7 @@ func _draw() -> void:
 		actor.m = m
 		var base: Vector2 = m.p+Vector2(0,7)
 		var size := Vector2(12,10) if m.kind=="mole" else Vector2(9,8)
+		if m.elite:size*=1.56
 		var axis := _light.prepare(actor,dive,cam,base-Vector2(0,size.y),size)
 		_ground_shade(base,size.x,axis)
 		n += 1
@@ -208,6 +218,7 @@ func _draw_surface_fx(c: CanvasItem) -> void:
 	_socket(c)
 	dive.cave.foreground(c,cam,dive.actor+dive.FOOT,dive.elapsed)
 	_combat_fx(c)
+	preload("res://game/world/outfit_overlay.gd").draw(c,dive,cam)
 	if dive.hover_cell != dive.NONE and not dive.recovering:
 		_reticle(c,dive.hover_cell,dive.elapsed)
 
@@ -377,26 +388,31 @@ func _socket(c: CanvasItem) -> void:
 
 
 func _diver(p: Vector2, t: float, c: CanvasItem) -> void:
-	var action := "idle"
-	var gear := "drill"
-	if dive.invincible > 0.6:
-		action = "hurt"
-	elif dive.firing > 0.0:
-		action = "shoot"
-		gear = Game.s.weapon
-	elif dive.drill_cell != dive.NONE:
-		action = "dig"
-	elif dive.climbing:
-		action = "climb"
-	elif not dive.grounded:
-		action = "jump"
-	elif absf(dive.vel.x) > 7:
-		action = "walk"
-	var pitch := atan2(dive.aim.y, absf(dive.aim.x))
-	Cast.chef(c, p, t, dive.facing, action, gear, 1.0, pitch)
+	if dive.firing>0.0:
+		var phase:=1.0-clampf(dive.firing/dive.firing_duration,0.0,1.0)
+		var weapon:String=dive.firing_weapon if not dive.firing_weapon.is_empty() else Game.s.weapon
+		Cast.Robot.draw(c,p,t,dive.firing_side,"shoot",weapon,1.0,dive.firing_pitch,Cast.Robot.current_look(c),phase)
+	else:
+		var action := "idle"
+		if dive.invincible > 0.6:
+			action = "hurt"
+		elif dive.drill_cell != dive.NONE:
+			action = "dig"
+		elif dive.climbing:
+			action = "climb"
+		elif not dive.grounded:
+			action = "jump"
+		elif absf(dive.vel.x) > 7:
+			action = "walk"
+		var pitch := atan2(dive.aim.y, absf(dive.aim.x))
+		Cast.chef(c, p, t, dive.facing, action, "drill", 1.0, pitch)
 	if dive.invincible > 0.0 and sin(t * 37.0) > 0.0:
 		_pixel(c, p, -9, -17, 2, 5, RED)
 		_pixel(c, p, 8, -18, 2, 5, RED)
+
+
+func weapon_fx(gun:Dictionary, direction:Vector2, lines:PackedVector2Array) -> void:
+	WeaponFX.fire(self,gun,direction,lines)
 
 
 func _beast(p: Vector2, t: float, m: Dictionary, c: CanvasItem = null) -> void:
@@ -405,15 +421,22 @@ func _beast(p: Vector2, t: float, m: Dictionary, c: CanvasItem = null) -> void:
 		return
 	var feet := p + Vector2(0, 7)
 	var action: String = m.state
+	if m.pattern in dive.fauna.Elites.SKILLS and action in ["charge","strike"]:
+		dive.fauna.Elites.warning(dive.fauna,c,m,t)
+	if m.pattern in dive.fauna.Hunt.LEAPS and action in ["charge","strike"]:
+		dive.fauna.Hunt.warning(c,m,cam,t)
 	if action == "charge":
 		action = "windup"
-		_warning(c, p, t, m)
+		if m.pattern not in dive.fauna.Hunt.LEAPS and m.pattern not in dive.fauna.Elites.SKILLS:
+			_warning(c, p, t, m)
 	elif m.hurt > 0:
 		action = "hurt"
 	if m.kind == "bat":
 		feet.y += roundf(sin(t * 7.0 + m.home.x) * 2.0)
 	dive.fauna.paint(c, feet, t, m, action)
-	if m.hp < m.total or m.state == "charge":
+	if m.elite:
+		dive.fauna.Elites.crest(c,p,t,m)
+	elif m.hp < m.total or m.state == "charge":
 		_pixel(c, p, -10, -16, 20, 4, INK)
 		_pixel(c, p, -9, -15, maxi(1, roundi(18.0 * m.hp / m.total)), 2, RED)
 
@@ -458,6 +481,7 @@ func _combat_fx(c: CanvasItem) -> void:
 		var tint := Color(e.color, 1.0 - u)
 		var from: Vector2 = (e.a - cam).round()
 		match e.kind:
+			"salvo": WeaponFX.draw(c,cam,e)
 			"beam":
 				var tip: Vector2 = (e.b - cam).round()
 				var weight := maxf(1.0, e.size * (1.0 - u))

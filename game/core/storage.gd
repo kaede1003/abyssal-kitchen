@@ -4,6 +4,7 @@ extends RefCounted
 const VERSION := 1
 const PHASES := ["intro","base","dive","dinner","credits","space","ending","landing"]
 const Catalog = preload("res://game/core/catalog.gd")
+const Arsenal = preload("res://game/world/arsenal.gd")
 var folder: String = "user://"
 var previous: String = ""
 var recovered: bool = false
@@ -38,6 +39,13 @@ func _valid(value: Variant) -> bool:
 		return false
 	if value.fuel<0 or value.fuel>int([12,12,14,11,14][value.get("hull",0)]):
 		return false
+	if not value.get("protection",{}) is Dictionary:return false
+	for part in value.get("protection",{}):
+		var tier:Variant=value.protection[part]
+		if not tier is int or tier<0 or tier>(8 if part=="bit" else 3):return false
+	var plan:Variant=value.world.get("continent",{})
+	if not plan is Dictionary:return false
+	if value.world.has("continent") and (plan.get("version")!=1 or not plan.get("story") is bool):return false
 	for k in ["book","field_stock","guards","charted","harvest"]:
 		if not value.get(k,{}) is Dictionary:
 			return false
@@ -58,7 +66,7 @@ func _valid(value: Variant) -> bool:
 		for id in value[k]:
 			if not value[k][id] is int or value[k][id]<0:
 				return false
-	return value.get("planet") is String and value.get("log") is Array and value.get("weapon") in ["pulse","blade"]
+	return value.get("planet") is String and value.get("log") is Array and Arsenal.valid(value)
 
 func _read_file(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -74,6 +82,9 @@ func _read_file(path: String) -> Dictionary:
 	if not _valid(value):
 		return {}
 	value.play_seconds = float(value.get("play_seconds",0.0))
+	# Early voyages stored just the active blade or gun.
+	if not value.has("modules"):value.modules=[]
+	value.sidearm=Arsenal.spare(value)
 	if not value.get("solar",{}).is_empty():
 		value.solar.time=float(value.solar.get("time",0.0))
 	if not value.get("flight",{}).is_empty():

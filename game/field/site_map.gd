@@ -45,7 +45,7 @@ func build(cave,world: Dictionary, saved:Dictionary) -> void:
 			for entry in world.get("strata",{}).get(section,[]):
 				_protected[int(entry[0])]=true
 		for cache in world.get("caches",[]):
-			_protected[int(cache.y)*cave.WIDTH+cave.HALF_WIDTH+int(cache.x)]=true
+			_protected[int(cache.y)*cave.width+cave.half_width+int(cache.x)]=true
 		saved["version"]=1
 		saved["progress"]={}
 		saved["layout"]=_plans(cave.seed_id)
@@ -58,6 +58,10 @@ func build(cave,world: Dictionary, saved:Dictionary) -> void:
 func _plans(seed_id:int) -> Array:
 	var plans: Array=[]
 	_place(plans,1,-4,3,-1,0)
+	if _field.mainland != null and not _legacy:
+		for hall in _field.mainland.halls:
+			_place(plans, hall.id, hall.x, hall.y, hall.side, hall.style)
+		return plans
 	_place(plans,5,-24,1,-1,0)
 	_place(plans,7,24,1,1,0)
 	# Paired upper halls supply all four craft traditions. Deeper sites
@@ -100,7 +104,7 @@ func _place(out:Array,id:int,x:int,y:int,dir:int,style:int) -> void:
 	if not _protected.is_empty():
 		for u in w:
 			for v in h:
-				var i:int=(v+y)*_field.WIDTH+_field.HALF_WIDTH+x+u*dir
+				var i:int=(v+y)*_field.width+_field.half_width+x+u*dir
 				if _protected.has(i):
 					return
 	_claimed[id]=true

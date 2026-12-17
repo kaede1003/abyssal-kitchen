@@ -28,7 +28,7 @@ func _ready() -> void:
 		if arg.begins_with("--shots=") and DisplayServer.get_name() != "headless":
 			shots = arg.trim_prefix("--shots=")
 			DirAccess.make_dir_recursive_absolute(shots)
-	Game.new_game("story", 42)
+	Game.new_scenario("story", 42)
 	Game.go("base")
 	check(Game.start_dive(), "Expedition begins")
 	d = Dive.new()
@@ -204,7 +204,7 @@ func _recall() -> void:
 	# During an animated recall the regular movement step is bypassed.
 	# The live survey must still follow the actor all the way up the shaft.
 	Game.settings.motion = true
-	Game.new_game("story", 42)
+	Game.new_scenario("story", 42)
 	Game.go("base")
 	check(Game.start_dive(), "Recall expedition began")
 	d = Dive.new()

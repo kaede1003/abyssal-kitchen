@@ -626,9 +626,9 @@ static func material_band(c: CanvasItem, box: Rect2, kind: int, joints: int,
 
 
 static func _sample_key(b) -> int:
-	# x is in [-48, 48], y in [0, 80]. Seven bits for x, three for the
-	# resource species and eight for the visible neighbourhood.
-	return (b.cell.y * 128 + b.cell.x + 64) * 2048 + b.deposit * 256 + b.visible_joints
+	# Nine horizontal bits cover the widest continental seed. Reserve three
+	# for the resource species and eight for its visible neighbourhood.
+	return (b.cell.y * 512 + b.cell.x + 256) * 2048 + b.deposit * 256 + b.visible_joints
 
 
 func ore_field(c: CanvasItem, cam: Vector2, minerals: Array, seed_id: int) -> void:

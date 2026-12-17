@@ -18,7 +18,7 @@ func _ready()->void:
 	Game.settings.autopause=false
 	Game.settings.motion=false
 	Game.fleet={"F01":true}
-	Game.new_game("story",42,1,73,4)
+	Game.new_scenario("story",42,1,73,4)
 	check(Game.s.look==73 and Game.s.hull==0,"Locked ship cannot be chosen")
 	Game.s.phase="base"
 	root=Control.new()
@@ -134,7 +134,7 @@ func _ship_skills()->void:
 	check(not Game.install_guard() and Game.s.credits==55,"Only charge once")
 	check(Game.switch_ship(0) and Game.s.protected_sky,"Retain purchased modules")
 	for hull in 5:
-		Game.new_game("endless",42,1,17,hull)
+		Game.new_scenario("endless",42,1,17,hull)
 		Game.s.climate=6
 		Records.hull_info(Game.s,hull)
 		Game.s.credits=400
@@ -181,7 +181,7 @@ func _previous()->void:
 
 func _walk()->void:
 	Game.fleet={"F01":true}
-	Game.new_game("story",42,1,0)
+	Game.new_scenario("story",42,1,0)
 	Game.s.phase="base"
 	camp=Camp.new()
 	UI.place(root,camp,UI.RECT)

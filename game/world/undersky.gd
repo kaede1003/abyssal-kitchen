@@ -25,6 +25,7 @@ var motion := true
 var current := 1
 var _anchor := PackedVector2Array()
 var _bound := false
+var _size := Vector2i.ZERO
 
 
 func _planet(c: CanvasItem, mine) -> void:
@@ -36,14 +37,25 @@ func _planet(c: CanvasItem, mine) -> void:
 			sky = clampi(int(state.get("climate", 0)), 0, 7)
 			var settings: Dictionary = session.get("settings")
 			motion = bool(settings.get("motion", true))
-	if _bound and seed_id == mine.seed_id and sky == climate:
+	var area := Vector2i(mine.width, mine.depth)
+	if _bound and seed_id == mine.seed_id and sky == climate and area == _size:
 		return
 	_bound = true
+	_size = area
+	horizon.resize(area)
 	seed_id = mine.seed_id
 	climate = sky
 	_anchor.resize(17)
 	for z in range(1, 17):
 		_anchor[z] = Vector2(Habitat.anchor(z, seed_id, climate)) * 20.0 + Vector2(10, 10)
+
+
+func tint_at(world: Vector2) -> Color:
+	var weights := horizon.weights(world)
+	var hue := Color(0, 0, 0, 0)
+	for key: int in weights:
+		hue += TINT[key] * float(weights[key])
+	return Color(hue,1.0)
 
 
 func paint(c: CanvasItem, cam: Vector2, mine, player: Vector2, t: float) -> void:
@@ -63,7 +75,7 @@ func paint(c: CanvasItem, cam: Vector2, mine, player: Vector2, t: float) -> void
 	if Atlas.halo:
 		var halo := Vector2(171 + 21 * sin(time * 0.4), 89 + 16 * cos(time * 0.23)).round()
 		c.draw_texture_rect(Atlas.halo, Rect2(VIEW * 0.5 - halo, halo * 2), false,
-				Color(TINT[current], 0.054 + 0.009 * sin(time * 0.9)))
+				Color(tint_at(eye), 0.054 + 0.009 * sin(time * 0.9)))
 
 
 func motes(c: CanvasItem, cam: Vector2, mine, player: Vector2, t: float) -> void:
@@ -73,7 +85,9 @@ func motes(c: CanvasItem, cam: Vector2, mine, player: Vector2, t: float) -> void
 	# Rooting in air directly above a solid tile means that a drilled-out
 	# hanging garden disappears on exactly the same frame as its support.
 	var tile := Vector2i((cam / 20).floor())
-	for y in range(maxi(tile.y, 1), tile.y + 15):
+	var expedition: Variant = c.get("dive") if "dive" in c else null
+	var live: bool = is_instance_valid(expedition) and "flora" in expedition and expedition.flora != null
+	for y in range(maxi(tile.y, 1), tile.y if live else tile.y + 15):
 		for x in range(tile.x, tile.x + 25):
 			var n := absi(hash(Vector3i(x, y, seed_id ^ 73981)))
 			if n % 6 != 0 or mine.tile(x, y) != "air" or not mine.solid(x, y + 1):

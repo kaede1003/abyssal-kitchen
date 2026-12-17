@@ -1,0 +1,22 @@
+{
+  "base": {
+    "seconds": 22,
+    "pilot": "dodge",
+    "level": 2,
+    "armor": 2,
+    "med_threshold": 30,
+    "supplies": {"med": 1, "air": 1, "bomb": 1}
+  },
+  "builds": [
+    {"name": "原装脉冲", "weapon": "pulse"},
+    {"name": "疾速脉冲", "weapon": "pulse", "parts": ["overdrive", "focus"]},
+    {"name": "连锁试作", "weapon": "arc", "parts": ["siphon", "ward"], "tuning": {"count": 3, "chain_scale": 0.78}}
+  ],
+  "scenarios": [
+    {"name": "傀儡小队", "target": "golem", "count": 3, "distance": 4.0},
+    {"name": "六节与共鸣", "target": "B014", "distance": 5.0}
+  ],
+  "seeds": [42, 73],
+  "control": true,
+  "trace": false
+}

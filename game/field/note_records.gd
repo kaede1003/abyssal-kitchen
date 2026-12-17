@@ -12,14 +12,14 @@ const RELIC := "在遗迹里打开宝箱，访古委托会自动结算。"
 
 static func anchor(zone: int) -> String:
 	if zone==14:
-		return "古门下方 · 深 55 m"
+		return "古门下方 · 深 %d m"%(Game.gate_depth()+11)
 	return Biome.hint(zone,Game.s.seed_id,Game.s.climate)
 
 
 static func boss_position(e: Dictionary) -> String:
 	if e.id != Game.s.warden:return "无尽航行"
-	var x := Cave.vault_column(Game.s.seed_id)
-	return "横坐标 %+d · 深 44 m" % x
+	var x := Cave.vault_column(Game.s.seed_id,Game.s.world.has("continent"))
+	return "横坐标 %+d · 深 %d m" % [x,Game.gate_depth()]
 
 
 static func ruin_hint(e: Dictionary) -> String:

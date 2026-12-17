@@ -320,7 +320,7 @@ func _night() -> Dictionary:
 func _story_to_endless() -> void:
 	# Campaign progression is exercised through real dinners. Only the daytime
 	# mining rewards and the boss victory are supplied by this fixture.
-	Game.new_game("story", 202609)
+	Game.new_scenario("story", 202609)
 	Game.go("base")
 	var first := _night()
 	var second := _night()
@@ -370,7 +370,7 @@ func _ready() -> void:
 	Game.test_mode = true
 	Game.settings.hints = true
 	var previous: Dictionary = Game.s
-	Game.new_game("story", 87391)
+	Game.new_scenario("story", 87391)
 	start = Game.s.duplicate(true)
 	_empty_pantry()
 	_memory_and_supply()

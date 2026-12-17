@@ -15,7 +15,8 @@ const NUMBERS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
 const CUES := {
 	"open": "bell", "sit": "bell", "cook": "cook", "serve": "serve",
 	"cash": "cash", "clue": "clue", "angry": "angry", "guard": "select",
-	"late": "back", "tea": "tea", "queue": "select", "close": "win"
+	"late": "back", "tea": "tea", "queue": "select", "close": "win",
+	"hatch": "servo", "latch": "hiss", "lift": "thruster"
 }
 
 var shift: Shift
@@ -167,8 +168,20 @@ func _prep() -> void:
 
 func _description(id: String, index: int) -> String:
 	var recipe: Dictionary = shift.recipes[id]
+	var source := ""
+	if Shift.SPECIALTIES.has(id) and (Game.s.world.has("continent") or shift.specialty_count(id)>0):
+		var rare: Dictionary = Shift.SPECIALTIES[id]
+		var where: String = Game.Catalog.ITEMS[rare.item][5].get_slice("。",0)
+		var n := mini(shift.servings(id),shift.specialty_count(id))
+		var selected: bool = shift.d.special == id
+		source = "\n%s   ·   %s   ·   %s" % [rare.name,Game.item_name(rare.item),where]
+		if n>0:
+			var regular := shift.servings(id)-n
+			source += "\n特制 %d 份" % n
+			if regular>0:
+				source += "   ·   %s %d 份，每份 %d 星币" % [recipe.name,regular,shift.price(id,selected)]
 	if recipe.level > shift.level("stove"):
-		return "%s   ·   炉灶 %d 级解锁" % [recipe.name, recipe.level]
+		return "%s   ·   炉灶 %d 级解锁" % [recipe.name, recipe.level] + source
 	var needs := PackedStringArray()
 	for item in recipe.cost:
 		needs.append("%s ×%d（余 %d）" % [Game.item_name(item), recipe.cost[item], Game.count(item)])
@@ -177,14 +190,15 @@ func _description(id: String, index: int) -> String:
 		return "选择只卖烤饼   ·   %d\n保留仓库食材和全部特色小吃。" % (index + 1)
 	if not shift.servings(id):
 		action = "食材不足"
-	return "%s\n%s\n招牌优先供应，售价提高 25%%。" % [action, "  ".join(needs)]
+	return "%s\n%s\n招牌优先供应，售价提高 25%%。" % [action, "  ".join(needs)] + source
 
 
 func _show_selection() -> void:
 	for i in range(menu.size()):
 		var entry := menu[i]
 		var selected: bool = entry.id == shift.d.special
-		entry.select(selected, shift.price(entry.id, selected))
+		var portions := mini(shift.servings(entry.id),shift.specialty_count(entry.id))
+		entry.select(selected, shift.price(entry.id,selected,portions>0), Shift.SPECIALTIES.get(entry.id,{}), portions)
 		UI.tip(entry.button, _description(entry.id, i))
 	var plain: bool = shift.d.special == "bread"
 	var keep := shift.keep_snacks_on_bread()
@@ -305,7 +319,20 @@ func _orders() -> void:
 			payments[i].position.y = room.seat(i).y - 114 - roundf(minf(1.0, guest.time) * 17)
 	var next := shift.urgent()
 	var booked: bool = shift.d.ticket >= 0
-	serve.update("已接" if booked else "接单", next < 0 or booked)
+	if shift.all_seats_clear() and shift.d.shuttle.phase != "away":
+		var phase: String = shift.d.shuttle.phase
+		var status := "登舰" if phase == "docked" else "起飞" if phase == "lift" else "关舱"
+		serve.update(status, true)
+		serve.caption.modulate = Art.GLASS
+		serve.figure.modulate = Color.WHITE
+		var symbol := serve.figure as UI.PixelIcon
+		if symbol.key != "shuttle":
+			symbol.key = "shuttle"
+			symbol.queue_redraw()
+			UI.tip(serve.button,"接驳艇离港后自动结账。")
+		serve.button.accessibility_name = status
+	else:
+		serve.update("已接" if booked else "接单", next < 0 or booked)
 	tea.update("×%d" % shift.d.tea, next < 0 or shift.d.tea < 1)
 	speed.update("%d 倍" % shift.d.speed, false, shift.d.speed == 2)
 
@@ -314,17 +341,25 @@ func _report() -> void:
 	var r: Dictionary = shift.d.report
 	var perfect: bool = r.served == r.total
 	var snacks := int(r.get("bonus_dishes",0))
+	var extra := int(r.get("rare_sales",0))
 	UI.label(layer,"今晚入账",Rect2(92,608,148,40),22,Art.BROWN)
 	Marks.stamp(layer,"满堂彩" if perfect else "已结账",Rect2(267,609,109,37))
 	UI.icon(layer,"coin",Vector2(113,678),4.0)
 	var sum := UI.label(layer,"",Rect2(150,640,235,71),42,Art.PRINT)
 	_figure(sum,"+%d" % r.earned,42)
-	var summary := UI.label(layer,"",Rect2(92,698 if snacks else 717,298,41),24,Art.BROWN)
+	var summary := UI.label(layer,"",Rect2(92,698 if snacks or extra else 717,298,41),24,Art.BROWN)
 	_figure(summary,"菜金 %d    小费 %d" % [r.base,r.tips],24)
-	if snacks > 0:
+	if snacks > 0 or extra > 0:
 		bonus_line = UI.label(layer,"",Rect2(92,735,298,36),24,Art.LEAF)
-		_figure(bonus_line,"含小吃 %d 份    +%d" % [snacks,int(r.get("bonus_sales",0))],24)
+		var snack_total := int(r.get("bonus_sales",0))
+		var caption := "含小吃 %d 份    +%d" % [snacks,snack_total]
+		if extra>0:
+			caption = "小吃 +%d    特制 +%d" % [snack_total,extra] if snacks else "含特制加价    +%d" % extra
+		_figure(bonus_line,caption,24)
 		var sold := PackedStringArray()
+		for id in r.get("specialties",{}):
+			if Shift.SPECIALTIES.has(id):
+				sold.append("%s  ×%d" % [Shift.SPECIALTIES[id].name,r.specialties[id]])
 		for id in r.get("garnishes",{}):
 			sold.append("%s  ×%d" % [Game.item_name(id),r.garnishes[id]])
 		if not sold.is_empty():
@@ -402,6 +437,8 @@ func _cue(event: String, seat: int, line: String) -> void:
 		var pan := 0.0
 		if seat >= 0:
 			pan = (room.seat(seat).x - 720) / 720.0
+		elif event in ["hatch","latch","lift"]:
+			pan = -0.65
 		Sound.fx(CUES[event], pan)
 	if line.is_empty() or seat < 0 or stage != "service":
 		return

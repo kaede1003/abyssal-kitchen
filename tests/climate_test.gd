@@ -51,7 +51,7 @@ func _ready() -> void:
 		check(Climate._sheets[j].get_size()==[Vector2(1672,941),Vector2(1672,941),Vector2(672,768),Vector2(768,512)][j],"Layer dimensions")
 	var capture:=DisplayServer.get_name()!="headless"
 	for i in range(8):
-		Game.new_game("story",42)
+		Game.new_scenario("story",42)
 		Game.go("base")
 		Game.settings.motion=true
 		Game.s.hull=[0,2,3,4,1,4,0,2][i]

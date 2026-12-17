@@ -35,7 +35,7 @@ func native_roots(field) -> void:
 	# Random passages can isolate pieces before the first dive. Rivet only
 	# such native formations to the rear vein. These sockets are visible and
 	# drillable. They are never assigned to a fragment created by digging.
-	_width = field.WIDTH
+	_width = field.width
 	_grid = field._grid
 	_sides = PackedInt32Array([_width, -1, 1, -_width])
 	_parent.resize(_grid.size())
@@ -102,7 +102,7 @@ func protected_cells(save: Dictionary) -> Dictionary:
 
 
 func setup(field, save: Dictionary) -> void:
-	_width = field.WIDTH
+	_width = field.width
 	_grid = field._grid
 	_sides = PackedInt32Array([_width, -1, 1, -_width])
 	_visit.resize(_grid.size())

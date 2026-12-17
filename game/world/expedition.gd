@@ -7,10 +7,12 @@ const Caverns = preload("res://game/world/caverns.gd")
 const Sight = preload("res://game/world/undersky_sight.gd")
 const Tether = preload("res://game/world/dive_tether.gd")
 const Fauna = preload("res://game/world/dive_fauna.gd")
+const Arsenal = preload("res://game/world/arsenal.gd")
 const View = preload("res://game/world/dive_view.gd")
 const Hud = preload("res://game/world/dive_hud.gd")
 const Habitats = preload("res://game/world/habitats.gd")
 const Wildlife = preload("res://game/field/life.gd")
+const Outfit = preload("res://game/core/outfit.gd")
 const TILE := Caverns.TILE
 const FOOT := Vector2(0, 9)
 const NONE := Vector2i(-999, -999)
@@ -27,6 +29,7 @@ var cave := Caverns.new()
 var rope := Tether.new()
 var fauna := Fauna.new()
 var life
+var flora
 var view
 var hud
 var actor: Vector2:
@@ -41,6 +44,8 @@ var air_max: float
 var deepest := 0
 var depth := 0
 var exposure := "air"
+var immersion := 0.0
+var wake_delay := 0.0
 var submerged := false
 var grounded := false
 var climbing := false
@@ -55,11 +60,20 @@ var drill_part := 0.0
 var firing := 0.0
 var invincible := 0.0
 var strike_cooldown := 0.0
+var strike_interval := 0.0
+var siphon_timer := 0.0
+var combat_tuning: Dictionary = {} # Transient lab overrides, never written to disk.
+var firing_weapon := ""
+var firing_duration := .20
+var firing_pitch := 0.0
+var firing_side := 1
 var winch_speed := 0.0
 var elapsed := 0.0
 var caches: Array = []
 var seen := PackedByteArray()
 var sight := Sight.new()
+var harvest:=preload("res://game/world/deep_harvest.gd").new()
+var field_kit: Outfit
 var near_cache := -1
 var hint_text := ""
 var hint_time := 0.0
@@ -122,21 +136,27 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var s: Dictionary = Game.s
 	var world: Dictionary = s.world
-	cave.setup(int(s.seed_id), int(s.biome), int(s.day), world)
+	cave.setup(Game.s.seed_id, int(s.biome), int(s.day), world)
+	harvest.setup(self)
 	world.gate_x = cave.gate.x
 	world.gate_y = cave.gate.y
 	caches = world.get("caches", [])
 	seen = Marshalls.base64_to_raw(world.get("seen", ""))
-	if seen.size() != Caverns.WIDTH * (Caverns.DEPTH + 1):
-		seen.resize(Caverns.WIDTH * (Caverns.DEPTH + 1))
+	if seen.size() != cave.width * (cave.depth + 1):
+		seen.resize(cave.width * (cave.depth + 1))
 		seen.fill(0)
 	var saved: Dictionary = s.dive
+	if Outfit.enabled(s) and combat_tuning.is_empty():
+		field_kit = Outfit.new(s,saved.get("field_kit",{}))
 	elapsed = saved.get("elapsed", 0.0)
 	hp_max = Game.attr("hp")
 	air_max = Game.attr("oxygen")
 	hp = saved.get("hp", hp_max)
 	oxygen = saved.get("air", air_max)
 	invincible = saved.get("safe", 0.0)
+	strike_cooldown = clampf(saved.get("reload",0.0),0.0,20.0)
+	strike_interval = maxf(strike_cooldown,float(saved.get("interval",0.0)))
+	siphon_timer = clampf(saved.get("siphon",0.0),0.0,Arsenal.REPAIR_DELAY)
 	deepest = saved.get("deepest", 0)
 	facing = saved.get("facing", 1)
 	vel = Vector2(saved.get("vx", 0.0), saved.get("vy", 0.0))
@@ -160,6 +180,8 @@ func _ready() -> void:
 	add_child(hud)
 	life=Wildlife.new()
 	life.setup(self)
+	flora = preload("res://game/world/dive_flora.gd").new()
+	flora.setup(self)
 	if hp <= 0.0:
 		show_card("death")
 	sync_save()
@@ -182,8 +204,11 @@ func sync_save() -> void:
 		"elapsed": elapsed, "hp": hp, "air": oxygen, "deepest": deepest,
 		"vx": vel.x, "vy": vel.y, "facing": facing, "safe": invincible,
 		"death": death_cause, "rope": rope.packed(), "braked": _braked,
+		"reload": strike_cooldown, "interval": strike_interval, "siphon": siphon_timer,
 		"foes": fauna.packed(), "suspended": suspended,
 	}
+	if field_kit:
+		Game.s.dive.field_kit = field_kit.packed()
 
 
 func _notification(what: int) -> void:
@@ -251,7 +276,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					KEY_E:
 						if _closest_cache() >= 0:
 							collect_cache()
-						elif not cave.sites.use(self,NONE) and not (life and life.use(self,NONE)):
+						elif not harvest.use(self,NONE) and not cave.sites.use(self,NONE) and not (life and life.use(self,NONE)) and not (flora and flora.use(self,NONE)):
 							collect_cache()
 					_: return
 		get_viewport().set_input_as_handled()
@@ -264,10 +289,13 @@ func _unhandled_input(event: InputEvent) -> void:
 					collect_cache()
 					get_viewport().set_input_as_handled()
 					return
-				if cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer())):
+				if harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
 					get_viewport().set_input_as_handled()
 					return
 				if life and life.use(self, tile_at(pointer())):
+					get_viewport().set_input_as_handled()
+					return
+				if flora and flora.use(self, tile_at(pointer())):
 					get_viewport().set_input_as_handled()
 					return
 				_left_held = true
@@ -293,8 +321,8 @@ func toggle_card(id: String) -> void:
 
 func show_card(id: String) -> void:
 	_release_controls()
-	if id=="book":
-		# Starring a specimen autosaves. First capture the current dive
+	if id in ["book","chef"]:
+		# Starring a specimen or equipping a module autosaves. First capture the current dive
 		# to prevent the new entry from being paired with stale terrain.
 		sync_save()
 	card = id
@@ -426,10 +454,15 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	if not shot.is_zero_approx():
 		_aim(shot)
 		if strike_cooldown <= 0.0:
-			var ranged: bool = Game.s.weapon == "pulse"
-			strike_cooldown = 0.24 if ranged else 0.36
-			firing = 0.20
-			fauna.attack(aim, ranged, assist)
+			var stats := weapon_stats()
+			strike_interval = stats.cooldown
+			strike_cooldown = strike_interval
+			firing_weapon = stats.id
+			firing_side = facing
+			firing_pitch = atan2(aim.y,absf(aim.x))
+			firing_duration = minf(strike_interval,.20 if stats.id in ["pulse","blade"] else .32)
+			firing = firing_duration
+			fauna.attack(aim, stats.ranged, assist)
 	_cancel_drill_if_idle(mine)
 	if not mine.is_zero_approx() and firing <= 0.0:
 		_aim(mine)
@@ -438,9 +471,13 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		_survey_pointer()
 	_update_position()
 	_breathe(dt)
+	if field_kit:
+		field_kit.tick(self,dt)
 	if hp > 0.0:
 		fauna.tick(dt)
 		if life:life.tick(self,dt)
+		if flora:
+			flora.tick(self, dt)
 	if hp <= 0.0:
 		_die()
 		return
@@ -453,6 +490,7 @@ func _tick_timers(dt: float) -> void:
 	firing = maxf(0.0, firing - dt)
 	invincible = maxf(0.0, invincible - dt)
 	strike_cooldown = maxf(0.0, strike_cooldown - dt)
+	siphon_timer = maxf(0.0,siphon_timer-dt)
 	hint_time -= dt
 	_pointer_time -= dt
 	_full_time -= dt
@@ -536,11 +574,30 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		_coyote = 0.0
 		Sound.fx("jump")
 		view.burst(actor + FOOT, Color("d2cebc"), 4, 20)
-	vel.y = minf(vel.y + (235.0 if in_fluid else 392.0) * dt, 83.0 if in_fluid else 202.0)
+	# Displacement and drag balance near the surface. The down thruster
+	# overrides buoyancy without disabling the rope or collision response.
+	if in_fluid:
+		var drag := (10.0 if exposure=="swamp" else 6.2)*immersion
+		var lift := (580.0 if exposure=="swamp" else 740.0)*immersion
+		vel.y = (vel.y + dt*(392.0-lift)) / (1.0+dt*drag)
+		if down:
+			vel.y = move_toward(vel.y, 43.0 if exposure=="swamp" else 81.0, 1250.0*dt)
+		vel.y = minf(vel.y, 202.0-116.0*immersion)
+		wake_delay -= dt
+		if wake_delay<=0 and absf(vel.x)+absf(vel.y)>24.0:
+			wake_delay = .17
+			if submerged:
+				view.bubbles(actor + FOOT, exposure)
+			else:
+				view.burst(actor + Vector2(0, 9.0-18.0*immersion), Color("a1edff") if exposure=="water" else Color("fac787") if exposure=="lava" else Color("acd36c"), 3, 19)
+	else:
+		vel.y = minf(vel.y + 392.0*dt, 202.0)
 	if rope.move_axis(0, vel.x * dt):
 		vel.x = 0.0
 	var before := vel.y
-	var hit := rope.move_axis(1, vel.y * dt)
+	var drop := vel.y * dt
+	var step := field_kit.descent(self,drop) if field_kit else drop
+	var hit := rope.move_axis(1,step) or step < drop
 	grounded = hit and before >= 0.0
 	if hit:
 		vel.y = 0.0
@@ -588,22 +645,26 @@ func _breathe(dt: float) -> void:
 func _update_position() -> void:
 	var cell := tile_at(actor)
 	var old := exposure
-	var mask := cave.fluid_at(actor - Vector2(0, 3))
-	submerged = mask != "air"
-	exposure = mask
-	# Water at the ankles slows movement but does not cover the breather.
-	# Even a shallow lava stream burns on contact with either boot.
-	for dx in [-4, 0, 4]:
-		var foot := actor + Vector2(dx, 8.75)
-		var contact := cave.fluid_at(foot)
-		if contact == "lava":
-			exposure = contact
-			break
-		if exposure == "air" and contact != "air" and cave.fluid_at(foot - Vector2(0, 1)) != "air":
-			exposure = contact
-	if old != exposure and (wet() or old in ["water", "swamp", "lava"]) and view != null:
-		Sound.fx("splash")
-		view.burst(actor, Color("ff9050") if exposure == "lava" else Color("82dbe0"), 7, 45)
+	# Sample the actual fluid height on both sides of the hull, even
+	# across two neighbouring cells. A single molten contact is hazardous.
+	submerged = cave.fluid_at(actor - Vector2(0, 3)) != "air"
+	exposure = "air"
+	var volume := 0.0
+	for dx in [-4,0,4]:
+		for i in 7:
+			var contact := cave.fluid_at(actor + Vector2(dx, -8.75 + i*17.5/6))
+			if contact == "air":continue
+			volume += 1.0
+			if exposure=="air" or contact=="lava" or (contact=="swamp" and exposure=="water"):
+				exposure = contact
+	immersion = volume/21.0
+	if old != exposure and view != null:
+		var kind := old if exposure=="air" else exposure
+		var tint := Color("ff9050") if kind=="lava" else Color("9cc577") if kind=="swamp" else Color("82dbe0")
+		var at := actor + FOOT - Vector2(0,18.0*immersion)
+		Sound.fx("hiss" if kind=="lava" else "splash")
+		view.burst(at,tint,7+int(absf(vel.y)/16),35+absf(vel.y)*.31)
+		view.ring(at,tint,12.0,.24)
 	depth = maxi(0, roundi((actor.y + FOOT.y) / TILE))
 	deepest = maxi(deepest, depth)
 	if cell != _previous:
@@ -611,19 +672,24 @@ func _update_position() -> void:
 		_reveal(cell)
 		if depth >= 40 and not Game.s.achievements.has("deep"):
 			Game.achieve("deep")
-	elif sight.needs_refresh(cave, elapsed, fauna.boss_active):
+	elif sight.needs_refresh(cave, elapsed, fauna.boss_active or fauna.aftermath.focus>0.0):
 		_reveal(cell)
 	near_cache = _closest_cache()
 
 
 func _reveal(cell: Vector2i) -> void:
-	sight.scan(cave, cell, seen, fauna.boss_active, elapsed)
+	sight.scan(cave, cell, seen, fauna.boss_active or fauna.aftermath.focus>0.0, elapsed,
+		field_kit.lamp if field_kit and combat_tuning.is_empty() else 0)
 
 
 func hurt(amount: float, source: Vector2, cause: String) -> void:
 	if invincible > 0.0 or recovering or hp <= 0.0:
 		return
 	invincible = 0.80
+	var guard: float = weapon_stats().guard
+	if guard>0.0 and amount>0.0:
+		amount *= 1.0-guard
+		view.ring(actor,Arsenal.TINT.ward,17.0,.26)
 	suspended = false
 	hp = maxf(0.0, hp - amount)
 	if not source.is_equal_approx(actor):
@@ -655,10 +721,10 @@ func hint(text: String, duration := 2.6) -> void:
 
 func surveyed(tile:Vector2i)->bool:
 	if tile.y<0:return true
-	if tile.y>Caverns.DEPTH or absi(tile.x)>Caverns.HALF_WIDTH:return false
+	if tile.y>cave.depth or absi(tile.x)>cave.half_width:return false
 	if fauna.boss_active and absi(tile.x-cave.vault.x)<=9 and tile.y>=cave.gate.y and tile.y<=cave.vault.y+1:
 		return true
-	return seen[tile.y*Caverns.WIDTH+tile.x+Caverns.HALF_WIDTH]!=0
+	return seen[tile.y*cave.width+tile.x+cave.half_width]!=0
 
 func _survey_pointer() -> void:
 	if hud and not hud._active.is_empty():return
@@ -702,7 +768,7 @@ func _drill(dt: float) -> void:
 		drill_cell = target
 		drill_part = 0.0
 	hover_cell = target
-	if target == NONE:
+	if target == NONE or (field_kit and not field_kit.allows(self,target)):
 		return
 	var kind := cave.tile(target.x, target.y)
 	var duration := cave.hardness(target.x, target.y)
@@ -730,6 +796,8 @@ func _drill(dt: float) -> void:
 
 
 func _excavate(cell: Vector2i, blast: bool) -> void:
+	if field_kit and not field_kit.allows(self,cell,blast):
+		return
 	var kind := cave.tile(cell.x, cell.y)
 	if cave.hardness(cell.x, cell.y) < 0 or (kind == "gate" and int(Game.s.clues) < 3):
 		return
@@ -768,7 +836,7 @@ func _survey_seam(cell:Vector2i,kind:String)->void:
 	if not adjacent or cell.x==Game.s.site_x:return
 	var region:=Habitats.zone_at(cell.x,cell.y,Game.s.seed_id,Game.s.climate)
 	var variant:=int(absi(hash(Vector3i(cell.x,cell.y,Game.s.seed_id)))%3)
-	if region==14 and cell.y==55:
+	if region==14 and cell.y==cave.ceiling+11:
 		var offset:=(cell.x-cave.gate.x)*signi(cave.gate.x)
 		variant=0 if offset<=-5 else 2 if offset>=6 else 1
 	var r:Dictionary=Game.Records.db().places[(region-1)*3+variant]
@@ -820,10 +888,14 @@ func use_supply(id: String) -> void:
 	_supply_cooldown = 0.24
 
 
+func weapon_stats(id := "") -> Dictionary:
+	return Arsenal.profile(Game.s,id,combat_tuning)
+
+
 func swap_weapon() -> void:
 	if finished or recovering or not card.is_empty():
 		return
-	Game.s.weapon = "pulse" if Game.s.weapon == "blade" else "blade"
+	Arsenal.swap(Game.s)
 	Sound.fx("select")
 
 
@@ -954,7 +1026,7 @@ func _step_terrain(dt: float) -> void:
 	var dust := 0
 	for e in events:
 		var i: int = e[1]
-		var cell := Vector2i(i % Caverns.WIDTH - Caverns.HALF_WIDTH, i / Caverns.WIDTH)
+		var cell := Vector2i(i % cave.width - cave.half_width, i / cave.width)
 		var p := center_of(cell)
 		var kind: String = e[2]
 		var near := absf(p.x - actor.x) < 264.0 and absf(p.y - actor.y) < 169.0
@@ -967,6 +1039,8 @@ func _step_terrain(dt: float) -> void:
 					view.burst(p + Vector2(0, 7), Color("e7c58d"), 3, 23.0)
 					breaking = true
 			"fall":
+				if flora:
+					flora.crush(self, cell)
 				if fauna.has_method("rock_hit"):
 					fauna.rock_hit(cell, kind, e[3])
 				if absf(actor.x - p.x) < 14.8 and absf(actor.y - p.y) < 16.5:
@@ -998,7 +1072,7 @@ func _step_terrain(dt: float) -> void:
 func _nearest_gap(origin: Vector2i, body := Vector2(6, 7)) -> Vector2:
 	# Search the perimeter of increasing diamonds, preferring the top of a
 	# newly landed stone. Caches and creatures must never end up inside it.
-	for radius in range(1, Caverns.DEPTH + 3):
+	for radius in range(1, cave.depth + 3):
 		for x in range(-radius, radius + 1):
 			var extent := radius - absi(x)
 			for delta in [-extent, extent]:

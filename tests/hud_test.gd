@@ -21,7 +21,7 @@ func _ready() -> void:
 	Game.settings.motion = false
 	Game.settings.hints = true
 	Sound.set_levels(0, 0, 0)
-	Game.new_game("story", 43)
+	Game.new_scenario("story", 43)
 	Game.go("base")
 	Game.start_dive()
 	d = Dive.new()

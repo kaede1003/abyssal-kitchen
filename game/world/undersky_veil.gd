@@ -6,7 +6,7 @@ const SHEET = preload("res://game/art/strata/fog.png")
 const Atlas = preload("res://game/world/cavern_atlas.gd")
 const SIZE := Vector2(20, 20)
 const PATCH := Vector2(40, 40)
-const BOUNDS := Rect2i(-48, 0, 97, 81)
+var bounds := Rect2i(-48, 0, 97, 81)
 var _cache := Vector2i(-1000, -1000)
 var _focus := Vector2i(-1000, -1000)
 var _battle := false
@@ -19,9 +19,9 @@ func known(seen: PackedByteArray, x: int, y: int, gate: Vector2i, battle: bool) 
 		return true
 	if battle and absi(x - gate.x) <= 10 and y >= gate.y - 1 and y <= gate.y + 10:
 		return true
-	if not BOUNDS.has_point(Vector2i(x, y)):
+	if not bounds.has_point(Vector2i(x, y)):
 		return false
-	return seen[y * BOUNDS.size.x + x - BOUNDS.position.x] != 0
+	return seen[y * bounds.size.x + x - bounds.position.x] != 0
 
 
 func _index(seen: PackedByteArray, start: Vector2i, gate: Vector2i, battle: bool) -> void:
@@ -49,8 +49,9 @@ func paint(c: CanvasItem, cam: Vector2, mine, player: Vector2) -> void:
 	var run: Variant = c.get("dive") if "dive" in c else null
 	if not is_instance_valid(run) or not "seen" in run:
 		return
+	bounds=Rect2i(-mine.half_width,0,mine.width,mine.depth+1)
 	var seen: PackedByteArray = run.seen
-	if seen.size() != BOUNDS.size.x * BOUNDS.size.y:
+	if seen.size() != bounds.size.x * bounds.size.y:
 		return
 	var gate: Vector2i = mine.gate
 	var focus := Vector2i(((player - Vector2(0, 9)) / SIZE).floor())

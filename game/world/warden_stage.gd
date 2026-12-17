@@ -291,20 +291,15 @@ func draw(b, f, c: CanvasItem, t: float, m: Dictionary) -> void:
 	Rig.paint(c,b,p,t,q,hit,ink,spin)
 	_front(c,b,m,p,t,q,hit)
 	if m.state == "charge" or m.state == "strike":
-		_lashing(c,b,p,b.origin-cam,m,t)
+		_lashing(c,b,cam,m,t)
 		_lanes.paint(self,b,f,c,m,cam,t)
 
 
-func _lashing(c: CanvasItem, b, p: Vector2, floor_pos: Vector2, m: Dictionary, time: float) -> void:
-	# Reachable, articulated forelimb. Its tip is also the blade collider.
-	var start := p+Vector2(b.face*33,23)
-	var mark := floor_pos+Vector2(-b.face*26,-24)
-	var align := 1.0 if m.state=="charge" else clampf(m.timer/m.window,0,1)
-	var end := start.lerp(mark,align)
+func _lashing(c: CanvasItem, b, cam: Vector2, m: Dictionary, time: float) -> void:
+	# Render the exact same articulated chain used by weapon intersection.
 	var ink := tint(b.no)
-	for i in range(5,-1,-1):
-		var s := i/5.0
-		var joint := start.lerp(end,s)+Vector2(0,4.0*sin(s*PI)*sin(time*6))
+	for i in range(b.lash.size()-1,-1,-1):
+		var joint:Vector2=b.lash[i]-cam
 		if i==5:
 			halo(c,joint,12,ink,0.37)
 			gem(c,joint,4.8,ICE if m.brace else ink,time*2)

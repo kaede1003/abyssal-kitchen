@@ -3,6 +3,7 @@ extends Node
 ## resources, unlocks, coordinates, damage, stats or campaign progress.
 ## godot --headless res://tests/voyage_test.tscn [-- --seed=42 --seed=43 --no-bombs]
 
+const HuntPilot = preload("res://tests/hunt_inputs.gd")
 const Comic = preload("res://game/screen/comic.gd")
 const Camp = preload("res://game/screen/camp.gd")
 const Dive = preload("res://game/world/expedition.gd")
@@ -215,8 +216,11 @@ func _trip(x: int, hunt: bool) -> bool:
 			gate_ready = true
 		# S drills downward. At a visible threat, release S and hold K.
 		# Push through lava immediately instead of standing in it to fight.
-		if dive.fauna.boss_active or (dive.fauna.combat and dive.exposure!="lava"):
-			saw_boss = saw_boss or dive.fauna.boss_active
+		if dive.fauna.boss_active:
+			saw_boss=true
+			HuntPilot.run(dive,DT)
+			continue
+		if dive.fauna.combat and dive.exposure!="lava":
 			var ray: Vector2 = dive.fauna.assist(Vector2.RIGHT)
 			dive.advance(DT,0,false,false,Vector2.ZERO,ray,true)
 		else:
@@ -362,7 +366,7 @@ func _story(planet_seed: int) -> void:
 	spent = 0
 	bought.clear()
 	visited.clear()
-	Game.new_game("story",planet_seed)
+	Game.new_scenario("story",planet_seed)
 	var initial_cash: int = Game.s.credits
 	_check(Game.s.phase=="intro" and Game.s.clues==0 and Game.s.fuel==0 and Game.s.repaired==0,"Fresh stranded ship")
 	print("Voyage %d · %s" % [Game.s.seed_id, Game.s.planet])

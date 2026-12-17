@@ -2,6 +2,7 @@ extends "res://tests/reel.gd"
 ## Drive the real scenes, including their ordinary HUD, visibility and audio.
 ## In a fresh campaign, controls run at 60 Hz and two ticks make a movie frame.
 ## Later chapters use the unmodified checkpoints earned in voyage_test.
+const HuntPilot = preload("res://tests/hunt_inputs.gd")
 const DT:=1.0/60.0
 var dive
 var ticks:=0
@@ -23,7 +24,7 @@ func _ready()->void:
 		else:
 			kind=arg
 	if kind=="well":
-		Game.new_game("story",42)
+		Game.new_scenario("story",42)
 		Game.go("base")
 		_check(Game.start_dive(),"Deploy from the first well")
 	else:
@@ -199,10 +200,15 @@ func _guardian()->void:
 		if dive.fauna.boss_active and not seen:
 			seen=true
 			print("Frame ",Engine.get_process_frames()," guardian")
-		await _step(0,Vector2.ZERO if fire else Vector2.DOWN,fire)
+		if dive.fauna.boss_active:
+			HuntPilot.run(dive,DT)
+			ticks+=1
+			if ticks%2==0:await get_tree().process_frame
+		else:
+			await _step(0,Vector2.ZERO if fire else Vector2.DOWN,fire)
 	_check(seen and Game.s.boss_dead and dive.hp>0 and Game.count("core",true)==1,"Guardian defeated, one core")
 	print("Hero HP ",dive.hp)
-	await _rest(75)
+	await _rest(112)
 	key(KEY_R)
 	await frames(25)
 	key(KEY_ENTER)

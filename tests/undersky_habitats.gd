@@ -81,7 +81,7 @@ func _ready() -> void:
 	Sound.set_levels(0, 0, 0)
 	var output := OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(output)
-	Game.new_game("story", 42)
+	Game.new_scenario("story", 42)
 	var sky := int(Game.s.get("climate", 0))
 	dive = Survey.new()
 	dive.cave.setup(42, 0, 1, {})

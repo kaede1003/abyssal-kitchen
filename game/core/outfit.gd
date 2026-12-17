@@ -1,0 +1,205 @@
+extends RefCounted
+## The survey rig belongs to the crew. Expedition-local warning timers belong
+## to the dive, and equipment purchases never alter ship or combat gear.
+const Habitats = preload("res://game/world/habitats.gd")
+const Catalog = preload("res://game/core/catalog.gd")
+const IDS := ["bit","mask","rod","lamp","shell"]
+const LABEL := {"bit":"破层钻头","mask":"防毒面具","rod":"避雷针","lamp":"探照头灯","shell":"隔热甲"}
+const LIMIT := [19,31,43,63,84,108,132,160,192]
+const FIELD_ONLY := ["carapace","antitoxin"]
+const SOURCES := {
+	2:["西 24 · 26 m","镜钳岩蟹"],
+	4:["东 36 · 58 m","逐金鼹王"],
+	5:["东 76 · 72 m","毒沼琥珀"],
+	6:["西 52 · 92 m","焚脉傀儡"]
+}
+const FILTER := [.90,.54,.23,0.0]
+const SHOCK := [14,9,4,0]
+const HEAT := [8,5,2,0]
+const PERIOD := 8.0
+const WARNING := 1.6
+const STRIKE_RADIUS := 23.0
+const PRICES := {
+	"bit":[
+		{"credits":45,"stone":1,"ore":1},
+		{"credits":95,"ore":2,"crystal":1,"carapace":1},
+		{"credits":165,"ore":3,"crystal":2},
+		{"credits":255,"ore":3,"crystal":3,"carapace":1},
+		{"credits":350,"crystal":3,"chip":1,"antitoxin":1},
+		{"credits":460,"ore":4,"chip":2,"carapace":1},
+		{"credits":590,"ore":5,"crystal":4,"chip":2},
+		{"credits":735,"ore":6,"crystal":5,"chip":3}],
+	"mask":[
+		{"credits":35,"stone":1,"ore":1},
+		{"credits":85,"ore":2,"crystal":1},
+		{"credits":145,"crystal":2,"chip":1}],
+	"rod":[
+		{"credits":55,"ore":2},
+		{"credits":115,"ore":2,"crystal":2},
+		{"credits":185,"ore":3,"chip":1}],
+	"lamp":[
+		{"credits":30,"stone":1},
+		{"credits":75,"ore":1,"crystal":1},
+		{"credits":135,"crystal":2,"chip":1}],
+	"shell":[
+		{"credits":65,"stone":2,"ore":1},
+		{"credits":115,"stone":2,"crystal":2},
+		{"credits":195,"ore":2,"crystal":1,"chip":1}]
+}
+var cap: int
+var lamp: int
+var exposure := ""
+var intensity := 0.0
+var elapsed := 0.0
+var target := Vector2.ZERO
+var flash := 0.0
+var _warn_at := 0.0
+
+
+static func enabled(state: Dictionary) -> bool:
+	return state.get("world",{}).has("continent")
+
+
+static func level(state: Dictionary, id: String) -> int:
+	if not PRICES.has(id):
+		return 0
+	var gear: Dictionary = state.get("protection",{})
+	return clampi(int(gear.get(id,0)),0,PRICES[id].size())
+
+
+static func depth_limit(state: Dictionary) -> int:
+	return LIMIT[level(state,"bit")] if enabled(state) else 80
+
+
+static func cost(state: Dictionary, id: String) -> Dictionary:
+	if not enabled(state) or not PRICES.has(id):
+		return {}
+	var lv := level(state,id)
+	return {} if lv >= PRICES[id].size() else PRICES[id][lv].duplicate()
+
+
+static func purchase(id: String) -> bool:
+	var state := Game.s
+	var bill := cost(state,id)
+	if state.phase != "base" or bill.is_empty() or not Game.pay(bill):
+		return false
+	if not state.has("protection"):
+		state.protection = {}
+	var rank := level(state,id)+1
+	state.protection[id] = rank
+	Game.inc("upgrades")
+	Game.log_line("井下防护 · %s %d 级" % [LABEL[id],rank])
+	return Game._done("%s  ·  %d 级" % [LABEL[id],rank],"upgrade")
+
+
+static func shortage(id: String, part: String) -> int:
+	return maxi(0,int(cost(Game.s,id).get(part,0))-Game.count(part))
+
+
+static func restock(id: String, part: String) -> bool:
+	if part in FIELD_ONLY or part not in Catalog.ITEMS or Catalog.ITEMS[part][4] <= 0:
+		return false
+	var n := shortage(id,part)
+	return Game.s.phase=="base" and n>0 and Game.trade(part,true,n)
+
+
+static func danger(zone: int, depth: int) -> String:
+	if depth >= 20 and zone in [7,11,12]:
+		return "mask"
+	if depth >= 40 and zone in [10,13,14]:
+		return "rod"
+	if depth >= 60 and zone in [15,16]:
+		return "shell"
+	return ""
+
+
+static func exposure_value(state: Dictionary, hazard: String) -> float:
+	var rank := level(state,hazard)
+	match hazard:
+		"mask": return FILTER[rank]
+		"rod": return SHOCK[rank]
+		"shell": return HEAT[rank]
+	return 0.0
+
+
+func _init(state: Dictionary, saved: Dictionary = {}) -> void:
+	cap = depth_limit(state)
+	lamp = level(state,"lamp")
+	exposure = str(saved.get("exposure",""))
+	elapsed = clampf(float(saved.get("elapsed",0.0)),0.0,PERIOD)
+	target = Vector2(float(saved.get("x",0.0)),float(saved.get("y",0.0)))
+	intensity = exposure_value(state,exposure)
+
+
+func packed() -> Dictionary:
+	return {"exposure":exposure,"elapsed":elapsed,"x":target.x,"y":target.y}
+
+
+func _blocked(dive) -> void:
+	if float(dive.elapsed) < _warn_at:
+		return
+	_warn_at = float(dive.elapsed)+2.5
+	dive.hint("%d 米岩层  ·  需在地表装配 %d 级破层钻头" % [cap+1,LIMIT.find(cap)+1],2.1)
+	Sound.fx("deny")
+
+
+func allows(dive, cell: Vector2i, silent := false) -> bool:
+	if cap >= dive.cave.depth or cell.y < cap or not dive.combat_tuning.is_empty():
+		return true
+	if not silent:
+		_blocked(dive)
+	return false
+
+
+func descent(dive, step: float) -> float:
+	# The limit is a depth plane under the diver's boots. Restrict positive
+	# travel before the tether updates its bend list, even in open shafts.
+	# A loaded position below the limit can still return by the same cable.
+	if step<=0.0 or cap>=dive.cave.depth or not dive.combat_tuning.is_empty():
+		return step
+	var remaining := maxf(0.0,cap*dive.TILE-dive.actor.y-dive.FOOT.y)
+	if step>remaining and (remaining>.01 or _warn_at==0.0):
+		_blocked(dive)
+	return minf(step,remaining)
+
+
+func charging() -> bool:
+	return intensity>0.0 and exposure in ["rod","shell"] and elapsed>=PERIOD-WARNING
+
+
+func tick(dive, dt: float) -> void:
+	flash = maxf(0.0,flash-dt)
+	if not dive.combat_tuning.is_empty() or dive.recovering or dive.climbing or dive.hp<=0:
+		return
+	var p: Vector2i = dive.tile_at(dive.actor)
+	var zone := Habitats.zone_at(p.x,p.y,Game.s.seed_id,Game.s.climate)
+	var hazard := "" if dive.fauna.boss_active else danger(zone,dive.depth)
+	if hazard != exposure:
+		exposure = hazard
+		elapsed = 0.0
+		flash = 0.0
+		intensity = exposure_value(Game.s,exposure)
+		if intensity > 0 and dive.hint_time <= 0.0:
+			match exposure:
+				"mask": dive.hint("毒雾  ·  每秒额外耗氧 %.2f" % intensity)
+				"rod": dive.hint("强电场  ·  落雷伤害 %d" % int(intensity))
+				"shell": dive.hint("热辐射  ·  每 8 秒伤害 %d" % int(intensity))
+	if intensity <= 0:
+		return
+	if exposure == "mask":
+		dive.oxygen = maxf(0.0, float(dive.oxygen)-intensity*dt)
+		return
+	var was_charging := charging()
+	elapsed += dt
+	if not was_charging and charging():
+		target = dive.actor
+		Sound.fx("charge" if exposure=="rod" else "hiss")
+	if elapsed < PERIOD:
+		return
+	elapsed = fmod(elapsed,PERIOD)
+	flash = .21
+	if exposure=="rod":
+		if target.distance_squared_to(dive.actor) <= STRIKE_RADIUS * STRIKE_RADIUS:
+			dive.hurt(intensity,dive.actor,"电弧灼伤")
+	else:
+		dive.hurt(intensity,dive.actor,"热辐射")

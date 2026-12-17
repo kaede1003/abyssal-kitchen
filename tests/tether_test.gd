@@ -206,7 +206,7 @@ func _winch() -> void:
 
 
 func _cave() -> void:
-	Game.new_game("story", 43)
+	Game.new_scenario("story", 43)
 	Game.go("base")
 	Game.start_dive()
 	var d = Dive.new()

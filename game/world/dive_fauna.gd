@@ -2,6 +2,11 @@ extends RefCounted
 ## Enemy decisions and combat resolution are independent from animation.
 ## All attacks telegraph a locked target, then damage exactly once.
 
+const Elites = preload("res://game/world/dive_elites.gd")
+const Chain = preload("res://game/art/wyrm_chain.gd")
+const Hunt = preload("res://game/world/dive_hunting.gd")
+const Shell = preload("res://game/world/dive_resonance.gd")
+const Remnants = preload("res://game/world/dive_requiem.gd")
 const Wyrm = preload("res://game/art/wyrm.gd")
 const Wardens = preload("res://game/world/dive_wardens.gd")
 const BeastArt = preload("res://game/world/dive_beast_art.gd")
@@ -29,6 +34,14 @@ var boss_active := false
 var guardian: Dictionary = {}
 var wyrm = Wyrm.new()
 var _difficulty := 1.0
+var _map_depth := 80
+var _edge := 48
+var aftermath = Remnants.new()
+
+
+func clear_aftermath() -> void:
+	aftermath.events.clear()
+	aftermath.focus=0.0
 
 
 func boss_name() -> String:
@@ -36,12 +49,19 @@ func boss_name() -> String:
 
 
 func boss_hint() -> String:
-	return wyrm.advice() if wyrm is Wardens else "蓄力时命中发光节甲。脉冲枪三倍，热能刃双倍。临击挥刃格挡，收绳躲地刺。"
+	if not guardian.is_empty() and guardian.get("ward",0)==1:
+		return "共鸣护甲 · 震爆前横移或收绳，离开红圈。光圈变青时反震会击碎护甲。"
+	if wyrm is Wardens:
+		return wyrm.advice()+"\n半血共鸣时离开红圈，反震破甲。"
+	var amount:=0
+	if not guardian.is_empty(): amount=guardian.get("plates",[]).count(0)
+	return "已断节甲  %d / 6  ·  瞄准发光铆钉，断甲后击头。\n离开共鸣红圈可破盾。临击挥刃格挡，收绳避开地刺。"%amount
 
 
 func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: String) -> void:
 	if m.kind == "boss":
 		wyrm.draw(self, canvas, t, m)
+		Shell.paint(self,canvas,m,t)
 		if boss_active and m.state == "charge":
 			for cell in _supports(m):
 				BeastArt.mark(canvas, dive.center_of(cell) - dive.view.cam, wyrm.fraction, Color("ff6247"))
@@ -51,8 +71,10 @@ func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: S
 
 func setup(screen, saved: Array, restoring: bool) -> void:
 	dive = screen
+	_map_depth = dive.cave.depth
+	_edge = dive.cave.half_width
 	var key := str(Game.s.get("warden", "B014"))
-	if Game.s.mode == "endless" and Wardens.supported(key):
+	if Wardens.supported(key):
 		wyrm = Wardens.new(key)
 	_difficulty = 1.0 + 0.075 * mini(6, maxi(0, int(Game.s.visited) - 1))
 	if restoring:
@@ -61,26 +83,42 @@ func setup(screen, saved: Array, restoring: bool) -> void:
 			for field in ["p", "vel", "target", "home"]:
 				m[field] = Vector2(data[field][0], data[field][1])
 			Ecology.initialize(m)
+			Hunt.initialize(m,_map_depth,_edge)
+			if Elites.cleared(Game.s.world,m.elite): continue
 			mobs.append(m)
 			if m.kind == "boss":
 				Wyrm.initialize(m)
 				if wyrm is Wardens:
 					wyrm.configure(m)
+				else:
+					Chain.setup(m)
+				Shell.initialize(m)
 				wyrm.pose(dive, m, 0.0)
 				guardian = m
+				boss_active = _inside()
+		Elites.populate(self)
 		return
 	for spawn in dive.cave.spawns:
 		add(spawn.kind, Vector2i(spawn.x, spawn.y))
 	Ecology.populate(self)
+	Elites.populate(self)
 	if not Game.s.boss_dead:
 		guardian = add("boss", dive.cave.vault)
 		guardian.hp = Game.s.world.get("guardian_hp", guardian.total)
+		if wyrm is Wyrm:
+			guardian.erase("plates")
+			guardian.erase("skull_hp")
+			guardian.erase("posed")
+			Chain.setup(guardian,Game.s.world.get("guardian_body",{}))
+		guardian.ward=int(Game.s.world.get("guardian_ward",2 if guardian.hp*2<=guardian.total and not Game.s.world.has("guardian_body") else 0))
+		guardian.ward_flip=guardian.ward==2
+		wyrm.pose(dive,guardian,0.0)
 
 
 func packed() -> Array:
 	var result := []
 	for m in mobs:
-		var data: Dictionary = m.duplicate()
+		var data: Dictionary = m.duplicate(true)
 		for field in ["p", "vel", "target", "home"]:
 			data[field] = [m[field].x, m[field].y]
 		result.append(data)
@@ -89,7 +127,13 @@ func packed() -> Array:
 
 func add(kind: String, cell: Vector2i) -> Dictionary:
 	var profile: Array = STATS[kind]
-	var health := roundi(float(profile[1]) * _difficulty)
+	# Both physical depth and the fraction of the continuous planet already
+	# traversed count. Distant side caves pose an additional graded risk.
+	var depth := maxf(0.0,cell.y-8.0)*(0.68/72.0+0.32/maxf(1.0,_map_depth-8.0))
+	var reach := clampf((absi(cell.x)-22.0)/maxf(1.0,_edge-22.0),0.0,1.0)
+	var remote := maxf(0.0,depth-1.0)+reach*0.44
+	var endurance := _difficulty*(1.0+0.26*remote+depth*(0.09 if kind=="boss" else 0.33))
+	var health := roundi(float(profile[1]) * endurance)
 	# The open shaft is five tiles across. Leave a clean landing area
 	# between it and the guardian so both silhouettes read on entry.
 	var point: Vector2 = dive.center_of(cell) + Vector2(0, 3)
@@ -101,14 +145,21 @@ func add(kind: String, cell: Vector2i) -> Dictionary:
 		"state": "idle", "timer": 0.0, "cool": 0.0, "hurt": 0.0, "ground": true,
 		"pattern": "bite", "round": 0, "duration": 0.0, "wake": false,
 	}
+	Hunt.initialize(m,_map_depth,_edge)
+	m.damage_scale*=1.0+0.18*remote+depth*(0.09 if kind=="boss" else 0.14)
+	m.attack_speed*=1.0+0.08*remote
+	m.speed_scale*=1.0+0.11*remote
 	Ecology.initialize(m)
 	if kind == "boss":
 		Wyrm.initialize(m)
 		if wyrm is Wardens:
 			wyrm.configure(m)
-			m.total = wyrm.health(_difficulty)
+			m.total = wyrm.health(endurance)
 			m.hp = m.total
-			wyrm.pose(dive, m, 0.0)
+		else:
+			Chain.setup(m)
+		Shell.initialize(m)
+		wyrm.pose(dive, m, 0.0)
 	mobs.append(m)
 	return m
 
@@ -117,29 +168,91 @@ func _visible(origin: Vector2, target: Vector2) -> bool:
 	return dive.rope.clear(origin, target, SENSOR)
 
 
+func _target_visible(m: Dictionary, center: Vector2) -> bool:
+	if not center.is_finite() or m.hp<=0:
+		return false
+	var cell:Vector2i=dive.tile_at(center)
+	if dive.cave.solid(cell.x,cell.y) or not _visible(dive.actor,center):
+		return false
+	if m.kind=="boss" and not _inside(): return false
+	if "cam" in dive.view and not Rect2(dive.view.cam,Vector2(480,270)).has_point(center):
+		return false
+	if dive.has_method("surveyed") and not dive.surveyed(cell): return false
+	if m.kind!="boss" and "sight" in dive and cell.y>=0:
+		var index:int=cell.y*dive.cave.width+cell.x+dive.cave.half_width
+		if index>=0 and index<dive.sight.visible.size() and dive.sight.visible[index]==0:
+			return false
+	return true
+
+
 func _targets(m: Dictionary, ranged: bool) -> Array[Vector3]:
-	if m.kind == "boss":
-		if not _inside():
-			return []
-		return wyrm.targets(m, dive.actor, ranged)
-	return [Vector3(m.p.x, m.p.y, 8.0)]
+	var valid: Array[Vector3]=[]
+	if m.kind != "boss":
+		valid.append(Vector3(m.p.x,m.p.y-4.0,12.0) if m.get("elite",0) else Vector3(m.p.x,m.p.y,8.0))
+		return valid
+	if not _inside(): return valid
+	for circle in wyrm.targets(m,dive.actor,ranged):
+		if _target_visible(m,Vector2(circle.x,circle.y)):
+			valid.append(circle)
+	return valid
+
+
+func _preferred_targets(m: Dictionary, ranged: bool) -> Array[Vector3]:
+	var targets:=_targets(m,ranged)
+	if m.kind!="boss" or not m.has("plates") or m.plates.count(0)==Chain.COUNT:
+		return targets
+	var exposed:Array[Vector3]=[]
+	var helmet:Array[Vector3]=[]
+	var plates:Array[Vector3]=[]
+	for part in targets:
+		if wyrm.section(Vector2(part.x,part.y))<0:helmet.append(part)
+		else:plates.append(part)
+	for part in plates:
+		var tip:=Vector2(part.x,part.y)
+		var blocked:=false
+		for piece in helmet:
+			var head:=Vector2(piece.x,piece.y)
+			var crossing:=Geometry2D.get_closest_point_to_segment(head,dive.actor,tip)
+			if crossing.distance_squared_to(head)<piece.z*piece.z:
+				blocked=true
+				break
+		if not blocked: exposed.append(part)
+	return exposed
+
+
+func _closest_body(m:Dictionary,p:Vector2,radius:float) -> Vector2:
+	if m.kind!="boss" or not m.has("plates"):
+		if p.distance_squared_to(m.p)<=radius*radius and _visible(p,m.p):return m.p
+		return Vector2.INF
+	var nearest:=Vector2.INF
+	var best:=INF
+	for circle in _targets(m,true):
+		var spot:=Vector2(circle.x,circle.y)
+		var gap:=p.distance_to(spot)-circle.z
+		if gap<best and gap<=radius and _visible(p,spot):
+			nearest=spot
+			best=gap
+	return nearest
 
 
 func assist(fallback: Vector2) -> Vector2:
 	var direction := fallback
-	var ranged: bool = Game.s.weapon == "pulse"
-	var reach := PULSE_REACH if ranged else BLADE_REACH
+	var stats: Dictionary = dive.weapon_stats()
+	var ranged: bool = stats.ranged
+	var reach: float = stats.reach
 	var best := reach + BOSS_RADIUS
 	for m in mobs:
 		if boss_active and m.kind != "boss":
 			continue
-		if m.kind != "boss" and dive.actor.distance_squared_to(m.p) > (reach + 8) * (reach + 8):
+		var broad:float=reach+(16.0 if m.get("elite",0) else 8.0)
+		if m.kind != "boss" and dive.actor.distance_squared_to(m.p) > broad*broad:
 			continue
-		for point in _targets(m, ranged):
+		for point in _preferred_targets(m,ranged):
 			var p := Vector2(point.x, point.y)
+			if m.kind!="boss" and not _target_visible(m,p):continue
 			var delta: Vector2 = p - dive.actor
 			var distance := delta.length()
-			if distance <= best and distance <= reach + point.z and _visible(dive.actor, p):
+			if distance <= best and distance <= reach + point.z:
 				best = distance
 				direction = delta.normalized() if distance > 0.01 else fallback
 	return direction
@@ -157,50 +270,17 @@ func _trace(p: Vector2, direction: Vector2, distance: float) -> Vector2:
 
 
 func attack(direction: Vector2, ranged: bool, assisted: bool) -> void:
-	var weapon: String = "pulse" if ranged else "blade"
-	var power := int(Game.attr(weapon))
-	var from: Vector2 = dive.actor
-	var tip := _trace(from, direction, PULSE_REACH if ranged else BLADE_REACH)
-	var closest: Dictionary = {}
-	var length := from.distance_to(tip)
-	Sound.fx("shoot" if ranged else "swing")
-	for i in range(mobs.size() - 1, -1, -1):
-		var m: Dictionary = mobs[i]
-		if m.kind != "boss" and from.distance_squared_to(m.p) > (PULSE_REACH + 8) * (PULSE_REACH + 8):
-			continue
-		for point in _targets(m, ranged):
-			var p := Vector2(point.x, point.y)
-			var delta := p - from
-			var radius := point.z
-			if delta.length() > (length if ranged else BLADE_REACH) + radius or not _visible(from, p):
-				continue
-			if ranged:
-				var projection := delta.dot(direction)
-				var spread := 3.0 if assisted else 2.0
-				if projection < -radius or absf(delta.cross(direction)) > radius + spread:
-					continue
-				var dist := maxf(0.0, projection - radius * 0.6)
-				if dist <= length:
-					closest = m
-					length = dist
-			elif delta.dot(direction) >= -radius:
-				_damage(m, power, false, false, true, p)
-				break
-	if ranged:
-		if not closest.is_empty():
-			tip = from + direction * length
-			_damage(closest, power, true, false, false, tip)
-		dive.view.beam(from + direction * 10.0, tip, Color("68ecff"), 1.0, 0.14)
-		dive.view.burst(tip, Color("6ff8ff"), 4, 30)
-	else:
-		dive.view.slash(from, direction, BLADE_REACH)
+	preload("res://game/world/weapon_fire.gd").attack(self,direction,ranged,assisted)
 
 
 func explode() -> void:
+	if "flora" in dive and dive.flora:
+		dive.flora.blast(dive,dive.actor,58.0)
 	for i in range(mobs.size() - 1, -1, -1):
 		var m: Dictionary = mobs[i]
-		if dive.actor.distance_to(m.p) <= 58.0 and _visible(dive.actor, m.p):
-			_damage(m, 44, false)
+		var at:=_closest_body(m,dive.actor,58.0)
+		if at.is_finite():
+			_damage(m,44,false,false,false,at)
 
 
 func _inside() -> bool:
@@ -222,6 +302,12 @@ func rock_hit(cell: Vector2i, kind: String, speed: float) -> void:
 		var boss: bool = m.kind == "boss"
 		if m.rock_guard > 0.0 or (boss and not _inside()):
 			continue
+		if boss and m.has("plates"):
+			var spot:=_closest_body(m,center,13)
+			if spot.is_finite():
+				m.rock_guard=0.25
+				_damage(m,power,false,true,false,spot)
+			continue
 		var offset: Vector2 = (m.p - center).abs()
 		if offset.x >= (34.5 if boss else 15.9) or offset.y >= (36.5 if boss else 16.9):
 			continue
@@ -236,11 +322,25 @@ func rock_hit(cell: Vector2i, kind: String, speed: float) -> void:
 
 func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := false,
 		contact: Vector2 = Vector2.INF) -> void:
+	if int(m.hp)<=0 or amount<=0:return
 	var boss: bool = m.kind == "boss"
 	if boss and not _inside():
 		dive.hint("结界阻挡了攻击", 1.4)
 		return
+	var at:Vector2=contact if contact.is_finite() else m.p
 	var regional := boss and wyrm is Wardens
+	var section:=Chain.OFF
+	if boss and not regional:
+		if not contact.is_finite() or not _target_visible(m,contact): return
+		section=wyrm.section(contact)
+		if section==Chain.OFF or (section>=0 and m.plates[section]<=0):return
+		if section==Chain.SKULL and m.plates.count(0)<Chain.COUNT:
+			if m.ward_flash<=0:
+				m.ward_flash=0.33
+				dive.view.burst(at,Color("ffbc5e"),6,40)
+				dive.hud.float_text(at+Vector2(0,-12),"颅甲格挡",Color("ffc06a"))
+				Sound.fx("hit")
+			return
 	if regional and wyrm.reflect(self, m, pulse):
 		return
 	var riposte: bool = regional and m.counter > 0.0 and (blade or pulse)
@@ -252,11 +352,40 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		dive.view.ring(dive.actor, Color("83ffef"), 24, 0.41)
 		dive.hud.float_text(dive.actor - Vector2(0, 12), "格挡", Color("83ffef"))
 	var value := amount * (3 if weak else (2 if exposed or parry or riposte else 1))
-	m.hp = maxi(0, int(m.hp) - value)
+	if boss and regional:
+		value=Shell.constrain(self,m,value,at)
+		if value<=0:return
+	elif boss:
+		if section>=0:
+			value=mini(value,int(m.plates[section]))
+			m.plates[section]-=value
+			m.flares[section]=0.19
+			if m.plates[section]<=0:
+				m.shed[section]=Chain.SPLIT_TIME
+				aftermath.begin(self,m,section)
+				var count:int=m.plates.count(0)
+				dive.hud.float_text(at+Vector2.UP*18,"断甲 %d/6"%count,Color("ffedaf"))
+				if count==Chain.COUNT and m.ward==0:
+					m.ward=1
+					m.ward_wait=0.15
+					Game.s.world.guardian_ward=1
+					Sound.fx("seal")
+		else:
+			if m.ward==1:
+				Shell.constrain(self,m,value,at)
+				return
+			value=mini(value,int(m.skull_hp))
+			m.skull_hp-=value
+		Game.s.world.guardian_body=Chain.world_state(m)
+	m.hp = maxi(0,int(m.hp)-value)
+	if boss and m.has("plates"):
+		m.hp = int(m.skull_hp)
+		for amount_left in m.plates: m.hp+=int(amount_left)
 	if boss:
 		Game.s.world.guardian_hp = int(m.hp)
 	m.hurt = 0.15
 	if not boss:
+		Elites.hit(m)
 		m.wake = true
 		if not impact:
 			m.vel += (m.p - dive.actor).normalized() * (24.0 if pulse else 82.0)
@@ -264,10 +393,12 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 				m.stun = 0.68
 				m.echo = 0.0
 				m.state = "stun"
-	var at: Vector2 = contact if boss and contact.is_finite() else m.p
 	dive.view.burst(at, Color("6beeff") if pulse else Color("ffd098"), 5, 38)
 	dive.view.quake(1.5 if weak else 0.65)
-	dive.hud.float_text(at + Vector2.UP * 8.0,
+	var label_offset:=Vector2.UP*8
+	if m.elite:
+		label_offset=Vector2(26.0*signf(m.p.x-dive.actor.x),-6)
+	dive.hud.float_text(at + label_offset,
 		("岩击 %d" if impact else ("击穿 %d" if weak or exposed or riposte else "%d")) % value,
 		Color("8effec") if weak or exposed or riposte else Color("fff1d5"))
 	Sound.fx("hit", clampf((m.p.x - dive.actor.x) / 225.0, -1.0, 1.0))
@@ -276,7 +407,15 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 
 
 func _defeat(m: Dictionary) -> void:
+	if not mobs.has(m):return
 	mobs.erase(m)
+	aftermath.begin(self,m)
+	if m.elite:
+		Elites.reward(m)
+		dive.view.quake(2.8)
+		dive.view.ring(m.p,Color("ffce61"),46,0.58)
+		dive.view.burst(m.p,Color("9afeff"),19,106)
+		Sound.fx("win")
 	dive.view.burst(m.p, Color("ffc576"), 21, 79)
 	Game.inc("kills")
 	if Game.has_method("record_beast"):
@@ -305,6 +444,7 @@ func _defeat(m: Dictionary) -> void:
 
 
 func tick(dt: float) -> void:
+	aftermath.advance(self,dt)
 	combat = false
 	boss_active = false
 	var in_vault := _inside()
@@ -319,7 +459,14 @@ func tick(dt: float) -> void:
 		m.cool = maxf(0.0, m.cool - dt)
 		var stats: Array = STATS[m.kind]
 		var distance := to_player.length()
-		var visible: bool = (not in_vault and distance < float(stats[5]) * (1.45 if m.wake else 1.0)
+		var notice:float=164.0 if m.elite else float(stats[5])
+		if m.get("rematch",false) and not m.wake and distance>41:
+			# A cleared den stays quiet on later days. Projectiles can
+			# deliberately wake its occupant without a forced corridor fight.
+			m.state="idle"
+			if _free(m.p+Vector2.DOWN): _move(m,Vector2.ZERO,dt)
+			continue
+		var visible: bool = (not in_vault and distance < notice * (1.45 if m.wake else 1.0)
 			and _visible(m.p, dive.actor))
 		if boss:
 			boss_active = in_vault
@@ -339,13 +486,26 @@ func tick(dt: float) -> void:
 				dive.view.burst(m.home, Color("e6964d"), 18, 67)
 				dive.view.ring(m.home, Color("75edfc"), 46, 0.53)
 			visible = true
+			if Shell.tick(self,m,dt):
+				m.wake=true
+				combat=true
+				wyrm.pose(dive,m,dt)
+				continue
 		elif in_vault:
 			m.state = "idle"
 		elif Ecology.react(self, m, dt, visible):
 			if m.state not in ["dig", "burrow", "flee"]:
 				_move(m, to_player, dt)
 			continue
+		if not boss:
+			Hunt.remember(self,m,visible,dt)
+			if m.state=="strike" and m.pattern in Hunt.LEAPS:
+				Hunt.step(self,m,dt)
+				continue
 		if visible:
+			if not m.wake and m.elite:
+				dive.hud.float_text(m.p+Vector2.UP*34,Elites.HOMES[m.elite][2],Elites.HONEY)
+				Sound.fx("roar")
 			m.wake = true
 			combat = true
 		elif distance > float(stats[5]) * 1.45:
@@ -364,10 +524,14 @@ func tick(dt: float) -> void:
 						wyrm.finish(self, m)
 		elif visible:
 			m.facing = -1 if to_player.x < 0.0 else 1
-			if m.cool <= 0.0 and distance <= float(stats[4]) * (1.0 if boss else 0.85):
+			var attack_range:float=124.0 if m.elite else Hunt.reach(m,stats[4])
+			if m.cool <= 0.0 and distance <= attack_range * (1.0 if boss else 0.90):
 				_prepare(m)
 			else:
 				m.state = "walk" if not boss and distance > float(stats[4]) * 0.70 else "idle"
+		elif not in_vault and m.alert>0.0 and not boss:
+			to_player=Vector2(m.track_x,m.track_y)-m.p
+			m.state="walk" if to_player.length()>14 else "idle"
 		else:
 			m.state = "idle"
 		if boss:
@@ -379,7 +543,11 @@ func tick(dt: float) -> void:
 func _prepare(m: Dictionary) -> void:
 	m.state = "charge"
 	m.target = dive.actor
-	m.duration = STATS[m.kind][6]
+	m.duration = maxf(0.32,STATS[m.kind][6]/float(m.attack_speed))
+	if m.kind!="boss":
+		m.pattern="bite"
+		if Elites.prepare(self,m):return
+		if Hunt.mark(self,m):return
 	if m.kind == "boss":
 		Wyrm.lock(m)
 		if wyrm is Wardens:
@@ -448,6 +616,12 @@ func _supports(m: Dictionary) -> Array[Vector2i]:
 
 
 func _strike(m: Dictionary) -> void:
+	if m.kind!="boss" and m.pattern in Elites.SKILLS:
+		Elites.strike(self,m)
+		return
+	if m.kind!="boss" and m.pattern in Hunt.LEAPS:
+		Hunt.start(self,m)
+		return
 	if m.kind == "boss" and wyrm is Wardens:
 		wyrm.strike(self, m)
 		return
@@ -488,7 +662,7 @@ func _strike(m: Dictionary) -> void:
 		for cell in _supports(m):
 			dive.break_support(cell)
 	if hit and clear and not m.get("brace", false):
-		dive.hurt(roundf(float(stats[2]) * _difficulty), m.p, "遭遇" + str(stats[0]))
+		dive.hurt(roundf(float(stats[2]) * _difficulty*m.damage_scale), m.p, "遭遇" + str(stats[0]))
 
 
 func _free(p: Vector2) -> bool:
@@ -508,10 +682,11 @@ func _move(m: Dictionary, to_player: Vector2, dt: float) -> void:
 		speed = 0.0
 		m.state = "idle"
 	var flying: bool = m.kind == "bat" and m.state not in ["soaked", "stun"]
-	var horizontal: float = to_player.normalized().x if flying else float(m.facing)
-	m.vel.x = move_toward(m.vel.x, horizontal * speed, 340.0 * dt)
+	var thrust:=Hunt.speed(self,m,to_player,speed)
+	if m.state=="warm":thrust.x=m.facing*speed
+	m.vel.x = move_toward(m.vel.x, thrust.x, 340.0 * dt)
 	if flying:
-		m.vel.y = move_toward(m.vel.y, to_player.normalized().y * speed, 310.0 * dt)
+		m.vel.y = move_toward(m.vel.y, thrust.y, 310.0 * dt)
 	else:
 		m.vel.y = minf(152.0, m.vel.y + 345.0 * dt)
 		if m.ground and speed > 0.0 and m.kind == "slime" and to_player.y < 10.0:

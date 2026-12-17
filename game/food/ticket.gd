@@ -93,6 +93,9 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 			if guest.paid == 0:
 				note = "离席"
 				ink = Art.OXIDE
+	var ingredient: String = guest.get("ingredient","")
+	if not ingredient.is_empty():
+		description += "\n特制   ·   "+Game.item_name(ingredient)
 	if special and dish != "bread":
 		description += "\n招牌菜   ·   售价 +25%"
 	if not Game.settings.hints:
@@ -101,7 +104,7 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 		button.tooltip_text = description
 	badge.text = mark
 	badge.add_theme_color_override("font_color", Art.LEAF if state == "eat" else Art.OXIDE)
-	meal.text = Game.item_name(dish) if not dish.is_empty() else ""
+	meal.text = Shift.dish_name(dish,ingredient) if not dish.is_empty() else ""
 	condition.add_theme_color_override("font_color", ink)
 	condition.text = note
 	fill = roundi((size.x - 48) * clampf(ratio, 0, 1))

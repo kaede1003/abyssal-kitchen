@@ -28,7 +28,7 @@ func _enter() -> void:
 
 
 func _start(site:int) -> void:
-	Game.new_game("story",42)
+	Game.new_scenario("story",42)
 	Game.s.site_x=site
 	Game.go("base")
 	check(Game.start_dive(),"First departure")

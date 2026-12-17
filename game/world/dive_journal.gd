@@ -133,7 +133,7 @@ class Scanner extends Control:
 		for i in dive.seen.size():
 			if not dive.seen[i]:
 				continue
-			var cell := Vector2i(i % field.WIDTH - field.HALF_WIDTH, i / field.WIDTH)
+			var cell := Vector2i(i % field.width - field.half_width, i / field.width)
 			_tiles[cell] = field.tile(cell.x, cell.y)
 			_bounds = _bounds.expand(cell)
 		if field.get("sites") != null:
@@ -165,6 +165,12 @@ class Scanner extends Control:
 				if visited:
 					pins.append({"p":chest, "kind":"looted" if looted else "chest",
 							"text":title + (" · 宝箱已开" if looted else " · 宝箱未开")})
+		if "harvest" in dive:
+			for i in dive.harvest.beds.size():
+				var p:Vector2i=dive.harvest.beds[i]
+				if _tiles.has(p) and dive.harvest.available(i):
+					var id:String=dive.harvest.IDS[i]
+					pins.append({"p":p,"kind":id,"text":Game.item_name(id)})
 		if _tiles.has(field.gate) and not Game.s.boss_dead:
 			pins.append({"p":field.gate, "kind":"gate", "text":"古门"})
 		for cache in dive.caches:
@@ -180,14 +186,18 @@ class Scanner extends Control:
 				losses.push_front(p)
 			pins.append({"p":p, "kind":kind, "text":detail + " · " + Game.cost_text(cache.items)})
 
+	func _min_pitch()->int:
+		var extent:=size-PAD-Vector2(20,18)
+		return clampi(floori(minf(extent.x/dive.cave.width,extent.y/(dive.cave.depth+1))),1,6)
+
 	func _frame(view_pitch: int, center: Vector2) -> void:
 		var field = dive.cave
-		pitch = clampi(view_pitch, 6, 42)
+		pitch = clampi(view_pitch, _min_pitch(), 42)
 		var extent := size - PAD - Vector2(20, 18)
-		columns = mini(field.WIDTH, floori(extent.x / pitch))
-		rows = mini(field.DEPTH + 1, floori(extent.y / pitch))
-		first = clampi(roundi(center.x - (columns - 1) * 0.5), -field.HALF_WIDTH, field.HALF_WIDTH + 1 - columns)
-		first_row = clampi(roundi(center.y - (rows - 1) * 0.5), 0, field.DEPTH + 1 - rows)
+		columns = mini(field.width, floori(extent.x / pitch))
+		rows = mini(field.depth + 1, floori(extent.y / pitch))
+		first = clampi(roundi(center.x - (columns - 1) * 0.5), -field.half_width, field.half_width + 1 - columns)
+		first_row = clampi(roundi(center.y - (rows - 1) * 0.5), 0, field.depth + 1 - rows)
 		offset = PAD.x + roundf((extent.x - columns * pitch) * 0.5)
 		top = PAD.y + roundf((extent.y - rows * pitch) * 0.5)
 		queue_redraw()
@@ -195,9 +205,9 @@ class Scanner extends Control:
 	func _fit() -> void:
 		var extent := size - PAD - Vector2(20, 18)
 		var wanted := Vector2(_bounds.size + Vector2i(5, 4))
-		var auto := clampi(floori(minf(extent.x / wanted.x, extent.y / wanted.y)), 6, 36)
+		var auto := clampi(floori(minf(extent.x / wanted.x, extent.y / wanted.y)), _min_pitch(), 36)
 		var center := Vector2(_bounds.position) + Vector2(_bounds.size - Vector2i.ONE) * 0.5
-		_frame(6 if overview else auto, Vector2(0, 40) if overview else center)
+		_frame(_min_pitch() if overview else auto, Vector2(0, dive.cave.depth/2) if overview else center)
 		if not overview and first_row == 0 and _bounds.end.y + 2 < rows:
 			rows = _bounds.end.y + 2
 			top = PAD.y + roundf((extent.y - rows * pitch) * 0.5)
@@ -243,11 +253,11 @@ class Scanner extends Control:
 			accept_event()
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			var sign_x := 1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1
-			var target := clampi(pitch + sign_x * maxi(2, pitch / 4), 6, 42)
+			var target := clampi(pitch + sign_x * maxi(2, pitch / 4), _min_pitch(), 42)
 			var q: Vector2 = Vector2(first, first_row) + (event.position - Vector2(offset, top)) / pitch
 			var delta: Vector2 = event.position - (size + PAD - Vector2(20, 18)) * 0.5
 			_frame(target, q - delta / target - Vector2(0.5, 0.5))
-			overview = pitch == 6
+			overview = pitch == _min_pitch()
 			accept_event()
 
 	func _get_tooltip(at: Vector2) -> String:
@@ -381,6 +391,7 @@ class Pins:
 		if shadow:
 			c.draw_circle(at, 14, Color("09111cde"), true, -1, true)
 		match kind:
+			"antitoxin","cinder","pearls":Cast.item(c,at,kind,1.85)
 			"actor":
 				c.draw_circle(at, 10.5, B.White, false, 2.0, true)
 				c.draw_circle(at, 5, B.White)
@@ -714,7 +725,7 @@ static func minimap(c: CanvasItem, dive, box: Rect2) -> void:
 	# The surface view enlarges the shallow strip under the winch. All
 	# clipping is explicit because the HUD owns its frame and hit target.
 	var field = dive.cave
-	if dive.seen.size() != field.WIDTH * (field.DEPTH + 1):
+	if dive.seen.size() != field.width * (field.depth + 1):
 		return
 	var center: Vector2i = dive.tile_at(dive.actor)
 	var pitch := 8 if center.y < 5 else 6
@@ -722,8 +733,8 @@ static func minimap(c: CanvasItem, dive, box: Rect2) -> void:
 	if center.y < 0:
 		extent.y = 7
 	var first := center - extent / 2
-	first.x = clampi(first.x, -field.HALF_WIDTH, field.HALF_WIDTH + 1 - extent.x)
-	first.y = clampi(first.y, 0, field.DEPTH + 1 - extent.y)
+	first.x = clampi(first.x, -field.half_width, field.half_width + 1 - extent.x)
+	first.y = clampi(first.y, 0, field.depth + 1 - extent.y)
 	var origin := (box.get_center() - Vector2(extent * pitch) * 0.5).round()
 	var frame := Rect2i(first, extent)
 	for y in range(first.y, frame.end.y, 4):
@@ -734,7 +745,7 @@ static func minimap(c: CanvasItem, dive, box: Rect2) -> void:
 		if home_x > box.position.x + 16 and home_x < box.end.x - 16:
 			Cast.item(c, Vector2(home_x, origin.y - 16), "ship", 1.85)
 	for y in range(first.y, frame.end.y):
-		var index: int = y * field.WIDTH + first.x + field.HALF_WIDTH
+		var index: int = y * field.width + first.x + field.half_width
 		for x in range(first.x, frame.end.x):
 			if not dive.seen[index + x - first.x]:
 				continue
@@ -801,4 +812,4 @@ static func minimap(c: CanvasItem, dive, box: Rect2) -> void:
 static func _charted(dive, frame: Rect2i, cell: Vector2i) -> bool:
 	if not frame.has_point(cell):
 		return false
-	return dive.seen[cell.y * dive.cave.WIDTH + cell.x + dive.cave.HALF_WIDTH] == 1
+	return dive.seen[cell.y * dive.cave.width + cell.x + dive.cave.half_width] == 1

@@ -18,7 +18,7 @@ func check(ok:bool,label:String) -> void:
 
 
 func _start(x:int) -> void:
-	Game.new_game("story",42)
+	Game.new_scenario("story",42)
 	Game.s.site_x=x
 	Game.go("base")
 	check(Game.start_dive(),"Deploy to landing pad %d"%x)

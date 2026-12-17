@@ -1,0 +1,16 @@
+{
+  "base": {
+    "weapon": "blade", "target": "crab", "count": 1,
+    "seconds": 2, "still": true, "pilot": "hold", "distance": 1.5
+  },
+  "scenarios": [
+    {"name": "入刃范围"},
+    {"name": "反身空挥", "pilot": "away"},
+    {"name": "四格外挥刀", "distance": 4.0},
+    {"name": "吞掘者背射", "target": "B014", "distance": 10.0, "pilot": "away"},
+    {"name": "吞掘者短刃", "target": "B014", "distance": 10.0}
+  ],
+  "seeds": [42],
+  "control": false,
+  "trace": true
+}

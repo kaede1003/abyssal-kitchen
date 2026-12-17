@@ -25,6 +25,8 @@ const ROWS := 10
 var _xy:=PackedVector2Array()
 var _indices:=PackedInt32Array()
 var _labels:Dictionary={}
+var _mixes:Dictionary={}
+var _span:=Vector2(1940,1600)
 var _seed:int
 var _sky:int
 var _samples:Array[Dictionary]=[]
@@ -67,7 +69,13 @@ func _init()->void:
 				_indices.append_array(PackedInt32Array([i,i+1,i+COLUMNS+1,i,i+COLUMNS+1,i+COLUMNS]))
 
 
-static func region(zone:int,offset:Vector2)->Rect2:
+func resize(bounds:Vector2i)->void:
+	_span=Vector2(bounds)*20.0
+	_labels.clear()
+	_mixes.clear()
+
+
+static func region(zone:int,offset:Vector2,span:=Vector2(1940,1600))->Rect2:
 	var sheet:Texture2D=PLATES[(zone-1)/4]
 	var size:=sheet.get_size()*.5
 	var origin:=Vector2((zone-1)%2,((zone-1)/2)%2)*size
@@ -75,7 +83,12 @@ static func region(zone:int,offset:Vector2)->Rect2:
 	var pan:=(size-extent)*.5-Vector2(9,10)
 	# Stop in the overscan, even near an edge of the world. Keep samples
 	# centred on the same texels when walking in either direction.
-	var scroll:=Vector2(tanh(offset.x*.0021),tanh(offset.y*.0098))*pan
+	# A short-range component carries the nearby silhouette. Keep a
+	# second, slow translation across the full depth of a large world,
+	# even thousands of pixels from the original biome reference point.
+	var near:=Vector2(tanh(offset.x*.0021),tanh(offset.y*.0071))
+	var far:=(offset/span).clamp(-Vector2.ONE,Vector2.ONE)
+	var scroll:=near.lerp(far,.45)*pan
 	return Rect2((origin+(size-extent)*.5+scroll).round()+Vector2(.015625,.015625),extent)
 
 
@@ -85,9 +98,27 @@ func _label(p:Vector2i)->int:
 	return _labels[p]
 
 
+func _mix(p:Vector2i)->Dictionary:
+	if _mixes.has(p):
+		return _mixes[p]
+	# Shared lattice nodes keep an irregular biome change continuous in
+	# both axes. The two-stage kernel spans three cells, even while the
+	# camera is travelling vertically down a narrow shaft.
+	var blend:Dictionary={}
+	for dx in range(-1,2):
+		for dy in range(-1,2):
+			var key:=_label(p+Vector2i(dx,dy))
+			var weight:float=(.6 if dx==0 else .2)*(.5 if dy==0 else .25)
+			blend[key]=float(blend.get(key,0.0))+weight
+	_mixes[p]=blend
+	return blend
+
+
 func weights(world:Vector2)->Dictionary:
 	# A four-tap, smooth world-space interpolation. The warp bends the
 	# transition along the cave wall rather than drawing a rectangular seam.
+	if _labels.is_empty() and not _mixes.is_empty():
+		_mixes.clear()
 	var q:=world/20.0-Vector2(.5,.5)
 	q+=Vector2(.34*sin(q.y*.87)+.17*sin(q.y*1.5+q.x),.32*sin(q.x*.91)+.12*sin(q.x*1.64-q.y*.6))
 	var cell:=Vector2i(q.floor())
@@ -96,17 +127,21 @@ func weights(world:Vector2)->Dictionary:
 	var b:=smoothstep(0.0,1.0,uv.y)
 	var result:Dictionary={}
 	for d:Vector2i in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE]:
-		var k:=_label(cell+d)
 		var w:=(a if d.x else 1.0-a)*(b if d.y else 1.0-b)
-		result[k]=float(result.get(k,0.0))+w
+		if w<=0.000001:
+			continue
+		var mix_at:=_mix(cell+d)
+		for k:int in mix_at:
+			result[k]=float(result.get(k,0.0))+w*float(mix_at[k])
 	return result
 
 
 func draw(c:CanvasItem,cam:Vector2,eye:Vector2,anchors:PackedVector2Array,planet:int,climate:int)->void:
-	if _seed!=planet or _sky!=climate:
+	if _seed!=planet or _sky!=climate or _labels.size()>4096:
 		_seed=planet
 		_sky=climate
 		_labels.clear()
+		_mixes.clear()
 	_samples.clear()
 	if _parent!=c.get_canvas_item():
 		_parent=c.get_canvas_item()
@@ -133,9 +168,8 @@ func draw(c:CanvasItem,cam:Vector2,eye:Vector2,anchors:PackedVector2Array,planet
 	for k:int in layers:
 		var sheet:Texture2D=PLATES[(k-1)/4]
 		var ref:=anchors[k]
-		if k==15:ref.x=signf(center.x)*400.0
-		var src:=region(k,center-ref)
-		var distance:=region(k,(center-ref)*.31)
+		var src:=region(k,center-ref,_span)
+		var distance:=region(k,(center-ref)*.31,_span)
 		var plane:=_sheet(k,(distance.position-src.position)/sheet.get_size())
 		var grade:Color=GRADE[k]*float(LIGHT[k])
 		for i in _xy.size():

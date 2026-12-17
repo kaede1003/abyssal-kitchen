@@ -197,7 +197,7 @@ func _open(dive,room:Dictionary) -> void:
 	room.state.open=true
 	for cell in room.doors:
 		if dive.cave.tile(cell.x,cell.y)!="site_door":continue
-		var index:int=cell.y*dive.cave.WIDTH+dive.cave.HALF_WIDTH+cell.x
+		var index:int=cell.y*dive.cave.width+dive.cave.half_width+cell.x
 		dive.cave._release(index)
 		dive.cave.physics.cut(index)
 	dive.rope.polish()

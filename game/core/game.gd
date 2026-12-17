@@ -7,6 +7,7 @@ signal menu_requested(id: String)
 
 const Nav = preload("res://game/core/navigation.gd")
 const Catalog = preload("res://game/core/catalog.gd")
+const Arsenal = preload("res://game/world/arsenal.gd")
 const Storage = preload("res://game/core/storage.gd")
 const Expansions = preload("res://game/core/expansions.gd")
 const Records = preload("res://game/field/records.gd")
@@ -107,7 +108,7 @@ func _initial(mode: String, seed_id: int) -> Dictionary:
 		"planet":_planet_title(seed_id,biome), "visited":1,"day":1,"total_days":1,
 		"mode":mode, "phase":"intro" if mode=="story" else "base", "evening":false,
 		"credits":35,"rep":10,"clues":0,"fuel":0,"repaired":0 if mode=="story" else 3,
-		"boss_dead":false,"site_x":0,"gear":{},"weapon":"blade","shop":{},
+		"protection":{},"boss_dead":false,"site_x":0,"gear":{},"weapon":"blade","sidearm":"pulse","modules":[],"shop":{},
 		"stock":{"cap":2,"stone":1},"bag":{},"consumables":{"med":2,"air":1,"bomb":2},
 		"achievements":{},"stats":{},"world":{},"dive":{},"dinner":{},"report":{},
 		"log":[],"quest":{},"market":false,"market_left":0,"debrief":{},"routes":[],
@@ -130,10 +131,19 @@ func _initial(mode: String, seed_id: int) -> Dictionary:
 	return state
 
 func new_game(mode: String="story", seed_id: int=0, save_slot: int=1, look:int=0, hull:int=0) -> void:
+	_start_run(mode,42 if mode=="story" else seed_id,save_slot,look,hull,true)
+
+# Reproduce the original single-basin M1 saves in legacy regressions and galleries.
+func new_scenario(mode:String,seed_id:int,save_slot:int=1,look:int=0,hull:int=0)->void:
+	_start_run(mode,seed_id,save_slot,look,hull,false)
+
+func _start_run(mode:String,seed_id:int,save_slot:int,look:int,hull:int,full_map:bool)->void:
 	slot = clampi(save_slot,1,3)
 	last_slot = slot
 	playing = true
 	s = _initial("endless" if mode=="endless" else "story", randi_range(10000,99999999) if seed_id==0 else clampi(seed_id,1,99999999))
+	if full_map:s.world.continent={"version":1,"story":s.mode=="story"}
+	_prepare_biomes()
 	s.look=clampi(look,0,95)
 	if owned(hull):Records.hull_info(s,hull)
 	if s.mode=="endless":
@@ -156,6 +166,8 @@ func read_slot(save_slot: int) -> bool:
 	var defaults := _initial(loaded.mode,loaded.seed_id)
 	defaults.merge(loaded,true)
 	s = defaults
+	_prepare_biomes()
+	s.sidearm = Arsenal.spare(s)
 	for route in s.routes:
 		if not route.has("climate"):
 			route.climate=s.climate if route.seed_id==s.seed_id else Records.travel_climate(route.seed_id,route.biome)
@@ -221,6 +233,7 @@ func achieve(id: String) -> void:
 	log_line("达成「%s」" % title)
 
 func item_name(id: String) -> String:
+	if id in Arsenal.LABELS:return Arsenal.LABELS[id]
 	if Records.field_item(id):
 		return Records.row(id).name
 	if id in Catalog.ITEMS:
@@ -284,8 +297,13 @@ func unit_volume(id: String) -> int:
 	return Catalog.ITEMS[id][2] if id in Catalog.ITEMS else 1
 
 func attr(key: String) -> float:
+	if key=="rope":return rope_range(s.gear.rope)
+	if key in Arsenal.WEAPONS:return float(Arsenal.profile(s,key).power)
 	var group: String = {"weight":"pack","volume":"pack","hp":"armor"}.get(key,key)
 	var base:float=Catalog.ATTRS[key][s.gear[group]-1]
+	if s.world.has("continent") and s.mode=="story":
+		if key=="oxygen" and s.repaired>=1:base+=35
+		if key=="drill" and s.repaired>=2:base*=1.15
 	if key in ["weight","drill"] and s.get("hull",0)>0:
 		return snappedf(base*float(Records.gear_of(s.hull)[key]),0.01)
 	return base
@@ -393,10 +411,15 @@ func finish_dinner(report: Dictionary) -> void:
 	go("base")
 
 func clue_text(step: int) -> String:
+	if s.world.has("continent") and s.mode=="story" and step in [1,2,3]:
+		var depth:int=[26,58,92][step-1]
+		var message:String=BOUNTIES[depth]+"，身上有"+item_name(PARTS[depth])+"。"
+		if step==3:message+="古门在地下 %d 米。"%gate_depth()
+		return message
 	if step==2:
 		var guardian:=Records.row(s.warden)
 		return "%s  ·  %s。"%[guardian.name,guardian.counter]
-	return Catalog.CLUES[step-1] if step>0 and step<=3 else ""
+	return Catalog.CLUES[step-1].replace("44 米","%d 米"%gate_depth()) if step>0 and step<=3 else ""
 
 func add_clue() -> bool:
 	if s.clues>=3:
@@ -446,8 +469,9 @@ func _done(text: String, sound: String="buy") -> bool:
 	return true
 
 func upgrade_cost(id: String) -> Dictionary:
+	if id in Arsenal.COSTS:return Arsenal.cost(s,id)
 	var costs: Array = []
-	var index: int
+	var index: int = 0
 	if id in Catalog.GEAR:
 		costs = Catalog.GEAR[id][2]
 		index = s.gear[id]-1
@@ -463,11 +487,16 @@ func upgrade_cost(id: String) -> Dictionary:
 	return costs[index] if index < costs.size() else {}
 
 func upgrade(id: String) -> bool:
+	if id in Arsenal.COSTS and s.phase!="base":return false
 	var cost := upgrade_cost(id)
 	if cost.is_empty() or not pay(cost):
 		return false
-	if id in Catalog.GEAR:
-		s.gear[id]+=1
+	if id in Catalog.GEAR or id in Arsenal.COSTS:
+		s.gear[id]=Arsenal.level(s,id)+1
+		if s.gear[id]==1:
+			inc("upgrades")
+			log_line("武装制成 · "+item_name(id))
+			return _done(item_name(id)+"已制成","upgrade")
 		if s.gear[id]==4:
 			achieve("artisan")
 	else:
@@ -495,7 +524,7 @@ func trade(id: String, buying: bool, amount: int=1) -> bool:
 func repair() -> bool:
 	if s.repaired>=3 or s.mode!="story":
 		return false
-	var work: Array = Catalog.REPAIRS[s.repaired]
+	var work: Array = repair_job(s.repaired)
 	if not pay(work[2]):
 		return false
 	s.repaired+=1
@@ -621,7 +650,10 @@ func land(index: int) -> bool:
 	s.new_quest=false
 	for key in ["bag","dinner","dive","report","quest","debrief"]:
 		s[key]={}
+	var legacy:bool=not s.world.has("continent")
 	Nav.arrive(s,index)
+	if first and not legacy:s.world.continent={"version":1,"story":false}
+	_prepare_biomes()
 	s.climate=int(route.get("climate",Records.travel_climate(s.seed_id,s.biome)))
 	if first:
 		s.warden=Records.next_guardian(s)
@@ -783,3 +815,40 @@ func display_item(id:String)->bool:
 	s.exhibit="" if s.exhibit==id else id
 	save_game()
 	return true
+
+
+# The field guide is usable on the surface before its cave has been mounted.
+func _prepare_biomes()->void:
+	var layout:Dictionary=s.world.get("continent",{})
+	var story:bool=layout.get("story",false)
+	var size:=preload("res://game/world/caverns.gd").dimensions(s.seed_id,story) if not layout.is_empty() else Vector2i(97,80)
+	preload("res://game/world/habitats.gd").configure(s.seed_id,size.x,size.y,story)
+
+func gate_depth()->int:
+	if not s.world.has("continent"):return 44
+	return preload("res://game/world/caverns.gd").dimensions(s.seed_id,s.world.continent.story).y-24
+
+func rope_range(level:int)->int:
+	return [24,52,100,220][level-1] if s.world.has("continent") else Catalog.ATTRS.rope[level-1]
+
+const PARTS:={26:"servo",58:"gyro",92:"igniter"}
+const BOUNTIES:={26:"镜钳岩蟹  ·  西 24，深 26 m",58:"逐金鼹王  ·  东 36，深 58 m",92:"焚脉傀儡  ·  西 52，深 92 m"}
+
+func elite_loot(depth:int)->void:
+	if not PARTS.has(depth) or not s.world.has("continent"):return
+	var id:String=PARTS[depth]
+	give("carapace")
+	var first:bool=s.mode=="story" and count(id)==0 and s.repaired<=PARTS.keys().find(depth)
+	if first:
+		give(id)
+		log_line("打捞到"+item_name(id)+"，已送至船坞。")
+	notice("首领甲核 +1"+("    "+item_name(id)+" +1" if first else ""))
+
+func repair_job(stage:int)->Array:
+	var job:Array=Catalog.REPAIRS[stage].duplicate(true)
+	if s.world.has("continent") and s.mode=="story":
+		var depth:int=[26,58,92][stage]
+		job[2][PARTS[depth]]=1
+		job[2].carapace=1
+		job[1]=BOUNTIES[depth]+"\n"+["密封供氧 +35 秒","导航校准 · 钻速 +15%","点火后可离星"][stage]+"\n首领甲核与钻头共用，次日可再战。"
+	return job

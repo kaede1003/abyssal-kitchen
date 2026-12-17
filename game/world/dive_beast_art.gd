@@ -49,7 +49,7 @@ static func _mole(c: CanvasItem, feet: Vector2, t: float, m: Dictionary, action:
 	if mining:
 		tilt += clampf((m.target.y - m.p.y) * 0.024, -0.41, 0.41)
 	var facing := int(m.facing)
-	var scale := 0.246
+	var scale := 0.40 if m.elite else 0.246
 	c.draw_set_transform(feet + Vector2(forward * facing, lift), tilt * facing, Vector2(-facing, 1) * scale)
 	var pigment := Color("ff9695") if action == "hurt" else Color.WHITE
 	c.draw_texture(MOLE, Vector2(-58, -96), pigment)
@@ -119,7 +119,7 @@ static func paint(squad, c: CanvasItem, feet: Vector2, t: float, m: Dictionary, 
 			feet.y += 1.0 - roundf(sin(t * 7.0 + m.home.x) * 2.0)
 			time = sin(t * 7.0) * 0.012
 			pose = "strike"
-		Cast.beast(c, feet, time, m.kind, int(m.facing), pose, 1.0)
+		Cast.beast(c, feet, time, m.kind, int(m.facing), pose, 1.66 if m.elite else 1.0)
 		if m.kind == "golem":
 			_heat(c, feet, t, m)
 		if m.exposed > 0.0 and m.kind in ["crab", "bat"]:

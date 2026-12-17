@@ -62,11 +62,13 @@ static func render(camp)->void:
 		var where:="中央井" if s.site_x==0 else ("%s %d m" % ["西" if s.site_x<0 else "东",absi(s.site_x)])
 		var site:=Ink.label(hud,where,Rect2(646,705,148,60),23,Ink.White,UI.CENTER)
 		UI.tip(site,"移泊换井口    ·    不耗燃料")
+		var sites:Array=camp.stops()
+		var here:=sites.find(s.site_x)
 		for dx in [-1,1]:
 			var b:=Dial.key(hud,"left" if dx<0 else "right",Rect2(590 if dx<0 else 787,705,63,61),camp._drive.bind(dx),"向西移泊    A" if dx<0 else "向东移泊    D","","plain",1.22)
-			b.disabled=absi(s.site_x+dx*10)>20
-		for k in 5:
-			var current:=k==2+int(s.site_x)/10
-			UI.swatch(hud,Rect2(659+28*k,769,14 if current else 8,4),Ink.Gold if current else Color("748999"))
+			b.disabled=here+dx<0 or here+dx>=sites.size()
+		for k in sites.size():
+			var current:=k==here
+			UI.swatch(hud,Rect2(657+120.0*k/(sites.size()-1),769,8 if current else 4,4),Ink.Gold if current else Color("748999"))
 		Ink.link(hud,Rect2(1012,708,139,67),"dinner","营业",camp._skip_prompt,"跳过白天    N",Ink.White,24)
 	Ink.main(hud,Rect2(1168,701,230,74),"dinner" if s.evening else "drill","营业" if s.evening else "下井",camp._primary,"准备晚餐    Enter" if s.evening else "进入矿井    Enter")

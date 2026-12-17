@@ -1,6 +1,7 @@
 extends Node
 ## Real gate, ordinary weapons, ordinary damage, actual save codec. Only
 ## planet ID, three clues, and equipment are seeded before departure.
+const HuntPilot = preload("res://tests/hunt_inputs.gd")
 const Dive = preload("res://game/world/expedition.gd")
 const Records = preload("res://game/field/records.gd")
 const DT := 1.0 / 60.0
@@ -59,7 +60,7 @@ func _enter(number: int) -> bool:
 	if is_instance_valid(d): d.free()
 	ident = "B%03d" % number
 	var seed_id := 43 # Water entry keeps ambient lava out of the damage assertions.
-	Game.new_game("endless", seed_id)
+	Game.new_scenario("endless", seed_id)
 	Game.s.warden = ident
 	Game.s.clues = 3
 	Game.s.gear.rope = 3
@@ -85,7 +86,7 @@ func _charge() -> bool:
 		var m: Dictionary = d.fauna.guardian
 		if m.is_empty(): break
 		if m.state == "charge" and m.timer <= 0.84: return true
-		d.advance(DT)
+		d.advance(DT,0,true)
 	check(false, "Received a readable wind-up")
 	return false
 
@@ -105,6 +106,7 @@ func _fight(number: int) -> void:
 	var before: float = d.hp
 	var checkpoint: float = m.timer
 	var line_count: int = m.lanes.size()
+	if not d.suspended:d.toggle_hover()
 	_reload()
 	m = d.fauna.guardian
 	check(is_equal_approx(checkpoint,m.timer) and m.p.is_equal_approx(body) and m.target.is_equal_approx(aim), "Pose and aim survive a save")
@@ -131,6 +133,7 @@ func _fight(number: int) -> void:
 	if number not in [5, 8, 10, 13]:
 		check(d.hp == before, "Winch escapes the active floor band or locked target %s actor %s" % [m.target, d.actor])
 	if d.suspended: d.toggle_hover()
+	var escaped := false
 	var late := false
 	var parried := false
 	var was_hit := false
@@ -141,9 +144,11 @@ func _fight(number: int) -> void:
 		m = d.fauna.guardian
 		late = late or m.phase2
 		parried = parried or m.brace
+		escaped=escaped or m.ward==2
 		var prior: int = m.hp
-		d.advance(DT, 0, false, false, Vector2.ZERO, d.fauna.assist(Vector2.RIGHT), true)
+		HuntPilot.run(d,DT)
 		was_hit = was_hit or prior > int(m.hp)
+	check(escaped,"Moving outside the committed resonance causes the shell to shatter")
 	check(was_hit and late, "Normal strikes reach the second phase")
 	if blade: check(parried, "Close-range strikes can parry")
 	print(ident, " ", record.name, " ", Game.s.weapon, " defeated ", Game.s.boss_dead, " hp ", d.hp, " phase2 ", late)
@@ -182,5 +187,5 @@ func _return_after_death() -> void:
 	if not _reach(): return
 	for i in 1500:
 		if Game.s.boss_dead or d.hp <= 0: break
-		d.advance(DT, 0, false, false, Vector2.ZERO, d.fauna.assist(Vector2.RIGHT), true)
+		HuntPilot.run(d,DT)
 	check(Game.s.boss_dead and Game.s.book.seen.has("K009"), "Rematch earns the relic")

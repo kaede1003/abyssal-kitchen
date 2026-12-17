@@ -3,6 +3,7 @@ extends RefCounted
 ## capsules. Preview, breakable cover, animation and hurt tests all use
 ## these same capsules. One impact per volley, even across a save.
 const Records = preload("res://game/field/records.gd")
+const Shell = preload("res://game/world/dive_resonance.gd")
 const Stage = preload("res://game/world/warden_stage.gd")
 const PATTERNS := ["", "tongue", "roll", "dunes", "vine", "drip", "surf", "spores", "prism",
 	"undertow", "chord", "eclipse", "ferry", "pole", "", "smelter", "chime"]
@@ -32,6 +33,7 @@ var profile: Dictionary
 var origin := Vector2.ZERO
 var face := 1.0
 var fraction := 0.0
+var lash := PackedVector2Array()
 var vents := PackedVector2Array()
 var _stage = Stage.new()
 
@@ -77,6 +79,7 @@ func floor_y(d) -> float:
 func pose(d, m: Dictionary, dt: float) -> void:
 	origin = d.center_of(d.cave.vault) + Vector2(0, 10)
 	face = -1.0 if d.cave.vault.x > 0 else 1.0
+	if m.get("ward_flip",false): face*=-1.0
 	m.counter = maxf(0, float(m.counter) - dt)
 	m.after = maxf(0, float(m.after) - dt)
 	var active: bool = m.state == "charge" or m.state == "strike"
@@ -103,32 +106,36 @@ func pose(d, m: Dictionary, dt: float) -> void:
 			face *= -1
 		var t: float = d.elapsed
 		var hover := int(PIVOT[no])
-		var reach := 65 + 8 * cos(2.7 * t + no)
-		var y := 49.0 + hover * 6 + (2 + 2 * hover) * sin(t * 2.8 + 0.13 * no)
+		var reach := 66 + (15+4*hover) * cos(2.7 * t + no)
+		var y := 53.0 + hover * 8 + (3 + 5 * hover) * sin(t * 2.8 + 0.13 * no)
 		if m.counter > 0.0:
 			y -= 7 * minf(1.0, m.counter * 4)
 		m.p = origin + Vector2(-face * reach, -y)
+	if m.state=="rebound":
+		m.p=Shell.rebounding(m,origin)
 	var core := Vector2(m.p) + Vector2(face * 13, 3)
 	var claw := Vector2(m.p) + Vector2(face * 33, 23)
 	vents = PackedVector2Array([core, claw, Vector2(m.p) + Vector2(0, -27)])
+	lash.clear()
+	if active:
+		var part: float = 1.0 if m.state=="charge" else clampf(m.timer/maxf(0.01,m.window),0,1)
+		var end := claw.lerp(origin+Vector2(-face*26,-24),part)
+		for i in 6:
+			var u:=i/5.0
+			lash.append(claw.lerp(end,u)+Vector2(0,4.0*sin(u*PI)*sin(d.elapsed*6)))
 
 
-func targets(m: Dictionary, attacker: Vector2, ranged: bool) -> Array[Vector3]:
-	var list: Array[Vector3] = [Vector3(m.p.x, m.p.y, 31.0)]
-	if vents.is_empty():
-		return list
-	var claw := vents[1]
-	# A pilot standing on the central tile can reach the extended weapon
-	# during a wind-up, including the flyers' downward striking appendages.
-	if not ranged:
-		var arm := Vector2(m.p) + Vector2(face * 37, 27)
-		if m.state == "charge":
-			arm = origin + Vector2(-face * 26, -24)
-		var contact := Geometry2D.get_closest_point_to_segment(attacker, claw, arm)
-		list.append(Vector3(contact.x, contact.y, 15))
-	list.append(Vector3(claw.x, claw.y, 14.0))
+func targets(m: Dictionary, _attacker: Vector2, _ranged: bool) -> Array[Vector3]:
+	var list: Array[Vector3] = [Vector3(m.p.x,m.p.y,25.0)]
+	if vents.is_empty(): return list
+	list.append(Vector3(vents[1].x,vents[1].y,10.0))
+	if m.state in ["charge","strike"]:
+		# The forward weapon is a five-link chain. Follow the exact painted
+		# links, including its withdrawal, with no invisible melee extension.
+		for i in range(1,lash.size()):
+			list.append(Vector3(lash[i].x,lash[i].y,5 if i==5 else 3))
 	if m.state == "charge" or m.counter > 0:
-		list.append(Vector3(vents[2].x, vents[2].y, 17.0))
+		list.append(Vector3(vents[2].x,vents[2].y,11.0))
 	return list
 
 
@@ -167,7 +174,7 @@ func prepare(f, m: Dictionary) -> void:
 	m.phase2 = m.hp * 2 <= m.total
 	m.flow = 1 if int(m.round) % 2 == 0 else -1
 	m.round = int(m.round) + 1
-	m.duration = float(profile.warn) * (0.89 if m.phase2 else 1.0)
+	m.duration = maxf(0.68, float(profile.warn) * (0.89 if m.phase2 else 1.0) / float(m.get("attack_speed",1.0)))
 	m.timer = m.duration
 	var dir := float(m.flow) * face
 	var a: Vector2 = m.p
@@ -339,7 +346,7 @@ func resolve(f, m: Dictionary) -> void:
 			hits = false
 		if hits and not m.grazed and not m.brace:
 			m.grazed = true
-			var damage: float = clampf(16.0 + float(profile.dmg) * 0.34, 20, 38) * f._difficulty
+			var damage: float = clampf(16.0 + float(profile.dmg) * 0.34, 20, 38) * f._difficulty * m.get("damage_scale",1.0)
 			var before: float = d.hp
 			d.hurt(roundf(damage), a, "遭遇" + title())
 			if d.hp < before:

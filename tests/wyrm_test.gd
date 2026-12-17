@@ -1,6 +1,7 @@
 extends Node
 ## Real fixed-step fights on both sides of the planet. These are isolated
 ## encounters: only clues and rope level are granted before drilling in.
+const HuntPilot = preload("res://tests/hunt_inputs.gd")
 const Dive = preload("res://game/world/expedition.gd")
 const DT := 1.0 / 60.0
 var d
@@ -41,7 +42,7 @@ func _mount() -> void:
 func _enter(seed_id: int) -> bool:
 	if is_instance_valid(d):
 		d.free()
-	Game.new_game("story", seed_id)
+	Game.new_scenario("story", seed_id)
 	Game.s.gear.rope = 3
 	Game.s.clues = 3
 	Game.s.site_x = -10 if Dive.Caverns.vault_column(seed_id) < 0 else 10
@@ -104,7 +105,8 @@ func _telegraph_and_resume() -> void:
 		for i in vents.size():
 			check(d.fauna.wyrm.vents[i].distance_to(vents[i]) < 0.1, "Rebuild a heat point from the pose, not a new random roll")
 	var hit_joint := false
-	for point in vents:
+	for circle in d.fauna._preferred_targets(g,true):
+		var point:=Vector2(circle.x,circle.y)
 		var direction: Vector2 = (point - d.actor).normalized()
 		if absf((g.p - d.actor).cross(direction)) < 32 or not d.fauna._visible(d.actor, point):
 			continue
@@ -180,12 +182,22 @@ func _melee(seed_id: int) -> void:
 	var guarded := false
 	var twice := false
 	var prior := int(d.fauna.guardian.hp)
-	for frame in 1200:
+	var broken:=0
+	var rejoined:=false
+	for frame in 2600:
 		if Game.s.boss_dead or d.hp <= 0.0:
 			break
-		d.advance(DT, 0, false, false, Vector2.ZERO, d.fauna.assist(Vector2.RIGHT), true)
+		HuntPilot.run(d,DT)
 		var g: Dictionary = d.fauna.guardian
 		if not g.is_empty():
+			broken=maxi(broken,g.plates.count(0))
+			if broken>0 and broken<6 and not rejoined:
+				var plates: Array=g.plates.duplicate()
+				var p: Vector2=g.p
+				_reload()
+				g=d.fauna.guardian
+				check(g.plates==plates and g.p.is_equal_approx(p),"Save cannot regrow an intercepted plate or move the head")
+				rejoined=true
 			twice = twice or prior - g.hp == int(Game.attr("blade")) * 2
 			prior = g.hp
 			if not guarded and g.brace:
@@ -193,6 +205,7 @@ func _melee(seed_id: int) -> void:
 				_reload()
 				check(d.fauna.guardian.brace, "A successful close parry remains braced after reload")
 	print("Blade ", seed_id, " HP ", d.hp, " dead ", Game.s.boss_dead, " remaining ", prior)
+	check(broken==6 and rejoined,"All six armour groups must separate before the skull dies")
 	check(twice, "Close-range cuts gain double damage during a wind-up")
 	check(guarded, "The base blade can parry the final part of a wind-up")
 	check(d.hp > 0.0 and Game.s.boss_dead, "The unmodified starter blade can defeat the beast")
@@ -207,24 +220,17 @@ func _pulse() -> void:
 	# high above the player. The core must come to rest near the floor.
 	Game.carry("cap", 999)
 	var dodged := false
-	for frame in 1100:
+	var late:=false
+	for frame in 1650:
 		if Game.s.boss_dead or d.hp <= 0.0:
 			break
 		var m: Dictionary = d.fauna.guardian
-		var floor_y: float = d.fauna.wyrm.floor_y(d)
-		var winch := false
-		# The starting gun cannot parry. Wind above the warned spikes,
-		# lock the harness, then release when the next beam takes aim.
-		if m.pattern == "quake" and m.state == "charge" and m.timer <= 0.97:
-			winch = d.actor.y > floor_y-86.0
-			if not winch and not d.suspended:
-				d.toggle_hover()
-		if m.pattern == "quake" and m.state == "strike" and d.actor.y < floor_y-57:
-			dodged = true
-		if m.pattern == "laser" and m.state == "charge" and d.suspended:
-			d.toggle_hover()
-		d.advance(DT, 0, false, winch, Vector2.ZERO, d.fauna.assist(Vector2.RIGHT), true)
+		if m.pattern=="quake" and m.state=="strike" and d.actor.y<d.fauna.wyrm.floor_y(d)-57:
+			dodged=true
+		late=late or (m.ward==2 and m.plates.count(0)==6)
+		HuntPilot.run(d,DT)
 	check(dodged, "Pulse user evades the marked ground attack")
+	check(late,"Six severed armour groups and a shattered resonant shell")
 	print("Pulse 44 HP ", d.hp, " dead ", Game.s.boss_dead)
 	check(Game.s.boss_dead and d.hp > 0, "Starter pulse weapon also wins")
 	var drops := 0

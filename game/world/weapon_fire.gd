@@ -1,0 +1,157 @@
+extends RefCounted
+## Snapshot the targets for one swing or volley. A segmented guardian may
+## enter a ray several times but takes a single hit. Pellets against a shared
+## target resolve together, leaving one weak-point number and one loot roll.
+const Arsenal=preload("res://game/world/arsenal.gd")
+const BLADE_HALF := 1.15
+
+
+static func attack(f, direction: Vector2, ranged: bool, _assisted: bool) -> void:
+	if direction.is_zero_approx():return
+	direction=direction.normalized()
+	var d=f.dive
+	var id:String=Game.s.weapon
+	# The original ranged flag on a direct shot call is still used by
+	# cutscenes and training fixtures, independently of the active hand.
+	if ranged!=(id!="blade"):id="pulse" if ranged else "blade"
+	var gun:Dictionary=d.weapon_stats(id)
+	var origin:Vector2=d.actor
+	var targets: Array=[]
+	var hits: Array=[]
+	var lines:=PackedVector2Array()
+	var extent:float=gun.reach+(gun.chain_distance if id=="arc" else 0.0)*(gun.count-1)
+	for m in f.mobs:
+		if f.boss_active and m.kind!="boss":continue
+		if m.kind!="boss" and origin.distance_squared_to(m.p)>pow(extent+16.0,2):continue
+		for part in f._targets(m,ranged):
+			var center:=Vector2(part.x,part.y)
+			if m.kind!="boss" and not f._target_visible(m,center):continue
+			if part.z>0:targets.append({"m":m,"p":center,"r":part.z})
+	if not ranged:
+		_swing(f,gun,origin,direction,targets,hits,lines)
+	else:
+		var count:int=gun.count if id=="scatter" else 1
+		for i in count:
+			var bias:=0.0 if count==1 else lerpf(-gun.spread,gun.spread,float(i)/(count-1))
+			_ray(f,gun,origin,direction.rotated(bias),targets,hits,lines)
+		if id=="arc" and not hits.is_empty():
+			_chain(f,gun,targets,hits,lines)
+	var dealt:=false
+	for hit in hits:
+		var m:Dictionary=hit.m
+		var before:=int(m.hp)
+		if before<=0:continue
+		f._damage(m,hit.power,ranged,false,not ranged,hit.at)
+		dealt=dealt or int(m.hp)<before
+	if dealt and gun.heal>0.0 and d.siphon_timer<=0.0 and d.hp>0.0 and d.hp<d.hp_max:
+		var amount:=minf(d.hp_max-d.hp,gun.heal)
+		d.hp+=amount
+		d.siphon_timer=Arsenal.REPAIR_DELAY
+		d.hud.float_text(origin+Vector2(-5,-18),"+%d" % ceili(amount),Arsenal.TINT.siphon)
+		d.view.ring(origin,Arsenal.TINT.siphon,16,.30)
+	Sound.fx({"blade":"swing","pulse":"shoot","scatter":"blast","lance":"charge","arc":"seal"}[id])
+	if d.view.has_method("weapon_fx"):
+		d.view.weapon_fx(gun,direction,lines)
+	elif ranged:
+		for i in range(0,lines.size(),2):
+			d.view.beam(lines[i],lines[i+1],Arsenal.TINT[id],1.0,.16)
+	else:
+		d.view.slash(origin,direction,gun.reach)
+
+
+static func _entry(hits: Array, mob: Dictionary) -> Dictionary:
+	for hit in hits:
+		if is_same(hit.m,mob):return hit
+	return {}
+
+
+static func _record(hits: Array, target: Dictionary, power: int) -> void:
+	# A head hit cannot add damage to a plate on the other side of the
+	# body. Group pellets at their own collider, then take one best group.
+	var hit:=_entry(hits,target.m)
+	if hit.is_empty():
+		hit={"m":target.m,"power":0,"at":target.p,"totals":{}}
+		hits.append(hit)
+	var amount:=int(hit.totals.get(target.p,0))+power
+	hit.totals[target.p]=amount
+	if amount>hit.power:
+		hit.at=target.p
+		hit.power=amount
+
+
+static func _line(d, lines: PackedVector2Array, a: Vector2, b: Vector2, ranged: bool) -> void:
+	lines.append(a)
+	lines.append(b)
+	if "flora" in d and d.flora:
+		d.flora.strike(d,a,b,ranged)
+
+
+static func _swing(f, gun:Dictionary, origin:Vector2, direction:Vector2,
+		targets:Array, hits:Array, lines:PackedVector2Array) -> void:
+	# Distance to a closed circular sector. A glancing hit is valid only
+	# when the rendered fan touches a real body, including the arc's ends.
+	var contacts: Array=[]
+	for t in targets:
+		var delta:Vector2=t.p-origin
+		var angle:=clampf(direction.angle_to(delta),-BLADE_HALF,BLADE_HALF)
+		var axis:=direction.rotated(angle)
+		var closest:=origin+axis*clampf(delta.dot(axis),0.0,gun.reach)
+		if closest.distance_squared_to(t.p)>t.r*t.r:continue
+		if not f._visible(origin,t.p) or not f._visible(origin,closest):continue
+		contacts.append({"t":t,"angle":absf(angle),"distance":delta.length()-t.r})
+	contacts.sort_custom(func(a,b):
+		return a.distance<b.distance if is_equal_approx(a.angle,b.angle) else a.angle<b.angle)
+	for contact in contacts:
+		if _entry(hits,contact.t.m).is_empty():_record(hits,contact.t,gun.power)
+	_line(f.dive,lines,origin,origin+direction*float(gun.reach),false)
+
+
+## First entry of a finite ray into a target. Aim assist changes direction
+## only. In particular it cannot silently widen a shot or extend its range.
+static func intersection(origin:Vector2, direction:Vector2, length:float, center:Vector2, radius:float) -> float:
+	var delta:=center-origin
+	var projection:=delta.dot(direction)
+	var lateral:=delta.cross(direction)
+	var chord_sq:=radius*radius-lateral*lateral
+	if chord_sq<0:return -1.0
+	var half_chord:=sqrt(chord_sq)
+	if projection+half_chord<0 or projection-half_chord>length:return -1.0
+	return maxf(0.0,projection-half_chord)
+
+
+static func _ray(f, gun: Dictionary, origin: Vector2, direction:Vector2,
+		targets:Array, hits:Array, lines:PackedVector2Array) -> void:
+	var tip:Vector2=f._trace(origin,direction,gun.reach)
+	var length:=origin.distance_to(tip)
+	var contacts: Array=[]
+	for t in targets:
+		var distance:=intersection(origin,direction,length,t.p,t.r)
+		if distance<0 or not f._visible(origin,origin+direction*distance):continue
+		contacts.append({"t":t,"distance":distance})
+	contacts.sort_custom(func(a,b):return a.distance<b.distance)
+	var seen: Array=[]
+	for contact in contacts:
+		if not _entry(seen,contact.t.m).is_empty():continue
+		seen.append(contact.t)
+		_record(hits,contact.t,gun.power)
+		if seen.size()>gun.pierce:
+			tip=origin+direction*contact.distance
+			break
+	_line(f.dive,lines,origin,tip,true)
+
+
+static func _chain(f,gun:Dictionary,targets:Array,hits:Array,lines:PackedVector2Array) -> void:
+	while hits.size()<gun.count:
+		var start:Vector2=hits.back().at
+		var shortest:float=gun.chain_distance
+		var next:Dictionary={}
+		for t in targets:
+			var distance:=start.distance_to(t.p)
+			if distance>shortest:continue
+			if not _entry(hits,t.m).is_empty() or not f._visible(start,t.p):continue
+			shortest=distance
+			next=t
+		if next.is_empty():break
+		var power:=maxi(1,roundi(gun.power*pow(gun.chain_scale,hits.size())))
+		_record(hits,next,power)
+		_line(f.dive,lines,start,next.p,true)

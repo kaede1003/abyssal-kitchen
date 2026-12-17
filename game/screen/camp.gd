@@ -27,13 +27,18 @@ func rebuild()->void:
 	UI.clear(hud)
 	hud.visible=true
 	Ground.render(self)
+	preload("res://game/screen/outfit_shop.gd").entry(self)
 
 func open_device(which:String)->void:
 	if is_instance_valid(overlay):close_modal()
 	if which=="gear":
 		open_book(0)
 		return
-	if which=="outfit":
+	if which=="protection":
+		if not Game.s.world.has("continent"):return
+		overlay=preload("res://game/screen/outfit_shop.gd").new()
+		overlay.closed.connect(close_modal)
+	elif which=="outfit":
 		overlay=preload("res://game/screen/outfit.gd").new()
 		overlay.setup(Game.s.look)
 		overlay.accepted.connect(_change_style)
@@ -70,11 +75,15 @@ func _goal() -> Array:
 	if s.clues==2:
 		return ["signal","星际来客  ·  2 / 3","有机库了。今晚招待一位星际客人，并让至少 3 位食客满意。"]
 	if not s.boss_dead:
-		var gate := Cave.vault_column(s.seed_id)
+		if s.world.has("continent"):
+			for depth in Game.PARTS:
+				if not s.world.get("elites",{}).has(str(depth)):
+					return ["repair",Game.item_name(Game.PARTS[depth]),Game.BOUNTIES[depth]]
+		var gate := Cave.vault_column(s.seed_id,s.world.has("continent"))
 		var where := "%s %d 米" % ["西" if gate<0 else "东",absi(gate)]
-		if s.gear.rope<3:
-			return ["rope","古门在地下 44 米","装备页把牵引绳升到 3 级，再移到原点以%s的井口下潜。" % where]
-		return ["core","古门入口  ·  原点以"+where,Game.clue_text(2)]
+		if Game.attr("rope")<Game.gate_depth()+12:
+			return ["rope","古门在地下 %d 米"%Game.gate_depth(),"延长牵引绳，再移到原点以%s的井口下潜。" % where]
+		return ["core","古门入口  ·  原点以"+where,Game.Records.row(s.warden).counter]
 	if s.repaired<3:
 		if Game.count("core")==0:
 			return ["pack","找回地心焰","沿原路下井，按 M 查找遗失包。靠近物资后按 E 拾取。"]
@@ -87,9 +96,16 @@ func _pause() -> void:
 func _manual() -> void:
 	Game.menu_requested.emit("help")
 
+func stops()->Array[int]:
+	var s:=Game.s
+	var radius:=Cave.dimensions(s.seed_id,s.world.continent.story).x/2 if s.world.has("continent") else 48
+	return Cave.docks(radius)
+
 func _drive(dx: int) -> void:
-	if not Game.s.evening and absi(Game.s.site_x+10*dx)<=20:
-		view.move_to(Game.s.site_x+10*dx)
+	var sites:=stops()
+	var i:=sites.find(Game.s.site_x)+dx
+	if not Game.s.evening and i>=0 and i<sites.size():
+		view.move_to(sites[i])
 		rebuild()
 
 func open_book(index: int, section: String="") -> void:
@@ -201,7 +217,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if is_instance_valid(overlay):
 		if modal_id in ["haul","skip"] and e.keycode==KEY_ENTER:
 			Game.start_dinner()
-		elif modal_id=="workshop":
+		elif modal_id in ["workshop","protection"]:
 			overlay.key_pressed(e.keycode)
 	elif e.keycode>=KEY_1 and e.keycode<=KEY_5:
 		open_book(e.keycode-KEY_1)
@@ -218,6 +234,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					_primary()
 				else:
 					_skip_prompt()
+			KEY_U: open_device("protection")
 			KEY_C: open_device("chef")
 			KEY_B: open_device("pack")
 			KEY_H: open_device("medals")

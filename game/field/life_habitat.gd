@@ -17,6 +17,9 @@ const APPROACH:=[0,-10,10,-20,20]
 
 
 static func nurseries(cave,state:Dictionary) -> void:
+	if cave.mainland != null:
+		cave.mainland.nurseries(cave)
+		return
 	# Recreate only springs recorded when this planet was born. Existing
 	# saves never receive a fabricated refill or lose an excavated tunnel.
 	if not state.has("wild_springs"):
@@ -131,23 +134,35 @@ func reserve(cave,mobs:Array,sky:int,identified:Dictionary) -> Array:
 					avoid[Vector2i(x,y)]=true
 	for m in mobs:
 		threats.append(Vector2i((m.p/20).floor()))
-	for y in range(2,cave.DEPTH):
-		for x in range(-45,46):
+	var first:int=3-cave.half_width
+	var last:int=cave.half_width-2
+	var costs:=PackedInt32Array()
+	var bypass:=PackedInt32Array()
+	for x in range(first,last):
+		var shortest:=1000
+		var clear:=1000
+		for stop:int in cave.stops:
+			shortest=mini(shortest,absi(stop-x))
+			if absi(stop-cave.gate.x)>9:clear=mini(clear,absi(stop-x))
+			elif cave.continental:
+				for side in [-10,10]:
+					var edge:int=cave.gate.x+side
+					clear=mini(clear,absi(stop-edge)+absi(x-edge))
+		costs.append(shortest)
+		bypass.append(clear)
+	for y in range(2,cave.depth):
+		for x in range(first,last):
 			if cave.solid(x,y):continue
 			var p:=Vector2i(x,y)
 			if avoid.has(p):continue
-			if y>=44 and y<=53 and absi(x-cave.gate.x)<=9:continue
-			if y<=9 and x in APPROACH:continue
+			if y>=cave.ceiling and y<=cave.ceiling+9 and absi(x-cave.gate.x)<=9:continue
+			if y<=9 and x in cave.stops:continue
 			if y<10 and x in [3,4,7,8]:continue
-			var left:=absi(x-clampi(roundi(x/10.0)*10,-20,20))
-			# Reaching a cell under the intact vault requires descending
-			# outside its bedrock shell before turning in below the floor.
-			if y>53 and absi(x-cave.gate.x)<=9:
-				left=100
-				for stop in APPROACH:
-					if absi(stop-cave.gate.x)>9:
-						left=mini(left,absi(x-stop))
-			if y+left>82:continue
+			if cave.continental and y==6 and x in [1,2]:continue
+			var left:=costs[x-first]
+			if y>cave.ceiling+9 and absi(x-cave.gate.x)<=9:
+				left=bypass[x-first]
+			if y+left>(cave.depth+22 if cave.continental else 82):continue
 			var zone:=Zones.zone_at(x,y,seed_id,climate)
 			var kind:String=cave.tile(x,y)
 			if kind!="air":
@@ -186,6 +201,8 @@ func _stock(zone:int,out:Array) -> void:
 	order.sort_custom(func(a:int,b:int):return _rank(a)<_rank(b))
 	var count:=0
 	var budget:=2 if zone in [1,2,3,4,14] else 3
+	if _field.continental:
+		budget=6
 	var chosen:Dictionary={}
 	for fallback in range(2):
 		for num in order:
@@ -199,7 +216,10 @@ func _stock(zone:int,out:Array) -> void:
 			var best:=Vector2i(-999,0)
 			var best_cost:=INF
 			var focus:=Zones.anchor(zone,seed_id,climate)
-			match num:
+			if _field.continental and count>0:
+				var span:int=_field.half_width-18
+				focus.x=roundi(float((count+zone)%5-2)*span*.48)
+			match num if not _field.continental or num in [1,18] else 0:
 				1:focus=Vector2i(-2,6)
 				11:focus=Vector2i(11,6)
 				18:focus=Vector2i(5,4)
@@ -208,11 +228,22 @@ func _stock(zone:int,out:Array) -> void:
 				41:focus=Vector2i(-5,13)
 				51:focus=Vector2i(-16,13)
 				72:focus=Vector2i(16,13)
+			# Every penalty in _score is nonnegative. Candidates beyond
+			# this lower bound cannot beat the nearest valid platform.
+			var priority:bool=(num in SURVEY and day==1) or (num==31 and not known.has("P031"))
+			var weight:=.99 if priority else .47
+			var bound:=INF
 			for p:Vector2i in cells:
+				if p.distance_squared_to(focus)>=bound:
+					continue
+				if _field.continental and num==1 and day==1 and p==Vector2i(-2,6):
+					best=p
+					break
 				var score:=_score(p,focus,num,role,fallback>0)
 				if score<best_cost:
 					best=p
 					best_cost=score
+					bound=(score/weight)*(score/weight)
 			if best.x==-999:continue
 			chosen[num]=true
 			var side:=0
@@ -229,7 +260,7 @@ func _score(p:Vector2i,focus:Vector2i,num:int,role:int,relaxed:bool) -> float:
 	var priority:bool=(num in SURVEY and day==1) or (num==31 and not known.has("P031"))
 	var score:=p.distance_to(focus)*(.99 if priority else .47)
 	score+=absi(hash(Vector3i(p.x,p.y,seed_id+num*931+day*53)))%1024*(.00058 if priority else .0037)
-	if p.x in APPROACH:score+=5.2
+	if p.x in _field.stops:score+=5.2
 	if role==3 and not _field.solid(p.x-1,p.y) and not _field.solid(p.x+1,p.y):score+=1.9
 	if role==2 and _field.solid(p.x,p.y+1):score+=1.6
 	if role in [1,4,6] and _field.solid(p.x-1,p.y) and _field.solid(p.x+1,p.y):score+=2.9

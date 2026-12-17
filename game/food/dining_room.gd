@@ -6,6 +6,8 @@ const Vista = preload("res://game/art/vista.gd")
 const Hulls = preload("res://game/art/hulls.gd")
 const Interior = preload("res://game/food/interior.gd")
 const Shift = preload("res://game/food/shift.gd")
+const Shuttle = preload("res://game/food/shuttle.gd")
+const CRAFT = preload("res://game/art/vista/spacecraft.png")
 const GOLD := Color("ffb04d")
 const MINT := Color("6ee6c2")
 const HOT := Color("ff6744")
@@ -13,13 +15,14 @@ const INK := Color("130f21")
 const ZOOM := 2.25
 const GROUND := 570
 const DOCK_TIME := 1.45
+const DOOR_OFFSET := Vector2(-3, -4)
+const BOARDING_END := 34.0
 
 var shift: Shift
 var decor: Interior
 var t := 0.0
 var last_draw := -1.0
 var elapsed := 0.0
-var closing_time := 0.0
 var security := 0.0
 var focus_index := -1
 var departures: Array[Dictionary] = []
@@ -47,15 +50,13 @@ func docking_delay() -> float:
 
 
 func _depart(kind: String) -> void:
-	# The seat is now free. The walk down the stairs is only an animation.
+	# Only local walk-offs use a cosmetic timer. The launch is saved in shift.d.
 	departures.append({"kind": kind, "start": t})
 
 
 func animate(dt: float) -> void:
 	t += dt
 	elapsed += dt
-	if shift.d.stage == "report":
-		closing_time += dt
 	while not departures.is_empty() and t - departures.front().start > 3.2:
 		departures.pop_front()
 	if shift.level("guard") > 0:
@@ -148,12 +149,16 @@ func _moving(i: int, guest: Dictionary, outside: bool) -> void:
 	var u := clampf(float(guest.time) / duration, 0.0, 1.0)
 	var alien := Shift.TRAVELLERS.has(guest.kind)
 	var dest := decor.seat(i)
-	var entry := decor.pad.x + 14.0 if alien else _waiting_x()
+	var entry := decor.pad.x + DOOR_OFFSET.x if alien else _waiting_x()
 	var x := lerpf(entry, dest, u) if arriving else lerpf(dest, 0, u)
 	if (x < 0) != outside:
 		return
 	var y := lerpf(_step_height(x, alien), decor.floor_y, smoothstep(0, minf(dest, 30), x))
-	Cast.guest(self, Vector2(x, y).round(), t + i, guest.kind, 1 if arriving else -1, "walk", decor.guest_size)
+	if arriving and alien and outside:
+		_pier_guest(guest.kind, x, 1, t + i)
+		return
+	var action := "sit" if guest.time < 0.0 else "walk"
+	Cast.guest(self, Vector2(x, y).round(), t + i, guest.kind, 1 if arriving else -1, action, decor.guest_size)
 
 
 func _seated(i: int, guest: Dictionary) -> void:
@@ -190,8 +195,10 @@ func _seated(i: int, guest: Dictionary) -> void:
 
 
 func _speaker(i: int) -> String:
+	# Travellers have already left. Their message remains on the receipt.
 	if shift.d.report.clue > 0 and i == floori((shift.d.slots.size() - 1) * 0.5):
-		return shift.d.informant
+		if not shift.d.informant in Shift.TRAVELLERS:
+			return shift.d.informant
 	if shift.d.report.market and i == shift.d.slots.size() - 1 and shift.d.informant != "merchant":
 		return "merchant"
 	return ""
@@ -271,33 +278,143 @@ func _cabin(area: Rect2) -> void:
 	_plates()
 
 
-func _dock() -> void:
-	if shift.level("hangar") == 0:
+func _pier_guest(kind: String, x: float, direction: int, clock: float) -> void:
+	# The last few steps are into the depth of the smaller passenger cabin.
+	var front := smoothstep(decor.pad.x + 3.0, decor.pad.x + BOARDING_END, x)
+	var feet := lerpf(decor.pad.y + 6.0, decor.area.size.y, front)
+	var stature := lerpf(1.0, decor.guest_size, front)
+	Cast.guest(self, Vector2(x, feet).round(), clock, kind, direction, "walk", stature)
+
+
+func passenger_x(actor: Dictionary, final: bool) -> float:
+	var age := float(actor.time)
+	var threshold := decor.pad.x + DOOR_OFFSET.x
+	var ramp := decor.pad.x + BOARDING_END
+	if age < Shuttle.WALK:
+		return lerpf(0.0, ramp, maxf(0.0,age) / Shuttle.WALK)
+	if age < Shuttle.WALK + Shuttle.CLIMB:
+		return lerpf(ramp, threshold, (age - Shuttle.WALK) / Shuttle.CLIMB)
+	if final:
+		return threshold
+	# Earlier passengers step behind the inner wall to let the next one in.
+	return threshold - 23.0 * smoothstep(Shuttle.WALK + Shuttle.CLIMB, Shuttle.CROSSING, age)
+
+
+func _hatch_back(at: Vector2, opening: float, trim: Color) -> void:
+	# Rails, lit vestibule and retractable boarding stairs. All dimensions
+	# are in the same native pixels as the hull and passenger sprites.
+	var x := at.x
+	var y := at.y
+	_rect(x - 14,y - 12,28,25,INK)
+	_rect(x - 12,y - 14,24,2,INK)
+	_rect(x - 11,y - 13,22,1,trim)
+	_rect(x - 11,y - 12,22,23,Color("203850"))
+	_rect(x - 9,y - 10,18,18,Color("10213d"))
+	_rect(x - 8,y - 10,16,2,Color("527e90"))
+	_rect(x - 6,y - 10,12,1,Color("caffff"))
+	_rect(x - 10,y + 8,20,2,Color("7e4a45"))
+	_rect(x - 11,y + 10,22,1,GOLD)
+	if opening <= 0.0:
 		return
-	var flight := 0.0
-	if Game.settings.motion:
-		if shift.d.stage == "report":
-			flight = smoothstep(1.2, 4.0, closing_time)
-		else:
-			flight = 1.0 - smoothstep(0.0, DOCK_TIME, elapsed)
-	var center := decor.pad - Vector2(199.0 * flight * flight, 112.0 * flight)
+	_light(x,y,21,24,Color("85eaf2"),.42 * opening)
+	for step in ceili(6.0 * opening):
+		var side := x + 9 + step * 5
+		var top := y + 10 + step * 2
+		_rect(side,top,7,3,INK)
+		_rect(side,top,6,1,Color("ffdc8a"))
+		_rect(side+2,top+1,3,1,Color("946044"))
+
+
+func _hatch_front(at: Vector2, opening: float, trim: Color) -> void:
+	var x := at.x
+	var y := at.y
+	var shut := roundi(11 * (1.0 - opening))
+	# Two leaves meet at the centre. Their window lights turn green only
+	# once the physical lock has closed, before the engines start.
+	var latched: bool = shift.d.shuttle.phase in ["locked", "lift"]
+	var light := MINT if latched or opening >= .99 else GOLD
+	for dir in [-1,1]:
+		var edge := x - 13 if dir < 0 else x + 11
+		_rect(edge,y-11,2,22,trim)
+		_rect(edge,y+2,2,5,Color("46708b"))
+		_rect(edge,y-9,2,3,light)
+		if shut > 0:
+			var left := x - 11 if dir < 0 else x + 11 - shut
+			var seam := left + shut - 1 if dir < 0 else left
+			_rect(left,y-12,shut,23,Color("234162"))
+			_rect(left,y-11,shut,20,trim)
+			_rect(left,y-9,shut,9,Color("24466a"))
+			_rect(left,y-8,shut,5,Color("55b7cd"))
+			_rect(left,y-8,shut,1,Color("caffff"))
+			_rect(left,y+1,shut,4,Color("feebc9"))
+			_rect(left,y+9,shut,1,Color("436180"))
+			_rect(seam,y-12,1,23,INK)
+			if shut >= 5:
+				_rect(seam + (1 if dir > 0 else -3),y+2,3,2,Color("547192"))
+	_rect(x-6,y-14,12,2,INK)
+	_rect(x-4,y-14,8,1,light)
+	_rect(x-12,y+11,24,2,INK)
+	_rect(x-9,y+11,18,1,light)
+
+
+func _dock() -> void:
+	var flight: Dictionary = shift.d.shuttle
+	if shift.level("hangar") == 0 or flight.phase == "away":
+		return
+	var motion: bool = Game.settings.motion
+	var landing := 1.0 - smoothstep(0.0, 1.0, elapsed) if motion else 0.0
+	var lift := clampf(float(flight.age) / Shuttle.LIFT,0,1) if flight.phase == "lift" else 0.0
+	var opening := Shuttle.opening(flight)
+	if motion:
+		opening *= smoothstep(1.0, DOCK_TIME, elapsed)
+	var center := decor.pad + Vector2(0,-4)
+	center -= Vector2(199.0 * landing * landing, 112.0 * landing)
+	if motion:
+		# Rise clear of the berth before accelerating toward the sky. Even on
+		# the Polar Dawn, do not cut across the second, higher parking bay.
+		center += Vector2(45.0 * lift * lift, -237.0 * lift * (.18 + .82 * lift))
+	var variant := 1 if decor.hull == 1 else 0 if decor.hull == 4 else int(Game.s.day) % 2
+	var trim := Color("ed88b4") if variant else Color("4ec7cf")
+	var thrust := minf(1.0, maxf(landing * 4.0,lift * 6.0)) if motion else 0.0
+	var door := (center + Vector2(DOOR_OFFSET.x,0)).round()
 	_light(decor.pad.x, decor.pad.y + 14, 45, 8, MINT, 0.4)
-	if flight < 1.0:
-		var variant := 1 if decor.hull == 1 else 0 if decor.hull == 4 else int(Game.s.day) % 2
-		Vista.shuttle(self, center.round(), t, 1, minf(1.0, flight * 4), 2.0, variant)
+	if lift > 0.0 and not motion:
+		# Reduced motion replaces the long flight path with a soft fade.
+		var src := Rect2(192 + variant * 68,192,64,32)
+		var target := Rect2(center - Vector2(40,20),Vector2(80,40))
+		draw_texture_rect_region(CRAFT,target,src,Color(Color.WHITE,1.0-smoothstep(.0,.9,lift)))
+		return
+	if thrust > 0:
+		_light(center.x,center.y+22,48,20,MINT,.7*thrust)
+	if lift > 0 and lift < .35:
+		for j in 10:
+			var drift := (6 + j * 3) * lift * 4.0
+			var x := decor.pad.x + (1 if j%2 else -1) * (16 + drift)
+			var y := decor.pad.y + 15.0 - absf(sin(j + lift * 12)) * drift * .26
+			_rect(x,y,3+j%4,2,Color("b7f8ff",.78*(1.0-lift/.35)))
+	Vista.shuttle(self, center.round(), t, 1, thrust, 2.5, variant)
+	_hatch_back(door, opening, trim)
+	var crossing: Array = flight.walkers
+	for j in crossing.size():
+		var actor: Dictionary = crossing[j]
+		var final: bool = int(flight.aboard) + j + 1 == int(flight.total)
+		_pier_guest(actor.kind, passenger_x(actor, final), -1, t + j)
+	if flight.phase == "closing" and not flight.last.is_empty():
+		Cast.guest(self, door + Vector2(0,10), t, flight.last, 1, "idle", 1.0)
+	# The inner left cabin masks the passengers as they move into their seats.
+	if not crossing.is_empty() and crossing.front().time > Shuttle.WALK + Shuttle.CLIMB:
+		var side := Rect2(192 + variant*68,192,20,32)
+		draw_texture_rect_region(CRAFT,Rect2(center-Vector2(40,20),Vector2(25,40)),side)
+	_hatch_front(door, opening, trim)
 
 
 func _ramp() -> void:
-	# Passengers leave via the pad. Locals descend the stairs to the surface.
 	for actor in departures:
-		var alien := Shift.TRAVELLERS.has(actor.kind)
 		var age := t - float(actor.start)
-		if alien and age > 1.05:
-			continue
 		if shift.d.stage == "report" and actor.kind in ["merchant", shift.d.informant]:
 			continue
-		var x := (decor.pad.x + 14.0 if alien else _waiting_x()) * age
-		Cast.guest(self, Vector2(x, _step_height(x, alien)).round(), t, actor.kind, -1, "walk", 1.5)
+		var x := _waiting_x() * age
+		Cast.guest(self, Vector2(x, _step_height(x, false)).round(), t, actor.kind, -1, "walk", 1.5)
 	# Advance the line only when a local (not a visitor) starts climbing.
 	var step := 0.0
 	var last := int(shift.d.index) - 1

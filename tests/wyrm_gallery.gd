@@ -1,6 +1,7 @@
 extends Node
 ## Optional motion proof. Start with a three-clue, long-rope test character.
 ## The engine handles the dive, combat, winch, collision and actual rewards.
+const Pilot = preload("res://tests/hunt_inputs.gd")
 const Dive = preload("res://game/world/expedition.gd")
 const DT := 1.0 / 60.0
 var d
@@ -22,7 +23,7 @@ func _ready() -> void:
 		if arg == "--movie":
 			movie = true
 	DirAccess.make_dir_recursive_absolute(path)
-	Game.new_game("story", seed_id)
+	Game.new_scenario("story", seed_id)
 	Game.s.gear.rope = 3
 	Game.s.clues = 3
 	Game.s.site_x = -10 if Dive.Caverns.vault_column(seed_id) < 0 else 10
@@ -42,17 +43,9 @@ func _ready() -> void:
 		return
 	print("arena seed ", seed_id, " HP ", d.hp, " actor ",d.actor)
 	var last := {}
-	for i in 780:
-		var pulling: bool = i >= 258 and i < 300
-		var shooting: bool = i >= 323 and not Game.s.boss_dead
-		if i == 322 and Game.s.weapon != "pulse":
-			d.swap_weapon()
-		if i == 300:
-			d.toggle_hover()
-		if i == 325 and d.suspended:
-			d.toggle_hover()
-		var shot: Vector2 = d.fauna.assist(Vector2.RIGHT) if shooting else Vector2.ZERO
-		d.advance(DT, 0, false, pulling, Vector2.ZERO, shot, true)
+	if Game.s.weapon!="pulse":d.swap_weapon()
+	for i in 1700:
+		Pilot.run(d,DT)
 		if not d.card.is_empty():
 			break
 		if movie and i % 2 == 0:
@@ -61,7 +54,7 @@ func _ready() -> void:
 		var g: Dictionary = d.fauna.guardian
 		if g.is_empty():
 			await _take("defeat")
-			for j in 40:
+			for j in 103:
 				d.advance(DT)
 				if movie and j % 2 == 0:
 					await _take("f-%04d" % frames)
@@ -74,8 +67,12 @@ func _ready() -> void:
 			name = g.pattern + "-warn"
 		if g.state == "strike" and g.timer < 0.20:
 			name = g.pattern + "-hit"
-		if i == 305:
-			name = "rope"
+		if g.state=="resonance" and g.timer<0.5:
+			name="resonance"
+		if g.state=="rebound":
+			name="rebound"
+		if d.climbing and g.plates.count(0)>1:
+			name="rope"
 		if not name.is_empty() and not last.has(name):
 			await _take(name)
 			last[name] = true

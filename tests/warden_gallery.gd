@@ -18,7 +18,7 @@ func _ready() -> void:
 		if arg == "--idle": late = false
 		if arg == "--strike": hit = true
 	DirAccess.make_dir_recursive_absolute(shots)
-	Game.new_game("endless", 43)
+	Game.new_scenario("endless", 43)
 	Game.s.gear.rope = 3
 	Game.s.clues = 3
 	Game.s.warden = "B001"
@@ -30,8 +30,8 @@ func _ready() -> void:
 	add_child(d)
 	d.set_physics_process(false)
 	for i in 1200:
-		if d.fauna.boss_active and d.grounded: break
-		d.advance(DT,0,not d.fauna.boss_active,false,Vector2.ZERO if d.fauna.boss_active else Vector2.DOWN)
+		if d.fauna.boss_active and d.depth>=d.cave.vault.y: break
+		d.advance(DT,0,true,false,Vector2.ZERO if d.fauna.boss_active else Vector2.DOWN)
 	assert(d.fauna.boss_active)
 	for i in 18: d.advance(DT)
 	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGBA8)
