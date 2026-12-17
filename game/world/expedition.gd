@@ -1,0 +1,826 @@
+extends Control
+## A complete expedition, from the winch to a safe return or clone recovery.
+## Coordinates in this module use world art pixels. Inventory and currencies
+## always go through Game; changing screens is the only way to bank the haul.
+
+const Caverns = preload("res://game/world/caverns.gd")
+const Tether = preload("res://game/world/dive_tether.gd")
+const Fauna = preload("res://game/world/dive_fauna.gd")
+const View = preload("res://game/world/dive_view.gd")
+const Hud = preload("res://game/world/dive_hud.gd")
+const TILE := Caverns.TILE
+const FOOT := Vector2(0, 9)
+const NONE := Vector2i(-999, -999)
+const REACH := 40.0
+const PRIORITY := ["core", "relic", "chip", "crystal", "ore", "eel", "meat", "spice", "cap", "stone"]
+const ORE_COLORS := {
+	"stone": "a4b0bf", "ore": "ffa575", "crystal": "57ecff", "spice": "ff705b",
+	"cap": "90f6b9", "meat": "ffac8e", "eel": "9abfff", "relic": "ffdb6e",
+	"chip": "c199ff", "core": "ffcb59", "rock": "887789", "gate": "ffe187",
+}
+
+var cave := Caverns.new()
+var rope := Tether.new()
+var fauna := Fauna.new()
+var view
+var hud
+var actor: Vector2:
+	get:
+		return rope.center
+var vel := Vector2.ZERO
+var facing := 1
+var hp: float
+var oxygen: float
+var hp_max: float
+var air_max: float
+var deepest := 0
+var depth := 0
+var exposure := "air"
+var grounded := false
+var climbing := false
+var suspended := false
+var recovering := false
+var finished := false
+var death_cause := ""
+var card := ""
+var aim := Vector2.RIGHT
+var drill_cell := NONE
+var drill_part := 0.0
+var firing := 0.0
+var invincible := 0.0
+var strike_cooldown := 0.0
+var winch_speed := 0.0
+var elapsed := 0.0
+var caches: Array = []
+var seen := PackedByteArray()
+var near_cache := -1
+var hint_text := ""
+var hint_time := 0.0
+var hover_cell := NONE
+var hover_foe: Dictionary = {}
+var surveying := false
+var _previous := NONE
+var _left_held := false
+var _right_held := false
+var _jump_buffer := 0.0
+var _coyote := 0.0
+var _walk_time := 0.0
+var _drill_time := 0.0
+var _bubble_time := 0.0
+var _alarm_time := 0.0
+var _combat_time := 0.0
+var _recall_time := 0.0
+var _music := ""
+var _pointer_time := 0.0
+var _cursor := Vector2.ZERO
+var _cursor_valid := false
+var _full_time := 0.0
+var _supply_cooldown := 0.0
+var _braked := false
+var _held_drive := 0
+var _oxygen_starved := 0.0
+
+
+static func tile_at(p: Vector2) -> Vector2i:
+	return Vector2i((p / TILE).floor())
+
+
+static func center_of(cell: Vector2i) -> Vector2:
+	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
+
+
+static func cache_pos(cache: Dictionary) -> Vector2:
+	return center_of(Vector2i(int(cache.x), int(cache.y)))
+
+
+static func tile_title(kind: String) -> String:
+	match kind:
+		"rock": return "碎岩"
+		"gate": return "遗迹封印"
+		"bedrock": return "不可破坏"
+		"air": return ""
+		"water": return "暗河"
+		"swamp": return "沼泽"
+		"lava": return "熔岩"
+	return Game.item_name(kind)
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s: Dictionary = Game.s
+	var world: Dictionary = s.world
+	cave.setup(int(s.seed_id), int(s.biome), int(s.day), world)
+	world.gate_x = cave.gate.x
+	world.gate_y = cave.gate.y
+	caches = world.get("caches", [])
+	seen = Marshalls.base64_to_raw(world.get("seen", ""))
+	if seen.size() != Caverns.WIDTH * (Caverns.DEPTH + 1):
+		seen.resize(Caverns.WIDTH * (Caverns.DEPTH + 1))
+		seen.fill(0)
+	var saved: Dictionary = s.dive
+	elapsed = saved.get("elapsed", 0.0)
+	hp_max = Game.attr("hp")
+	air_max = Game.attr("oxygen")
+	hp = saved.get("hp", hp_max)
+	oxygen = saved.get("air", air_max)
+	invincible = saved.get("safe", 0.0)
+	deepest = saved.get("deepest", 0)
+	facing = saved.get("facing", 1)
+	vel = Vector2(saved.get("vx", 0.0), saved.get("vy", 0.0))
+	death_cause = saved.get("death", "")
+	_braked = saved.get("braked", not cave.solid(int(s.site_x), 0))
+	suspended = saved.get("suspended", false)
+	rope.setup(cave, Vector2((int(s.site_x) + 0.5) * TILE, -FOOT.y),
+		Game.attr("rope"), saved.get("rope", []))
+	fauna.setup(self, saved.get("foes", []), saved.has("foes"))
+	_update_position()
+	# Compose in 480 × 270 world units, but rasterize directly into the
+	# desktop backbuffer so half-pixel ship and cast details survive.
+	view = View.new()
+	view.scale = Vector2(3, 3)
+	view.setup(self)
+	add_child(view)
+	hud = Hud.new()
+	hud.size = Vector2(1440, 810)
+	hud.setup(self)
+	add_child(hud)
+	if hp <= 0.0:
+		show_card("death")
+	sync_save()
+
+
+func sync_save() -> void:
+	if finished or Game.s.phase != "dive":
+		return
+	cave.sync_save()
+	var lost := []
+	for entry in caches:
+		if entry.kind == "lost":
+			lost.append({"x": int(entry.x), "y": maxi(0, int(entry.y)), "day": int(entry.day)})
+	lost.sort_custom(func(a, b): return a.day < b.day)
+	var world: Dictionary = Game.s.world
+	world.lost = lost
+	world.caches = caches
+	world.seen = Marshalls.raw_to_base64(seen)
+	Game.s.dive = {
+		"elapsed": elapsed, "hp": hp, "air": oxygen, "deepest": deepest,
+		"vx": vel.x, "vy": vel.y, "facing": facing, "safe": invincible,
+		"death": death_cause, "rope": rope.packed(), "braked": _braked,
+		"foes": fauna.packed(), "suspended": suspended,
+	}
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_PAUSED:
+		_release_controls()
+
+
+func _release_controls() -> void:
+	_left_held = false
+	_right_held = false
+	_jump_buffer = 0.0
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		# Use the event position for both the click and its reticle. The OS
+		# pointer can already be elsewhere by the next physics tick.
+		_cursor = get_global_transform_with_canvas().affine_inverse() * event.position
+		_cursor_valid = true
+	# A mouse release over a button is consumed by the GUI, so catch it here.
+	if event is InputEventMouseButton and not event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_left_held = false
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			_right_held = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if finished or recovering or is_queued_for_deletion():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_ESCAPE:
+				if not handle_back():
+					return
+			KEY_TAB, KEY_B:
+				toggle_card("pack")
+			KEY_M:
+				toggle_card("map")
+			KEY_R:
+				toggle_card("return")
+			KEY_ENTER, KEY_KP_ENTER:
+				if card == "return":
+					start_recall()
+				elif card == "death":
+					_finish(true)
+				else:
+					return
+			_:
+				if not card.is_empty():
+					return
+				match event.keycode:
+					KEY_SPACE: _jump_buffer = 0.14
+					KEY_Q: swap_weapon()
+					KEY_F: toggle_hover()
+					KEY_1: use_supply("med")
+					KEY_2: use_supply("air")
+					KEY_3: use_supply("bomb")
+					KEY_E: collect_cache()
+					_: return
+		get_viewport().set_input_as_handled()
+	elif card.is_empty():
+		if event is InputEventMouseMotion:
+			_pointer_time = 3.0
+		elif event is InputEventMouseButton and event.pressed:
+			if event.button_index == MOUSE_BUTTON_LEFT:
+				if near_cache >= 0 and near_cache < caches.size() and pointer().distance_to(cache_pos(caches[near_cache])) < 13:
+					collect_cache()
+					get_viewport().set_input_as_handled()
+					return
+				_left_held = true
+			elif event.button_index == MOUSE_BUTTON_RIGHT:
+				_right_held = true
+
+
+func handle_back() -> bool:
+	if finished or recovering:
+		return true
+	if card.is_empty() or card == "death":
+		return false
+	show_card("")
+	return true
+
+
+func toggle_card(id: String) -> void:
+	if card != "death" and not recovering and not finished:
+		show_card("" if card == id else id)
+
+
+func show_card(id: String) -> void:
+	_release_controls()
+	card = id
+	hud.rebuild_card()
+	if id != "death":
+		Sound.fx("back" if id.is_empty() else "open")
+
+
+func start_recall() -> void:
+	if card != "return" or finished or recovering:
+		return
+	show_card("")
+	recovering = true
+	suspended = false
+	_recall_time = 0.65
+	winch_speed = maxf(95.0, rope.length / 0.56)
+	climbing = true
+	firing = 0.0
+	drill_cell = NONE
+	Sound.fx("rope")
+
+
+func _finish(dead: bool) -> void:
+	if finished:
+		return
+	sync_save()
+	finished = true
+	Game.finish_dive(dead, deepest)
+
+
+func _physics_process(dt: float) -> void:
+	if finished or is_queued_for_deletion() or not card.is_empty():
+		return
+	if recovering:
+		if not Game.settings.motion:
+			_finish(false)
+			return
+		elapsed += dt
+		_recall_time -= dt
+		rope.reel(winch_speed * dt)
+		depth = maxi(0, roundi((actor.y + FOOT.y) / TILE))
+		view.tick(dt)
+		hud.tick(dt)
+		if _recall_time <= 0.0:
+			_finish(false)
+		return
+	var keys := _controls()
+	advance(dt, keys.steer, keys.down, keys.winch, keys.mine, keys.shot, keys.assist)
+
+
+func pointer() -> Vector2:
+	return (_cursor if _cursor_valid else get_local_mouse_position()) / 3.0 + view.cam
+
+
+func toggle_hover() -> void:
+	if finished or recovering or not card.is_empty():
+		return
+	if depth == 0:
+		hint("已在井口", 1.2)
+		return
+	suspended = not suspended
+	vel = Vector2.ZERO
+	climbing = false
+	winch_speed = 0.0
+	# A brake tap during powered descent should catch the diver immediately,
+	# even if the original down key is still held for a few more frames.
+	var down := Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	var up := Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	_held_drive = (int(down) - int(up)) if suspended else 0
+	Sound.fx("rope" if suspended else "select")
+	view.ring(actor, Color("65efca"), 16.0, 0.22)
+
+
+func _controls() -> Dictionary:
+	var left := Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
+	var right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+	var up := Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	var down := Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	if suspended and _held_drive != 0 and _held_drive == int(down) - int(up):
+		up = false
+		down = false
+	else:
+		_held_drive = 0
+	var steer := int(right) - int(left)
+	var use_pointer := (pointer() - actor).normalized()
+	var mine := Vector2.ZERO
+	var shot := Vector2.ZERO
+	var assist := Input.is_key_pressed(KEY_K)
+	if _right_held:
+		shot = use_pointer
+	elif assist:
+		shot = fauna.assist(Vector2(facing, 0))
+	elif _left_held:
+		mine = use_pointer
+	elif Input.is_key_pressed(KEY_J):
+		mine = Vector2(steer, int(down) - int(up)).normalized()
+		if mine.is_zero_approx():
+			mine = Vector2(facing, 0)
+	elif down:
+		mine = Vector2.DOWN
+	return {"steer": steer, "down": down, "winch": up and mine.is_zero_approx(),
+		"mine": mine, "shot": shot, "assist": assist}
+
+
+# No frame-dependent game logic in _draw: a fixed input stream can exercise
+# the same controls, physics, combat and loot operations in headless tests.
+func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector2.ZERO,
+		shot := Vector2.ZERO, assist := false) -> void:
+	if not card.is_empty() or finished or recovering:
+		return
+	elapsed += dt
+	_tick_timers(dt)
+	if steer != 0 or down or _jump_buffer > 0.0 or not mine.is_zero_approx():
+		_braked = false
+	_step_body(dt, steer, down, reel)
+	if steer != 0:
+		facing = steer
+	hover_cell = NONE
+	hover_foe = {}
+	surveying = false
+	if not shot.is_zero_approx():
+		_aim(shot)
+		if strike_cooldown <= 0.0:
+			var ranged: bool = Game.s.weapon == "pulse"
+			strike_cooldown = 0.24 if ranged else 0.36
+			firing = 0.20
+			fauna.attack(aim, ranged, assist)
+	_cancel_drill_if_idle(mine)
+	if not mine.is_zero_approx() and firing <= 0.0:
+		_aim(mine)
+		_drill(dt)
+	elif _pointer_time > 0.0 and firing <= 0.0:
+		_survey_pointer()
+	_update_position()
+	_breathe(dt)
+	if hp > 0.0:
+		fauna.tick(dt)
+	if hp <= 0.0:
+		_die()
+		return
+	_update_music()
+	view.tick(dt)
+	hud.tick(dt)
+
+
+func _tick_timers(dt: float) -> void:
+	firing = maxf(0.0, firing - dt)
+	invincible = maxf(0.0, invincible - dt)
+	strike_cooldown = maxf(0.0, strike_cooldown - dt)
+	hint_time -= dt
+	_pointer_time -= dt
+	_full_time -= dt
+	_supply_cooldown -= dt
+	_bubble_time -= dt
+	_alarm_time -= dt
+	_drill_time -= dt
+	_walk_time -= dt
+	_combat_time -= dt
+	_jump_buffer -= dt
+	_coyote -= dt
+
+
+func _update_music() -> void:
+	if fauna.combat:
+		_combat_time = 3.6
+	var track := "depths" if depth >= 28 else "dive"
+	if _combat_time > 0.0:
+		track = "battle"
+	if fauna.boss_active:
+		track = "boss"
+	if _music != track:
+		_music = track
+		Sound.music(track)
+
+
+func _aim(v: Vector2) -> void:
+	if absf(v.x) > 0.05:
+		facing = 1 if v.x >= 0.0 else -1
+	aim = v.normalized()
+
+
+func wet() -> bool:
+	return exposure in ["water", "swamp", "lava"]
+
+
+func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
+	rope.taut = false
+	if down or reel or _jump_buffer > 0.0:
+		suspended = false
+	if _braked:
+		# An old shaft is still open on the next day. Wait for an explicit
+		# move instead of letting a returning player fall into it on load.
+		grounded = true
+		vel = Vector2.ZERO
+		climbing = false
+		return
+	if suspended:
+		var lateral := 38.0 if wet() else 62.0
+		vel.x = move_toward(vel.x, lateral * steer, 680.0 * dt)
+		vel.y = 0.0
+		if rope.move_axis(0, vel.x * dt):
+			vel.x = 0.0
+		grounded = not rope.fits(actor + Vector2.DOWN * 0.2)
+		return
+	if reel:
+		if not climbing and rope.length > 0.3:
+			Sound.fx("rope")
+		climbing = true
+		vel = Vector2.ZERO
+		winch_speed = move_toward(winch_speed, 146.0, dt * 560.0)
+		rope.reel(winch_speed * dt)
+		_braked = rope.length <= 0.01
+		grounded = not rope.fits(actor + Vector2.DOWN * 0.2)
+		return
+	climbing = false
+	winch_speed = 0.0
+	if grounded:
+		_coyote = 0.11
+	var in_fluid := wet()
+	var speed := 49.0 if exposure == "swamp" else (72.0 if in_fluid else 103.0)
+	var desired := speed * steer
+	if down and steer == 0:
+		# Magnetise to the centre of the shaft underfoot. Hitting S while
+		# straddling a tile edge must never leave the avatar stuck on a lip.
+		desired = clampf((center_of(tile_at(actor)).x - actor.x) * 25.0, -80.0, 80.0)
+	vel.x = move_toward(vel.x, desired, (920.0 if grounded else 630.0) * dt)
+	if _jump_buffer > 0.0 and (_coyote > 0.0 or in_fluid):
+		vel.y = -103.0 if in_fluid else -172.0
+		_jump_buffer = 0.0
+		_coyote = 0.0
+		Sound.fx("jump")
+		view.burst(actor + FOOT, Color("d2cebc"), 4, 20)
+	vel.y = minf(vel.y + (235.0 if in_fluid else 392.0) * dt, 83.0 if in_fluid else 202.0)
+	if rope.move_axis(0, vel.x * dt):
+		vel.x = 0.0
+	var before := vel.y
+	var hit := rope.move_axis(1, vel.y * dt)
+	grounded = hit and before >= 0.0
+	if hit:
+		vel.y = 0.0
+	if rope.taut:
+		vel = vel.limit_length(42.0)
+	if grounded and before >= 129.0:
+		view.burst(actor + FOOT, Color("d2cebc"), 5, 30)
+		view.quake(0.9)
+		Sound.fx("step")
+	if grounded and absf(vel.x) > 18.0 and _walk_time <= 0.0:
+		_walk_time = 0.26
+		Sound.fx("step")
+		view.burst(actor + FOOT, Color("c2c4c8"), 1, 10)
+
+
+func _breathe(dt: float) -> void:
+	if depth <= 0:
+		oxygen = minf(air_max, oxygen + dt * 12.0)
+	else:
+		var drain := 1.0 + maxf(0.0, depth - 25.0) * 0.006
+		if wet():
+			drain *= 2.0 if exposure == "water" else 1.55
+			if _bubble_time <= 0.0:
+				_bubble_time = 1.5
+				Sound.fx("hiss" if exposure == "lava" else "bubble")
+			if int(elapsed * 60.0) % 9 == 0:
+				view.bubbles(actor, exposure)
+		oxygen = maxf(0.0, oxygen - drain * dt)
+	if exposure == "lava":
+		hurt(13.0, actor, "熔岩灼伤")
+	if oxygen <= 0.0:
+		_oxygen_starved += dt
+		if _oxygen_starved >= 0.75:
+			_oxygen_starved -= 0.75
+			hurt(11.0, actor, "氧气耗尽")
+	else:
+		_oxygen_starved = 0.0
+	if (oxygen <= 25.0 or hp <= hp_max * 0.2) and _alarm_time <= 0.0:
+		_alarm_time = 6.0
+		Sound.fx("alarm")
+
+
+func _update_position() -> void:
+	var cell := tile_at(actor)
+	var old := exposure
+	exposure = cave.tile(cell.x, cell.y)
+	if old != exposure and (wet() or old in ["water", "swamp", "lava"]) and view != null:
+		Sound.fx("splash")
+		view.burst(actor, Color("ff9050") if exposure == "lava" else Color("82dbe0"), 7, 45)
+	depth = maxi(0, roundi((actor.y + FOOT.y) / TILE))
+	deepest = maxi(deepest, depth)
+	if cell != _previous:
+		_previous = cell
+		_reveal(cell)
+		if depth >= 40 and not Game.s.achievements.has("deep"):
+			Game.achieve("deep")
+	near_cache = _closest_cache()
+
+
+func _reveal(cell: Vector2i) -> void:
+	for y in range(maxi(0, cell.y - 5), mini(Caverns.DEPTH, cell.y + 6) + 1):
+		var radius := 8 - maxi(0, absi(cell.y - y) - 3)
+		for x in range(maxi(-Caverns.HALF_WIDTH, cell.x - radius), mini(Caverns.HALF_WIDTH, cell.x + radius) + 1):
+			seen[y * Caverns.WIDTH + x + Caverns.HALF_WIDTH] = 1
+
+
+func hurt(amount: float, source: Vector2, cause: String) -> void:
+	if invincible > 0.0 or recovering or hp <= 0.0:
+		return
+	invincible = 0.80
+	suspended = false
+	hp = maxf(0.0, hp - amount)
+	if not source.is_equal_approx(actor):
+		vel += Vector2((1 if source.x < actor.x else -1) * 65, -58)
+	if hp <= 0.0:
+		death_cause = cause
+	view.quake(2.5)
+	view.burst(actor, Color("ff725d"), 7, 44.0)
+	hud.float_text(actor + Vector2.UP * 9.0, "-%d" % roundi(amount), Color("ff846a"))
+	Sound.fx("hurt")
+
+
+func _die() -> void:
+	var cargo: Dictionary = Game.s.bag.duplicate()
+	if not cargo.is_empty():
+		_store(actor, "lost", cargo)
+		Game.s.bag.clear()
+	Sound.music("silence")
+	Sound.fx("death")
+	sync_save()
+	Game.save_game()
+	show_card("death")
+
+
+func hint(text: String, duration := 2.6) -> void:
+	hint_text = text
+	hint_time = duration
+
+
+func _survey_pointer() -> void:
+	var p := pointer()
+	var pos: Vector2 = p - view.cam
+	if pos.y > 232.0 or (pos.y < 38.0 and (pos.x < 104 or pos.x > 369)):
+		return
+	for foe in fauna.mobs:
+		if foe.kind != "boss" and p.distance_squared_to(foe.p) < 121.0:
+			hover_foe = foe
+			return
+	var cell := tile_at(p)
+	var kind := cave.tile(cell.x, cell.y)
+	if kind != "air" and cell.y >= 0:
+		hover_cell = cell
+		surveying = cell != find_tile((p - actor).normalized())
+
+
+func find_tile(direction: Vector2) -> Vector2i:
+	if direction.is_zero_approx():
+		return NONE
+	var previous := NONE
+	for distance in range(2, int(REACH) + 1, 2):
+		var cell := tile_at(actor + direction * distance)
+		if previous != cell and cave.solid(cell.x, cell.y):
+			return cell
+		previous = cell
+	return NONE
+
+
+func _cancel_drill_if_idle(mine: Vector2) -> void:
+	if mine.is_zero_approx() or firing > 0.0:
+		drill_cell = NONE
+		drill_part = 0.0
+
+
+func _drill(dt: float) -> void:
+	var target := find_tile(aim)
+	if target != drill_cell:
+		drill_cell = target
+		drill_part = 0.0
+	hover_cell = target
+	if target == NONE:
+		return
+	var kind := cave.tile(target.x, target.y)
+	var duration := cave.hardness(target.x, target.y)
+	if duration < 0.0:
+		var offset := cave.gate.x - target.x
+		if target.y == cave.gate.y and int(Game.s.clues) >= 1 and absi(offset) > 2:
+			hint("古门  %s %d 米" % ["→" if offset > 0 else "←", absi(offset)], 1.6)
+		else:
+			hint("基岩坚不可摧", 1.2)
+		return
+	if kind == "gate" and int(Game.s.clues) < 3:
+		hint("古门封印  ·  %d / 3" % int(Game.s.clues), 1.8)
+		return
+	if _drill_time <= 0.0:
+		_drill_time = 0.15
+		Sound.fx("dig")
+		view.burst(center_of(target) - aim * 8.0, Color(ORE_COLORS.get(kind, "bbbac9")), 3, 26)
+	drill_part += dt * Game.attr("drill") / duration
+	if drill_part >= 1.0:
+		_excavate(target, false)
+		rope.polish()
+		drill_cell = NONE
+		hover_cell = NONE
+		drill_part = 0.0
+
+
+func _excavate(cell: Vector2i, blast: bool) -> void:
+	var kind := cave.tile(cell.x, cell.y)
+	if cave.hardness(cell.x, cell.y) < 0 or (kind == "gate" and int(Game.s.clues) < 3):
+		return
+	var pos := center_of(cell)
+	if kind == "gate":
+		Sound.fx("seal")
+		hint("古门开启", 1.6)
+		for x in range(cave.gate.x - 2, cave.gate.x + 3):
+			if cave.tile(x, cave.gate.y) == kind:
+				cave.dig(x, cave.gate.y)
+				view.burst(center_of(Vector2i(x, cave.gate.y)), Color("ffd964"), 12, 68)
+	else:
+		cave.dig(cell.x, cell.y)
+		if kind != "rock":
+			award(kind, 1, pos)
+	Game.inc("mined")
+	view.burst(pos, Color(ORE_COLORS.get(kind, "ae9baa")), 4 if blast else 10, 54)
+	if not blast:
+		view.quake(0.8)
+		Sound.fx("break")
+
+
+func use_supply(id: String) -> void:
+	if finished or recovering or not card.is_empty() or _supply_cooldown > 0.0:
+		return
+	var supplies: Dictionary = Game.s.consumables
+	if int(supplies.get(id, 0)) <= 0:
+		hint(Game.item_name(id) + "已用尽", 1.4)
+		Sound.fx("deny")
+		return
+	if (id == "med" and hp >= hp_max) or (id == "air" and oxygen >= air_max):
+		hint("生命已满" if id == "med" else "氧气已满")
+		Sound.fx("deny")
+		return
+	match id:
+		"med":
+			var amount := minf(hp_max - hp, ceilf(hp_max * 0.55))
+			hp += amount
+			hud.float_text(actor, "生命 +%d" % int(amount), Color("80efaa"))
+			Sound.fx("pickup")
+		"air":
+			var amount := minf(air_max - oxygen, ceilf(air_max * 0.60))
+			oxygen += amount
+			hud.float_text(actor, "氧气 +%d" % roundi(amount), Color("89d9ff"))
+			Sound.fx("pickup")
+		"bomb":
+			var center := tile_at(actor)
+			for x in range(-2, 3):
+				for y in range(-2, 3):
+					if absi(x) + absi(y) <= 3:
+						_excavate(center + Vector2i(x, y), true)
+			rope.polish()
+			fauna.explode()
+			view.burst(actor, Color("ffbf67"), 24, 94)
+			view.ring(actor, Color("ffc879"), 56, 0.28)
+			view.quake(3.8)
+			Sound.fx("bomb")
+			drill_cell = NONE
+		_: return
+	supplies[id] = int(supplies[id]) - 1
+	_supply_cooldown = 0.24
+
+
+func swap_weapon() -> void:
+	if finished or recovering or not card.is_empty():
+		return
+	Game.s.weapon = "pulse" if Game.s.weapon == "blade" else "blade"
+	Sound.fx("select")
+
+
+func _store(at: Vector2, kind: String, items: Dictionary) -> void:
+	var cell := tile_at(at)
+	# Items dropped while jumping above the ground settle on the surface.
+	cell.y = maxi(-1, cell.y)
+	for entry in caches:
+		if int(entry.x) == cell.x and int(entry.y) == cell.y and entry.kind == kind:
+			for id in items:
+				entry.items[id] = int(entry.items.get(id, 0)) + int(items[id])
+			entry.day = int(Game.s.day)
+			return
+	caches.append({"x": cell.x, "y": cell.y, "day": int(Game.s.day), "kind": kind, "items": items})
+
+
+func _closest_cache() -> int:
+	var best := -1
+	var best_score := INF
+	for i in caches.size():
+		var p := cache_pos(caches[i])
+		var distance := actor.distance_to(p)
+		if distance > 34.0:
+			continue
+		# When the diver frees space beside a lost bag, prefer the lost
+		# cargo over instantly picking up what was just dropped.
+		var tier := 0 if caches[i].items.has("core") else (1 if caches[i].kind == "lost" else 2)
+		var score := tier * 40.0 + distance
+		if score < best_score and rope.clear(actor, p, Vector2.ONE * 0.5):
+			best = i
+			best_score = score
+	return best
+
+
+func _carry(id: String, count: int, p: Vector2) -> int:
+	var taken := Game.carry(id, count)
+	if taken > 0:
+		if id == "relic":
+			Game.achieve("relic")
+		var label := "%s +%d" % [Game.item_name(id), taken]
+		hud.float_text(p, label, Color(ORE_COLORS.get(id, "ffffff")), true)
+		Sound.fx("pickup")
+	return taken
+
+
+func award(id: String, count: int, p: Vector2) -> void:
+	var remaining := count - _carry(id, count, p)
+	if remaining <= 0:
+		return
+	_store(p, "stock", {id: remaining})
+	if _full_time <= 0.0 or id == "core":
+		_full_time = 3.0
+		hint("背包已满  ·  %s留在原地" % Game.item_name(id), 2.2)
+		Sound.fx("deny")
+
+
+func drop_one(id: String) -> void:
+	if card != "pack" or Game.count(id, true) <= 0:
+		return
+	Game.s.bag[id] = int(Game.s.bag[id]) - 1
+	if int(Game.s.bag[id]) == 0:
+		Game.s.bag.erase(id)
+	_store(actor, "stock", {id: 1})
+	near_cache = _closest_cache()
+	Sound.fx("back")
+	hud.rebuild_card()
+
+
+func collect_cache() -> void:
+	near_cache = _closest_cache()
+	if near_cache < 0:
+		hint("附近没有物资", 1.2)
+		return
+	var entry: Dictionary = caches[near_cache]
+	var p := cache_pos(entry)
+	var contents: Dictionary = entry.items
+	var total := 0
+	for id in PRIORITY:
+		if not contents.has(id):
+			continue
+		var count := int(contents[id])
+		var taken := _carry(id, count, p)
+		total += taken
+		if taken == count:
+			contents.erase(id)
+		else:
+			contents[id] = count - taken
+	if total > 0 and entry.kind == "lost":
+		Game.achieve("recover")
+	if contents.is_empty():
+		caches.remove_at(near_cache)
+		hint("已收回 %d 件物资" % total)
+	else:
+		Sound.fx("deny")
+		hint("背包空间不足", 1.8)
+	near_cache = _closest_cache()

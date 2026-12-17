@@ -1,0 +1,207 @@
+extends Control
+
+const UI = preload("res://game/ui/ui.gd")
+const Menu = preload("res://game/ui/menu.gd")
+const SCENES := {
+	"title":"res://game/screen/title.gd",
+	"intro":"res://game/screen/comic.gd",
+	"base":"res://game/screen/camp.gd",
+	"dive":"res://game/world/expedition.gd",
+	"dinner":"res://game/food/dinner.gd",
+	"ending":"res://game/screen/comic.gd",
+	"credits":"res://game/screen/credits.gd",
+	"space":"res://game/screen/chart.gd",
+	"landing":"res://game/screen/comic.gd",
+}
+
+var screen: Control
+var phase := "title"
+var menu: Control
+var curtain: ColorRect
+var displayed_toast: Panel
+var queue: Array[String] = []
+var last_save := 0.0
+var changing := false
+var running := false
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = false
+	# Godot 4.7.2 Linux release fails to detach signals from embedded PopupPanels.
+	if OS.has_feature("linux") and OS.has_feature("release") and DisplayServer.get_name() == "X11":
+		get_window().gui_embed_subwindows = false
+	theme = UI.make_theme()
+	get_window().min_size = Vector2i(960,540)
+	Engine.max_fps = 60
+	Game.apply_levels()
+	if not Game.test_mode and not "--resolution" in OS.get_cmdline_args():
+		Game.apply_display()
+	Game.phase_changed.connect(transition)
+	Game.menu_requested.connect(show_menu)
+	Game.toast.connect(_queue_toast)
+	curtain = UI.swatch(self,UI.RECT,Color("0b1121"))
+	curtain.z_index = 90
+	curtain.visible = false
+	_mount("title")
+	running = true
+
+func _mount(to: String) -> void:
+	if is_instance_valid(screen):
+		remove_child(screen)
+		screen.queue_free()
+	phase = to
+	var source: Script = load(SCENES[phase])
+	screen = source.new()
+	screen.process_mode = Node.PROCESS_MODE_PAUSABLE
+	screen.name = "PlayScreen"
+	UI.place(self,screen,UI.RECT)
+	move_child(screen,0)
+	last_save = 0.0
+	Sound.music("space" if phase in ["ending","landing"] else phase)
+
+func transition(to: String) -> void:
+	if changing:
+		return
+	changing = true
+	if is_instance_valid(menu):
+		close_menu()
+	if is_instance_valid(screen):
+		screen.process_mode = Node.PROCESS_MODE_DISABLED
+	curtain.mouse_filter = Control.MOUSE_FILTER_STOP
+	curtain.visible = true
+	curtain.modulate.a = 0.0
+	var time := 0.18 if Game.settings.motion else 0.04
+	var tween := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tween.tween_property(curtain,"modulate:a",1.0,time)
+	tween.tween_callback(_mount.bind(to))
+	tween.tween_property(curtain,"modulate:a",0.0,time+0.04)
+	tween.tween_callback(_done)
+
+func _done() -> void:
+	changing = false
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	curtain.visible = false
+	if Game.playing and phase!=Game.s.phase:
+		transition(Game.s.phase)
+
+func _queue_toast(message: String) -> void:
+	if message.is_empty():
+		return
+	if queue.size()>3:
+		queue.pop_front()
+	queue.push_back(message)
+
+func _show_toast() -> void:
+	var message: String = queue.pop_front()
+	var w := clampf(UI.FONT.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+70,218,1070)
+	var y := 84 if phase in ["base","dive","dinner"] else 28
+	displayed_toast = UI.panel(self,Rect2(720-w/2,y,w,44),Color("122a38fb"),Color("508c90"),6)
+	displayed_toast.z_index = 65
+	UI.label(displayed_toast,message,Rect2(8,0,w-16,44),19,UI.MINT,UI.CENTER)
+	var tw := create_tween()
+	displayed_toast.modulate.a=0
+	tw.tween_property(displayed_toast,"modulate:a",1,0.12)
+	tw.tween_interval(1.68 if queue.is_empty() else 1.08)
+	tw.tween_property(displayed_toast,"modulate:a",0,0.18)
+	tw.tween_callback(displayed_toast.queue_free)
+
+func checkpoint() -> bool:
+	if not Game.playing:
+		return true
+	if is_instance_valid(screen) and not changing and screen.has_method("sync_save"):
+		screen.sync_save()
+	last_save = 0.0
+	return Game.save_game()
+
+func _process(delta: float) -> void:
+	if changing or get_tree().paused:
+		return
+	if Game.playing:
+		Game.s.play_seconds += delta
+		last_save+=delta
+		if last_save>=12.0:
+			checkpoint()
+	if not queue.is_empty() and not is_instance_valid(displayed_toast):
+		_show_toast()
+
+func show_menu(id: String="pause") -> void:
+	if changing:
+		return
+	if is_instance_valid(menu):
+		menu.draw_page(id)
+		return
+	if Game.playing:
+		checkpoint()
+	get_tree().paused = true
+	menu = Menu.new()
+	menu.z_index = 70
+	menu.process_mode = Node.PROCESS_MODE_ALWAYS
+	UI.place(self,menu,UI.RECT,Control.MOUSE_FILTER_STOP)
+	menu.draw_page(id)
+	Sound.fx("open")
+
+func close_menu() -> void:
+	get_tree().paused = false
+	if is_instance_valid(menu):
+		remove_child(menu)
+		menu.queue_free()
+		menu=null
+
+func return_title() -> void:
+	if not checkpoint():
+		menu.draw_page("failed")
+		return
+	Game.playing = false
+	queue.clear()
+	if is_instance_valid(displayed_toast):
+		displayed_toast.hide()
+	transition("title")
+
+func quit_game(force: bool=false) -> void:
+	if not force and not checkpoint():
+		show_menu("failed")
+		return
+	await Sound.shutdown()
+	get_tree().quit()
+
+func _input(event: InputEvent) -> void:
+	if not running:
+		return
+	if changing:
+		get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode==KEY_F11:
+		Game.set_fullscreen(not Game.settings.fullscreen)
+		if is_instance_valid(menu) and menu.page=="settings":
+			menu.draw_page("settings")
+		get_viewport().set_input_as_handled()
+	elif event.keycode==KEY_ESCAPE or event.keycode==KEY_F1:
+		get_viewport().set_input_as_handled()
+		if is_instance_valid(menu):
+			menu.back()
+		elif event.keycode==KEY_F1:
+			show_menu("help")
+		elif screen.has_method("handle_back") and screen.handle_back():
+			Sound.fx("back")
+		elif phase!="title":
+			show_menu()
+		elif not OS.has_feature("web"):
+			show_menu("quit")
+	elif event.keycode==KEY_F5 and Game.playing and not get_tree().paused:
+		if checkpoint():
+			Game.notice("已保存到航行存档 %02d" % Game.slot)
+		get_viewport().set_input_as_handled()
+
+func _notification(what: int) -> void:
+	if not running:
+		return
+	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		quit_game()
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+		if Game.playing and not Game.test_mode and not changing:
+			if Game.settings.autopause and phase in ["dive","dinner"] and not get_tree().paused:
+				show_menu()
+			else:
+				checkpoint()

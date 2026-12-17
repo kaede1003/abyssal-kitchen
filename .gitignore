@@ -1,0 +1,11 @@
+.godot/
+*.tmp
+artifacts/
+build/
+*.log
+*.translation
+export_credentials.cfg
+__pycache__/
+.DS_Store
+.impeccable/review/
+.impeccable/config.local.json

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Run from anywhere with Godot 4.7.2 on PATH. Use QA_STRESS=1 for a wider sweep.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+godot="${GODOT:-godot}"
+logs="${QA_LOGS:-$PWD/artifacts/qa}"
+mkdir -p "$logs"
+run_test() {
+    local label="$1" marker="$2"
+    shift 2
+    local logfile="$logs/$label.log"
+    if ! "$godot" --headless "$@" >"$logfile" 2>&1 ||
+       grep -Eq '(ERROR:|SCRIPT ERROR|Assertion failed|Parse Error)' "$logfile" ||
+       ! grep -Fq "$marker" "$logfile"; then
+        echo "FAILED $label" >&2
+        tail -60 "$logfile" >&2
+        exit 1
+    fi
+    grep -F "$marker" "$logfile" | tail -1
+}
+run_test import "Godot Engine" --import
+for scene in compile core_test expedition_test dinner_test audio_test orbit_test voyage_test; do
+    marker="0 failed"
+    if [[ "$scene" == dinner_test ]]; then marker="0 errors"; fi
+    run_test "$scene" "$marker" --fixed-fps 60 "res://tests/$scene.tscn"
+done
+run_test voyage_no_bombs "0 failed" --fixed-fps 60 res://tests/voyage_test.tscn -- --no-bombs
+run_test cast "Cast passed" --script res://tests/cast_check.gd
+if [[ "${QA_STRESS:-0}" == 1 ]]; then
+    run_test caverns "0 errors" --script res://tests/caverns.gd -- --stress
+    seeds=()
+    for number in {100..129}; do seeds+=("--seed=$number"); done
+    run_test voyages "0 failed" --fixed-fps 60 res://tests/voyage_test.tscn -- "${seeds[@]}"
+else
+    run_test caverns "0 errors" --script res://tests/caverns.gd
+fi
+printf 'QA OK   %s\n' "$logs"

@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "lighthouse_port",
+  "contracts": [
+    {"client":"守灯人阿辛", "item":"cap", "qty":3, "reward":55},
+    {"client":"船坞技师", "item":"ore", "qty":2, "reward":66}
+  ],
+  "planets": [
+    {"biome":0, "prefix":"砂糖港"},
+    {"biome":1, "prefix":"青芥湾"},
+    {"biome":2, "prefix":"白盐岬"}
+  ]
+}

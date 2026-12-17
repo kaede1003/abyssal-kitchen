@@ -1,0 +1,386 @@
+extends RefCounted
+## One dinner's ledger and queue. Values reachable through d are JSON data.
+## No timers outside the ledger, so a flying dish can be saved and paid exactly once.
+
+signal cue(event: String, seat: int, line: String)
+signal departing(kind: String)
+
+const DISHES := ["soup", "grill", "skewer", "rice", "feast", "bread"]
+const COOK_TIME := {"bread": 1.6, "soup": 2.1, "grill": 2.45, "skewer": 2.7, "rice": 2.9, "feast": 3.2}
+const REGULARS := ["mole", "moss", "slug"]
+const TRAVELLERS := ["pilot", "jelly", "lamp", "robot"]
+const GUESTS := {
+	"mole": ["矿工阿砾", "grill", "多烤点焦边！", "香！", "明天还来。"],
+	"moss": ["叶尾小青", "soup", "好香啊。", "热乎乎的！", "有家的味道。"],
+	"slug": ["慢慢", "rice", "我不赶时间。", "连盘子都想吃。", "圆滚滚了。"],
+	"pilot": ["飞行员啾啾", "skewer", "有辣的吗？", "值得绕路！", "准点起飞。"],
+	"jelly": ["水母露露", "soup", "靠窗的座位！", "像银河一样。", "还想来一碗。"],
+	"lamp": ["夜航灯鱼", "feast", "好暖的灯。", "下次还来！", "标进航图了。"],
+	"robot": ["邮差七号", "rice", "请求补给。", "幸福满格。", "味觉测试通过。"],
+	"merchant": ["灰帽商人", "grill", "明早有好货。", "明早见。", "黑市等你。"]
+}
+const TEA_SECONDS := 8.0
+const COOLING_MARGIN := 3.0
+const FLIGHT := 0.65
+const LEAVING := 1.25
+const ARRIVAL_GAP := 1.7
+const EATING := 2.4
+
+var d: Dictionary
+var recipes: Dictionary
+
+
+func _init() -> void:
+	recipes = Game.recipes()
+	if Game.s.dinner.is_empty():
+		Game.s.dinner = _new_shift()
+	d = Game.s.dinner
+
+
+func level(key: String) -> int:
+	return clampi(int(Game.s.shop.get(key, 0)), 0, 2)
+
+
+func _new_shift() -> Dictionary:
+	var slots := []
+	for i in range(3 + level("seats")):
+		slots.append({})
+	var line := []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(Game.s.seed_id) * 7477 + int(Game.s.total_days) * 3571 + int(Game.s.day)
+	var hangar := level("hangar")
+	var local_offset := rng.randi_range(0, 2)
+	var visitor_offset := rng.randi_range(0, 3)
+	var local := 0
+	var visitor := 0
+	for i in range(6 + 2 * level("seats") + hangar):
+		var kind: String
+		if i == 1 and int(Game.s.day) % 2 == 0:
+			kind = "merchant"
+		elif hangar > 0 and i % (4 if hangar == 1 else 2) == 0:
+			kind = TRAVELLERS[(visitor + visitor_offset) % TRAVELLERS.size()]
+			visitor += 1
+		else:
+			kind = REGULARS[(local + local_offset) % REGULARS.size()]
+			local += 1
+		# Every rush has both a hurried and a laid-back customer.
+		var impatient := i == 2 or (i > 2 and rng.randf() < 0.35)
+		var patience := rng.randf_range(11.0, 13.0) if impatient else rng.randf_range(17.0, 21.0)
+		if kind == "slug" and not impatient:
+			patience += 3.0
+		line.append({"kind": kind, "impatient": impatient, "limit": snappedf(patience, 0.1)})
+	return {
+		"stage": "prep", "clock": 0.0, "speed": 1, "special": best_dish(),
+		"reserve": false, "queue": line, "index": 0, "next": 0.0,
+		"slots": slots, "ticket": -1, "tea": 1, "tea_time": 0.0,
+		"assistant": 3.5, "rep_start": int(Game.s.rep),
+		"informant": "",
+		"report": {"total": line.size(), "served": 0, "lost": 0, "earned": 0,
+			"base": 0, "tips": 0, "rep_delta": 0, "clue": 0, "yeast": 0,
+			"market": false, "quest": false, "aliens": 0, "dishes": {},
+			"riots": 0, "interventions": 0}
+	}
+
+
+func servings(id: String, reserve_orders := false) -> int:
+	if not recipes.has(id) or int(recipes[id].level) > level("stove"):
+		return 0
+	if id == "bread":
+		return 999
+	var portions := 999
+	for item in recipes[id].cost:
+		var count: int = Game.count(item)
+		if reserve_orders:
+			# Waiting customers have a claim, not a charge. If they leave,
+			# the ingredients simply stay in the pantry.
+			for guest in d.slots:
+				if guest.get("state", "") in ["arrive", "wait"]:
+					count -= int(recipes[guest.dish].cost.get(item, 0))
+		portions = mini(portions, floori(float(count) / float(recipes[id].cost[item])))
+	return maxi(0, portions)
+
+
+func best_dish(reserve_orders := false) -> String:
+	var winner := "bread"
+	for id in DISHES:
+		if int(recipes[id].price) > int(recipes[winner].price) and servings(id, reserve_orders) > 0:
+			winner = id
+	return winner
+
+
+func select(id: String) -> bool:
+	if d.stage != "prep" or not DISHES.has(id) or servings(id) == 0:
+		return false
+	d.special = id
+	return true
+
+
+func _order(kind: String) -> String:
+	if servings(d.special, true) > 0:
+		return d.special
+	if d.reserve:
+		return "bread"
+	var favorite: String = GUESTS[kind][1]
+	return favorite if servings(favorite, true) > 0 else best_dish(true)
+
+
+func begin(docking_delay: float = 0.0) -> void:
+	if d.stage != "prep":
+		return
+	d.stage = "service"
+	d.next = maxf(0.0, docking_delay)
+	_arrival()
+	cue.emit("open", -1, "")
+
+
+func _arrival() -> void:
+	if d.index >= d.queue.size() or d.next > 0.0:
+		return
+	var seat: int = d.slots.find({})
+	if seat == -1:
+		return
+	var guest: Dictionary = d.queue[d.index].duplicate()
+	guest.merge({
+		"dish": _order(guest.kind), "state": "arrive", "time": 0.0,
+		"wait": guest.limit, "duration": 1.1 if d.index == 0 else 1.25 + 0.2 * seat,
+		"saved": false, "lane": "", "paid": 0, "bonus": 0
+	})
+	d.slots[seat] = guest
+	d.index += 1
+	d.next = ARRIVAL_GAP
+	if guest.kind == "merchant":
+		d.report.market = true
+		Game.s.market = true
+	cue.emit("door", seat, "")
+
+
+func active(lane: String) -> int:
+	for i in range(d.slots.size()):
+		var guest: Dictionary = d.slots[i]
+		if guest.get("state") == "cook" and guest.lane == lane:
+			return i
+	return -1
+
+
+# An impatient guest will send back a cold pancake three seconds early.
+# The card and the Space-key recommendation use this same effective deadline.
+static func wants_hot(guest: Dictionary) -> bool:
+	return guest.impatient and guest.dish == "bread" and not guest.saved
+
+
+static func time_left(guest: Dictionary) -> float:
+	return float(guest.wait) - (COOLING_MARGIN if wants_hot(guest) else 0.0)
+
+
+func urgent(exclude_ticket := false) -> int:
+	var result := -1
+	var remaining := INF
+	for i in range(d.slots.size()):
+		var guest: Dictionary = d.slots[i]
+		if guest.get("state") != "wait" or (exclude_ticket and i == d.ticket):
+			continue
+		if time_left(guest) < remaining:
+			result = i
+			remaining = time_left(guest)
+	return result
+
+
+func choose(index := -1) -> bool:
+	if d.stage != "service":
+		return false
+	if index < 0:
+		if d.ticket >= 0:
+			return false
+		index = urgent()
+	if index < 0 or index >= d.slots.size() or d.slots[index].get("state") != "wait":
+		return false
+	if active("chef") == -1:
+		_cook(index, "chef")
+	elif d.ticket != index:
+		d.ticket = index
+		cue.emit("queue", index, "")
+	else:
+		return false
+	return true
+
+
+func _cook(index: int, lane: String) -> void:
+	var guest: Dictionary = d.slots[index]
+	if d.ticket == index:
+		d.ticket = -1
+	if not Game.pay(recipes[guest.dish].cost):
+		guest.dish = "bread"
+	guest.state = "cook"
+	guest.duration = COOK_TIME[guest.dish] * (1.0 - 0.08 * level("stove"))
+	if lane == "cook":
+		guest.duration *= 1.45 if level("cook") == 1 else 1.15
+	guest.lane = lane
+	guest.time = 0.0
+	cue.emit("cook", index, "")
+
+
+func tea() -> bool:
+	if d.stage != "service" or d.tea <= 0 or urgent() == -1:
+		return false
+	d.tea -= 1
+	d.tea_time = 1.5
+	for guest in d.slots:
+		if guest.get("state") == "wait":
+			guest.wait += TEA_SECONDS
+	cue.emit("tea", -1, "")
+	return true
+
+
+func _lose_patience(i: int) -> void:
+	var guest: Dictionary = d.slots[i]
+	if guest.impatient and not guest.saved and level("guard") > 0:
+		guest.saved = true
+		guest.wait = 5.0 * level("guard")
+		Game.inc("interventions")
+		d.report.interventions = int(d.report.get("interventions", 0)) + 1
+		Game.achieve("security")
+		cue.emit("guard", i, "好吧，再等等。")
+		return
+	if d.ticket == i:
+		d.ticket = -1
+	# A diner calmed by security may still leave but no longer starts a riot.
+	if guest.impatient and not guest.saved:
+		for other in d.slots:
+			if other.get("state") == "wait" and other != guest:
+				other.wait = maxf(0.0, other.wait - 2.0)
+		Game.s.rep = maxi(0, int(Game.s.rep) - 3)
+		guest.state = "mad"
+		Game.inc("riots")
+		d.report.riots = int(d.report.get("riots", 0)) + 1
+		var complaint := "饼都凉了！" if wants_hot(guest) else "等太久了！"
+		cue.emit("angry", i, complaint)
+	else:
+		Game.s.rep = maxi(0, int(Game.s.rep) - 1)
+		guest.state = "leave"
+		cue.emit("late", i, "先走了。")
+	guest.time = 0.0
+	Game.inc("lost_guests")
+	d.report.lost += 1
+
+
+func price(id: String, special: bool) -> int:
+	var base: int = recipes[id].price
+	return roundi(base * 1.25) if special and id != "bread" else base
+
+
+func _deliver(i: int) -> void:
+	var guest: Dictionary = d.slots[i]
+	var report: Dictionary = d.report
+	var alien := TRAVELLERS.has(guest.kind)
+	var base := price(guest.dish, d.special == guest.dish)
+	var bonus := 0
+	if guest.wait >= guest.limit * 0.5:
+		bonus = maxi(1, roundi(base * (0.08 + 0.0015 * float(Game.s.rep))))
+	if alien:
+		bonus += maxi(2, roundi(base * 0.3))
+		report.aliens += 1
+		Game.inc("aliens")
+		Game.achieve("alien")
+	guest.paid = base + bonus
+	guest.bonus = bonus
+	guest.time = 0.0
+	guest.state = "eat"
+	Game.s.credits += guest.paid
+	Game.s.rep = mini(100, int(Game.s.rep) + 1)
+	Game.inc("served")
+	Game.inc("earned", int(guest.paid))
+	Game.achieve("first_meal")
+	report.served += 1
+	report.earned += guest.paid
+	report.base += base
+	report.tips += bonus
+	report.dishes[guest.dish] = int(report.dishes.get(guest.dish, 0)) + 1
+	if report.served == 1 and Game.s.quest.is_empty():
+		report.quest = Game.offer_quest()
+	if int(report.served) % 3 == 0:
+		report.yeast += 1
+		Game.give("yeast")
+	var variation := posmod(int(Game.s.day) + int(report.served) + i, 2)
+	var reply: String = GUESTS[guest.kind][3 + variation]
+	if int(report.served) % 3 == 0:
+		reply = "送你一份星酵！"
+	cue.emit("cash", i, reply)
+	# Last clue comes from a visitor. They may already have eaten and left.
+	if alien and report.clue == 0:
+		d.informant = guest.kind
+	if report.served >= 3 and report.clue == 0 and Game.s.clues < 3 and (Game.s.clues < 2 or report.aliens > 0):
+		if Game.add_clue():
+			report.clue = int(Game.s.clues)
+			if report.clue != 3:
+				d.informant = guest.kind
+			var rumor := "听过古门吗？" if report.clue == 1 else "我见过守卫。"
+			if report.clue == 3:
+				rumor = "星钥交给你。" if alien else "有人给你留了信。"
+			cue.emit("clue", i, rumor)
+
+
+func _tick(i: int, dt: float) -> void:
+	var guest: Dictionary = d.slots[i]
+	if guest.is_empty():
+		return
+	guest.time += dt
+	match guest.state:
+		"arrive":
+			if guest.time >= guest.duration:
+				guest.time = 0.0
+				guest.state = "wait"
+				var greeting: String = GUESTS[guest.kind][2]
+				if guest.impatient:
+					greeting = "要热饼！" if wants_hot(guest) else "今天赶路！"
+				cue.emit("sit", i, greeting)
+		"wait":
+			guest.wait -= dt
+			if time_left(guest) <= 0:
+				_lose_patience(i)
+		"cook":
+			if guest.time >= guest.duration:
+				guest.state = "fly"
+				guest.time = 0.0
+				cue.emit("serve", i, "")
+		"fly":
+			if guest.time >= FLIGHT:
+				_deliver(i)
+		"eat":
+			if guest.time >= EATING:
+				guest.state = "leave"
+				guest.time = 0.0
+		"mad":
+			if guest.time >= 1.8:
+				guest.state = "leave"
+				guest.time = 0.0
+		"leave":
+			if guest.time >= LEAVING:
+				departing.emit(guest.kind)
+				d.slots[i] = {}
+
+
+func advance(seconds: float) -> void:
+	# Small steps keep a speed change or a slow frame from skipping a transition.
+	while seconds > 0.000001 and d.stage == "service":
+		var dt := minf(seconds, 0.05)
+		seconds -= dt
+		d.clock += dt
+		d.next -= dt
+		d.tea_time = maxf(0.0, d.tea_time - dt)
+		d.assistant -= dt
+		_arrival()
+		for i in range(d.slots.size()):
+			_tick(i, dt)
+		if d.ticket >= 0 and active("chef") == -1:
+			_cook(int(d.ticket), "chef")
+		if level("cook") > 0 and d.assistant <= 0 and active("cook") == -1:
+			var index := urgent(true)
+			if index != -1:
+				_cook(index, "cook")
+				d.assistant = 6.0 if level("cook") == 1 else 3.7
+		if d.index == d.queue.size() and d.slots.count({}) == d.slots.size():
+			d.stage = "report"
+			d.report.rep_delta = int(Game.s.rep) - int(d.rep_start)
+			if d.report.served == d.report.total:
+				Game.achieve("perfect")
+			cue.emit("close", -1, "")

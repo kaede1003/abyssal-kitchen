@@ -1,0 +1,58 @@
+extends Control
+
+const UI = preload("res://game/ui/ui.gd")
+const Cosmos = preload("res://game/space/cosmos.gd")
+const Planet = preload("res://game/space/pixel_planet.gd")
+const Vista = preload("res://game/art/vista.gd")
+var planet
+var t := 0.0
+var lines: Array[Label]=[]
+
+class FlyBy extends Node2D:
+	var elapsed:=0.0
+	func _process(dt: float) -> void:
+		if Game.settings.motion:
+			elapsed+=dt
+			queue_redraw()
+	func _draw() -> void:
+		Vista.ship(self,Vector2(896+cos(elapsed*.55)*100,265+sin(elapsed*.9)*31),elapsed,1,.86,4.)
+
+func _ready() -> void:
+	planet=Planet.new(Game.s.biome,Game.s.seed_id,187,true)
+	add_child(planet)
+	planet.point(Vector2(1124,405),t)
+	var pass_by:=FlyBy.new()
+	add_child(pass_by)
+	UI.label(self,"故事完成    /    胡椒号重燃",Rect2(80,63,830,58),22,UI.MINT)
+	UI.label(self,"下一站，开饭。",Rect2(76,130,801,99),59,UI.CREAM)
+	var words := [
+		"在%s的第 %d 天，引擎重新亮了起来。" % [Game.s.planet,Game.s.day],
+		"你下潜了 %d 次，最远到达地下 %d 米。" % [Game.s.stats.get("dives",0),Game.s.stats.get("deepest",0)],
+		"有 %d 位客人在这儿吃过一顿热饭。" % Game.s.stats.get("served",0)]
+	for i in 3:
+		lines.append(UI.label(self,words[i],Rect2(82,258+i*48,797,50),23,UI.SKY))
+	UI.swatch(self,Rect2(81,442,535,2),UI.BORDER)
+	UI.label(self,"制作名单",Rect2(80,464,461,51),24,UI.AMBER)
+	var names:=["创意与产品    主厨与船长","游戏开发、美术及音乐    Codex","游戏引擎    Godot Engine       字体    方舟像素 / Noto Sans CJK"]
+	for i in 3:
+		UI.label(self,names[i],Rect2(81,526+i*37,745,42),19,UI.DIM)
+	UI.button(self,"无尽航行",Rect2(80,693,413,70),Game.finish_credits,"primary",23)
+	UI.label(self,"",Rect2(530,702,816,54),20,UI.DIM)
+
+func _process(dt: float) -> void:
+	t+=dt
+	for i in lines.size():
+		lines[i].modulate.a=smoothstep(.38*i,.38*i+.7,t) if Game.settings.motion else 1.0
+	if Game.settings.motion:
+		planet.point(Vector2(1124,405+sin(t*.68)*8),t)
+		queue_redraw()
+	if t>22:
+		Game.finish_credits()
+
+func _draw() -> void:
+	Cosmos.stars(self,t)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ENTER,KEY_SPACE]:
+		get_viewport().set_input_as_handled()
+		Game.finish_credits()

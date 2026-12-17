@@ -1,0 +1,46 @@
+; 深渊厨房 · 地心美食
+config_version=5
+
+[application]
+config/name="深渊厨房：地心美食"
+config/name_localized={
+"en": "Abyssal Kitchen",
+"zh": "深渊厨房：地心美食"
+}
+config/use_custom_user_dir=true
+config/custom_user_dir_name="AbyssalKitchen"
+config/version="0.1.0"
+config/icon="res://game/assets/mark.svg"
+run/main_scene="res://game/main.tscn"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.039,0.059,0.114,1)
+
+[autoload]
+Game="*res://game/core/game.gd"
+Sound="*res://game/audio/sound.gd"
+
+[display]
+window/dpi/allow_hidpi=true
+window/size/viewport_width=1440
+window/size/viewport_height=810
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/vsync/vsync_mode=1
+
+[rendering]
+textures/vram_compression/import_etc2_astc=true
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.039, 0.059, 0.114, 1)
+2d/snap/snap_2d_transforms_to_pixel=true
+
+[internationalization]
+locale/fallback="zh_CN"
+locale/test="zh_CN"
+
+[gui]
+timers/tooltip_delay_sec=0.25

@@ -1,0 +1,672 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T10:30:46Z",
+  "title": "Design System: 深渊厨房：地心美食",
+  "extensions": {
+    "colorMeta": {
+      "amber": {
+        "role": "primary",
+        "displayName": "琥珀黄",
+        "canonical": "#ffc363",
+        "tonalRamp": [
+          "#120900",
+          "#322001",
+          "#563902",
+          "#805700",
+          "#ac780e",
+          "#d09e4b",
+          "#e6c593",
+          "#fcecd6"
+        ]
+      },
+      "gold": {
+        "role": "primary",
+        "displayName": "选中金",
+        "canonical": "#ffda80",
+        "tonalRamp": [
+          "#110a00",
+          "#2e2201",
+          "#503d03",
+          "#785c03",
+          "#a17e1a",
+          "#c3a457",
+          "#ddc999",
+          "#f7eed8"
+        ]
+      },
+      "mint": {
+        "role": "secondary",
+        "displayName": "入轨薄荷绿",
+        "canonical": "#6ee6c2",
+        "tonalRamp": [
+          "#000f0a",
+          "#012c21",
+          "#014c3b",
+          "#087159",
+          "#0c997a",
+          "#57bd9f",
+          "#9ddac5",
+          "#dbf6ec"
+        ]
+      },
+      "red": {
+        "role": "tertiary",
+        "displayName": "物资短缺红",
+        "canonical": "#ff7766",
+        "tonalRamp": [
+          "#1b0302",
+          "#440d09",
+          "#76150f",
+          "#a92d23",
+          "#d65143",
+          "#f78070",
+          "#ffb5aa",
+          "#ffe9e5"
+        ]
+      },
+      "cream": {
+        "role": "neutral",
+        "displayName": "奶油白",
+        "canonical": "#fff1d5",
+        "tonalRamp": [
+          "#0d0b06",
+          "#282319",
+          "#473f2d",
+          "#6b5f48",
+          "#8e8268",
+          "#b2a68f",
+          "#d1caba",
+          "#f2eee7"
+        ]
+      },
+      "dim": {
+        "role": "neutral",
+        "displayName": "雾蓝灰",
+        "canonical": "#afc3d6",
+        "tonalRamp": [
+          "#080c0f",
+          "#1d252c",
+          "#34414e",
+          "#516373",
+          "#738697",
+          "#99aaba",
+          "#c1ccd7",
+          "#eaeff4"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "墨蓝",
+        "canonical": "#101728",
+        "tonalRamp": [
+          "#090b0f",
+          "#20242d",
+          "#39404f",
+          "#576074",
+          "#798399",
+          "#9fa8bc",
+          "#c4cbd8",
+          "#ebeef5"
+        ]
+      },
+      "button": {
+        "role": "neutral",
+        "displayName": "常规键蓝",
+        "canonical": "#253753",
+        "tonalRamp": [
+          "#080b11",
+          "#1c2431",
+          "#324057",
+          "#4e617f",
+          "#6f84a5",
+          "#96a9c7",
+          "#bfcce0",
+          "#e9eff8"
+        ]
+      },
+      "button-ink": {
+        "role": "neutral",
+        "displayName": "琥珀键字色",
+        "canonical": "#301f22",
+        "tonalRamp": [
+          "#0e0a0b",
+          "#2a2123",
+          "#4a3b3e",
+          "#6e5b5e",
+          "#927d80",
+          "#b6a2a5",
+          "#d4c7c9",
+          "#f3eded"
+        ]
+      },
+      "mint-ink": {
+        "role": "neutral",
+        "displayName": "薄荷键字色",
+        "canonical": "#102435",
+        "tonalRamp": [
+          "#070c10",
+          "#1c252e",
+          "#324250",
+          "#4e6376",
+          "#6f869b",
+          "#96abbe",
+          "#bfccd9",
+          "#e9eff5"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "警示酒红",
+        "canonical": "#692f40",
+        "tonalRamp": [
+          "#13070a",
+          "#351b22",
+          "#5c303c",
+          "#874c5c",
+          "#ae6d7e",
+          "#d194a3",
+          "#e7bec7",
+          "#fce9ed"
+        ]
+      },
+      "quiet": {
+        "role": "neutral",
+        "displayName": "次要键底色",
+        "canonical": "#152338d9",
+        "tonalRamp": [
+          "#080b10",
+          "#1d242f",
+          "#344052",
+          "#526179",
+          "#73849e",
+          "#99a9c1",
+          "#c1cbdb",
+          "#eaeff6"
+        ]
+      },
+      "selected": {
+        "role": "neutral",
+        "displayName": "选中键底色",
+        "canonical": "#303d4d",
+        "tonalRamp": [
+          "#090b0f",
+          "#1f252c",
+          "#36414d",
+          "#546272",
+          "#768597",
+          "#9ca9ba",
+          "#c2cbd7",
+          "#ebeff4"
+        ]
+      },
+      "disabled": {
+        "role": "neutral",
+        "displayName": "禁用底色",
+        "canonical": "#1a273a",
+        "tonalRamp": [
+          "#080b10",
+          "#1e242e",
+          "#364050",
+          "#536176",
+          "#74849c",
+          "#9aa9be",
+          "#c2cbda",
+          "#eaeff6"
+        ]
+      },
+      "disabled-text": {
+        "role": "neutral",
+        "displayName": "禁用字色",
+        "canonical": "#8496a8",
+        "tonalRamp": [
+          "#080c0f",
+          "#1e252c",
+          "#35414d",
+          "#526272",
+          "#748597",
+          "#9aaaba",
+          "#c1ccd7",
+          "#eaeff4"
+        ]
+      },
+      "workshop": {
+        "role": "neutral",
+        "displayName": "整备舱面板",
+        "canonical": "#181e2b",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#21242b",
+          "#3a404b",
+          "#59606f",
+          "#7b8394",
+          "#a1a8b7",
+          "#c6cbd5",
+          "#eceef3"
+        ]
+      },
+      "slider": {
+        "role": "neutral",
+        "displayName": "音量槽蓝",
+        "canonical": "#344760",
+        "tonalRamp": [
+          "#080b11",
+          "#1c2530",
+          "#324154",
+          "#4f627b",
+          "#7085a1",
+          "#96a9c3",
+          "#bfccdd",
+          "#e9eff7"
+        ]
+      },
+      "tooltip": {
+        "role": "neutral",
+        "displayName": "悬停提示底色",
+        "canonical": "#101520fc",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#21242a",
+          "#3b404a",
+          "#5a606e",
+          "#7c8392",
+          "#a1a8b5",
+          "#c6cbd4",
+          "#eceef3"
+        ]
+      },
+      "enamel": {
+        "role": "primary",
+        "displayName": "搪瓷键金黄",
+        "canonical": "#ffcb71",
+        "tonalRamp": [
+          "#120900",
+          "#312101",
+          "#543a02",
+          "#7e5900",
+          "#aa790e",
+          "#cca053",
+          "#e3c697",
+          "#faedd7"
+        ]
+      },
+      "enamel-ink": {
+        "role": "neutral",
+        "displayName": "搪瓷键字色",
+        "canonical": "#281a25",
+        "tonalRamp": [
+          "#0d0a0d",
+          "#292127",
+          "#483b45",
+          "#6b5b67",
+          "#8f7d8a",
+          "#b2a2ae",
+          "#d2c7cf",
+          "#f2edf0"
+        ]
+      },
+      "coral": {
+        "role": "primary",
+        "displayName": "船壳珊瑚红",
+        "canonical": "#e6433b",
+        "tonalRamp": [
+          "#1d0101",
+          "#490404",
+          "#7b0509",
+          "#b40f15",
+          "#e23f38",
+          "#fd7b6e",
+          "#feb5ab",
+          "#ffe9e6"
+        ]
+      },
+      "ivory": {
+        "role": "neutral",
+        "displayName": "船壳象牙白",
+        "canonical": "#fff2d1",
+        "tonalRamp": [
+          "#0d0b06",
+          "#282417",
+          "#473f2a",
+          "#6a5f44",
+          "#8e8264",
+          "#b2a78c",
+          "#d1cab8",
+          "#f2eee6"
+        ]
+      },
+      "oxygen": {
+        "role": "secondary",
+        "displayName": "氧气蓝",
+        "canonical": "#69d3fb",
+        "tonalRamp": [
+          "#000d14",
+          "#012936",
+          "#03475b",
+          "#016b88",
+          "#1290b6",
+          "#5bb5d7",
+          "#9ed4eb",
+          "#dbf3fe"
+        ]
+      },
+      "alert": {
+        "role": "tertiary",
+        "displayName": "井下警报红",
+        "canonical": "#ff7057",
+        "tonalRamp": [
+          "#1b0301",
+          "#460b04",
+          "#791001",
+          "#ad2812",
+          "#d94e37",
+          "#fb7d66",
+          "#ffb6a7",
+          "#ffe9e4"
+        ]
+      },
+      "copper": {
+        "role": "primary",
+        "displayName": "铜夹棕",
+        "canonical": "#b96239",
+        "tonalRamp": [
+          "#160602",
+          "#3c1807",
+          "#682b0a",
+          "#96461d",
+          "#c0683f",
+          "#e1916d",
+          "#f3bda5",
+          "#ffe9e0"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "订单纸色",
+        "canonical": "#ffe8bb",
+        "tonalRamp": [
+          "#0f0b04",
+          "#2b2312",
+          "#4c3e20",
+          "#715e37",
+          "#958057",
+          "#b8a580",
+          "#d6c9b1",
+          "#f4eee2"
+        ]
+      },
+      "print": {
+        "role": "neutral",
+        "displayName": "菜名油墨",
+        "canonical": "#45272a",
+        "tonalRamp": [
+          "#10090a",
+          "#2e2021",
+          "#51383a",
+          "#775659",
+          "#9d787b",
+          "#c09ea0",
+          "#dbc4c5",
+          "#f6ebec"
+        ]
+      },
+      "leaf": {
+        "role": "secondary",
+        "displayName": "等餐叶绿",
+        "canonical": "#236649",
+        "tonalRamp": [
+          "#030e08",
+          "#0f2a1e",
+          "#1a4a35",
+          "#306e52",
+          "#529373",
+          "#7eb699",
+          "#b0d5c1",
+          "#e3f3ea"
+        ]
+      },
+      "oxide": {
+        "role": "tertiary",
+        "displayName": "催单朱红",
+        "canonical": "#ae392d",
+        "tonalRamp": [
+          "#190403",
+          "#42110c",
+          "#721d15",
+          "#a43529",
+          "#cf5849",
+          "#f18475",
+          "#ffb5a9",
+          "#ffe9e5"
+        ]
+      },
+      "till": {
+        "role": "primary",
+        "displayName": "餐铃红",
+        "canonical": "#c23c29",
+        "tonalRamp": [
+          "#1b0302",
+          "#450d06",
+          "#771406",
+          "#ab2b1a",
+          "#d7503c",
+          "#f97f6a",
+          "#feb6a8",
+          "#ffe9e5"
+        ]
+      },
+      "milk": {
+        "role": "neutral",
+        "displayName": "餐铃奶白",
+        "canonical": "#ffedce",
+        "tonalRamp": [
+          "#0e0b06",
+          "#2a2318",
+          "#493e2a",
+          "#6d5e44",
+          "#918165",
+          "#b5a68c",
+          "#d3c9b8",
+          "#f2eee6"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "游戏字标",
+        "purpose": "标题页的「深渊厨房」四个字。"
+      },
+      "headline": {
+        "displayName": "场景大字",
+        "purpose": "地表日期、星系名称与标题菜单。"
+      },
+      "instrument": {
+        "displayName": "仪表短标",
+        "purpose": "行星名称、燃料余量和整备页签。"
+      },
+      "title": {
+        "displayName": "弹窗标题",
+        "purpose": "退出确认、设置及手册页标题。"
+      },
+      "body": {
+        "displayName": "正文",
+        "purpose": "菜单正文与常规按钮。"
+      },
+      "label": {
+        "displayName": "小字",
+        "purpose": "悬停说明与供氧秒数。"
+      },
+      "status": {
+        "displayName": "状态",
+        "purpose": "订单倒计时、设置开关与事件短讯。"
+      },
+      "ticket": {
+        "displayName": "订单菜名",
+        "purpose": "铜夹纸单上的菜名。"
+      },
+      "till": {
+        "displayName": "餐厅主键",
+        "purpose": "右下角的开张、接单和收摊。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "instrument-plate",
+        "value": "0 4px 0 #030816a1",
+        "purpose": "井下切角金属表壳的下沿。"
+      },
+      {
+        "name": "order-paper",
+        "value": "5px 9px 0 #160e20a3",
+        "purpose": "菜单、订单和打烊账单落在木台上的硬边阴影。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "tooltip-delay",
+        "value": "250ms",
+        "purpose": "Godot 系统悬停提示的出现延迟。"
+      },
+      {
+        "name": "curtain-in",
+        "value": "180ms",
+        "purpose": "切换场景时暗幕盖住旧画面，关闭环境动态后为 40 毫秒。"
+      },
+      {
+        "name": "curtain-out",
+        "value": "220ms",
+        "purpose": "切换场景后暗幕褪去，关闭环境动态后为 80 毫秒。"
+      },
+      {
+        "name": "toast-hold",
+        "value": "1680ms",
+        "purpose": "短讯停留时间，队列有下一条时为 1080 毫秒。"
+      },
+      {
+        "name": "surface-hop",
+        "value": "3s",
+        "purpose": "地表移泊，合拢、短距起降、重新展开。"
+      },
+      {
+        "name": "landing-launch",
+        "value": "5.6s",
+        "purpose": "着陆与启航共用的标准动画时间轴。"
+      },
+      {
+        "name": "docking",
+        "value": "1.45s",
+        "purpose": "机库已建且开启环境动态时，接驳客船进港。"
+      },
+      {
+        "name": "orbital-transfer",
+        "value": "2.3s – 5.2s",
+        "purpose": "普通星际航程按距离确定。"
+      },
+      {
+        "name": "gate",
+        "value": "3.6s",
+        "purpose": "星门跃迁。"
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "常规键",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "关闭退出确认，返回暂停菜单。",
+      "html": "<button type=\"button\" class=\"ds-default\">取消</button>",
+      "css": ".ds-default { box-sizing:border-box; width:251px; height:56px; padding:0; border:2px solid #49617d; border-bottom-width:3px; border-radius:7px; background:#253753; color:#fff1d5; font:700 21px \"Noto Sans CJK SC\",sans-serif; cursor:pointer; }\n.ds-default:hover:not(:disabled) { background:#3f4f68; border-color:#ffc363; border-bottom-width:3px; color:#ffda80; }\n.ds-default:focus-visible { outline:3px solid #fffbdd; outline-offset:-3px; }\n.ds-default:active:not(:disabled) { background:#1f2f47; border-color:#49617d; border-bottom-width:2px; color:#fff1d5; }\n.ds-default:disabled { background:#1a273a; color:#8496a8; border:2px solid #304258; cursor:default; }"
+    },
+    {
+      "name": "主操作键",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "确认跳过当天的探索。",
+      "html": "<button type=\"button\" class=\"ds-primary\">提前营业</button>",
+      "css": ".ds-primary { box-sizing:border-box; width:278px; height:61px; padding:0; border:2px solid #c87533; border-bottom-width:5px; border-radius:7px; background:#ffc363; color:#301f22; font:700 21px \"Noto Sans CJK SC\",sans-serif; cursor:pointer; }\n.ds-primary:hover:not(:disabled) { background:#ffca76; border-color:#fff0be; border-bottom-width:3px; color:#301f22; }\n.ds-primary:focus-visible { outline:3px solid #fffbdd; outline-offset:-3px; }\n.ds-primary:active:not(:disabled) { background:#d9a654; border-color:#c87533; border-bottom-width:2px; color:#301f22; }\n.ds-primary:disabled { background:#1a273a; color:#8496a8; border:2px solid #304258; cursor:default; }"
+    },
+    {
+      "name": "读取键",
+      "kind": "button",
+      "refersTo": "button-mint",
+      "description": "读取已有航行记录。",
+      "html": "<button type=\"button\" class=\"ds-mint\">读取</button>",
+      "css": ".ds-mint { box-sizing:border-box; width:151px; height:52px; padding:0; border:2px solid #349783; border-bottom-width:5px; border-radius:7px; background:#6ee6c2; color:#102435; font:700 21px \"Noto Sans CJK SC\",sans-serif; cursor:pointer; }\n.ds-mint:hover:not(:disabled) { background:#7fe9c9; border-color:#fff0be; border-bottom-width:3px; color:#102435; }\n.ds-mint:focus-visible { outline:3px solid #fffbdd; outline-offset:-3px; }\n.ds-mint:active:not(:disabled) { background:#5ec3a5; border-color:#349783; border-bottom-width:2px; color:#102435; }\n.ds-mint:disabled { background:#1a273a; color:#8496a8; border:2px solid #304258; cursor:default; }"
+    },
+    {
+      "name": "覆盖键",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "替换已有的航行存档。",
+      "html": "<button type=\"button\" class=\"ds-danger\">确认覆盖</button>",
+      "css": ".ds-danger { box-sizing:border-box; width:257px; height:58px; padding:0; border:2px solid #b65355; border-bottom-width:3px; border-radius:7px; background:#692f40; color:#fff1d5; font:700 21px \"Noto Sans CJK SC\",sans-serif; cursor:pointer; }\n.ds-danger:hover:not(:disabled) { background:#7b4857; border-color:#ffc363; border-bottom-width:3px; color:#ffda80; }\n.ds-danger:focus-visible { outline:3px solid #fffbdd; outline-offset:-3px; }\n.ds-danger:active:not(:disabled) { background:#592836; border-color:#b65355; border-bottom-width:2px; color:#fff1d5; }\n.ds-danger:disabled { background:#1a273a; color:#8496a8; border:2px solid #304258; cursor:default; }"
+    },
+    {
+      "name": "关闭状态",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "设置页中关闭的开关。",
+      "html": "<button type=\"button\" class=\"ds-quiet\" aria-pressed=\"false\">关闭</button>",
+      "css": ".ds-quiet { box-sizing:border-box; width:145px; height:44px; padding:0; border:2px solid #324962; border-bottom-width:3px; border-radius:7px; background:#152338d9; color:#fff1d5; font:700 19px \"Noto Sans CJK SC\",sans-serif; cursor:pointer; }\n.ds-quiet:hover:not(:disabled) { background:#313d50d9; border-color:#ffc363; border-bottom-width:3px; color:#ffda80; }\n.ds-quiet:focus-visible { outline:3px solid #fffbdd; outline-offset:-3px; }\n.ds-quiet:active:not(:disabled) { background:#121e30d9; border-color:#324962; border-bottom-width:2px; color:#fff1d5; }\n.ds-quiet:disabled { background:#1a273a; color:#8496a8; border:2px solid #304258; cursor:default; }"
+    },
+    {
+      "name": "开启状态",
+      "kind": "button",
+      "refersTo": "button-selected",
+      "description": "设置页中启用的开关。",
+      "html": "<button type=\"button\" class=\"ds-selected\" aria-pressed=\"true\">开启</button>",
+      "css": ".ds-selected { box-sizing:border-box; width:145px; height:44px; padding:0; border:2px solid #ffc363; border-bottom-width:3px; border-radius:7px; background:#303d4d; color:#ffda80; font:700 19px \"Noto Sans CJK SC\",sans-serif; cursor:pointer; }\n.ds-selected:hover:not(:disabled) { background:#495462; border-color:#ffc363; border-bottom-width:3px; color:#ffda80; }\n.ds-selected:focus-visible { outline:3px solid #fffbdd; outline-offset:-3px; }\n.ds-selected:active:not(:disabled) { background:#293441; border-color:#ffc363; border-bottom-width:2px; color:#ffda80; }\n.ds-selected:disabled { background:#1a273a; color:#8496a8; border:2px solid #304258; cursor:default; }"
+    },
+    {
+      "name": "整备页签",
+      "kind": "nav",
+      "refersTo": "workshop-tab-selected",
+      "description": "航行日志打开时，以短金线指示当前页。",
+      "html": "<nav class=\"ds-workshop\" aria-label=\"整备\"><button type=\"button\" class=\"ds-tab\" aria-current=\"page\">航行日志</button></nav>",
+      "css": ".ds-workshop { display:inline-flex; padding:8px 0 12px; background:#181e2b; }\n.ds-tab { position:relative; width:157px; height:55px; border:0; padding:0; background:transparent; color:#afc3d6; font:400 24px \"Ark Pixel 12px Prop zh-Hans\",sans-serif; text-shadow:1px 1px #111322; cursor:pointer; }\n.ds-tab[aria-current=\"page\"] { color:#ffda80; }\n.ds-tab[aria-current=\"page\"]::before { content:\"\"; position:absolute; left:31px; top:51px; width:95px; height:4px; background:#ffc363; }\n.ds-tab[aria-current=\"page\"]::after { content:\"\"; position:absolute; left:67px; top:55px; width:24px; height:4px; background:#c97142; }\n.ds-tab:hover { color:#ffda80; }\n.ds-tab:focus-visible { outline:3px solid #fffbdd; outline-offset:-3px; }\n.ds-tab:active { color:#afc3d6; }"
+    },
+    {
+      "name": "情报编号",
+      "kind": "chip",
+      "refersTo": "clue-chip",
+      "description": "已获情报使用琥珀色编号，尚未获得时转灰。",
+      "html": "<span class=\"ds-clue\">01</span>",
+      "css": ".ds-clue { display:inline-grid; place-items:center; box-sizing:border-box; width:53px; height:45px; border-radius:5px; border:2px solid #5a4c3a; background:#2f2d30; color:#ffc363; font:700 19px \"Noto Sans CJK SC\",sans-serif; }"
+    },
+    {
+      "name": "音量滑杆",
+      "kind": "input",
+      "refersTo": "volume-slider",
+      "description": "设置页滑杆每次调整 1%，此处显示初始主音量。",
+      "html": "<input class=\"ds-volume\" type=\"range\" aria-label=\"主音量\" min=\"0\" max=\"1\" value=\"0.9\" step=\"0.01\">",
+      "css": ".ds-volume { display:block; width:405px; max-width:100%; height:47px; margin:0; padding:0; background:transparent; accent-color:#ffc363; cursor:pointer; }\n.ds-volume::-moz-range-track { background:#344760; height:10px; border-radius:5px; }\n.ds-volume::-moz-range-progress { height:10px; background:#ffc363; border-radius:4px; }\n.ds-volume:hover { filter:brightness(1.12); }\n.ds-volume:focus-visible { outline:3px solid #fffbdd; outline-offset:2px; }\n.ds-volume:active { filter:brightness(.85); }"
+    },
+    {
+      "name": "铜夹纸单",
+      "kind": "card",
+      "refersTo": "order-slip",
+      "description": "等餐时点纸单或食客可接单。悬停抬起纸张，夹子留在原位。",
+      "html": "<div class=\"ds-rail\"><button type=\"button\" class=\"ds-slip\" aria-label=\"三号桌，灯菇汤，十七秒\"><span class=\"ds-number\">03</span><svg width=\"59\" height=\"59\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" shape-rendering=\"crispEdges\"><path fill=\"#b9d2db\" d=\"M5 0h1v1h-1zM18 0h1v1h-1zM19 1h1v1h-1zM1 12h1v1h-1zM20 12h2v1h-2zM2 13h1v1h-1zM8 13h1v1h-1zM20 13h1v1h-1zM3 14h1v1h-1zM10 14h4v1h-4zM8 20h2v1h-2zM13 20h1v1h-1z\"/><path fill=\"#fff0cb\" d=\"M11 0h1v1h-1zM4 1h1v1h-1zM11 1h2v1h-2zM18 1h1v1h-1zM4 2h1v1h-1zM19 2h1v1h-1zM6 3h1v1h-1zM12 3h1v1h-1zM11 4h1v1h-1zM18 4h1v1h-1zM13 6h1v1h-1zM1 9h1v1h-1zM8 9h1v1h-1zM14 9h1v1h-1zM22 9h1v1h-1zM1 10h1v1h-1zM7 10h2v1h-2zM13 10h2v1h-2zM2 11h1v1h-1zM12 11h1v1h-1zM19 11h3v1h-3zM4 12h2v1h-2zM17 12h1v1h-1z\"/><path fill=\"#fffff0\" d=\"M5 2h1v1h-1zM12 2h1v1h-1zM5 3h1v1h-1zM11 3h1v1h-1zM18 3h1v1h-1zM6 4h1v1h-1zM10 4h1v1h-1zM17 4h1v1h-1zM2 10h1v1h-1zM6 10h1v1h-1zM21 10h1v1h-1zM3 11h1v1h-1zM3 12h1v1h-1zM18 12h2v1h-2zM9 13h7v1h-7z\"/><path fill=\"#100f21\" d=\"M4 5h4v1h-4zM11 5h8v1h-8zM4 6h2v1h-2zM8 6h2v1h-2zM11 6h2v1h-2zM18 6h2v1h-2zM1 7h3v1h-3zM11 7h1v1h-1zM18 7h3v1h-3zM1 8h2v1h-2zM21 8h2v1h-2zM0 9h1v1h-1zM23 9h1v1h-1zM0 10h1v1h-1zM23 10h1v1h-1zM0 11h1v1h-1zM23 11h1v1h-1zM0 12h1v1h-1zM23 12h1v1h-1zM0 13h1v1h-1zM23 13h1v1h-1zM0 14h1v1h-1zM23 14h1v1h-1zM1 15h1v1h-1zM22 15h1v1h-1zM1 16h1v1h-1zM22 16h1v1h-1zM2 17h1v1h-1zM21 17h1v1h-1zM3 18h1v1h-1zM20 18h1v1h-1zM4 19h1v1h-1zM19 19h1v1h-1zM5 20h3v1h-3zM16 20h3v1h-3zM7 21h1v1h-1zM16 21h1v1h-1zM8 22h8v1h-8z\"/><path fill=\"#72ece1\" d=\"M6 6h1v1h-1zM17 6h1v1h-1zM6 7h1v1h-1zM14 7h1v1h-1zM2 14h1v1h-1zM4 14h2v1h-2zM4 15h1v1h-1zM16 15h1v1h-1zM6 16h2v1h-2zM16 16h1v1h-1zM8 17h2v1h-2zM14 17h2v1h-2z\"/><path fill=\"#daf8ff\" d=\"M7 6h1v1h-1zM14 6h1v1h-1zM1 11h1v1h-1zM22 11h1v1h-1zM3 13h1v1h-1zM6 13h2v1h-2zM16 13h2v1h-2zM8 14h2v1h-2zM16 14h1v1h-1zM10 16h4v1h-4z\"/><path fill=\"#29c1bf\" d=\"M15 6h2v1h-2zM8 7h2v1h-2zM13 7h1v1h-1zM6 8h2v1h-2zM20 14h1v1h-1zM2 15h1v1h-1zM5 15h3v1h-3zM17 15h3v1h-3zM5 16h1v1h-1zM17 16h2v1h-2zM5 17h3v1h-3zM18 17h1v1h-1zM7 18h1v1h-1zM9 18h5v1h-5z\"/><path fill=\"#ffc645\" d=\"M4 7h1v1h-1zM4 8h1v1h-1zM3 9h2v1h-2zM12 9h1v1h-1zM15 9h2v1h-2zM19 9h2v1h-2zM3 10h1v1h-1zM5 10h1v1h-1zM9 10h2v1h-2zM15 10h1v1h-1zM17 10h1v1h-1zM4 11h1v1h-1zM8 11h1v1h-1zM11 11h1v1h-1zM14 11h1v1h-1zM15 12h1v1h-1z\"/><path fill=\"#ff9038\" d=\"M5 7h1v1h-1zM5 8h1v1h-1zM18 8h2v1h-2zM5 9h1v1h-1zM9 9h1v1h-1zM17 9h1v1h-1zM11 10h1v1h-1zM18 10h2v1h-2zM13 11h1v1h-1zM16 11h1v1h-1zM18 11h1v1h-1zM9 12h3v1h-3z\"/><path fill=\"#cefff0\" d=\"M7 7h1v1h-1zM15 7h1v1h-1zM2 12h1v1h-1zM4 13h2v1h-2zM18 13h2v1h-2zM6 14h2v1h-2zM17 14h3v1h-3zM3 15h1v1h-1zM8 15h8v1h-8z\"/><path fill=\"#138c99\" d=\"M10 7h1v1h-1zM12 7h1v1h-1zM16 7h1v1h-1zM10 8h1v1h-1zM13 8h2v1h-2zM21 14h1v1h-1zM20 15h2v1h-2zM4 16h1v1h-1zM20 16h1v1h-1zM16 17h2v1h-2zM8 18h1v1h-1zM14 18h4v1h-4zM12 19h1v1h-1z\"/><path fill=\"#175979\" d=\"M17 7h1v1h-1zM9 8h1v1h-1zM15 8h2v1h-2zM1 14h1v1h-1zM2 16h2v1h-2zM21 16h1v1h-1zM4 17h1v1h-1zM19 17h1v1h-1zM5 18h1v1h-1zM18 18h1v1h-1zM7 19h1v1h-1zM16 19h1v1h-1z\"/><path fill=\"#ffb868\" d=\"M3 8h1v1h-1zM4 10h1v1h-1zM12 10h1v1h-1zM16 10h1v1h-1zM20 10h1v1h-1zM5 11h3v1h-3zM15 11h1v1h-1zM17 11h1v1h-1zM13 12h1v1h-1z\"/><path fill=\"#14324f\" d=\"M8 8h1v1h-1zM19 16h1v1h-1zM3 17h1v1h-1zM20 17h1v1h-1zM4 18h1v1h-1zM6 18h1v1h-1zM19 18h1v1h-1zM5 19h2v1h-2zM8 19h4v1h-4zM13 19h3v1h-3zM17 19h2v1h-2z\"/><path fill=\"#88dc65\" d=\"M11 8h1v1h-1zM11 9h1v1h-1z\"/><path fill=\"#36b18b\" d=\"M12 8h1v1h-1zM8 12h1v1h-1z\"/><path fill=\"#2b2846\" d=\"M17 8h1v1h-1z\"/><path fill=\"#c68338\" d=\"M20 8h1v1h-1z\"/><path fill=\"#ffea89\" d=\"M2 9h1v1h-1zM6 9h1v1h-1z\"/><path fill=\"#deb58f\" d=\"M7 9h1v1h-1zM13 9h1v1h-1zM21 9h1v1h-1zM22 10h1v1h-1zM6 12h2v1h-2zM16 12h1v1h-1z\"/><path fill=\"#58617b\" d=\"M10 9h1v1h-1zM22 13h1v1h-1zM22 14h1v1h-1zM9 21h7v1h-7z\"/><path fill=\"#d4f881\" d=\"M18 9h1v1h-1zM12 12h1v1h-1z\"/><path fill=\"#e35f2b\" d=\"M9 11h2v1h-2zM14 12h1v1h-1z\"/><path fill=\"#829cb4\" d=\"M22 12h1v1h-1zM1 13h1v1h-1zM21 13h1v1h-1zM14 14h2v1h-2zM10 20h3v1h-3zM14 20h2v1h-2zM8 21h1v1h-1z\"/><path fill=\"#75d9ff\" d=\"M8 16h2v1h-2zM14 16h2v1h-2zM10 17h4v1h-4z\"/></svg><span class=\"ds-dish\">灯菇汤</span><span class=\"ds-time\">17 秒</span><span class=\"ds-gauge\"></span></button><span class=\"ds-clip\" aria-hidden=\"true\"></span></div>",
+      "css": ".ds-rail { display:inline-block; position:relative; padding:31px 14px 15px; background:linear-gradient(to bottom,#532e2c 17px,#211622 17px 19px,#ffe09a 19px 22px,#b96239 22px 34px,#211622 34px 38px,#532e2c 38px); }\n.ds-slip { display:grid; justify-items:center; align-content:start; grid-template-rows:61px 38px 30px 6px; box-sizing:border-box; width:216px; height:168px; padding:9px 0 0; color:#45272a; background:#ffe8bb; border:2px solid #ac6843; border-radius:0; position:relative; box-shadow:inset 0 0 0 2px #f2c685,5px 9px 0 #160e20a3; font:700 24px \"Noto Sans CJK SC\",sans-serif; cursor:pointer; }\n.ds-slip:hover:not(:disabled) { background:#fff3d1; transform:translateY(-5px); }\n.ds-slip:focus-visible { outline:3px solid #fffbdd; outline-offset:2px; }\n.ds-slip:active:not(:disabled) { transform:translateY(-5px); }\n.ds-slip:disabled { cursor:default; }\n.ds-number { position:absolute; left:13px; top:9px; color:#ae392d; font:700 21px \"Noto Sans CJK SC\",sans-serif; }\n.ds-clip { pointer-events:none; position:absolute; top:12px; left:calc(50% - 21px); width:42px; height:32px; box-sizing:border-box; border:3px solid #211622; border-bottom-width:7px; background:#b96239; box-shadow:inset 0 4px #ffe09a; }\n.ds-clip::after { content:\"\"; position:absolute; left:14px; top:9px; width:6px; height:6px; border:2px solid #211622; background:#efaa58; }\n.ds-time { color:#236649; font:700 19px \"Noto Sans CJK SC\",sans-serif; }\n.ds-gauge { width:168px; height:6px; background:linear-gradient(to right,#236649 85%,#d1ab79 85%); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "胡椒号的舷窗与柜台",
+    "overview": "在地表，玩家能从船外看见吧台。夜里船身占据更大画幅，脚架、建成的接驳平台和候餐队伍仍留在画面里。柜台上的横菜单换成订单，打烊时再换成账单。\n\n下井看绞盘和氧气表，航行看星名旁的燃料数。场景中央留给矿工、食客和公转的行星。飞船收舱与展开、像素星图、地表餐厅均为可玩候选，仍待产品方单独确认美术。",
+    "keyCharacteristics": [
+      "珊瑚红船壳和奶白条纹贯穿着陆、营业与启航。",
+      "金色标目标，薄荷绿标当前位置，纸单以秒数和颜色一起显示紧迫程度。",
+      "游戏场景中的操作提示和快捷键只在鼠标悬停时显示。"
+    ],
+    "rules": [],
+    "dos": [
+      "Do 让鼠标离开后，名称、数量和状态仍能独立读懂。",
+      "Do 在五座满员时核对餐位号、纸单号与对应高亮。"
+    ],
+    "donts": [
+      "Don't 在井口、敌人或菜单旁常驻操作说明和快捷键。",
+      "Don't 把飞抵行星和降落合并为一次操作。"
+    ]
+  }
+}

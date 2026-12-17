@@ -1,0 +1,132 @@
+"""Check the exported PCK directories, resource hashes and desktop bundle structure."""
+from __future__ import annotations
+
+import hashlib
+import plistlib
+import sys
+from pathlib import Path
+from struct import unpack_from
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def check_pack(data, system):
+    magic, version, major, minor, patch, flags, base, index = unpack_from('<4sIIIIIQQ', data)
+    require((magic, version, major, minor, patch) == (b'GDPC', 4, 4, 7, 2), f"{system} unexpected PCK format")
+    require(flags & 2 and not (flags & 1), f"{system} expected plain relative pack")
+    count, = unpack_from('<I', data, index)
+    cursor = index + 4
+    files = set()
+    for _ in range(count):
+        length, = unpack_from('<I', data, cursor)
+        cursor += 4
+        path = bytes(data[cursor:cursor + length]).rstrip(b'\0').decode('utf-8')
+        cursor += length
+        offset, size, checksum, _flags = unpack_from('<QQ16sI', data, cursor)
+        cursor += 36
+        require(path not in files and offset + base + size <= index, f"Bad PCK entry {path}")
+        files.add(path)
+        content = data[base + offset:base + offset + size]
+        # MD5 is the integrity field in the Godot PCK format. Releases also ship SHA-256.
+        require(hashlib.md5(content, usedforsecurity=False).digest() == checksum, f"{system} corrupt entry {path}")
+    expected = {'project.binary', 'game/main.tscn.remap', 'game/space/planet.gdshader',
+                'extensions/port.kitchen.json'}
+    for path in (ROOT / 'game').rglob('*'):
+        if path.suffix == '.gd':
+            expected.add(path.relative_to(ROOT).as_posix() + 'c')
+        elif path.suffix == '.import' or path.parent.name == 'legal':
+            expected.add(path.relative_to(ROOT).as_posix())
+    require(not expected-files, f"{system} missing {sorted(expected-files)}")
+    require(not any(p.startswith(('tests/', 'tools/', 'docs/', 'build/', '.impeccable/')) for p in files),
+            f"{system} packaged development files")
+    print(f"{system} · {count} resources verified, including {sum(p.endswith('.gdc') for p in files)} scripts")
+    return files
+
+
+def check_mac(archive, review=False):
+    """Read ad-hoc signatures. This does not assess Gatekeeper or replace native testing."""
+    find = lambda ending: next(name for name in archive.namelist() if name.endswith(ending))
+    info_path = find('.app/Contents/Info.plist')
+    folder = info_path.rsplit('/', 1)[0] + '/'
+    info_bytes = archive.read(info_path)
+    info = plistlib.loads(info_bytes)
+    identifier='game.abyssalkitchen.review' if review else 'game.abyssalkitchen.desktop'
+    require(info.get('CFBundleIdentifier') == identifier and info.get('NSHighResolutionCapable'),
+            'Bundle identifier or high resolution support missing')
+    manifest = archive.read(folder + '_CodeSignature/CodeResources')
+    signed = plistlib.loads(manifest)['files2']
+    for name, entry in signed.items():
+        if 'hash2' in entry:
+            require(hashlib.sha256(archive.read(folder + name)).digest() == entry['hash2'],
+                    f"Invalid bundle resource hash for {name}")
+    binary = folder + 'MacOS/' + info['CFBundleExecutable']
+    require((archive.getinfo(binary).external_attr >> 16) & 0o111, 'Mac executable bit missing')
+    image = archive.read(binary)
+    require(unpack_from('>II', image) == (0xCAFEBABE, 2), 'Expected a universal Mach-O')
+    found = set()
+    for i in range(2):
+        arch, _, start, size, _ = unpack_from('>IIIII', image, 8 + i * 20)
+        found.add(arch)
+        part = memoryview(image)[start:start + size]
+        require(unpack_from('<II', part) == (0xFEEDFACF, arch), 'Bad Mach-O header')
+        pos = 32
+        signed_pages = 0
+        for _ in range(unpack_from('<I', part, 16)[0]):
+            cmd, length = unpack_from('<II', part, pos)
+            if cmd == 0x1D:  # LC_CODE_SIGNATURE
+                offset, span = unpack_from('<II', part, pos + 8)
+                sig = part[offset:offset+span]
+                magic, _, slots = unpack_from('>III', sig)
+                require(magic == 0xFADE0CC0, 'Missing signature blob')
+                for j in range(slots):
+                    slot, = unpack_from('>I', sig, 16+j*8)
+                    if unpack_from('>I', sig, slot)[0] != 0xFADE0C02:
+                        continue
+                    cd = sig[slot:]
+                    _, _, _, flags, where, _, _, pages, limit, hash_size, algo, _, shift = unpack_from('>9I4B', cd)
+                    if algo != 2:
+                        continue
+                    require(flags & 2 and limit == offset and hash_size == 32, 'Expected ad-hoc SHA-256 signature')
+                    page_size = 1 << shift
+                    require(pages == (limit+page_size-1)//page_size, 'Invalid code directory length')
+                    for k in range(pages):
+                        digest = hashlib.sha256(part[k*page_size:min(limit, (k+1)*page_size)]).digest()
+                        entry = where+k*hash_size
+                        require(digest == cd[entry:entry+hash_size], f"Bad Mach-O code page {k}")
+                    for key, raw in [(1,info_bytes),(3,manifest)]:
+                        entry = where-key*hash_size
+                        require(hashlib.sha256(raw).digest()==cd[entry:entry+hash_size], 'Bad Mac bundle seal')
+                    signed_pages = pages
+            pos += length
+        require(signed_pages, "Missing SHA-256 ad-hoc signature")
+        print(f"macOS · architecture {hex(arch)} · {signed_pages} code pages and bundle seals verified")
+    require(found == {0x0100000C, 0x01000007}, 'Universal executable incomplete')
+    return check_pack(archive.read(find('.pck')), 'macOS')
+
+
+def check_exports(build, review=False):
+    elf = (build / 'Linux/AbyssalKitchen.x86_64').read_bytes()
+    require(elf[:5] == b'\x7fELF\x02' and unpack_from('<H', elf, 18)[0]==0x3e, 'Expected Linux x86_64')
+    length, magic = unpack_from('<Q4s', elf, len(elf)-12)
+    require(magic==b'GDPC', 'Linux embedded PCK footer missing')
+    one = check_pack(memoryview(elf)[-12-length:-12], 'Linux')
+    pe = (build / 'Windows/AbyssalKitchen.exe').read_bytes()
+    p, = unpack_from('<I', pe, 60)
+    require(pe[:2]==b'MZ' and unpack_from('<4sH', pe, p)==(b'PE\0\0', 0x8664), 'Expected Windows x64')
+    two = check_pack((build / 'Windows/AbyssalKitchen.pck').read_bytes(), 'Windows')
+    with ZipFile(build / 'macOS/AbyssalKitchen.zip') as archive:
+        three = check_mac(archive, review)
+    require(one == two == three, 'Different resource inventories')
+    extra={name for name in one if name.startswith("review/")}
+    expected={f'review/voyage-{n}.sav' for n in (1,2,3)}|{'review/shortcuts.gdc','review/shortcuts.gd.remap'}
+    require(extra==(expected if review else set()),'Unexpected review data in pack')
+
+
+if __name__ == '__main__':
+    check_exports(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT / 'build')
