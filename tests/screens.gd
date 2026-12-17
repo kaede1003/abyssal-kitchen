@@ -99,9 +99,10 @@ func run() -> void:
 	if "story" in screens or screens.is_empty():
 		Game.s.phase="intro"
 		app._mount("intro")
+		app.screen.set_process(false)
+		app.screen.page.seek(5.8)
 		await frame("intro")
-		app.screen._next()
-		app.screen.flight.at=2.58
+		app.screen.page.seek(15.5)
 		await frame("landing")
 		Game.s.shop.hangar=2
 		Game.s.phase="ending"

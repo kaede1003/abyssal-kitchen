@@ -1,7 +1,9 @@
 extends Control
 ## One shift from the printed menu to the final paper receipt. The live
 ## model persists under Game.s.dinner, including orders already in flight.
+const Artwork = preload("res://game/field/artwork.gd")
 const UI = preload("res://game/ui/ui.gd")
+const Breeze = preload("res://game/ui/breeze.gd")
 const Shift = preload("res://game/food/shift.gd")
 const Room = preload("res://game/food/dining_room.gd")
 const Ticket = preload("res://game/food/ticket.gd")
@@ -24,8 +26,14 @@ var closing := false
 var hints := true
 var stage_time := 0.0
 var redraw_time := 0.0
+var title_back: Panel
+var cash_back: Panel
 var prestige: Label
 var credits: Label
+var earned: Label
+var offer: Label
+var offer_state: Label
+var bonus_line: Label
 var count: Label
 var yeast: Label
 var help_key: Tool
@@ -69,7 +77,19 @@ func _build() -> void:
 	speech_left = 0.0
 	payments.clear()
 	UI.clear(layer)
-	layer.add_child(Art.new(stage))
+	earned = null
+	offer = null
+	offer_state = null
+	bonus_line = null
+	# Single surfaces per group keep distant climate effects clear of the HUD.
+	Breeze.tint(layer, Rect2(0, 508, 1440, 302), Color("100f23cb"), true)
+	if stage == "prep":
+		Breeze.backplate(layer, Rect2(16, 580, 1090, 215))
+	if stage == "report" and not shift.d.report.market:
+		Breeze.backplate(layer, Rect2(1121, 665, 303, 130))
+	else:
+		Breeze.backplate(layer, Rect2(1121, 580, 303, 215))
+	layer.add_child(Art.new(stage, shift.d.slots.size()))
 	_header()
 	match stage:
 		"prep": _prep()
@@ -79,31 +99,62 @@ func _build() -> void:
 
 
 func _stat(x: int, icon: String, w: int, color: Color, detail: String) -> Label:
-	var group := UI.layer(layer, Rect2(x, 14, w, 52))
-	UI.icon(group, icon, Vector2(21, 26), 3.2)
-	UI.tip(group, detail)
-	return UI.outline(UI.label(group, "", Rect2(47, 1, w - 44, 50), 23, color), 6, Art.BLACK)
+	var group := UI.layer(layer, Rect2(x, 15, w, 52))
+	UI.icon(group, icon, Vector2(20,26), 3.1)
+	UI.tip(group,detail)
+	return Art.soft(UI.label(group, "", Rect2(46,0,w-46,52), 26, color))
+
+
+static func _figure(label: Label, text: String, maximum: int) -> void:
+	if text == label.text:
+		return
+	label.text = text
+	var px := maximum
+	while px > 13 and UI.FONT.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > label.size.x:
+		px -= 1
+	label.add_theme_font_size_override("font_size", px)
 
 
 func _header() -> void:
-	var night := _stat(24, "moon", 159, Art.MILK, "胡椒号    ·    " + Game.s.planet)
-	night.text = "第 %d 夜" % Game.s.day
-	count = _stat(194, "dinner", 148, Art.MILK, "满意食客 / 今晚预约\n每招待 3 位食客，可得一份星酵。")
+	var width := 353 if stage == "report" else 470
+	title_back = Breeze.backplate(layer, Rect2(16, 10, width, 62))
+	cash_back = Breeze.backplate(layer, Rect2(980, 10, 444, 62))
+	var ship := str(Game.s.get("ship_name","胡椒号"))
+	var night := _stat(30,"moon",162,Art.MILK,ship + "    ·    " + Game.s.planet)
+	_figure(night,"第 %d 夜" % Game.s.day,26)
+	count = _stat(201,"dinner",156,Art.MILK,"满意食客 / 今晚预约\n每招待 3 位食客，可得一份星酵。")
 	if stage == "prep":
-		var clues := _stat(351, "signal", 126, UI.MINT, "地心情报\n最后一条来自星际旅客。")
+		var clues := _stat(363,"signal",134,Art.GLASS,"地心情报\n最后一条来自星际旅客。")
 		clues.text = "%d / 3" % Game.s.clues
 	elif stage == "service":
-		yeast = _stat(351, "yeast", 117, UI.MINT, "今晚获得的星酵，可提炼为燃料。")
-	prestige = _stat(1043, "star", 99, Art.MILK, "餐厅口碑")
-	credits = _stat(1155, "coin", 148, UI.GOLD, "星币")
-	help_key = Tool.new().make(layer, "help", "", Rect2(1310, 16, 48, 48), _menu.bind("help"), "手册   ·   F1")
-	pause_key = Tool.new().make(layer, "pause", "", Rect2(1368, 16, 48, 48), _menu.bind("pause"), "暂停   ·   Esc")
+		yeast = _stat(363,"yeast",117,Art.GLASS,"今晚获得的星酵，可提炼为燃料。")
+	prestige = _stat(997,"star",108,Art.MILK,"餐厅口碑")
+	credits = _stat(1115,"coin",183,Art.BRIGHT,"星币余额")
+	if stage == "service":
+		earned = Art.soft(UI.label(layer,"",Rect2(1150,15,140,52),25,Art.GLASS))
+		UI.tip(earned,"今晚营业额，已计入星币。")
+	help_key = Tool.new().make(layer,"help","",Rect2(1304,17,48,48),_menu.bind("help"),"手册   ·   F1")
+	pause_key = Tool.new().make(layer,"pause","",Rect2(1363,17,48,48),_menu.bind("pause"),"暂停   ·   Esc")
+
+
+func _snack() -> void:
+	var item := Game.field_offer()
+	if not item.has("name"):
+		return
+	title_back.size.y = 110
+	var group := UI.layer(layer,Rect2(29,67,440,49))
+	var dish := TextureRect.new()
+	dish.texture = Artwork.texture(item.id)
+	dish.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dish.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	UI.place(group,dish,Rect2(0,0,44,44))
+	offer = Art.soft(UI.label(group,"",Rect2(48,0,298,44),24,Art.MILK))
+	_figure(offer,"%s  ×%d" % [item.name,Game.count(item.id)],24)
+	offer_state = Art.soft(UI.label(group,"",Rect2(349,0,87,44),21,Art.GLASS,UI.RIGHT))
 
 
 func _prep() -> void:
-	UI.icon(layer, "dinner", Vector2(102, 645), 3.0)
-	for i in 2:
-		UI.label(layer, "菜单"[i], Rect2(76, 667 + i * 36, 53, 36), 26, Art.MILK, UI.CENTER)
+	_snack()
 	for i in range(Shift.DISHES.size()):
 		var id: String = Shift.DISHES[i]
 		var entry := Platter.new()
@@ -123,7 +174,7 @@ func _description(id: String, index: int) -> String:
 		needs.append("%s ×%d（余 %d）" % [Game.item_name(item), recipe.cost[item], Game.count(item)])
 	var action := "选为招牌   ·   %d 或左右键" % (index + 1)
 	if id == "bread":
-		return "只做烤饼   ·   %d\n常备面团，不消耗仓库食材。" % (index + 1)
+		return "选择只卖烤饼   ·   %d\n保留仓库食材和全部特色小吃。" % (index + 1)
 	if not shift.servings(id):
 		action = "食材不足"
 	return "%s\n%s\n招牌优先供应，售价提高 25%%。" % [action, "  ".join(needs)]
@@ -136,10 +187,26 @@ func _show_selection() -> void:
 		entry.select(selected, shift.price(entry.id, selected))
 		UI.tip(entry.button, _description(entry.id, i))
 	var plain: bool = shift.d.special == "bread"
-	var keep: bool = shift.d.reserve or plain
-	reserve.update("只卖烤饼" if plain else "改卖烤饼" if keep else "自动换菜", plain, not keep)
-	var mode := "招牌售罄后只卖烤饼，保留食材。" if keep else "招牌售罄后供应其他菜品。"
-	UI.tip(reserve.button, "保留全部食材。" if plain else "切换备选菜单   ·   R\n" + mode)
+	var keep := shift.keep_snacks_on_bread()
+	if plain:
+		var paired := offer != null and not keep
+		reserve.update("搭配小吃" if paired else "只卖烤饼", offer == null, paired)
+		var mode := "每份烤饼搭配一份小吃，售完为止。" if paired else "保留全部食材和小吃。"
+		UI.tip(reserve.button, "切换小吃   ·   R\n" + mode if offer else "保留全部食材。")
+	else:
+		reserve.update("改卖烤饼" if keep else "自动换菜", false, not keep)
+		var mode := "招牌售罄后只卖烤饼，保留剩余食材和小吃。" if keep else "招牌售罄后仍供应其他菜和小吃。"
+		UI.tip(reserve.button, "切换备选菜单   ·   R\n" + mode)
+	if offer:
+		var caption := "供应"
+		var tip := "每位食客搭配一份小吃，优先供应售价最高的一款。"
+		if keep:
+			caption = "保留" if plain else "仅招牌"
+			tip = "今晚保留全部小吃。" if plain else "仅为招牌菜搭配小吃，改卖烤饼时保留剩余小吃。"
+		offer_state.text = caption
+		offer_state.add_theme_color_override("font_color", Art.BRIGHT if keep else Art.GLASS)
+		offer.modulate = Art.FOG if plain and keep else Color.WHITE
+		UI.tip(offer.get_parent(), tip)
 
 
 func _select(index: int) -> void:
@@ -154,7 +221,8 @@ func _select(index: int) -> void:
 
 func _cycle(step: int) -> void:
 	var index := Shift.DISHES.find(shift.d.special)
-	for i in range(Shift.DISHES.size()):
+	# Wrapping onto the same fallback is not a manual bread-only choice.
+	for i in range(Shift.DISHES.size() - 1):
 		index = posmod(index + step, Shift.DISHES.size())
 		if shift.servings(Shift.DISHES[index]) > 0:
 			_select(index)
@@ -163,7 +231,7 @@ func _cycle(step: int) -> void:
 
 func _reserve() -> void:
 	if not reserve.button.disabled:
-		shift.d.reserve = not shift.d.reserve
+		shift.toggle_policy()
 		_show_selection()
 
 
@@ -185,13 +253,12 @@ func _service() -> void:
 		cards.append(card)
 		var pos := room.seat(i).round()
 		var tag := UI.label(layer, str(i + 1), Rect2(pos - Vector2(13, 14), Vector2(26, 28)), 17, UI.CREAM, UI.CENTER)
-		seat_tags.append(UI.outline(tag, 3))
-		var half: float = 171.0 / shift.d.slots.size()
-		var area := Rect2(pos - Vector2(half, 150), Vector2(half * 2, 165))
+		seat_tags.append(Art.soft(tag))
+		var area := room.hit_area(i)
 		var target := UI.button(layer, "", area, _choose.bind(i), "bare")
 		seat_buttons.append(target)
-		var amount := UI.label(layer, "", Rect2(pos - Vector2(34, 126), Vector2(68, 32)), 20, UI.GOLD, UI.CENTER)
-		payments.append(UI.outline(amount, 5))
+		var amount := UI.label(layer, "", Rect2(pos - Vector2(36,126), Vector2(72,34)), 24, Art.BRIGHT, UI.CENTER)
+		payments.append(Art.soft(amount, .9))
 
 
 func _menu(page: String) -> void:
@@ -234,7 +301,7 @@ func _orders() -> void:
 		seat_tags[i].modulate = UI.MINT if queued else UI.AMBER if waiting else UI.DIM
 		payments[i].visible = guest.get("state") == "eat"
 		if payments[i].visible:
-			payments[i].text = "+%d" % guest.paid
+			_figure(payments[i], "+%d" % guest.paid, 24)
 			payments[i].position.y = room.seat(i).y - 114 - roundf(minf(1.0, guest.time) * 17)
 	var next := shift.urgent()
 	var booked: bool = shift.d.ticket >= 0
@@ -246,36 +313,55 @@ func _orders() -> void:
 func _report() -> void:
 	var r: Dictionary = shift.d.report
 	var perfect: bool = r.served == r.total
-	UI.label(layer, "今晚入账", Rect2(95, 617, 160, 35), 22, Art.BROWN)
-	Marks.stamp(layer, "满堂彩" if perfect else "已结账", Rect2(278, 622, 96, 38))
-	UI.icon(layer, "coin", Vector2(120, 692), 4.2)
-	UI.label(layer, "+%d" % r.earned, Rect2(158, 650, 209, 73), 44, Art.PRINT)
-	UI.label(layer, "菜金 %d     小费 %d" % [r.base, r.tips], Rect2(94, 722, 286, 37), 20, Art.BROWN)
-	var numbers := ["%d / %d" % [r.served, r.total], "%+d" % r.rep_delta, "+%d" % r.yeast]
-	var notes := ["满意食客 %d 位，流失 %d 位。" % [r.served, r.lost], "口碑变化", "星酵可在船坞提炼为燃料。"]
+	var snacks := int(r.get("bonus_dishes",0))
+	UI.label(layer,"今晚入账",Rect2(92,608,148,40),22,Art.BROWN)
+	Marks.stamp(layer,"满堂彩" if perfect else "已结账",Rect2(267,609,109,37))
+	UI.icon(layer,"coin",Vector2(113,678),4.0)
+	var sum := UI.label(layer,"",Rect2(150,640,235,71),42,Art.PRINT)
+	_figure(sum,"+%d" % r.earned,42)
+	var summary := UI.label(layer,"",Rect2(92,698 if snacks else 717,298,41),24,Art.BROWN)
+	_figure(summary,"菜金 %d    小费 %d" % [r.base,r.tips],24)
+	if snacks > 0:
+		bonus_line = UI.label(layer,"",Rect2(92,735,298,36),24,Art.LEAF)
+		_figure(bonus_line,"含小吃 %d 份    +%d" % [snacks,int(r.get("bonus_sales",0))],24)
+		var sold := PackedStringArray()
+		for id in r.get("garnishes",{}):
+			sold.append("%s  ×%d" % [Game.item_name(id),r.garnishes[id]])
+		if not sold.is_empty():
+			UI.tip(bonus_line,"\n".join(sold))
+	var numbers := ["%d / %d" % [r.served,r.total],"%+d" % r.rep_delta,"+%d" % r.yeast]
+	var notes := ["满意食客 %d 位，流失 %d 位。" % [r.served,r.lost],"口碑变化","星酵可在船坞提炼为燃料。"]
 	for i in 3:
-		var group := UI.layer(layer, Rect2(422, 618 + 48 * i, 155, 41))
-		UI.icon(group, ["heart", "star", "yeast"][i], Vector2(24, 21), 2.7)
-		UI.label(group, numbers[i], Rect2(52, 0, 104, 41), 22, Art.PRINT)
-		UI.tip(group, notes[i])
+		var group := UI.layer(layer, Rect2(418,617 + 49*i,168,46))
+		UI.icon(group,["heart","star","yeast"][i],Vector2(22,23),2.8)
+		UI.label(group,numbers[i],Rect2(49,0,118,46),24,Art.PRINT)
+		UI.tip(group,notes[i])
 	_notes(r)
 	if r.market:
-		var trade := UI.layer(layer, Rect2(1140, 610, 252, 56))
-		UI.icon(trade, "fuel", Vector2(56, 30), 3.4)
-		UI.outline(UI.label(trade, "明早黑市", Rect2(85, 6, 150, 46), 23, Art.BRIGHT), 4, Art.BLACK)
-		UI.tip(trade, "灰帽商人将在营地出售少量燃料。")
-	Tool.new().make(layer, "close", "收摊", Rect2(1141, 679, 250, 99), _finish, "进入第 %d 天   ·   Enter" % (int(Game.s.day) + 1))
+		var trade := UI.layer(layer,Rect2(1140,610,252,56))
+		UI.icon(trade,"fuel",Vector2(56,30),3.0)
+		Art.soft(UI.label(trade,"明早黑市",Rect2(85,6,150,46),23,Art.BRIGHT))
+		UI.tip(trade,"灰帽商人将在营地出售少量燃料。")
+	Tool.new().make(layer,"close","收摊",Rect2(1141,679,250,99),_finish,"进入第 %d 天   ·   Enter" % (int(Game.s.day)+1))
 
 
 func _notes(r: Dictionary) -> void:
 	var note := UI.layer(layer, Rect2(619, 610, 448, 95))
 	if r.clue > 0:
 		var who: String = Shift.GUESTS[shift.d.informant][0]
-		UI.icon(note, "signal", Vector2(19, 22), 2.65)
-		UI.label(note, who, Rect2(44, 0, 227, 41), 21, Art.OXIDE)
-		UI.label(note, "%d / 3" % r.clue, Rect2(310, 0, 118, 41), 20, Art.OXIDE, UI.RIGHT)
 		var clue := Game.clue_text(int(r.clue))
-		UI.label(note, clue.get_slice("。", 0) + "。", Rect2(2, 34, 446, 58), 20, Art.PRINT)
+		var message := clue
+		# The second clue names this planet's guardian. Give its title
+		# a place beside the speaker so the full tactic fits the receipt.
+		if int(r.clue) == 2 and "·" in clue:
+			who += "   ·   " + clue.get_slice("·", 0).strip_edges()
+			message = clue.get_slice("·", 1).strip_edges()
+		UI.icon(note, "signal", Vector2(19, 22), 2.65)
+		var speaker := UI.label(note, "", Rect2(44, 0, 265, 41), 21, Art.OXIDE)
+		_figure(speaker, who, 21)
+		UI.label(note, "%d / 3" % r.clue, Rect2(310, 0, 118, 41), 24, Art.OXIDE, UI.RIGHT)
+		var detail := UI.label(note, "", Rect2(2, 34, 446, 58), 20, Art.PRINT)
+		_figure(detail, message.get_slice("。", 0) + "。", 20)
 		UI.tip(note, clue)
 	else:
 		var best := ""
@@ -294,9 +380,11 @@ func _notes(r: Dictionary) -> void:
 		var q: Dictionary = Game.s.quest
 		UI.icon(task, q.item, Vector2(24, 26), 2.8)
 		var title := "新委托" if r.quest else "委托"
-		UI.label(task, "%s   %s ×%d" % [title, Game.item_name(q.item), q.qty], Rect2(51, 0, 276, 50), 20, Art.PRINT)
+		var task_name := UI.label(task,"",Rect2(51,0,276,50),21,Art.PRINT)
+		_figure(task_name,"%s   %s ×%d" % [title,Game.item_name(q.item),q.qty],21)
 		UI.icon(task, "coin", Vector2(350, 25), 2.1)
-		UI.label(task, "+%d" % q.reward, Rect2(370, 0, 78, 50), 19, Art.BROWN)
+		var reward := UI.label(task,"",Rect2(370,0,78,50),24,Art.BROWN)
+		_figure(reward,"+%d" % q.reward,24)
 		UI.tip(task, q.client + "   ·   " + Game.quest_text())
 	else:
 		UI.label(task, "流失 %d 位" % r.lost, Rect2(8, 0, 315, 49), 20, Art.BROWN)
@@ -325,10 +413,38 @@ func _cue(event: String, seat: int, line: String) -> void:
 	speech_left = 1.85
 
 
+func _till(report: Dictionary) -> void:
+	# Align sales beside the balance. One plate grows leftward as the numbers grow.
+	var total := str(Game.s.credits)
+	var sales := "+%d" % report.earned if earned and report.earned > 0 else ""
+	if credits.text == total and (not earned or earned.text == sales):
+		return
+	var right := 1286.0
+	if earned:
+		earned.visible = not sales.is_empty()
+		earned.text = sales
+		if earned.visible:
+			earned.size.x = UI.FONT.get_string_size(sales, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x + 1
+			earned.position.x = right - earned.size.x
+			right = earned.position.x - 14
+	credits.size.x = 137
+	_figure(credits,total,26)
+	var px := credits.get_theme_font_size("font_size")
+	var w := UI.FONT.get_string_size(total, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 47.0
+	var money := credits.get_parent() as Control
+	money.size.x = w
+	credits.size.x = w - 46
+	money.position.x = right - maxf(59.0,w)
+	var star := prestige.get_parent() as Control
+	star.position.x = money.position.x - 121
+	cash_back.position.x = star.position.x - 17
+	cash_back.size.x = 1424 - cash_back.position.x
+
+
 func _refresh() -> void:
 	prestige.text = str(Game.s.rep)
-	credits.text = str(Game.s.credits)
 	var r: Dictionary = shift.d.report
+	_till(r)
 	count.text = "%d / %d" % [r.served, r.total]
 	if stage == "service":
 		yeast.text = "+%d" % r.yeast

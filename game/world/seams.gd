@@ -1,0 +1,237 @@
+extends RefCounted
+## Procedural seams in the *playable* slice. Plan after voids, shrines and
+## waterways have been cut. A lens may colour existing solid rock, never
+## fill a hollow or replace a lock. Each orebody occupies a connected patch.
+##
+## Early supplies are attached to the roots and shoulders of the same
+## formations as ordinary minerals. A ration is a member of a seam, not a
+## second randomly placed cell. The winch column itself never regrows.
+const AXES:=[Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
+const STOPS:=[-20,-10,0,10,20]
+const CUP:=Rect2i(3,3,6,12)
+const MATERIALS:=["stone","ore","crystal","cap","spice","eel","chip","relic"]
+const FIELDS:=[
+	# Number of starts, upper/lower horizon, min/max area, radial spread,
+	# renewal interval. Richer rocks are found deeper.
+	["ore",34,8,75,7,17,.37,0],["stone",28,8,75,7,16,.4,0],
+	["crystal",27,15,78,6,14,.36,0],["cap",16,10,37,4,7,.24,0],
+	["spice",11,12,40,3,6,.20,0],["eel",11,13,68,3,5,.14,0],
+	["chip",8,25,75,2,3,.11,0],["relic",9,24,76,2,4,.18,0]
+]
+var mine
+var rng:=RandomNumberGenerator.new()
+var strata:=FastNoiseLite.new()
+var blocks:Dictionary={}
+var margin:Dictionary={}
+
+func generate(field)->void:
+	mine=field
+	margin.clear()
+	rng.seed=hash(Vector2i(mine.seed_id,56539))
+	strata.seed=absi(mine.seed_id%2147483629)
+	strata.frequency=.038
+	strata.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	strata.fractal_octaves=2
+	mine._gardens.clear()
+	# The old stop and lake builders reserve solid ledges. Re-use their
+	# real profiles without inheriting the old single-cell decorations.
+	for i in mine._grid.size():
+		if mine._grid[i] in MATERIALS:mine._grid[i]="rock"
+	for j in STOPS.size():
+		var origin:int=STOPS[j]
+		var quay:Vector2i=mine._nurseries[j]
+		_port(origin,quay.y+1)
+	_foundry()
+	for j in STOPS.size():
+		var origin:int=STOPS[j]
+		var quay:Vector2i=mine._nurseries[j]
+		_provisions(origin,quay.y+1)
+	for strand in FIELDS:
+		_range(strand)
+	mine=null
+
+func _index(p:Vector2i)->int:
+	return p.y*mine.WIDTH+mine.HALF_WIDTH+p.x
+
+func _rock(p:Vector2i,soft:=false)->bool:
+	if p.x<=-47 or p.x>=47 or p.y<1 or p.y>=80 or CUP.has_point(p):return false
+	var matter:String=mine._grid[_index(p)]
+	return matter=="rock" or (soft and matter=="dense")
+
+func _stamp(p:Vector2i,type:String,renew:int)->void:
+	var i:=_index(p)
+	mine._grid[i]=type
+	if renew>0 and (not p.x in STOPS or p.y>40):mine._gardens[i]=renew
+	for d in AXES:margin[p+d]=true
+
+func _vein_tile(x:int,y:int,type:String,renew:int)->bool:
+	var p:=Vector2i(x,y)
+	if not _rock(p,true):return false
+	_stamp(p,type,renew)
+	return true
+
+func _port(x:int,bed:int)->void:
+	# A low copper lens sits in the shoulder of the winch, opposite a
+	# mycelium mat. The entry hole exposes the flank of both deposits.
+	var hand:=1 if rng.randf()<.5 else -1
+	if x==0:hand=-1
+	if x==10:hand=1
+	_vein_tile(x,1,"cap",0)
+	_vein_tile(x,2,"ore",0)
+	for i in [1,2]:
+		_vein_tile(x+i*hand,1,"ore",1)
+		_vein_tile(x+i*hand,2,"ore",1)
+		_vein_tile(x-i*hand,1,"cap",1)
+	var skirt:=rng.randf()
+	if skirt<.84:_vein_tile(x+3*hand,1,"ore",1)
+	if skirt>.29:_vein_tile(x+3*hand,2,"ore",1)
+	var shoot:=rng.randi_range(1,2)
+	_vein_tile(x-hand*shoot,2,"cap",1)
+	if x!=0 and x!=10 and rng.randf()<.42:_vein_tile(x-hand*3,1,"cap",1)
+	# A thick, faceted slab rather than a horizontal necklace.
+	var lean:=-hand if rng.randf()<.42 else hand
+	if x==0:lean=-1
+	if x==10:lean=1
+	_vein_tile(x,bed,"stone",0)
+	_vein_tile(x+lean,bed,"stone",1)
+	_vein_tile(x+lean*2,bed,"stone",1)
+	_vein_tile(x+lean,bed+1,"stone",1)
+	if rng.randf()<.65:_vein_tile(x+lean*2,bed+1,"stone",1)
+	if rng.randf()<.37:_vein_tile(x-lean,bed,"stone",1)
+
+func _foundry()->void:
+	# Three different grades of maintenance metal in the sealed chamber's
+	# lower access tunnel. Leave the spring and the guardian floor intact.
+	for j in 3:
+		for k in 3:
+			var dx:int=[-7,-3,6][j]+k
+			_vein_tile(mine.gate.x+signi(mine.gate.x)*dx,55,["ore","stone","crystal"][j],2)
+
+# An irregular, tilted ellipse is the potential field of a deposit.
+# A second softer centre pulls a lobe off the main body. Each expansion
+# chooses the best exposed rock *around the entire cluster*, so successive
+# layers fill in pockets rather than drawing long right-angle corridors.
+func _lens(start:Vector2i,axis:Vector2,n:int,rect:Rect2i,strict:bool,girth:float)->Array[Vector2i]:
+	var used:Dictionary={start:true}
+	var patch:Array[Vector2i]=[start]
+	var frontier:Dictionary={}
+	var side:=axis.orthogonal()
+	var ratio:=rng.randf_range(.39,.64)+girth*.46
+	var center:=Vector2(start)+axis*rng.randf_range(-.3,.6)+side*rng.randf_range(-.3,.3)
+	var bulge:=Vector2(rng.randf_range(.8,1.7),rng.randf_range(-1.25,1.25))
+	var cell:=start
+	for step in range(1,n):
+		for d:Vector2i in AXES:
+			var q:=cell+d
+			if used.has(q):continue
+			if frontier.has(q):
+				frontier[q]-=.62
+				continue
+			if not rect.has_point(q) or (strict and margin.has(q)) or not _rock(q):continue
+			var r:=Vector2(q)-center
+			var uv:=Vector2(r.dot(axis)*ratio,r.dot(side))
+			var potential:=minf(uv.length_squared(),(uv-bulge).length_squared()+1.42)
+			var noise:=strata.get_noise_2d(q.x*5.1,q.y*5.1)
+			frontier[q]=potential+noise*.72+rng.randf_range(-.38,.38)
+		if frontier.is_empty():break
+		var least:=INF
+		var next:=cell
+		for q:Vector2i in frontier:
+			if frontier[q]<least:
+				least=frontier[q]
+				next=q
+		if least>n*.78+1.0:break
+		cell=next
+		patch.append(cell)
+		used[cell]=true
+		frontier.erase(cell)
+	return patch
+
+func _local(x:int,kind:String,low:int,high:int,n:int,cycle:int)->Array[Vector2i]:
+	# Search a solid native strip near this winch. Prefer wall contact for
+	# organisms and interior rock for mineral deposits. Never build bridges.
+	var roots:Array[Vector2i]=[]
+	var center:=rng.randi_range(low,high)
+	for y in range(low,high+1):
+		for xx in range(x-3,x+4):
+			var at:=Vector2i(xx,y)
+			# Start off the central shaft, so the first tile is a
+			# renewable bud even when the rest of the vein crosses it.
+			if xx!=x and _rock(at):roots.append(at)
+	var scored:Array=[]
+	var organic:=kind in ["spice","eel","cap"]
+	for cell in roots:
+		var near:bool=margin.has(cell)
+		var edge:=0.0
+		for v:Vector2i in AXES:
+			var value:String=mine.tile(cell.x+v.x,cell.y+v.y)
+			if value in ["water","swamp"] and kind=="eel":edge+=5
+			elif value=="air" and organic:edge+=.7
+		var rank:=edge-absf(cell.y-center)*.18+rng.randf()
+		if near:rank-=.78
+		scored.append([rank,cell])
+	scored.sort_custom(func(a,b):return a[0]>b[0])
+	var best:Array[Vector2i]=[]
+	var bounds:=Rect2i(x-4,maxi(4,low-2),9,high-maxi(4,low-2)+4)
+	for j in mini(14,scored.size()):
+		var p:Vector2i=scored[j][1]
+		var angle:=rng.randf_range(-.62,.62)
+		if p.x>x:angle+=PI
+		var path:=_lens(p,Vector2.from_angle(angle),n,bounds,false,.29)
+		if path.size()>=maxi(2,n-1):
+			best=path
+			break
+		if path.size()>best.size():best=path
+	if best.size()<2:
+		# Some fissures are wider than a whole side pocket. Widen only the
+		# search in depth, never the outline of the host rock. Rank pairs
+		# by distance from the intended horizon to avoid random flecks.
+		best.clear()
+		var cost:=1e6
+		for y in range(5,19 if kind!="chip" else 28):
+			for dx in [-2,2,-1,1,-3,3]:
+				var p:=Vector2i(x+dx,y)
+				if not _rock(p,true):continue
+				for a:Vector2i in AXES:
+					if not _rock(p+a,true):continue
+					var rank:=absf(y-center)+float(margin.has(p))*.6+float(p.x+a.x==x)*.7
+					if rank<cost:
+						best=[p,p+a]
+						cost=rank
+	for p in best:_stamp(p,kind,cycle)
+	return best
+
+func _provisions(x:int,bed:int)->void:
+	var crop:=_local(x,"spice",bed+1,13,rng.randi_range(3,5),1)
+	var crystal:=_local(x,"crystal",bed+1,17,rng.randi_range(4,6),2)
+	var veins:=[crop,crystal]
+	for spec in [["eel",10,18,3,2],["relic",12,18,2,3],["chip",19,27,2,3]]:
+		var pair:=_local(x,spec[0],spec[1],spec[2],spec[3],spec[4])
+		if pair.is_empty():
+			# A wide fissure sometimes leaves room for only a thin seam.
+			# Trim the outer layers, preserving a connected pair at the
+			# root. Only plain rock was used for the outer layers.
+			for vein in veins:
+				while vein.size()>2:
+					var p:Vector2i=vein.pop_back()
+					mine._grid[_index(p)]="rock"
+					mine._gardens.erase(_index(p))
+			pair=_local(x,spec[0],spec[1],spec[2],2,spec[4])
+		veins.append(pair)
+
+func _range(spec:Array)->void:
+	var mat:String=spec[0]
+	var all:=Rect2i(-47,maxi(4,int(spec[2])-3),95,mini(79,int(spec[3])+5)-maxi(4,int(spec[2])-3)+1)
+	for j in int(spec[1]):
+		var size:=rng.randi_range(int(spec[4]),int(spec[5]))
+		for k in 10:
+			var p:=Vector2i(rng.randi_range(-46,46),rng.randi_range(spec[2],spec[3]))
+			if p.y<30 and absi(p.x)<24:continue
+			if not _rock(p) or margin.has(p):continue
+			var strike:float=strata.get_noise_2d(p.x*.5,p.y*.5)*1.41
+			if rng.randf()<.20:strike+=1.2
+			if rng.randf()<.5:strike+=PI
+			var cluster:=_lens(p,Vector2.from_angle(strike),size,all,true,float(spec[6]))
+			if cluster.size()<int(spec[4]):continue
+			for q in cluster:_stamp(q,mat,spec[7])
+			break

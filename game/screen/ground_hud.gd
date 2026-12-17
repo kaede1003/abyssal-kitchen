@@ -1,0 +1,72 @@
+extends RefCounted
+## A single sky and ground vignette holds all navigation. The playable ship
+## and its docking corridor remain clear at every supported window size.
+const UI=preload("res://game/ui/ui.gd")
+const Ink=preload("res://game/ui/breeze.gd")
+const Dial=preload("res://game/ui/instruments.gd")
+const Data=preload("res://game/field/records.gd")
+const Portrait=preload("res://game/art/robot/wardrobe.png")
+const NAV:=[["rope","装备","主武器与装备升级    1"],["stove","餐厅","设施和雇员    2"],["pack","仓库","补货与交易    3"],["repair","船坞","维修与燃料    4"],["journal","日志","任务与情报    5"]]
+
+static func render(camp)->void:
+	var hud:Control=camp.hud
+	var s:=Game.s
+	var env:Dictionary=Data.db().skies[s.get("climate",0)]
+	Ink.tint(hud,Rect2(0,0,1440,174),Color("081020dc"))
+	Ink.tint(hud,Rect2(0,577,1440,233),Color("070e20ee"),true)
+	Ink.backplate(hud,Rect2(18,13,437,96))
+	Ink.backplate(hud,Rect2(745,13,674,70))
+	Ink.backplate(hud,Rect2(1328,103,78,316))
+	Ink.backplate(hud,Rect2(18,693,447,102))
+	Ink.backplate(hud,Rect2(1004 if not s.evening else 1157,692,409 if not s.evening else 256,94))
+	if not s.evening: Ink.backplate(hud,Rect2(588,695,264,89))
+	var h:int=int(s.look)
+	var face:=Ink.key(hud,Rect2(24,19,80,78),camp.open_device.bind("chef"),"主厨机体    C",func(b):
+		var v:=Vector2(0,-3 if b.is_hovered() else 0)
+		b.draw_texture_rect_region(Portrait,Rect2(Vector2(2,1)+v,Vector2(79,72)),Rect2(h%16*128+33,h/16*112+5,56,51))
+	)
+	face.name="Profile"
+	Ink.label(hud,"第 %d 天"%s.day,Rect2(118,19,202,44),29)
+	var day:=Ink.link(hud,Rect2(116,61,312,42),"moon" if s.evening else "sun",s.planet,camp.open_device.bind("hangar"),
+		("故事" if s.mode=="story" else "无尽")+"    ·    "+("黄昏" if s.evening else "白昼"), Ink.Fog,21)
+	day.name="Planet"
+	var forecast:=Ink.link(hud,Rect2(288,19,164,47),"guard" if s.protected_sky else "signal",env.name,
+		camp.open_device.bind("hangar"),env.module+"    ·    "+env.preview+"\n"+(env.open if s.protected_sky else env.closed)+"    V",
+		Ink.Aqua if s.protected_sky else Ink.Pink,21)
+	forecast.name="Atmosphere"
+	var top:=[["coin",str(s.credits),"星币",2],["star",str(s.rep),"口碑",1],["fuel","%d / %d"%[s.fuel,s.max_fuel],"星际燃料",3]]
+	for i in 3:
+		var tab:Array=top[i]
+		Ink.link(hud,Rect2([758,945,1073][i],20,[177,114,170][i],53),tab[0],tab[1],camp.open_book.bind(tab[3]),tab[2],Ink.White,25)
+	Dial.key(hud,"book",Rect2(1252,16,68,62),camp._manual,"随船手册    F1")
+	Dial.key(hud,"pause",Rect2(1340,16,68,62),camp._pause,"暂停    Esc")
+	var next:Array=camp._goal()
+	var show_job:bool=not s.quest.is_empty() and Game.count(s.quest.item)>=s.quest.qty
+	var width:=maxf(215.0,UI.FONT.get_string_size(next[1],0,-1,21).x+76)
+	Ink.backplate(hud,Rect2(19,116,width,52+(int(s.market)+int(show_job))*48),.71)
+	Ink.link(hud,Rect2(33,116,width-20,49),next[0],next[1],camp.open_book.bind(4),next[2],Ink.Gold,21)
+	if s.market:
+		Ink.link(hud,Rect2(33,170,198,44),"fuel","黑市",camp.open_book.bind(2,"market"),"灰帽商人    ·    %d 格燃料" % s.market_left,Ink.Aqua)
+	if not s.quest.is_empty() and Game.count(s.quest.item)>=s.quest.qty:
+		Ink.link(hud,Rect2(33,211 if s.market else 166,211,46),"journal","交付委托",camp.open_book.bind(4),Game.quest_text(),Ink.Aqua)
+	for i in 5:
+		var nav:Array=NAV[i]
+		var b:=Ink.tile(hud,Rect2(24+i*87,699,79,91),nav[0],nav[1],camp.open_book.bind(i),nav[2])
+		b.mark=(i==4 and s.new_quest) or (i==3 and Game.can_leave())
+	var tools:=[["ship","舰队","hangar","V"],["journal","图鉴","book","G"],["achievement","成就","medals","H"],["pack","背包","pack","B"]]
+	for i in 4:
+		var tool:Array=tools[i]
+		var key:=Ink.tile(hud,Rect2(1330,112+i*77,75,67),tool[0],"",camp.open_device.bind(tool[2]),tool[1]+"    "+tool[3])
+		key.mark=i==0 and not s.protected_sky
+	if not s.evening:
+		var where:="中央井" if s.site_x==0 else ("%s %d m" % ["西" if s.site_x<0 else "东",absi(s.site_x)])
+		var site:=Ink.label(hud,where,Rect2(646,705,148,60),23,Ink.White,UI.CENTER)
+		UI.tip(site,"移泊换井口    ·    不耗燃料")
+		for dx in [-1,1]:
+			var b:=Dial.key(hud,"left" if dx<0 else "right",Rect2(590 if dx<0 else 787,705,63,61),camp._drive.bind(dx),"向西移泊    A" if dx<0 else "向东移泊    D","","plain",1.22)
+			b.disabled=absi(s.site_x+dx*10)>20
+		for k in 5:
+			var current:=k==2+int(s.site_x)/10
+			UI.swatch(hud,Rect2(659+28*k,769,14 if current else 8,4),Ink.Gold if current else Color("748999"))
+		Ink.link(hud,Rect2(1012,708,139,67),"dinner","营业",camp._skip_prompt,"跳过白天    N",Ink.White,24)
+	Ink.main(hud,Rect2(1168,701,230,74),"dinner" if s.evening else "drill","营业" if s.evening else "下井",camp._primary,"准备晚餐    Enter" if s.evening else "进入矿井    Enter")

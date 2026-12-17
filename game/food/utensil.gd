@@ -1,10 +1,8 @@
 extends Control
-## Small controls drawn at the same cadence as the ship's instruments.
+## The main control sits on a low, warm pool of light. Secondary controls
+## share a backplate and retain independent mouse and tooltip regions.
 const UI = preload("res://game/ui/ui.gd")
 const Art = preload("res://game/food/counter.gd")
-const GOLD := Color("ffc35c")
-const MINT := Color("75e7c1")
-
 var kind: String
 var button: Button
 var caption: Label
@@ -14,25 +12,26 @@ var on := false
 
 func make(parent: Control, id: String, title: String, area: Rect2, callback: Callable, description: String = "") -> Control:
 	kind = id
-	UI.place(parent, self, area)
-	button = UI.button(self, "", Rect2(Vector2.ZERO, size), callback, "bare")
+	UI.place(parent,self,area)
+	button = UI.button(self,"",Rect2(Vector2.ZERO,size),callback,"bare")
 	if not description.is_empty():
-		UI.tip(button, description)
+		UI.tip(button,description)
 	button.mouse_entered.connect(queue_redraw)
 	button.mouse_exited.connect(queue_redraw)
 	button.button_down.connect(queue_redraw)
 	button.button_up.connect(queue_redraw)
+	button.accessibility_name = title if not title.is_empty() else description.get_slice(" ",0)
 	match kind:
-		"open", "serve", "close":
-			caption = UI.outline(UI.label(self, title, Rect2(101, 7, 130, 73), 31, Art.MILK, UI.CENTER), 4, Color("7d2d25"))
-			var icon_id: String = {"open":"bell", "serve":"dinner", "close":"sun"}[id]
-			figure = UI.icon(self, icon_id, Vector2(75, 43), 4.4)
+		"open","serve","close":
+			caption = Art.soft(UI.label(self,title,Rect2(104,11,112,64),31,Art.MILK,UI.CENTER))
+			var symbol: String = {"open":"bell", "serve":"dinner", "close":"sun"}[id]
+			figure = UI.icon(self,symbol,Vector2(65,43),5.05)
 		"policy":
-			caption = UI.outline(UI.label(self, title, Rect2(87, 2, 136, 49), 22, Art.MILK, UI.CENTER), 4, Art.BLACK)
-		"tea", "speed":
-			caption = UI.outline(UI.label(self, title, Rect2(53, 0, 57, 55), 22, Art.MILK, UI.CENTER), 4, Art.BLACK)
+			caption = Art.soft(UI.label(self,title,Rect2(87,0,145,55),23,Art.MILK,UI.CENTER))
+		"tea","speed":
+			caption = Art.soft(UI.label(self,title,Rect2(52,0,65,55),25,Art.MILK,UI.CENTER))
 		"help":
-			figure = UI.icon(self, "journal", Vector2(24, 24), 3.0)
+			figure = UI.icon(self,"journal",Vector2(24,24),2.95)
 	return self
 
 
@@ -43,83 +42,64 @@ func update(title: String, inactive: bool, lit: bool = false) -> void:
 	on = lit
 	if caption:
 		caption.text = title
-		caption.modulate = Color("ceb5a2") if inactive else Color.WHITE
+		caption.modulate = Color("b4aaba") if inactive else Color.WHITE
 	if figure:
-		figure.modulate = Color("907f73") if inactive else Color.WHITE
+		figure.modulate = Color("8e8491") if inactive else Color.WHITE
 	if changed:
 		queue_redraw()
 
 
-func _p(x: int, y: int, w: int, h: int, color: Color) -> void:
-	Art.tile(self, x, y, w, h, color)
+func _tea(hover: bool) -> void:
+	var y := -2 if hover else 1
+	var glaze := Art.DIM if button.disabled else Art.GLASS
+	Art.rounded(self,Rect2(36,y+20,15,15),glaze,6)
+	Art.rounded(self,Rect2(36,y+23,11,9),Art.BLACK,5)
+	Art.rounded(self,Rect2(9,y+15,33,26),glaze,7)
+	Art.rounded(self,Rect2(12,y+17,27,6),Art.COPPER,3)
+	Art.tile(self,16,y+17,18,2,Art.BRIGHT)
+	Art.tile(self,14,y+24,3,8,Art.MILK)
+	Art.rounded(self,Rect2(6,y+41,40,3),Art.MILK,2)
+	if not button.disabled:
+		for x in [20,30]:
+			Art.tile(self,x,y+8,3,4,Art.MILK)
+			Art.tile(self,x+2,y+3,3,5,Art.MILK)
 
 
 func _draw() -> void:
 	var hover := button.is_hovered() and not button.disabled
-	var down := button.button_pressed
-	var bright := Color("fff8ca") if hover else GOLD
+	var bright := Art.BRIGHT if hover else Art.MILK
+	if hover:
+		Art.glow(self,size*.5,size*.74,Color("ffc6733d"))
 	match kind:
-		"open", "serve", "close":
-			var offset := 5 if down else 0
-			var surface := Color("ac342b") if down else Color("e15131") if hover else Color("c23c29")
-			var edge := Color("ff9250") if hover else Color("e67036")
-			if button.disabled:
-				surface = Color("70403b")
-				edge = Color("975345")
-			Art.cut(self, Rect2(0, 6, size.x, 92), Art.BLACK, 12)
-			Art.cut(self, Rect2(3, 5, size.x - 6, 86), Color("6d2629"), 10)
-			Art.cut(self, Rect2(2, offset, size.x - 4, 86), Art.BLACK, 12)
-			Art.cut(self, Rect2(5, offset + 3, size.x - 10, 80), Art.COPPER, 10)
-			Art.cut(self, Rect2(7, offset + 5, size.x - 14, 75), edge, 8)
-			Art.cut(self, Rect2(12, offset + 10, size.x - 24, 65), surface, 6)
-			_p(15, offset + 4, int(size.x) - 30, 3, bright if not button.disabled else Art.FADED)
-			_p(28, offset + 4, 36, 3, Art.MILK if not button.disabled else Art.FADED)
-			_p(18, offset + 75, int(size.x) - 34, 4, Color("82252a"))
-			for x in [23, int(size.x) - 23]:
-				Art.screw(self, x, offset + 43)
-			figure.position.y = 43 + offset - figure.size.y / 2 + (-3 if hover else 0)
-			caption.position.y = offset + 6
+		"open","serve","close":
+			var active := not button.disabled
+			var lift := 3 if button.button_pressed else -3 if hover else 0
+			if active:
+				var tint := Color("ffc5516e") if hover else Color("ffa84240")
+				Art.glow(self,Vector2(119,45),Vector2(152,72),tint)
+				Art.dot(self,Vector2(40,18+lift),Art.BRIGHT,3)
+			var half := 92 if hover else 78
+			var stripe := Art.BRIGHT if active else Color("8a7580")
+			Art.rounded(self,Rect2(123-half,81+lift,half*2,4),stripe,2)
+			figure.position.y = 43 + lift - figure.size.y * .5
+			caption.position.y = 11 + lift
+			caption.self_modulate = bright
 		"policy":
-			var ink := MINT if on else bright
-			Art.cut(self, Rect2(19, 12, 64, 30), Art.BLACK, 6)
-			Art.cut(self, Rect2(23, 16, 56, 22), Color("743530"), 4)
-			Art.cut(self, Rect2(25, 18, 52, 16), Color("351d24"), 4)
-			var px := 52 if on else 24
-			Art.cut(self, Rect2(px, 11, 26, 30), Color("864432"), 4)
-			Art.cut(self, Rect2(px, 11, 26, 25), ink, 4)
-			for k in range(3):
-				_p(px + 7 + k * 5, 17, 2, 12, Color("783c2d80"))
-			caption.self_modulate = bright if hover else Color.WHITE
+			var tone := Art.GLASS if on else Color("af8990")
+			Art.rounded(self,Rect2(21,14,58,27),Color(tone,.36),14)
+			Art.rounded(self,Rect2(54 if on else 23,16,23,23),tone,12)
+			caption.self_modulate = bright
 		"tea":
-			var shade := Color("976756") if button.disabled else MINT
-			var y := 1 if not hover else -2
-			Art.cut(self, Rect2(41, y + 19, 15, 16), Art.BLACK, 4)
-			Art.cut(self, Rect2(41, y + 21, 12, 11), shade, 4)
-			_p(45, y + 24, 5, 5, Art.BLACK)
-			Art.cut(self, Rect2(10, y + 14, 37, 29), Art.BLACK, 6)
-			Art.cut(self, Rect2(13, y + 16, 31, 23), shade, 4)
-			_p(17, y + 18, 23, 5, Color("9d4c2a"))
-			_p(17, y + 18, 15, 2, bright)
-			_p(17, y + 25, 4, 8, Art.MILK)
-			_p(8, y + 42, 40, 4, Art.BLACK)
-			_p(10, y + 41, 36, 2, Art.MILK)
-			if not button.disabled:
-				for x in [23, 32]:
-					_p(x, y + 9, 3, 4, Art.MILK)
-					_p(x + 2, y + 4, 3, 5, Art.MILK)
-			caption.self_modulate = bright if hover else Color.WHITE
+			_tea(hover)
+			caption.self_modulate = bright
 		"speed":
-			for px in [12, 30]:
-				for k in range(7):
-					var span := 14 - k * 2
-					_p(px + k * 2, 26 - span, 6, 2 * span + 6, Art.BLACK)
-					_p(px + k * 2, 28 - span, 3, 2 * span, MINT if on else bright)
-			caption.self_modulate = bright if hover else Color.WHITE
+			for x in [11,29]:
+				var points := PackedVector2Array([Vector2(x,16),Vector2(x+13,28),Vector2(x,40)])
+				draw_polyline(points,Art.GLASS if on else Art.BRIGHT,5,true)
+			caption.self_modulate = Art.GLASS if on else bright
 		"help":
-			figure.modulate = Color.WHITE if hover else Color("ffe6b3")
-			figure.position.y = 3 if hover else 6
+			figure.modulate = bright
+			figure.position.y = 4 if hover else 6
 		"pause":
-			for x in [12, 27]:
-				_p(x - 3, 9, 15, 33, Art.BLACK)
-				_p(x, 12, 9, 25, GOLD if hover else Art.MILK)
-				_p(x, 36, 9, 2, Art.COPPER)
+			for x in [12,27]:
+				Art.rounded(self,Rect2(x,12,8,25),bright,3)

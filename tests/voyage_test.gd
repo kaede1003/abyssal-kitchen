@@ -145,13 +145,13 @@ func _reserve_core() -> bool:
 		return Game.volume()+Game.unit_volume("core")<=Game.attr("volume") and Game.weight()+Game.unit_weight("core")<=Game.attr("weight")
 	if space.call():
 		return true
-	_press(dive,KEY_TAB)
+	_press(dive,KEY_B)
 	for item in ["stone","cap","spice","eel","meat","ore","crystal","chip","relic"]:
 		for unit in Game.count(item,true):
 			if space.call():
 				break
 			dive.drop_one(item)
-	_press(dive,KEY_TAB)
+	_press(dive,KEY_B)
 	return _check(space.call(),"Free room for the guardian's drop")
 
 
@@ -196,8 +196,16 @@ func _trip(x: int, hunt: bool) -> bool:
 			break
 		if hunt and not gate_ready and dive.depth>=dive.cave.gate.y:
 			var offset: float = Dive.center_of(dive.cave.gate).x - dive.actor.x
-			if absf(offset)>8.0:
-				dive.advance(DT,1 if offset>0 else -1)
+			# The arch has five drillable sockets. A landed boulder can
+			# divide the approach. Stand inside the span, clear a side block
+			# only when necessary, then drill the socket under the player.
+			if absf(offset)>44.0:
+				var side := 1 if offset>0 else -1
+				var breach:Vector2i = dive.find_tile(Vector2(side,0))
+				var tool:=Vector2.ZERO
+				if breach != dive.NONE and dive.cave.hardness(breach.x,breach.y)>0:
+					tool=Vector2(side,0)
+				dive.advance(DT,side,false,false,tool)
 				continue
 			if not _reserve_core():
 				return false
@@ -322,6 +330,13 @@ func _repair_and_fly() -> bool:
 		var cost: Dictionary = Game.Catalog.REPAIRS[before][2]
 		if not _procure(cost):
 			return false
+		if before==2 and samples and "--record" in OS.get_cmdline_user_args():
+			# Preserve the instant before the last repair for the video.
+			# These supplies were bought with the revenue of this playthrough.
+			var final_repair:=Game.Storage.new()
+			final_repair.folder=samples.folder.path_join("dock")
+			DirAccess.make_dir_recursive_absolute(final_repair.folder)
+			_check(final_repair.write(1,Game.s),"Checkpoint before last repair")
 		if not _check(Game.repair() and Game.s.repaired==before+1,"Install repairs"):
 			return false
 		spent += int(cost.get("credits",0))

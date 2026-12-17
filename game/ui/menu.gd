@@ -1,6 +1,7 @@
 extends Control
 
 const UI = preload("res://game/ui/ui.gd")
+const Ink = preload("res://game/ui/breeze.gd")
 var page := ""
 var previous := ""
 var help_index := 0
@@ -33,19 +34,19 @@ func back() -> void:
 		owner_game.close_menu()
 
 func _pause() -> void:
-	var p := UI.panel(self,Rect2(466,108,508,594),Color("111d31fc"),UI.BORDER,11)
+	var p := Ink.backplate(self,Rect2(466,108,508,594),.92)
 	UI.label(p,"旅程暂停",Rect2(50,24,408,64),36,UI.CREAM,UI.CENTER)
 	UI.label(p,"%s   ·   第 %d 天   /   %s" % [Game.s.planet,Game.s.day,Game.PHASE_NAMES[Game.s.phase]],Rect2(29,87,450,38),19,UI.DIM,UI.CENTER)
-	UI.button(p,"继续游戏",Rect2(50,150,408,59),back,"primary",23)
-	UI.button(p,"操作手册",Rect2(50,221,408,59),draw_page.bind("help"))
-	UI.button(p,"游戏设置",Rect2(50,292,408,59),draw_page.bind("settings"))
-	UI.button(p,"保存并返回标题",Rect2(50,363,408,59),owner_game.return_title)
+	Ink.main(p,Rect2(103,136,302,69),"ship","继续游戏",back,"返回    Esc")
+	Ink.link(p,Rect2(138,221,298,59),"journal","操作手册",draw_page.bind("help"),"打开手册    F1")
+	Ink.link(p,Rect2(138,292,298,59),"options","游戏设置",draw_page.bind("settings"),"声音、画面与辅助")
+	Ink.link(p,Rect2(138,363,298,59),"compass","保存并返回标题",owner_game.return_title,"保存当前航行")
 	if not OS.has_feature("web"):
-		UI.button(p,"退出游戏",Rect2(50,434,408,59),draw_page.bind("quit"),"quiet")
+		Ink.link(p,Rect2(138,434,298,59),"moon","退出游戏",draw_page.bind("quit"),"保存并退出",Ink.Fog)
 	UI.label(p,"存档 %02d   ·   已自动保存" % Game.slot if Game.last_save_ok else "未能保存，请检查磁盘空间",Rect2(20,515,468,40),18,UI.MINT if Game.last_save_ok else UI.RED,UI.CENTER)
 
 func _exit_dialog() -> void:
-	var p := UI.panel(self,Rect2(410,249,620,312))
+	var p := Ink.backplate(self,Rect2(410,249,620,312),.94)
 	var fail := page=="failed"
 	UI.label(p,"无法保存" if fail else "退出游戏？",Rect2(41,30,518,57),32)
 	var detail := "将保存当前进度。" if Game.playing else "下次见，船长。"
@@ -54,7 +55,7 @@ func _exit_dialog() -> void:
 	UI.button(p,"仍然退出" if fail else "确认退出",Rect2(321,211,257,56),owner_game.quit_game.bind(fail),"danger")
 
 func _options() -> void:
-	var p := UI.panel(self,Rect2(320,66,800,678),Color("111c30fc"))
+	var p := Ink.backplate(self,Rect2(320,66,800,678),.93)
 	UI.label(p,"游戏设置",Rect2(49,27,530,55),32)
 	UI.button(p,"返回",Rect2(637,30,116,48),back,"quiet")
 	for i in 3:
@@ -85,7 +86,7 @@ func _options() -> void:
 		if id=="fullscreen": UI.tip(switch,"切换全屏    F11")
 	if not OS.has_feature("web"):
 		_window_size(p)
-	UI.label(p,"已加载 %d 个内容包  ·  胡椒号重燃   v0.1.0" % Game.dlc.packs.size(),Rect2(52,621,680,33),16,UI.DIM)
+	UI.label(p,"已加载 %d 个内容包  ·  潮汐与群星   v0.1.1" % Game.dlc.packs.size(),Rect2(52,621,680,33),16,UI.DIM)
 
 func _window_size(p: Control) -> void:
 	var area := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
@@ -134,42 +135,18 @@ func _toggle(id: String) -> void:
 	draw_page("settings")
 
 func _guide() -> void:
-	var p := UI.panel(self,Rect2(192,77,1056,656),Color("111c30fd"),UI.BORDER)
-	UI.label(p,"胡椒号操作手册",Rect2(44,25,610,55),32)
-	UI.button(p,"返回",Rect2(881,29,125,48),back,"quiet")
-	for i in 3:
-		UI.button(p,["下井与生存","餐厅与委托","维修与航行"][i],Rect2(44+326*i,102,315,51),_show_help.bind(i),"selected" if help_index==i else "quiet",21)
-	var tips := [
-		[
-			["A / D  ·  空格","左右移动、跳跃。按住 S 下凿，W 收绳，F 悬停。"],
-			["左键  ·  J","向鼠标方向钻岩，或配合方向键和 J 凿开身边的岩块。"],
-			["右键  ·  K  ·  Q","攻击，K 自动瞄准。Q 切换热能刃和脉冲枪。"],
-			["1 / 2 / 3","医疗包、氧气罐、爆破弹。氧气耗尽后会受伤。"],
-			["Tab  ·  M  ·  E","查看背包和地图。靠近地上的物资或遗失包，按 E 拾取。"],
-			["R 返回地表","成功撤回会将货物入仓。死亡后找回遗失包才能收回物资。"]
-		],[
-			["备菜","选一款招牌菜，然后开店。食材不够时，烤饼能免费补位。"],
-			["空格  ·  1 至 5","空格优先接最急的单。数字键或点客单可指定座位。"],
-			["T  ·  X","送茶延长耐心，每晚一次。X 在正常和双倍速度间切换。"],
-			["好评与情报","每服务三位客人可得一份星酵。每晚可打听一条情报。"],
-			["机库","装好机库才有星际来客。最后一条情报需要招待星际客人。"],
-			["委托与黑市","白天到航行日志交货领赏。在商人来访后到补给站买燃料。"]
-		],[
-			["地表营地","让胡椒号低空移泊，更换井口。牵引绳绕过岩石会消耗长度。"],
-			["古门","带够三条情报，在地图标记处向下凿。三级牵引绳更稳妥。"],
-			["船坞","把带回的矿物、遗物和地心焰用于维修。用星酵提炼燃料。"],
-			["航行","最短航线消耗三格燃料。通关故事后，原存档进入无尽模式。"],
-			["换星","转让当地店面和设施，带走装备、仓库和星币。别忘了遗失包。"],
-			["航图","点击行星飞往轨道，按 L 降落。星门通往另一片星系。"]
-		]
-	]
-	for i in range(6):
-		var y := 182+i*71
-		var row: Array = tips[help_index][i]
-		UI.label(p,row[0],Rect2(56,y,218,57),21,UI.AMBER)
-		UI.label(p,row[1],Rect2(281,y,733,57),20,UI.CREAM)
-		if i<5:
-			UI.swatch(p,Rect2(48,y+66,950,1),UI.BORDER)
+	if not has_meta("manual_opened"):
+		match Game.s.phase:
+			"dinner": help_index = 1
+			"space","landing","ending": help_index = 2
+		set_meta("manual_opened",true)
+	var manual := preload("res://game/ui/manual.gd").new()
+	manual.name = "Manual"
+	manual.chapter = help_index
+	manual.resume_pause = previous=="pause"
+	manual.closed.connect(back)
+	manual.turned.connect(func(index: int): help_index = index)
+	UI.place(self,manual,UI.RECT,Control.MOUSE_FILTER_STOP)
 
 func _show_help(which: int) -> void:
 	help_index = which

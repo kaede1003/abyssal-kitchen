@@ -3,6 +3,7 @@ extends Node2D
 ## Local origin is the top-left of the cutaway, in the ship's double density.
 const Cast = preload("res://game/art/cast.gd")
 const Vista = preload("res://game/art/vista.gd")
+const Hulls = preload("res://game/art/hulls.gd")
 const Interior = preload("res://game/food/interior.gd")
 const Shift = preload("res://game/food/shift.gd")
 const GOLD := Color("ffb04d")
@@ -12,8 +13,6 @@ const INK := Color("130f21")
 const ZOOM := 2.25
 const GROUND := 570
 const DOCK_TIME := 1.45
-const PIVOT := Vector2(138, 132)
-const PAD := PIVOT + Vector2(-248, -74)
 
 var shift: Shift
 var decor: Interior
@@ -29,9 +28,12 @@ var departures: Array[Dictionary] = []
 func _init(model: Shift) -> void:
 	shift = model
 	shift.departing.connect(_depart)
-	decor = Interior.new(int(Game.s.biome), shift.d.slots.size(), shift.level("stove"))
+	decor = Interior.new(Hulls.selected(), shift.d.slots.size(), shift.level("stove"), shift.level("cook") > 0)
 	scale = Vector2(ZOOM, ZOOM)
-	position = (Vector2(720, GROUND) - PIVOT * ZOOM).round()
+	# Keep both landing feet in frame. The wider apron unfolds to port.
+	var framed := shift.level("hangar") > 0 or int(Game.s.get("climate", 0)) > 0
+	var center: int = [849, 825, 838, 851, 831][decor.hull] if framed else 760
+	position = (Vector2(center, GROUND) - decor.pivot * ZOOM).round()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	t = float(shift.d.clock)
 	if shift.d.stage != "prep":
@@ -54,7 +56,7 @@ func animate(dt: float) -> void:
 	elapsed += dt
 	if shift.d.stage == "report":
 		closing_time += dt
-	while not departures.is_empty() and t - departures.front().start > 2.6:
+	while not departures.is_empty() and t - departures.front().start > 3.2:
 		departures.pop_front()
 	if shift.level("guard") > 0:
 		var target := 0.0
@@ -68,7 +70,22 @@ func animate(dt: float) -> void:
 
 
 func seat(i: int) -> Vector2:
-	return position + Vector2(Interior.seat_x(i, shift.d.slots.size()), 67) * ZOOM
+	return position + Vector2(decor.seat(i), decor.table_y) * ZOOM
+
+
+func hit_area(i: int) -> Rect2:
+	# Adjacent buttons meet at the exact midpoint. The orchard's central
+	# galley, in particular, must not trigger either neighbouring order.
+	var at := seat(i)
+	var left := maxf(at.x - 61, position.x)
+	var right := minf(at.x + 61, position.x + decor.area.size.x * ZOOM)
+	if i > 0:
+		left = maxf(left, (seat(i - 1).x + at.x) * .5)
+	if i + 1 < decor.amount:
+		right = minf(right, (seat(i + 1).x + at.x) * .5)
+	# Cover the meal icon as well as the guest's face and the numbered stool.
+	var top := position.y + minf(-1, decor.order_y - 14) * ZOOM
+	return Rect2(roundf(left), roundf(top), roundf(right) - roundf(left), roundf(at.y + 14) - roundf(top))
 
 
 func _rect(x: float, y: float, w: float, h: float, color: Color) -> void:
@@ -98,24 +115,31 @@ func _steam(x: int, y: int, count: int) -> void:
 func _crew() -> void:
 	var busy := shift.active("cook") >= 0
 	if shift.level("cook") > 0:
-		Cast.guest(self, Vector2(207, 61), t, "cook", -1, "cook" if busy else "idle", 1.5)
+		Cast.guest(self, Vector2(decor.cook_x, decor.floor_y - 1), t, "cook", decor.direction, "cook" if busy else "idle", 1.5)
 		if busy:
-			_steam(202, 45, 5)
+			_steam(decor.tray_x, decor.deck - 9, 5)
 	var cooking: bool = shift.active("chef") >= 0 or shift.d.stage == "prep"
+	var x := decor.fire_x
+	var y := decor.deck
 	if cooking:
 		for i in range(5):
 			var h := 6 + roundi(3 * sin(t * 15.0 + i * 7.0))
-			_rect(165 + i * 3, 54 - h, 2, h, HOT)
-			_rect(166 + i * 3, 56 - h, 1, h, GOLD)
-		_light(172, 50, 24, 20, HOT, 0.57)
-		_steam(171, 43, 9)
-	Cast.chef(self, Vector2(183, 62), t, -1, "cook" if cooking else "idle", "none", 1.65)
+			_rect(x - 7 + i * 3, y - h, 2, h, HOT)
+			_rect(x - 6 + i * 3, y + 2 - h, 1, h, GOLD)
+		_light(x, y - 4, 24, 20, HOT, 0.57)
+		_steam(x - 1, y - 11, 9)
+	var chef := Vector2(decor.chef_x, decor.floor_y)
+	Cast.chef(self, chef, t, decor.direction, "cook" if cooking else "idle", "none", 1.65)
 
 
 func _step_height(x: float, traveller: bool) -> float:
 	if not traveller and x < 0:
-		return 74.0 + clampf(-x / 52.0, 0.0, 1.0) * 58.0
-	return 74.0
+		return lerpf(decor.area.size.y, decor.pivot.y, clampf(-x / decor.ramp_width, 0.0, 1.0))
+	return decor.area.size.y
+
+
+func _waiting_x() -> float:
+	return -decor.ramp_width - 39.0
 
 
 func _moving(i: int, guest: Dictionary, outside: bool) -> void:
@@ -123,54 +147,50 @@ func _moving(i: int, guest: Dictionary, outside: bool) -> void:
 	var duration := float(guest.duration) if arriving else Shift.LEAVING
 	var u := clampf(float(guest.time) / duration, 0.0, 1.0)
 	var alien := Shift.TRAVELLERS.has(guest.kind)
-	var dest := Interior.seat_x(i, shift.d.slots.size())
-	var x := lerpf(-93.0 if alien else -90.0, dest, u) if arriving else lerpf(dest, 0, u)
+	var dest := decor.seat(i)
+	var entry := decor.pad.x + 14.0 if alien else _waiting_x()
+	var x := lerpf(entry, dest, u) if arriving else lerpf(dest, 0, u)
 	if (x < 0) != outside:
 		return
-	var y := lerpf(_step_height(x, alien), 62.0, smoothstep(0, minf(dest, 30), x))
-	Cast.guest(self, Vector2(x, y).round(), t + i, guest.kind, 1 if arriving else -1, "walk", 1.5)
+	var y := lerpf(_step_height(x, alien), decor.floor_y, smoothstep(0, minf(dest, 30), x))
+	Cast.guest(self, Vector2(x, y).round(), t + i, guest.kind, 1 if arriving else -1, "walk", decor.guest_size)
 
 
 func _seated(i: int, guest: Dictionary) -> void:
-	var x := Interior.seat_x(i, shift.d.slots.size())
+	var x := decor.seat(i)
 	var action := "sit"
 	match guest.state:
 		"eat": action = "eat"
 		"mad": action = "mad"
-	Cast.guest(self, Vector2(x, 62), t + i * 2.13, guest.kind, 1, action, 1.5)
+	Cast.guest(self, Vector2(x, decor.floor_y), t + i * 2.13, guest.kind, 1 if x < decor.chef_x else -1, action, decor.guest_size)
 	if guest.state == "mad":
-		_light(x, 34, 22, 18, HOT, 0.36)
+		_light(x, decor.deck - 20, 22, 18, HOT, 0.36)
 		for j in range(4):
-			_rect(x + sin(t * 12 + j * 2.3) * 8, 21 - j * 3, 2, 2, HOT)
+			_rect(x + sin(t * 12 + j * 2.3) * 8, decor.order_y + 4 - j * 3, 2, 2, HOT)
 	elif guest.state == "wait":
 		var tint := MINT if shift.d.ticket == i else HOT if Shift.time_left(guest) < 5 else GOLD
-		var y := 17 + roundi(sin(t * 2.6 + i))
+		var y := decor.order_y + roundi(sin(t * 2.6 + i))
 		if focus_index == i:
-			y -= 2
+			y = maxi(11, y - 2)
 			_light(x, y, 24, 24, tint, 0.7)
 			_spark(x - 12, y - 6, Color.WHITE, 1)
 			_spark(x + 12, y + 6, Color.WHITE, 1)
-		_rect(x - 10, y - 9, 20, 18, INK)
-		_rect(x - 8, y - 11, 16, 22, INK)
-		_rect(x - 9, y - 8, 18, 16, tint)
-		_rect(x - 8, y - 10, 16, 20, tint)
-		_rect(x - 8, y - 9, 16, 18, Color("231e32"))
-		_rect(x - 2, y + 10, 5, 2, tint)
-		_rect(x - 1, y + 12, 3, 1, tint)
+		draw_circle(Vector2(x,y), 11.5, Color("170f24ce"), true, -1, true)
+		draw_arc(Vector2(x,y),11.3,PI*.32,PI*.68,9,tint,1.3,true)
 		Cast.item(self, Vector2(x, y), guest.dish, 1.5)
 		if shift.d.tea_time > 0:
 			Cast.item(self, Vector2(x + 10, y + 11 - shift.d.tea_time * 7), "heart", 1.0)
 	elif guest.state == "eat":
-		_light(x, 17, 16, 14, GOLD, 0.5)
+		_light(x, decor.order_y, 16, 14, GOLD, 0.5)
 		if guest.time < 0.7:
 			for j in range(5):
 				var a := j * TAU / 5.0
 				var r := 5.0 + float(guest.time) * 11.0
-				_spark(x + cos(a) * r, 16 + sin(a) * r, GOLD, 1)
+				_spark(x + cos(a) * r, decor.order_y + sin(a) * r, GOLD, 1)
 
 
 func _speaker(i: int) -> String:
-	if shift.d.report.clue > 0 and i == floori(shift.d.slots.size() * 0.5):
+	if shift.d.report.clue > 0 and i == floori((shift.d.slots.size() - 1) * 0.5):
 		return shift.d.informant
 	if shift.d.report.market and i == shift.d.slots.size() - 1 and shift.d.informant != "merchant":
 		return "merchant"
@@ -182,39 +202,39 @@ func _closing_time() -> void:
 		var visitor := _speaker(i)
 		if visitor.is_empty():
 			continue
-		var x := Interior.seat_x(i, shift.d.slots.size())
-		Cast.guest(self, Vector2(x, 62), t, visitor, 1, "sit", 1.5)
+		var x := decor.seat(i)
+		Cast.guest(self, Vector2(x, decor.floor_y), t, visitor, 1 if x < decor.chef_x else -1, "sit", decor.guest_size)
 		var symbol := "coin" if visitor == "merchant" and shift.d.informant != "merchant" else "signal"
-		_light(x, 17, 16, 16, GOLD if symbol == "coin" else MINT, 0.55)
-		Cast.item(self, Vector2(x, 17 + roundi(sin(t * 2))), symbol, 1.5)
+		_light(x, decor.order_y, 16, 16, GOLD if symbol == "coin" else MINT, 0.55)
+		Cast.item(self, Vector2(x, decor.order_y + roundi(sin(t * 2))), symbol, 1.5)
 
 
 func _plates() -> void:
 	for i in range(shift.d.slots.size()):
-		var x := Interior.seat_x(i, shift.d.slots.size())
+		var x := decor.seat(i)
 		var guest: Dictionary = shift.d.slots[i]
 		var state: String = guest.get("state", "")
 		if shift.d.stage == "prep":
 			if i == floori(shift.d.slots.size() * 0.5):
-				_plate(x, 51, shift.d.special)
+				_plate(x, decor.deck - 3, shift.d.special)
 			else:
-				_cup(x, 54)
+				_cup(x, decor.deck)
 		elif shift.d.stage == "report":
 			if _speaker(i) != "":
-				_cup(x + 6, 54)
+				_cup(x + 6, decor.deck)
 		elif state == "eat":
-			_plate(x + 4, 54, guest.dish)
+			_plate(x + 4, decor.deck, guest.dish)
 		elif state == "fly":
 			var u := clampf(float(guest.time) / Shift.FLIGHT, 0.0, 1.0)
 			var h := 30.0 * sin(u * PI)
-			var draw_x := lerpf(203 if guest.lane == "cook" else 171, x + 4, u)
-			var y := lerpf(47, 54, u) - h
+			var draw_x := lerpf(decor.tray_x if guest.lane == "cook" else decor.fire_x, x + 4, u)
+			var y := lerpf(decor.deck - 7, decor.deck, u) - h
 			_light(draw_x, y, 17, 16, GOLD, 0.8)
 			_plate(roundi(draw_x), roundi(y), guest.dish, true)
 			for j in range(3):
-				_spark(draw_x + 11 + 4 * j, y + sin(t * 12 + j) * 4, GOLD, 1)
+				_spark(draw_x + signf(decor.chef_x - x) * (11 + 4 * j), y + sin(t * 12 + j) * 4, GOLD, 1)
 		elif state in ["wait", "cook"]:
-			_cup(x - 5, 54)
+			_cup(x - 5, decor.deck)
 
 
 func _cup(x: int, y: int) -> void:
@@ -234,19 +254,20 @@ func _plate(x: int, y: int, id: String, flying := false) -> void:
 
 
 func _cabin(area: Rect2) -> void:
-	Interior.walls(self, area, decor.cabin, decor.halo)
-	_crew()
+	Interior.chairs(self, area, decor.hull, decor.amount)
 	if shift.d.stage == "report":
 		_closing_time()
-	for i in range(shift.d.slots.size()):
+	for i in decor.amount:
 		var guest: Dictionary = shift.d.slots[i]
 		if guest.get("state") in ["arrive", "leave"]:
 			_moving(i, guest, false)
-	for i in range(shift.d.slots.size()):
+	_crew()
+	for i in decor.amount:
 		var guest: Dictionary = shift.d.slots[i]
 		if not guest.is_empty() and not guest.state in ["arrive", "leave"]:
 			_seated(i, guest)
-	draw_texture(decor.counter, area.position)
+	Hulls.counter(self, decor.hull, area)
+	Interior.settings(self, area, decor.hull, decor.amount, decor.stove, shift.d.stage == "service")
 	_plates()
 
 
@@ -259,10 +280,11 @@ func _dock() -> void:
 			flight = smoothstep(1.2, 4.0, closing_time)
 		else:
 			flight = 1.0 - smoothstep(0.0, DOCK_TIME, elapsed)
-	var center := PAD - Vector2(135.0 * flight * flight, 101.0 * flight)
-	_light(PAD.x, PAD.y + 14, 45, 8, MINT, 0.4)
+	var center := decor.pad - Vector2(199.0 * flight * flight, 112.0 * flight)
+	_light(decor.pad.x, decor.pad.y + 14, 45, 8, MINT, 0.4)
 	if flight < 1.0:
-		Vista.shuttle(self, center.round(), t, 1, minf(1.0, flight * 4), 2.0, int(Game.s.day) % 2)
+		var variant := 1 if decor.hull == 1 else 0 if decor.hull == 4 else int(Game.s.day) % 2
+		Vista.shuttle(self, center.round(), t, 1, minf(1.0, flight * 4), 2.0, variant)
 
 
 func _ramp() -> void:
@@ -274,7 +296,7 @@ func _ramp() -> void:
 			continue
 		if shift.d.stage == "report" and actor.kind in ["merchant", shift.d.informant]:
 			continue
-		var x := -89.0 * age
+		var x := (decor.pad.x + 14.0 if alien else _waiting_x()) * age
 		Cast.guest(self, Vector2(x, _step_height(x, alien)).round(), t, actor.kind, -1, "walk", 1.5)
 	# Advance the line only when a local (not a visitor) starts climbing.
 	var step := 0.0
@@ -286,14 +308,14 @@ func _ramp() -> void:
 		var kind: String = shift.d.queue[j].kind
 		if Shift.TRAVELLERS.has(kind):
 			continue
-		var x := -90 - 31 * outside - roundi(31 * step)
-		_rect(x - 10, 131, 21, 3, Color("140e2699"))
-		Cast.guest(self, Vector2(x, 132), t + j, kind, 1, "walk" if step > 0 else "idle", 1.5)
+		var x := _waiting_x() - 31 * outside - roundi(31 * step)
+		_rect(x - 10, decor.pivot.y - 1, 21, 3, Color("140e2699"))
+		Cast.guest(self, Vector2(x, decor.pivot.y), t + j, kind, 1, "walk" if step > 0 else "idle", 1.5)
 		outside += 1
 		if outside == 3:
 			break
 	if shift.level("guard") > 0:
-		var x := lerpf(-55, -10, security)
+		var x := lerpf(-decor.ramp_width - 4, -10, security)
 		var action := "walk" if security > 0 and security < 1 else "idle"
 		Cast.guest(self, Vector2(x, _step_height(x, false)).round(), t, "guard", 1 if security > 0 else -1, action, 1.5)
 	for i in range(shift.d.slots.size()):
@@ -307,6 +329,6 @@ func _draw() -> void:
 	draw_set_transform((Vector2(0, GROUND - 618) - position) / ZOOM, 0.0, Vector2.ONE * 3.0 / ZOOM)
 	Vista.land(self, t if Game.settings.motion else 0.0, Game.s.biome, Game.s.site_x * 20.0, 1.0, Game.s.seed_id)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	Vista.venue(self, PIVOT, t, shift.level("hangar"), shift.level("stove"), _cabin)
+	Vista.venue(self, decor.pivot, t if Game.settings.motion else 0.0, shift.level("hangar"), shift.level("stove"), _cabin)
 	_dock()
 	_ramp()

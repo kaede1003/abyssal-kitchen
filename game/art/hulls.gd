@@ -1,0 +1,279 @@
+extends RefCounted
+## Five side-view ships. Portraits are the eight approved poses. Gameplay uses
+## a separate set with 24 stages, empty booths, working engines and two apron
+## layouts. Holding only the active gameplay atlas keeps texture use bounded.
+const Interior = preload("res://game/food/interior.gd")
+const Craft = preload("res://game/art/vista_craft.gd")
+const WAKE = preload("res://game/art/hulls/wake.png")
+const GALLERY := [
+	preload("res://game/art/hulls/F01.png"), preload("res://game/art/hulls/F02.png"),
+	preload("res://game/art/hulls/F03.png"), preload("res://game/art/hulls/F04.png"),
+	preload("res://game/art/hulls/F05.png")
+]
+const CELL := Vector2(576, 256)
+const ANCHOR := Vector2(340, 238)
+const LAST := 23
+const OPEN_ORIGIN := Vector2(2880, 768)
+const CENTERS := [Vector2(340, 128), Vector2(306, 121), Vector2(318, 119), Vector2(304, 119), Vector2(325, 112)]
+const TRAILS := [
+	[Vector4(150, 102, 98, 12), Vector4(150, 125, 98, 12)],
+	[Vector4(110, 111, 86, 17)],
+	[Vector4(91, 75, 61, 14), Vector4(91, 112, 61, 14)],
+	[Vector4(125, 119, 74, 8), Vector4(125, 139, 74, 8)],
+	[Vector4(106, 89, 80, 8), Vector4(106, 103, 80, 8), Vector4(133, 153, 79, 14)]
+]
+const LIFT := [
+	Vector4(294, 357, 199, 13), Vector4(232, 427, 200, 13), Vector4(274, 343, 195, 18),
+	Vector4(291, 361, 205, 12), Vector4(275, 380, 196, 16)
+]
+const GLASS := [Vector2(396, 78), Vector2(492, 92), Vector2(389, 68), Vector2(460, 87), Vector2(440, 87)]
+const LIGHTS := [Vector2(500, 151), Vector2(452, 144), Vector2(402, 144), Vector2(462, 147), Vector2(485, 141)]
+const INK := Color("0a142b")
+const CREAM := Color("fff2d1")
+const GOLD := Color("ffc468")
+const MINT := Color("68f5ef")
+const CORAL := Color("ff6342")
+static var _active := -1
+static var _sheet: Texture2D
+
+var c: CanvasItem
+var p: Vector2
+var t: float
+var f: int
+var unit: float
+var hull: int
+var atlas: Texture2D
+
+
+static func selected() -> int:
+	# The standalone art review can also use this script with no autoload.
+	var tree := Engine.get_main_loop() as SceneTree
+	var game := tree.root.get_node_or_null("Game") if tree != null else null
+	if game == null:
+		return 0
+	var run: Dictionary = game.s
+	return clampi(int(run.get("hull", 0)), 0, 4)
+
+
+static func cabin(style: int) -> Rect2:
+	return Interior.CABINS[clampi(style, 0, 4)]
+
+
+static func preview(canvas: CanvasItem, style: int, area: Rect2, deployment := 1.0) -> void:
+	var index := clampi(style, 0, 4)
+	var frame := clampi(roundi(deployment * 7), 0, 7)
+	var src := Rect2(Vector2(frame % 4, frame / 4) * CELL, CELL)
+	var factor := minf(area.size.x / CELL.x, area.size.y / CELL.y)
+	if factor <= 0.0:
+		return
+	var span := CELL * factor
+	canvas.draw_texture_rect_region(GALLERY[index], Rect2((area.get_center() - span * .5).round(), span), src)
+
+
+static func _texture(style: int) -> Texture2D:
+	if _active != style or _sheet == null:
+		_sheet = load("res://game/art/hulls/F%02d-live.png" % (style + 1))
+		_active = style
+	return _sheet
+
+
+static func counter(canvas: CanvasItem, style: int, area: Rect2) -> void:
+	# Restore the matching apron over moving feet, retaining the canopy,
+	# glasswork and plating unique to this ship.
+	var room := cabin(style)
+	var top: int = Interior.DECK[style]
+	var dest := area
+	dest.position.y += top * area.size.y / room.size.y
+	dest.size.y -= dest.position.y - area.position.y
+	room.position += OPEN_ORIGIN + Vector2(0, top)
+	room.size.y -= top
+	canvas.draw_texture_rect_region(_texture(style), Rect2(dest.abs().position, dest.size), room)
+
+
+func _init(canvas: CanvasItem, base: Vector2, time: float, facing: int, scale_factor: float, style: int) -> void:
+	c = canvas
+	p = base
+	t = time
+	f = -1 if facing < 0 else 1
+	unit = scale_factor
+	hull = clampi(style, 0, 4)
+	atlas = _texture(hull)
+
+
+func _at(x: float, y: float) -> Vector2:
+	return p + (Vector2(x, y) - ANCHOR) * Vector2(f, 1) * unit
+
+
+func _part(texture: Texture2D, src: Rect2, x: float, y: float, w: float, h: float, color := Color.WHITE) -> void:
+	var start := _at(x + w if f < 0 else x, y)
+	c.draw_texture_rect_region(texture, Rect2(start, Vector2(w * f, h) * unit), src, color)
+
+
+func _tile(x: float, y: float, w: float, h: float, color: Color) -> void:
+	c.draw_rect(Rect2(_at(x + w if f < 0 else x, y), Vector2(w, h) * unit), color)
+
+
+func _shine(x: float, y: float, r: int, color: Color) -> void:
+	_tile(x - r, y, r * 2 + 1, 1, color)
+	_tile(x, y - r, 1, r * 2 + 1, color)
+	_tile(x, y, 1, 1, CREAM)
+
+
+func _engines(power: float, gear: float, damaged: bool, vertical: bool) -> void:
+	var frame := posmod(floori(t * 13), 4)
+	var burn := power * (.55 + .26 * sin(t * 18.0) if damaged else 1.0)
+	var src := Rect2(192 * frame, 64 * hull + 8, 128, 46)
+	for nozzle: Vector4 in TRAILS[hull]:
+		var w := maxf(4, roundf(nozzle.z * burn * 1.15))
+		var h := maxf(4, roundf(nozzle.w * lerpf(1.4, 2.8, burn)))
+		_part(WAKE, src, nozzle.x - w, nozzle.y - h * .5, w * 1.143, h)
+	if not vertical:
+		return
+	var jets: Vector4 = LIFT[hull]
+	var h := roundf(52 * burn)
+	for k in 2:
+		var x := jets[k]
+		var y := jets.z
+		if hull == 1:
+			x += (11 if k == 1 else -11) * gear
+			y += 30 * gear
+		var width := roundf(jets.w * 2.8)
+		var height := minf(h, 73 - gear * (y - 174))
+		_part(WAKE, Rect2(192 * frame + 135, 64 * hull, 52, 64), x - width * .5, y - 5, width, height + 7)
+
+
+func _smoke() -> void:
+	var nozzle: Vector4 = TRAILS[hull][0]
+	for i in 6:
+		var age := fposmod(t * .81 + i / 6.0, 1.0)
+		var width := 24 + roundf(age * 71)
+		var x := nozzle.x - roundf(age * 235 + width * .5)
+		var y := nozzle.y - roundf(age * (86 + sin(t * 2) * 34))
+		_part(Craft.ATLAS, Rect2(i % 4 * 16, 304, 16, 16), x, y, width, width, Color(1, 1, 1, 1 - age))
+	for i in 13:
+		var age := fposmod(t * 1.72 + i / 13.0, 1.0)
+		var x := nozzle.x - age * (78 + 22 * (i % 6))
+		var y := nozzle.y + sin(i * 2.1) * age * 80 - age * 27
+		_tile(roundf(x), roundf(y), 4, 3, Color(1, .5 + .36 * age, .23, 1 - age))
+
+
+func _surface_details(damaged: bool, open: float) -> void:
+	var glass: Vector2 = GLASS[hull]
+	var light: Vector2 = LIGHTS[hull]
+	var pulse := .5 + .4 * sin(t * 3)
+	_part(Craft.ATLAS, Rect2(133 if damaged else 169, 304, 32, 32), light.x - 16, light.y - 16, 32, 32, Color(1, 1, 1, pulse))
+	if damaged:
+		for segment in [Vector4(0,-8,-8,0), Vector4(-8,0,2,8), Vector4(-8,0,-18,-5)]:
+			var a := glass + Vector2(segment.x, segment.y)
+			var b := glass + Vector2(segment.z, segment.w)
+			c.draw_line(_at(a.x, a.y), _at(b.x, b.y), CREAM, maxf(.5, 2 * unit))
+	elif hull != 3:
+		var glint := fposmod(t + hull * .6, 7.4)
+		if glint < 1.3:
+			var x := glass.x - 19 + roundf(glint * 32)
+			c.draw_line(_at(x,glass.y-5), _at(x-10,glass.y+6), Color("d5ffff88"), 2.5 * unit)
+	if open <= .4:
+		return
+	match hull:
+		0:
+			if sin(t * 3) > 0:
+				_shine(294,55,3, GOLD)
+		1:
+			for j in range(5):
+				var age := fposmod(t * .38 + j / 5.0, 1.0)
+				var x := 366 + j * 5 + roundi(sin(t * 3 + j) * 4)
+				var y := 44 - roundi(age * 38)
+				var tint := Color(MINT, 1.0 - age)
+				_tile(x, y, 2, 1, tint)
+				_tile(x - 1, y + 1, 1, 2, tint)
+				_tile(x + 2, y + 1, 1, 2, tint)
+				_tile(x, y + 3, 2, 1, tint)
+		2:
+			for j in range(9):
+				var age := fposmod(t * .7 + j / 9.0, 1.0)
+				var x := (117 if j % 2 else 161) + roundi(sin(j * 7 + t) * age * 19)
+				_tile(x, 41 - roundi(age * 36), 2, 3, Color(GOLD if j % 3 else CORAL, 1 - age))
+		3:
+			for pt: Vector3 in [Vector3(224,24,1), Vector3(475,44,-1), Vector3(87,101,1)]:
+				var x := pt.x + roundi(10 * sin(t * 2.3 + pt.x))
+				var y := pt.y + roundi(5 * cos(t * 3.2 + pt.y))
+				var flap := 3 if floori(t * 18) % 2 else 1
+				_tile(x-4, y-flap-2, 4, 4, MINT)
+				_tile(x+1, y-flap-3, 4, 5, CREAM)
+				_tile(x-5, y-2, 11, 5, INK)
+				_tile(x-4, y-1, 9, 3, GOLD)
+				_tile(x-1, y-2, 2, 5, INK)
+				_tile(x + 2 * pt.z, y-1, 1, 2, INK)
+		4:
+			for q in [Vector2(341,36), Vector2(422,48), Vector2(164,23), Vector2(537,116)]:
+				if sin(q.x + t * 3.2) > .58:
+					_shine(q.x, q.y, 3, GOLD)
+
+
+func _dock(level: int, openness: float, live: bool) -> void:
+	if level <= 0 or openness < .72:
+		return
+	var ready := smoothstep(.72, 1, openness)
+	# A separate upper lift takes the second shuttle on the Polar Dawn.
+	if hull == 4 and level > 1:
+		var u := 1.0 - ready
+		Craft.tender(c, _at(57 - 270*u*u, 100 - 180*u), t, f, minf(1, u * 3), 2 * unit, 1)
+	if live:
+		return
+	var phase := fposmod(t + 5.8, 16.0)
+	var cycle := 1 - smoothstep(0,2.2,phase) + smoothstep(13.8,16,phase)
+	var departure := 1.0 - ready
+	var berth: Vector2 = Interior.BERTH[hull]
+	var x := berth.x - 90 * cycle - 694 * departure * departure
+	var y := berth.y - 71 * sqrt(cycle) - 326 * departure
+	var thrust := minf(1, maxf(cycle, departure) * 4)
+	Craft.tender(c, _at(x,y), t, f, thrust, 2 * unit, 1 if hull == 1 else 0)
+	if phase > 2.45 and phase < 13.35 and ready > .995:
+		var walk := smoothstep(2.45,5.65,phase) - smoothstep(10.15,13.35,phase)
+		if walk < .99:
+			var cx := lerpf(berth.x + 40, cabin(hull).position.x - 4, walk)
+			var dir := f if phase < 8.0 else -f
+			var at := _at(cx - 12 * f, berth.y - 16)
+			var step := posmod(floori(t * 9.0), 4)
+			c.draw_texture_rect_region(Craft.ATLAS, Rect2(at, Vector2(24 * dir, 32) * unit), Rect2(392 + 28 * step, 0, 24, 32))
+
+
+func draw(hangar: int, stove: int, deployment: float, thrust: float, damaged: bool,
+		restaurant := Callable(), seats := 3, orbital := false) -> void:
+	var d := clampf(deployment, 0.0, 1.0)
+	var frame := roundi(d * LAST)
+	var power := clampf(thrust, 0.0, 1.0)
+	if not orbital and d >= .21 and power < .01:
+		_tile(168, 236, 312, 5, Color("110e303e"))
+		_tile(205, 237, 241, 3, Color("140f2d4b"))
+	if damaged:
+		_smoke()
+	if power > .01:
+		_engines(power, smoothstep(.0,.21,d), damaged, not orbital)
+	# First four rows contain the complete hull. Rows five and six store
+	# just the alternate port half for a ship without a passenger hangar.
+	var src := Vector2(frame % 6 * 576, frame / 6 * 256)
+	if hangar > 0 or frame < 5:
+		_part(atlas, Rect2(src, CELL), 0, 0, 576, 256)
+	else:
+		var port := Vector2(frame % 12 * 288, 1024 + frame / 12 * 256)
+		_part(atlas, Rect2(port, Vector2(288, 256)), 0, 0, 288, 256)
+		_part(atlas, Rect2(src + Vector2(288, 0), Vector2(288, 256)), 288, 0, 288, 256)
+	_surface_details(damaged, d)
+	_dock(hangar, d, restaurant.is_valid())
+	var cut := cabin(hull)
+	var room := Rect2(_at(cut.position.x, cut.position.y), cut.size * Vector2(f,1) * unit)
+	if restaurant.is_valid():
+		restaurant.call(room)
+	elif d > .82:
+		Interior.chairs(c, room, hull, clampi(seats, 2, 6))
+		Interior.settings(c, room, hull, clampi(seats, 2, 6), stove)
+
+
+static func ship(canvas: CanvasItem, center: Vector2, time: float, facing: int, thrust: float, size: float, damaged: bool) -> void:
+	if size <= 0.0:
+		return
+	var style := selected()
+	var factor := size / 6.0
+	var base: Vector2 = center + (ANCHOR - CENTERS[style]) * Vector2(-1 if facing < 0 else 1, 1) * factor
+	new(canvas, base.round(), time, facing, factor, style).draw(0, 0, 0.0, thrust, damaged, Callable(), 3, true)

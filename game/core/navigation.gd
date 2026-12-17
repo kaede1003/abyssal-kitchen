@@ -2,6 +2,7 @@ extends RefCounted
 ## Persistent system coordinates and flight ledger. The view only projects
 ## time and orbit indices into screen positions, including during a load.
 const Catalog = preload("res://game/core/catalog.gd")
+const Records=preload("res://game/field/records.gd")
 const STARS := ["琥珀湾","白帆","织火","千灯","寒露","烟紫","晴川","流萤","棱镜","薄荷海","云栖","晚钟"]
 const ORBITS := 5
 const ORIGIN := 1
@@ -31,6 +32,8 @@ static func setup(s: Dictionary, names: Callable, system_seed: int=0) -> void:
 			"phase_mrad":roundi((OFFSETS[i]+rng.randf_range(-.12,.12))*1000),"ring":i==3,
 			"moon":1 if i in [1,2] else (2 if i==4 else 0),
 			"gift":["stone","cap","crystal"][biome], "qty":[4,4,2][biome]}
+		data.climate=s.get("climate",0) if local else Records.travel_climate(num,biome)
+		if local:data.warden=s.get("warden","B014")
 		s.routes.append(data)
 
 static func reset_ship(s: Dictionary) -> void:
@@ -54,7 +57,10 @@ static func fare(s: Dictionary, destination: int) -> int:
 	return mini(3,hops)
 
 static func charge(s: Dictionary, destination: int) -> int:
-	return maxi(0,fare(s,destination)-int(s.prepaid))
+	var base:=fare(s,destination)
+	if base==0:return 0
+	var extra:int=(int(s.get("burn_debt",0))+base*int(s.get("burn_rate",0)))/100
+	return maxi(0,base+extra-int(s.prepaid))
 
 static func start(s: Dictionary, index: int) -> bool:
 	if s.phase!="space" or busy(s) or index<0 or index>GATE:
@@ -64,6 +70,7 @@ static func start(s: Dictionary, index: int) -> bool:
 	var cost:=charge(s,index)
 	if s.fuel<cost:
 		return false
+	s.burn_debt=(int(s.get("burn_debt",0))+fare(s,index)*int(s.get("burn_rate",0)))%100
 	s.fuel-=cost
 	s.flight.spent+=cost
 	s.prepaid=0
@@ -101,7 +108,7 @@ static func can_land(s: Dictionary, index: int) -> bool:
 static func remember(s: Dictionary) -> void:
 	if s.solar.home>=0:
 		var key:=str(s.solar.home)
-		s.solar.archive[key]={"world":s.world,"clues":s.clues,"boss_dead":s.boss_dead,"day":s.day}
+		s.solar.archive[key]={"world":s.world,"clues":s.clues,"boss_dead":s.boss_dead,"day":s.day,"warden":s.get("warden","B014")}
 
 static func arrive(s: Dictionary, index: int) -> void:
 	var old: Dictionary = s.solar.archive.get(str(index),{})
@@ -112,5 +119,6 @@ static func arrive(s: Dictionary, index: int) -> void:
 	s.opened_day=s.day
 	s.world=old.get("world",{})
 	s.boss_dead=old.get("boss_dead",false)
+	s.warden=old.get("warden",s.routes[index].get("warden","B014"))
 	s.clues=old.get("clues",0)
 	s.flight={}

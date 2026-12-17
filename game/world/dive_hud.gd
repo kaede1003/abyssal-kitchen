@@ -6,15 +6,23 @@ const UI = preload("res://game/ui/ui.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Dial = preload("res://game/world/dive_instruments.gd")
 const Journal = preload("res://game/world/dive_journal.gd")
-const LIFE := Rect2(23, 22, 262, 78)
-const DEPTH := Rect2(1122, 23, 255, 75)
-const BELT := Rect2(465, 721, 516, 66)
-const WINCH := Vector2(1375, 60)
-const WEAPON := Vector2(491, 753)
+const Overlay = preload("res://game/field/overlay.gd")
+const WINCH := Vector2(1366, 62)
+const MINI := Rect2(1193, 119, 213, 117)
+const VITALS := Rect2(18, 14, 389, 99)
+const NAVIGATOR := Rect2(1178, 14, 244, 236)
+const BELT := Rect2(515, 700, 414, 93)
+const NAV_KEYS := Rect2(18, 706, 181, 87)
+const CARGO := Rect2(1178, 706, 244, 87)
+const BOSS := Rect2(501, 14, 438, 59)
+const FACE := Vector2(70, 60)
+const MEDALS := Vector2(1230, 754)
+const BAG := Vector2(1310, 754)
+const MAP := Vector2(68, 751)
+const HOME := Vector2(150, 751)
+const TOOLS := ["drill", "weapon", "med", "air", "bomb"]
 const SUPPLY := ["med", "air", "bomb"]
-const AQUA := Color("69d3fb")
-const ALERT := Color("ff7057")
-const BRASS := Color("ac673c")
+const ALERT := Color("ff817e")
 
 var dive
 var _rail: Control
@@ -23,6 +31,21 @@ var _regions := {}
 var _active := ""
 var _notes: Array = []
 var _sample := 0.0
+var _hand := "drill"
+var _last_weapon := ""
+
+
+# Round controls use their drawn footprint. Their corners remain interactive
+# with the world underneath, including when the active tool is raised.
+class RoundTarget extends Button:
+	var radius := 0.0
+	var lower_label := false
+
+	func _has_point(at: Vector2) -> bool:
+		var offset := at - Vector2(radius, radius)
+		if lower_label and offset.x > 0.0 and offset.x < 96.0 and absf(offset.y) < 18.0:
+			return true
+		return offset.length_squared() <= radius * radius
 
 
 # Real engine hover delay, pointer tracking and accessibility settings. No
@@ -41,6 +64,7 @@ class SurveyTip extends Control:
 		if dive.firing > 0.0 or dive.drill_cell != dive.NONE:
 			return ""
 		var p: Vector2 = at / 3.0 + dive.view.cam
+		if not dive.surveyed(dive.tile_at(p)):return ""
 		for cache in dive.caches:
 			if p.distance_squared_to(dive.cache_pos(cache)) < 196.0:
 				var label := "遗失包" if cache.kind == "lost" else "物资箱"
@@ -49,17 +73,41 @@ class SurveyTip extends Control:
 			return "A / D 移动     空格跳跃\nS 下钻     W 收绳     F 悬停"
 		for foe in dive.fauna.mobs:
 			var boss: bool = foe.kind == "boss"
-			if p.distance_squared_to(foe.p) < (900.0 if boss else 132.0):
-				var name_text: String = dive.fauna.STATS[foe.kind][0]
-				var action := "蓄力时用脉冲枪击穿甲壳" if boss else "右键攻击     K 自动锁定"
+			var near: bool = p.distance_squared_to(foe.p) < (900.0 if boss else 132.0)
+			if boss and dive.fauna.boss_active and not near:
+				for v in dive.fauna.wyrm.targets(foe, p, false):
+					if p.distance_squared_to(Vector2(v.x, v.y)) <= v.z * v.z:
+						near = true
+						break
+			if near:
+				var name_text: String = dive.fauna.boss_name() if boss else dive.fauna.STATS[foe.kind][0]
+				var action := "右键攻击     K 自动锁定"
+				match foe.kind:
+					"boss": action = dive.fauna.boss_hint()
+					"mole": action = "听见钻声会掘开脆岩，致密岩能挡住它。"
+					"crab": action = "涨水时逃往高处，逃跑时受双倍伤害。"
+					"bat": action = "翅膀沾水会坠地，此时受双倍伤害。"
+					"golem": action = "引水冷却或排空熔岩，破甲后受双倍伤害。"
 				return "%s    %d / %d\n%s" % [name_text, foe.hp, foe.total, action]
 		var tile: Vector2i = dive.tile_at(p)
+		if dive.cave.get("sites") != null:
+			var note: String = dive.cave.sites.tip(tile)
+			if not note.is_empty():
+				return note
+		if dive.life:
+			var hint:String=dive.life.tip(tile)
+			if not hint.is_empty():return hint
 		var kind: String = dive.cave.tile(tile.x, tile.y)
 		match kind:
 			"air": return ""
 			"lava": return "熔岩  ·  高温灼伤"
 			"swamp": return "沼泽  ·  减速"
 			"water": return "暗河  ·  加倍耗氧"
+			"dense": return "致密岩  ·  坠地后保持完整\n可作踏脚石、挡水。凿断底部会再下落"
+			"rock":
+				if tile == Vector2i(3, 6) and dive.cave.solid(4, 6):
+					return "承重裂岩  ·  左键凿断\n储水岩槽会坠落，注意避让"
+				return "碎岩  ·  失去支撑会坠落撞碎\n左键凿岩，不占背包"
 			"bedrock": return "基岩  ·  无法开凿"
 			"gate":
 				return "古门封印   %d / 3" % int(Game.s.clues) if int(Game.s.clues) < 3 else "古门  ·  左键开启"
@@ -73,20 +121,60 @@ func setup(screen) -> void:
 	var survey := SurveyTip.new()
 	survey.dive = dive
 	UI.place(_rail, survey, UI.RECT, Control.MOUSE_FILTER_PASS)
-	_target("health", Rect2(23, 22, 262, 39))
-	_target("air_stat", Rect2(23, 61, 262, 39))
-	_target("position", Rect2(1122, 24, 207, 74), dive.toggle_card.bind("map"))
-	_target("rope", Rect2(1331, 16, 89, 90), dive.toggle_hover)
-	_target("weapon", Rect2(453, 714, 77, 79), dive.swap_weapon)
-	for i in SUPPLY.size():
-		_target(SUPPLY[i], Rect2(532 + i * 55, 721, 55, 66), dive.use_supply.bind(SUPPLY[i]))
-	_target("pack", Rect2(700, 721, 78, 66), dive.toggle_card.bind("pack"))
-	_target("map", Rect2(779, 721, 65, 66), dive.toggle_card.bind("map"))
-	_target("return", Rect2(846, 721, 135, 66), dive.toggle_card.bind("return"))
-	_target("boss", Rect2(500, 19, 440, 62))
+	_last_weapon = Game.s.weapon
+	_target("health", Rect2(119, 19, 284, 44))
+	_target("air_stat", Rect2(119, 63, 284, 45))
+	_round("chef", FACE, 50, dive.toggle_card.bind("chef"))
+	_target("position", Rect2(1183, 18, 140, 90), dive.toggle_card.bind("map"))
+	_target("minimap", MINI.grow(6), dive.toggle_card.bind("map"))
+	_round("rope", WINCH, 40, dive.toggle_hover)
+	_round("map", MAP, 35, dive.toggle_card.bind("map"))
+	_round("return", HOME, 35, dive.toggle_card.bind("return"))
+	_round("medals", MEDALS, 36, dive.toggle_card.bind("medals"))
+	_round("pack", BAG, 38, dive.toggle_card.bind("pack"), true)
+	for i in TOOLS.size():
+		var id: String = TOOLS[i]
+		var activate: Callable
+		if id == "drill":
+			activate = _select_drill
+		elif id == "weapon":
+			activate = _swap
+		else:
+			activate = dive.use_supply.bind(id)
+		_round(id, _tool_at(i), 37, activate)
+	_target("boss", BOSS)
 	_dialogs = UI.layer(self, UI.RECT, true)
 	_dialogs.hide()
 	tick(0.0)
+
+
+func _select_drill() -> void:
+	_hand = "drill"
+	_align_tools()
+
+
+func _swap() -> void:
+	dive.swap_weapon()
+	_hand = "weapon"
+	_align_tools()
+
+
+func _tool_at(i: int) -> Vector2:
+	return Vector2(562 + 79 * i, 746 - (6 if TOOLS[i] == _hand else 0))
+
+
+func _align_tools() -> void:
+	for i in 2:
+		var key: String = TOOLS[i]
+		var target: RoundTarget = _regions[key]
+		target.position = _tool_at(i) - Vector2.ONE * target.radius
+	queue_redraw()
+
+
+func _register(id: String, target: Control) -> void:
+	target.mouse_entered.connect(_over.bind(id))
+	target.mouse_exited.connect(_over.bind(""))
+	_regions[id] = target
 
 
 func _target(id: String, area: Rect2, action := Callable()) -> void:
@@ -95,9 +183,23 @@ func _target(id: String, area: Rect2, action := Callable()) -> void:
 		target = UI.button(_rail, "", area, action, "bare")
 	else:
 		target = UI.layer(_rail, area, true)
-	target.mouse_entered.connect(_over.bind(id))
-	target.mouse_exited.connect(_over.bind(""))
-	_regions[id] = target
+	_register(id, target)
+
+
+func _round(id: String, center: Vector2, radius: float, action: Callable, label := false) -> void:
+	var button := RoundTarget.new()
+	button.radius = radius
+	button.lower_label = label
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	button.pressed.connect(UI._click.bind(action))
+	var area := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2)
+	if label:
+		area.size.x += 54
+	UI.place(_rail, button, area, Control.MOUSE_FILTER_STOP)
+	_register(id, button)
 
 
 func _over(id: String) -> void:
@@ -110,19 +212,23 @@ func _tooltips() -> void:
 		for target in _regions.values():
 			target.tooltip_text = ""
 		return
-	_regions.health.tooltip_text = "生命    %d / %d\nA / D 移动    空格跳跃    S 下钻" % [ceili(dive.hp), int(dive.hp_max)]
+	_regions.chef.tooltip_text = "主厨机器人    ·    C 人物装备"
+	_regions.medals.tooltip_text = "星港勋章    ·    H 成就"
+	_regions.drill.tooltip_text = "冲击钻    ·    按住朝前钻\n鼠标左键凿岩，J 加方向键定向开凿。"
+	_regions.health.tooltip_text = "耐久    %d / %d\nA / D 移动    空格跳跃    S 下钻" % [ceili(dive.hp), int(dive.hp_max)]
 	_regions.air_stat.tooltip_text = "氧气    %d / %d 秒\n2 使用氧气罐" % [ceili(dive.oxygen), int(dive.air_max)]
-	_regions.position.tooltip_text = "M 洞穴地图   ·   横坐标 %+d" % dive.tile_at(dive.actor).x
+	_regions.position.tooltip_text = "Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x
+	_regions.minimap.tooltip_text = "Tab / M  ·  洞穴图"
 	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    F 悬停或松开" % [dive.rope.length / 20.0, int(Game.attr("rope"))]
 	_regions.weapon.tooltip_text = Game.item_name(Game.s.weapon) + "    ·    Q 切换\n右键攻击    K 自动锁定\n左键凿岩    J 定向开凿"
 	_regions.med.tooltip_text = "1   医疗包    ·    恢复 55% 生命"
 	_regions.air.tooltip_text = "2   氧气罐    ·    补充 60% 氧气"
 	_regions.bomb.tooltip_text = "3   爆破弹    ·    炸开附近岩层"
-	_regions.pack.tooltip_text = "Tab 背包    ·    E 拾取\n负重 %s / %d 千克     容量 %d / %d 格" % [
+	_regions.pack.tooltip_text = "B 背包    ·    E 拾取\n负重 %s / %d 千克     容量 %d / %d 格" % [
 		str(Game.weight()), int(Game.attr("weight")), Game.volume(), int(Game.attr("volume"))]
-	_regions.map.tooltip_text = "M 洞穴地图    ·    古门与回收信标"
+	_regions.map.tooltip_text = "Tab / M  ·  洞穴图与回收信标"
 	_regions["return"].tooltip_text = "R 收绳返航    ·    结束当天探索"
-	_regions.boss.tooltip_text = "脉冲枪在守卫蓄力时造成三倍伤害。"
+	_regions.boss.tooltip_text = dive.fauna.boss_name() + "\n" + dive.fauna.boss_hint()
 
 
 func _has_boss() -> bool:
@@ -130,6 +236,14 @@ func _has_boss() -> bool:
 
 
 func tick(dt: float) -> void:
+	var previous := _hand
+	if drill_held() or dive.drill_cell != dive.NONE:
+		_hand = "drill"
+	elif dive.firing > 0.0 or Game.s.weapon != _last_weapon:
+		_hand = "weapon"
+	_last_weapon = Game.s.weapon
+	if previous != _hand:
+		_align_tools()
 	for i in range(_notes.size() - 1, -1, -1):
 		_notes[i].age += dt
 		if _notes[i].age >= 1.04:
@@ -155,117 +269,98 @@ func _draw() -> void:
 
 
 func _vitals() -> void:
-	Dial.plate(self, LIFE)
-	var urgent: bool = dive.hp <= dive.hp_max * 0.2
-	var out: bool = dive.oxygen <= 25.0
-	var hp_color := ALERT if urgent else Color("ff7964")
-	var oxygen_color := ALERT if out else AQUA
-	Cast.item(self, Vector2(49, 46), "heart", 2.25)
-	Cast.item(self, Vector2(49, 77), "oxygen", 2.25)
-	Dial.scale_bar(self, Rect2(73, 40, 132, 13), dive.hp / dive.hp_max, hp_color)
-	Dial.scale_bar(self, Rect2(73, 71, 132, 13), dive.oxygen / dive.air_max, oxygen_color)
-	Dial.caption(self, Vector2(242, 45), str(ceili(dive.hp)), 21, ALERT if urgent else Dial.PAPER)
-	Dial.caption(self, Vector2(242, 76), "%d秒" % ceili(dive.oxygen), 18, ALERT if out else UI.SKY)
-	if _active in ["health", "air_stat"]:
-		draw_rect(Rect2(27, 35 if _active == "health" else 65, 3, 21), Dial.WARM)
+	Dial.backing(self, VITALS)
+	Dial.portrait(self, FACE, int(Game.s.get("look", 0)), _active == "chef")
+	var scarce: bool = dive.hp <= dive.hp_max * 0.2
+	var low: bool = dive.oxygen <= 25.0
+	Dial.heart(self, Vector2(140, 43))
+	Dial.oxygen(self, Vector2(140, 84))
+	Dial.glass(self, Vector2(159, 43), 148, dive.hp / dive.hp_max, Dial.CORAL, _active == "health")
+	Dial.glass(self, Vector2(159, 84), 148, dive.oxygen / dive.air_max, ALERT if low else Dial.CYAN, _active == "air_stat")
+	Dial.readout(self, Vector2(374, 43), str(ceili(dive.hp)), 28, ALERT if scarce else Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(374, 84), str(ceili(dive.oxygen)), 28, ALERT if low else Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(385, 88), "s", 18, Dial.CYAN)
 
 
 func _bearing() -> void:
-	var x: int = dive.tile_at(dive.actor).x
-	var title: String = dive.cave.layer_name(dive.depth) if dive.depth > 0 else "地表井口"
-	var heading := "原点" if x == 0 else (("西 %d 米" if x < 0 else "东 %d 米") % absi(x))
-	var ratio: float = dive.rope.length / dive.rope.max_length
-	var color := ALERT if ratio >= 0.97 else (Dial.SEA if dive.suspended else Dial.WARM)
-	Dial.plate(self, DEPTH)
-	Dial.caption(self, Vector2(1188, 47), title, 20, Dial.WARM if _active == "position" else Dial.PAPER)
-	Dial.caption(self, Vector2(1188, 76), heading, 16, Dial.FOG)
-	draw_rect(Rect2(1241, 37, 2, 46), Dial.CHROME)
-	Dial.caption(self, Vector2(1288, 46), "%d 米" % dive.depth, 23)
-	Dial.caption(self, Vector2(1288, 75), "%.1f/%d" % [dive.rope.length / 20.0, int(Game.attr("rope"))], 17, color)
-	# The spool itself is a radial cable gauge. Mint means the brake is set.
-	draw_circle(WINCH + Vector2(0, 3), 44, Color("030819ac"))
-	draw_circle(WINCH, 44, Dial.BLACK)
-	draw_circle(WINCH, 42, Dial.LIP if _active == "rope" else Dial.CHROME)
-	draw_circle(WINCH, 39, Dial.GLASS)
-	for i in 20:
-		var axis := Vector2.from_angle(PI * 0.75 + i * PI * 1.5 / 19.0)
-		var length := 27 if i % 5 == 0 or i == 19 else 30
-		var tint := color if i < ceili(ratio * 20) else Color("455366")
-		draw_line(WINCH + axis * length, WINCH + axis * 35, tint, 4)
-	Cast.item(self, WINCH, "rope", 3.4)
+	var cell:Vector2i=dive.tile_at(dive.actor)
+	var regions=preload("res://game/world/habitats.gd")
+	var title: String = regions.NAMES[regions.zone_at(cell.x,cell.y,Game.s.seed_id,Game.s.climate)] if dive.depth>0 else "地表井口"
+	var amount: float = clampf(dive.rope.length / maxf(dive.rope.max_length, 1.0), 0.0, 1.0)
+	var color := ALERT if amount >= 0.97 else (Dial.SEA if dive.suspended else Color("ffcb73"))
+	Dial.backing(self, NAVIGATOR)
+	Journal.minimap(self, dive, MINI)
+	Dial.readout(self, Vector2(1308, 44), title, 22, Color("ceebf5") if _active != "position" else Dial.CYAN, HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(1284, 79), str(dive.depth), 32, Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(1302, 82), "m", 20, Dial.FG)
+	if _active == "rope":
+		Dial.shadow(self, WINCH, Vector2(113, 113), Color("64e8ed36"))
+	var start := PI * 0.72
+	var arc := PI * 1.56
+	draw_arc(WINCH, 31, start, start + arc, 64, Color("061222a2"), 8.5, true)
+	draw_arc(WINCH, 31, start, start + arc, 64, Color("627187"), 4.2, true)
+	draw_arc(WINCH, 31, start, start + arc * maxf(0.002, amount), maxi(4, ceili(amount * 64)), color, 4.6, true)
+	draw_circle(WINCH + Vector2.from_angle(start + amount * arc) * 31.0, 2.5, color)
+	Cast.item(self, WINCH, "rope", 3.65 if _active == "rope" else 3.45)
 	if dive.suspended:
-		for dx in [-4, 2]:
-			draw_rect(Rect2(WINCH + Vector2(dx, 25), Vector2(3, 8)), color)
-	else:
-		Dial.pin(self, WINCH + Vector2(0, 30))
+		for x in [-5, 1]:
+			draw_rect(Rect2(WINCH + Vector2(x, 25), Vector2(4, 8)), Dial.SEA)
 
 
-func _divider(x: int) -> void:
-	draw_rect(Rect2(x, 732, 2, 43), Dial.BLACK)
-	draw_rect(Rect2(x + 2, 732, 1, 43), Dial.CHROME)
+func _tool(id: String, icon: String, at: Vector2, size: float, selected := false) -> void:
+	var hot := _active == id
+	var v := size + (3.0 if hot else 0.0)
+	if hot or selected:
+		var tint := Color("71e9e542") if hot else Color("ffbf6142")
+		Dial.shadow(self, at, Vector2(88, 84), tint)
+	Cast.item(self, at, icon, v / 12.0)
+	if selected or hot:
+		Dial.capsule(self, at + Vector2(0, v * 0.5 + 9), 48 if selected else 19, 4,
+			Dial.CYAN if hot else Color("ffe6ad"))
 
 
 func _equipment() -> void:
-	Dial.plate(self, BELT, Color("171e2afc"), Color("5d6370"), 14)
-	var gold := Color("ffe59c") if _active == "weapon" else Dial.WARM
-	draw_circle(WEAPON + Vector2(0, 2), 40, Dial.BLACK)
-	draw_circle(WEAPON, 38, BRASS)
-	draw_circle(WEAPON, 36, gold)
-	draw_circle(WEAPON, 33, Dial.BLACK)
-	draw_circle(WEAPON, 29, Color("393341") if _active == "weapon" else Color("242a3a"))
-	Cast.item(self, WEAPON, Game.s.weapon, 4.0)
-	if dive.strike_cooldown > 0:
-		var rate := 0.24 if Game.s.weapon == "pulse" else 0.36
-		var arc := clampf(dive.strike_cooldown / rate, 0.0, 1.0)
-		draw_arc(WEAPON, 31, -PI / 2, -PI / 2 + TAU * arc, 30, UI.MINT, 3)
-	for i in SUPPLY.size():
-		var id: String = SUPPLY[i]
-		var p := Vector2(556 + i * 55, 751)
-		_lamp(p, id)
-		var count := int(Game.s.consumables.get(id, 0))
-		Cast.item(self, p, id, 3.0)
-		if count == 0:
-			draw_rect(Rect2(p - Vector2(18, 18), Vector2(36, 36)), Color("111a2bac"))
-		Dial.caption(self, p + Vector2(17, 15), str(count), 18, UI.SKY if count else ALERT, 5)
-	_divider(695)
-	_lamp(Vector2(736, 752), "pack")
-	Cast.item(self, Vector2(727, 753), "pack", 3.4)
-	for i in 2:
-		var ratio := Game.weight() / Game.attr("weight") if i == 0 else Game.volume() / Game.attr("volume")
-		var tint := Dial.WARM if i == 0 else Dial.SEA
-		var x := 752 + i * 9
-		draw_rect(Rect2(x, 737, 7, 34), Dial.BLACK)
-		var h := roundf(30.0 * ratio)
-		draw_rect(Rect2(x + 1, 739, 5, 30), Dial.CHROME)
-		draw_rect(Rect2(x + 1, 769 - h, 5, h), ALERT if ratio >= 1.0 else tint)
-	_lamp(Vector2(809, 752), "map")
-	Cast.item(self, Vector2(809, 753), "map", 3.35)
+	Dial.backing(self, BELT, 21)
+	Dial.backing(self, NAV_KEYS)
+	Dial.backing(self, CARGO)
+	for i in TOOLS.size():
+		var id: String = TOOLS[i]
+		var key: String = Game.s.weapon if id == "weapon" else id
+		var at := _tool_at(i)
+		_tool(id, key, at, 54 if _hand == id else 45, _hand == id)
+		if id in SUPPLY:
+			var count := int(Game.s.consumables.get(id, 0))
+			Dial.readout(self, at + Vector2(24, 20), str(count), 23, Dial.WHITE if count > 0 else Color("b5bdc4"))
+		elif id == "weapon" and dive.strike_cooldown > 0:
+			var speed := 0.24 if Game.s.weapon == "pulse" else 0.36
+			var fraction := clampf(dive.strike_cooldown / speed, 0.0, 1.0)
+			draw_arc(at, 31.0, -PI / 2.0, -PI / 2.0 + TAU * fraction, 48, Dial.CYAN, 2.5, true)
+	_tool("map", "map", MAP, 43)
+	_tool("return", "ship", HOME, 45)
+	_tool("medals", "achievement", MEDALS, 44)
+	_tool("pack", "pack", BAG, 45)
 	for cache in dive.caches:
 		if cache.kind == "lost" or cache.items.has("core"):
-			draw_rect(Rect2(823, 732, 10, 10), Dial.BLACK)
-			draw_rect(Rect2(825, 734, 6, 6), Dial.WARM if cache.items.has("core") else ALERT)
+			draw_circle(MAP + Vector2(18, -17), 6.0, Dial.BLACK)
+			draw_circle(MAP + Vector2(18, -17), 4.2, Dial.WARM if cache.items.has("core") else ALERT)
 			break
-	var button := Rect2(846, 728, 128, 52)
-	Dial.cut(self, button, BRASS, 9)
-	button.size.y -= 4
-	Dial.cut(self, button, Color("ffe7a1") if _active == "return" else Dial.WARM, 9)
-	Cast.item(self, Vector2(874, 752), "ship", 2.9)
-	Dial.caption(self, Vector2(931, 751), "返航", 21, Color("351e21"))
-
-
-func _lamp(p: Vector2, id: String) -> void:
-	if _active == id:
-		Dial.cut(self, Rect2(p - Vector2(24, 23), Vector2(48, 48)), Color("554536"), 7)
-		draw_rect(Rect2(p + Vector2(-13, 25), Vector2(26, 3)), Dial.WARM)
+	var weight: float = Game.weight() / Game.attr("weight")
+	var volume: int = Game.volume()
+	var capacity: int = int(Game.attr("volume"))
+	var full: bool = weight >= 1.0 or volume >= capacity
+	if weight >= 0.75:
+		draw_arc(BAG, 33, -0.98 * PI, -0.98 * PI + 0.96 * PI * weight, 32, ALERT if full else Dial.WARM, 3, true)
+	Dial.readout(self, Vector2(1374, 754), str(volume), 24, ALERT if full else Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(1376, 755), "/%d" % capacity, 19, Dial.FG, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _guardian() -> void:
 	var actor: Dictionary = dive.fauna.guardian
-	var tint := Dial.SEA if actor.state == "charge" else ALERT
-	Dial.plate(self, Rect2(504, 20, 432, 57), Color("231d2bfa"), Color("85564e"))
-	Cast.item(self, Vector2(535, 48), "core", 2.65)
-	Dial.caption(self, Vector2(604, 47), "古门守卫", 20)
-	Dial.scale_bar(self, Rect2(668, 41, 244, 16), float(actor.hp) / actor.total, tint, 20)
+	var color := Dial.CYAN if actor.state == "charge" else Dial.CORAL
+	Dial.backing(self, BOSS, 17)
+	Cast.item(self, Vector2(541, 43), "core", 2.65)
+	Dial.readout(self, Vector2(616, 42), dive.fauna.boss_name(), 20)
+	Dial.glass(self, Vector2(685, 43), 221, float(actor.hp) / actor.total, color, _active == "boss")
 
 
 func _status() -> void:
@@ -287,7 +382,7 @@ func _status() -> void:
 		line = "牵引绳已绷紧"
 		tint = Dial.WARM
 	if not line.is_empty():
-		Dial.caption(self, Vector2(720, 681), line, 21, tint, 7)
+		Dial.caption(self, Vector2(720, 666), line, 21, tint, 7)
 
 
 func float_text(p: Vector2, text: String, color: Color, pickup: bool = false) -> void:
@@ -311,6 +406,12 @@ func _floaters() -> void:
 		draw_string(UI.FONT, start, note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(note.color, alpha))
 
 
+func book_back()->bool:
+	if _dialogs.get_child_count()==0:return false
+	var book:=_dialogs.get_child(0) as Overlay
+	return book!=null and book.page=="book" and book.handle_back()
+
+
 func rebuild_card() -> void:
 	UI.clear(_dialogs)
 	var active: bool = not dive.card.is_empty()
@@ -319,7 +420,16 @@ func rebuild_card() -> void:
 	_active = ""
 	queue_redraw()
 	if active:
-		Journal.open(_dialogs, dive)
+		if dive.card in ["pack", "chef", "medals", "book"]:
+			var overlay := Overlay.new()
+			overlay.setup(dive, dive.card)
+			UI.place(_dialogs, overlay, UI.RECT, Control.MOUSE_FILTER_STOP)
+		else:
+			Journal.open(_dialogs, dive)
 	else:
 		_sample = 0.0
 		tick(0.0)
+
+
+func drill_held() -> bool:
+	return _active == "drill" and _regions.has("drill") and _regions.drill.is_pressed() and dive.card.is_empty()

@@ -35,15 +35,24 @@ func _init() -> void:
 	if Game.s.dinner.is_empty():
 		Game.s.dinner = _new_shift()
 	d = Game.s.dinner
+	# Old saves only recorded the chosen dish. If other meals were available,
+	# bread had to be a deliberate choice. An empty pantry keeps auto-pairing.
+	if not d.has("bread_only"):
+		d.bread_only = d.special == "bread" and (d.get("reserve", false) or best_dish() != "bread")
 
 
 func level(key: String) -> int:
-	return clampi(int(Game.s.shop.get(key, 0)), 0, 2)
+	var rank := clampi(int(Game.s.shop.get(key, 0)), 0, 2)
+	if key == "hangar" and Game.s.get("hull", 0) == 4:
+		rank = maxi(1,rank)
+	return rank
 
 
 func _new_shift() -> Dictionary:
 	var slots := []
-	for i in range(3 + level("seats")):
+	var hull := int(Game.s.get("hull", 0))
+	var capacity := int([3,3,2,3,4][hull]) + level("seats")
+	for i in range(capacity):
 		slots.append({})
 	var line := []
 	var rng := RandomNumberGenerator.new()
@@ -53,11 +62,14 @@ func _new_shift() -> Dictionary:
 	var visitor_offset := rng.randi_range(0, 3)
 	var local := 0
 	var visitor := 0
-	for i in range(6 + 2 * level("seats") + hangar):
+	var arrivals := 2 * capacity + hangar + (1 if hull == 4 else 0)
+	if not Game.s.get("protected_sky", true):
+		arrivals = maxi(3, floori(arrivals * 0.63))
+	for i in range(arrivals):
 		var kind: String
 		if i == 1 and int(Game.s.day) % 2 == 0:
 			kind = "merchant"
-		elif hangar > 0 and i % (4 if hangar == 1 else 2) == 0:
+		elif hangar > 0 and ((hull == 4 and i == arrivals - 1) or i % (4 if hangar == 1 else 2) == 0):
 			kind = TRAVELLERS[(visitor + visitor_offset) % TRAVELLERS.size()]
 			visitor += 1
 		else:
@@ -71,11 +83,12 @@ func _new_shift() -> Dictionary:
 		line.append({"kind": kind, "impatient": impatient, "limit": snappedf(patience, 0.1)})
 	return {
 		"stage": "prep", "clock": 0.0, "speed": 1, "special": best_dish(),
-		"reserve": false, "queue": line, "index": 0, "next": 0.0,
+		"reserve": false, "bread_only": false, "queue": line, "index": 0, "next": 0.0,
 		"slots": slots, "ticket": -1, "tea": 1, "tea_time": 0.0,
 		"assistant": 3.5, "rep_start": int(Game.s.rep),
 		"informant": "",
 		"report": {"total": line.size(), "served": 0, "lost": 0, "earned": 0,
+			"bonus_dishes":0, "bonus_sales":0,
 			"base": 0, "tips": 0, "rep_delta": 0, "clue": 0, "yeast": 0,
 			"market": false, "quest": false, "aliens": 0, "dishes": {},
 			"riots": 0, "interventions": 0}
@@ -90,6 +103,8 @@ func servings(id: String, reserve_orders := false) -> int:
 	var portions := 999
 	for item in recipes[id].cost:
 		var count: int = Game.count(item)
+		if id=="soup" and item=="cap" and Game.s.get("backup_meal",false):
+			count+=1
 		if reserve_orders:
 			# Waiting customers have a claim, not a charge. If they leave,
 			# the ingredients simply stay in the pantry.
@@ -112,7 +127,21 @@ func select(id: String) -> bool:
 	if d.stage != "prep" or not DISHES.has(id) or servings(id) == 0:
 		return false
 	d.special = id
+	d.bread_only = id == "bread"
 	return true
+
+
+func keep_snacks_on_bread() -> bool:
+	return d.bread_only if d.special == "bread" else d.reserve
+
+
+func toggle_policy() -> void:
+	if d.stage != "prep":
+		return
+	if d.special == "bread":
+		d.bread_only = not d.bread_only
+	else:
+		d.reserve = not d.reserve
 
 
 func _order(kind: String) -> String:
@@ -209,7 +238,10 @@ func _cook(index: int, lane: String) -> void:
 	if d.ticket == index:
 		d.ticket = -1
 	if not Game.pay(recipes[guest.dish].cost):
-		guest.dish = "bread"
+		if guest.dish=="soup" and Game.s.get("backup_meal",false):
+			Game.s.backup_meal=false
+		else:
+			guest.dish = "bread"
 	guest.state = "cook"
 	guest.duration = COOK_TIME[guest.dish] * (1.0 - 0.08 * level("stove"))
 	if lane == "cook":
@@ -265,6 +297,8 @@ func _lose_patience(i: int) -> void:
 
 func price(id: String, special: bool) -> int:
 	var base: int = recipes[id].price
+	if Game.s.get("hull", 0) == 1 and recipes[id].cost.has("eel"):
+		base = roundi(base * 1.12)
 	return roundi(base * 1.25) if special and id != "bread" else base
 
 
@@ -273,11 +307,26 @@ func _deliver(i: int) -> void:
 	var report: Dictionary = d.report
 	var alien := TRAVELLERS.has(guest.kind)
 	var base := price(guest.dish, d.special == guest.dish)
+	# Decide per plate. The last signature order may still be on its way
+	# while a faster bread order is already reaching another seat.
+	var keep: bool = guest.dish == "bread" and keep_snacks_on_bread()
+	var addon: Dictionary = {} if keep else Game.field_offer()
+	if not addon.is_empty() and Game.pay({addon.id:1}):
+		var extra:=int(addon.sell)
+		if Game.s.get("hull",0)==1 and Game.Records.row("C"+str(addon.id).substr(1)).body=="水生":
+			extra=roundi(extra*1.12)
+		base+=extra
+		report.bonus_dishes=int(report.get("bonus_dishes",0))+1
+		report.bonus_sales=int(report.get("bonus_sales",0))+extra
+		if not report.has("garnishes"):report.garnishes={}
+		report.garnishes[addon.id]=int(report.garnishes.get(addon.id,0))+1
 	var bonus := 0
 	if guest.wait >= guest.limit * 0.5:
 		bonus = maxi(1, roundi(base * (0.08 + 0.0015 * float(Game.s.rep))))
 	if alien:
 		bonus += maxi(2, roundi(base * 0.3))
+		if Game.s.get("hull", 0) == 4:
+			bonus = roundi(bonus * 1.2)
 		report.aliens += 1
 		Game.inc("aliens")
 		Game.achieve("alien")

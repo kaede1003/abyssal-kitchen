@@ -29,17 +29,33 @@ static func badge(c:CanvasItem, rect:Rect2, tint: Color, bevel:float=8.) -> void
 	c.draw_colored_polygon(edges,tint)
 
 static func fuel(c:CanvasItem,p:Vector2,value:int,unit:float=1.0) -> void:
-	Cast.item(c,p+Vector2(15,15)*unit,"fuel",2.7*unit)
-	for i in 12:
-		var x:=p.x+(43+i*11)*unit
-		var y:=p.y+6*unit
-		var ink:=HONEY if i<value else Color("455773")
-		c.draw_rect(Rect2(x-2*unit,y-2*unit,12*unit,23*unit),Color("091121"))
-		c.draw_rect(Rect2(x,y,8*unit,18*unit),ink)
-		if i<value:
-			c.draw_rect(Rect2(x,y,8*unit,4*unit),Color("fff1bd"))
-			c.draw_rect(Rect2(x,y+14*unit,8*unit,4*unit),Color("e28b44"))
-	print_at(c,p+Vector2(186,24)*unit,"%d/12"%value,24,HONEY,82)
+	var capacity:=maxi(1,int(Game.s.get("max_fuel",12)))
+	var level:=clampf(float(value)/capacity,0.0,1.0)
+	var fill:=Color("ff8582") if level<0.2 else Color("ffd488")
+	Cast.item(c,p+Vector2(15,15)*unit,"fuel",2.85*unit)
+	var left:=p+Vector2(46,15)*unit
+	var right:=left+Vector2.RIGHT*132*unit
+	var round_end:=6.0*unit
+	c.draw_line(left,right,Color("303a50"),12*unit,true)
+	for endpoint in [left,right]:
+		c.draw_circle(endpoint,round_end,Color("303a50"),true,-1.0,true)
+	if level>0:
+		var finish:=left.lerp(right,level)
+		c.draw_line(left,finish,fill,12*unit,true)
+		for endpoint in [left,finish]:
+			c.draw_circle(endpoint,round_end,fill,true,-1.0,true)
+		c.draw_line(left-Vector2(0,4)*unit,finish-Vector2(0,4)*unit,Color(1,1,1,.34),unit,true)
+	var fs:=roundi(unit*27)
+	var number:=str(value)
+	var span:=UI.FONT.get_string_size(number,0,-1,fs).x
+	var pos:=p+Vector2(202,25)*unit
+	for i in 2:
+		var txt:=number if i==0 else "/%d"%capacity
+		var size:=fs if i==0 else roundi(unit*24)
+		var col:=Color("fff8e9") if i==0 else Color("c0d4df")
+		c.draw_string_outline(UI.FONT,pos.round(),txt,0,-1,size,4,Color("080d1fa8"))
+		c.draw_string(UI.FONT,pos.round(),txt,0,-1,size,col)
+		pos.x+=span+unit*2
 
 static func mark(c:CanvasItem, id:String, p:Vector2, tint:Color, zoom:float=1.) -> void:
 	var patterns:={

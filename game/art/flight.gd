@@ -36,7 +36,7 @@ func caption() -> String:
 	if at<1.55: return "打开减速喷口"
 	if at<2.65: return "接地，锁定起落架"
 	if at<3.6: return "展开餐厅，接通照明"
-	return "胡椒号准备开张"
+	return "餐厅准备开张"
 
 func _draw() -> void:
 	if site.is_empty(): return

@@ -53,7 +53,7 @@ func _progression(cave: RefCounted, planet: int) -> void:
 				items[kind] = items.get(kind, 0) + 1
 		for kind in ["ore", "stone", "cap", "spice", "crystal", "eel", "relic"]:
 			_verify(items.has(kind), "No %s near stop %d" % [kind, stop])
-		_verify(items.ore >= 4 and items.stone >= 3 and items.cap >= 3, "Starter materials")
+		_verify(items.ore >= 4 and items.stone >= 3 and items.cap >= 3, "Starter materials %d at %d" % [planet,stop])
 		_verify(cave.tile(stop, 1) == "cap" and cave.tile(stop, 2) == "ore", "Empty starter shaft")
 
 
@@ -146,9 +146,21 @@ func _stress() -> void:
 				hazards[c.tile(x, y)] = true
 		for fluid in ["lava", "swamp", "water"]:
 			_verify(hazards.has(fluid), "Missing %s on %d" % [fluid, planet])
+		var clear_lanes:=0
 		for x in range(c.gate.x - 2, c.gate.x + 3):
+			var unobstructed:=true
 			for y in range(44):
-				_verify(not c.solid(x, y) or c.hardness(x, y) > 0, "Indestructible obstacle before gate")
+				if not c.solid(x, y) or c.hardness(x, y)>0:continue
+				unobstructed=false
+				# The tutorial shrine is on the far right edge of the
+				# westernmost approach. Its door opens via the lever.
+				var room:Dictionary=c.sites.rooms[0]
+				_verify(c.gate.x==-7 and x==-5 and c.tile(x,y)=="site_door"
+					and room.id=="R001" and room.mode=="lever" and Vector2i(x,y) in room.doors
+					and c.tile(room.lever.x,room.lever.y)=="air",
+					"Indestructible %s before gate on %d at %d,%d" % [c.tile(x,y),planet,x,y])
+			if unobstructed:clear_lanes+=1
+		_verify(clear_lanes>=4,"At least four direct drill lines into every arena")
 		if i < 48:
 			_exhaustion(c, planet, i % 3, world)
 	_verify(columns.size() == 12, "Not all vault positions appeared")

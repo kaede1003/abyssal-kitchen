@@ -141,6 +141,26 @@ func test_saves() -> void:
 	check(db.write(2,Game.s) and db.load_slot(2)==Game.s,"Save after recovery")
 	check(db.write(2,Game.s,true) and not FileAccess.file_exists(db._path(2)+".bak"),"Explicit replacement removes old backup")
 	check(db.load_slot(1).is_empty(),"Separate slots")
+	check(db.write(1,Game.s),"First temporary campaign")
+	var first:=db._path(1)
+	check(DirAccess.rename_absolute(first,first+".tmp")==OK,"Simulate interruption before first commit")
+	check(db.load_slot(1).get("credits")==151 and db.recovered,"Read first pending campaign")
+	Game.s.credits=177
+	check(db.write(1,Game.s) and db._read_file(first+".bak").get("credits")==151,"Keep sole pending save during retry")
+	# M1 profile migration is read-only, even if the first local write failed.
+	var local:=Game.Storage.new()
+	local.previous=db.folder
+	local.folder=db.folder.path_join("new")
+	DirAccess.make_dir_recursive_absolute(local.folder)
+	var incomplete:=FileAccess.open(local._path(1)+".tmp",FileAccess.WRITE)
+	incomplete.store_string("interrupted migration")
+	incomplete.close()
+	check(local.load_slot(1).get("credits")==177,"An incomplete import cannot hide the earlier campaign")
+	Game.s.credits=208
+	check(local.write(1,Game.s) and local.load_slot(1).credits==208 and db.load_slot(1).credits==177,"Independent migrated and original files")
+	for f in DirAccess.get_files_at(local.folder):
+		DirAccess.remove_absolute(local.folder.path_join(f))
+	DirAccess.remove_absolute(local.folder)
 	for f in DirAccess.get_files_at(db.folder):
 		DirAccess.remove_absolute(db.folder.path_join(f))
 	DirAccess.remove_absolute(db.folder)

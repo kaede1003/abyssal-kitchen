@@ -3,10 +3,12 @@ extends RefCounted
 ## Checking clearance with the diver's full profile guarantees a reversible
 ## trip even round a sharp corner or across a tunnel only one tile high.
 
+const Hose = preload("res://game/world/dive_cable.gd")
 const TILE := 20.0
 const HALF := Vector2(5, 9)
 const EPS := 0.001
 var cave
+var hose := Hose.new()
 var center: Vector2
 var anchor: Vector2
 var max_length: float
@@ -20,6 +22,7 @@ var _reeled := 0.0
 
 func setup(field, origin: Vector2, max_tiles: float, saved: Array) -> void:
 	cave = field
+	hose.reset()
 	anchor = origin
 	max_length = max_tiles * TILE
 	center = anchor
@@ -149,3 +152,76 @@ func reel(distance: float) -> void:
 			break
 		_remove_last()
 	length = _fixed + center.distance_to(bends[-1])
+
+
+# Install a legal return path when a newly landed keystone crosses a bend.
+# Keep the diver in place whenever another body-width passage reaches them.
+# If sealed in a pocket, the emergency winch catches at the nearest reachable
+# open tile instead of clipping the cable or leaving the player in solid rock.
+func protect() -> bool:
+	var previous := center
+	var valid := fits(center)
+	if valid:
+		for j in range(bends.size()):
+			var b: Vector2 = bends[j + 1] if j + 1 < bends.size() else center
+			if not fits(b) or not clear(bends[j], b):
+				valid = false
+				break
+	if valid:
+		return false
+	var start := Vector2i((anchor / TILE).floor())
+	var target := Vector2i((center / TILE).floor())
+	var queue: Array[Vector2i] = [start]
+	var from := {start: start}
+	var cost := {start: 0.0}
+	var best := start
+	var closest := anchor.distance_squared_to(previous)
+	var read := 0
+	while read < queue.size():
+		var cell := queue[read]
+		read += 1
+		if cell == target:
+			best = cell
+			break
+		for offset in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+			var next: Vector2i = cell + offset
+			if next.y < -1 or from.has(next) or cave.solid(next.x, next.y):
+				continue
+			var reach := float(cost[cell]) + TILE
+			if reach > max_length + EPS:
+				continue
+			var p := (Vector2(next) + Vector2(0.5, 0.5)) * TILE
+			var distance := p.distance_squared_to(previous)
+			if distance < closest:
+				closest = distance
+				best = next
+			from[next] = cell
+			cost[next] = reach
+			queue.append(next)
+	var path: Array[Vector2] = []
+	while best != start:
+		path.push_back((Vector2(best) + Vector2(0.5, 0.5)) * TILE)
+		best = from[best]
+	bends = [anchor]
+	center = anchor
+	_fixed = 0.0
+	_reeled = 0.0
+	length = 0.0
+	taut = false
+	for j in range(path.size() - 1, -1, -1):
+		_move_to(path[j])
+	if fits(previous) and clear(center, previous):
+		_move_to(previous)
+	polish()
+	return previous.distance_squared_to(center) > 0.01
+
+
+# Only outward motion can do work against a cable at full extension.
+# Tangential momentum still carries the diver round the last rock corner.
+func limit_velocity(velocity: Vector2) -> Vector2:
+	if not taut or bends.is_empty():
+		return velocity
+	var axis := (center - bends[-1]).normalized()
+	if axis.is_zero_approx():
+		return Vector2.ZERO
+	return (velocity - axis * maxf(0.0, velocity.dot(axis))).limit_length(103.0)

@@ -1,0 +1,454 @@
+extends RefCounted
+## Grid solver for the playable XY slice. All changes are committed on fixed
+## 60 Hz ticks. A unit of liquid is exactly 1/240 tile, and each moving rock
+## has an integer displacement in twelfths of an art pixel. Saving halfway
+## through a fall or pour does not round the world to the next tile.
+
+const FULL := 240
+const SUB := 12
+const TILE := 20
+const FLUID := ["water", "swamp", "lava"]
+const VOID := ["air", "water", "swamp", "lava"]
+# Maximum downward/lateral transfer per liquid tick, in units of FULL.
+const GRAVITY := {"water": 150, "swamp": 67, "lava": 45}
+const SIDE := {"water": 63, "swamp": 22, "lava": 15}
+const FALL_DELAY := 8
+var falling: Dictionary = {}
+var placed: Dictionary = {}
+var liquid: Dictionary = {}
+var released := false
+var mount: Dictionary = {}
+var _width: int
+var _grid: PackedStringArray
+var _sides: PackedInt32Array
+var _dirty: Dictionary = {}
+var _awake: Dictionary = {}
+var _frame := 0
+var _partial := 0.0
+var _events: Array = []
+var _visit := PackedInt32Array()
+var _turn := 0
+var _parent := PackedInt32Array()
+
+
+func native_roots(field) -> void:
+	# Random passages can isolate pieces before the first dive. Rivet only
+	# such native formations to the rear vein. These sockets are visible and
+	# drillable. They are never assigned to a fragment created by digging.
+	_width = field.WIDTH
+	_grid = field._grid
+	_sides = PackedInt32Array([_width, -1, 1, -_width])
+	_parent.resize(_grid.size())
+	_parent.fill(-1)
+	var roots: Array[int] = []
+	for i in range(_grid.size()):
+		if _fixed(i):
+			_parent[i] = i
+			roots.append(i)
+	_flood_supports(roots)
+	for i in range(_grid.size()):
+		if _parent[i] >= 0 or _grid[i] in VOID:
+			continue
+		var cluster: Array[int] = [i]
+		_parent[i] = i
+		_flood_supports(cluster)
+		var sockets := {}
+		var stride := 11 if cluster.size() > 72 else _width
+		for tile in cluster:
+			_parent[tile] = -1
+			var key := tile / _width / stride * _width + tile % _width / stride
+			if not sockets.has(key) or _grid[tile] == "rock":
+				sockets[key] = tile
+		var bolts: Array[int] = []
+		for tile in sockets.values():
+			mount[tile] = true
+			_parent[tile] = tile
+			bolts.append(tile)
+		_flood_supports(bolts)
+
+
+func _flood_supports(queue: Array[int]) -> void:
+	var read := 0
+	while read < queue.size():
+		var index := queue[read]
+		read += 1
+		for offset in _sides:
+			var n: int = index + offset
+			if n < 0 or n >= _grid.size() or _parent[n] != -1 or _grid[n] in VOID:
+				continue
+			_parent[n] = index
+			queue.append(n)
+
+
+func _intact(i: int) -> bool:
+	# A precomputed route is only a positive proof. A broken route still
+	# requires the real flood search, which may find an alternative bridge.
+	while not _parent.is_empty() and _parent[i] >= 0:
+		if _grid[i] in VOID or placed.has(i):
+			return false
+		if _parent[i] == i:
+			return _fixed(i)
+		i = _parent[i]
+	return false
+
+
+func protected_cells(save: Dictionary) -> Dictionary:
+	# A regrowing vein waits if its cell is occupied by water or a rock.
+	var blocked := {}
+	for section in ["pools", "solid", "loose"]:
+		for record in save.get(section, []):
+			blocked[int(record[0])] = true
+	return blocked
+
+
+func setup(field, save: Dictionary) -> void:
+	_width = field.WIDTH
+	_grid = field._grid
+	_sides = PackedInt32Array([_width, -1, 1, -_width])
+	_visit.resize(_grid.size())
+	var initial := not save.has("pools")
+	for i in range(_grid.size()):
+		if _grid[i] in FLUID:
+			if initial:
+				liquid[i] = FULL
+			else:
+				_grid[i] = "air"
+	if initial:
+		# Most seeded lakes are already at rest. Run one local check also
+		# for saves predating finite liquids and for unusual generated seams.
+		for i in liquid:
+			_awake[i] = true
+		return
+	released = save.get("released", false)
+	_frame = int(save.get("tick", 0))
+	_partial = float(save.get("remain", 0))
+	for record in save.get("solid", []):
+		var i := int(record[0])
+		if _open(i) and record[1] in ["rock", "dense"]:
+			install(field, i, record[1])
+	for record in save.get("loose", []):
+		var i := int(record[0])
+		if _open(i) and record[1] in ["rock", "dense"]:
+			falling[i] = {"kind": record[1], "offset": int(record[2]),
+				"speed": int(record[3]), "delay": int(record[4]),
+				"from": int(record[5]) if record.size() > 5 else i}
+	for record in save.pools:
+		var i := int(record[0])
+		var type := int(record[1])
+		if not _open(i) or type < 0 or type >= FLUID.size():
+			continue
+		_grid[i] = FLUID[type]
+		liquid[i] = clampi(int(record[2]), 1, FULL)
+	_awake.clear()
+	for i in save.get("awake", []):
+		if liquid.has(int(i)):
+			_awake[int(i)] = true
+	for i in save.get("dirty", []):
+		if _inside(int(i)):
+			_dirty[int(i)] = true
+
+
+func packed() -> Dictionary:
+	var pools := []
+	var solid := []
+	var loose := []
+	for i in liquid:
+		pools.append([i, FLUID.find(_grid[i]), liquid[i]])
+	for i in placed:
+		solid.append([i, placed[i]])
+	for i in falling:
+		var a: Dictionary = falling[i]
+		loose.append([i, a.kind, a.offset, a.speed, a.delay, a.from])
+	return {"version": 1, "tick": _frame, "remain": _partial, "released": released,
+		"pools": pools, "solid": solid, "loose": loose,
+		"dirty": _dirty.keys(), "awake": _awake.keys()}
+
+
+func level(i: int) -> float:
+	return int(liquid.get(i, 0)) / float(FULL)
+
+
+func _inside(i: int) -> bool:
+	return i >= 0 and i < _grid.size()
+
+
+func _open(i: int) -> bool:
+	return _inside(i) and _grid[i] in VOID and not falling.has(i)
+
+
+func cut(i: int) -> void:
+	placed.erase(i)
+	_dirty[i] = true
+	_wake(i)
+
+
+func install(field, i: int, kind: String) -> void:
+	placed[i] = kind
+	_grid[i] = kind
+	field.volume.place(i)
+	field._changed(i)
+	_wake(i)
+
+
+func step(field, dt: float) -> Array:
+	_events = []
+	_partial += dt * 60.0
+	while _partial + 0.0000001 >= 1.0:
+		_partial = maxf(0.0, _partial - 1.0)
+		_frame += 1
+		if not _dirty.is_empty():
+			_support(field)
+		if not falling.is_empty():
+			_drop(field)
+		if _frame % 3 == 0 and not _awake.is_empty():
+			_flow(field)
+			if _awake.is_empty() and falling.is_empty():
+				_pressure(field)
+	return _events
+
+
+func _fixed(i: int) -> bool:
+	# Door frames and treasure niches are bolted to the rear of the ruin.
+	# A wall can drop out from beneath them without destroying a unique find.
+	return _grid[i] in ["bedrock", "gate", "site_door", "site_chest"] or mount.has(i)
+
+
+func _support(field) -> void:
+	# A bomb opens many faces on a single tick. Search the resulting topology
+	# once, so drilling order cannot change the result or award detached ore.
+	_turn += 1
+	var edges := _dirty
+	_dirty = {}
+	for hole in edges:
+		for offset in _sides:
+			var start: int = hole + offset
+			if not _inside(start) or _visit[start] == _turn or _grid[start] in VOID:
+				continue
+			if placed.has(start) or _fixed(start) or _intact(start):
+				continue
+			_prove_or_drop(field, start)
+	# Previously landed stones are unbonded. A vertical stack rests on its
+	# real base, never on incidental contact with an adjacent cavern wall.
+	if not placed.is_empty():
+		var cells := placed.keys()
+		cells.sort()
+		cells.reverse()
+		for i in cells:
+			if _grid[i + _width] in VOID:
+				_detach(field, i)
+
+
+func _prove_or_drop(field, start: int) -> void:
+	# A cell explored earlier on this tick has already been proved to be
+	# rooted, or has already left the grid. Negative marks are local to
+	# the current component. Cached positive marks allow multiple cut faces
+	# to terminate at the first common path to a real anchor.
+	var region: Array[int] = [start]
+	_visit[start] = -_turn
+	var read := 0
+	var grounded := false
+	while read < region.size() and not grounded:
+		var i: int = region[read]
+		read += 1
+		for offset in _sides:
+			var n: int = i + offset
+			if n < 0 or n >= _grid.size() or _visit[n] == -_turn:
+				continue
+			if _grid[n] in VOID or placed.has(n):
+				continue
+			if _visit[n] == _turn or _fixed(n):
+				grounded = true
+				break
+			_visit[n] = -_turn
+			region.append(n)
+	if grounded:
+		for i in region:
+			_visit[i] = _turn
+	else:
+		for i in region:
+			_detach(field, i)
+
+
+func _detach(field, i: int) -> void:
+	var kind := "dense" if _grid[i] == "dense" else "rock"
+	placed.erase(i)
+	field._release(i)
+	falling[i] = {"kind": kind, "offset": 0, "speed": 0, "delay": FALL_DELAY, "from": i}
+	_events.append(["crack", i, kind, 0.0])
+	_wake(i)
+
+
+func _drop(field) -> void:
+	# A connected roof leaves as a single silhouette. Lower cells advance
+	# first, keeping the column rigid until it actually meets an obstacle.
+	var moving := falling.keys()
+	moving.sort()
+	moving.reverse()
+	for i in moving:
+		var b: Dictionary = falling[i]
+		if b.delay > 0:
+			b.delay -= 1
+			continue
+		var index: int = i
+		var below := index + _width
+		if _grid[below] in VOID:
+			b.speed = mini(54, int(b.speed) + 2)
+			b.offset += b.speed
+			if falling.has(below):
+				var leader: Dictionary = falling[below]
+				if b.offset > leader.offset:
+					b.offset = leader.offset
+					b.speed = leader.speed
+				continue
+			if b.offset < TILE * SUB:
+				continue
+			b.offset -= TILE * SUB
+			falling.erase(index)
+			falling[below] = b
+			# A stone takes exactly the occupied volume of its destination
+			# with it upwards, into its just-vacated cell. No flood-fill or
+			# teleport through a separating wall is needed for displacement.
+			if liquid.has(below):
+				liquid[index] = liquid[below]
+				liquid.erase(below)
+				_grid[index] = _grid[below]
+				_grid[below] = "air"
+				field._changed(index)
+				field._changed(below)
+			_wake(index)
+			_wake(below)
+			index = below
+			below += _width
+			_events.append(["fall", index, b.kind, float(b.speed) * 60.0 / SUB])
+			if _grid[below] in VOID:
+				continue
+		# Only dense basalt survives the impact. Broken sediment leaves no
+		# item, no crate and no harvest callback, even if it once held a vein.
+		falling.erase(index)
+		if b.kind == "dense":
+			install(field, index, "dense")
+		_wake(index)
+		_events.append(["land", index, b.kind, float(b.speed) * 60.0 / SUB])
+
+
+func _wake(i: int) -> void:
+	if liquid.has(i):
+		_awake[i] = true
+	else:
+		# A source may empty later in the same sweep that a neighbour
+		# queued it. Do not keep a stale, dry work item across a save.
+		_awake.erase(i)
+	for off in _sides:
+		if liquid.has(i + off):
+			_awake[i + off] = true
+
+
+func _accepts(i: int, kind: String) -> bool:
+	return i >= 0 and i < _grid.size() and not falling.has(i) and (_grid[i] == "air" or _grid[i] == kind)
+
+
+func _transfer(field, a: int, b: int, units: int) -> void:
+	if units <= 0:
+		return
+	var kind := _grid[a]
+	var remains := int(liquid[a]) - units
+	if remains == 0:
+		_grid[a] = "air"
+		liquid.erase(a)
+		field._changed(a)
+	else:
+		liquid[a] = remains
+	if not liquid.has(b):
+		_grid[b] = kind
+		liquid[b] = units
+		field._changed(b)
+	else:
+		liquid[b] += units
+	_wake(a)
+	_wake(b)
+
+
+func _flow(field) -> void:
+	# In-place finite volumes. Descending rows prevent a parcel crossing a
+	# whole shaft on one tick. Liquids are immiscible and stop at solid faces.
+	var active := _awake.keys()
+	_awake = {}
+	active.sort()
+	active.reverse()
+	for source in active:
+		var i: int = source
+		if not liquid.has(i):
+			continue
+		var kind := _grid[i]
+		var down := i + _width
+		if _accepts(down, kind):
+			var space := FULL - int(liquid.get(down, 0))
+			var amount := mini(mini(space, int(liquid[i])), int(GRAVITY[kind]))
+			if amount > 0:
+				_transfer(field, i, down, amount)
+				if amount < space or not liquid.has(i):
+					continue
+		# Alternating the first outlet avoids imposing a permanent handedness
+		# on a symmetric basin. Never pull material upwards against gravity.
+		var dx := 1 if (_frame + i) % 2 else -1
+		for n in [i + dx, i - dx]:
+			if not _accepts(n, kind):
+				continue
+			var diff := int(liquid[i]) - int(liquid.get(n, 0))
+			if diff == 1 and not liquid.has(n) and _accepts(n + _width, kind) and int(liquid.get(n + _width, 0)) < FULL:
+				_transfer(field, i, n, 1)
+				break
+			if diff < 2:
+				continue
+			_transfer(field, i, n, mini(diff / 2, int(SIDE[kind])))
+
+
+func _pressure(field) -> void:
+	# A U bend cannot equalise by lateral transfer alone. Only a chain of
+	# *full*, same-kind, face-adjacent cells can transmit hydraulic head.
+	# Once ordinary runoff pauses, move a bounded quantity between the two
+	# free surfaces. A sealed roof, another liquid or a plug breaks the path.
+	var seen := {}
+	for first in liquid.keys():
+		if seen.has(first) or int(liquid.get(first, 0)) < FULL:
+			continue
+		var kind := _grid[first]
+		var pool: Array[int] = [first]
+		seen[first] = true
+		var source := -1
+		var target := -1
+		var high := 0x7fffffff
+		var low := -1
+		var read := 0
+		while read < pool.size():
+			var i := pool[read]
+			read += 1
+			for off in _sides:
+				var n: int = i + off
+				if seen.has(n) or int(liquid.get(n, 0)) < FULL or _grid[n] != kind:
+					continue
+				seen[n] = true
+				pool.append(n)
+			var top := i - _width
+			if not _accepts(top, kind):
+				# Liquid under a roof can be a donor but the roof cannot
+				# accept a packet travelling in the opposite direction.
+				if i / _width * FULL < high:
+					high = i / _width * FULL
+					source = i
+				continue
+			var amount := int(liquid.get(top, 0))
+			if amount == FULL:
+				continue
+			var head := (i / _width) * FULL - amount
+			if head < high:
+				high = head
+				source = top if amount > 0 else i
+			if head > low:
+				low = head
+				target = top
+		if source < 0 or target < 0 or low - high <= 1:
+			continue
+		var units := mini((low - high) / 2, int(SIDE[kind]))
+		units = mini(units, mini(int(liquid[source]), FULL - int(liquid.get(target, 0))))
+		_transfer(field, source, target, units)

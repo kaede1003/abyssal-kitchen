@@ -1,6 +1,5 @@
 extends RefCounted
-## The field log is a single die-cut instrument. Inventory and survey share
-## its housing. The chapter beneath remains visible and locally suspended.
+## Live survey and recovery overlays. Inventory keeps its legacy entry point.
 
 const UI = preload("res://game/ui/ui.gd")
 const Cast = preload("res://game/art/cast.gd")
@@ -55,160 +54,593 @@ class Suit extends Control:
 					Dial.WARM if lit else ETCH)
 
 
+const B = preload("res://game/ui/breeze.gd")
+const Habitat = preload("res://game/world/habitats.gd")
+const Art = preload("res://game/field/artwork.gd")
+const Rock = preload("res://game/world/cavern_atlas.gd")
+const MUTE := Color("92adbd")
+const MAP_INK := Color("09152b")
+const GRID := Color("9ac5d438")
+
+
+class Haze extends Control:
+	var pane := Rect2(69, 32, 1302, 744)
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("0509173b"))
+		var a := pane.position
+		var b := pane.end
+		var points := PackedVector2Array([a + Vector2(10, 0), Vector2(b.x - 10, a.y),
+			Vector2(b.x, a.y + 10), b - Vector2(0, 10), b - Vector2(10, 0),
+			Vector2(a.x + 10, b.y), Vector2(a.x, b.y - 10), a + Vector2(0, 10)])
+		draw_colored_polygon(points, Color(0.0431, 0.1059, 0.1686, 0.72))
+		points.append(points[0])
+		draw_polyline(points, Color("9cbacd95"), 1.5, true)
+
+
 class Scanner extends Control:
+	## Local and full-planet surveys share one projection. No pin or hover
+	## may disclose a tile that has not entered the persistent survey.
+	const SWATCH := {
+		"air": "395b69", "water": "39b4d8", "swamp": "85b856", "lava": "ff7444",
+		"bedrock": "605774", "gate": "edbb59", "dense": "3c5470",
+		"site_wall": "645665", "site_door": "b07552", "site_pot": "ba7045",
+		"site_crate": "a0784e", "site_chest": "ca9151"
+	}
+	const PAD := Vector2(58, 42)
 	var dive
 	var pitch := 6
 	var columns := 97
 	var rows := 81
 	var first := -48
+	var first_row := 0
 	var overview := false
 	var inspecting := false
 	var offset := 0.0
+	var top := 0.0
+	var pins: Array[Dictionary] = []
+	var rooms := 0
+	var opened := 0
+	var losses: Array[Vector2i] = []
+	var _dragging := false
+	var _start := Vector2.ZERO
+	var _old_first := Vector2i.ZERO
+	var _bounds := Rect2i()
+	var _tiles := {}
 
 	func _ready() -> void:
+		clip_contents = true
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		mouse_exited.connect(_reset)
+		_read_chart()
 		_fit()
 
-	# Frame all surveyed cells and any known beacons. A fresh expedition
-	# therefore shows a useful close-up, while mature mines retain context.
-	func _fit() -> void:
+	func _reset() -> void:
+		inspecting = false
+		_dragging = false
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	func _read_chart() -> void:
+		_tiles.clear()
+		pins.clear()
+		losses.clear()
+		rooms = 0
+		opened = 0
 		var field = dive.cave
-		var left: int = dive.tile_at(dive.actor).x
-		var right := left
-		var bottom := 0
+		var actor: Vector2i = dive.tile_at(dive.actor)
+		actor.y = maxi(actor.y, 0)
+		_bounds = Rect2i(actor, Vector2i.ONE)
 		for i in dive.seen.size():
 			if not dive.seen[i]:
 				continue
-			var x: int = i % field.WIDTH - field.HALF_WIDTH
-			left = mini(left, x)
-			right = maxi(right, x)
-			bottom = maxi(bottom, i / field.WIDTH)
-		var pins := []
-		if int(Game.s.clues) > 0:
-			pins.append(field.gate)
+			var cell := Vector2i(i % field.WIDTH - field.HALF_WIDTH, i / field.WIDTH)
+			_tiles[cell] = field.tile(cell.x, cell.y)
+			_bounds = _bounds.expand(cell)
+		if field.get("sites") != null:
+			for room in field.sites.rooms:
+				# A mural belongs to the visible portion of the ruin. Even
+				# a known mural cannot reveal the location of an unseen box.
+				var center: Vector2i = room.area.get_center()
+				var anchor := Vector2i(-100, -100)
+				var distance := 1.0e7
+				for piece in room.parts:
+					var p: Vector2i = piece.p
+					if not _tiles.has(p):
+						continue
+					var d := float(p.distance_squared_to(center))
+					if d < distance:
+						anchor = p
+						distance = d
+				if distance >= 1.0e7:
+					continue
+				rooms += 1
+				var title: String = room.title
+				var chest: Vector2i = room.chest
+				var visited := _tiles.has(chest)
+				var looted := visited and bool(room.state.looted)
+				if looted:
+					opened += 1
+				if not visited or anchor.distance_squared_to(chest) >= 4:
+					pins.append({"p":anchor, "kind":"site", "text":title})
+				if visited:
+					pins.append({"p":chest, "kind":"looted" if looted else "chest",
+							"text":title + (" · 宝箱已开" if looted else " · 宝箱未开")})
+		if _tiles.has(field.gate) and not Game.s.boss_dead:
+			pins.append({"p":field.gate, "kind":"gate", "text":"古门"})
 		for cache in dive.caches:
-			pins.append(Vector2i(cache.x, cache.y))
-		for p in pins:
-			left = mini(left, p.x)
-			right = maxi(right, p.x)
-			bottom = maxi(bottom, p.y)
-		var zoom := minf(size.x / (right - left + 5), size.y / (bottom + 3))
-		pitch = 6 if overview else clampi(floori(zoom), 6, 22)
-		columns = floori(size.x / pitch)
-		rows = floori(size.y / pitch)
-		first = clampi(roundi((left + right + 1 - columns) * 0.5),
-			-field.HALF_WIDTH, field.HALF_WIDTH - columns + 1)
-		offset = roundf((size.x - columns * pitch) * 0.5)
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			var p := Vector2i(int(cache.x), int(cache.y))
+			if not _tiles.has(p):
+				continue
+			var kind := "lost" if cache.kind == "lost" else "cache"
+			var detail := "遗失包" if kind == "lost" else "物资箱"
+			if cache.items.has("core"):
+				kind = "core"
+				detail = "地心焰"
+			if kind in ["lost", "core"]:
+				losses.push_front(p)
+			pins.append({"p":p, "kind":kind, "text":detail + " · " + Game.cost_text(cache.items)})
+
+	func _frame(view_pitch: int, center: Vector2) -> void:
+		var field = dive.cave
+		pitch = clampi(view_pitch, 6, 42)
+		var extent := size - PAD - Vector2(20, 18)
+		columns = mini(field.WIDTH, floori(extent.x / pitch))
+		rows = mini(field.DEPTH + 1, floori(extent.y / pitch))
+		first = clampi(roundi(center.x - (columns - 1) * 0.5), -field.HALF_WIDTH, field.HALF_WIDTH + 1 - columns)
+		first_row = clampi(roundi(center.y - (rows - 1) * 0.5), 0, field.DEPTH + 1 - rows)
+		offset = PAD.x + roundf((extent.x - columns * pitch) * 0.5)
+		top = PAD.y + roundf((extent.y - rows * pitch) * 0.5)
 		queue_redraw()
+
+	func _fit() -> void:
+		var extent := size - PAD - Vector2(20, 18)
+		var wanted := Vector2(_bounds.size + Vector2i(5, 4))
+		var auto := clampi(floori(minf(extent.x / wanted.x, extent.y / wanted.y)), 6, 36)
+		var center := Vector2(_bounds.position) + Vector2(_bounds.size - Vector2i.ONE) * 0.5
+		_frame(6 if overview else auto, Vector2(0, 40) if overview else center)
+		if not overview and first_row == 0 and _bounds.end.y + 2 < rows:
+			rows = _bounds.end.y + 2
+			top = PAD.y + roundf((extent.y - rows * pitch) * 0.5)
+			queue_redraw()
+
+	func _cell(at: Vector2) -> Vector2i:
+		return Vector2i(((at - Vector2(offset, top)) / pitch).floor()) + Vector2i(first, first_row)
+
+	func _map(p: Vector2i) -> Vector2:
+		return Vector2(offset + (p.x + 0.5 - first) * pitch, top + (p.y + 0.5 - first_row) * pitch)
+
+	func _project(point: Vector2) -> Vector2:
+		var q := point / float(dive.TILE) - Vector2(first, first_row)
+		return Vector2(offset, top) + q * pitch
+
+	func _contains(p: Vector2i) -> bool:
+		return p.x >= first and p.x < first + columns and p.y >= first_row and p.y < first_row + rows
 
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseMotion:
 			inspecting = true
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if _dragging:
+				var moved := Vector2i(((_start - event.position) / pitch).round())
+				var center := Vector2(_old_first + moved) + Vector2(columns - 1, rows - 1) * 0.5
+				_frame(pitch, center)
+				accept_event()
+		if not event is InputEventMouseButton:
+			return
+		if event.button_index in [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
+			_dragging = event.pressed
+			_start = event.position
+			_old_first = Vector2i(first, first_row)
+			mouse_default_cursor_shape = Control.CURSOR_DRAG if _dragging else Control.CURSOR_POINTING_HAND
+			accept_event()
+			return
+		if not event.pressed:
+			return
+		if event.button_index == MOUSE_BUTTON_LEFT:
 			inspecting = false
 			overview = not overview
 			Sound.fx("select")
 			_fit()
 			accept_event()
-
-	func _map(p: Vector2i) -> Vector2:
-		return Vector2(offset + (p.x - first + 0.5) * pitch, maxf(-3.0, (p.y + 0.5) * pitch))
-
-	func _pin(p: Vector2, color: Color, kind: String) -> void:
-		draw_rect(Rect2(p - Vector2(7, 7), Vector2(14, 14)), Dial.BLACK)
-		match kind:
-			"actor":
-				draw_colored_polygon(PackedVector2Array([
-					p + Vector2(-6, -6), p + Vector2(6, -6), p + Vector2(0, 6),
-				]), color)
-			"gate":
-				draw_rect(Rect2(p - Vector2(10, 5), Vector2(20, 10)), color)
-				draw_rect(Rect2(p - Vector2(4, 2), Vector2(8, 7)), Dial.BLACK)
-			_:
-				draw_rect(Rect2(p - Vector2(5, 5), Vector2(10, 10)), color)
-				draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Dial.BLACK)
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var sign_x := 1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1
+			var target := clampi(pitch + sign_x * maxi(2, pitch / 4), 6, 42)
+			var q: Vector2 = Vector2(first, first_row) + (event.position - Vector2(offset, top)) / pitch
+			var delta: Vector2 = event.position - (size + PAD - Vector2(20, 18)) * 0.5
+			_frame(target, q - delta / target - Vector2(0.5, 0.5))
+			overview = pitch == 6
+			accept_event()
 
 	func _get_tooltip(at: Vector2) -> String:
-		if not inspecting or not Game.settings.hints:
+		if not inspecting or _dragging or not Game.settings.hints:
 			return ""
-		var cell := Vector2i(((at - Vector2(offset, 0)) / pitch).floor())
+		var cell := _cell(at)
+		var command := ("单击查看已勘察范围" if overview else "单击查看全图") + "  ·  滚轮缩放  ·  右键拖动"
+		if not _contains(cell):
+			return command
+		if not _tiles.has(cell):
+			return "未探明\n" + command
+		var title: String = dive.tile_title(_tiles[cell])
+		if title.is_empty():
+			title = "巷道"
+		var nearest := 15.0
+		for pin in pins:
+			var range_px := _map(pin.p).distance_to(at)
+			if range_px < nearest:
+				title = pin.text
+				cell = pin.p
+				nearest = range_px
+		return "%s    横坐标 %+d    地下 %d 米\n%s" % [title, cell.x, cell.y, command]
+
+	func _draw_scale() -> void:
+		var step := 5 if pitch >= 17 else (10 if pitch >= 9 else 20)
+		var end := Vector2(offset + columns * pitch, top + rows * pitch)
+		for x in range(first, first + columns):
+			if posmod(x, step):
+				continue
+			var u := _map(Vector2i(x, 0)).x
+			var value := "0" if x == 0 else ("西 %d" if x < 0 else "东 %d") % absi(x)
+			Dial.readout(self, Vector2(u, top - 23), value, 16, MUTE)
+			for v in range(roundi(top), roundi(end.y), 13):
+				draw_rect(Rect2(u, v, 1, 3), GRID)
+		for y in range(first_row, first_row + rows):
+			if posmod(y, step):
+				continue
+			var v := _map(Vector2i(0, y)).y
+			Dial.readout(self, Vector2(offset - 11, v), "%d m" % y, 16, MUTE, UI.RIGHT)
+			for u in range(roundi(offset), roundi(end.x), 13):
+				draw_rect(Rect2(u, v, 3, 1), GRID)
+
+	func _rock(cell: Vector2i, key: String, p: Vector2, colors: Dictionary) -> void:
+		var span := Vector2.ONE * pitch
+		var box := Rect2(p, span)
 		var field = dive.cave
-		if cell.x < 0 or cell.x >= columns or cell.y >= rows:
-			return ""
-		cell.x += first
-		var index: int = cell.y * field.WIDTH + cell.x + field.HALF_WIDTH
-		var tile_name := "未探明"
-		if index >= 0 and index < dive.seen.size() and dive.seen[index]:
-			tile_name = dive.tile_title(field.tile(cell.x, cell.y))
-			if tile_name.is_empty():
-				tile_name = "巷道"
-		if int(Game.s.clues) >= 1 and cell.distance_to(field.gate) < 2:
-			tile_name = "古门"
-		for cache in dive.caches:
-			if cell.distance_to(Vector2i(cache.x, cache.y)) < 1.5:
-				tile_name = "E 拾取   ·   " + Game.cost_text(cache.items)
-				break
-		return "%s    横坐标 %+d    地下 %d 米\n%s" % [tile_name, cell.x, cell.y,
-			"单击查看已探索区域" if overview else "单击查看整张地图"]
+		if SWATCH.has(key):
+			var paint := Color(SWATCH[key])
+			if key in ["water", "swamp", "lava"]:
+				draw_rect(box, Color(SWATCH.air))
+				var h := maxf(1, roundf(field.fluid_level(cell.x, cell.y) * pitch))
+				draw_rect(Rect2(p + Vector2(0, pitch - h), Vector2(pitch, h)), paint)
+				if _tiles.get(cell + Vector2i.UP) != key:
+					draw_rect(Rect2(p + Vector2(0, pitch - h), Vector2(pitch, 1)), paint.lightened(0.46))
+			elif key == "dense":
+				draw_texture_rect_region(Rock.CONTACT, box, Rock.pressure_rock(cell.x, field.seed_id))
+			else:
+				draw_rect(box, paint)
+			return
+		var source := Vector2(posmod(cell.x + field.seed_id, 32), posmod(cell.y + field.seed_id / 37, 24))
+		draw_texture_rect_region(Rock.MATRIX, box, Rect2(source * 40 + Rock.BIAS, Vector2(40, 40)), Color("5286a2"))
+		var above: String = _tiles.get(cell + Vector2i.UP, "")
+		if above in ["air", "water", "lava", "swamp"]:
+			draw_rect(Rect2(p, Vector2(pitch, 2 if pitch >= 15 else 1)), Color("86c8c2"))
+		var id := Rock.ORES.find(key)
+		if id < 0:
+			return
+		if pitch <= 12:
+			draw_circle(box.get_center(), pitch * 0.32, Color(colors.get(key, "bbc9d5")))
+			return
+		# Census joins are built only with already-charted neighbours.
+		var joins := 0
+		for i in range(8):
+			if _tiles.get(cell + Rock.PORTS[i]) == key:
+				joins |= 1 << i
+		Rock.material_band(self, box, id, joins, cell, field.seed_id)
+
+	func _cable(a: Vector2, b: Vector2) -> void:
+		var n := maxi(1, ceili(a.distance_to(b) / (dive.TILE * 0.4)))
+		var last := a
+		for j in range(1, n + 1):
+			var current := a.lerp(b, float(j) / n)
+			var cell: Vector2i = dive.tile_at((current + last) * 0.5)
+			if _tiles.has(cell) and _contains(cell):
+				draw_line(_project(last), _project(current), Color("092031"), 5, true)
+				draw_line(_project(last), _project(current), B.Aqua, 2.6, true)
+			last = current
 
 	func _draw() -> void:
-		var field = dive.cave
-		var palette: Dictionary = dive.ORE_COLORS.duplicate()
-		palette.merge({"rock": "274156", "air": "62808a", "water": "45b8f1", "lava": "f06439",
-			"swamp": "7ab969", "bedrock": "67557b", "gate": "faaa52"}, true)
-		draw_rect(Rect2(-2, -12, size.x + 4, size.y + 14), Dial.CHROME)
-		draw_rect(Rect2(0, -10, size.x, size.y + 10), Color("0b1926"))
-		var marks := 5 if pitch >= 11 else 10
-		for x in range(first, first + columns):
-			if x % marks:
-				continue
-			var xx := _map(Vector2i(x, 0)).x
-			draw_rect(Rect2(xx, -9, 1, size.y + 9), Color("4f819229"))
-			Dial.caption(self, Vector2(xx, -28), str(x), 15, Dial.FOG)
-		for y in range(0, rows, marks):
-			draw_rect(Rect2(0, y * pitch, size.x, 1), Color("4f819229"))
-			Dial.caption(self, Vector2(-24, y * pitch), str(y), 15, Dial.FOG)
+		_draw_scale()
+		for y in range(first_row, first_row + rows):
 			for x in range(first, first + columns):
-				if x % marks == 0:
-					draw_rect(Rect2(_map(Vector2i(x, 0)).x - 1, y * pitch - 1, 3, 3), Color("355267"))
-		for y in rows:
-			for x in range(first, first + columns):
-				if not dive.seen[y * field.WIDTH + x + field.HALF_WIDTH]:
+				var cell := Vector2i(x, y)
+				if not _tiles.has(cell):
 					continue
-				var key: String = field.tile(x, y)
-				var p := Vector2(offset + (x - first) * pitch, y * pitch)
-				var fill := Color(palette.get(key, "465874"))
-				var inset := 1 if pitch >= 12 else 0
-				draw_rect(Rect2(p, Vector2.ONE * (pitch - inset)), fill)
-				if pitch >= 14 and key in Game.Catalog.ITEMS:
-					Cast.item(self, p + Vector2.ONE * pitch * 0.5, key, (pitch - 2) / 12.0)
-		var origin := Vector2(offset - pitch * first, 0)
-		var factor: float = pitch / float(dive.TILE)
-		var last: Vector2 = origin + dive.rope.anchor * factor
-		for bend in dive.rope.bends:
-			var next: Vector2 = origin + bend * factor
-			draw_line(last, next, Dial.SEA, 2)
-			last = next
-		draw_line(last, origin + dive.actor * factor, Dial.SEA, 2)
-		if int(Game.s.clues) >= 1 and not Game.s.boss_dead:
-			_pin(_map(field.gate), Dial.WARM, "gate")
-		for cache in dive.caches:
-			var p := _map(Vector2i(int(cache.x), int(cache.y)))
-			if cache.items.has("core"):
-				_pin(p, Dial.WARM, "core")
-			elif cache.kind == "lost":
-				_pin(p, UI.RED, "lost")
+				var point := Vector2(offset + (x - first) * pitch, top + (y - first_row) * pitch)
+				_rock(cell, _tiles[cell], point, dive.ORE_COLORS)
+		var last: Vector2 = dive.rope.anchor
+		for bend: Vector2 in dive.rope.bends:
+			_cable(last, bend)
+			last = bend
+		_cable(last, dive.actor)
+		for pin in pins:
+			if _contains(pin.p):
+				Pins.mark(self, _map(pin.p).round(), pin.kind, true)
+		var actor: Vector2i = dive.tile_at(dive.actor)
+		actor.y = maxi(0, actor.y)
+		if _contains(actor):
+			var spot := _project(dive.actor)
+			spot.y = maxf(spot.y, top + 3)
+			Pins.mark(self, spot.round(), "actor", true)
+
+
+class Symbols extends Control:
+	func _draw() -> void:
+		var items := [["actor", "当前位置"], ["site", "遗迹"], ["chest", "宝箱"], ["looted", "已开启"],
+				["water", "暗河"], ["swamp", "毒沼"], ["lava", "熔岩"], ["lost", "遗失包"]]
+		for j in items.size():
+			var center := Vector2((j % 2) * 152 + 14, (j / 2) * 42 + 19)
+			Pins.mark(self, center, items[j][0], false)
+			Dial.readout(self, center + Vector2(23, 0), items[j][1], 18, B.Fog, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+class Pins:
+	static func mark(c: CanvasItem, at: Vector2, kind: String, shadow: bool) -> void:
+		if kind in ["water", "swamp", "lava"]:
+			var color := Color(Scanner.SWATCH[kind])
+			c.draw_rect(Rect2(at - Vector2(9, 6), Vector2(18, 13)), color)
+			c.draw_rect(Rect2(at - Vector2(9, 6), Vector2(18, 2)), color.lightened(0.48))
+			return
+		if shadow:
+			c.draw_circle(at, 14, Color("09111cde"), true, -1, true)
+		match kind:
+			"actor":
+				c.draw_circle(at, 10.5, B.White, false, 2.0, true)
+				c.draw_circle(at, 5, B.White)
+				c.draw_line(at - Vector2(0, 17), at - Vector2(0, 10), B.White, 3)
+			"gate", "site":
+				var col := B.Gold if kind == "gate" else B.Aqua
+				c.draw_colored_polygon(PackedVector2Array([at + Vector2(-11,-3),at + Vector2(0,-10),at + Vector2(11,-3)]),col)
+				c.draw_rect(Rect2(at + Vector2(-9, 6),Vector2(18,3)),col)
+				for dx in [-7, 0, 7]:
+					c.draw_rect(Rect2(at + Vector2(dx-1, -2),Vector2(3,8)),col)
+			"looted", "chest":
+				var col := B.Gold if kind == "chest" else MUTE
+				c.draw_rect(Rect2(at - Vector2(9, 0), Vector2(18, 8)), col)
+				c.draw_rect(Rect2(at - Vector2(9, 7 if kind == "chest" else 10), Vector2(18, 5)), col)
+				c.draw_rect(Rect2(at - Vector2(2, 2), Vector2(4, 6)), MAP_INK)
+				if kind == "looted":
+					c.draw_polyline(PackedVector2Array([at+Vector2(0,3),at+Vector2(5,8),at+Vector2(12,-3)]), B.Aqua, 3)
+			_:
+				var col := B.Pink if kind == "lost" else (B.Gold if kind == "core" else B.Aqua)
+				var r := 10 if kind == "lost" else 7
+				c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r,0), at + Vector2(0,-r), at + Vector2(r,0), at + Vector2(0,r)]), col)
+				c.draw_circle(at, 3, MAP_INK)
+
+class Cargo extends Control:
+	const PER_PAGE := 12
+	const STRIDE := 302
+	const STEP := 67
+	var cargo := {}
+	var ids: Array[String] = []
+	var page := 0
+	var pages := 1
+	var hovered := -1
+	var detail := ""
+	var metric := 0
+	var left: Button
+	var right: Button
+
+	func setup(items: Dictionary) -> void:
+		cargo = items.duplicate()
+		for id in cargo:
+			if int(cargo[id]) > 0:
+				ids.append(id)
+				metric += int(cargo[id])
+		pages = maxi(1, ceili(float(ids.size()) / PER_PAGE))
+
+	func _ready() -> void:
+		mouse_exited.connect(_reset)
+		if pages < 2:
+			return
+		var y := size.y - 48
+		left = B.key(self, Rect2(size.x * 0.5 - 108, y, 52, 44), flip.bind(-1),
+				"上一页物资", _arrow.bind(-1))
+		right = B.key(self, Rect2(size.x * 0.5 + 56, y, 52, 44), flip.bind(1),
+				"下一页物资", _arrow.bind(1))
+		flip(0)
+
+	func _arrow(button: Button, dir: int) -> void:
+		var color := Color(MUTE, 0.38) if button.disabled else (B.Gold if button.is_hovered() else B.White)
+		var p := button.size * 0.5
+		button.draw_polyline(PackedVector2Array([p + Vector2(-5 * dir, -9), p + Vector2(5 * dir, 0),
+			p + Vector2(-5 * dir, 9)]), color, 3, true)
+
+	func _reset() -> void:
+		hovered = -1
+		detail = ""
+		queue_redraw()
+
+	func flip(direction: int) -> void:
+		page = clampi(page + direction, 0, pages - 1)
+		if is_instance_valid(left):
+			left.disabled = page == 0
+			right.disabled = page == pages - 1
+			left.queue_redraw()
+			right.queue_redraw()
+		_reset()
+
+	func _count() -> int:
+		return mini(PER_PAGE, ids.size() - page * PER_PAGE)
+
+	func spot(index: int) -> Rect2:
+		var count := _count()
+		var cols := mini(count, 3)
+		var rows := ceili(float(count) / 3.0)
+		var origin := Vector2((size.x - cols * STRIDE) * 0.5, (size.y - (52 if pages > 1 else 0) - rows * STEP) * 0.5)
+		return Rect2(origin + Vector2((index % 3) * STRIDE + 11, (index / 3) * STEP + 3), Vector2(STRIDE - 22, STEP - 6))
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+				flip(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+				accept_event()
+		if event is InputEventMouseMotion:
+			var which := -1
+			for j in range(_count()):
+				if spot(j).has_point(event.position):
+					which = j
+					break
+			if which == hovered:
+				return
+			hovered = which
+			detail = ""
+			if which >= 0:
+				var id := ids[page * PER_PAGE + which]
+				var amount := int(cargo[id])
+				detail = "%s × %d\n%.2f kg    ·    %d 格" % [Game.item_name(id), amount,
+					Game.unit_weight(id) * amount, Game.unit_volume(id) * amount]
+			queue_redraw()
+
+	func _get_tooltip(_at: Vector2) -> String:
+		return detail if Game.settings.hints else ""
+
+	func _draw() -> void:
+		for n in range(_count()):
+			var area := spot(n)
+			var center := (area.position + Vector2(26, area.size.y * 0.5)).round()
+			var id := ids[page * PER_PAGE + n]
+			var name_text := Game.item_name(id)
+			var count := "× %d" % int(cargo[id])
+			if hovered == n:
+				Dial.shadow(self, area.get_center(), Vector2(352, 81), Color("63d6e627"))
+			var texture: Texture2D = Art.texture(id)
+			if texture:
+				draw_texture_rect(texture, Rect2(center - Vector2(27, 27), Vector2(54, 54)), false)
 			else:
-				draw_rect(Rect2(p - Vector2(2, 2), Vector2(5, 5)), Dial.SEA)
-		_pin(_map(dive.tile_at(dive.actor)), Dial.PAPER, "actor")
+				Cast.item(self, center, id, 3.68)
+			var px := 21
+			var label_width := 203.0 - UI.FONT.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+			while px > 15 and UI.FONT.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > label_width:
+				px -= 1
+			B.text(self, center + Vector2(35, px * 0.35), name_text, px, B.White, maxf(56, label_width))
+			B.text(self, center + Vector2(151, 8), count, 22, B.Aqua, 100, UI.RIGHT)
+		if pages > 1:
+			Dial.readout(self, Vector2(size.x * 0.5, size.y - 27), "%d / %d" % [page + 1, pages], 20, B.Fog)
 
 
 static func open(root: Control, d) -> void:
-	UI.swatch(root, UI.RECT, Color("0409179b"))
+	if d.card == "pack":
+		# Legacy entry point. The live belt routes inventory to the satchel.
+		UI.swatch(root, UI.RECT, Color("0409179b"))
+		_pack(root, d)
+		return
+	var shade := Haze.new()
+	shade.name = "JournalVeil"
+	UI.place(root, shade, UI.RECT, Control.MOUSE_FILTER_STOP)
 	match d.card:
-		"pack": _pack(root, d)
 		"map": _map(root, d)
 		"death", "return": _leave(root, d, d.card == "death")
+
+
+static func _close(root: Control, d) -> void:
+	B.key(root, Rect2(1286, 39, 66, 65), d.show_card.bind(""), "Esc  ·  继续探索", func(b):
+		var p: Vector2 = b.size * 0.5
+		var color := B.Gold if b.is_hovered() else B.White
+		b.draw_line(p - Vector2(11,11), p + Vector2(11,11), color, 3.1, true)
+		b.draw_line(p - Vector2(-11,11), p + Vector2(-11,11), color, 3.1, true)
+	)
+
+
+static func _map(root: Control, d) -> void:
+	var survey := Scanner.new()
+	survey.name = "Chart"
+	survey.dive = d
+	UI.place(root, survey, Rect2(72, 124, 861, 563), Control.MOUSE_FILTER_STOP)
+	B.tile(root, Rect2(1133, 40, 69, 65), "journal", "", d.toggle_card.bind("book"), "G  ·  本地生物手记").name="FieldBook"
+	B.tile(root, Rect2(1209, 40, 69, 65), "pack", "", d.toggle_card.bind("pack"), "B  ·  背包")
+	_close(root, d)
+	UI.icon(root, "map", Vector2(130, 77), 4.13)
+	B.label(root, "洞穴图", Rect2(177, 43, 182, 65), 37)
+	B.label(root, Game.s.planet, Rect2(345, 53, 664, 51), 22, B.Fog)
+	var info := UI.layer(root, Rect2(998, 144, 323, 529))
+	var tile: Vector2i = d.tile_at(d.actor)
+	var zone := Habitat.zone_at(tile.x, tile.y, int(Game.s.seed_id), int(Game.s.get("climate", 0)))
+	var habitat: String = Habitat.NAMES[zone] if d.depth > 0 else "地表井口"
+	B.label(info, habitat, Rect2(0, 0, 315, 49), 29)
+	B.label(info, _coordinate(tile.x, d.depth), Rect2(0, 51, 307, 42), 22, B.Aqua)
+	var count := "%d / %d" % [survey.opened, survey.rooms]
+	B.label(info, "已开箱的遗迹", Rect2(0, 119, 204, 43), 21, B.Fog)
+	B.label(info, count, Rect2(190, 116, 100, 46), 25, B.Gold, UI.RIGHT)
+	UI.tip(UI.layer(info, Rect2(0, 114, 293, 48)), "已开启的宝箱数与已发现的遗迹数")
+	var condition := "已开启" if Game.s.boss_dead else "%d / 3" % int(Game.s.clues)
+	B.label(info, "古门情报", Rect2(0, 171, 204, 42), 21, B.Fog)
+	B.label(info, condition, Rect2(166, 168, 124, 46), 25, B.White, UI.RIGHT)
+	var signal_tip := "招待食客取得情报，集齐三条后可钻开古门。"
+	if int(Game.s.clues) > 0:
+		signal_tip += "\n" + _coordinate(d.cave.gate.x, d.cave.gate.y)
+	UI.tip(UI.layer(info, Rect2(0, 166, 293, 48)), signal_tip)
+	B.label(info, "回收信标", Rect2(0, 223, 200, 44), 21, B.Fog)
+	B.label(info, str(survey.losses.size()), Rect2(185, 220, 105, 47), 25,
+			B.Pink if not survey.losses.is_empty() else B.White, UI.RIGHT)
+	if not survey.losses.is_empty():
+		var where: Vector2i = survey.losses.front()
+		B.label(info, _coordinate(where.x, where.y), Rect2(0, 269, 300, 34), 18, B.Pink)
+		UI.tip(UI.layer(info, Rect2(0, 221, 302, 86)), "接近信标后按 E 取回遗失物资。")
+	var marks := Symbols.new()
+	UI.place(info, marks, Rect2(0, 333, 316, 183))
+	B.link(root, Rect2(108, 694, 227, 70), "compass", "回到当前位置",
+			func(): survey.overview = false; survey._frame(30, Vector2(d.tile_at(d.actor))),
+			"以当前位置为中心放大地图", B.Aqua, 20)
+	B.link(root, Rect2(1031, 693, 239, 70), "ship", "收绳返航", d.toggle_card.bind("return"),
+			"R  ·  查看带回的物资", B.White, 22)
+
+
+static func _lost(d) -> Dictionary:
+	# Death clears the pack, so report the actual new cache at the death
+	# site rather than stale inventory or a different day's recovery box.
+	var distance := INF
+	var found := {}
+	for cache in d.caches:
+		if cache.kind != "lost" or int(cache.day) != int(Game.s.day):
+			continue
+		var dst: float = d.actor.distance_squared_to(d.cache_pos(cache))
+		if dst <= distance:
+			distance = dst
+			found = cache
+	return found
+
+
+static func _leave(root: Control, d, dead: bool) -> void:
+	var cargo := Cargo.new()
+	cargo.name = "Manifest"
+	var lost := _lost(d) if dead else {}
+	var items: Dictionary = lost.get("items", {}) if dead else Game.s.bag
+	cargo.setup(items)
+	var rows := mini(4, ceili(cargo.ids.size() / 3.0))
+	var height := maxi(86, rows * Cargo.STEP + (52 if cargo.pages > 1 else 0))
+	var origin := roundf((810.0 - height - 292) * 0.5)
+	var shade: Haze = root.get_node("JournalVeil")
+	shade.pane = Rect2(200, origin - 38, 1040, height + 358)
+	var accent := B.Pink if dead else B.Aqua
+	var title := "克隆舱待命" if dead else "收绳返航？"
+	B.label(root, title, Rect2(338, origin, 764, 62), 40, B.White, UI.CENTER)
+	var primary := "最深 %d m" % int(d.deepest)
+	if dead:
+		primary += "   ·   " + str(d.death_cause)
+	else:
+		primary += "   ·   %d 种物资   ·   %d 份" % [cargo.ids.size(), cargo.metric]
+	B.label(root, primary, Rect2(233, origin + 69, 974, 43), 24, accent, UI.CENTER)
+	var detail := ""
+	if dead and not lost.is_empty():
+		detail = "遗失包   " + _coordinate(int(lost.x), int(lost.y))
+	elif not dead:
+		detail = "本次收获将存入餐厅仓库"
+	if not detail.is_empty():
+		var label := B.label(root, detail, Rect2(235, origin + 116, 970, 38), 20, B.Fog, UI.CENTER)
+		if dead:
+			UI.tip(label, "下次下井时按 M 找到信标，靠近后按 E 取回。")
+	if cargo.ids.is_empty():
+		cargo.free()
+		B.label(root, "没有遗失物资" if dead else "背包空空",
+				Rect2(320, origin + 168, 800, height), 23, B.Fog, UI.CENTER)
+	else:
+		UI.place(root, cargo, Rect2(252, origin + 168, 936, height), Control.MOUSE_FILTER_STOP)
+	var y := origin + height + 211
+	if dead:
+		B.main(root, Rect2(586, y, 268, 70), "heart", "重生", d._finish.bind(true),
+				"Enter  ·  回到地表克隆舱")
+	else:
+		B.link(root, Rect2(456, y, 232, 70), "drill", "继续探索", d.show_card.bind(""),
+				"Esc  ·  回到洞穴", B.White, 24)
+		B.main(root, Rect2(747, y, 251, 70), "ship", "返航", d.start_recall, "Enter  ·  结束探索，带回物资")
 
 
 static func _case(root: Control, dims: Vector2, icon: String, name_text: String, accent := Dial.WARM) -> Housing:
@@ -224,7 +656,7 @@ static func _nav(shell: Control, d, next: String) -> void:
 	var w := shell.size.x
 	var alt := UI.button(shell, "", Rect2(w - 144, 17, 62, 52), d.toggle_card.bind(next), "bare")
 	UI.icon(alt, next, Vector2(31, 26), 2.8)
-	UI.tip(alt, "M 洞穴图" if next == "map" else "Tab 背包")
+	UI.tip(alt, "M 洞穴图" if next == "map" else "B 背包")
 	var close := UI.button(shell, "×", Rect2(w - 74, 12, 59, 61), d.show_card.bind(""), "bare", 34)
 	UI.tip(close, "Esc 继续探索")
 
@@ -278,81 +710,95 @@ static func _coordinate(x: int, y: int) -> String:
 	var bearing := "原点" if x == 0 else (("西 %d" if x < 0 else "东 %d") % absi(x))
 	return "%s   ·   地下 %d 米" % [bearing, maxi(0, y)]
 
+static func minimap(c: CanvasItem, dive, box: Rect2) -> void:
+	# The surface view enlarges the shallow strip under the winch. All
+	# clipping is explicit because the HUD owns its frame and hit target.
+	var field = dive.cave
+	if dive.seen.size() != field.WIDTH * (field.DEPTH + 1):
+		return
+	var center: Vector2i = dive.tile_at(dive.actor)
+	var pitch := 8 if center.y < 5 else 6
+	var extent := Vector2i(((box.size - Vector2(14, 15)) / pitch).floor())
+	if center.y < 0:
+		extent.y = 7
+	var first := center - extent / 2
+	first.x = clampi(first.x, -field.HALF_WIDTH, field.HALF_WIDTH + 1 - extent.x)
+	first.y = clampi(first.y, 0, field.DEPTH + 1 - extent.y)
+	var origin := (box.get_center() - Vector2(extent * pitch) * 0.5).round()
+	var frame := Rect2i(first, extent)
+	for y in range(first.y, frame.end.y, 4):
+		for x in range(first.x, frame.end.x, 4):
+			c.draw_rect(Rect2(origin + Vector2(Vector2i(x, y) - first) * pitch, Vector2(2, 2)), GRID)
+	if center.y < 0:
+		var home_x: float = origin.x + (dive.rope.anchor.x / dive.TILE - first.x) * pitch
+		if home_x > box.position.x + 16 and home_x < box.end.x - 16:
+			Cast.item(c, Vector2(home_x, origin.y - 16), "ship", 1.85)
+	for y in range(first.y, frame.end.y):
+		var index: int = y * field.WIDTH + first.x + field.HALF_WIDTH
+		for x in range(first.x, frame.end.x):
+			if not dive.seen[index + x - first.x]:
+				continue
+			var key: String = field.tile(x, y)
+			var p := origin + Vector2(Vector2i(x, y) - first) * pitch
+			var shade := Color("335166")
+			if key == "air":
+				shade = Color("73969c")
+			elif key in ["water", "swamp", "lava"]:
+				shade = Color(Scanner.SWATCH[key])
+			elif key.begins_with("site_"):
+				shade = Color("75666a")
+			elif key == "gate":
+				shade = B.Gold
+			elif key == "bedrock":
+				shade = Color("6a5b73")
+			c.draw_rect(Rect2(p, Vector2.ONE * pitch), shade)
+			if key in ["crystal", "relic", "ore", "cap"]:
+				c.draw_rect(Rect2(p + Vector2(2, 2), Vector2(2, 2)), Color(dive.ORE_COLORS[key]))
+	var rope_from: Vector2 = dive.rope.anchor
+	var ends: Array = []
+	ends.append_array(dive.rope.bends)
+	ends.append(dive.actor)
+	for end: Vector2 in ends:
+		var n := maxi(1, ceili(rope_from.distance_to(end) / 5.0))
+		for i in range(n + 1):
+			var p := rope_from.lerp(end, float(i) / n)
+			var cell: Vector2i = dive.tile_at(p)
+			if not _charted(dive, frame, cell):
+				continue
+			var u: Vector2 = ((p / dive.TILE - Vector2(first)) * pitch).round() + origin
+			c.draw_rect(Rect2(u - Vector2.ONE, Vector2(2, 2)), B.Aqua)
+		rope_from = end
+	if field.get("sites") != null:
+		for room in field.sites.rooms:
+			if not frame.intersects(room.area):
+				continue
+			var cell: Vector2i = room.chest
+			var color := B.Gold if not room.state.looted else B.Aqua
+			if not _charted(dive, frame, cell):
+				color = B.Aqua
+				for part in room.parts:
+					if _charted(dive, frame, part.p):
+						cell = part.p
+						break
+			if _charted(dive, frame, cell):
+				var p := origin + (Vector2(cell - first) + Vector2(0.5, 0.5)) * pitch
+				c.draw_rect(Rect2(p - Vector2(5, 5), Vector2(10, 10)), MAP_INK)
+				c.draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), color)
+				c.draw_rect(Rect2(p - Vector2(1, 0), Vector2(2, 4)), MAP_INK)
+	for cache in dive.caches:
+		var cell := Vector2i(cache.x, cache.y)
+		if _charted(dive, frame, cell):
+			var p := origin + (Vector2(cell - first) + Vector2(0.5, 0.5)) * pitch
+			c.draw_circle(p, 4.5, MAP_INK)
+			c.draw_circle(p, 3, B.Pink if cache.kind == "lost" else B.Gold)
+	var actor: Vector2 = origin + (dive.actor / dive.TILE - Vector2(first)) * pitch
+	actor.y = maxf(origin.y + 2, actor.y)
+	c.draw_circle(actor, 6.0, MAP_INK, true, -1, true)
+	c.draw_circle(actor, 4.0, B.White, true, -1, true)
+	c.draw_circle(actor, 1.5, B.Pink)
 
-static func _map(root: Control, d) -> void:
-	var shell := _case(root, Vector2(932, 648), "map", "洞穴图", Dial.SEA)
-	_nav(shell, d, "pack")
-	UI.label(shell, Game.s.planet, Rect2(230, 22, 445, 44), 19, Dial.FOG)
-	var survey := Scanner.new()
-	survey.dive = d
-	UI.place(shell, survey, Rect2(61, 133, 582, 486), Control.MOUSE_FILTER_STOP)
-	var info := UI.layer(shell, Rect2(672, 101, 231, 517))
-	UI.label(info, d.cave.layer_name(d.depth) if d.depth > 0 else "地表井口", Rect2(0, 0, 225, 36), 23, Dial.PAPER)
-	UI.label(info, _coordinate(d.tile_at(d.actor).x, d.depth), Rect2(0, 38, 229, 36), 18, UI.DIM)
-	UI.swatch(info, Rect2(0, 87, 226, 1), ETCH)
-	UI.icon(info, "core", Vector2(18, 123), 2.5)
-	UI.label(info, "古门", Rect2(46, 105, 95, 36), 20, Dial.WARM)
-	var progress := "已开启" if Game.s.boss_dead else "%d / 3" % int(Game.s.clues)
-	UI.label(info, progress, Rect2(125, 105, 100, 36), 19, Dial.WARM, UI.RIGHT)
-	var position := "信号未知" if int(Game.s.clues) < 1 else _coordinate(d.cave.gate.x, d.cave.gate.y)
-	UI.label(info, position, Rect2(0, 143, 226, 34), 18, UI.DIM)
-	UI.tip(UI.layer(info, Rect2(0, 99, 225, 79)), "招待食客获得情报。集齐三条后可钻开封印。")
-	var entries := []
-	var core := ""
-	for cache in d.caches:
-		if cache.items.has("core"):
-			core = "地心焰   " + _coordinate(cache.x, cache.y)
-		elif cache.kind == "lost":
-			entries.push_front(_coordinate(cache.x, cache.y))
-	if not core.is_empty():
-		entries.push_front(core)
-	UI.swatch(info, Rect2(0, 190, 226, 1), ETCH)
-	UI.icon(info, "signal", Vector2(18, 224), 2.5)
-	UI.label(info, "回收信标", Rect2(46, 207, 130, 35), 20)
-	UI.label(info, str(entries.size()), Rect2(175, 207, 49, 35), 20, UI.RED if entries else Dial.FOG, UI.RIGHT)
-	if entries:
-		UI.label(info, "\n".join(entries.slice(0, 2)), Rect2(0, 243, 231, 61), 16, UI.RED)
-	UI.tip(UI.layer(info, Rect2(0, 203, 231, 101)), "E 拾取物资箱和遗失包")
-	var legend := [
-		["当前位置", "fff1d5"], ["物资箱", "6ee6c2"], ["遗失包", "ff7766"],
-		["地下水", "45b8f1"], ["沼泽", "7ab969"], ["熔岩", "f06439"],
-		["铜矿", "ffa575"], ["蓝晶", "57ecff"], ["遗物", "ffdb6e"], ["灯菇", "90f6b9"],
-	]
-	UI.swatch(info, Rect2(0, 322, 226, 1), ETCH)
-	for i in legend.size():
-		var x := (i % 2) * 119
-		var y := 339 + (i / 2) * 35
-		UI.swatch(info, Rect2(x, y + 9, 12, 12), Color(legend[i][1]))
-		UI.label(info, legend[i][0], Rect2(x + 20, y, 95, 32), 17, UI.DIM)
 
-
-static func _leave(root: Control, d, dead: bool) -> void:
-	var color := UI.RED if dead else Dial.WARM
-	var shell := _case(root, Vector2(530, 274), "heart" if dead else "ship",
-		"克隆舱待命" if dead else "收绳返航？", color)
-	UI.label(shell, "最深 %d 米" % d.deepest, Rect2(303, 21, 193, 45), 20, Dial.FOG, UI.RIGHT)
-	if dead:
-		UI.label(shell, d.death_cause, Rect2(24, 90, 482, 44), 23, color, UI.CENTER)
-		var cargo := "无遗失物资"
-		for cache in d.caches:
-			if cache.kind == "lost" and int(cache.day) == int(Game.s.day):
-				cargo = "遗失包   " + _coordinate(cache.x, cache.y)
-				break
-		var where := UI.label(shell, cargo, Rect2(24, 133, 482, 33), 18, UI.DIM, UI.CENTER)
-		UI.tip(where, "明天按 M 查看位置，靠近后按 E 取回。")
-		var rebirth := UI.button(shell, "重生", Rect2(116, 191, 298, 56), d._finish.bind(true), "primary", 21)
-		UI.tip(rebirth, "Enter 返回地表克隆舱")
-	else:
-		var cargo: Array = Game.s.bag.keys()
-		if cargo.is_empty():
-			UI.label(shell, "背包空空", Rect2(35, 102, 460, 52), 21, Dial.FOG, UI.CENTER)
-		for i in cargo.size():
-			var id: String = cargo[i]
-			var x := 265 + (i - (cargo.size() - 1) * 0.5) * 46
-			var icon := UI.icon(shell, id, Vector2(x, 117), 2.9)
-			UI.tip(icon, Game.item_name(id))
-			UI.label(shell, "×%d" % Game.count(id, true), Rect2(x - 23, 138, 46, 30), 16, Dial.PAPER, UI.CENTER)
-		var stay := UI.button(shell, "留下", Rect2(34, 189, 222, 56), d.show_card.bind(""), "bare", 21)
-		UI.tip(stay, "Esc 继续探索")
-		var go := UI.button(shell, "返航", Rect2(274, 189, 222, 56), d.start_recall, "primary", 21)
-		UI.tip(go, "Enter 结束白天，物资自动入库")
+static func _charted(dive, frame: Rect2i, cell: Vector2i) -> bool:
+	if not frame.has_point(cell):
+		return false
+	return dive.seen[cell.y * dive.cave.WIDTH + cell.x + dive.cave.HALF_WIDTH] == 1

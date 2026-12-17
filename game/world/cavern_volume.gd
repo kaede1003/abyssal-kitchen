@@ -48,3 +48,8 @@ func column(x: int, y: int) -> int:
 func cut(index: int) -> void:
 	var mask := column(index % _width - _width / 2, index / _width)
 	_columns[index] = (mask & BACK) | GENERATED
+
+
+func place(index: int) -> void:
+	var mask := column(index % _width - _width / 2, index / _width)
+	_columns[index] = mask | FRONT | GENERATED

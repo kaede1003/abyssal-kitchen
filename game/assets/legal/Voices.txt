@@ -1,0 +1,11 @@
+深渊厨房 · 地心美食
+序章四段中文对白使用 Qwen3-TTS 的预置音色 Vivian 离线合成。
+逐句编排语气、停顿和语速，剪辑后与漫画分镜、音乐及音效同步。
+游戏只包含合成后的音频，不包含模型、权重、服务端或语音克隆功能。
+
+Qwen3-TTS-12Hz-1.7B-CustomVoice
+Qwen Team, Alibaba Cloud
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
+Revision 0c0e3051f131929182e2c023b9537f8b1c68adfe
+Model license / Apache-2.0.txt
+The generated dialogue is distributed as rendered audio only.

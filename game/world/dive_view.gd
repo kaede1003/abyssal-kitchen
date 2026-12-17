@@ -2,6 +2,7 @@ extends Node2D
 ## Renders the 480 × 270 pixel-art stage. Text and actionable controls live
 ## on the unscaled HUD instead, so Chinese characters stay sharp.
 
+const Lighting = preload("res://game/world/dive_illumination.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Vista = preload("res://game/art/vista.gd")
 const INK := Color("101728")
@@ -17,13 +18,30 @@ var _shake := 0.0
 var _effects: Array = []
 var _pieces: Array = []
 var _rng := RandomNumberGenerator.new()
+var _light := Lighting.new()
+var _wild := Node2D.new()
+var _hostiles := Node2D.new()
+var _cable_layer: Lighting.Pass
+var _pilot: Lighting.Figure
+var _overlay: Lighting.Pass
 
 
 func setup(screen) -> void:
 	dive = screen
+	# Ordering is part of the game. The cable crosses the guardian, and
+	# foreground water and visibility still cover every moving sprite.
+	_wild.name = "Wildlife"
+	add_child(_wild)
+	_cable_layer = _light.pass_layer(self, "Tether", _draw_cable)
+	_hostiles.name = "Hostiles"
+	add_child(_hostiles)
+	_pilot = _light.figure(self, self, Lighting.Role.PILOT)
+	_pilot.name = "Pilot"
+	_overlay = _light.pass_layer(self, "Foreground", _draw_surface_fx)
 	_rng.seed = int(Game.s.seed_id)
 	_focus = _target()
 	cam = _focus.round()
+	dive.rope.hose.advance(dive.rope, 0.0, dive.facing, dive.climbing, dive.suspended)
 
 
 func _target() -> Vector2:
@@ -41,6 +59,7 @@ func _target() -> Vector2:
 
 
 func tick(dt: float) -> void:
+	dive.rope.hose.advance(dive.rope, dt, dive.facing, dive.climbing, dive.suspended)
 	_focus = _focus.lerp(_target(), 1.0 - exp(-dt * (24.0 if dive.recovering else 10.0)))
 	var offset := Vector2(_rng.randf_range(-_shake, _shake), _rng.randf_range(-_shake, _shake))
 	cam = (_focus + offset).round()
@@ -107,29 +126,103 @@ func _draw() -> void:
 	var rig: Vector2 = (dive.rope.anchor + dive.FOOT - cam).round()
 	if rig.y > -1 and rig.y < 372:
 		_surface(rig, t)
-	_tether(t)
+	# The immense upper coil must never hide the pilot's escape route.
+	if dive.fauna.boss_active and not dive.fauna.guardian.is_empty():
+		var worm: Dictionary = dive.fauna.guardian
+		_beast((worm.p - cam).round(), t, worm)
+	_light.gather(dive,cam)
+	_wildlife()
+	_cable_layer.queue_redraw()
+	var n := 0
+	for m in dive.fauna.mobs:
+		if m.kind=="boss" or not SCREEN.has_point(m.p-cam):
+			continue
+		var actor := _instance(_hostiles,n,Lighting.Role.HOSTILE)
+		actor.point = (m.p-cam).round()
+		actor.m = m
+		var base: Vector2 = m.p+Vector2(0,7)
+		var size := Vector2(12,10) if m.kind=="mole" else Vector2(9,8)
+		var axis := _light.prepare(actor,dive,cam,base-Vector2(0,size.y),size)
+		_ground_shade(base,size.x,axis)
+		n += 1
+	_unused(_hostiles,n)
+	_pilot.point = (feet-cam).round()
+	var direction := _light.prepare(_pilot,dive,cam,feet-Vector2(0,11.5),Vector2(8.0,11.5))
+	if feet.y>0:
+		_ground_shade(feet,9.5,direction)
+	_overlay.queue_redraw()
+
+
+func _instance(layer: Node2D, index: int, role: int) -> Lighting.Figure:
+	if layer.get_child_count()<=index:
+		return _light.figure(layer,self,role)
+	return layer.get_child(index) as Lighting.Figure
+
+
+func _unused(layer: Node2D, from: int) -> void:
+	for j in range(from,layer.get_child_count()):
+		var old := layer.get_child(j) as Lighting.Figure
+		if old.visible:
+			old.hide()
+			old.probe = Vector2.INF
+			old.m = {}
+
+
+func _ground_shade(feet: Vector2, radius: float, axis: Vector2) -> void:
+	var x := floori(feet.x/20)
+	var y := ceili((feet.y-3)/20.0)
+	var surface := y*20.0
+	if surface-feet.y>29:return
+	if not dive.cave.solid(x,y):
+		y+=1
+		surface+=20
+		if surface-feet.y>29 or not dive.cave.solid(x,y):return
+	_light.shadow(self,Vector2(feet.x,surface)-cam,radius,axis,maxf(0,surface-feet.y))
+
+
+func _wildlife() -> void:
+	var n := 0
+	if dive.life and not dive.fauna.boss_active:
+		for m in dive.life.actors:
+			if not m.awake or not SCREEN.has_point(m.p-cam):
+				continue
+			var actor := _instance(_wild,n,Lighting.Role.SPECIMEN)
+			n+=1
+			actor.m=m
+			var size: Vector2=m.size*.5
+			var axis:=_light.prepare(actor,dive,cam,m.p,size)
+			if m.kind in [0,1,2,4,6]:
+				_ground_shade(m.root,size.x*.86,axis)
+	_unused(_wild,n)
+
+
+func _draw_cable(c: CanvasItem) -> void:
+	_tether(c,dive.elapsed)
 	for cache in dive.caches:
 		var p: Vector2 = dive.cache_pos(cache) - cam
 		if SCREEN.has_point(p):
-			_cache(p, t, cache)
-	for m in dive.fauna.mobs:
-		var p: Vector2 = (m.p - cam).round()
-		if SCREEN.has_point(p):
-			_beast(p, t, m)
-	_diver((feet - cam).round(), t)
-	dive.cave.foreground(self, cam, feet, t)
-	_combat_fx()
+			_cache(c,p,dive.elapsed,cache)
+
+
+func _draw_surface_fx(c: CanvasItem) -> void:
+	_socket(c)
+	dive.cave.foreground(c,cam,dive.actor+dive.FOOT,dive.elapsed)
+	_combat_fx(c)
 	if dive.hover_cell != dive.NONE and not dive.recovering:
-		_reticle(dive.hover_cell, t)
+		_reticle(c,dive.hover_cell,dive.elapsed)
 
 
 func _box(origin: Vector2, x: int, y: int, w: int, h: int, color: Color) -> void:
 	draw_rect(Rect2(origin + Vector2(x, y), Vector2(w, h)), color)
 
 
+func _pixel(c: CanvasItem, origin: Vector2, x: int, y: int, w: int, h: int, color: Color) -> void:
+	c.draw_rect(Rect2(origin + Vector2(x, y), Vector2(w, h)), color)
+
+
 func _surface(p: Vector2, t: float) -> void:
 	Vista.lander(self, p + Vector2(122, 0), t, 1, Game.s.shop.hangar, Game.s.shop.stove,
-		0.75, 0.0, false, Game.s.biome, 3 + int(Game.s.shop.seats))
+		0.75, 0.0, false, Game.s.biome, int(Game.s.get("base_seats",3)) + int(Game.s.shop.seats))
 	# A riveted portable gantry, bolted just outside the vertical shaft.
 	var iron := Color("364260")
 	var steel := Color("7287a5")
@@ -203,45 +296,89 @@ func _surface(p: Vector2, t: float) -> void:
 	draw_line(p + Vector2(18, -5.5), p + Vector2(21, -5.5), Color("227b82"), 0.6)
 
 
-func _tether(t: float) -> void:
-	var points := PackedVector2Array()
-	points.append((dive.rope.anchor - cam + Vector2(0, -30)).round())
-	for bend in dive.rope.bends:
-		if bend != dive.rope.anchor or dive.rope.length > 20.0:
-			points.append((bend - cam).round())
-	var guides := points.size()
-	var mount: Vector2 = (dive.actor - cam + Vector2(-dive.facing * 7, -2)).round()
-	if points[-1].y < mount.y - 12:
-		points.append(mount + Vector2(-dive.facing, -10))
-	points.append(mount)
-	var taut: bool = dive.rope.length > dive.rope.max_length - 2.0
-	var color := RED if taut else (MINT if dive.suspended else AMBER)
-	draw_polyline(points, Color("161832e6"), 3.0)
-	draw_polyline(points, color, 1.0)
-	var step := fposmod((-32.0 if dive.climbing else 7.0) * t, 12.0)
-	for i in range(1, points.size()):
-		var delta := points[i] - points[i - 1]
-		var span := delta.length()
+func _coupler(c: CanvasItem, at: Vector2, axis: Vector2, lamp: Color, heavy: bool) -> void:
+	var cross := axis.orthogonal()
+	if cross.dot(Vector2(-0.65, -1.0)) < 0:
+		cross = -cross
+	var half_width := 2.18 if heavy else 1.68
+	var sleeve := 3.55 if heavy else 2.55
+	c.draw_line(at - cross * half_width, at + cross * half_width, Color("121324"), sleeve)
+	c.draw_line(at - cross * (half_width - 0.49), at + cross * (half_width - 0.49), Color("66778e"), sleeve - 0.93)
+	c.draw_line(at + cross * 0.50, at + cross * (half_width - 0.42), Color("bad3dc"), sleeve - 1.1)
+	if heavy:
+		c.draw_line(at - cross * 1.22, at + cross * 1.22, Color("36445a"), 1.1)
+		c.draw_line(at - cross * 0.22, at + cross * 1.3, lamp, 1.0)
+
+
+func _tether(c: CanvasItem, t: float) -> void:
+	var hose = dive.rope.hose
+	if hose.points.size() < 2:
+		return
+	var line := PackedVector2Array()
+	var light := PackedVector2Array()
+	for point in hose.points:
+		# Half-pixel quantization preserves the pixel-metal edge at low speed.
+		var v: Vector2 = ((point - cam) * 2.0).round() * 0.5
+		if not line.is_empty() and line[-1].distance_squared_to(v) < 0.16:
+			continue
+		line.append(v)
+		light.append(v - Vector2(0.39, 0.39))
+	if line.size() < 2:
+		return
+	var limit := clampf((dive.rope.length - dive.rope.max_length + 22) / 22.0, 0, 1)
+	var hot := Color("db803d").lerp(Color("fa493c"), limit)
+	var lamp := Color("8ff8fa") if dive.climbing else (MINT if dive.suspended else Color("ffde80"))
+	if limit > 0.96:
+		lamp = Color("ff8460").lerp(CREAM, 0.35 + 0.3 * sin(t * 9.0))
+	c.draw_polyline(line, Color("202136"), 3.83)
+	c.draw_polyline(line, Color("854b39"), 2.75)
+	c.draw_polyline(line, hot, 1.96)
+	c.draw_polyline(light, Color("efd193"), 0.70)
+	# Count from the collar so the ferrules move with the metal, paying out
+	# of the surface drum on descent and disappearing into it on recovery.
+	var step := 5.0
+	var index := 0
+	for i in range(line.size() - 1, 0, -1):
+		var a := line[i]
+		var span := a.distance_to(line[i - 1])
+		var axis := (line[i - 1] - a).normalized()
 		while step < span:
-			var a := points[i - 1] + delta.normalized() * step
-			if SCREEN.has_point(a):
-				_box(a.round(), -1, -1, 2, 2, Color("faefbb") if not taut else Color("ffab94"))
-			step += 12.0
+			var at := a + axis * step
+			if SCREEN.has_point(at):
+				if index % 4 == 1:
+					_coupler(c, at, axis, lamp, index % 8 == 1)
+				else:
+					var rib := axis.orthogonal() * 1.03 + axis * 0.42
+					c.draw_line(at - rib, at + rib, Color("863c24e6"), 0.57)
+			step += 4.8
+			index += 1
 		step -= span
-		if i < guides and i > 1:
-			_box(points[i], -2, -2, 4, 4, INK)
-			_box(points[i], -1, -1, 2, 2, color)
+	for i in range(1, hose.pins.size() - 1):
+		var p: Vector2 = hose.pins[i] - cam
+		if SCREEN.has_point(p):
+			_coupler(c, p, (hose.pins[i + 1] - hose.pins[i - 1]).normalized(), lamp, true)
+	var mount: Vector2 = hose.mount - cam
+	var tip := (line[-2] - line[-1]).normalized()
+	_coupler(c, mount + tip * 2.4, tip, lamp, true)
 	if dive.suspended:
-		_box(mount, -3, -11, 6, 5, INK)
-		_box(mount, -2, -10, 4, 3, MINT)
-		_box(mount, -1, -10, 2, 1, CREAM)
+		_coupler(c, mount + tip * 6.6, tip, MINT, true)
 
 
-func _diver(p: Vector2, t: float) -> void:
+func _socket(c: CanvasItem) -> void:
+	var mount: Vector2 = dive.rope.hose.mount
+	if absf(mount.x - dive.actor.x) < 4.25:
+		return
+	var p := (mount - cam).round()
+	var light := MINT if dive.suspended or dive.climbing else Color("ffe39a")
+	c.draw_circle(p, 2.25, Color("121427"))
+	c.draw_circle(p, 1.60, Color("c78043"))
+	c.draw_circle(p, 0.97, Color("33405a"))
+	c.draw_rect(Rect2(p - Vector2(0.58, 0.95), Vector2(1.05, 0.85)), light)
+
+
+func _diver(p: Vector2, t: float, c: CanvasItem) -> void:
 	var action := "idle"
 	var gear := "drill"
-	if dive.grounded:
-		_box(p, -8, -1, 16, 2, Color("0d102772"))
 	if dive.invincible > 0.6:
 		action = "hurt"
 	elif dive.firing > 0.0:
@@ -256,82 +393,66 @@ func _diver(p: Vector2, t: float) -> void:
 	elif absf(dive.vel.x) > 7:
 		action = "walk"
 	var pitch := atan2(dive.aim.y, absf(dive.aim.x))
-	Cast.chef(self, p, t, dive.facing, action, gear, 1.0, pitch)
+	Cast.chef(c, p, t, dive.facing, action, gear, 1.0, pitch)
 	if dive.invincible > 0.0 and sin(t * 37.0) > 0.0:
-		_box(p, -9, -17, 2, 5, RED)
-		_box(p, 8, -18, 2, 5, RED)
+		_pixel(c, p, -9, -17, 2, 5, RED)
+		_pixel(c, p, 8, -18, 2, 5, RED)
 
 
-func _beast(p: Vector2, t: float, m: Dictionary) -> void:
-	var boss: bool = m.kind == "boss"
-	var feet := p + Vector2(0, dive.fauna.BOSS_HALF_HEIGHT if boss else 7)
+func _beast(p: Vector2, t: float, m: Dictionary, c: CanvasItem = null) -> void:
+	if m.kind == "boss":
+		dive.fauna.paint(self, p + Vector2(0, dive.fauna.BOSS_HALF_HEIGHT), t, m, m.state)
+		return
+	var feet := p + Vector2(0, 7)
 	var action: String = m.state
 	if action == "charge":
 		action = "windup"
-		_warning(p, t, m)
+		_warning(c, p, t, m)
 	elif m.hurt > 0:
 		action = "hurt"
 	if m.kind == "bat":
 		feet.y += roundf(sin(t * 7.0 + m.home.x) * 2.0)
-	else:
-		var half := 27 if boss else 8
-		_box(feet, -half, -1, half * 2, 2, Color("100e2c80"))
-	Cast.beast(self, feet, t + fposmod(m.home.x, 1.37), m.kind, int(m.facing), action,
-		1.5 if boss else 1.0)
-	if not boss and (m.hp < m.total or m.state == "charge"):
-		_box(p, -10, -16, 20, 4, INK)
-		_box(p, -9, -15, maxi(1, roundi(18.0 * m.hp / m.total)), 2, RED)
-	if boss and m.state == "charge":
-		# Cyan ticks on a charging core communicate the pulse opening.
-		for i in 4:
-			var u := Vector2.from_angle(i * PI / 2 + t * 2.2)
-			_box(p + (u * 33).round(), -1, -1, 3, 3, MINT)
+	dive.fauna.paint(c, feet, t, m, action)
+	if m.hp < m.total or m.state == "charge":
+		_pixel(c, p, -10, -16, 20, 4, INK)
+		_pixel(c, p, -9, -15, maxi(1, roundi(18.0 * m.hp / m.total)), 2, RED)
 
 
-func _warning(p: Vector2, t: float, m: Dictionary) -> void:
+func _warning(c: CanvasItem, p: Vector2, t: float, m: Dictionary) -> void:
 	var fraction: float = clampf(1.0 - m.timer / m.duration, 0.0, 1.0)
 	var target: Vector2 = (m.target - cam).round()
 	var alpha := 0.32 + 0.55 * fraction
 	var paint := Color("ff584c")
 	match m.pattern:
 		"laser":
-			draw_line(p, target, Color(paint, 0.12 + fraction * 0.12), 7)
-			draw_dashed_line(p, target, Color(paint, alpha), 2, 5)
-			draw_line(p, p.lerp(target, fraction), Color("ffe3a5"), 1)
-		"quake":
-			for offset in dive.fauna.QUAKES:
-				var base := Vector2(target.x + offset, p.y + dive.fauna.BOSS_HALF_HEIGHT - 1)
-				_box(base, -11, -52, 22, 52, Color(paint, fraction * 0.24))
-				_box(base, -11, -2, 22, 2, paint)
-				_box(base, -11, -3, int(22.0 * fraction), 1, CREAM)
-				for i in 3:
-					var y := -int(fposmod(t * 36 + i * 17, 52))
-					_box(base, -2, y, 4, 2, Color(paint, alpha))
+			c.draw_line(p, target, Color(paint, 0.12 + fraction * 0.12), 7)
+			c.draw_dashed_line(p, target, Color(paint, alpha), 2, 5)
+			c.draw_line(p, p.lerp(target, fraction), Color("ffe3a5"), 1)
 		_:
 			var reach: float = dive.fauna.STATS[m.kind][4]
-			draw_circle(p, reach, Color(paint, 0.12))
-			draw_arc(p, reach, -PI / 2, -PI / 2 + TAU * fraction, 24, Color(paint, alpha), 1)
-			_box(p, -1, -25, 2, 5, AMBER)
-			_box(p, -1, -19, 2, 1, CREAM)
+			c.draw_circle(p, reach, Color(paint, 0.12))
+			c.draw_arc(p, reach, -PI / 2, -PI / 2 + TAU * fraction, 24, Color(paint, alpha), 1)
+			_pixel(c, p, -1, -25, 2, 5, AMBER)
+			_pixel(c, p, -1, -19, 2, 1, CREAM)
 
 
-func _cache(p: Vector2, t: float, entry: Dictionary) -> void:
+func _cache(c: CanvasItem, p: Vector2, t: float, entry: Dictionary) -> void:
 	var color := MINT
 	if entry.kind == "lost":
 		color = RED
 	if entry.items.has("core"):
 		color = AMBER
-	_box(p, -8, -7, 16, 15, INK)
-	_box(p, -7, -6, 14, 12, Color("394667"))
-	_box(p, -6, -5, 12, 1, color)
-	_box(p, -7, 5, 14, 1, color)
-	Cast.item(self, p, "core" if entry.items.has("core") else "pack")
+	_pixel(c, p, -8, -7, 16, 15, INK)
+	_pixel(c, p, -7, -6, 14, 12, Color("394667"))
+	_pixel(c, p, -6, -5, 12, 1, color)
+	_pixel(c, p, -7, 5, 14, 1, color)
+	Cast.item(c, p, "core" if entry.items.has("core") else "pack")
 	var y := -15 + roundi(sin(t * 4.0) * 2.0)
 	for i in 4:
-		_box(p, i - 4, y + i, 9 - i * 2, 1, color)
+		_pixel(c, p, i - 4, y + i, 9 - i * 2, 1, color)
 
 
-func _combat_fx() -> void:
+func _combat_fx(c: CanvasItem) -> void:
 	for e in _effects:
 		var u: float = e.age / e.ttl
 		var tint := Color(e.color, 1.0 - u)
@@ -340,25 +461,25 @@ func _combat_fx() -> void:
 			"beam":
 				var tip: Vector2 = (e.b - cam).round()
 				var weight := maxf(1.0, e.size * (1.0 - u))
-				draw_line(from, tip, Color(tint, tint.a * 0.32), weight + 6)
-				draw_line(from, tip, tint, weight + 2)
-				draw_line(from, tip, Color("fff5d7", tint.a), weight)
+				c.draw_line(from, tip, Color(tint, tint.a * 0.32), weight + 6)
+				c.draw_line(from, tip, tint, weight + 2)
+				c.draw_line(from, tip, Color("fff5d7", tint.a), weight)
 			"ring":
-				draw_arc(from, maxf(0.3, e.size * sqrt(u)), 0.0, TAU, 36, tint, 1.5)
+				c.draw_arc(from, maxf(0.3, e.size * sqrt(u)), 0.0, TAU, 36, tint, 1.5)
 			"slash":
 				var middle: float = e.phi - 1.10 + 2.2 * u
-				draw_arc(from, e.size - 4, middle - 0.88, middle + 0.79, 17, Color(tint, tint.a * 0.36), 5)
-				draw_arc(from, e.size - 1, middle - 0.74, middle + 0.76, 16, tint, 2)
+				c.draw_arc(from, e.size - 4, middle - 0.88, middle + 0.79, 17, Color(tint, tint.a * 0.36), 5)
+				c.draw_arc(from, e.size - 1, middle - 0.74, middle + 0.76, 16, tint, 2)
 	for bit in _pieces:
 		var p: Vector2 = (bit.p - cam).round()
 		var side := maxi(1, ceili(bit.size * minf(1.0, bit.life * 7.0)))
-		_box(p, 0, 0, side, side, bit.tint)
+		_pixel(c, p, 0, 0, side, side, bit.tint)
 		if side >= 2:
-			_box(p, 0, side - 1, side, 1, bit.tint.darkened(0.33))
-			_box(p, 0, 0, 1, 1, CREAM)
+			_pixel(c, p, 0, side - 1, side, 1, bit.tint.darkened(0.33))
+			_pixel(c, p, 0, 0, 1, 1, CREAM)
 
 
-func _reticle(cell: Vector2i, t: float) -> void:
+func _reticle(c: CanvasItem, cell: Vector2i, t: float) -> void:
 	var p: Vector2 = dive.center_of(cell) - cam
 	var active: bool = dive.drill_cell == cell
 	var invalid: bool = dive.cave.hardness(cell.x, cell.y) < 0.0
@@ -367,16 +488,16 @@ func _reticle(cell: Vector2i, t: float) -> void:
 	var paint := RED if invalid else (AMBER if active else Color("ffead8"))
 	if dive.surveying:
 		paint = Color("95e7ff")
-	draw_rect(Rect2(p - Vector2(10, 10), Vector2(20, 20)), Color(paint, 0.09 + 0.05 * sin(t * 8.0)))
+	c.draw_rect(Rect2(p - Vector2(10, 10), Vector2(20, 20)), Color(paint, 0.09 + 0.05 * sin(t * 8.0)))
 	for dx in [-1, 1]:
 		for dy in [-1, 1]:
 			var a := p + Vector2(dx * 10, dy * 10)
-			draw_line(a, a - Vector2(dx * 5, 0), paint, 2)
-			draw_line(a, a - Vector2(0, dy * 5), paint, 2)
+			c.draw_line(a, a - Vector2(dx * 5, 0), paint, 2)
+			c.draw_line(a, a - Vector2(0, dy * 5), paint, 2)
 	if active and not invalid:
-		_box(p, -11, 11, 22, 4, INK)
-		_box(p, -10, 12, maxi(1, roundi(20 * dive.drill_part)), 2, AMBER)
+		_pixel(c, p, -11, 11, 22, 4, INK)
+		_pixel(c, p, -10, 12, maxi(1, roundi(20 * dive.drill_part)), 2, AMBER)
 		var u: float = dive.drill_part
 		for i in range(ceili(5 * u)):
 			var a := Vector2.from_angle(i * 2.4)
-			draw_line(p, (p + a * 8.0 * u).round(), Color("25193099"), 1)
+			c.draw_line(p, (p + a * 8.0 * u).round(), Color("25193099"), 1)

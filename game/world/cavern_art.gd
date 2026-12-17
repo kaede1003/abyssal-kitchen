@@ -5,6 +5,12 @@ extends RefCounted
 const Atlas = preload("res://game/world/cavern_atlas.gd")
 const Depth = preload("res://game/world/cavern_depth.gd")
 const Vista = preload("res://game/art/vista.gd")
+const Habitats = preload("res://game/world/habitats.gd")
+const CURRENTS = preload("res://game/art/strata/currents.png")
+const Ledge = preload("res://game/world/ledge.gd")
+const NEIGHBOURS := Atlas.PORTS
+const CANOPY := [0, 3, 0, 0, 1, 4, 4, 5, 2, 4, 8, 8, 5, 4, 7, 6, 8]
+const INSET := Vector2(40, 40)
 const TILE := 20
 const BLOCK := Vector2(20, 20)
 const LIQUID := {
@@ -18,7 +24,12 @@ const MOTES := [
 ]
 
 var _atlas := Atlas.new()
+var _ledges := Ledge.new()
 var _depth := Depth.new()
+var revision := 0
+var _sky_key := -1
+var _tints := {}
+var _mantle: ArrayMesh
 var _cache_key := Vector2i(-1000, 0)
 var _known := {}
 var _lights: Array[Block] = []
@@ -39,13 +50,22 @@ class Block:
 	var upper_growth := -1
 	var lower_growth := -1
 	var deposit := -1
+	var joints := 0
+	var visible_joints := 0
+	var matrix := Rect2()
+	var section := PackedByteArray()
+	var habitat := 0
 	var fluid := false
+	var height := TILE
+	var cell: Vector2i
+	var socket := false
+	var cracked := false
 	var back := 0
 	var facet := Rect2()
 
 
 func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> void:
-	_depth.paint(c, cam)
+	_depth.paint(c, cam, mine, player, t)
 	_haze(c, cam, t, mine.biome)
 	if cam.y < 0:
 		c.draw_set_transform(Vector2(0, -206 - cam.y))
@@ -53,59 +73,104 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 		c.draw_set_transform(Vector2.ZERO)
 	_cache(mine, cam)
 	_relief(c, cam)
+	for block in _land:
+		var at := block.origin - cam
+		if block.upper_growth >= 0:
+			Ledge.sprig(c, at, block, block.upper_growth, t)
+		if block.lower_growth >= 0:
+			Ledge.sprig(c, at + Vector2(0, 20), block, block.lower_growth, t)
+	if mine.get("sites") != null:
+		_silhouette(c, mine.sites, cam)
+		mine.sites.backdrop(c,cam,t)
 	var altar := Vector2(mine.gate * TILE) + Vector2(10, 96) - cam
 	if absf(altar.x - 240) < 440 and absf(altar.y - 135) < 245:
 		_sanctum(c, altar, t)
 	if cam.y < 204:
 		_daylight(mine, c, cam, t)
-	for block in _land:
-		var at := block.origin - cam
-		if block.upper_growth >= 0:
-			_fringe(c, at + Vector2(-8, -56), block.zone, block.upper_growth)
-		if block.lower_growth >= 0:
-			_fringe(c, at + Vector2(-10, 20), block.zone, block.lower_growth)
 	for pool in _water:
-		_liquid(c, pool.origin - cam, pool.kind, pool.variation, t, pool.above)
+		var fill: float = mine.fluid_level(pool.cell.x, pool.cell.y)
+		pool.height = clampi(roundi(fill * TILE), 1, TILE)
+		pool.above = mine.tile(pool.cell.x, pool.cell.y - 1) != pool.kind or mine.fluid_level(pool.cell.x, pool.cell.y - 1) <= 0.10
+		_profile(mine, pool)
+		var down := pool.cell + Vector2i.DOWN
+		var jet: bool = pool.height < TILE and (not pool.above or (
+			not mine.solid(down.x, down.y) and mine.falling_at(down.x, down.y) == "air"
+			and mine.fluid_level(down.x, down.y) < 1.0))
+		_liquid(c, pool.origin - cam, pool, t, jet, mine)
+	_depth.atmosphere.shoal(c, cam, mine, _water, t)
 	for block in _land:
 		if block.facet.size.x > 0:
 			var at := block.origin - cam - Vector2(0, Atlas.FACET - TILE)
-			c.draw_texture_rect_region(Atlas.sheet, Rect2(at, block.facet.size), Rect2(block.facet.position * Atlas.DETAIL, block.facet.size * Atlas.DETAIL))
+			c.draw_texture_rect_region(Atlas.sheet, Rect2(at, block.facet.size), Rect2(block.facet.position * Atlas.DETAIL + Atlas.BIAS, block.facet.size * Atlas.DETAIL))
+	# Draw one continuous geological sheet, then raised edges and inlays.
+	if _mantle != null:
+		c.draw_mesh(_mantle, Atlas.MATRIX, Transform2D(0.0, -cam))
+	_ledges.paint(c, cam)
 	for block in _land:
 		var at := block.origin - cam
 		if block.kind == "bedrock" or block.kind == "gate":
 			_slab(c, at, block.kind, block.variation)
 		else:
-			_terrain(c, at, block)
+			_terrain(c, at, block, mine)
+			if block.cracked:
+				_fault(c, at, t)
+			elif block.socket:
+				_mount(c, at)
+	var known := PackedByteArray()
+	var lit := PackedByteArray()
+	var dive: Variant = c.get("dive") if "dive" in c else null
+	if is_instance_valid(dive) and "seen" in dive:
+		known = dive.seen
+		if "sight" in dive:
+			lit = dive.sight.visible
+	var minerals: Array[Block] = []
+	for block in _land:
+		if block.deposit < 0 or not charted(known, block.cell):
+			continue
+		block.visible_joints = chart_links(known, block.cell, block.joints)
+		minerals.append(block)
+	_atlas.ore_field(c, cam, minerals, mine.seed_id)
+	for pool in _water:
+		_meniscus(c, mine, pool, cam, t)
+	if mine.get("sites") != null:
+		mine.sites.paint(c,cam,t)
+	_falling(mine, c, cam, t)
 	var pos := (player - cam).round() - Vector2(0, 10)
-	var blind := clampf(player.y / 330.0, 0, 1)
+	var lamp_in_frame := Rect2(0,0,480,270).has_point(pos)
+	if not lamp_in_frame:
+		pos=Vector2(240,135)
+	var blind := clampf((cam.y + pos.y + 10) / 410.0, 0, 1)
 	if blind > 0.0:
 		c.draw_texture_rect(Atlas.shade, Rect2(pos - Vector2(540, 540), Vector2(1080, 1080)),
-				false, Color(0.024, 0.036, 0.115, 0.66 * blind))
-		_glow(c, pos, 82, Color("ffce84"), 0.14 + 0.012 * sin(t * 3))
-		# Exposed mineral facets stay legible in the lantern's falloff.
-		for block in _land:
-			if block.deposit >= 0:
-				var at := block.origin - cam
-				var d := pos.distance_to(at + Vector2(10, 10))
-				var reflectance := 0.48 if block.deposit < 2 else 0.27
-				var strength := clampf((d - 64) / 151, 0, 1) * reflectance * blind
-				if strength > 0.02:
-					_piece(c, at, block.deposit * 4 + block.variation % 4, 9, Color(1, 1, 1, strength))
-	_emit(c, cam, t)
+				false, Color(0.024, 0.036, 0.115, 0.65 * blind))
+		if lamp_in_frame:
+			_glow(c, pos, 82, Color("ffce84"), 0.14 + 0.012 * sin(t * 3))
+	_emit(c, cam, t, lit)
 	_dust(mine, c, cam, t)
 
 
 func foreground(_mine, c: CanvasItem, cam: Vector2, _player: Vector2, t: float) -> void:
 	for pool in _water:
-		var p := pool.origin - cam
+		if pool.height <= 2:
+			continue
+		var p := pool.origin - cam + Vector2(0, TILE - pool.height)
 		var palette: Array = LIQUID[pool.kind]
-		var opaque := 0.44 if pool.kind == "lava" else 0.25
-		_r(c, p, 0, 0, 20, 20, Color(palette[2], opaque))
+		var opaque := 0.21 if pool.kind == "lava" else 0.16
+		var width := 2 if pool.section.size() else TILE
+		for dx in range(0, TILE, width):
+			var depth := int(pool.section[dx / 2]) if width == 2 else pool.height
+			var top := p + Vector2(dx, pool.height - depth)
+			_r(c, top, 0, 0, width, depth, Color(palette[2], opaque))
+			if pool.above:
+				c.draw_rect(Rect2(top, Vector2(width,.5)), Color(palette[0], 0.56))
 		if pool.above:
-			_r(c, p, 0, 0, 20, 1, Color(palette[0], 0.84))
-			var drift := roundf(5 * sin(t * 2.9 + pool.origin.x))
-			c.draw_rect(Rect2(p + Vector2(6 + drift, 1.5), Vector2(6, 0.5)), Color(palette[0], 0.8))
-			c.draw_rect(Rect2(p + Vector2(7 - drift, 4.5), Vector2(4, 0.5)), Color(palette[0], 0.46))
+			var u := 6 + roundi(5 * sin(t * 2.9 + pool.origin.x)) if width == TILE else 8
+			_r(c, p, u, 1, 4, 1, Color(palette[0], 0.69))
+			if pool.height > 6 and width == TILE:
+				c.draw_rect(Rect2(p + Vector2(14 - u, 4.5), Vector2(4, 0.5)), Color(palette[0], 0.34))
+	if _mine.get("sites") != null:
+		_mine.sites.spill(c,cam,t)
+	_depth.veil(c, cam, _mine, _player)
 
 
 func _r(c: CanvasItem, p: Vector2, x: int, y: int, w: int, h: int, color: Color) -> void:
@@ -113,7 +178,7 @@ func _r(c: CanvasItem, p: Vector2, x: int, y: int, w: int, h: int, color: Color)
 
 
 func _piece(c: CanvasItem, p: Vector2, column: int, row: int, tint: Color = Color.WHITE) -> void:
-	c.draw_texture_rect_region(Atlas.sheet, Rect2(p, BLOCK), Rect2(Vector2(column, row) * TILE * Atlas.DETAIL, BLOCK * Atlas.DETAIL), tint)
+	c.draw_texture_rect_region(Atlas.sheet, Rect2(p, BLOCK), Rect2(Vector2(column, row) * TILE * Atlas.DETAIL + Atlas.BIAS, BLOCK * Atlas.DETAIL), tint)
 
 
 func _zone(y: int, biome: int) -> int:
@@ -133,8 +198,11 @@ func _zone(y: int, biome: int) -> int:
 
 
 func invalidate(x: int, y: int) -> void:
-	# A removed voxel can expose four faces and two vertical plant sites.
+	revision += 1
+	# Corner seams also change when diagonal material disappears.
 	_cache_key = Vector2i(-1000, 0)
+	for d: Vector2i in NEIGHBOURS:
+		_known.erase(Vector2i(x, y) + d)
 	for dx in [-2, -1, 1, 2]:
 		_known.erase(Vector2i(x + dx, y))
 	for v in range(y - 2, y + 3):
@@ -144,7 +212,11 @@ func invalidate(x: int, y: int) -> void:
 func _cache(mine, cam: Vector2) -> void:
 	# Rebuild this compact slice only on entering a new tile or excavating.
 	var key := Vector2i((cam / TILE).floor())
-	if key == _cache_key:
+	if _sky_key != _depth.atmosphere.climate:
+		_sky_key = _depth.atmosphere.climate
+		_known.clear()
+		_tints.clear()
+	elif key == _cache_key:
 		return
 	_cache_key = key
 	_land.clear()
@@ -165,25 +237,87 @@ func _cache(mine, cam: Vector2) -> void:
 				continue
 			if block.fluid:
 				_water.append(block)
-				if block.above:
-					_lights.append(block)
+				_lights.append(block)
 			else:
 				_land.append(block)
 				if block.kind == "gate" or (block.deposit >= 0 and block.kind != "stone"):
 					_lights.append(block)
 
 
+	_ground(mine.seed_id)
+
+
+func _vertex_tint(corner: Vector2i, seed_id: int) -> Color:
+	if _tints.has(corner):
+		return _tints[corner]
+	# Use the same colour at a shared corner, irrespective of which block
+	# is painted first. The tint varies without changing the rock texture.
+	var tone := Color(0, 0, 0, 0)
+	for u in range(-2, 2):
+		for v in range(-2, 2):
+			var z := Habitats.zone_at(corner.x + u, corner.y + v, seed_id, _sky_key)
+			tone += Atlas.TERRAIN[z]
+	tone = Color((tone / 16.0).darkened(0.08), 1.0)
+	_tints[corner] = tone
+	return tone
+
+
+func _ground(seed_id: int) -> void:
+	_ledges.rebuild(_land, seed_id, _sky_key)
+	# A single flat indexed 2D draw for the visible geology. The geometry
+	# is rebuilt only for the camera's new tile or an edited cell.
+	var xy := PackedVector2Array()
+	var uv := PackedVector2Array()
+	var rgba := PackedColorArray()
+	var ids := PackedInt32Array()
+	var texture_size := Atlas.MATRIX.get_size()
+	for b in _land:
+		if b.matrix.size.x == 0:
+			continue
+		var i := xy.size()
+		for d: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.ONE, Vector2i.DOWN]:
+			xy.append(b.origin + Vector2(d) * BLOCK)
+			uv.append((b.matrix.position + Vector2(d) * INSET + Atlas.BIAS) / texture_size)
+			rgba.append(_vertex_tint(b.cell + d, seed_id))
+		ids.append_array(PackedInt32Array([i, i + 1, i + 2, i, i + 2, i + 3]))
+	_mantle = null
+	if xy.is_empty():
+		return
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = xy
+	data[Mesh.ARRAY_TEX_UV] = uv
+	data[Mesh.ARRAY_COLOR] = rgba
+	data[Mesh.ARRAY_INDEX] = ids
+	_mantle = ArrayMesh.new()
+	_mantle.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+
+
 func _make_block(mine, x: int, y: int) -> Block:
 	var kind: String = mine.tile(x, y)
-	var mask3d: int = mine.volume.column(x, y)
-	if kind == "air" and not mask3d:
+	if kind.begins_with("site_"):
 		return null
+	var shadow := 0
+	if kind == "air" or LIQUID.has(kind):
+		for i in NEIGHBOURS.size():
+			var q: Vector2i = Vector2i(x, y) + NEIGHBOURS[i]
+			if mine.solid(q.x, q.y):
+				shadow |= 1 << i
+		if not shadow and kind == "air":
+			return null
 	var b := Block.new()
+	b.cell = Vector2i(x, y)
+	b.socket = mine.physics.mount.has(y * mine.WIDTH + mine.HALF_WIDTH + x)
+	b.cracked = x == 3 and y == 6 and kind == "rock" and mine.tile(4, 6) == "rock"
 	var h := absi(hash(Vector3i(x, y, mine.seed_id)))
 	b.origin = Vector2(x * TILE, y * TILE)
 	b.variation = h
 	b.kind = kind
-	b.zone = _zone(y + (1 if y > 2 and h % 6 == 0 else 0), mine.biome)
+	b.back = shadow
+	if kind == "air":
+		return b
+	b.habitat = Habitats.zone_at(x, y, mine.seed_id, _depth.atmosphere.climate)
+	b.zone = mine.biome if y == 0 else CANOPY[b.habitat]
 	if LIQUID.has(kind):
 		b.above = mine.tile(x, y - 1) != kind
 		b.fluid = true
@@ -192,72 +326,112 @@ func _make_block(mine, x: int, y: int) -> Block:
 	b.left = not mine.solid(x - 1, y)
 	b.right = not mine.solid(x + 1, y)
 	b.below = not mine.solid(x, y + 1)
-	# Do not cover the open portion of a narrow one-block passage.
-	var pocket := kind == "air" and not b.above and not b.right
-	var narrow: bool = (b.right and mine.solid(x + 2, y)) or (b.above and mine.solid(x, y - 2))
-	if pocket or (kind != "air" and (b.above or b.right) and not narrow):
-		for z in range(6, 2, -1):
-			if mask3d & (1 << z):
-				b.back = z
-				break
-	if kind == "air":
-		return b
 	if kind != "gate" and kind != "bedrock":
 		b.deposit = Atlas.ORES.find(kind)
-		if b.above and h % 5 != 1 and mine.tile(x, y - 1) == "air":
-			var tall: bool = y > 0 and mine.tile(x, y - 2) == "air"
-			var group := 0
-			if tall and h % 7 in [1, 4]:
-				group = 4
-			elif tall and h % 3 == 1:
-				group = 12
-			b.upper_growth = group + (h >> 7) % 4
-		if b.below and mine.tile(x, y + 1) == "air" and mine.tile(x, y + 2) == "air":
-			if (h % 4 in [1, 2] and y < 42) or (h % 4 == 1 and y > 53):
-				b.lower_growth = 8 + (h >> 4) % 4
+		_substrate(mine, b)
+		Ledge.exposure(mine, b)
 	var mask := int(b.above) + 2 * int(b.right)
-	if mask > 0:
+	if mask > 0 and y == 0:
 		var tex_x := ((mask - 1) * 4 + h % 4) * Atlas.FACET
 		var tex_y := Atlas.FACET_TOP + b.zone * Atlas.FACET
 		b.facet = Rect2(tex_x, tex_y, Atlas.FACET, Atlas.FACET)
 	return b
 
 
+func _silhouette(c: CanvasItem, sites, cam: Vector2) -> void:
+	# Clear a little contrast around interactive masonry, especially where
+	# distant vegetation or a bright shaft might compete with the controls.
+	for room in sites.rooms:
+		var area: Rect2i = room.area
+		var bounds := Rect2(Vector2(area.position) * TILE - cam, Vector2(area.size) * TILE)
+		if bounds.grow(42).intersects(Rect2(0, 0, 480, 270)):
+			var glow := bounds.grow(59.0 if room.micro else 86.0)
+			c.draw_texture_rect(Atlas.halo, glow, false, Color("081328ab"))
+
+
 func _relief(c: CanvasItem, cam: Vector2) -> void:
-	# Orthographic rear extrusions use the last occupied slice of a
-	# column. Fresh drill cuts instead expose their cool, dim rear wall.
-	for block in _rear:
-		var offset := (block.back - 3) * 2
-		if block.kind == "air":
-			var at := block.origin - cam + Vector2(1, -1) * (offset + 6)
-			_piece(c, at, (block.variation >> 9) % 16, block.zone, Color("4b4e759d"))
-		elif offset > 0:
-			var at := block.origin - cam + Vector2(1, -1) * offset - Vector2(0, 6)
-			var source := Rect2(block.facet.position * Atlas.DETAIL, block.facet.size * Atlas.DETAIL)
-			c.draw_texture_rect_region(Atlas.sheet, Rect2(at, block.facet.size), source, Color("8279a3"))
+	# Euclidean distance to adjacent walls, including diagonals. Mapping
+	# each cavity exactly once prevents doubled-dark bands in a tight turn.
+	for b in _rear:
+		var contact := Rect2(Vector2(b.back % 16, b.back / 16) * INSET + Atlas.BIAS, INSET)
+		c.draw_texture_rect_region(Atlas.CONTACT, Rect2(b.origin - cam, BLOCK), contact)
 
 
-func _terrain(c: CanvasItem, p: Vector2, b: Block) -> void:
-	var row := b.zone
-	var h := b.variation
-	var tint := Color.WHITE if b.above or b.left or b.right or b.below else Color("c4c3d4")
-	_piece(c, p, h % 16, row, tint)
-	if b.below:
-		_piece(c, p, 28 + h % 4, row)
-	if b.left:
-		_piece(c, p, 20 + (h >> 2) % 4, row)
-	if b.right:
-		_piece(c, p, 24 + (h >> 4) % 4, row)
-	if b.above:
-		_piece(c, p, 16 + (h >> 6) % 4, row)
-	if b.deposit >= 0:
-		_piece(c, p, b.deposit * 4 + h % 4, 9)
+static func charted(known: PackedByteArray, cell: Vector2i) -> bool:
+	# An editor panorama can explicitly omit the expedition's chart.
+	if known.is_empty():
+		return true
+	if absi(cell.x) > 48 or cell.y < 0 or cell.y > 80:
+		return false
+	var index := cell.y * 97 + cell.x + 48
+	return index < known.size() and known[index] != 0
 
 
-func _fringe(c: CanvasItem, p: Vector2, zone: int, index: int) -> void:
-	var start := Vector2(index * 40, Atlas.FRINGE_TOP + zone * 52)
-	var region := Rect2(start, Atlas.FRINGE_SIZE)
-	c.draw_texture_rect_region(Atlas.sheet, Rect2(p, region.size), Rect2(start * Atlas.DETAIL, region.size * Atlas.DETAIL))
+static func chart_links(known: PackedByteArray, p: Vector2i, raw: int) -> int:
+	# A blind end must not point towards a resource behind unexplored stone.
+	if not raw or known.is_empty():
+		return raw
+	var joints := 0
+	for i in range(8):
+		if raw & (1 << i) and charted(known, p + NEIGHBOURS[i]):
+			joints |= 1 << i
+	return joints
+
+
+func _substrate(mine, b: Block) -> void:
+	# Cell position samples one unbroken, periodically tiled rock field.
+	var x := b.cell.x
+	var y := b.cell.y
+	var offset := Vector2(posmod(x + mine.seed_id, 32), posmod(y + mine.seed_id / 37, 24))
+	b.matrix = Rect2(offset * INSET, INSET)
+	if b.deposit < 0:
+		return
+	# Physical adjacency is cached separately from the expedition chart.
+	# Discovery can change continuously without rebuilding solid geometry.
+	for index in NEIGHBOURS.size():
+		var q: Vector2i = b.cell + NEIGHBOURS[index]
+		if mine.tile(q.x, q.y) == b.kind:
+			b.joints |= 1 << index
+
+
+func _terrain(c: CanvasItem, p: Vector2, b: Block, _mine) -> void:
+	if b.above and b.cell.y == 0:
+		_piece(c, p, 16 + (b.variation >> 6) % 4, b.zone)
+	if b.kind == "dense":
+		_basalt(c, p, b.cell.x, b.habitat)
+
+
+func _meniscus(c: CanvasItem, mine, pool: Block, cam: Vector2, t: float) -> void:
+	if pool.height < 4:
+		return
+	var x := pool.cell.x
+	var y := pool.cell.y
+	var pos := pool.origin - cam + Vector2(0, TILE - pool.height)
+	var palette: Array = LIQUID[pool.kind]
+	var tint := Color.WHITE.lerp(palette[1],0.60)
+	var sparkle := 0.62 + 0.18 * sin(t * 2.2 + pool.variation % 61)
+	# Shore contact is computed from the current fill, so glints disappear
+	# during the same frame as a breached wall or a drained pool.
+	for side: int in [-1, 1]:
+		if not mine.solid(x + side, y):
+			continue
+		Ledge.seep(c, pos, pool.cell, pool.height, side, tint, t, pool.above)
+		var offset := 0 if side < 0 else 20
+		var at := pos + Vector2(offset, 0)
+		var inward := -side
+		var width := 3 if side < 0 else 2
+		var edge := 0 if side < 0 else -width
+		_r(c, at, edge, 1, width, pool.height - 1, Color("07122736"))
+		if pool.above and mine.tile(x + side, y - 1) != pool.kind:
+			_r(c, at, mini(0, 4 * inward), 0, 4, 1, Color(palette[0], sparkle))
+			_r(c, at, mini(0, 2 * inward), -1, 2, 1, Color(palette[1], sparkle))
+			_r(c, at, mini(-1, 3 * side), 1, 4, 1, Color(palette[1], 0.51))
+			_glow(c, at, 13, palette[1], 0.19)
+	if mine.solid(x, y + 1):
+		Ledge.seep(c, pos, pool.cell, pool.height, 0, tint)
+		_r(c, pos, 0, pool.height - 1, 20, 3, Color(palette[2], 0.2))
+		var k := roundi(9 + 6 * sin(t * 1.38 + pool.variation % 71))
+		_r(c, pos, k, pool.height, 5, 1, Color(palette[1], 0.39))
 
 
 func _daylight(mine, c: CanvasItem, cam: Vector2, t: float) -> void:
@@ -297,34 +471,114 @@ func _slab(c: CanvasItem, p: Vector2, kind: String, h: int) -> void:
 		_piece(c, p, h % 4, 10)
 
 
-func _liquid(c: CanvasItem, p: Vector2, kind: String, h: int, t: float, top: bool) -> void:
+static func _profile(mine, pool: Block) -> void:
+	# Blend neighbouring free surfaces at their shared edge while retaining
+	# the physical fill at the centre of every cell. All three liquids use
+	# the same offsets for the rear fill, surface glints and foreground wash.
+	pool.section.clear()
+	if not pool.above or pool.height < 3:
+		return
+	var y := pool.cell.y
+	var sides := Vector2i(pool.height, pool.height)
+	for i in 2:
+		var x := pool.cell.x + i * 2 - 1
+		if mine.tile(x, y) != pool.kind:
+			continue
+		var h := roundi(mine.fluid_level(x, y) * TILE)
+		if h > 2 and abs(h - pool.height) > 1:
+			sides[i] = roundi((pool.height + h) * 0.5)
+	if sides.x == pool.height and sides.y == pool.height:
+		return
+	pool.section.resize(10)
+	for i in range(5):
+		var w := smoothstep(0.0, 1.0, float(4 - i) / 4)
+		pool.section[i] = roundi(lerpf(pool.height, sides.x, w))
+		pool.section[9 - i] = roundi(lerpf(pool.height, sides.y, w))
+
+
+func _liquid(c: CanvasItem, p: Vector2, pool: Block, t: float, jet: bool, mine) -> void:
+	var kind := pool.kind
+	var h := pool.variation
+	var top := pool.above
+	var height := pool.height
 	var palette: Array = LIQUID[kind]
 	var is_lava := kind == "lava"
-	_r(c, p, 0, 0, 20, 20, Color(palette[3], 0.96 if is_lava else 0.72))
+	# A parcel advancing down a newly opened channel leaves a narrow,
+	# animated trail. The solid waterline itself follows the conserved fill.
+	if jet and height > 2:
+		var w := clampi(3 + height / 2, 3, 14)
+		var u := (TILE - w) / 2 + roundi(sin(t * 7.0 + h % 8))
+		_r(c, p, u - 1, 0, w + 2, TILE - height, Color(palette[2], 0.58))
+		_r(c, p, u, 0, w, TILE - height, Color(palette[1], 0.59))
+		for j in range(3):
+			var z := posmod(int(t * 93.0) + h + j * 7, 20)
+			_r(c, p, u + j * (w - 1) / 2, z, 1, mini(4, 20 - z), Color(palette[0], 0.9))
+	p.y += TILE - height
+	if height <= 2:
+		_r(c, p, h % 11, 0, 4 + h % 6, 1, Color(palette[1], 0.34 if height == 1 else 0.52))
+		return
+	# Sample one continuous current in world coordinates. Liquid depth,
+	# surface foam and caustics follow the actual height of the water table.
+	var head := 0
+	if not top:
+		for v in range(1,4):
+			var y:=pool.cell.y-v
+			if mine.tile(pool.cell.x,y)!=kind:break
+			var fill:=roundi(mine.fluid_level(pool.cell.x,y)*TILE)
+			if fill<=2:break
+			head+=fill
+	var speed:=3.1 if is_lava else 1.8 if kind=="swamp" else -5.6
+	var sx:=posmod(pool.cell.x*40+roundi(t*speed),512)
+	var row:=160 if is_lava else 320 if kind=="swamp" else 0
+	var width := 2 if pool.section.size() else TILE
+	for dx in range(0, TILE, width):
+		var amount := int(pool.section[dx / 2]) if width == 2 else height
+		var at := p + Vector2(dx, height - amount)
+		var sample:=Rect2(Vector2(sx+dx*2,row+2*head)+Atlas.BIAS,Vector2(width*2,amount*2))
+		c.draw_texture_rect_region(CURRENTS, Rect2(at, Vector2(width,amount)),sample)
 	if top:
-		_r(c, p, 0, 0, 20, 7, palette[2])
-		_r(c, p, 0, 0, 20, 3, palette[1])
-		_r(c, p, 0, 0, 20, 1, palette[0])
+		var swell := posmod(int(t * 8) + h, 15) if width == TILE else 8
+		c.draw_rect(Rect2(p+Vector2(swell,-.5),Vector2(2+h%3,.5)),Color(palette[0],.75))
+		if jet:
+			_r(c, p, 4 + swell / 3, -3, 1, 2, palette[0])
+			_r(c, p, 10 + swell / 3, -2, 2, 1, palette[0])
 		if is_lava:
 			for i in range(2):
 				var phase := fposmod(h % 97 + 13 * t + i * 11, 23)
 				_r(c, p, (h + 7 * i) % 17, -int(phase), 1 + i, 2, Color(palette[0], 1 - phase / 23))
-	var level := int(fposmod(h % 60 - t * 12.0, 17.0))
-	var u := int((h % 13) + 3 * sin(t * 2 + h % 37)) + 2
-	_r(c, p, clampi(u, 0, 17), level, 2, 2, Color(palette[1], 0.68))
-	if is_lava:
-		_r(c, p, 4, 14, 15, 2, Color(palette[2], 0.65))
-		_r(c, p, 11, 12, 8, 2, Color(palette[2], 0.41))
+		elif kind=="swamp":
+			# Slow sulphur bubbles break the surface and release sickly wisps.
+			var phase :=fposmod(t*.7+(h%107)*.11,1.0)
+			var root:=p+Vector2(3+h%13,0)
+			_glow(c,root+Vector2(3*sin(t+h%29),-phase*23),12,Color("b3f75a"),.19*sin(phase*PI))
+			if phase<.42:
+				var radius:=1+roundi(phase*5)
+				c.draw_arc(root,radius,PI,TAU,6,Color("dcf99d"),.6)
+			elif phase<.65:
+				for dir in [-1,1]:
+					c.draw_rect(Rect2(root+Vector2(4*dir,(.42-phase)*17),Vector2(1,.7)),Color("caf176"))
+	var level := int(fposmod(h % 60 - t * 12.0, height - 1.0))
+	var u := clampi(int((h % 13) + 3 * sin(t * 2 + h % 37)) + 2, 0, 17)
+	if width == TILE or level > height - pool.section[u / 2]:
+		_r(c, p, u, level, 1 + h % 2, 2, Color(palette[1], 0.62))
+	if is_lava and height>=8:
+		var light:=p+Vector2(10+6*sin(t+h%3),height*.24)
+		_glow(c,light,14,Color("ffd557"),.11+.075*sin(t*2.1+h%91))
 
 
 func _glow(c: CanvasItem, p: Vector2, radius: int, col: Color, a: float) -> void:
 	var r := Vector2(radius, radius)
-	c.draw_texture_rect(Atlas.halo, Rect2(p - r, r * 2), false, Color(col, a))
+	c.draw_texture_rect_region(Atlas.halo, Rect2(p - r, r * 2),
+			Rect2(Atlas.BIAS, Atlas.halo.get_size()), Color(col, a))
 
 
-func _emit(c: CanvasItem, cam: Vector2, t: float) -> void:
+func _emit(c: CanvasItem, cam: Vector2, t: float, lit: PackedByteArray) -> void:
 	for point in _lights:
-		var p := point.origin - cam + Vector2(10, 1 if point.fluid else 10)
+		if not charted(lit, point.cell):
+			continue
+		if point.fluid and (point.height <= 2 or not point.above):
+			continue
+		var p := point.origin - cam + Vector2(10, TILE + 1 - point.height if point.fluid else 10)
 		var kind := point.kind
 		var col: Color = Atlas.LIGHT[kind]
 		var pulse := sin(t * 2.4 + point.variation % 128)
@@ -333,20 +587,22 @@ func _emit(c: CanvasItem, cam: Vector2, t: float) -> void:
 		elif kind == "water" or kind == "swamp":
 			_glow(c, p, 23, col, 0.18)
 		else:
-			var intensity := 0.11 if kind in ["ore", "spice"] else 0.23
-			_glow(c, p, 19, col, intensity + pulse * 0.06)
-			if pulse > 0.96:
+			var intensity := 0.063 if kind in ["ore", "spice", "relic"] else 0.15
+			if point.visible_joints and kind != "gate":
+				intensity *= 0.67
+			_glow(c, p, 26, col, intensity + pulse * 0.044)
+			if pulse > 0.988 and kind == "crystal":
 				_r(c, p, -3, -4, 3, 1, col)
 				_r(c, p, -2, -5, 1, 3, col)
 				_r(c, p, -2, -4, 1, 1, Color.WHITE)
 
 
 func _dust(mine, c: CanvasItem, cam: Vector2, t: float) -> void:
-	for i in range(48):
+	for i in range(29):
 		var speed := float(5 + i % 9)
 		var x := fposmod(83.0 * i - cam.x * 0.7 + 4 * sin(t * 1.2 + i), 480)
 		var y := fposmod(47.0 * i - cam.y * 0.8 - t * speed, 270)
-		if y + cam.y < 8:
+		if y + cam.y < 8 or mine.solid(floori((x + cam.x) / TILE), floori((y + cam.y) / TILE)):
 			continue
 		var row := _zone(floori((y + cam.y) / TILE), mine.biome)
 		var col: Color = MOTES[row]
@@ -370,3 +626,65 @@ func _sanctum(c: CanvasItem, p: Vector2, t: float) -> void:
 	_r(c, moon, -1, -1, 3, 3, Color("db914b"))
 	_glow(c, moon, 13, Color("ffc76f"), 0.45)
 	_glow(c, p, 81, Color("f35434"), 0.20 + 0.05 * sin(t * 2))
+
+
+func _basalt(c: CanvasItem, p: Vector2, column: int, habitat: int) -> void:
+	# Iron folds retain a narrow silver cue. Their broken, translucent
+	# perimeter exposes the underlying host stone and the local tint.
+	var tint := Color.WHITE.lerp(Atlas.TERRAIN[habitat], 0.18)
+	var origin := Atlas.pressure_rock(column, _depth.atmosphere.seed_id)
+	c.draw_texture_rect_region(Atlas.CONTACT, Rect2(p, BLOCK), origin, tint)
+
+
+func _fault(c: CanvasItem, p: Vector2, t: float) -> void:
+	var glow := 0.56 + 0.35 * sin(4 * t)
+	_glow(c, p + Vector2(10, 9), 21, Color("ffaf59"), glow * 0.48)
+	for j in range(10):
+		var x: int = [12, 11, 9, 7, 6, 10, 12, 10, 9, 8][j]
+		_r(c, p, x - 2, j * 2, 5, 2, Color("381f37"))
+		_r(c, p, x, j * 2, 2, 2, Color("ff7846"))
+		_r(c, p, x, j * 2, 1, 2, Color(Color("fff2a2"), glow))
+	for j in range(4):
+		_r(c, p, 11 + 2 * j, 9 - j, 2, 1, Color("ffb753"))
+		_r(c, p, 7 - 2 * j, 9 + j, 2, 1, Color("ffd676"))
+
+
+func _mount(c: CanvasItem, p: Vector2) -> void:
+	_r(c, p, 3, 3, 5, 4, Color("30213b"))
+	_r(c, p, 4, 2, 3, 6, Color("30213b"))
+	_r(c, p, 4, 3, 3, 3, Color("966541"))
+	_r(c, p, 4, 3, 2, 1, Color("eac287"))
+	_r(c, p, 5, 4, 1, 2, Color("321e39"))
+
+
+func _falling(mine, c: CanvasItem, cam: Vector2, t: float) -> void:
+	for i in mine.physics.falling:
+		var b: Dictionary = mine.physics.falling[i]
+		var x: int = i % mine.WIDTH - mine.HALF_WIDTH
+		var y: int = i / mine.WIDTH
+		var p := Vector2(x * TILE, y * TILE + roundf(b.offset / 12.0)) - cam
+		if p.x < -24 or p.x > 486 or p.y < -24 or p.y > 274:
+			continue
+		var source_y: int = b.from / mine.WIDTH
+		var row: int = _zone(source_y, mine.biome)
+		var h := absi(hash(Vector3i(x, source_y, mine.seed_id)))
+		if b.delay > 0:
+			p.x += 1 if b.delay % 4 < 2 else -1
+		elif b.speed > 10:
+			var length: int = mini(13, 3 + b.speed / 6)
+			_r(c, p, 3, -length, 1, length, Color("ffe1a36f"))
+			_r(c, p, 17, 2 - length, 1, length, Color("fde0c05a"))
+			_r(c, p, 14, -length - 2, 2, 2, Color("eacc8f8c"))
+		if b.kind == "dense":
+			_basalt(c, p, x, Habitats.zone_at(x, y, mine.seed_id, _depth.atmosphere.climate))
+		else:
+			_piece(c, p, h % 16, row)
+			_piece(c, p, 16 + (h >> 6) % 4, row)
+			_piece(c, p, 28 + (h >> 2) % 4, row)
+			_r(c, p, 0, 1, 1, 18, Color("2e173ab0"))
+			_r(c, p, 19, 1, 1, 18, Color("2e173ab0"))
+			if b.delay > 1:
+				_fault(c, p, t)
+			else:
+				for j in range(7):
+					_r(c, p, [10,9,7,9,12,10,8][j], 1 + j * 3, 2, 3, Color("371f33bd"))

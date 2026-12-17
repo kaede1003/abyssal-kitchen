@@ -12,6 +12,7 @@ var modal: Control
 var slots := {}
 var most_recent := 0
 var pending_slot := 0
+var pending_look:=0
 var requested_mode := "story"
 var clock := 0.0
 var cursor: Control
@@ -43,7 +44,7 @@ func _ready() -> void:
 			most_recent = i
 	layer = UI.layer(self)
 	_menu()
-	Instruments.label(self,"v0.1.0",Rect2(1284,751,126,40),18,UI.DIM,UI.RIGHT)
+	Instruments.label(self,"v0.1.1",Rect2(1284,751,126,40),18,UI.DIM,UI.RIGHT)
 
 func _menu() -> void:
 	UI.clear(layer)
@@ -104,7 +105,8 @@ func _start_mode(mode: String) -> void:
 	requested_mode = mode
 	for i in range(1,4):
 		if not Game.storage.exists(i):
-			Game.new_game(mode,0,i)
+			pending_slot = i
+			_outfit()
 			return
 	_slots(true)
 
@@ -144,7 +146,35 @@ func _choose_slot(which: int, overwrite: bool) -> void:
 	UI.button(dialog,"确认覆盖",Rect2(325,196,257,58),_overwrite,"danger")
 
 func _overwrite() -> void:
-	Game.new_game(requested_mode,0,pending_slot)
+	_outfit()
+
+func _discard_modal()->void:
+	if is_instance_valid(modal):
+		remove_child(modal)
+		modal.queue_free()
+		modal=null
+
+func _outfit()->void:
+	_discard_modal()
+	modal=preload("res://game/screen/outfit.gd").new()
+	modal.setup(pending_look)
+	modal.accepted.connect(_look_ok)
+	modal.cancelled.connect(_discard_modal)
+	UI.place(self,modal,UI.RECT,Control.MOUSE_FILTER_STOP)
+	Sound.fx("open")
+
+func _look_ok(chosen:int)->void:
+	pending_look=chosen
+	_discard_modal()
+	modal=load("res://game/field/hangar.gd").new()
+	modal.setup(true)
+	modal.closed.connect(_outfit)
+	modal.chosen.connect(_embark)
+	UI.place(self,modal,UI.RECT,Control.MOUSE_FILTER_STOP)
+
+func _embark(hull:int)->void:
+	if not Game.owned(hull):return
+	Game.new_game(requested_mode,0,pending_slot,pending_look,hull)
 
 func _settings() -> void:
 	Game.menu_requested.emit("settings")
@@ -154,6 +184,7 @@ func _quit() -> void:
 
 func handle_back() -> bool:
 	if is_instance_valid(modal):
+		if modal.has_method("handle_back") and modal.handle_back():return true
 		modal.queue_free()
 		modal = null
 		return true

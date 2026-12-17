@@ -1,0 +1,313 @@
+extends RefCounted
+## Physical ruin mechanisms. Runtime annotations use tile positions. Only
+## plain values are persisted, alongside the cave's actual drilled holes.
+const Layout=preload("res://game/field/site_map.gd")
+const Art=preload("res://game/field/ruin_art.gd")
+const TILE:=20
+const MID:=Vector2(10,10)
+const RANGE:=42.0
+const LINE:=Color("80ffdf")
+const GOLD:=Color("ffe091")
+const HORIZON:=Rect2(-48,-48,576,366)
+const MESSAGES:={
+	"sluice":"凿开蓝纹石塞，让水落在铜轮上",
+	"weight":"拉下扳杆或凿断支点，让重岩砸中压板",
+	"step":"踩住铜压板，打开石门",
+	"lever":"打碎入口陶罐，再扳动上方的拉杆",
+	"lamps":"点亮门柱两侧的引灯",
+}
+
+var rooms:Array[Dictionary]=[]
+var pieces:Dictionary={}
+var _owner:WeakRef
+var _data:Dictionary
+
+
+func setup(cave,world:Dictionary) -> void:
+	_owner=weakref(cave)
+	_data=world.get("sites",{})
+	var map:=Layout.new()
+	map.build(cave,world,_data)
+	rooms=map.rooms
+	pieces=map.at
+	world["sites"]=_data
+
+
+func _alive(cave,part:Dictionary) -> bool:
+	var p:Vector2i=part.p
+	return part.tile=="" or cave.tile(p.x,p.y)==part.tile
+
+
+func _status(cave,room:Dictionary,part:Dictionary) -> int:
+	var data:Dictionary=room.state
+	if part.kind=="chest" and data.looted:return 2
+	if part.kind=="door" and data.open:return 2
+	if not _alive(cave,part):
+		return 2 if part.kind in ["pot","crate"] else -1
+	if part.role=="plug":return 1
+	if part.kind=="lever":return 1 if data.lamps.has(part.key) or data.open else 0
+	if part.kind in ["chest","rotor","plate","tablet","door"]:return 1 if data.open else 0
+	return 0
+
+
+func tip(cell:Vector2i) -> String:
+	if not pieces.has(cell):return ""
+	var cave=_owner.get_ref()
+	if not cave:return ""
+	var part:Dictionary=pieces[cell]
+	var room:Dictionary=rooms[part.which]
+	var status:=_status(cave,room,part)
+	if status<0:return ""
+	if status==2:
+		if room.micro and part.kind=="pot" and not room.state.open:
+			return "陶罐已碎  ·  靠近上方金色扳杆按 E"
+		return "已开封  ·  "+str(room.artifact) if part.kind=="chest" else ""
+	var title:String=room.title
+	if part.role=="plug":
+		return "裂纹石塞  ·  向上凿开放水" if room.mode=="sluice" else "承重插销  ·  凿断后重岩坠落"
+	match part.kind:
+		"pot":return title+"  ·  陶罐\n左键敲碎，取出封存食材"
+		"crate":return title+"  ·  补给箱\n左键凿开，回收旧物资"
+		"chest":return title+"  ·  宝箱\n靠近后按 E 或左键开启"
+		"lever":
+			if status==1:return "扳杆已锁定  ·  "+title
+			if room.micro and cave.solid(room.entry.x,room.entry.y):return "拉杆被陶罐挡住了  ·  先打碎陶罐"
+			if room.mode=="weight":return "落锤扳杆  ·  E 释放重岩，避开压板"
+			if room.mode=="sluice":return "放水扳杆  ·  E 打开水闸"
+			if room.mode=="lamps":return "引灯  ·  按 E 点亮两处火种"
+			return "石龛扳杆  ·  E 开门"
+		"plate","rotor","tablet","door":return title+"  ·  "+("石门已开" if status==1 else MESSAGES[room.mode])
+	return title+"  ·  遗迹石墙\n左键开凿，可绕过机关"
+
+
+func _reachable(dive,part:Dictionary) -> bool:
+	var origin:Vector2=dive.actor
+	var target:Vector2=dive.center_of(part.p)
+	var delta:=target-origin
+	if delta.length_squared()>RANGE*RANGE:return false
+	if part.tile!="":
+		# Trace up to the near face of the target. Its own solid tile cannot
+		# hide the handle, and an intervening wall cannot be clicked through.
+		var longest:=maxf(absf(delta.x),absf(delta.y))
+		if longest>0.01:target-=delta*minf(1.0,10.7/longest)
+	# clear() sweeps from left to right. Check the starting face as well,
+	# so a wall flush against a chest to our west cannot be skipped.
+	var face:Vector2i=dive.tile_at(target)
+	if dive.cave.solid(face.x,face.y):return false
+	if not dive.rope.clear(origin,target,Vector2.ONE*.4):return false
+	if part.tile=="" and dive.cave.solid(part.p.x,part.p.y):return false
+	return true
+
+
+func _candidate(dive,cell:Vector2i) -> bool:
+	if not pieces.has(cell):return false
+	var part:Dictionary=pieces[cell]
+	if part.kind not in ["lever","chest"]:return false
+	var room:Dictionary=rooms[part.which]
+	if part.kind=="chest":
+		if room.state.looted or not _alive(dive.cave,part):return false
+	else:
+		if room.state.open or room.state.lamps.has(part.key):return false
+		if room.micro and dive.cave.solid(room.entry.x,room.entry.y):return false
+	return _reachable(dive,part)
+
+
+func use(dive,cell:Vector2i) -> bool:
+	if cell==dive.NONE:
+		var best:=INF
+		var current:Vector2i=dive.tile_at(dive.actor)
+		for x in range(current.x-2,current.x+3):
+			for y in range(current.y-2,current.y+3):
+				var choice:=Vector2i(x,y)
+				if not _candidate(dive,choice):continue
+				var d:float=dive.actor.distance_squared_to(dive.center_of(choice))
+				if d<best:
+					best=d
+					cell=choice
+	if not _candidate(dive,cell):return false
+	var part:Dictionary=pieces[cell]
+	var room:Dictionary=rooms[part.which]
+	if part.kind=="chest":
+		dive.cave.dig(cell.x,cell.y)
+		dive.rope.polish()
+		_loot(dive,room)
+		return true
+	room.state.lamps[part.key]=true
+	_pulse(dive,cell,LINE,"servo")
+	match room.mode:
+		"lever":_open(dive,room)
+		"weight","sluice":
+			var plug:Vector2i=room.plug
+			if dive.cave.tile(plug.x,plug.y)=="site_wall":
+				dive.cave.dig(plug.x,plug.y)
+				dive.rope.polish()
+				_pulse(dive,plug,GOLD,"break")
+			dive.hint("落锤脱扣" if room.mode=="weight" else "水闸开启",1.5)
+		"lamps":
+			if room.state.lamps.size()>=2:_open(dive,room)
+			else:dive.hint("引灯 1/2",1.5)
+	return true
+
+
+func _pulse(dive,cell:Vector2i,color:Color,cue:String) -> void:
+	var p:Vector2=dive.center_of(cell)
+	if p.distance_squared_to(dive.actor)>315.0*315.0:return
+	dive.view.ring(p,color,18,0.34)
+	dive.view.burst(p,color,9,37.0)
+	var sound=dive.get_node_or_null("/root/Sound")
+	if sound:sound.fx(cue,clampf((p.x-dive.actor.x)/220,-1,1))
+
+
+func mined(dive,cell:Vector2i,_blast:bool) -> void:
+	# Invoked only by the player's direct hit, never on the automatic
+	# fracture path. Check both the material and the per-container latch.
+	if not pieces.has(cell):return
+	var part:Dictionary=pieces[cell]
+	if part.kind not in ["pot","crate","chest"] or not _alive(dive.cave,part):return
+	var room:Dictionary=rooms[part.which]
+	if part.kind=="chest":
+		_loot(dive,room)
+		return
+	if room.state.broken.has(part.key):return
+	room.state.broken[part.key]=true
+	var cargo:Array=["spice","cap","cap","eel"] if part.kind=="pot" else ["ore","chip","spice","crystal"]
+	dive.award(cargo[room.culture],1,dive.center_of(cell))
+	_pulse(dive,cell,GOLD,"pickup")
+	if room.micro:
+		dive.hint("陶罐已碎",1.2)
+
+
+func _loot(dive,room:Dictionary) -> void:
+	if room.state.looted:return
+	room.state.looted=true
+	var p:Vector2=dive.center_of(room.chest)
+	var cargo:String=["chip","relic","crystal","ore"][room.culture]
+	dive.award(cargo,1,p)
+	if not room.micro:
+		dive.award("relic" if cargo!="relic" else "crystal",1,p)
+	var game=dive.get_node_or_null("/root/Game")
+	if game and game.has_method("record_ruin"):
+		game.call("record_ruin",room.id)
+	_pulse(dive,room.chest,GOLD,"pickup")
+	dive.hint("%s  ·  发现%s"%[room.title,room.artifact],2.8)
+
+
+func _open(dive,room:Dictionary) -> void:
+	if room.state.open:return
+	room.state.open=true
+	for cell in room.doors:
+		if dive.cave.tile(cell.x,cell.y)!="site_door":continue
+		var index:int=cell.y*dive.cave.WIDTH+dive.cave.HALF_WIDTH+cell.x
+		dive.cave._release(index)
+		dive.cave.physics.cut(index)
+	dive.rope.polish()
+	var p:Vector2i=room.doors[-1]
+	if dive.actor.distance_squared_to(dive.center_of(p))<320.0*320.0:
+		_pulse(dive,p,LINE,"seal")
+		dive.view.quake(1.03)
+		dive.hint("%s  ·  石门开启"%room.title,1.9)
+
+
+func tick(dive,_dt:float) -> void:
+	# Every room responds to the real simulation, even when the opening is
+	# off-screen. Latching on the first valid physical contact prevents a
+	# door from closing on a player or intersecting an existing tether.
+	for room in rooms:
+		if room.state.open:continue
+		match room.mode:
+			"sluice":
+				var p:Vector2i=room.rotor
+				if not dive.cave.solid(room.plug.x,room.plug.y) and dive.cave.tile(p.x,p.y)=="water" and dive.cave.fluid_level(p.x,p.y)>=.065:
+					_open(dive,room)
+			"step","weight":
+				var p:Vector2i=room.plate
+				var heavy:bool=dive.cave.tile(p.x,p.y)=="dense" and dive.cave.solid(p.x,p.y+1)
+				var feet:Vector2=dive.actor+dive.FOOT
+				var step:bool=room.mode=="step" and absf(feet.x-(p.x+.5)*TILE)<11 and absf(feet.y-(p.y+1)*TILE)<.7 and dive.cave.solid(p.x,p.y+1)
+				if heavy or step:_open(dive,room)
+
+
+func _rect(room:Dictionary,cam:Vector2) -> Rect2:
+	return Rect2(Vector2(room.area.position)*TILE-cam,Vector2(room.area.size)*TILE)
+
+
+func backdrop(c:CanvasItem,cam:Vector2,t:float) -> void:
+	for room in rooms:
+		var rect:=_rect(room,cam)
+		if not HORIZON.intersects(rect):continue
+		if room.micro:Art.shrine(c,rect,room.culture,t,room.state.open)
+		else:Art.backdrop(c,rect,room.culture,t,room.state.open,room)
+
+
+func _links(c:CanvasItem,cam:Vector2,room:Dictionary,t:float) -> void:
+	var data:Dictionary=room.state
+	var door:=Vector2(room.doors[-1])*TILE-cam+MID
+	var source:Vector2i
+	match room.mode:
+		"sluice":source=room.rotor
+		"step","weight":source=room.plate
+		"lamps":source=room.first
+		_:source=room.lever
+	var start:=Vector2(source)*TILE-cam+MID
+	var energy:=1 if data.open else 0
+	var hue:int=room.culture
+	if room.micro:
+		Art.link(c,start,Vector2(door.x,start.y),hue,"wire",energy,t)
+		return
+	var height:=door.y-14.0
+	Art.link(c,start,Vector2(start.x,height),hue,"wire",energy,t)
+	if room.mode=="lamps":
+		var lower:=Vector2(room.second)*TILE-cam+MID
+		var first: int = 1 if data.lamps.has(pieces[room.first].key) else 0
+		var second: int = 1 if data.lamps.has(pieces[room.second].key) else 0
+		var center:=(start.x+lower.x)*.5
+		Art.link(c,Vector2(start.x,height),Vector2(center,height),hue,"wire",first,t)
+		Art.link(c,Vector2(lower.x,height),Vector2(center,height),hue,"wire",second,t)
+		Art.link(c,Vector2(lower.x,height),Vector2(door.x,height),hue,"wire",energy,t)
+	else:
+		Art.link(c,Vector2(start.x,height),Vector2(door.x,height),hue,"wire",energy,t)
+	if room.mode=="sluice":
+		var inlet:=Vector2(room.plug)*TILE-cam+MID
+		var side:=Vector2(13*room.dir,0)
+		Art.link(c,inlet+side,start+side,hue,"pipe",energy,t)
+	if room.mode=="weight":
+		var lever:=Vector2(room.release)*TILE-cam+MID
+		var plug:=Vector2(room.plug)*TILE-cam+MID
+		Art.link(c,lever,Vector2(lever.x,plug.y),hue,"wire",1 if not data.lamps.is_empty() else 0,t)
+
+
+func paint(c:CanvasItem,cam:Vector2,t:float) -> void:
+	var cave=_owner.get_ref()
+	if not cave:return
+	for room in rooms:
+		var rect:=_rect(room,cam)
+		if not HORIZON.intersects(rect):continue
+		_links(c,cam,room,t)
+		for part in room.parts:
+			var status:=_status(cave,room,part)
+			if status<0:continue
+			var p:=Vector2(part.p)*TILE-cam
+			Art.draw_piece(c,p,room.culture,part.kind,status,t)
+			if part.role=="plug" and status==1:
+				var color:=Color("65fcff" if room.mode=="sluice" else "ffad65")
+				c.draw_line(p+Vector2(7,7),p+Vector2(10,11),color,1.5)
+				c.draw_line(p+Vector2(10,11),p+Vector2(13,7),color,1.5)
+		if not room.micro:Art.fringe(c,rect,room.culture,t,room,cave)
+
+
+func spill(c:CanvasItem,cam:Vector2,t:float) -> void:
+	var cave=_owner.get_ref()
+	if not cave:return
+	for room in rooms:
+		var rect:=_rect(room,cam)
+		if not HORIZON.intersects(rect):continue
+		var lit:=1 if room.state.open else 0
+		if room.micro:
+			Art.spill(c,rect.position+Vector2(20,10),room.culture,"shrine",lit,t)
+		else:
+			Art.spill(c,rect.position+Vector2(130,62),room.culture,"core",lit,t,room)
+		for part in room.parts:
+			if part.kind not in ["chest","plate","rotor","lever","tablet","pot","crate","door"]:continue
+			var status:=_status(cave,room,part)
+			if status>=0:
+				Art.spill(c,Vector2(part.p)*TILE-cam,room.culture,part.kind,status,t)

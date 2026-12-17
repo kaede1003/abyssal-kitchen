@@ -356,7 +356,10 @@ func _story_to_endless() -> void:
 		if Game.s.visited == 6:
 			break
 		var report := _night()
-		_check(report.served == 6 and report.aliens == 0 and report.clue == old_clues + 1, "Locals can be served at a new restaurant")
+		# Weather now closes exposed seats. The three interior diners still
+		# supply yeast and a clue even when the landing has no protection.
+		var expected:=6 if Game.s.protected_sky else 3
+		_check(report.served == expected and report.total==expected and report.aliens == 0 and report.clue == old_clues + 1, "Locals can be served at a new restaurant")
 		_check(Game.make_fuel() and Game.make_fuel() and Game.launch(), "Nightly yeast funds continued free flight")
 		Game.finish_takeoff()
 		_check(Game.s.phase == "space", "No repeated credits in endless mode")

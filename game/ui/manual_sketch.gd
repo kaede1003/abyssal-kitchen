@@ -1,0 +1,135 @@
+extends RefCounted
+## Small cutouts from the crew, cargo and ship sheets with their own ink marks.
+const Cast = preload("res://game/art/cast.gd")
+const Pen = preload("res://game/field/note_ink.gd")
+const Hull = preload("res://game/art/hulls.gd")
+const WASH := [
+	["4b9b92","d49634","d75b37","5685b2","93a644","e59032"],
+	["db8b32","d56239","55a27b","dc9b31","6a83bf","c1714d"],
+	["659d8f","9275b0","e05f36","cca343","eb8a38","478c9d"]
+]
+
+
+static func draw(c: CanvasItem, p: Vector2, chapter: int, i: int) -> void:
+	Pen.splash(c,p,Vector2(61,50),Color(Color(WASH[chapter][i]),.40),chapter*7+i)
+	match chapter:
+		0: _cave(c,p,i)
+		1: _dinner(c,p,i)
+		2: _flight(c,p,i)
+
+
+static func _cave(c: CanvasItem, p: Vector2, i: int) -> void:
+	match i:
+		0:
+			Pen.arrow(c,p+Vector2(-39,34),p+Vector2(-42,-30),-19,Pen.GREEN)
+			var rope := p+Vector2(26,-58)
+			Pen.line(c,rope,rope+Vector2(-2,69),Pen.BODY,6)
+			Pen.line(c,rope,rope+Vector2(-2,69),Color("fdac44"),3)
+			Cast.chef(c,p+Vector2(3,46),.31,1,"climb","none",4.4)
+		1:
+			Pen.icon(c,"O010",p+Vector2(41,23),Vector2(61,61))
+			Cast.chef(c,p+Vector2(-16,40),.18,1,"dig","drill",4.2,.07)
+			_spark(c,p+Vector2(43,-8))
+		2:
+			Cast.item(c,p+Vector2(-14,-12),"blade",6.6)
+			Cast.item(c,p+Vector2(17,18),"pulse",6.0)
+			_spark(c,p+Vector2(34,-30))
+		3:
+			Cast.item(c,p+Vector2(4,-23),"air",5.0)
+			Cast.item(c,p+Vector2(-26,15),"med",5.5)
+			Cast.item(c,p+Vector2(28,21),"bomb",4.4)
+		4:
+			Cast.item(c,p+Vector2(-15,-6),"map",6.2)
+			Pen.icon(c,"C031",p+Vector2(25,12),Vector2(76,76))
+			Pen.pin(c,p+Vector2(-25,-40),Pen.CORAL)
+		5:
+			Pen.arrow(c,p+Vector2(23,-7),p+Vector2(-16,-44),-32,Pen.CORAL)
+			Cast.item(c,p+Vector2(-6,6),"pack",6.7)
+			Cast.item(c,p+Vector2(33,26),"crystal",3.6)
+
+
+static func _dinner(c: CanvasItem, p: Vector2, i: int) -> void:
+	match i:
+		0:
+			Cast.chef(c,p+Vector2(-13,39),.28,1,"cook","none",4.3)
+			Cast.item(c,p+Vector2(35,16),"soup",4.5)
+			_spark(c,p+Vector2(39,-21))
+		1:
+			Cast.guest(c,p+Vector2(-15,47),.24,"moss",1,"idle",4.3)
+			Cast.item(c,p+Vector2(33,-10),"bell",4.2)
+			_rays(c,p+Vector2(41,-29))
+		2:
+			_tea(c,p+Vector2(-12,13))
+			Pen.icon(c,"K003",p+Vector2(34,-10),Vector2(56,56))
+		3:
+			Cast.item(c,p+Vector2(5,8),"yeast",6.6)
+			for j in 3:
+				Pen.star(c,p+Vector2((j-1)*32,-46 if j==1 else -35),12,true)
+		4:
+			Cast.item(c,p+Vector2(-20,-12),"shuttle",6.7)
+			Cast.guest(c,p+Vector2(25,47),.16,"pilot",-1,"idle",3.6)
+			Pen.star(c,p+Vector2(30,-42),9,true)
+		5:
+			Cast.guest(c,p+Vector2(-14,39),.14,"merchant",1,"idle",4.5)
+			Cast.item(c,p+Vector2(32,25),"coin",4.1)
+			_spark(c,p+Vector2(42,-10))
+
+
+static func _flight(c: CanvasItem, p: Vector2, i: int) -> void:
+	match i:
+		0:
+			Hull.preview(c,Hull.selected(),Rect2(p-Vector2(78,50),Vector2(158,79)),1.0)
+			Pen.arrow(c,p+Vector2(-5,35),p+Vector2(-47,28),-5,Pen.GREEN)
+			Pen.arrow(c,p+Vector2(5,35),p+Vector2(47,28),5,Pen.GREEN)
+		1:
+			Pen.icon(c,String(Game.s.get("warden","B014")),p+Vector2(0,-1),Vector2(133,118))
+			Pen.pin(c,p+Vector2(41,-37),Pen.CORAL)
+		2:
+			Cast.item(c,p+Vector2(0,-12),"core",6.0)
+			Cast.item(c,p+Vector2(-23,20),"ore",4.4)
+			Cast.item(c,p+Vector2(26,23),"repair",4.4)
+		3:
+			Cast.item(c,p+Vector2(-28,-9),"yeast",4)
+			Pen.arrow(c,p+Vector2(-12,-33),p+Vector2(29,-23),19,Pen.CORAL)
+			Cast.item(c,p+Vector2(22,10),"fuel",5.6)
+		4:
+			Cast.item(c,p+Vector2(-13,-1),"stove",6.5)
+			Cast.item(c,p+Vector2(29,20),"coin",4)
+			_spark(c,p+Vector2(36,-15))
+		5:
+			Pen.arc(c,p,Vector2(60,26),Color(Pen.TEAL,.65),1.8)
+			Pen.icon(c,"X016",p+Vector2(-21,10),Vector2(67,67))
+			Hull.preview(c,Hull.selected(),Rect2(p+Vector2(-34,-45),Vector2(108,49)),0.0)
+			Pen.star(c,p+Vector2(-19,-42),8,true)
+			Pen.star(c,p+Vector2(37,31),7,true)
+
+
+static func _rays(c: CanvasItem, p: Vector2) -> void:
+	for i in 3:
+		var v := Vector2.from_angle(-1.53+i*.63)
+		Pen.line(c,p+v*5,p+v*(16+i%2*6),Pen.CORAL,3)
+
+
+static func _spark(c: CanvasItem, p: Vector2) -> void:
+	Pen.star(c,p,10,true,Pen.CORAL)
+	Pen.line(c,p+Vector2(-3,-12),p+Vector2(-5,-21),Pen.CORAL,2)
+	Pen.line(c,p+Vector2(9,-8),p+Vector2(17,-15),Pen.CORAL,2)
+
+
+static func _tea(c: CanvasItem, p: Vector2) -> void:
+	# The cup is drawn in the page's inks because tea is served, not carried.
+	for i in 2:
+		var at := p+Vector2(i*16-15,-20)
+		var steam := PackedVector2Array()
+		for j in 22:
+			steam.append(at+Vector2(4*sin(j*.37+i*1.1),-1.58*j))
+		c.draw_polyline(steam,Color(Pen.FADED,.76),3.0,true)
+	Pen.arc(c,p+Vector2(25,-2),Vector2(16,15),Pen.BODY,5)
+	var cup := PackedVector2Array([p+Vector2(-30,-15),p+Vector2(26,-15),p+Vector2(20,18),
+		p+Vector2(11,23),p+Vector2(-15,23),p+Vector2(-23,17),p+Vector2(-30,-15)])
+	c.draw_colored_polygon(cup,Color("fff3d3"))
+	c.draw_polyline(cup,Pen.BODY,3.2,true)
+	Pen.line(c,p+Vector2(-26,3),p+Vector2(22,3),Pen.TEAL,11)
+	Pen.line(c,p+Vector2(-27,-10),p+Vector2(23,-10),Color("d18529"),6)
+	Pen.line(c,p+Vector2(-35,27),p+Vector2(31,27),Pen.TEAL,4)
+	Pen.star(c,p+Vector2(-2,4),9,true)

@@ -4,10 +4,13 @@ extends Control
 ## always go through Game; changing screens is the only way to bank the haul.
 
 const Caverns = preload("res://game/world/caverns.gd")
+const Sight = preload("res://game/world/undersky_sight.gd")
 const Tether = preload("res://game/world/dive_tether.gd")
 const Fauna = preload("res://game/world/dive_fauna.gd")
 const View = preload("res://game/world/dive_view.gd")
 const Hud = preload("res://game/world/dive_hud.gd")
+const Habitats = preload("res://game/world/habitats.gd")
+const Wildlife = preload("res://game/field/life.gd")
 const TILE := Caverns.TILE
 const FOOT := Vector2(0, 9)
 const NONE := Vector2i(-999, -999)
@@ -17,11 +20,13 @@ const ORE_COLORS := {
 	"stone": "a4b0bf", "ore": "ffa575", "crystal": "57ecff", "spice": "ff705b",
 	"cap": "90f6b9", "meat": "ffac8e", "eel": "9abfff", "relic": "ffdb6e",
 	"chip": "c199ff", "core": "ffcb59", "rock": "887789", "gate": "ffe187",
+	"dense": "719ab5",
 }
 
 var cave := Caverns.new()
 var rope := Tether.new()
 var fauna := Fauna.new()
+var life
 var view
 var hud
 var actor: Vector2:
@@ -36,6 +41,7 @@ var air_max: float
 var deepest := 0
 var depth := 0
 var exposure := "air"
+var submerged := false
 var grounded := false
 var climbing := false
 var suspended := false
@@ -53,6 +59,7 @@ var winch_speed := 0.0
 var elapsed := 0.0
 var caches: Array = []
 var seen := PackedByteArray()
+var sight := Sight.new()
 var near_cache := -1
 var hint_text := ""
 var hint_time := 0.0
@@ -96,7 +103,13 @@ static func cache_pos(cache: Dictionary) -> Vector2:
 static func tile_title(kind: String) -> String:
 	match kind:
 		"rock": return "碎岩"
+		"dense": return "致密岩"
 		"gate": return "遗迹封印"
+		"site_wall": return "遗迹石墙"
+		"site_pot": return "陶罐"
+		"site_crate": return "补给箱"
+		"site_chest": return "宝箱"
+		"site_door": return "机关门"
 		"bedrock": return "不可破坏"
 		"air": return ""
 		"water": return "暗河"
@@ -140,10 +153,13 @@ func _ready() -> void:
 	view.scale = Vector2(3, 3)
 	view.setup(self)
 	add_child(view)
+	sight.install(view)
 	hud = Hud.new()
 	hud.size = Vector2(1440, 810)
 	hud.setup(self)
 	add_child(hud)
+	life=Wildlife.new()
+	life.setup(self)
 	if hp <= 0.0:
 		show_card("death")
 	sync_save()
@@ -203,9 +219,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				if not handle_back():
 					return
-			KEY_TAB, KEY_B:
+			KEY_B:
 				toggle_card("pack")
-			KEY_M:
+			KEY_C:
+				toggle_card("chef")
+			KEY_H:
+				toggle_card("medals")
+			KEY_G:
+				toggle_card("book")
+			KEY_TAB, KEY_M:
 				toggle_card("map")
 			KEY_R:
 				toggle_card("return")
@@ -226,7 +248,11 @@ func _unhandled_input(event: InputEvent) -> void:
 					KEY_1: use_supply("med")
 					KEY_2: use_supply("air")
 					KEY_3: use_supply("bomb")
-					KEY_E: collect_cache()
+					KEY_E:
+						if _closest_cache() >= 0:
+							collect_cache()
+						elif not cave.sites.use(self,NONE) and not (life and life.use(self,NONE)):
+							collect_cache()
 					_: return
 		get_viewport().set_input_as_handled()
 	elif card.is_empty():
@@ -236,6 +262,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				if near_cache >= 0 and near_cache < caches.size() and pointer().distance_to(cache_pos(caches[near_cache])) < 13:
 					collect_cache()
+					get_viewport().set_input_as_handled()
+					return
+				if cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer())):
+					get_viewport().set_input_as_handled()
+					return
+				if life and life.use(self, tile_at(pointer())):
 					get_viewport().set_input_as_handled()
 					return
 				_left_held = true
@@ -248,6 +280,8 @@ func handle_back() -> bool:
 		return true
 	if card.is_empty() or card == "death":
 		return false
+	if card=="book" and hud.book_back():
+		return true
 	show_card("")
 	return true
 
@@ -259,6 +293,10 @@ func toggle_card(id: String) -> void:
 
 func show_card(id: String) -> void:
 	_release_controls()
+	if id=="book":
+		# Starring a specimen autosaves. First capture the current dive
+		# to prevent the new entry from being paired with stale terrain.
+		sync_save()
 	card = id
 	hud.rebuild_card()
 	if id != "death":
@@ -297,6 +335,10 @@ func _physics_process(dt: float) -> void:
 		elapsed += dt
 		_recall_time -= dt
 		rope.reel(winch_speed * dt)
+		var cell := tile_at(actor)
+		if cell != _previous:
+			_previous = cell
+			_reveal(cell)
 		depth = maxi(0, roundi((actor.y + FOOT.y) / TILE))
 		view.tick(dt)
 		hud.tick(dt)
@@ -351,7 +393,7 @@ func _controls() -> Dictionary:
 		shot = fauna.assist(Vector2(facing, 0))
 	elif _left_held:
 		mine = use_pointer
-	elif Input.is_key_pressed(KEY_J):
+	elif Input.is_key_pressed(KEY_J) or hud.drill_held():
 		mine = Vector2(steer, int(down) - int(up)).normalized()
 		if mine.is_zero_approx():
 			mine = Vector2(facing, 0)
@@ -369,6 +411,10 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		return
 	elapsed += dt
 	_tick_timers(dt)
+	_step_terrain(dt)
+	if hp <= 0.0:
+		_die()
+		return
 	if steer != 0 or down or _jump_buffer > 0.0 or not mine.is_zero_approx():
 		_braked = false
 	_step_body(dt, steer, down, reel)
@@ -394,6 +440,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	_breathe(dt)
 	if hp > 0.0:
 		fauna.tick(dt)
+		if life:life.tick(self,dt)
 	if hp <= 0.0:
 		_die()
 		return
@@ -498,7 +545,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 	if hit:
 		vel.y = 0.0
 	if rope.taut:
-		vel = vel.limit_length(42.0)
+		vel = rope.limit_velocity(vel)
 	if grounded and before >= 129.0:
 		view.burst(actor + FOOT, Color("d2cebc"), 5, 30)
 		view.quake(0.9)
@@ -514,8 +561,10 @@ func _breathe(dt: float) -> void:
 		oxygen = minf(air_max, oxygen + dt * 12.0)
 	else:
 		var drain := 1.0 + maxf(0.0, depth - 25.0) * 0.006
-		if wet():
+		if submerged:
 			drain *= 2.0 if exposure == "water" else 1.55
+			if exposure == "water" and Game.s.get("hull",0) == 1:
+				drain *= 0.70
 			if _bubble_time <= 0.0:
 				_bubble_time = 1.5
 				Sound.fx("hiss" if exposure == "lava" else "bubble")
@@ -539,7 +588,19 @@ func _breathe(dt: float) -> void:
 func _update_position() -> void:
 	var cell := tile_at(actor)
 	var old := exposure
-	exposure = cave.tile(cell.x, cell.y)
+	var mask := cave.fluid_at(actor - Vector2(0, 3))
+	submerged = mask != "air"
+	exposure = mask
+	# Water at the ankles slows movement but does not cover the breather.
+	# Even a shallow lava stream burns on contact with either boot.
+	for dx in [-4, 0, 4]:
+		var foot := actor + Vector2(dx, 8.75)
+		var contact := cave.fluid_at(foot)
+		if contact == "lava":
+			exposure = contact
+			break
+		if exposure == "air" and contact != "air" and cave.fluid_at(foot - Vector2(0, 1)) != "air":
+			exposure = contact
 	if old != exposure and (wet() or old in ["water", "swamp", "lava"]) and view != null:
 		Sound.fx("splash")
 		view.burst(actor, Color("ff9050") if exposure == "lava" else Color("82dbe0"), 7, 45)
@@ -550,14 +611,13 @@ func _update_position() -> void:
 		_reveal(cell)
 		if depth >= 40 and not Game.s.achievements.has("deep"):
 			Game.achieve("deep")
+	elif sight.needs_refresh(cave, elapsed, fauna.boss_active):
+		_reveal(cell)
 	near_cache = _closest_cache()
 
 
 func _reveal(cell: Vector2i) -> void:
-	for y in range(maxi(0, cell.y - 5), mini(Caverns.DEPTH, cell.y + 6) + 1):
-		var radius := 8 - maxi(0, absi(cell.y - y) - 3)
-		for x in range(maxi(-Caverns.HALF_WIDTH, cell.x - radius), mini(Caverns.HALF_WIDTH, cell.x + radius) + 1):
-			seen[y * Caverns.WIDTH + x + Caverns.HALF_WIDTH] = 1
+	sight.scan(cave, cell, seen, fauna.boss_active, elapsed)
 
 
 func hurt(amount: float, source: Vector2, cause: String) -> void:
@@ -593,8 +653,17 @@ func hint(text: String, duration := 2.6) -> void:
 	hint_time = duration
 
 
+func surveyed(tile:Vector2i)->bool:
+	if tile.y<0:return true
+	if tile.y>Caverns.DEPTH or absi(tile.x)>Caverns.HALF_WIDTH:return false
+	if fauna.boss_active and absi(tile.x-cave.vault.x)<=9 and tile.y>=cave.gate.y and tile.y<=cave.vault.y+1:
+		return true
+	return seen[tile.y*Caverns.WIDTH+tile.x+Caverns.HALF_WIDTH]!=0
+
 func _survey_pointer() -> void:
+	if hud and not hud._active.is_empty():return
 	var p := pointer()
+	if not surveyed(tile_at(p)):return
 	var pos: Vector2 = p - view.cam
 	if pos.y > 232.0 or (pos.y < 38.0 and (pos.x < 104 or pos.x > 369)):
 		return
@@ -668,20 +737,47 @@ func _excavate(cell: Vector2i, blast: bool) -> void:
 	if kind == "gate":
 		Sound.fx("seal")
 		hint("古门开启", 1.6)
+		cave.lift_pillars()
 		for x in range(cave.gate.x - 2, cave.gate.x + 3):
 			if cave.tile(x, cave.gate.y) == kind:
 				cave.dig(x, cave.gate.y)
 				view.burst(center_of(Vector2i(x, cave.gate.y)), Color("ffd964"), 12, 68)
 	else:
+		if cave.get("sites") != null:
+			cave.get("sites").mined(self, cell, blast)
 		cave.dig(cell.x, cell.y)
-		if kind != "rock":
+		if kind in Caverns.DEPOSITS:
 			award(kind, 1, pos)
+			if not blast and kind in ["ore","stone","crystal","chip","relic"]:
+				_survey_seam(cell,kind)
 	Game.inc("mined")
 	view.burst(pos, Color(ORE_COLORS.get(kind, "ae9baa")), 4 if blast else 10, 54)
 	if not blast:
 		view.quake(0.8)
 		Sound.fx("break")
 
+
+func _survey_seam(cell:Vector2i,kind:String)->void:
+	# A drill can separate a mineral sample from a vein. Explosives,
+	# impacts and drilling ordinary stone never yield geological blocks.
+	var adjacent:=false
+	for delta in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+		if cave.tile(cell.x+delta.x,cell.y+delta.y)==kind:
+			adjacent=true
+			break
+	if not adjacent or cell.x==Game.s.site_x:return
+	var region:=Habitats.zone_at(cell.x,cell.y,Game.s.seed_id,Game.s.climate)
+	var variant:=int(absi(hash(Vector3i(cell.x,cell.y,Game.s.seed_id)))%3)
+	if region==14 and cell.y==55:
+		var offset:=(cell.x-cave.gate.x)*signi(cave.gate.x)
+		variant=0 if offset<=-5 else 2 if offset>=6 else 1
+	var r:Dictionary=Game.Records.db().places[(region-1)*3+variant]
+	var sampled:Dictionary=Game.s.world.get("samples",{})
+	if sampled.get(r.id,0)==Game.s.day:return
+	sampled[r.id]=Game.s.day
+	Game.s.world["samples"]=sampled
+	Game.Records.award(Game.s,r.id)
+	award(r.oreId,1,center_of(cell))
 
 func use_supply(id: String) -> void:
 	if finished or recovering or not card.is_empty() or _supply_cooldown > 0.0:
@@ -784,7 +880,7 @@ func award(id: String, count: int, p: Vector2) -> void:
 		Sound.fx("deny")
 
 
-func drop_one(id: String) -> void:
+func drop_one(id: String, redraw:bool=true) -> void:
 	if card != "pack" or Game.count(id, true) <= 0:
 		return
 	Game.s.bag[id] = int(Game.s.bag[id]) - 1
@@ -793,7 +889,7 @@ func drop_one(id: String) -> void:
 	_store(actor, "stock", {id: 1})
 	near_cache = _closest_cache()
 	Sound.fx("back")
-	hud.rebuild_card()
+	if redraw:hud.rebuild_card()
 
 
 func collect_cache() -> void:
@@ -805,7 +901,11 @@ func collect_cache() -> void:
 	var p := cache_pos(entry)
 	var contents: Dictionary = entry.items
 	var total := 0
-	for id in PRIORITY:
+	var priority:Array=PRIORITY.duplicate()
+	for extra in contents:
+		if not priority.has(extra):
+			priority.append(extra)
+	for id in priority:
 		if not contents.has(id):
 			continue
 		var count := int(contents[id])
@@ -824,3 +924,120 @@ func collect_cache() -> void:
 		Sound.fx("deny")
 		hint("背包空间不足", 1.8)
 	near_cache = _closest_cache()
+
+
+# Fauna may expose a reservoir or undermine a roof without going through
+# the player's harvesting logic. Veins and the guardian seal are protected.
+func break_support(cell: Vector2i) -> bool:
+	if not cave.can_break_support(cell.x, cell.y):
+		return false
+	var kind := cave.tile(cell.x, cell.y)
+	cave.dig(cell.x, cell.y)
+	var p := center_of(cell)
+	if actor.distance_squared_to(p) < 236.0 * 236.0:
+		view.burst(p, Color(ORE_COLORS[kind]), 9, 57)
+		Sound.fx("break", clampf((p.x - actor.x) / 225, -1.0, 1.0))
+	rope.polish()
+	return true
+
+
+func _step_terrain(dt: float) -> void:
+	var events := cave.step(dt)
+	if cave.get("sites") != null:
+		cave.get("sites").tick(self,dt)
+	if events.is_empty():
+		return
+	var settled := false
+	var opened := false
+	var breaking := false
+	var landing := false
+	var dust := 0
+	for e in events:
+		var i: int = e[1]
+		var cell := Vector2i(i % Caverns.WIDTH - Caverns.HALF_WIDTH, i / Caverns.WIDTH)
+		var p := center_of(cell)
+		var kind: String = e[2]
+		var near := absf(p.x - actor.x) < 264.0 and absf(p.y - actor.y) < 169.0
+		var heavy := kind == "dense"
+		match e[0]:
+			"crack":
+				opened = true
+				if near and dust < 24:
+					dust += 1
+					view.burst(p + Vector2(0, 7), Color("e7c58d"), 3, 23.0)
+					breaking = true
+			"fall":
+				if fauna.has_method("rock_hit"):
+					fauna.rock_hit(cell, kind, e[3])
+				if absf(actor.x - p.x) < 14.8 and absf(actor.y - p.y) < 16.5:
+					hurt(15 if heavy else 6, p, "致密岩挤压" if heavy else "碎岩坠落")
+			"land":
+				settled = settled or heavy
+				if near:
+					landing = true
+					if dust < 32:
+						dust += 1
+						var tint := Color("9adce5" if heavy else "e2ab81")
+						if cave.fluid_level(cell.x, cell.y) > 0:
+							tint = Color("89eceb")
+						view.burst(p + Vector2(0, 7), tint, 8 if heavy else 13, 67.0)
+						if heavy:
+							view.ring(p, Color("bdfcff"), 22, 0.25)
+	if breaking:
+		Sound.fx("break")
+		view.quake(1.0)
+	if landing:
+		view.quake(1.9 if settled else 1.1)
+		Sound.fx("step" if settled else "dig")
+	if settled:
+		_secure_occupants()
+	elif opened:
+		rope.polish()
+
+
+func _nearest_gap(origin: Vector2i, body := Vector2(6, 7)) -> Vector2:
+	# Search the perimeter of increasing diamonds, preferring the top of a
+	# newly landed stone. Caches and creatures must never end up inside it.
+	for radius in range(1, Caverns.DEPTH + 3):
+		for x in range(-radius, radius + 1):
+			var extent := radius - absi(x)
+			for delta in [-extent, extent]:
+				var cell := origin + Vector2i(x, delta)
+				if cell.y < -1 or cave.solid(cell.x, cell.y):
+					continue
+				var p := center_of(cell)
+				var lo := tile_at(p - body + Vector2.ONE * 0.01)
+				var hi := tile_at(p + body - Vector2.ONE * 0.01)
+				var legal := true
+				for xx in range(lo.x, hi.x + 1):
+					for yy in range(lo.y, hi.y + 1):
+						if cave.solid(xx, yy):
+							legal = false
+							break
+					if not legal:
+						break
+				if legal:
+					return p
+	return rope.anchor
+
+
+func _secure_occupants() -> void:
+	if rope.protect():
+		vel = Vector2.ZERO
+		suspended = false
+		climbing = false
+		_braked = rope.length < 0.01
+		hint("落岩压住绳路，绞盘已回拉", 2.4)
+	for entry in caches:
+		var cell := Vector2i(int(entry.x), int(entry.y))
+		if cave.solid(cell.x, cell.y):
+			var free := tile_at(_nearest_gap(cell))
+			entry.x = free.x
+			entry.y = free.y
+	for mob in fauna.mobs:
+		var body := Vector2(25, 27) if mob.kind == "boss" else Vector2(6, 7)
+		var a := tile_at(mob.p - body + Vector2.ONE * 0.01)
+		var b := tile_at(mob.p + body - Vector2.ONE * 0.01)
+		if cave.solid(a.x, a.y) or cave.solid(a.x, b.y) or cave.solid(b.x, a.y) or cave.solid(b.x, b.y):
+			mob.p = _nearest_gap(tile_at(mob.p), body)
+			mob.vel = Vector2.ZERO

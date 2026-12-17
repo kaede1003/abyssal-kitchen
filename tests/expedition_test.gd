@@ -112,6 +112,10 @@ func _first_trip() -> void:
 	_down(40)
 	check(d.card == "map" and d.oxygen == oxygen, "Survey pauses hazards")
 	_key(KEY_TAB)
+	check(d.card == "", "Tab closes the map opened by M")
+	_key(KEY_TAB)
+	check(d.card == "map", "Tab opens the expanded survey")
+	_key(KEY_B)
 	check(d.card == "pack", "Survey and pack can switch directly")
 	d.drop_one("ore")
 	check(Game.count("ore", true) == 0 and d.caches.size() == 1, "Drop one item on the current tile")
@@ -266,7 +270,11 @@ func _vault() -> void:
 	Game.add_clue()
 	_key(KEY_Q)
 	_down(130)
-	check(d.cave.tile(gate.x, gate.y) == "air" and d.fauna.boss_active, "Crystal key and drill open the vault")
+	# A breached seal can now contain flowing water, swamp or magma.
+	var breached: bool = d.depth > gate.y and d.fauna.boss_active
+	for offset in range(-2, 3):
+		breached = breached and not d.cave.solid(gate.x + offset, gate.y)
+	check(breached, "Crystal key and drill open all five cells and the diver enters the vault")
 	check(Game.s.achievements.has("deep"), "Depth reward")
 	for i in 125:
 		if d.fauna.guardian.state == "charge":
@@ -323,7 +331,7 @@ func _hover_interface() -> void:
 	motion.position = p
 	d._input(motion)
 	check(sensor._get_tooltip(p).contains("A / D"), "Motion controls discoverable over the diver")
-	check(d.hud._regions.pack.tooltip_text.contains("Tab") and d.hud._regions.pack.text == "",
+	check(d.hud._regions.pack.tooltip_text.contains("B") and d.hud._regions.pack.text == "" and d.hud._regions.map.tooltip_text.contains("Tab"),
 		"Belt key belongs to hover content only")
 	_key(KEY_M)
 	var scanner = null

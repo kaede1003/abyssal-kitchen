@@ -4,7 +4,6 @@ const UI = preload("res://game/ui/ui.gd")
 const Art = preload("res://game/food/counter.gd")
 const Shift = preload("res://game/food/shift.gd")
 const Cast = preload("res://game/art/cast.gd")
-const SPACING := [269, 252, 211]
 var index: int
 var button: Button
 var number: Label
@@ -13,6 +12,7 @@ var condition: Label
 var badge: Label
 var dish := ""
 var state := ""
+var queued_now := false
 var alien := false
 var ink := Art.BROWN
 var focused := false
@@ -23,25 +23,25 @@ var last_stamp := 0
 
 func setup(parent: Control, i: int, amount: int, callback: Callable) -> void:
 	index = i
-	var spacing: int = SPACING[amount - 3]
-	var center := 566 + (i - (amount - 1) * 0.5) * spacing
-	var width := 194 if amount == 5 else 216
-	UI.place(parent, self, Rect2(center - width * 0.5, 589, width, 210))
-	button = UI.button(self, "", Rect2(0, 26, width, 180), callback, "bare")
-	display = UI.layer(self, Rect2(Vector2.ZERO, size))
-	number = UI.label(display, "%02d" % (i + 1), Rect2(13, 40, 45, 31), 21, Art.OXIDE)
-	badge = UI.label(display, "", Rect2(width - 58, 41, 47, 29), 19, Art.OXIDE, UI.RIGHT)
-	meal = UI.label(display, "", Rect2(6, 103, width - 12, 38), 24, Art.PRINT, UI.CENTER)
-	condition = UI.label(display, "", Rect2(6, 139, width - 12, 30), 19, Art.BROWN, UI.CENTER)
+	var center := Art.center(i,amount)
+	var width := mini(202,Art.spacing(amount)-18)
+	UI.place(parent,self,Rect2(roundf(center-width*.5),589,width,210))
+	button = UI.button(self,"",Rect2(0,26,width,176),callback,"bare")
+	display = UI.layer(self,Rect2(Vector2.ZERO,size))
+	number = UI.label(display,"%02d" % (i+1),Rect2(11,39,39,33),24,Art.BROWN)
+	badge = UI.label(display,"",Rect2(width-56,39,46,33),19,Art.OXIDE,UI.RIGHT)
+	meal = UI.label(display,"",Rect2(5,94,width-10,36),24,Art.PRINT,UI.CENTER)
+	condition = UI.label(display,"",Rect2(6,129,width-12,35),24,Art.BROWN,UI.CENTER)
 
 
 func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> void:
 	state = guest.get("state", "")
+	queued_now = queued
 	var waiting := state == "wait"
 	button.disabled = not waiting
 	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND if waiting else CURSOR_ARROW
 	focused = hover and waiting
-	display.position.y = -5 if focused else 0
+	display.position.y = -5 if focused and Game.settings.motion else 0
 	dish = guest.get("dish", "")
 	alien = not guest.is_empty() and Shift.TRAVELLERS.has(guest.kind)
 	var heading := Shift.GUESTS[guest.kind][0] as String if not guest.is_empty() else "空座"
@@ -59,7 +59,7 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 			ink = Art.BROWN
 		"wait":
 			var remaining := Shift.time_left(guest)
-			ink = Art.OXIDE if remaining < 5 else Art.COPPER if guest.impatient else Art.LEAF
+			ink = Art.OXIDE if remaining < 5 else Art.LEAF
 			var limit := float(guest.limit) - (Shift.COOLING_MARGIN if Shift.wants_hot(guest) else 0.0)
 			ratio = minf(1.0, remaining / limit)
 			note = "%d 秒" % ceili(remaining)
@@ -87,7 +87,7 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 			description += "\n含小费 %d 星币" % guest.bonus
 			ratio = 1.0
 		"mad":
-			note = "发火了"
+			note = "生气"
 			ink = Art.OXIDE
 		"leave":
 			if guest.paid == 0:
@@ -106,7 +106,7 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 	condition.text = note
 	fill = roundi((size.x - 48) * clampf(ratio, 0, 1))
 	display.visible = not state.is_empty() and state != "leave"
-	var stamp := hash([state, dish, mark, alien, fill, focused, ink])
+	var stamp := hash([state, dish, mark, alien, fill, focused, ink, queued_now])
 	if stamp != last_stamp:
 		last_stamp = stamp
 		queue_redraw()
@@ -114,28 +114,39 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 
 func _draw() -> void:
 	var w := int(size.x)
-	var x := roundi(size.x / 2)
-	var lift := -5 if focused else 0
+	var x := roundi(size.x * .5)
+	var lift := int(display.position.y)
 	if display.visible:
-		Art.paper(self, Rect2(0, 31 + lift, w, 168), 619 + index, focused)
-		Art.tile(self, 9, 37 + lift, w - 18, 2, Color("bd6a4246"))
-		Art.tile(self, 10, 191 + lift, w - 20, 2, Color("bd6a4246"))
-		Cast.item(self, Vector2(x, 76 + lift), dish, 4.9)
+		if focused:
+			Art.glow(self,Vector2(x,96),Vector2(x+31,141),Color("ffb65c66"))
+		Art.paper(self, Rect2(0, 27+lift, w, 168), 619+index, focused)
+		Cast.item(self,Vector2(x,69+lift),dish,4.55)
 		if alien and badge.text.is_empty():
-			Cast.item(self, Vector2(w - 26, 57 + lift), "shuttle", 2.15)
-		if fill > 0:
-			Art.tile(self, 24, 175 + lift, w - 48, 6, Color("d1ab79"))
-			Art.tile(self, 24, 175 + lift, fill, 6, ink)
-		if state == "eat":
-			Cast.item(self, Vector2(x - 39, 154 + lift), "coin", 1.8)
-	elif not state.is_empty() and not condition.text.is_empty():
-		Art.cut(self, Rect2(x - 46, 27, 92, 56), Art.PAPER, 4)
-		draw_string(UI.FONT, Vector2(x - 42, 72), condition.text, UI.CENTER, 84, 18, ink)
-	# Black steel bulldog clip, copper tang, single brass rivet.
-	Art.cut(self, Rect2(x - 21, 12, 42, 32), Art.BLACK, 6)
-	Art.cut(self, Rect2(x - 18, 15, 36, 23), Art.COPPER, 4)
-	Art.tile(self, x - 14, 16, 28, 4, Art.BRIGHT)
-	Art.tile(self, x - 14, 21, 5, 14, Art.HONEY)
-	Art.tile(self, x - 21, 38, 42, 7, Art.BLACK)
-	Art.tile(self, x - 19, 39, 38, 3, Art.HONEY)
-	Art.screw(self, x, 28)
+			Cast.item(self,Vector2(w-25,55+lift),"shuttle",2.3)
+		var bar_tint := Color("48bda6")
+		if state == "arrive":
+			bar_tint = Color("bc997c")
+		elif state == "cook" or state == "fly":
+			bar_tint = Color("ed9650")
+		elif ink == Art.OXIDE:
+			bar_tint = Color("ef7273")
+		if state != "eat":
+			Art.rounded(self,Rect2(24,170+lift,w-48,8),Color("dcc6ae"),4)
+			if fill > 1:
+				Art.rounded(self,Rect2(24,170+lift,fill,8),bar_tint,4)
+		else:
+			Cast.item(self,Vector2(x-46,146+lift),"coin",1.9)
+			Art.dashed(self,25,175+lift,w-50)
+	elif state == "leave" and not condition.text.is_empty():
+		Art.paper(self,Rect2(x-44,28,88,54),127+index)
+		draw_string(UI.FONT,Vector2(x-42,66),condition.text,UI.CENTER,84,19,ink)
+	# A thin polished clip remains on the rail after the check is collected.
+	var color := Art.GLASS if queued_now and state == "wait" else Art.HONEY
+	Art.rounded(self,Rect2(x-18,8,36,27),Color("542d37"),5)
+	Art.rounded(self,Rect2(x-16,9,32,21),Art.COPPER,4)
+	Art.rounded(self,Rect2(x-15,9,30,15),color,4)
+	Art.tile(self,x-10,10,19,2,Art.MILK)
+	Art.rounded(self,Rect2(x-20,26,40,7),Color("8d4735"),3)
+	Art.tile(self,x-17,26,34,2,color)
+	draw_circle(Vector2(x,18),4,Art.WOOD,true,-1,true)
+	draw_circle(Vector2(x,17),2.5,Art.MILK,true,-1,true)

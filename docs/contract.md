@@ -25,4 +25,4 @@
 
 ## 资源与导出
 
-`tools/qa.sh` 负责首次资源导入与玩法检查。`tools/export.sh` 逐平台构建，`tools/check_exports.py` 检查包内脚本和资源摘要，以及 macOS 二进制和签名封装。`tools/review/build.py` 将三个通过正常玩法取得的种子 44 检查点加入单独副本，和普通模式使用不同的存档目录。
+`tools/qa.sh` 负责首次资源导入与玩法检查。`tools/export.sh` 逐平台构建，`tools/check_exports.py` 检查包内脚本和资源摘要，以及 macOS 二进制和签名封装。`tools/review/build.py` 支持从正常游玩的四份存档建立独立体验工程。种子 42 位于第一天浅井，种子 44 保留第三夜营业、古门与星图。浅井单独使用子目录，所有体验记录和普通模式分开。

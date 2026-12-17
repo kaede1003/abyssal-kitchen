@@ -2,6 +2,7 @@
 ## Draw in 480×270 art pixels. The origin and transform of the caller are preserved.
 extends RefCounted
 
+const Climate = preload("res://game/art/climate.gd")
 const PANORAMAS := [
 	preload("res://game/art/vista/land0.png"),
 	preload("res://game/art/vista/land1.png"),
@@ -13,6 +14,10 @@ const SKY := Rect2(0, 0, 480, 208)
 const GIANT := Rect2(480, 0, 224, 136)
 
 static func land(c: CanvasItem, t: float, biome: int = 0, pan: float = 0.0, dusk: float = 0.0, seed_id: int = 42, with_ground: bool = true) -> void:
+	var weather := Climate.kind(c)
+	if weather >= 0:
+		Climate.landscape(c, t, weather, pan, dusk, seed_id, with_ground)
+		return
 	var zone := posmod(biome, PANORAMAS.size())
 	var atlas: Texture2D = PANORAMAS[zone]
 	var light := clampf(dusk, 0.0, 1.0)
@@ -121,16 +126,19 @@ static func _falls(c: CanvasItem, t: float, pan: float) -> void:
 ## diners and hull details stay sharp without changing anchor semantics.
 const Craft = preload("res://game/art/vista_craft.gd")
 
-static func lander(c: CanvasItem, p: Vector2, t: float, facing: int = 1, hangar: int = 0, stove: int = 0, deployment: float = 1.0, thrust: float = 0.0, damaged: bool = false, biome: int = 0, seats: int = 3) -> void:
-	Craft.new(c, p, t, facing, .5).draw(hangar, stove, deployment, thrust, damaged, Callable(), biome, seats)
+static func lander(c: CanvasItem, p: Vector2, t: float, facing: int = 1, hangar: int = 0, stove: int = 0, deployment: float = 1.0, thrust: float = 0.0, damaged: bool = false, _biome: int = 0, seats: int = 3, title: bool = false) -> void:
+	const Hulls = preload("res://game/art/hulls.gd")
+	Hulls.new(c, p, t, facing, .5, Hulls.selected()).draw(hangar, stove, deployment, thrust, damaged, Callable(), seats)
+	if not title and not c is Control:
+		Climate.shield(c, p, t, .5, deployment)
 
 static func venue(c: CanvasItem, p: Vector2, t: float, hangar: int, stove: int, cabin: Callable) -> void:
-	Craft.new(c, p, t, 1, 1.0).draw(hangar, stove, 1.0, 0.0, false, cabin)
+	const Hulls = preload("res://game/art/hulls.gd")
+	Hulls.new(c, p, t, 1, 1.0, Hulls.selected()).draw(hangar, stove, 1.0, 0.0, false, cabin)
+	Climate.shield(c, p, t, 1.0, 1.0)
 
 static func ship(c: CanvasItem, p: Vector2, t: float, facing: int = 1, thrust: float = 1.0, size: float = 1.0, damaged: bool = false) -> void:
-	if size > 0:
-		var landing := .24 * (1.0 - smoothstep(0, .25, thrust)) if not damaged else 0.0
-		Craft.new(c, p + Vector2(0, 18 * size), t, facing, size / 6.0).draw(0, 0, landing, thrust, damaged)
+	preload("res://game/art/hulls.gd").ship(c, p, t, facing, thrust, size, damaged)
 
 static func shuttle(c: CanvasItem, p: Vector2, t: float, facing: int = 1, thrust: float = .6, size: float = 1.0, variant: int = 0) -> void:
 	if size > 0:

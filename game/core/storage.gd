@@ -5,6 +5,7 @@ const VERSION := 1
 const PHASES := ["intro","base","dive","dinner","credits","space","ending","landing"]
 const Catalog = preload("res://game/core/catalog.gd")
 var folder: String = "user://"
+var previous: String = ""
 var recovered: bool = false
 
 func _path(slot: int) -> String:
@@ -31,7 +32,21 @@ func _valid(value: Variant) -> bool:
 	for k in ["biome","seed_id","day","total_days","visited","fuel","rep","clues","repaired","credits","site_x"]:
 		if not value.get(k) is int:
 			return false
-	if value.day < 1 or value.biome not in range(3) or value.fuel not in range(13) or value.clues not in range(4) or value.repaired not in range(4):
+	if value.day < 1 or value.biome not in range(3) or value.clues not in range(4) or value.repaired not in range(4):
+		return false
+	if value.get("hull",0) not in range(5) or value.get("look",0) not in range(96) or value.get("climate",0) not in range(8):
+		return false
+	if value.fuel<0 or value.fuel>int([12,12,14,11,14][value.get("hull",0)]):
+		return false
+	for k in ["book","field_stock","guards","charted","harvest"]:
+		if not value.get(k,{}) is Dictionary:
+			return false
+	for k in ["seen","stars","fleet","earned"]:
+		if not value.get("book",{}).get(k,{}) is Dictionary:return false
+	for id in value.get("field_stock",{}):
+		if not value.field_stock[id] is int or value.field_stock[id]<0:return false
+	var guard:Variant=value.get("warden","B014")
+	if not guard is String or guard.length()!=4 or not guard.begins_with("B") or not guard.substr(1).is_valid_int() or int(guard.substr(1)) not in range(1,17):
 		return false
 	for key in Catalog.GEAR:
 		if not value.gear.get(key) in range(1,5):
@@ -74,9 +89,23 @@ func load_slot(slot: int) -> Dictionary:
 		if not value.is_empty():
 			recovered = not ext.is_empty()
 			return value
+	# An interrupted first migration can leave an invalid temporary file.
+	# Never let it hide a readable legacy slot. A committed local campaign
+	# always takes precedence over the old installation.
+	if not previous.is_empty() and not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak"):
+		var old:=previous.path_join("voyage-%d.sav"%slot)
+		for ext in ["",".tmp",".bak"]:
+			var carried:=_read_file(old+ext)
+			if not carried.is_empty():
+				recovered=not ext.is_empty()
+				return carried
 	return {}
 
 func exists(slot: int) -> bool:
+	if _local_exists(slot):return true
+	return not previous.is_empty() and not load_slot(slot).is_empty()
+
+func _local_exists(slot:int)->bool:
 	return FileAccess.file_exists(_path(slot)) or FileAccess.file_exists(_path(slot)+".bak") or FileAccess.file_exists(_path(slot)+".tmp")
 
 func _remove(path: String) -> void:
@@ -87,6 +116,13 @@ func write(slot: int, value: Dictionary, replace: bool = false) -> bool:
 	if slot < 1 or slot > 3 or not _valid(value):
 		return false
 	var path := _path(slot)
+	# A power loss between validation and commit can leave the only valid
+	# snapshot in .tmp. Preserve it before truncating that file.
+	if FileAccess.file_exists(path+".tmp") and not _read_file(path+".tmp").is_empty() \
+			and _read_file(path).is_empty() and _read_file(path+".bak").is_empty():
+		_remove(path+".bak")
+		if DirAccess.rename_absolute(path+".tmp",path+".bak")!=OK:
+			return false
 	var body := JSON.stringify(value, "", false, true)
 	var file := FileAccess.open(path+".tmp", FileAccess.WRITE)
 	if not file:

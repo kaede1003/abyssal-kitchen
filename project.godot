@@ -2,14 +2,14 @@
 config_version=5
 
 [application]
-config/name="深渊厨房：地心美食"
+config/name="深渊厨房：地心美食 M1.1"
 config/name_localized={
-"en": "Abyssal Kitchen",
-"zh": "深渊厨房：地心美食"
+"en": "Abyssal Kitchen M1.1",
+"zh": "深渊厨房：地心美食 M1.1"
 }
 config/use_custom_user_dir=true
-config/custom_user_dir_name="AbyssalKitchen"
-config/version="0.1.0"
+config/custom_user_dir_name="AbyssalKitchenTides"
+config/version="0.1.1"
 config/icon="res://game/assets/mark.svg"
 run/main_scene="res://game/main.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")

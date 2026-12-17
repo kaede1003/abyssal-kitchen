@@ -36,11 +36,13 @@ def check_pack(data, system):
         # MD5 is the integrity field in the Godot PCK format. Releases also ship SHA-256.
         require(hashlib.md5(content, usedforsecurity=False).digest() == checksum, f"{system} corrupt entry {path}")
     expected = {'project.binary', 'game/main.tscn.remap', 'game/space/planet.gdshader',
-                'extensions/port.kitchen.json'}
+                'extensions/port.kitchen.json','game/field/atlas.json',
+                'game/field/images/field-notes.png.import',
+                'game/art/strata/currents.png.import','game/art/strata/outcrops.png.import'}
     for path in (ROOT / 'game').rglob('*'):
         if path.suffix == '.gd':
             expected.add(path.relative_to(ROOT).as_posix() + 'c')
-        elif path.suffix == '.import' or path.parent.name == 'legal':
+        elif path.suffix in {'.import','.gdshader'} or path.parent.name == 'legal':
             expected.add(path.relative_to(ROOT).as_posix())
     require(not expected-files, f"{system} missing {sorted(expected-files)}")
     require(not any(p.startswith(('tests/', 'tools/', 'docs/', 'build/', '.impeccable/')) for p in files),
@@ -56,7 +58,7 @@ def check_mac(archive, review=False):
     folder = info_path.rsplit('/', 1)[0] + '/'
     info_bytes = archive.read(info_path)
     info = plistlib.loads(info_bytes)
-    identifier='game.abyssalkitchen.review' if review else 'game.abyssalkitchen.desktop'
+    identifier='game.abyssalkitchen.tides.review' if review else 'game.abyssalkitchen.tides'
     require(info.get('CFBundleIdentifier') == identifier and info.get('NSHighResolutionCapable'),
             'Bundle identifier or high resolution support missing')
     manifest = archive.read(folder + '_CodeSignature/CodeResources')
@@ -124,7 +126,7 @@ def check_exports(build, review=False):
         three = check_mac(archive, review)
     require(one == two == three, 'Different resource inventories')
     extra={name for name in one if name.startswith("review/")}
-    expected={f'review/voyage-{n}.sav' for n in (1,2,3)}|{'review/shortcuts.gdc','review/shortcuts.gd.remap'}
+    expected={f'review/voyage-{n}.sav' for n in (1,2,3)}|{'review/shortcuts.gdc','review/shortcuts.gd.remap','review/well/voyage-1.sav'}
     require(extra==(expected if review else set()),'Unexpected review data in pack')
 
 

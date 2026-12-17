@@ -231,7 +231,7 @@ func _dive() -> void:
 	await frames(26)
 	await snap("map")
 	key(KEY_ESCAPE)
-	key(KEY_TAB)
+	key(KEY_B)
 	await frames(29)
 	await snap("pack")
 	key(KEY_ESCAPE)

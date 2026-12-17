@@ -34,6 +34,12 @@ class PixelIcon extends Control:
 		Cast.item(self,size*0.5,key,factor)
 
 static func make_theme() -> Theme:
+	# Some rare characters on recipe and creature labels have no Ark glyph.
+	# Use the shipped SC family before consulting host font services.
+	var pixel:FontFile=preload("res://game/assets/fonts/ArkPixel12.ttf")
+	if pixel.fallbacks.is_empty():
+		var backup:Array[Font]=[FONT]
+		pixel.fallbacks=backup
 	var th := Theme.new()
 	th.default_font = FONT
 	th.default_font_size = 21

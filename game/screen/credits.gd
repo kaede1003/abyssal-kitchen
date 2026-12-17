@@ -23,7 +23,7 @@ func _ready() -> void:
 	planet.point(Vector2(1124,405),t)
 	var pass_by:=FlyBy.new()
 	add_child(pass_by)
-	UI.label(self,"故事完成    /    胡椒号重燃",Rect2(80,63,830,58),22,UI.MINT)
+	UI.label(self,"故事完成    /    %s重燃"%Game.s.ship_name,Rect2(80,63,830,58),22,UI.MINT)
 	UI.label(self,"下一站，开饭。",Rect2(76,130,801,99),59,UI.CREAM)
 	var words := [
 		"在%s的第 %d 天，引擎重新亮了起来。" % [Game.s.planet,Game.s.day],
@@ -33,8 +33,8 @@ func _ready() -> void:
 		lines.append(UI.label(self,words[i],Rect2(82,258+i*48,797,50),23,UI.SKY))
 	UI.swatch(self,Rect2(81,442,535,2),UI.BORDER)
 	UI.label(self,"制作名单",Rect2(80,464,461,51),24,UI.AMBER)
-	var names:=["创意与产品    主厨与船长","游戏开发、美术及音乐    Codex","游戏引擎    Godot Engine       字体    方舟像素 / Noto Sans CJK"]
-	for i in 3:
+	var names:=["创意与产品    主厨与船长","游戏开发、美术及音乐    Codex","序章合成配音    Qwen3-TTS · Vivian","游戏引擎    Godot Engine       字体    方舟像素 / Noto Sans CJK"]
+	for i in names.size():
 		UI.label(self,names[i],Rect2(81,526+i*37,745,42),19,UI.DIM)
 	UI.button(self,"无尽航行",Rect2(80,693,413,70),Game.finish_credits,"primary",23)
 	UI.label(self,"",Rect2(530,702,816,54),20,UI.DIM)

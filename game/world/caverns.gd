@@ -1,23 +1,30 @@
 extends RefCounted
-## The world's fixed geology is regenerated from the planet seed. Only mined
-## cells are serialized. Coordinates from the expedition are in tiles, with
+## The original geology is regenerated from the planet seed. A sparse physics
+## snapshot stores moving water, holes, settled blocks and falling pieces.
+## Coordinates from the expedition are in tiles, with
 ## the surface at y=0 and the centre landing site at x=0.
 
 const Relief = preload("res://game/world/cavern_volume.gd")
 const Artwork = preload("res://game/world/cavern_art.gd")
+const Strata = preload("res://game/world/cavern_physics.gd")
+const Sites = preload("res://game/field/sites.gd")
 const TILE := 20
 const HALF_WIDTH := 48
 const WIDTH := HALF_WIDTH * 2 + 1
 const DEPTH := 80
 const CEILING := 44
 const PASSABLE := ["air", "water", "lava", "swamp"]
+const DEPOSITS := ["stone", "ore", "spice", "cap", "eel", "crystal", "chip", "relic"]
 const DRILL_TIME := {
-	"rock": 0.22, "stone": 0.34, "ore": 0.39, "spice": 0.25,
+	"rock": 0.22, "dense": 0.49, "stone": 0.34, "ore": 0.39, "spice": 0.25,
 	"cap": 0.22, "eel": 0.35, "crystal": 0.54, "chip": 0.56,
 	"relic": 0.71, "gate": 0.6,
+	"site_wall": 0.34, "site_pot": 0.14, "site_crate": 0.22, "site_chest": 0.40,
 }
 
 var volume: Relief
+var physics: Strata
+var sites: Sites
 var gate: Vector2i
 var vault: Vector2i
 var spawns: Array = []
@@ -67,19 +74,32 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 	vault = gate + Vector2i(0, 8)
 	_rng.seed = hash(Vector2i(seed_id, biome))
 	_cut_caves()
-	_seed_veins()
+	var old_profile:bool=state.get("geology",1 if state.has("tunnels") or state.has("strata") else 2)==1
+	state["geology"]=1 if old_profile else 2
+	if old_profile:_legacy_deposits()
 	_arrange_stops()
 	_make_vault()
 	_support_lakes()
 	_anchor_fragments()
+	_weathering()
+	_cistern()
+	sites = Sites.new()
+	sites.setup(self, state)
+	preload("res://game/field/life_habitat.gd").nurseries(self, state)
+	if not old_profile:preload("res://game/world/seams.gd").new().generate(self)
 	volume = Relief.new(_grid, WIDTH, gate, seed_id)
-	_restore()
+	var saved: Dictionary = state.get("strata", {})
+	physics = Strata.new()
+	physics.native_roots(self)
+	_restore(physics.protected_cells(saved))
+	physics.setup(self, saved)
 	_spawn_life()
 	sync_save()
 
 
 func sync_save() -> void:
 	_world["tunnels"] = _holes
+	_world["strata"] = physics.packed()
 
 
 func tile(x: int, y: int) -> String:
@@ -102,11 +122,58 @@ func dig(x: int, y: int) -> void:
 	if hardness(x, y) < 0:
 		return
 	var index := y * WIDTH + HALF_WIDTH + x
+	_release(index)
+	physics.cut(index)
+
+
+func _release(index: int) -> void:
 	_holes[str(index)] = day
 	_grid[index] = "air"
 	volume.cut(index)
+	_changed(index)
+
+
+func _changed(index: int) -> void:
 	if _art != null:
-		_art.invalidate(x, y)
+		_art.invalidate(index % WIDTH - HALF_WIDTH, index / WIDTH)
+
+
+func can_break_support(x: int, y: int) -> bool:
+	return y > 0 and y < DEPTH and absi(x) < HALF_WIDTH and tile(x, y) in ["rock", "dense"]
+
+
+func fluid_level(x: int, y: int) -> float:
+	if absi(x) > HALF_WIDTH or y < 0 or y > DEPTH:
+		return 0.0
+	return physics.level(y * WIDTH + HALF_WIDTH + x)
+
+
+func fluid_at(p: Vector2) -> String:
+	var x := floori(p.x / TILE)
+	var y := floori(p.y / TILE)
+	var fill := fluid_level(x, y)
+	return tile(x, y) if fill > 0 and p.y >= (y + 1 - fill) * TILE else "air"
+
+
+func falling_at(x: int, y: int) -> String:
+	if absi(x) > HALF_WIDTH or y < 0 or y > DEPTH:
+		return "air"
+	return physics.falling.get(y * WIDTH + HALF_WIDTH + x, {}).get("kind", "air")
+
+
+func step(dt: float) -> Array:
+	return physics.step(self, dt)
+
+
+func lift_pillars() -> void:
+	if physics.released:
+		return
+	physics.released = true
+	for side in [-6, 6]:
+		for j in range(2):
+			var index: int = (vault.y - j) * WIDTH + HALF_WIDTH + gate.x + side
+			if _grid[index] == "air" and not physics.falling.has(index):
+				physics.install(self, index, "rock" if j == 0 else "dense")
 
 
 func render(c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> void:
@@ -184,7 +251,7 @@ func _cut_caves() -> void:
 		_chamber(_rng.randi_range(-47, 47), _rng.randi_range(7, 77), 2, 1)
 
 
-func _seed_veins() -> void:
+func _legacy_deposits() -> void:
 	# Vein lengths favour small, readable clusters over checkerboard ore.
 	var deposits := [
 		["stone", 260, 1, 80, 4], ["ore", 205, 1, 80, 3],
@@ -217,6 +284,11 @@ func _arrange_stops() -> void:
 	for x in range(-20, 21, 10):
 		var side := -1 if _rng.randf() < 0.5 else 1
 		var floor_y := _rng.randi_range(6, 8)
+		# Both banks of the first cistern need a level approach. Keep the
+		# random draws above so the other three shafts retain their layouts.
+		if x == 0 or x == 10:
+			side = -1 if x == 0 else 1
+			floor_y = 7
 		_nurseries.append(Vector2i(x + 3 * side, floor_y - 1))
 		for u in range(-3, 4):
 			for y in range(3, floor_y):
@@ -226,12 +298,28 @@ func _arrange_stops() -> void:
 		_put(x, 0, "rock")
 		_put(x, 1, "cap")
 		_put(x, 2, "ore")
+		if _world.geology == 2:
+			# A hanging seam needs a solid shoulder on either side of the
+			# winch. Reserve them before springs and ruins are generated.
+			for direction in [-2,-1,1,2]:
+				if not solid(x+direction, 2):
+					_put(x+direction, 2, "rock")
+			# Shape a thick, tapering lip under the nursery. The next
+			# chamber can otherwise cut right up to the floor, leaving
+			# only isolated points on which supplies could grow.
+			for dx in range(-3,4):
+				var lip:=3-absi(dx-side)/2
+				for depth in range(1,lip+1):
+					if tile(x+dx,floor_y+depth) != "air":
+						if not solid(x+dx,floor_y+depth):break
+						continue
+					_put(x+dx,floor_y+depth,"rock")
 		_put(x, floor_y, "stone")
 		_put(x, floor_y + 1, "ore")
 		_put(x - side, _rng.randi_range(1, 2), "stone")
 		_garden(x + 2 * side, 1, "ore", 1)
 		_garden(x + 3 * side, floor_y + 1, "spice", 1)
-		_garden(x - 3 * side, floor_y, "cap", 1)
+		_garden(x - (1 if x == 10 else 3) * side, floor_y, "cap", 1)
 		_garden(x - 2 * side, _rng.randi_range(1, 2), "cap", 1)
 		_garden(x - 2 * side, floor_y, "stone", 1)
 		_garden(x + 3 * side, floor_y, "ore", 1)
@@ -297,9 +385,48 @@ func _anchor_fragments() -> void:
 						_put(x - 1, v, "rock")
 
 
-func _restore() -> void:
+func _weathering() -> void:
+	for y in range(DEPTH + 1):
+		var line := y * WIDTH
+		_grid[line] = "bedrock"
+		_grid[line + WIDTH - 1] = "bedrock"
+		if y < 2:
+			continue
+		for x in range(1, WIDTH - 1):
+			var i := line + x
+			if y == DEPTH:
+				_grid[i] = "bedrock"
+			elif _grid[i] == "rock" and absi(hash(Vector2i(i, seed_id))) % 100 < (4 if y < 20 else 8):
+				_grid[i] = "dense"
+
+
+func _cistern() -> void:
+	# One point of attachment at (3,6). The gangue cup and its blue-grey
+	# keystone are physically separate from both banks and the roof.
+	for x in range(4, 8):
+		_put(x, 1, "rock")
+		_put(x, 2, "air")
+		for y in range(3, 6):
+			_put(x, y, "rock" if x in [4, 7] else "water")
+		_put(x, 6, "dense" if x == 6 else "rock")
+		for y in range(7, 14):
+			_put(x, y, "rock" if y == 10 else "air")
+		if x != 7:
+			_put(x, 14, "rock")
+	_put(3, 6, "rock")
+	for x in [3, 8]:
+		for y in range(7, 15):
+			if not solid(x, y):
+				_put(x, y, "rock")
+	# The right bank must have actual contact with the native massif.
+	for x in range(3, 9):
+		if not solid(x, 14):
+			_put(x, 14, "rock")
+	_put(4, 14, "bedrock")
+
+
+func _restore(protected: Dictionary) -> void:
 	# A recovery cache takes precedence over regrowth, even across many days.
-	var protected := {}
 	for cache in _world.get("caches", []):
 		for y in range(int(cache.y) - 1, int(cache.y) + 2):
 			for x in range(int(cache.x) - 1, int(cache.x) + 2):

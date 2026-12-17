@@ -180,7 +180,10 @@ func _input(event: InputEvent) -> void:
 	elif event.keycode==KEY_ESCAPE or event.keycode==KEY_F1:
 		get_viewport().set_input_as_handled()
 		if is_instance_valid(menu):
-			menu.back()
+			if event.keycode==KEY_F1 and menu.page=="pause":
+				menu.draw_page("help")
+			else:
+				menu.back()
 		elif event.keycode==KEY_F1:
 			show_menu("help")
 		elif screen.has_method("handle_back") and screen.handle_back():

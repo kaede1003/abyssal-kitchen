@@ -1,9 +1,20 @@
 extends RefCounted
-## The same 20-pixel voxel can have four exposed faces as the player mines.
-## Paint a small atlas of strata, lips, and mineral clusters once. Keeping all
-## tile fragments on one sheet lets Godot batch the visible slice in 2D.
+## One continuous rock substrate, a shared edge atlas and a sheet of joined
+## mineral inclusions. No inventory icons are used for in-ground resources.
 
-const Ink = preload("res://game/art/cast_rig.gd")
+# At 3× display scale one physical sample lands exactly on an atlas
+# boundary every three pixels. A 1/64-texel bias makes the tie deterministic
+# across camera translations, without shifting a visible game pixel.
+const BIAS := Vector2(0.015625, 0.015625)
+const CONTACT = preload("res://game/art/strata/contact.png")
+const MATRIX = preload("res://game/art/strata/matrix.png")
+const OUTCROPS = preload("res://game/art/strata/outcrops.png")
+const TERRAIN := [
+	Color("758198"), Color("739991"), Color("be8777"), Color("e08a65"), Color("739576"),
+	Color("567b9c"), Color("65769a"), Color("91649c"), Color("829ece"), Color("496aa8"),
+	Color("755daa"), Color("8d5479"), Color("637f77"), Color("626990"), Color("946881"),
+	Color("a25f68"), Color("7463b8")
+]
 const STRATA := [
 	# top glint, exposed top, lip, edge, block face, occlusion, crevice
 	["fff0ab", "ffc464", "e48744", "b65b3f", "854047", "653345", "48253c"], # mesa
@@ -16,11 +27,6 @@ const STRATA := [
 	["f4dc9a", "dba174", "a07677", "786683", "4a4365", "302e4f", "201e39"], # ruins
 	["fff0f7", "ee91ff", "ac67d7", "7758af", "4c3d82", "332a5b", "1e1b46"], # rift
 ]
-const VEINS := {
-	"stone": ["effcff", "bdd8ed", "839fb6", "536e89", "353c5a"],
-	"ore": ["fff7ae", "ffc465", "ff853b", "be4d2c", "612036"],
-	"crystal": ["edffff", "89faff", "41c9ff", "2270df", "2d368f"],
-}
 const ORES := ["stone", "ore", "crystal", "cap", "spice", "eel", "chip", "relic"]
 const LIGHT := {
 	"stone": Color("c4cee5"), "ore": Color("ff9851"), "cap": Color("69ffcf"),
@@ -66,12 +72,6 @@ func _init() -> void:
 		for i in range(12):
 			_origin = Vector2i(FACET * i, FACET_TOP + FACET * row)
 			_extrusion(p, 1 + i / 4)
-	for i in ORES.size():
-		for variant in range(4):
-			_origin = Vector2i((i * 4 + variant) * TILE, 9 * TILE)
-			_deposit(ORES[i], variant)
-			if VEINS.has(ORES[i]):
-				_polish(20, 20)
 	for i in range(8):
 		_origin = Vector2i(i * TILE, 10 * TILE)
 		_bulkhead(i)
@@ -229,178 +229,6 @@ func _face(p: Array[Color], direction: int) -> void:
 			for i in range(4):
 				var h := _rng.randi_range(1, 4)
 				_r(i * 5, 20 - h, _rng.randi_range(2, 5), h, p[6])
-
-
-func _deposit(kind: String, variant: int) -> void:
-	if VEINS.has(kind):
-		var p := _colors(VEINS[kind])
-		_seam(p, variant)
-		match kind:
-			"ore":
-				_copper(p, variant)
-			"stone":
-				_slate(p, variant)
-			"crystal":
-				var tilt := 1 if variant % 2 else -1
-				_prism(6, 16, 4, 6 + variant, -2, p)
-				_prism(10, 17, 6, 15 - variant, tilt * 2, p)
-				_prism(15, 15, 3, 6 + variant, 2, p)
-				_r(6, 16, 9, 1, p[4])
-				_r(8, 16, 4, 1, p[3])
-		return
-	_inlay(kind, variant)
-
-
-func _seam(p: Array[Color], variant: int) -> void:
-	# A chipped outcrop touches the surrounding matrix on either side.
-	# Dark fractures continue beyond the bright mineral inclusions.
-	var angle := 1 if variant % 2 == 0 else -1
-	var fracture := Color("141327")
-	for i in range(10):
-		var x := i * 2
-		var y := 9 + (4 - i) * angle + _rng.randi_range(-1, 1)
-		var n := _rng.randi_range(2, 4)
-		_r(x, y + 1, 2, n + 1, fracture)
-		_r(x, y + 1, 2, n - 1, p[4])
-		_r(x, y, 2, 1, p[3])
-		if i % 4 != 2:
-			_r(x, y, 1, 1, p[1])
-		if i in [1, 4, 7]:
-			_r(x, y - 3, 2, 3, p[4])
-			_r(x, y - 3, 1, 2, p[2])
-			_r(x - 2, y - 4, 3, 1, p[4])
-		if i in [2, 5, 8]:
-			_r(x - 1, y + 4, 2, 1, p[3])
-			_r(x, y + 4, 1, 1, p[0])
-
-
-func _copper(p: Array[Color], variant: int) -> void:
-	var flip := variant % 2 == 1
-	for i in range(4):
-		var x := 1 + i * 4
-		var y := 11 - i * 2
-		if flip:
-			y = 5 + i * 2
-		if variant >= 2:
-			y += [0, -2, 2, 0][i]
-		var w := _rng.randi_range(4, 6)
-		var h := _rng.randi_range(4, 7)
-		_r(x, y, w, h, p[4])
-		_r(x + 1, y - 1, w - 2, h + 1, p[3])
-		_r(x + 1, y, w - 2, h - 3, p[2])
-		_r(x, y + 1, 2, h - 3, p[2])
-		_r(x + 1, y - 1, 2, 2, p[1])
-		_r(x + 1, y - 1, 2, 1, p[0])
-		_r(x + 2, y + 1, 2, 1, p[1])
-		_r(x + w - 1, y + 2, 1, h - 2, p[4])
-		_r(x, y + h - 1, w, 1, Color("321e35"))
-	if variant in [1, 2]:
-		_r(7, 5, 6, 5, p[3])
-		_r(8, 5, 4, 4, p[2])
-		_r(8, 5, 4, 1, p[1])
-		_r(7, 6, 2, 2, p[1])
-		_r(8, 5, 2, 1, p[0])
-	var u := 13 if flip else 3
-	_r(u, 5, 3, 2, p[3])
-	_r(u, 4, 2, 2, p[1])
-	_r(u, 4, 1, 1, p[0])
-
-
-func _slate(p: Array[Color], variant: int) -> void:
-	var steps := [-1, 1, 0, -2]
-	for i in range(3):
-		var x: int = [3, 2, 5][i] + steps[(variant + i) % 4]
-		var y := 5 + i * 4
-		var w := _rng.randi_range(10, 13)
-		_r(x, y, w, 4, p[4])
-		_r(x + 1, y, w - 2, 3, p[2])
-		_r(x + 2, y - 1, w - 3, 1, p[1])
-		_r(x, y + 1, 3, 1, p[3])
-		_r(x + w - 3, y + 1, 2, 2, p[3])
-		_r(x + 1, y, 3, 1, p[0])
-		_fine(x * 2 + 5, y * 2 - 2, w + 1, 1, p[0])
-		_fine(x * 2 + 3, y * 2 + 4, 4, 1, p[1])
-		_fine(x * 2 + 9, y * 2 + 3, 5, 1, p[3])
-		if i != 1:
-			_r(x + 5, y - 1, 1, 2, p[3])
-			_r(x + 6, y + 1, 1, 2, p[4])
-
-
-func _prism(cx: int, base: int, w: int, h: int, lean: int, p: Array[Color]) -> void:
-	for i in range(h):
-		var x := cx + roundi(float(lean * (h - i)) / h)
-		var width := clampi(1 + 2 * i, 1, w)
-		var left := x - width / 2
-		_r(left - 1, base - h + i, width + 2, 1, p[4])
-		_r(left, base - h + i, width, 1, p[2] if i < h - 4 else p[3])
-		_r(left, base - h + i, maxi(1, width / 2), 1, p[1] if i < h - 3 else p[2])
-		if i < 4:
-			_r(left, base - h + i, 1, 1, p[0])
-		if i > 1 and i < h - 2:
-			_fine(x * 2, 2 * (base - h + i), 1, 2, p[0] if i < 5 else p[1])
-			_fine(2 * (left + width) - 1, 2 * (base - h + i), 1, 2, p[3])
-
-
-func _inlay(kind: String, variant: int) -> void:
-	var glow: Color = LIGHT[kind]
-	var dark := Color("15132a")
-	var socket := dark.lerp(glow, 0.14)
-	var u := variant % 3 - 1
-	_r(5 + u, 4, 11, 12, socket)
-	_r(3 + u, 7, 13, 6, socket)
-	_r(7 + u, 3, 4, 1, glow.darkened(0.71))
-	_r(5, 16, 9, 1, dark)
-	_r(14, 14, 2, 2, glow.darkened(0.68))
-	if kind == "relic":
-		# Brass detail and stonework around the buried amulet.
-		for side in [0, 1]:
-			var x: int = 1 + 15 * side
-			_r(x, 6, 3, 12, Color("4a3745"))
-			_r(x, 6, 1, 9, Color("91614d"))
-			_r(x - 1, 5, 5, 2, Color("765440"))
-			_r(x - 1, 5, 5, 1, Color("f0bb68"))
-			_r(x + 1, 8, 1, 2, Color("76d3c3"))
-			_fine(2 * x + 2, 21, 1, 6, Color("ca8d54"))
-			_fine(2 * x, 20, 5, 1, Color("85544c"))
-		_r(3, 15, 14, 3, Color("68424a"))
-		_r(3, 14, 14, 1, Color("ba7d44"))
-	if kind == "spice":
-		_r(7, 2, 1, 7, Color("489270"))
-		_r(5, 4, 3, 2, Color("6bba6b"))
-		_r(4, 3, 2, 1, Color("abc853"))
-		_r(13, 5, 4, 1, Color("489270"))
-	if kind == "chip":
-		for i in [7, 10, 14]:
-			_r(1, i, 18, 1, Color("7b615e"))
-			_r(2, i, 2, 1, Color("ffd386"))
-	if kind == "eel":
-		_r(3, 6, 14, 8, Color("1b4970"))
-		_r(2, 6, 16, 1, Color("328cbb"))
-		_r(3, 5, 5, 1, Color("63dbf4"))
-	var rows: Array = Ink.Detail.DATA[kind]
-	for y in rows.size():
-		var row: String = rows[y]
-		for x in row.length():
-			if row[x] != ".":
-				var xx := x if variant % 2 else row.length() - 1 - x
-				_fine(xx + 8 + 2 * u, y + 10, 1, 1, Ink.COLORS[row[x]])
-	if kind == "cap":
-		_r(6 + 3 * u, 14, 1, 3, Color("67b482"))
-		_r(5 + 3 * u, 13, 3, 2, Color("21958c"))
-		_r(6 + 3 * u, 12, 2, 1, Color("85f4d1"))
-		_r(3, 17, 12, 1, Color("286e68"))
-		_r(12, 16, 4, 1, Color("78b48c"))
-		_r(14, 15, 2, 2, Color("67c886"))
-		_fine(10, 33, 4, 1, Color("c5f0bd"))
-	if kind == "relic":
-		_r(3, 14, 5, 3, Color("57394b"))
-		_r(3, 13, 4, 2, Color("9a695d"))
-		_r(10, 16, 5, 2, Color("39283c"))
-		_r(12, 15, 6, 1, Color("b6814d"))
-	for x in [2, 17]:
-		var v := _rng.randi_range(3, 15)
-		_r(x, v, 1, 2, glow.darkened(0.38))
-		_r(x, v, 1, 1, glow)
 
 
 func _bulkhead(i: int) -> void:
@@ -740,3 +568,176 @@ func _face_grain(p: Array[Color], direction: int) -> void:
 	else:
 		for i in range(6):
 			_fine(_grain.randi_range(0, 34), _grain.randi_range(34, 38), 4, 1, p[5])
+
+const PORTS := [
+	Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN,
+	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)
+]
+const GRAIN := Vector2(40, 40)
+const PLATE := Vector2i(20, 12)
+const SUBDIV := 5
+var _bed: ArrayMesh
+var _pattern := PackedInt32Array()
+
+
+static func source_at(cell: Vector2i, kind: int, seed_id: int, layer: int) -> Rect2:
+	# Plates wrap at both edges. Every adjoining cell uses the next
+	# piece of the same field, including at negative world coordinates.
+	var x := posmod(cell.x + hash(Vector2i(seed_id, kind + 71)), PLATE.x)
+	var y := posmod(cell.y + hash(Vector2i(kind + 43, seed_id)), PLATE.y)
+	var base := Vector2i(kind % 4, kind / 4 * 3 + layer) * PLATE
+	return Rect2(Vector2(base + Vector2i(x, y)) * GRAIN + BIAS, GRAIN)
+
+
+static func interior(links: int, uv: Vector2) -> float:
+	# Distance to the nearest exposed edge or inward notch of the whole
+	# deposit. The same distance is obtained from either side of a cell
+	# boundary. Diagonal-only contact leaves enough mother rock showing.
+	var d := 1.0
+	if not links & 1: d = minf(d, uv.x)
+	if not links & 2: d = minf(d, 1.0 - uv.x)
+	if not links & 4: d = minf(d, uv.y)
+	if not links & 8: d = minf(d, 1.0 - uv.y)
+	if not links & 16: d = minf(d, uv.length())
+	if not links & 32: d = minf(d, uv.distance_to(Vector2.RIGHT))
+	if not links & 64: d = minf(d, uv.distance_to(Vector2.DOWN))
+	if not links & 128: d = minf(d, uv.distance_to(Vector2.ONE))
+	return d
+
+
+static func concentration(cell: Vector2i, links: int, uv: Vector2, kind: int, seed_id: int) -> Vector3:
+	var p := Vector2(cell) + uv
+	var depth := interior(links, uv)
+	depth *= 1.0 + 0.23 * sin(0.81 * p.x + 2.1 * p.y + seed_id % 11) + 0.14 * sin(4.2 * p.x - 1.9 * p.y + kind)
+	# Small fragments reach the rim, while larger exposed faces are
+	# confined to deeper pockets. Thinner organic mats retain their caps.
+	var core := 0.52 if kind >= 2 else 0.69
+	return Vector3(smoothstep(0.0, 0.23, depth) * 0.73, smoothstep(0.05, 0.43, depth),
+			smoothstep(0.09, core, depth))
+
+
+static func material_band(c: CanvasItem, box: Rect2, kind: int, joints: int,
+		cell: Vector2i, seed_id: int) -> void:
+	# Small-scale chart. Use the same rock sample as the expedition.
+	var tint := concentration(cell, joints, Vector2(0.5, 0.5), kind, seed_id)
+	for layer in 3:
+		c.draw_texture_rect_region(OUTCROPS, box, source_at(cell, kind, seed_id, layer),
+				Color(1, 1, 1, tint[layer]))
+
+
+static func _sample_key(b) -> int:
+	# x is in [-48, 48], y in [0, 80]. Seven bits for x, three for the
+	# resource species and eight for the visible neighbourhood.
+	return (b.cell.y * 128 + b.cell.x + 64) * 2048 + b.deposit * 256 + b.visible_joints
+
+
+func ore_field(c: CanvasItem, cam: Vector2, minerals: Array, seed_id: int) -> void:
+	var key := PackedInt32Array([seed_id])
+	for b in minerals:
+		key.append(_sample_key(b))
+	if key != _pattern:
+		_pattern = key
+		_bed = _assemble(minerals, seed_id)
+	if _bed != null:
+		c.draw_mesh(_bed, OUTCROPS, Transform2D(0.0, -cam))
+
+
+# All layers of a cell share the same footprint. Retain only the previous
+# viewport's samples so a one-cell pan rebuilds the entering strip.
+class Inclusion:
+	var xy := PackedVector2Array()
+	var uv: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+	var rgba: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray(), PackedColorArray()]
+
+
+var _samples: Dictionary = {}
+var _indices := PackedInt32Array()
+var _world_seed := 0
+
+
+func _inclusion(b, seed_id: int) -> Inclusion:
+	var patch := Inclusion.new()
+	var cell: Vector2i = b.cell
+	var kind: int = b.deposit
+	var start := source_at(cell, kind, seed_id, 0).position
+	var scale := OUTCROPS.get_size()
+	for y in SUBDIV + 1:
+		for x in SUBDIV + 1:
+			var f := Vector2(x, y) / SUBDIV
+			var cover := concentration(cell, b.visible_joints, f, kind, seed_id)
+			patch.xy.append(b.origin + f * 20)
+			for layer in 3:
+				var pos := start + (f + Vector2(0, layer * PLATE.y)) * GRAIN
+				patch.uv[layer].append(pos / scale)
+				patch.rgba[layer].append(Color(1, 1, 1, cover[layer]))
+	return patch
+
+
+func _triangles(count: int) -> PackedInt32Array:
+	var side := SUBDIV + 1
+	var length := SUBDIV * SUBDIV * 6
+	var old := _indices.size() / length
+	# Keep the largest requested index pattern. Offsets only depend on the
+	# number of cells, never on which minerals have been discovered.
+	if old < count:
+		_indices.resize(count * length)
+		var pos := old * length
+		for n in range(old, count):
+			for y in SUBDIV:
+				for x in SUBDIV:
+					var i := n * side * side + y * side + x
+					_indices[pos] = i
+					_indices[pos + 1] = i + 1
+					_indices[pos + 2] = i + side + 1
+					_indices[pos + 3] = i
+					_indices[pos + 4] = i + side + 1
+					_indices[pos + 5] = i + side
+					pos += 6
+	if count * length == _indices.size():
+		return _indices
+	return _indices.slice(0, count * length)
+
+
+func _assemble(minerals: Array, seed_id: int) -> ArrayMesh:
+	if minerals.is_empty():
+		_samples.clear()
+		return null
+	if _world_seed != seed_id:
+		_samples.clear()
+		_world_seed = seed_id
+	# Cells whose visible neighbourhood changed receive a new field.
+	# Unchanged cells keep all original grain positions after a cut.
+	var current: Dictionary = {}
+	var patches: Array[Inclusion] = []
+	for b in minerals:
+		var key := _sample_key(b)
+		var patch: Inclusion = _samples.get(key)
+		if patch == null:
+			patch = _inclusion(b, seed_id)
+		current[key] = patch
+		patches.append(patch)
+	_samples = current
+	var xy := PackedVector2Array()
+	var uv := PackedVector2Array()
+	var rgba := PackedColorArray()
+	for layer in 3:
+		for patch in patches:
+			xy.append_array(patch.xy)
+			uv.append_array(patch.uv[layer])
+			rgba.append_array(patch.rgba[layer])
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = xy
+	data[Mesh.ARRAY_TEX_UV] = uv
+	data[Mesh.ARRAY_COLOR] = rgba
+	data[Mesh.ARRAY_INDEX] = _triangles(minerals.size() * 3)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+	return mesh
+
+
+static func pressure_rock(column: int, seed_id: int) -> Rect2:
+	# A pressure stone only moves vertically. Its grain therefore remains
+	# the same from the first warning to impact, even after a save/reload.
+	var variant := posmod(9 * column + 5 * seed_id, 16)
+	return Rect2(Vector2(variant * 40, 640) + BIAS, GRAIN)

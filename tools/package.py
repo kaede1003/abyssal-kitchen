@@ -8,7 +8,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from check_exports import ROOT, check_exports, require
 
-LABEL = 'AbyssalKitchen-M1'
+LABEL = 'AbyssalKitchen-M1.1'
 
 
 def put(archive, name, payload, executable=False):
@@ -84,7 +84,7 @@ if __name__=='__main__':
     args.add_argument('--review',action='store_true')
     opts=args.parse_args()
     if opts.review:
-        LABEL = 'AbyssalKitchen-Review'
+        LABEL += '-Review'
         opts.only='desktop'
     opts.out.mkdir(exist_ok=True,parents=True)
     if opts.only!='source':
