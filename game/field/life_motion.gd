@@ -64,7 +64,7 @@ static func _retreat(cave,m:Dictionary,sky:int) -> bool:
 			if seen.has(p) or p.y<1 or p.y>=cave.depth or not _free(cave,p):continue
 			seen[p]=true
 			if Habitat.Zones.zone_at(p.x,p.y,cave.seed_id,sky)!=int(m.spec.zone):continue
-			if p.y>=44 and p.y<=53 and abs(p.x-cave.gate.x)<=9:continue
+			if p.y>=cave.gate.y and p.y<=cave.gate.y+9 and abs(p.x-cave.gate.x)<=9:continue
 			if cave.sites and cave.sites.pieces.has(p):continue
 			if _legal(cave,p,m.kind,m.no):
 				m.home=p

@@ -49,7 +49,15 @@ var wake_delay := 0.0
 var submerged := false
 var grounded := false
 var climbing := false
+# The old suspended flag is animation state only. No free-space brake.
+const JET_CAPACITY := 1.5
+var jet_fuel := JET_CAPACITY
+var jet_held := false
+var jet_burst := 0.0
 var suspended := false
+var fall_distance := 0.0
+var flash: ColorRect
+var _flash_tween: Tween
 var recovering := false
 var finished := false
 var death_cause := ""
@@ -60,6 +68,7 @@ var drill_part := 0.0
 var firing := 0.0
 var invincible := 0.0
 var strike_cooldown := 0.0
+var dry_click := 0.0
 var strike_interval := 0.0
 var siphon_timer := 0.0
 var combat_tuning: Dictionary = {} # Transient lab overrides, never written to disk.
@@ -86,7 +95,8 @@ var _right_held := false
 var _jump_buffer := 0.0
 var _coyote := 0.0
 var _walk_time := 0.0
-var _drill_time := 0.0
+var impact:=preload("res://game/world/drill_impact.gd").new()
+var _drill_material:=""
 var _bubble_time := 0.0
 var _alarm_time := 0.0
 var _combat_time := 0.0
@@ -98,7 +108,6 @@ var _cursor_valid := false
 var _full_time := 0.0
 var _supply_cooldown := 0.0
 var _braked := false
-var _held_drive := 0
 var _oxygen_starved := 0.0
 
 
@@ -162,9 +171,11 @@ func _ready() -> void:
 	vel = Vector2(saved.get("vx", 0.0), saved.get("vy", 0.0))
 	death_cause = saved.get("death", "")
 	_braked = saved.get("braked", not cave.solid(int(s.site_x), 0))
-	suspended = saved.get("suspended", false)
+	jet_fuel = clampf(saved.get("jet", JET_CAPACITY),0.0,JET_CAPACITY)
+	fall_distance = maxf(0.0,saved.get("fall",0.0))
 	rope.setup(cave, Vector2((int(s.site_x) + 0.5) * TILE, -FOOT.y),
 		Game.attr("rope"), saved.get("rope", []))
+	_braked = _braked and rope.length < 0.01
 	fauna.setup(self, saved.get("foes", []), saved.has("foes"))
 	_update_position()
 	# Compose in 480 × 270 world units, but rasterize directly into the
@@ -205,7 +216,7 @@ func sync_save() -> void:
 		"vx": vel.x, "vy": vel.y, "facing": facing, "safe": invincible,
 		"death": death_cause, "rope": rope.packed(), "braked": _braked,
 		"reload": strike_cooldown, "interval": strike_interval, "siphon": siphon_timer,
-		"foes": fauna.packed(), "suspended": suspended,
+		"foes": fauna.packed(), "jet": jet_fuel, "fall": fall_distance,
 	}
 	if field_kit:
 		Game.s.dive.field_kit = field_kit.packed()
@@ -217,12 +228,16 @@ func _notification(what: int) -> void:
 
 
 func _release_controls() -> void:
+	jet_held = false
+	jet_burst = 0.0
 	_left_held = false
 	_right_held = false
 	_jump_buffer = 0.0
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and not event.pressed and event.keycode==KEY_F:
+		jet_held=false
 	if event is InputEventMouse:
 		# Use the event position for both the click and its reticle. The OS
 		# pointer can already be elsewhere by the next physics tick.
@@ -269,7 +284,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				match event.keycode:
 					KEY_SPACE: _jump_buffer = 0.14
 					KEY_Q: swap_weapon()
-					KEY_F: toggle_hover()
+					KEY_T: reload_weapon()
+					KEY_F: jet_held=true
 					KEY_1: use_supply("med")
 					KEY_2: use_supply("air")
 					KEY_3: use_supply("bomb")
@@ -381,23 +397,9 @@ func pointer() -> Vector2:
 	return (_cursor if _cursor_valid else get_local_mouse_position()) / 3.0 + view.cam
 
 
-func toggle_hover() -> void:
-	if finished or recovering or not card.is_empty():
-		return
-	if depth == 0:
-		hint("已在井口", 1.2)
-		return
-	suspended = not suspended
-	vel = Vector2.ZERO
-	climbing = false
-	winch_speed = 0.0
-	# A brake tap during powered descent should catch the diver immediately,
-	# even if the original down key is still held for a few more frames.
-	var down := Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
-	var up := Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
-	_held_drive = (int(down) - int(up)) if suspended else 0
-	Sound.fx("rope" if suspended else "select")
-	view.ring(actor, Color("65efca"), 16.0, 0.22)
+func jet_tap() -> void:
+	if not finished and not recovering and card.is_empty():
+		jet_burst = .28
 
 
 func _controls() -> Dictionary:
@@ -405,11 +407,6 @@ func _controls() -> Dictionary:
 	var right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
 	var up := Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
 	var down := Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
-	if suspended and _held_drive != 0 and _held_drive == int(down) - int(up):
-		up = false
-		down = false
-	else:
-		_held_drive = 0
 	var steer := int(right) - int(left)
 	var use_pointer := (pointer() - actor).normalized()
 	var mine := Vector2.ZERO
@@ -446,6 +443,9 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	if steer != 0 or down or _jump_buffer > 0.0 or not mine.is_zero_approx():
 		_braked = false
 	_step_body(dt, steer, down, reel)
+	if hp<=0:
+		_die()
+		return
 	if steer != 0:
 		facing = steer
 	hover_cell = NONE
@@ -453,7 +453,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	surveying = false
 	if not shot.is_zero_approx():
 		_aim(shot)
-		if strike_cooldown <= 0.0:
+		if strike_cooldown <= 0.0 and _discharge():
 			var stats := weapon_stats()
 			strike_interval = stats.cooldown
 			strike_cooldown = strike_interval
@@ -490,6 +490,8 @@ func _tick_timers(dt: float) -> void:
 	firing = maxf(0.0, firing - dt)
 	invincible = maxf(0.0, invincible - dt)
 	strike_cooldown = maxf(0.0, strike_cooldown - dt)
+	dry_click = maxf(0.0, dry_click - dt)
+	if Arsenal.Magazines.tick(Game.s,dt):Sound.fx("select")
 	siphon_timer = maxf(0.0,siphon_timer-dt)
 	hint_time -= dt
 	_pointer_time -= dt
@@ -497,7 +499,7 @@ func _tick_timers(dt: float) -> void:
 	_supply_cooldown -= dt
 	_bubble_time -= dt
 	_alarm_time -= dt
-	_drill_time -= dt
+	impact.tick(self,dt)
 	_walk_time -= dt
 	_combat_time -= dt
 	_jump_buffer -= dt
@@ -529,24 +531,22 @@ func wet() -> bool:
 
 func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 	rope.taut = false
-	if down or reel or _jump_buffer > 0.0:
-		suspended = false
+	var thrust:= (jet_held or jet_burst>0.0) and not (down or reel or _braked) and jet_fuel>0.0001
+	jet_burst=maxf(0.0,jet_burst-dt)
+	if thrust and not suspended:
+		Sound.fx("hiss")
+	if down or reel:jet_burst=0.0
+	suspended=thrust
 	if _braked:
-		# An old shaft is still open on the next day. Wait for an explicit
-		# move instead of letting a returning player fall into it on load.
-		grounded = true
-		vel = Vector2.ZERO
-		climbing = false
-		return
-	if suspended:
-		var lateral := 38.0 if wet() else 62.0
-		vel.x = move_toward(vel.x, lateral * steer, 680.0 * dt)
-		vel.y = 0.0
-		if rope.move_axis(0, vel.x * dt):
-			vel.x = 0.0
-		grounded = not rope.fits(actor + Vector2.DOWN * 0.2)
+		# Only the physical collar at the surface can hold the pilot.
+		grounded=true
+		fall_distance=0.0
+		vel=Vector2.ZERO
+		climbing=false
+		jet_fuel=minf(JET_CAPACITY,jet_fuel+dt)
 		return
 	if reel:
+		fall_distance=0.0
 		if not climbing and rope.length > 0.3:
 			Sound.fx("rope")
 		climbing = true
@@ -592,13 +592,37 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 				view.burst(actor + Vector2(0, 9.0-18.0*immersion), Color("a1edff") if exposure=="water" else Color("fac787") if exposure=="lava" else Color("acd36c"), 3, 19)
 	else:
 		vel.y = minf(vel.y + 392.0*dt, 202.0)
+	if thrust:
+		var used:=minf(dt,jet_fuel)
+		jet_fuel=maxf(0.0,jet_fuel-used)
+		if jet_fuel<0.0001:
+			jet_held=false
+			jet_burst=0.0
+		vel.y=move_toward(vel.y,-140.0,used*1280.0)
 	if rope.move_axis(0, vel.x * dt):
 		vel.x = 0.0
 	var before := vel.y
 	var drop := vel.y * dt
 	var step := field_kit.descent(self,drop) if field_kit else drop
-	var hit := rope.move_axis(1,step) or step < drop
-	grounded = hit and before >= 0.0
+	var old_y:=actor.y
+	var contact := rope.move_axis(1,step)
+	var hit := contact or step < drop
+	# At a locked boundary the perforated safety deck carries the boots
+	# across gaps. A rope reaching its limit is never a landing surface.
+	grounded = hit and before >= 0.0 and (contact or is_equal_approx(actor.y+FOOT.y,field_kit.cap*TILE))
+	if before<=0 or immersion>=0.25:
+		fall_distance=0.0
+	else:
+		fall_distance+=maxf(0.0,actor.y-old_y)
+	if grounded:
+		if fall_distance>5.0*TILE and before>150.0 and _dry_landing():
+			var harm:=roundf(clampf((fall_distance/TILE-5.0)*4.0,4.0,75.0))
+			hurt(harm,actor,"高处坠落")
+			view.burst(actor+FOOT,Color("f7c99b"),11,64)
+		fall_distance=0.0
+		if not thrust:jet_fuel=minf(JET_CAPACITY,jet_fuel+dt*.82)
+	elif hit or rope.taut:
+		fall_distance=0.0
 	if hit:
 		vel.y = 0.0
 	if rope.taut:
@@ -611,6 +635,12 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		_walk_time = 0.26
 		Sound.fx("step")
 		view.burst(actor + FOOT, Color("c2c4c8"), 1, 10)
+
+
+func _dry_landing()->bool:
+	for dx in [-4,0,4]:
+		if cave.fluid_at(actor+Vector2(dx,8.9))!="air":return false
+	return true
 
 
 func _breathe(dt: float) -> void:
@@ -692,6 +722,7 @@ func hurt(amount: float, source: Vector2, cause: String) -> void:
 		view.ring(actor,Arsenal.TINT.ward,17.0,.26)
 	suspended = false
 	hp = maxf(0.0, hp - amount)
+	if amount>0.0:_damage_flash()
 	if not source.is_equal_approx(actor):
 		vel += Vector2((1 if source.x < actor.x else -1) * 65, -58)
 	if hp <= 0.0:
@@ -700,6 +731,22 @@ func hurt(amount: float, source: Vector2, cause: String) -> void:
 	view.burst(actor, Color("ff725d"), 7, 44.0)
 	hud.float_text(actor + Vector2.UP * 9.0, "-%d" % roundi(amount), Color("ff846a"))
 	Sound.fx("hurt")
+
+
+func _damage_flash()->void:
+	if not is_inside_tree():return
+	if not is_instance_valid(flash):
+		flash=ColorRect.new()
+		flash.name="DamageFlash"
+		flash.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		flash.z_index=150
+		flash.color=Color("ff1633")
+		flash.size=Vector2(1440,810)
+		add_child(flash)
+	if _flash_tween and _flash_tween.is_valid():_flash_tween.kill()
+	flash.modulate.a=.28 if Game.settings.motion else .09
+	_flash_tween=create_tween()
+	_flash_tween.tween_property(flash,"modulate:a",0.0,.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _die() -> void:
@@ -764,30 +811,38 @@ func _cancel_drill_if_idle(mine: Vector2) -> void:
 
 func _drill(dt: float) -> void:
 	var target := find_tile(aim)
-	if target != drill_cell:
-		drill_cell = target
-		drill_part = 0.0
-	hover_cell = target
-	if target == NONE or (field_kit and not field_kit.allows(self,target)):
-		return
-	var kind := cave.tile(target.x, target.y)
-	var duration := cave.hardness(target.x, target.y)
-	if duration < 0.0:
-		var offset := cave.gate.x - target.x
-		if target.y == cave.gate.y and int(Game.s.clues) >= 1 and absi(offset) > 2:
+	# A steel grate can span air or liquid. Stop the cutting ray at its
+	# near face instead of sparking on a wall below it, or nothing at all.
+	if field_kit and field_kit.cap<cave.depth and aim.y>0 and combat_tuning.is_empty():
+		if target==NONE or target.y>field_kit.cap:
+			var reach:float=(field_kit.cap*TILE-actor.y)/aim.y
+			if reach>=0 and reach<=REACH:
+				target=Vector2i(floori((actor.x+aim.x*reach)/TILE),field_kit.cap)
+	var kind:=cave.tile(target.x,target.y) if target!=NONE else ""
+	# A falling rock may replace a softer deposit under the same cursor.
+	if target!=drill_cell or kind!=_drill_material:
+		drill_cell=target
+		_drill_material=kind
+		drill_part=0.0
+	hover_cell=target
+	if target==NONE:return
+	var denied:bool=field_kit!=null and not field_kit.allows(self,target)
+	var duration:float=impact.seconds(self,target)
+	var sealed:bool=kind=="gate" and int(Game.s.clues)<3
+	impact.contact(self,target,kind,denied or sealed or duration<=0)
+	if denied or sealed or duration<=0:
+		drill_part=0.0
+		if denied:return
+		if sealed:
+			hint("古门封印  ·  %d / 3" % int(Game.s.clues), 1.8)
+		elif target.y==cave.gate.y and int(Game.s.clues)>=1 and absi(cave.gate.x-target.x)>2:
+			var offset:=cave.gate.x-target.x
 			hint("古门  %s %d 米" % ["→" if offset > 0 else "←", absi(offset)], 1.6)
 		else:
 			hint("基岩坚不可摧", 1.2)
 		return
-	if kind == "gate" and int(Game.s.clues) < 3:
-		hint("古门封印  ·  %d / 3" % int(Game.s.clues), 1.8)
-		return
-	if _drill_time <= 0.0:
-		_drill_time = 0.15
-		Sound.fx("dig")
-		view.burst(center_of(target) - aim * 8.0, Color(ORE_COLORS.get(kind, "bbbac9")), 3, 26)
-	drill_part += dt * Game.attr("drill") / duration
-	if drill_part >= 1.0:
+	drill_part+=dt/duration
+	if drill_part>=1.0:
 		_excavate(target, false)
 		rope.polish()
 		drill_cell = NONE
@@ -819,9 +874,9 @@ func _excavate(cell: Vector2i, blast: bool) -> void:
 			if not blast and kind in ["ore","stone","crystal","chip","relic"]:
 				_survey_seam(cell,kind)
 	Game.inc("mined")
-	view.burst(pos, Color(ORE_COLORS.get(kind, "ae9baa")), 4 if blast else 10, 54)
+	impact.shatter(self,cell,kind,blast)
 	if not blast:
-		view.quake(0.8)
+		view.quake(1.6 if kind in impact.HARD else 1.0)
 		Sound.fx("break")
 
 
@@ -886,6 +941,29 @@ func use_supply(id: String) -> void:
 		_: return
 	supplies[id] = int(supplies[id]) - 1
 	_supply_cooldown = 0.24
+
+
+func _discharge()->bool:
+	var id:String=Game.s.weapon
+	if Arsenal.Magazines.discharge(Game.s,id):return true
+	if dry_click<=0.0 and Game.s.magazines[id].wait<=0.0:
+		dry_click=1.5
+		Sound.fx("deny")
+	return false
+
+
+func reload_weapon()->void:
+	if finished or recovering or not card.is_empty():return
+	if Arsenal.Magazines.reload_gun(Game.s,Game.s.weapon):
+		Sound.fx("click")
+
+
+func issue_ammo(source:String,pos:Vector2)->void:
+	var ammo:=Arsenal.Magazines.salvage(Game.s,source)
+	var y:=26.0
+	for id in ammo:
+		hud.float_text(pos-Vector2(0,y),"%s +%d"%[Arsenal.Magazines.FEEDS[id].name,ammo[id]],Arsenal.TINT[id])
+		y+=10.0
 
 
 func weapon_stats(id := "") -> Dictionary:

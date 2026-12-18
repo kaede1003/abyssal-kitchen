@@ -190,6 +190,9 @@ func _rank(number:int) -> int:
 	var id:="C%03d"%number
 	var bonus:=0 if known.has(id) else -60
 	if day==1 and number in SURVEY:bonus-=180
+	# Stagger the rare bloom across four layers. Only one species receives
+	# this daily nudge, so other plants still rotate through the same slots.
+	if _field.continental and number==[100,150,30,20][posmod(day-1,4)]:bonus-=110
 	if number==31 and not known.has("P031"):bonus-=120
 	# Cycle through all ten inhabitants even if the player never gathers
 	# the first species. Seeing one moves its unobserved neighbours forward.

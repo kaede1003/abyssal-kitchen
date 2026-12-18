@@ -6,6 +6,7 @@ const Atlas = preload("res://game/world/cavern_atlas.gd")
 const Depth = preload("res://game/world/cavern_depth.gd")
 const Vista = preload("res://game/art/vista.gd")
 const Habitats = preload("res://game/world/habitats.gd")
+const Cascade = preload("res://game/world/cascade.gd")
 const CURRENTS = preload("res://game/art/strata/currents.png")
 const Ledge = preload("res://game/world/ledge.gd")
 const NEIGHBOURS := Atlas.PORTS
@@ -60,6 +61,7 @@ class Block:
 	var section := PackedByteArray()
 	var habitat := 0
 	var fluid := false
+	var cascade: Cascade
 	var height := TILE
 	var cell: Vector2i
 	var socket := false
@@ -102,12 +104,17 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 		var fill: float = mine.fluid_level(pool.cell.x, pool.cell.y)
 		pool.height = clampi(roundi(fill * TILE), 1, TILE)
 		pool.above = mine.tile(pool.cell.x, pool.cell.y - 1) != pool.kind or mine.fluid_level(pool.cell.x, pool.cell.y - 1) <= 0.10
-		_profile(mine, pool)
-		var down := pool.cell + Vector2i.DOWN
-		var jet: bool = pool.height < TILE and (not pool.above or (
-			not mine.solid(down.x, down.y) and mine.falling_at(down.x, down.y) == "air"
-			and mine.fluid_level(down.x, down.y) < 1.0))
-		_liquid(c, pool.origin - cam, pool, t, jet, mine)
+		pool.cascade=mine.physics.stream(pool.cell.y*mine.width+mine.half_width+pool.cell.x)
+		if pool.cascade and pool.cascade.falling:
+			pool.height=0
+		else:
+			pool.above=pool.above or pool.cascade!=null
+			# Bridge sub-pixel pressure vacancies inside an otherwise full pool.
+			if not pool.above and pool.height>=TILE-2:pool.height=TILE
+			_profile(mine, pool)
+			_liquid(c, pool.origin - cam, pool, t, mine)
+		if pool.cascade:
+			pool.cascade.draw(c,pool.origin-cam,int(pool.origin.y),LIQUID[pool.kind],pool.kind,false)
 	_depth.atmosphere.shoal(c, cam, mine, _water, t)
 	if _flora:
 		_flora.paint(c, cam, t)
@@ -165,6 +172,8 @@ func foreground(_mine, c: CanvasItem, cam: Vector2, _player: Vector2, t: float) 
 	if _flora:
 		_flora.foreground(c, cam, t)
 	for pool in _water:
+		if pool.cascade:
+			pool.cascade.draw(c,pool.origin-cam,int(pool.origin.y),LIQUID[pool.kind],pool.kind,true)
 		if pool.height <= 2:
 			continue
 		var p := pool.origin - cam + Vector2(0, TILE - pool.height)
@@ -419,7 +428,7 @@ func _terrain(c: CanvasItem, p: Vector2, b: Block, _mine) -> void:
 	if b.above and b.cell.y == 0:
 		_piece(c, p, 16 + (b.variation >> 6) % 4, b.zone)
 	if b.kind == "dense":
-		_basalt(c, p, b.cell.x, b.habitat)
+		_basalt(c, p, b.cell, b.habitat, b.variation)
 
 
 func _meniscus(c: CanvasItem, mine, pool: Block, cam: Vector2, t: float) -> void:
@@ -504,6 +513,8 @@ static func _profile(mine, pool: Block) -> void:
 		var x := pool.cell.x + i * 2 - 1
 		if mine.tile(x, y) != pool.kind:
 			continue
+		if mine.physics.stream(y*mine.width+mine.half_width+x) and not mine.physics.airborne(y*mine.width+mine.half_width+pool.cell.x):
+			continue
 		var h := roundi(mine.fluid_level(x, y) * TILE)
 		if h > 2 and abs(h - pool.height) > 1:
 			sides[i] = roundi((pool.height + h) * 0.5)
@@ -516,23 +527,13 @@ static func _profile(mine, pool: Block) -> void:
 		pool.section[9 - i] = roundi(lerpf(pool.height, sides.y, w))
 
 
-func _liquid(c: CanvasItem, p: Vector2, pool: Block, t: float, jet: bool, mine) -> void:
+func _liquid(c: CanvasItem, p: Vector2, pool: Block, t: float, mine) -> void:
 	var kind := pool.kind
 	var h := pool.variation
 	var top := pool.above
 	var height := pool.height
 	var palette: Array = LIQUID[kind]
 	var is_lava := kind == "lava"
-	# A parcel advancing down a newly opened channel leaves a narrow,
-	# animated trail. The solid waterline itself follows the conserved fill.
-	if jet and height > 2:
-		var w := clampi(3 + height / 2, 3, 14)
-		var u := (TILE - w) / 2 + roundi(sin(t * 7.0 + h % 8))
-		_r(c, p, u - 1, 0, w + 2, TILE - height, Color(palette[2], 0.58))
-		_r(c, p, u, 0, w, TILE - height, Color(palette[1], 0.59))
-		for j in range(3):
-			var z := posmod(int(t * 93.0) + h + j * 7, 20)
-			_r(c, p, u + j * (w - 1) / 2, z, 1, mini(4, 20 - z), Color(palette[0], 0.9))
 	p.y += TILE - height
 	if height <= 2:
 		_r(c, p, h % 11, 0, 4 + h % 6, 1, Color(palette[1], 0.34 if height == 1 else 0.52))
@@ -559,9 +560,6 @@ func _liquid(c: CanvasItem, p: Vector2, pool: Block, t: float, jet: bool, mine) 
 	if top:
 		var swell := posmod(int(t * 8) + h, 15) if width == TILE else 8
 		c.draw_rect(Rect2(p+Vector2(swell,-.5),Vector2(2+h%3,.5)),Color(palette[0],.75))
-		if jet:
-			_r(c, p, 4 + swell / 3, -3, 1, 2, palette[0])
-			_r(c, p, 10 + swell / 3, -2, 2, 1, palette[0])
 		if is_lava:
 			for i in range(2):
 				var phase := fposmod(h % 97 + 13 * t + i * 11, 23)
@@ -648,12 +646,33 @@ func _sanctum(c: CanvasItem, p: Vector2, t: float) -> void:
 	_glow(c, p, 81, Color("f35434"), 0.20 + 0.05 * sin(t * 2))
 
 
-func _basalt(c: CanvasItem, p: Vector2, column: int, habitat: int) -> void:
-	# Iron folds retain a narrow silver cue. Their broken, translucent
-	# perimeter exposes the underlying host stone and the local tint.
-	var tint := Color.WHITE.lerp(Atlas.TERRAIN[habitat], 0.18)
-	var origin := Atlas.pressure_rock(column, _depth.atmosphere.seed_id)
-	c.draw_texture_rect_region(Atlas.CONTACT, Rect2(p, BLOCK), origin, tint)
+# Iron-rich layers share a world-space phase. Broken lenses and sparse
+# highlights follow the bedding even when adjacent basalt tiles fall.
+func _basalt(c: CanvasItem, p: Vector2, cell: Vector2i, habitat: int, h: int, flying:=false) -> void:
+	var blue:Color=Atlas.TERRAIN[habitat].lerp(Color("6387a0"),.56)
+	var dark:=Color("0a1121a8")
+	var shift:=_depth.atmosphere.seed_id%67
+	for j in 10:
+		if flying and j not in range(2,8):continue
+		var x:=cell.x*20+j*2+shift
+		var phase:=floori(2.6*sin(x*.088)+1.8*sin(x*.17)-x*.27)
+		for band in 2:
+			var y:=posmod(phase-cell.y*20+band*8,17)
+			var stripe:=floori((cell.y*20+y-phase)/17.0)
+			var length:=3+posmod(stripe*5+band,3)
+			var thickness:=mini(length,20-y)
+			if thickness<=0:continue
+			_r(c,p,j*2,y,2,thickness,dark)
+			var polish:=sin(.115*x+stripe*2.3+band*.6)
+			if polish>-.5 and thickness>=2:
+				_r(c,p,j*2,y+1,2,1,Color(blue,.38+.27*polish))
+			if polish>.85 and thickness>=3:
+				_r(c,p,j*2,y+1,2,1,Color("c6d7e3ac"))
+	for i in 3:
+		var dx:=4+(h>>(i*3))%11
+		var dy:=2+(h>>(9+i*3))%15
+		_r(c,p,dx,dy,2,1,Color(blue,.59))
+		_r(c,p,dx+1,dy-1,1,1,Color("9eb5ca80"))
 
 
 func _fault(c: CanvasItem, p: Vector2, t: float) -> void:
@@ -677,34 +696,58 @@ func _mount(c: CanvasItem, p: Vector2) -> void:
 	_r(c, p, 5, 4, 1, 2, Color("321e39"))
 
 
+func _joined(moving:Dictionary,i:int,offset:int)->bool:
+	return moving.has(i) and absi(int(moving[i].offset)-offset)<6
+
+
 func _falling(mine, c: CanvasItem, cam: Vector2, t: float) -> void:
-	for i in mine.physics.falling:
-		var b: Dictionary = mine.physics.falling[i]
-		var x: int = i % mine.width - mine.half_width
-		var y: int = i / mine.width
-		var p := Vector2(x * TILE, y * TILE + roundf(b.offset / 12.0)) - cam
-		if p.x < -24 or p.x > 486 or p.y < -24 or p.y > 274:
-			continue
-		var source_y: int = b.from / mine.width
-		var row: int = _zone(x, source_y, mine.biome)
-		var h := absi(hash(Vector3i(x, source_y, mine.seed_id)))
-		if b.delay > 0:
-			p.x += 1 if b.delay % 4 < 2 else -1
-		elif b.speed > 10:
-			var length: int = mini(13, 3 + b.speed / 6)
-			_r(c, p, 3, -length, 1, length, Color("ffe1a36f"))
-			_r(c, p, 17, 2 - length, 1, length, Color("fde0c05a"))
-			_r(c, p, 14, -length - 2, 2, 2, Color("eacc8f8c"))
-		if b.kind == "dense":
-			_basalt(c, p, x, Habitats.zone_at(x, y, mine.seed_id, _depth.atmosphere.climate))
+	var moving:Dictionary=mine.physics.falling
+	var width:int=mine.width
+	for i:int in moving:
+		var b:Dictionary=moving[i]
+		var x:int=i%width-mine.half_width
+		var y:=i/width
+		var p:=Vector2(x*TILE,y*TILE+roundf(b.offset/12.0))-cam
+		if p.x < -24 or p.x > 486 or p.y < -24 or p.y > 274:continue
+		var sy:int=b.from/width
+		var h:=absi(hash(Vector3i(x,sy,mine.seed_id)))
+		var above:=_joined(moving,i-width,b.offset)
+		var below:=_joined(moving,i+width,b.offset)
+		var left:=i%width>0 and _joined(moving,i-1,b.offset)
+		var right:=i%width<width-1 and _joined(moving,i+1,b.offset)
+		if b.delay>0:p.x+=1 if b.delay%4<2 else -1
+		var habitat:=Habitats.zone_at(x,sy,mine.seed_id,_depth.atmosphere.climate)
+		var tint:=_vertex_tint(Vector2i(x,sy))
+		var src:=Vector2(posmod(x+mine.seed_id,32),posmod(sy+mine.seed_id/37,24))*INSET
+		var edge:Color=Atlas.TERRAIN[habitat].lerp(Color("a0a6ad"),.24)
+		# Shave only exposed corners. Keep the source UVs through each cut.
+		if left and right and above and below:
+			c.draw_texture_rect_region(Atlas.MATRIX,Rect2(p,BLOCK),Rect2(src+Atlas.BIAS,INSET),tint)
 		else:
-			_piece(c, p, h % 16, row)
-			_piece(c, p, 16 + (h >> 6) % 4, row)
-			_piece(c, p, 28 + (h >> 2) % 4, row)
-			_r(c, p, 0, 1, 1, 18, Color("2e173ab0"))
-			_r(c, p, 19, 1, 1, 18, Color("2e173ab0"))
-			if b.delay > 1:
-				_fault(c, p, t)
-			else:
-				for j in range(7):
-					_r(c, p, [10,9,7,9,12,10,8][j], 1 + j * 3, 2, 3, Color("371f33bd"))
+			for j in 10:
+				var tip:=maxi(0,3-j if not above else 0)
+				var toe:=maxi(0,j-6 if not below else 0)
+				var trim:=tip+toe
+				var lo:=0 if left else trim+((h>>(j/2))%2)
+				var hi:=20 if right else 20-trim-((h>>(j/2+9))%2)
+				var off:=Vector2(lo,2*j)
+				var span:=Vector2(hi-lo,2)
+				c.draw_texture_rect_region(Atlas.MATRIX,Rect2(p+off,span),Rect2(src+off*2+Atlas.BIAS,span*2),tint)
+				if not left:_r(c,p,lo,2*j,1,2,Color(edge,.43))
+				if not right:_r(c,p,hi-1,2*j,1,2,Color("090e1bad"))
+		if b.kind=="dense":_basalt(c,p,Vector2i(x,sy),habitat,h,true)
+		if not above:
+			for k in 5:
+				var j:=1+((h>>(2*k))%3)
+				var bevel:=3 if (k==0 and not left) or (k==4 and not right) else 0
+				_r(c,p,4*k,bevel,4,j,Color(edge,.50))
+				_r(c,p,4*k,bevel+j,4,1,Color("0d17299e"))
+				if b.speed>10 and k%2==0:
+					var l:=3+posmod(h+k*71+int(t*48),11)
+					_r(c,p,k*4+2,-l,1,2,Color(edge,.72))
+			if b.delay>1 and h%3==0:_fault(c,p,t)
+		if not below:
+			for k in 5:
+				var j:=1+((h>>(3*k))%3)
+				var bevel:=3 if (k==0 and not left) or (k==4 and not right) else 0
+				_r(c,p,4*k,20-j-bevel,4,j,Color("071121ad"))

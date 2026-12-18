@@ -4,6 +4,7 @@ extends RefCounted
 ## save. This cache can be completely reconstructed after a checkpoint.
 
 const Sheet = preload("res://game/art/wyrm_sheet.gd")
+const Borer = preload("res://game/world/dive_borer.gd")
 const Chain = preload("res://game/art/wyrm_chain.gd")
 const TEMPER := Color("ff932d")
 const FLAME := Color("ff5e37")
@@ -174,7 +175,9 @@ func _warning(squad, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> vo
 	var target: Vector2 = (m.target - cam).round()
 	var alpha := 0.52 + 0.47 * fraction
 	var warning := ICE if m.brace else DANGER
-	if m.pattern == "laser":
+	if m.pattern=="bore":
+		pass
+	elif m.pattern == "laser":
 		target = (squad.beam_end(m) - cam).round()
 		var start: Vector2 = m.p - cam
 		start = start.move_toward(target, minf(26.0, start.distance_to(target) * 0.33))
@@ -228,6 +231,8 @@ func draw(squad, c: CanvasItem, t: float, m: Dictionary) -> void:
 		_impact(squad, c, m, cam)
 	if m.state == "charge":
 		_warning(squad, c, m, cam, t)
+	if m.get("roving",false):
+		Borer.draw(c,self,m,cam,t)
 	if blow > 0.0:
 		_flare(c, tip - cam, 19 * blow, FLAME)
 

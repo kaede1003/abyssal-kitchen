@@ -161,8 +161,8 @@ func _crown(b, a: Color, e: Color) -> void:
 
 
 func _pressure(b) -> void:
-	# The fissure skirts stop at each exposed edge. Leave the original
-	# chevron intact so a detached block stays recognisable in flight.
+	# The fissure skirts stop at each exposed edge. Keep the stone
+	# substrate visible under the long mineral folds.
 	var x0 := 0 if b.left else -6
 	var x1 := 20 if b.right else 26
 	var h: int = (b.variation >> 3) % 25

@@ -8,6 +8,8 @@ Godot 4 桌面横版冒险与餐厅经营游戏。白天带绳下潜，凿岩、
 
 [路线与材料表](docs/地层与甲核.md) · [独立战斗实验室](tests/combat_lab/README.md)
 
+按住 **F** 短时喷气，松开后下落。**W** 收绳，**T** 提前装填或回充。关注右上绞盘内弧的推进余量。
+
 ## 启动与操作
 
 - 以 Godot 4.7.2 标准版打开 `project.godot`，或在本目录执行 `godot --import --headless` 后执行 `godot`。完整游玩无需网络。

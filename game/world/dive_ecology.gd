@@ -302,6 +302,12 @@ static func react(squad, m: Dictionary, dt: float, visible: bool) -> bool:
 	m.stun = maxf(0.0, m.stun - dt)
 	m.probe = maxf(0.0, m.probe - dt)
 	m.exposed = maxf(0.0, m.exposed - dt)
+	# Interrupt ground-anchored moves if the player destroys their
+	# footing. Airborne attacks still react to the environment below.
+	if m.state in ["charge","strike"] and m.pattern in ["heave","pinch","resin","slag"]:
+		if squad._free(m.p+Vector2.DOWN*1.1):
+			m.stun=maxf(m.stun,.32)
+			m.cool=maxf(m.cool,.68)
 	if m.stun > 0.0:
 		m.state = "stun"
 		return true
@@ -315,6 +321,12 @@ static func react(squad, m: Dictionary, dt: float, visible: bool) -> bool:
 		"crab":
 			return _crab(squad, m, dt, liquid in WATER)
 		"bat":
+			# Narrow, falling spillways can catch the wing tips or crown
+			# before the stream reaches the bat's centre.
+			if liquid=="air":
+				for probe in [Vector2(0,-8),Vector2(-7,-4),Vector2(7,-4)]:
+					liquid=d.cave.fluid_at(m.p+probe)
+					if liquid in WATER:break
 			if liquid in WATER:
 				if m.exposed <= 0.0:
 					d.view.bubbles(m.p, liquid)

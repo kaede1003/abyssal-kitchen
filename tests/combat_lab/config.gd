@@ -9,7 +9,7 @@ const ITEMS := ["med", "air", "bomb"]
 const FX := {"numbers": true, "shake": 1.0, "sparks": 1.0, "beam_width": 1.0, "duration": 1.0}
 const DEFAULT := {
 	"seed": 42, "seconds": 15, "pilot": "manual", "weapon": "pulse", "level": 1,
-	"parts": [], "tuning": {}, "armor": 1, "hp_pct": 100, "air_pct": 100,
+	"parts": [], "rounds": -1, "tuning": {}, "armor": 1, "hp_pct": 100, "air_pct": 100,
 	"target": "golem", "count": 2, "health": 0, "distance": 5.0, "still": false,
 	"cover": false, "speed_scale": 1.0, "damage_scale": 1.0, "attack_speed": 1.0,
 	"supplies": {"med": 2, "air": 1, "bomb": 2}, "events": [],
@@ -18,7 +18,7 @@ const DEFAULT := {
 # Limits and logical UI increments. An integer step also denotes an integer type.
 const LIMITS := {
 	"seed": [0, 2147483647, 1], "seconds": [1, 300, 1], "level": [1, 4, 1],
-	"armor": [1, 4, 1], "hp_pct": [1, 100, 1], "air_pct": [0, 100, 1],
+	"armor": [1, 4, 1], "rounds": [-1, 54, 1], "hp_pct": [1, 100, 1], "air_pct": [0, 100, 1],
 	"count": [1, 5, 1], "health": [0, 1000000, 1], "distance": [1.0, 10.0, .25],
 	"speed_scale": [.1, 4.0, .1], "damage_scale": [0.0, 5.0, .1],
 	"attack_speed": [.1, 4.0, .1], "med_threshold": [0, 100, 1], "air_threshold": [0, 100, 1]
@@ -33,7 +33,7 @@ const VISUAL := {
 	"shake": [0.0, 3.0, .1], "sparks": [0.0, 3.0, .1],
 	"beam_width": [.15, 4.0, .1], "duration": [.1, 4.0, .1]
 }
-const LOADOUT := ["name", "weapon", "level", "parts", "tuning", "armor", "supplies",
+const LOADOUT := ["name", "weapon", "level", "parts", "tuning", "armor", "supplies", "rounds",
 	"med_threshold", "air_threshold", "events", "fx"]
 const ARENA := ["name", "target", "count", "health", "distance", "still", "cover",
 	"speed_scale", "damage_scale", "attack_speed", "pilot", "seconds", "hp_pct", "air_pct", "events"]
@@ -113,6 +113,7 @@ static func validate(c: Dictionary) -> String:
 	var err := _profile_error(c)
 	if err: return err
 	var cfg := resolve(c)
+	if cfg.weapon=="lance" and cfg.rounds>27:return "贯星矛最多携带 27 发"
 	if cfg.target == "B014" and cfg.health > 0 and cfg.health < 7: return "B014 需要至少 7 点生命或 0（默认）"
 	if cfg.cover and cfg.distance < 3.5: return "掩体至少需要 3.5 格间距"
 	for event in cfg.events:

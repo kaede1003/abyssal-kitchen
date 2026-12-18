@@ -23,9 +23,10 @@ godot --headless --path . res://tests/combat_lab_test.tscn
 | 操作 | 键位 |
 |---|---|
 | 横移、收绳、向下 | A / D、W、S 或方向键 |
-| 跳跃、悬停 | 空格、F |
+| 跳跃、喷气 | 空格、F |
 | 瞄准攻击、自动瞄准 | 鼠标右键、K |
 | 钻探 | 鼠标左键或 J |
+| 提前装填或回充 | T（手控运行时） |
 | 修复、补氧、爆破 | 1、2、3 或左下角道具 |
 | 暂停、重开、推进一帧 | P、R、英文句点 |
 
@@ -49,6 +50,7 @@ godot --headless --path . res://tests/combat_lab_test.tscn
 | `seed`、`seconds` | 非负 32 位有符号整数种子，1–300 秒 |
 | `weapon`、`parts` | blade、pulse、scatter、lance、arc。最多两个不同的 overdrive、focus、siphon、ward |
 | `level`、`armor` | 1–4 |
+| `rounds` | 含弹匣的初始总弹数。默认 −1 为出厂配额。霰星铳 0–54 发，贯星矛 0–27 发。实验室不发战利品 |
 | `target`、`count` | crab、mole、slime、bat、golem 可 1–5 只。精英 E026 / E058 / E092 和首领 B001–B016 单只 |
 | `distance`、`cover`、`still` | 1–10 格，每格 20 世界像素。有硬掩体时至少 3.5 格。首领按出生锚点计算，实体会随姿态移动 |
 | `health` | 每只目标 0 随游戏、1–1000000 指定，B014 自定义最少 7，六节与头部共用此预算 |
@@ -68,6 +70,7 @@ godot --headless --path . res://tests/combat_lab_test.tscn
 
 - `runs[].metrics` 包含真实帧数和时长、生命与氧气、消耗、敌人出招、击倒和粒子计数。每行附带生效配置 `config`、武器数据 `metrics.profile`、敌人参数 `metrics.enemy`。输出不含机器耗时。
 - `damage` 累计命中前后敌人实际损失的生命，包含爆破和岩击，过量伤害只计剩余生命。`weapon_damage` 仅计武器。`dps` 用实际损失除以实际运行秒数。极短的一击必杀请同时比较 `ttk` 和总生命。
+- `feed` 记录剩余装弹数 `loaded`、备弹 `reserve`、完成的装填或回充次数 `cycles` 及倒计时秒数 `remaining`。实弹武器另外报告初始总弹数 `initial`、消耗 `used`。霰星铳 6 发装填 1.32 秒，贯星矛 3 发装填 1.88 秒，引雷器 4 发回充 1.60 秒。脉冲枪仅受开火间隔限制。
 - `shots` 按挥击或齐射计数。`landed` 只计至少削减一次生命的攻击。`contacts` 统计传入伤害结算的武器接触，含格挡。同一扳机可击中多个目标。零开火时 `hit_rate` 返回 0。
 - `hp_lost` 为机体累计实际损伤，`hp_repaired` 包含汲能和道具修复。`item_rejections` 记录被冷却、库存或满状态拒绝的使用动作。`broken_plates`、`plates_left`、`skull_hp` 记录 B014 节甲与头部。共鸣 `ward` 的 0、1、2 分别代表未触发、锁定和已破。
 - `trace` 开启后看 `metrics.events`，`fire` 为开火，`rays.points` 每两个点组成一段真实射线，`contact` 给出命中部位与实际生命变化，`break` 表示断节。JSON 节号 0–5 对应图上 1–6，−1 代表头部，−2 表示没有节号。

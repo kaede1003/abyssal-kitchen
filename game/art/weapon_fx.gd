@@ -1,6 +1,7 @@
 extends RefCounted
 ## Recorded from the very same world-space rays used to damage the targets.
 ## No retargeting a moving enemy after a shot. Cosmetic sparks never fire hits.
+const Stage=preload("res://game/world/warden_stage.gd")
 const Arsenal=preload("res://game/world/arsenal.gd")
 const Fire=preload("res://game/world/weapon_fire.gd")
 const LIFE:={"blade":.20,"pulse":.145,"scatter":.21,"lance":.29,"arc":.29}
@@ -12,7 +13,7 @@ static func fire(view, gun:Dictionary, direction:Vector2, rays:PackedVector2Arra
 	var id:String=gun.id
 	var tone:Color=Arsenal.TINT[id]
 	var fx:={"kind":"salvo","id":id,"age":0.0,"ttl":LIFE[id],"color":tone,
-		"a":d.actor,"rays":rays,"fan":PackedVector2Array()}
+		"a":d.actor,"direction":direction,"rays":rays,"fan":PackedVector2Array()}
 	if id=="blade":
 		var n:=28
 		var side:=1.0 if d.facing>0 else -1.0
@@ -22,7 +23,10 @@ static func fire(view, gun:Dictionary, direction:Vector2, rays:PackedVector2Arra
 			fx.fan.append(end)
 	else:
 		for i in range(1,rays.size(),2):
-			view.burst(rays[i],tone,2 if id=="scatter" else 4,28.0)
+			var probe:=rays[i]+rays[i-1].direction_to(rays[i])*2.1
+			var wall:Vector2i=d.tile_at(probe)
+			if d.cave.solid(wall.x,wall.y):
+				view.burst(rays[i],tone,2 if id=="scatter" else 4,28.0)
 		if id=="lance":view.quake(1.15)
 	view._effects.append(fx)
 
@@ -35,6 +39,11 @@ static func draw(c:CanvasItem, cam:Vector2, e:Dictionary) -> void:
 		_edge(c,cam,e,u,color,width)
 		return
 	var rays:PackedVector2Array=e.rays
+	if not rays.is_empty():
+		var middle:=rays.size()/4*2 if e.id=="scatter" else 0
+		var reach:=rays[middle].distance_to(rays[middle+1])
+		var tip:Vector2=e.a+e.direction*minf(12.0,reach*.53)-cam
+		_muzzle(c,tip,e.direction,e.id,color,u,reach,width)
 	for i in range(0,rays.size(),2):
 		var a:Vector2=rays[i]-cam
 		var b:Vector2=rays[i+1]-cam
@@ -48,6 +57,34 @@ static func draw(c:CanvasItem, cam:Vector2, e:Dictionary) -> void:
 			"scatter":_pellet(c,a,b,color,u,i,width)
 			"lance":_rail(c,a,b,color,u,width)
 			"arc":_bolt(c,a,b,color,u,i,width)
+
+
+static func _muzzle(c:CanvasItem,p:Vector2,d:Vector2,id:String,tint:Color,u:float,reach:float,width:float)->void:
+	var heat:=1.0-smoothstep(.02,.59,u)
+	if heat<=0.01:return
+	var span:=minf(reach*.4,(17 if id=="scatter" else 20 if id=="lance" else 11)*heat)
+	if span<.5:return
+	var normal:=d.orthogonal()
+	var outer:=Color(tint,heat*.58)
+	Stage.halo(c,p,span*1.72,tint,.56*heat)
+	var r:=clampf(span*.26*width,.33,9)
+	var tip:=p+d*span
+	for k in [-1,1]:
+		var side:Vector2=normal*k
+		var flank:=p+side*r
+		c.draw_colored_polygon(PackedVector2Array([p,flank,tip]),outer)
+		Stage.dot(c,flank,r*.36,Color(IVORY,heat))
+		if id=="scatter":
+			var jet:=p+d*(span*.71)+side*r*1.68
+			c.draw_line(p,jet,tint,1.55)
+			c.draw_line(p,jet,Color(IVORY,heat),.67)
+		elif id=="lance":
+			var vent:=flank+side*(r*1.65)-d*3
+			c.draw_line(flank,vent,tint,1.66)
+			c.draw_line(flank,vent,Color(IVORY,heat),.85)
+		elif id=="arc":
+			Stage.spark(c,p,flank+side*r*1.37,u,tint)
+	c.draw_line(p,tip,Color(IVORY,heat),1.4)
 
 
 static func _stroke(c:CanvasItem, line:PackedVector2Array, color:Color, r:float) -> void:
@@ -83,19 +120,28 @@ static func _edge(c:CanvasItem,cam:Vector2,e:Dictionary,u:float,color:Color,widt
 		if glow>.47:
 			hot.append(a)
 			if i==fan.size()-2:hot.append(b)
-	if hot.size()>1:_stroke(c,hot,color,1.48*width)
+	if hot.size()>1:
+		_stroke(c,hot,color,1.48*width)
+		# Curved inner striations share the same occluded endpoints as the
+		# cutting edge, including irregular tunnel corners.
+		for scale in [.57,.74]:
+			var band:=PackedVector2Array()
+			for tip in hot:
+				band.append(origin.lerp(tip,scale))
+			c.draw_polyline(band,Color(color,color.a*.74),1.08*width)
+		Stage.halo(c,origin.lerp(hot[hot.size()/2],.69),21,color,color.a*.32)
 	_point(c,fan[roundi(front*(fan.size()-1))]-cam,color,3.5)
 
 
 static func _pulse(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,factor:float) -> void:
-	var head:=a.lerp(b,minf(1.0,u*4.2))
+	var head:=a.lerp(b,minf(1.0,u*7.9))
 	c.draw_line(a,b,Color(color,color.a*.65),1.1*factor)
 	_stroke(c,PackedVector2Array([a.lerp(head,u),head]),color,1.43*factor)
 	_point(c,head,color,4.2*(1-u*.5))
 
 
 static func _pellet(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,idx:int,factor:float) -> void:
-	var q:=minf(1,u*2.3+.06*(idx%3))
+	var q:=minf(1,u*5.9+.06*(idx%3))
 	var tip:=a.lerp(b,q)
 	var trail:=a.lerp(b,maxf(0.0,q-.37*(1-u)))
 	c.draw_line(a,b,Color(color,color.a*.36),factor)

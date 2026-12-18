@@ -174,7 +174,20 @@ func solid(x: int, y: int) -> bool:
 
 
 func hardness(x: int, y: int) -> float:
-	return DRILL_TIME.get(tile(x, y), -1.0)
+	var kind:=tile(x,y)
+	var base:float=DRILL_TIME.get(kind,-1.0)
+	if not continental or kind not in ["rock","stone","dense","ore","crystal","chip","relic"]:
+		return base
+	# Pressure rises continuously. A slowly undulating bedding plane
+	# keeps adjacent cuts coherent and avoids per-block noise.
+	var pressure:=clampf((y-8.0)/maxf(1,depth-8),0.0,1.0)
+	var fold:=sin(x*.27+y*.46+seed_id%13)*sin(x*.075-y*.24)
+	match kind:
+		"rock":base=.205
+		"stone":base=.32
+		"dense":base=.68
+		"ore":base=.41
+	return base*(1.0+pressure*.36+fold*.075)
 
 
 func dig(x: int, y: int) -> void:
@@ -211,7 +224,20 @@ func fluid_at(p: Vector2) -> String:
 	var x := floori(p.x / TILE)
 	var y := floori(p.y / TILE)
 	var fill := fluid_level(x, y)
-	return tile(x, y) if fill > 0 and p.y >= (y + 1 - fill) * TILE else "air"
+	var i:=y*width+half_width+x
+	if fill<=0:
+		# The stone face lies partway into its tile while falling. Its
+		# trailing jet occupies only the open headroom above the face.
+		if absi(x)<=half_width and y>0 and y<=depth and physics.falling.has(i):
+			var trail:=physics.stream(i-width)
+			if trail and trail.touches(p.x-x*TILE,p.y-(y-1)*TILE):
+				return tile(x,y-1)
+		return "air"
+	var flow:=physics.stream(i)
+	if flow:
+		if flow.touches(p.x-x*TILE,p.y-y*TILE):return tile(x,y)
+		if flow.falling:return "air"
+	return tile(x, y) if p.y >= (y + 1 - fill) * TILE else "air"
 
 
 func falling_at(x: int, y: int) -> String:
@@ -484,7 +510,25 @@ func _cistern() -> void:
 	_put(4, 14, "bedrock")
 
 
+func fracture_doors() -> void:
+	# Only a live generator can unlatch the lateral plugs. On the next dive
+	# the same two doors are restored before replaying all actual excavations.
+	if _world.get("fractured_doors",false):return
+	_world.fractured_doors=true
+	_release_doors()
+
+
+func _release_doors() -> void:
+	for side in [-9,9]:
+		var x:int=gate.x+side
+		for y in range(ceiling+1,vault.y+1):
+			if tile(x,y)=="bedrock":
+				_grid[y*width+half_width+x]="dense"
+				_changed(y*width+half_width+x)
+
+
 func _restore(protected: Dictionary) -> void:
+	if _world.get("fractured_doors",false):_release_doors()
 	# A recovery cache takes precedence over regrowth, even across many days.
 	for cache in _world.get("caches", []):
 		for y in range(int(cache.y) - 1, int(cache.y) + 2):

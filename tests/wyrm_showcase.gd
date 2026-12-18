@@ -1,6 +1,6 @@
 extends Node
 ## Motion proof. The gate is breached by normal drilling, then two attempts
-## use the very same saved frame. One locks the brake and fires, one follows
+## use the very same saved frame. One only fires, one actively follows
 ## the joints. This script can also run headless without an encoder.
 const Dive=preload("res://game/world/expedition.gd")
 const Pilot=preload("res://tests/hunt_inputs.gd")
@@ -68,7 +68,7 @@ func _open_stream() -> void:
 		"-threads","1","-filter_threads","1","-f","rawvideo","-pix_fmt","rgba",
 		"-video_size","960x540","-framerate",str(FPS),"-i","pipe:0","-an",
 		"-vf","scale=in_w:in_h:out_color_matrix=bt709,format=yuv420p","-colorspace","bt709",
-		"-threads","1","-c:v","libx264","-crf","15","-preset","veryfast","-movflags","+faststart","-y",dest]),true)
+		"-threads","1","-c:v","libx264","-crf","23","-preset","veryfast","-movflags","+faststart","-y",dest]),true)
 	if not encoder.has("stdio"):
 		failed=true
 		push_error("ffmpeg not available")
@@ -92,8 +92,7 @@ func _encounter(scenario:String) -> void:
 	if recording:
 		_open_stream()
 		if failed:return
-	for tick in 14:d.advance(STEP)
-	if still and not d.suspended:d.toggle_hover()
+	for tick in 68:d.advance(STEP)
 	var start:Vector2=d.actor
 	var travelled:=0.0
 	var broken:=0
@@ -107,7 +106,6 @@ func _encounter(scenario:String) -> void:
 			if not still:d.advance(STEP)
 		else:
 			if still:
-				if not d.suspended: d.toggle_hover()
 				d.advance(STEP,0,false,false,Vector2.ZERO,d.fauna.assist(Vector2.RIGHT),true)
 			else:
 				Pilot.run(d,STEP,false)
@@ -137,6 +135,8 @@ func _encounter(scenario:String) -> void:
 		if OS.get_process_exit_code(encoder.pid)!=0:failed=true
 		encoder.stderr.close()
 		encoder={}
-	var ok:bool=(d.hp<=0 and not Game.s.boss_dead and travelled<2) if still else (d.hp>0 and Game.s.boss_dead and broken==6 and pulses>0 and travelled>30 and Game.count("core",true)==1)
+	# Water currents, gravity and knockback can move a pilot even with no
+	# steering. Verify the stationary policy fails to break resonance.
+	var ok:bool=(d.hp<=0 and not Game.s.boss_dead and broken==6 and pulses>=2 and d.fauna.guardian.ward==1) if still else (d.hp>0 and Game.s.boss_dead and broken==6 and pulses>0 and travelled>30 and Game.count("core",true)==1)
 	print("SHOWCASE ",scenario," frames ",frame_count," path ",snappedf(travelled,0.01)," from ",start," break ",broken," won ",Game.s.boss_dead," hp ",d.hp," result ",ok)
 	if not ok:failed=true

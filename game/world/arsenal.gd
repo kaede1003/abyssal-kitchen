@@ -3,6 +3,7 @@ extends RefCounted
 ## and balance lab. An absent optional gear entry has rank zero (blueprint).
 ## Two weapons can be carried. Both share the installed pair of modules.
 const Catalog = preload("res://game/core/catalog.gd")
+const Magazines = preload("res://game/world/magazines.gd")
 const WEAPONS := ["blade","pulse","scatter","lance","arc"]
 const PARTS := ["overdrive","focus","siphon","ward"]
 const LABELS := {
@@ -11,10 +12,10 @@ const LABELS := {
 }
 const DESCRIPTIONS := {
 	"blade":"横扫身前一片。迎着守卫的蓄力挥刃，能格挡反击。",
-	"pulse":"单发速射。击中蓄力中的守卫能造成三倍伤害。",
-	"scatter":"扇形齐射，贴近目标可让多枚弹丸同时命中。",
-	"lance":"沿直线贯穿敌群。射程远，下一击需要更久。",
-	"arc":"电流会从命中点跳向附近敌人，每跳衰减三成。",
+	"pulse":"无限供能。命中蓄力中的守卫造成三倍伤害。",
+	"scatter":"消耗霰弹。近身齐射，一次可命中多枚弹丸。",
+	"lance":"消耗穿甲钉。远距离直线贯穿敌群。",
+	"arc":"电容回充。电弧跳向附近目标，每跳衰减三成。",
 	"overdrive":"缩短两次攻击的间隔，两把武器都生效。",
 	"focus":"延长攻击距离，也能收拢霰星铳的弹道。",
 	"siphon":"击伤敌人时修复机体，单次齐射只触发一次。",
@@ -87,6 +88,7 @@ static func swap(state: Dictionary) -> void:
 
 
 static func valid(state: Dictionary) -> bool:
+	if state.has("magazines") and not Magazines.valid(state.magazines):return false
 	for id in COSTS:
 		var rank: Variant = state.gear.get(id,0)
 		if not rank is int or rank<0 or rank>4:return false

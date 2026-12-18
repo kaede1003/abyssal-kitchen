@@ -46,7 +46,9 @@ func change(key: String, value: Variant, group := "", redraw := true) -> void:
 		draft[key] = value
 	else:
 		draft[group][key] = value
-	if key == "weapon": draft.tuning.clear()
+	if key == "weapon":
+		draft.tuning.clear()
+		if value=="lance":draft.rounds=mini(draft.rounds,27)
 	if key == "cover" and value: draft.distance = maxf(3.5, draft.distance)
 	if key == "target" and value not in Rules.FOES: draft.count = 1
 	desk.edited()
@@ -58,6 +60,9 @@ func num(x: int, y: int, label: String, key: String, group := "", width := 184) 
 	var bounds: Array = Rules.LIMITS.get(key, [])
 	var value: float = draft.get(key, 0)
 	var help: String = S.HINT.get(key, label)
+	if key=="rounds":
+		if draft.weapon=="lance":bounds=[-1,27,1]
+		help="含弹匣的总量，-1 为出厂配额，0 为空枪"
 	if group == "supplies":
 		value = draft.supplies[key]
 		bounds = [0, 99, 1]
@@ -160,6 +165,7 @@ func _target() -> void:
 func _items() -> void:
 	var labels := ["医疗包", "氧气罐", "爆破弹"]
 	_title(70, "随身库存")
+	if draft.weapon in Gear.Magazines.ORDERS:num(195,68,"弹药","rounds")
 	for i in Rules.ITEMS.size():
 		var id: String = Rules.ITEMS[i]
 		var y := 113 + 54 * i

@@ -19,7 +19,6 @@ var _notice_time := 0.0
 var _pace := 2
 var _clock := 0.0
 var _jump := false
-var _hover := false
 var _left := false
 var _right := false
 var _pointer := Vector2.ZERO
@@ -150,7 +149,6 @@ func _release() -> void:
 	_left = false
 	_right = false
 	_jump = false
-	_hover = false
 
 
 func restart() -> void:
@@ -247,9 +245,8 @@ func _controls() -> Dictionary:
 		if drill.is_zero_approx(): drill = Vector2(trial.facing, 0)
 	elif down: drill = Vector2.DOWN
 	var controls := {"steer": steer, "winch": up and drill.is_zero_approx(), "down": down, "mine": drill,
-		"shot": aim, "assist": assist, "jump": _jump, "hover": _hover}
+		"shot": aim, "assist": assist, "jump": _jump, "jet": Input.is_key_pressed(KEY_F)}
 	_jump = false
-	_hover = false
 	return controls
 
 
@@ -325,10 +322,11 @@ func _input(event: InputEvent) -> void:
 		match event.keycode:
 			KEY_P, KEY_ESCAPE: _toggle()
 			KEY_R: restart()
+			KEY_T:
+				if not paused and trial.cfg.pilot=="manual":trial.reload_weapon()
 			KEY_PERIOD: _step_once()
 			KEY_1, KEY_2, KEY_3: consume(Rules.ITEMS[event.keycode - KEY_1])
 			KEY_SPACE: _jump = true
-			KEY_F: _hover = true
 		if event.keycode in [KEY_SPACE, KEY_F, KEY_W, KEY_A, KEY_S, KEY_D, KEY_J, KEY_K, KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]:
 			if trial.cfg.pilot == "manual" and not dirty and not trial.outcome:
 				paused = false

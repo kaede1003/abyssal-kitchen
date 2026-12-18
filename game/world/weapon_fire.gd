@@ -6,7 +6,7 @@ const Arsenal=preload("res://game/world/arsenal.gd")
 const BLADE_HALF := 1.15
 
 
-static func attack(f, direction: Vector2, ranged: bool, _assisted: bool) -> void:
+static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 	if direction.is_zero_approx():return
 	direction=direction.normalized()
 	var d=f.dive
@@ -28,21 +28,25 @@ static func attack(f, direction: Vector2, ranged: bool, _assisted: bool) -> void
 			if m.kind!="boss" and not f._target_visible(m,center):continue
 			if part.z>0:targets.append({"m":m,"p":center,"r":part.z})
 	if not ranged:
-		_swing(f,gun,origin,direction,targets,hits,lines)
+		_swing(f,gun,origin,direction,targets,hits,lines,assisted)
 	else:
 		var count:int=gun.count if id=="scatter" else 1
 		for i in count:
 			var bias:=0.0 if count==1 else lerpf(-gun.spread,gun.spread,float(i)/(count-1))
-			_ray(f,gun,origin,direction.rotated(bias),targets,hits,lines)
+			_ray(f,gun,origin,direction.rotated(bias),targets,hits,lines,assisted)
 		if id=="arc" and not hits.is_empty():
-			_chain(f,gun,targets,hits,lines)
+			_chain(f,gun,targets,hits,lines,assisted)
 	var dealt:=false
 	for hit in hits:
 		var m:Dictionary=hit.m
 		var before:=int(m.hp)
 		if before<=0:continue
 		f._damage(m,hit.power,ranged,false,not ranged,hit.at)
-		dealt=dealt or int(m.hp)<before
+		var loss:=before-int(m.hp)
+		if loss>0:
+			dealt=true
+			preload("res://game/art/impact_art.gd").hit(d.view,hit.flash,origin.direction_to(hit.at),
+				id,loss,m.kind=="boss" or m.get("elite",0)>0,m.hp<=0)
 	if dealt and gun.heal>0.0 and d.siphon_timer<=0.0 and d.hp>0.0 and d.hp<d.hp_max:
 		var amount:=minf(d.hp_max-d.hp,gun.heal)
 		d.hp+=amount
@@ -65,7 +69,7 @@ static func _entry(hits: Array, mob: Dictionary) -> Dictionary:
 	return {}
 
 
-static func _record(hits: Array, target: Dictionary, power: int) -> void:
+static func _record(hits: Array, target: Dictionary, power: int, flash:=Vector2.INF) -> void:
 	# A head hit cannot add damage to a plate on the other side of the
 	# body. Group pellets at their own collider, then take one best group.
 	var hit:=_entry(hits,target.m)
@@ -76,18 +80,19 @@ static func _record(hits: Array, target: Dictionary, power: int) -> void:
 	hit.totals[target.p]=amount
 	if amount>hit.power:
 		hit.at=target.p
+		hit.flash=flash if flash.is_finite() else target.p
 		hit.power=amount
 
 
-static func _line(d, lines: PackedVector2Array, a: Vector2, b: Vector2, ranged: bool) -> void:
+static func _line(d, lines: PackedVector2Array, a: Vector2, b: Vector2, ranged: bool, assisted:bool) -> void:
 	lines.append(a)
 	lines.append(b)
 	if "flora" in d and d.flora:
-		d.flora.strike(d,a,b,ranged)
+		d.flora.strike(d,a,b,ranged,assisted)
 
 
 static func _swing(f, gun:Dictionary, origin:Vector2, direction:Vector2,
-		targets:Array, hits:Array, lines:PackedVector2Array) -> void:
+		targets:Array, hits:Array, lines:PackedVector2Array, assisted:bool) -> void:
 	# Distance to a closed circular sector. A glancing hit is valid only
 	# when the rendered fan touches a real body, including the arc's ends.
 	var contacts: Array=[]
@@ -103,7 +108,7 @@ static func _swing(f, gun:Dictionary, origin:Vector2, direction:Vector2,
 		return a.distance<b.distance if is_equal_approx(a.angle,b.angle) else a.angle<b.angle)
 	for contact in contacts:
 		if _entry(hits,contact.t.m).is_empty():_record(hits,contact.t,gun.power)
-	_line(f.dive,lines,origin,origin+direction*float(gun.reach),false)
+	_line(f.dive,lines,origin,origin+direction*float(gun.reach),false,assisted)
 
 
 ## First entry of a finite ray into a target. Aim assist changes direction
@@ -120,7 +125,7 @@ static func intersection(origin:Vector2, direction:Vector2, length:float, center
 
 
 static func _ray(f, gun: Dictionary, origin: Vector2, direction:Vector2,
-		targets:Array, hits:Array, lines:PackedVector2Array) -> void:
+		targets:Array, hits:Array, lines:PackedVector2Array, assisted:bool) -> void:
 	var tip:Vector2=f._trace(origin,direction,gun.reach)
 	var length:=origin.distance_to(tip)
 	var contacts: Array=[]
@@ -133,14 +138,14 @@ static func _ray(f, gun: Dictionary, origin: Vector2, direction:Vector2,
 	for contact in contacts:
 		if not _entry(seen,contact.t.m).is_empty():continue
 		seen.append(contact.t)
-		_record(hits,contact.t,gun.power)
+		_record(hits,contact.t,gun.power,origin+direction*contact.distance)
 		if seen.size()>gun.pierce:
 			tip=origin+direction*contact.distance
 			break
-	_line(f.dive,lines,origin,tip,true)
+	_line(f.dive,lines,origin,tip,true,assisted)
 
 
-static func _chain(f,gun:Dictionary,targets:Array,hits:Array,lines:PackedVector2Array) -> void:
+static func _chain(f,gun:Dictionary,targets:Array,hits:Array,lines:PackedVector2Array, assisted:bool) -> void:
 	while hits.size()<gun.count:
 		var start:Vector2=hits.back().at
 		var shortest:float=gun.chain_distance
@@ -154,4 +159,4 @@ static func _chain(f,gun:Dictionary,targets:Array,hits:Array,lines:PackedVector2
 		if next.is_empty():break
 		var power:=maxi(1,roundi(gun.power*pow(gun.chain_scale,hits.size())))
 		_record(hits,next,power)
-		_line(f.dive,lines,start,next.p,true)
+		_line(f.dive,lines,start,next.p,true,assisted)

@@ -70,14 +70,24 @@ func _pick(dive,cell:Vector2i,interacting:bool) -> int:
 func use(dive,cell:Vector2i) -> bool:
 	var which:=_pick(dive,cell,true)
 	if which<0:return false
+	return take(dive,which,true)
+
+
+func take(dive,which:int,collect:bool)->bool:
 	var m:=actors[which]
 	if _day.taken.has(m.id):return false
+	if m.kind==0 and "flora" in dive and dive.flora and dive.flora.grove.defend(dive,m):
+		return true
 	# Commit the sample before triggering notifications and saving callbacks.
 	# award routes excess weight/volume to a physical crate at this point.
 	_day.taken[m.id]=true
 	actors.remove_at(which)
-	Game.observe(m.id)
-	dive.award(m.raw,1,m.p)
+	if collect:
+		Game.observe(m.id)
+		dive.award(m.raw,1,m.p)
+	if m.kind==0:
+		dive.view.burst(m.p,Color(m.spec.tag),9,53)
+		dive.view.burst(m.p,Color("ffcd76") if m.no==1 else m.light,7,42)
 	dive.view.burst(m.p,m.light,8,31)
 	dive.view.ring(m.p,m.light,15,.26)
 	return true
@@ -92,4 +102,7 @@ func tip(cell:Vector2i) -> String:
 	var name:String=m.spec.name
 	if m.id in ["C008","C013","C015","C052","C149"]:name+="幼体"
 	var head:="%s   ·   %s"%[name,m.spec.body]
+	if m.kind==0:
+		var warning:String=dive.flora.grove.warning(m) if "flora" in dive and dive.flora else ""
+		return head+"\n"+warning+"近身采收或手动攻击  ·  "+str(m.spec.item)
 	return head+"\n"+str(m.spec.habit)+"\n靠近后按 E 或左键采收  ·  "+str(m.spec.item)

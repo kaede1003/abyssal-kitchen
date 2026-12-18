@@ -12,6 +12,7 @@ const MINI := Rect2(1193, 119, 213, 117)
 const VITALS := Rect2(18, 14, 389, 99)
 const NAVIGATOR := Rect2(1178, 14, 244, 236)
 const BELT := Rect2(515, 700, 414, 93)
+const MAGAZINE := Rect2(561, 652, 160, 43)
 const NAV_KEYS := Rect2(18, 706, 181, 87)
 const CARGO := Rect2(1178, 706, 244, 87)
 const BOSS := Rect2(501, 14, 438, 59)
@@ -67,10 +68,10 @@ class SurveyTip extends Control:
 		if not dive.surveyed(dive.tile_at(p)):return ""
 		for cache in dive.caches:
 			if p.distance_squared_to(dive.cache_pos(cache)) < 196.0:
-				var label := "遗失包" if cache.kind == "lost" else "物资箱"
+				var label := "遗失包" if cache.kind == "lost" else ("落果" if cache.kind=="fruit" else "物资箱")
 				return label + "   ·   E 拾取\n" + Game.cost_text(cache.items)
 		if Rect2(dive.actor - Vector2(10, 17), Vector2(20, 27)).has_point(p):
-			return "A / D 移动     空格跳跃\nS 下钻     W 收绳     F 悬停"
+			return "A / D 移动     空格跳跃\nS 下钻     W 收绳     按住 F 喷气"
 		for foe in dive.fauna.mobs:
 			var boss: bool = foe.kind == "boss"
 			if boss and not dive.fauna.boss_active: continue
@@ -117,20 +118,25 @@ class SurveyTip extends Control:
 			var plant: String=dive.flora.tip(tile)
 			if not plant.is_empty():return plant
 		var kind: String = dive.cave.tile(tile.x, tile.y)
+		var cutting:=""
+		if "impact" in dive and dive.cave.hardness(tile.x,tile.y)>0:
+			if dive.impact.locked(dive,tile) and kind!="gate":
+				return "岩层受阻  ·  需升级破层钻头"
+			cutting="    %.2f 秒"%dive.impact.seconds(dive,tile)
 		match kind:
 			"air": return ""
 			"lava": return "熔岩  ·  高温灼伤"
 			"swamp": return "沼泽  ·  减速"
 			"water": return "暗河  ·  加倍耗氧"
-			"dense": return "致密岩  ·  坠地后保持完整\n可作踏脚石、挡水。凿断底部会再下落"
+			"dense": return "致密岩  ·  坠地后保持完整\n可作踏脚石、挡水。凿断底部会再下落"+cutting
 			"rock":
 				if tile == Vector2i(3, 6) and dive.cave.solid(4, 6):
 					return "承重裂岩  ·  左键凿断\n储水岩槽会坠落，注意避让"
-				return "碎岩  ·  失去支撑会坠落撞碎\n左键凿岩，不占背包"
+				return "碎岩  ·  失去支撑会坠落撞碎\n左键凿岩，不占背包"+cutting
 			"bedrock": return "基岩  ·  无法开凿"
 			"gate":
 				return "古门封印   %d / 3" % int(Game.s.clues) if int(Game.s.clues) < 3 else "古门  ·  左键开启"
-		return dive.tile_title(kind) + "   ·   左键凿岩\nS 向下钻探     J + 方向键定向开凿"
+		return dive.tile_title(kind)+cutting + "   ·   左键凿岩\nS 向下钻探     J + 方向键定向开凿"
 
 
 func setup(screen) -> void:
@@ -146,7 +152,7 @@ func setup(screen) -> void:
 	_round("chef", FACE, 50, dive.toggle_card.bind("chef"))
 	_target("position", Rect2(1183, 18, 140, 90), dive.toggle_card.bind("map"))
 	_target("minimap", MINI.grow(6), dive.toggle_card.bind("map"))
-	_round("rope", WINCH, 40, dive.toggle_hover)
+	_round("rope", WINCH, 40, dive.jet_tap)
 	_round("map", MAP, 35, dive.toggle_card.bind("map"))
 	_round("return", HOME, 35, dive.toggle_card.bind("return"))
 	_round("medals", MEDALS, 36, dive.toggle_card.bind("medals"))
@@ -161,6 +167,7 @@ func setup(screen) -> void:
 		else:
 			activate = dive.use_supply.bind(id)
 		_round(id, _tool_at(i), 37, activate)
+	_target("magazine", MAGAZINE, dive.reload_weapon)
 	_target("boss", BOSS)
 	_dialogs = UI.layer(self, UI.RECT, true)
 	_dialogs.hide()
@@ -238,13 +245,16 @@ func _tooltips() -> void:
 	_regions.air_stat.tooltip_text = "氧气    %d / %d 秒\n2 使用氧气罐" % [ceili(dive.oxygen), int(dive.air_max)]
 	_regions.position.tooltip_text = "Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x
 	_regions.minimap.tooltip_text = "Tab / M  ·  洞穴图"
-	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    F 悬停或松开" % [dive.rope.length / 20.0, int(Game.attr("rope"))]
+	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    按住 F 喷气 · 落地补充" % [dive.rope.length / 20.0, int(Game.attr("rope"))]
 	var gun:Dictionary=dive.weapon_stats()
 	var values:="%d × %d"%[gun.power,gun.count] if gun.id=="scatter" else str(gun.power)
 	var extras:=PackedStringArray()
 	for part in Game.s.modules:extras.append(Game.item_name(part))
 	_regions.weapon.tooltip_text = "%s    攻击 %s    间隔 %.2f 秒\nQ 换用%s    C 查看配件\n右键攻击    K 自动锁定" % [
 		Game.item_name(Game.s.weapon),values,gun.cooldown,Game.item_name(Game.Arsenal.spare(Game.s))]
+	var feed:=Game.Arsenal.Magazines.tip(Game.s,gun.id)
+	_regions.magazine.tooltip_text=feed
+	if not feed.is_empty():_regions.weapon.tooltip_text+="\n"+feed
 	if not extras.is_empty():_regions.weapon.tooltip_text+="\n"+"  ·  ".join(extras)
 	_regions.med.tooltip_text = "1   医疗包    ·    恢复 55% 生命"
 	_regions.air.tooltip_text = "2   氧气罐    ·    补充 60% 氧气"
@@ -267,6 +277,7 @@ func tick(dt: float) -> void:
 	elif dive.firing > 0.0 or Game.s.weapon != _last_weapon:
 		_hand = "weapon"
 	_last_weapon = Game.s.weapon
+	_regions.magazine.visible=Game.Arsenal.Magazines.FEEDS.has(Game.s.weapon)
 	if previous != _hand:
 		_align_tools()
 	for i in range(_notes.size() - 1, -1, -1):
@@ -327,9 +338,10 @@ func _bearing() -> void:
 	draw_arc(WINCH, 31, start, start + arc * maxf(0.002, amount), maxi(4, ceili(amount * 64)), color, 4.6, true)
 	draw_circle(WINCH + Vector2.from_angle(start + amount * arc) * 31.0, 2.5, color)
 	Cast.item(self, WINCH, "rope", 3.65 if _active == "rope" else 3.45)
-	if dive.suspended:
-		for x in [-5, 1]:
-			draw_rect(Rect2(WINCH + Vector2(x, 25), Vector2(4, 8)), Dial.SEA)
+	var fuel:float=dive.jet_fuel/dive.JET_CAPACITY
+	var tint:=Dial.CYAN if fuel>.23 else ALERT
+	draw_arc(WINCH,24,PI*.18,PI*.82,32,Color("081021"),6,true)
+	if fuel>0:draw_arc(WINCH,24,PI*.82-PI*.64*fuel,PI*.82,32,tint,3.5,true)
 
 
 func _tool(id: String, icon: String, at: Vector2, size: float, selected := false) -> void:
@@ -344,7 +356,31 @@ func _tool(id: String, icon: String, at: Vector2, size: float, selected := false
 			Dial.CYAN if hot else Color("ffe6ad"))
 
 
+func _magazine() -> void:
+	var id:String=Game.s.weapon
+	if not Game.Arsenal.Magazines.FEEDS.has(id):return
+	var slot:Dictionary=Game.s.magazines[id]
+	var spec:Dictionary=Game.Arsenal.Magazines.FEEDS[id]
+	var tone:Color=Game.Arsenal.TINT[id]
+	var x:=int(_tool_at(1).x)
+	Dial.backing(self,MAGAZINE,14)
+	if slot.wait>0:
+		var fraction:=clampf(1.0-slot.wait/spec.delay,0,1)
+		Dial.capsule(self,Vector2(x-46,674),44,6,Color("33465e"))
+		if fraction>.05:Dial.capsule(self,Vector2(x-68+22*fraction,674),44*fraction,6,tone)
+	else:
+		var pitch:float=48.0/spec.size
+		for k in spec.size:
+			var at:=Vector2(x-70+k*pitch,666)
+			var tint:=tone if k<slot.loaded else Color("40536a")
+			draw_rect(Rect2(at,Vector2(pitch-3,15)),tint)
+			draw_rect(Rect2(at+Vector2(1,-2),Vector2(pitch-5,2)),tint.lightened(.15))
+	Dial.readout(self,Vector2(x+27,673),Game.Arsenal.Magazines.counter(Game.s,id),18,
+		ALERT if slot.loaded==0 and slot.wait<=0 else Dial.WHITE)
+
+
 func _equipment() -> void:
+	_magazine()
 	Dial.backing(self, BELT, 21)
 	Dial.backing(self, NAV_KEYS)
 	Dial.backing(self, CARGO)
@@ -429,7 +465,7 @@ func _status() -> void:
 		line = "牵引绳已绷紧"
 		tint = Dial.WARM
 	if not line.is_empty():
-		Dial.caption(self, Vector2(720, 666), line, 21, tint, 7)
+		Dial.caption(self, Vector2(720, 619 if _regions.magazine.visible else 666), line, 21, tint, 7)
 
 
 func float_text(p: Vector2, text: String, color: Color, pickup: bool = false) -> void:

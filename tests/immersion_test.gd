@@ -48,10 +48,10 @@ func _ready()->void:
 	move(60,true)
 	check(d.actor.y>112 and d.submerged,"Powered descent")
 	var y:float=d.actor.y
-	d.suspended=true
+	d.jet_held=true
 	move(25)
-	check(d.actor.y==y,"Tether brake")
-	d.suspended=false
+	check(d.actor.y<y-20 and d.jet_fuel<1.5,"Submerged thrust")
+	d.jet_held=false
 	pool("swamp",125)
 	move(60)
 	check(d.actor.y>95 and d.actor.y<125,"Viscous lift")

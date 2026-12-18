@@ -108,6 +108,7 @@ func _initial(mode: String, seed_id: int) -> Dictionary:
 		"planet":_planet_title(seed_id,biome), "visited":1,"day":1,"total_days":1,
 		"mode":mode, "phase":"intro" if mode=="story" else "base", "evening":false,
 		"credits":35,"rep":10,"clues":0,"fuel":0,"repaired":0 if mode=="story" else 3,
+		"magazines":Arsenal.Magazines.fresh(),
 		"protection":{},"boss_dead":false,"site_x":0,"gear":{},"weapon":"blade","sidearm":"pulse","modules":[],"shop":{},
 		"stock":{"cap":2,"stone":1},"bag":{},"consumables":{"med":2,"air":1,"bomb":2},
 		"achievements":{},"stats":{},"world":{},"dive":{},"dinner":{},"report":{},
@@ -505,6 +506,13 @@ func upgrade(id: String) -> bool:
 	inc("upgrades")
 	log_line("改装完成 · "+item_name(id))
 	return _done(item_name(id)+"已升级","upgrade")
+
+func buy_ammo(id: String) -> bool:
+	if s.phase!="base":return false
+	var bill:=Arsenal.Magazines.quote(s,id)
+	if bill.is_empty() or not pay({"credits":bill.price}):return false
+	var qty:=Arsenal.Magazines.grant(s,id,bill.qty)
+	return _done("%s   +%d"%[Arsenal.Magazines.FEEDS[id].name,qty])
 
 func buy_supply(id: String) -> bool:
 	if not id in Catalog.SUPPLIES or s.consumables[id]>=9 or not pay({"credits":Catalog.SUPPLIES[id][1]}):

@@ -15,7 +15,7 @@ func _ready() -> void:
 	Sound.set_levels(0, 0, 0)
 	_first_trip()
 	_shaft()
-	_hover()
+	_jet()
 	_supplies()
 	_clone()
 	_vault()
@@ -197,31 +197,24 @@ func _supplies() -> void:
 	d.free()
 
 
-func _hover() -> void:
+func _jet() -> void:
 	_start(42)
+	_down(72)
+	var y:float=d.actor.y
+	var air:float=d.oxygen
 	_key(KEY_F)
-	check(not d.suspended, "No suspension above the shaft")
-	for i in 90:
-		_down(1)
-		if d.depth == 2:
-			break
-	_key(KEY_F)
-	var pos: Vector2 = d.actor
-	var air: float = d.oxygen
-	var wall: Vector2i = d.find_tile(Vector2.LEFT)
-	for i in 40:
-		d.advance(DT, 0, false, false, Vector2.LEFT)
-	check(d.suspended and d.actor.is_equal_approx(pos), "Winch can hold a mid-shaft mining position")
-	check(wall != d.NONE and not d.cave.solid(wall.x, wall.y), "Mine a side pocket without diving further")
-	check(d.oxygen < air, "Hover does not pause oxygen use")
+	for i in 38:d.advance(DT)
+	check(d.jet_fuel<d.JET_CAPACITY and d.actor.y<y,"Jet lifts the pilot")
+	check(d.oxygen<air,"Jet does not pause oxygen use")
+	var fuel:float=d.jet_fuel
 	_reload()
-	d.advance(DT)
-	check(d.suspended and d.actor.distance_to(pos) < 0.05, "Winch lock survives reload")
-	_down(60)
-	check(not d.suspended and d.actor.y > pos.y, "Down key releases the brake")
+	check(not d.jet_held and is_equal_approx(d.jet_fuel,fuel),"No held key or fuel refill on load")
+	var pos:float=d.actor.y
+	for i in 80:d.advance(DT)
+	check(d.actor.y>pos and not d.suspended,"An unsupported pilot falls after release")
 	_key(KEY_F)
-	d.advance(DT, 0, false, true)
-	check(not d.suspended and d.climbing, "Reeling releases the brake")
+	d.advance(DT,0,false,true)
+	check(not d.suspended and d.climbing,"Winch takes priority")
 	d.free()
 
 
@@ -316,13 +309,15 @@ func _vault() -> void:
 	if not core_box.is_empty():
 		_reload()
 		check(d.fauna.guardian.is_empty() and d.caches.has(core_box), "Restart cannot respawn a defeated guardian or remove its core")
-		if d.suspended:d.toggle_hover()
+		d.jet_held=false
 		for i in 240:
 			if d.near_cache >= 0 and d.caches[d.near_cache].items.has("core"):
 				break
 			var offset:Vector2=d.cache_pos(core_box)-d.actor
 			var steer:=int(signf(offset.x)) if absf(offset.x)>6 else 0
-			d.advance(DT,steer,offset.y>5,offset.y< -20)
+			# Jet against buoyancy without winching sideways away from the core.
+			d.jet_held=offset.y< -14 and d.vel.y> -65
+			d.advance(DT,steer,offset.y>5,offset.y< -30 and d.jet_fuel<.01)
 		d.show_card("pack")
 		for i in 5:
 			d.drop_one("cap")

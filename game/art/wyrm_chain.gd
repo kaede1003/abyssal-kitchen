@@ -1,8 +1,8 @@
 extends RefCounted
 ## B014. A distance-parametrized track fills the open vault. Front, rear,
 ## every armoured vertebra and every muzzle share one canonical world pose.
-## Save only the distance and the damaged plates. Rebuilding a loaded pose
-## never advances the track or re-attaches a previously shed section.
+## The resting coil stores a distance, the travelling worm stores an arc
+## history. A restored pose never advances the head or regrows a plate.
 const COUNT := 6
 const BONES := 4
 const GAP := 13.6
@@ -78,13 +78,26 @@ static func advance(m: Dictionary,dt: float) -> void:
 	m.roam=fposmod(float(m.roam)+dt*speed*float(m.speed_scale),_arc[-1])
 
 
+static func _trail(m:Dictionary)->PackedVector2Array:
+	var result:=PackedVector2Array([m.p])
+	for i in range(m.track.size()-1,-1,-1):
+		var pair:Array=m.track[i]
+		var q:=Vector2(pair[0],pair[1])
+		if result[-1].distance_squared_to(q)>0.01:result.append(q)
+	return result
+
+
 static func place(w, m: Dictionary, t: float,dt:float) -> void:
 	var dist := float(m.roam)
 	var root := Transform2D(0.0,Vector2(w.face,1.0),0,w.origin)
 	var world: Vector2 = root*sample(dist)
 	var tangent: Vector2 = (root*sample(dist+4.0) - root*sample(dist-4.0)).normalized()
 	var theta := tangent.angle()
-	if m.state=="charge" or m.state=="strike":
+	var roaming:bool=m.get("roving",false)
+	if roaming:
+		world=m.p
+		theta=m.tilt
+	elif m.state=="charge" or m.state=="strike":
 		if m.pattern=="laser":
 			world=Vector2(m.anchor_x,m.anchor_y)
 			var line: Vector2=world.direction_to(m.target)
@@ -120,6 +133,9 @@ static func place(w, m: Dictionary, t: float,dt:float) -> void:
 	var previous: Vector2=world
 	var displaced:Vector2=world-root*sample(dist)
 	var points:=PackedVector2Array()
+	var trail:=_trail(m) if roaming else PackedVector2Array()
+	var step:=0
+	var length:=0.0
 	for plate in COUNT:
 		var alive: bool = int(m.plates[plate])>0
 		if not alive:
@@ -133,13 +149,22 @@ static func place(w, m: Dictionary, t: float,dt:float) -> void:
 			var s:=dist-behind
 			var bend := clampf(1.0-(behind-24.0)/99.0,0,1)
 			var q:Vector2=root*sample(s)+displaced*bend
+			if roaming:
+				while step+1<trail.size():
+					var span:=trail[step].distance_to(trail[step+1])
+					q=trail[step].move_toward(trail[step+1],maxf(0.0,behind-length))
+					if length+span>=behind:break
+					length+=span
+					step+=1
+				if step+1>=trail.size():q=trail[-1]
 			var axis: Vector2=(previous-q).normalized()
 			if axis.length_squared()<0.1:
 				axis=(root*sample(s+3)-root*sample(s-3)).normalized()
 			var wave:=sin(3.6*t+behind*0.061)*1.1
 			q+=axis.orthogonal()*wave
-			q.x=clampf(q.x,w.origin.x-141,w.origin.x+141)
-			q.y=clampf(q.y,w.origin.y-134,w.origin.y-19)
+			if not roaming:
+				q.x=clampf(q.x,w.origin.x-141,w.origin.x+141)
+				q.y=clampf(q.y,w.origin.y-134,w.origin.y-19)
 			var scale:=PLATE*(0.98+0.025*cos(t*3.0+behind*0.043))
 			var joint:=Transform2D(axis.angle(),Vector2(scale,-scale),0,q)
 			w.spine.append(joint)

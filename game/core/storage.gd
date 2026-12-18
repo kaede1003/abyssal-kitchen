@@ -84,6 +84,7 @@ func _read_file(path: String) -> Dictionary:
 	value.play_seconds = float(value.get("play_seconds",0.0))
 	# Early voyages stored just the active blade or gun.
 	if not value.has("modules"):value.modules=[]
+	if not value.has("magazines"):value.magazines=Arsenal.Magazines.fresh()
 	value.sidearm=Arsenal.spare(value)
 	if not value.get("solar",{}).is_empty():
 		value.solar.time=float(value.solar.get("time",0.0))

@@ -192,6 +192,13 @@ func gather(d, cam: Vector2) -> void:
 		var origin: Vector2 = block.origin+Vector2(10,21-block.height if block.fluid else 10)
 		_source(origin,float(RADIUS.get(kind,45)),Stone.LIGHT[kind],power)
 	_source(d.actor+Vector2(d.facing*2,-6),79,Color("ffdb96"),.61)
+	# Light the nearby helmet, fauna and equipment with the same hue as
+	# the actual hit. Ignore events outside the visible layer.
+	if "_effects" in d.view:
+		for e in d.view._effects:
+			if e.kind!="impact" or e.age>e.ttl*.65 or not FIELD.has_point(e.a-cam):continue
+			if not art.charted(d.sight.visible,d.tile_at(e.a)):continue
+			_source(e.a,clampf(62*e.force,43,135),e.color,(1.0-e.age/e.ttl)*.88)
 	# Temple torches are painted after the fauna. Sample their established
 	# seats here so the lit edge faces the torch, even when the body moves.
 	if d.cave.sites:

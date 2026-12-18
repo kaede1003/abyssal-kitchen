@@ -2,6 +2,7 @@ extends Node2D
 ## Renders the 480 × 270 pixel-art stage. Text and actionable controls live
 ## on the unscaled HUD instead, so Chinese characters stay sharp.
 
+const ImpactArt = preload("res://game/art/impact_art.gd")
 const WeaponFX = preload("res://game/art/weapon_fx.gd")
 const Lighting = preload("res://game/world/dive_illumination.gd")
 const Cast = preload("res://game/art/cast.gd")
@@ -16,6 +17,8 @@ var dive
 var cam := Vector2.ZERO
 var _focus := Vector2.ZERO
 var _shake := 0.0
+var _impulse := Vector2.ZERO
+var _kick := Vector2.ZERO
 var _effects: Array = []
 var _pieces: Array = []
 var _rng := RandomNumberGenerator.new()
@@ -49,7 +52,14 @@ func _target() -> Vector2:
 	var point: Vector2 = dive.actor - Vector2(240, 124)
 	point.x += clampf(dive.vel.x * 0.21, -22, 22)
 	point.y += clampf(dive.vel.y * 0.085, -12, 14)
-	if dive.fauna.boss_active or dive.fauna.aftermath.focus>0:
+	if dive.fauna.boss_active and dive.fauna.guardian.get("roving",false):
+		var guard:Dictionary=dive.fauna.guardian
+		var lead:Vector2=guard.p-dive.actor
+		# Follow the pilot past either wall. Only bias toward an incoming
+		# strike; a passing head cannot jerk the camera behind the player.
+		if guard.state=="charge":point.x+=clampf(lead.x*.19,-32,32)
+		point.y+=clampf(lead.y*.28,-41,18)
+	elif (dive.fauna.boss_active or dive.fauna.aftermath.focus>0) and not Game.s.world.get("fractured_doors",false):
 		var arena: Vector2 = dive.center_of(dive.cave.vault)
 		point = Vector2(arena.x - 240, arena.y - 197)
 	# Keep the entire tool and helmet inside the frame at the bedrock edge.
@@ -63,7 +73,16 @@ func tick(dt: float) -> void:
 	dive.rope.hose.advance(dive.rope, dt, dive.facing, dive.climbing, dive.suspended)
 	_focus = _focus.lerp(_target(), 1.0 - exp(-dt * (24.0 if dive.recovering else 10.0)))
 	var offset := Vector2(_rng.randf_range(-_shake, _shake), _rng.randf_range(-_shake, _shake))
-	cam = (_focus + offset).round()
+	# A short directional impulse followed by a damped return. Unlike
+	# camera noise this has a readable direction and a single overshoot.
+	if Game.settings.get("motion",true):
+		var h:=minf(dt,1.0/30.0)
+		_impulse+=(-_kick*1150.0-_impulse*34.0)*h
+		_kick=(_kick+_impulse*h).limit_length(5.6)
+	else:
+		_impulse=Vector2.ZERO
+		_kick=Vector2.ZERO
+	cam = (_focus + offset + _kick).round()
 	_shake = maxf(0.0, _shake - dt * 12.5)
 	for i in range(_pieces.size() - 1, -1, -1):
 		var bit: Dictionary = _pieces[i]
@@ -79,6 +98,23 @@ func tick(dt: float) -> void:
 		if e.age >= e.ttl:
 			_effects.remove_at(i)
 	queue_redraw()
+
+
+func impact_options()->Dictionary:
+	return {}
+
+
+func impact(at:Vector2,axis:Vector2,style:String,color:Color,force:float,life:float,
+		origin:=Vector2.INF)->void:
+	var fx:Dictionary=impact_options()
+	if axis.is_zero_approx():axis=Vector2.RIGHT
+	axis=axis.normalized()
+	_effects.append({"kind":"impact","a":at,"axis":axis,"origin":origin if origin.is_finite() else at,
+		"age":0.0,"ttl":life*float(fx.get("duration",1.0)),"style":style,"force":force,
+		"color":color,"sparks":float(fx.get("sparks",1.0))})
+	if not Game.settings.get("motion",true):return
+	var kick:float=force*float(fx.get("shake",1.0))
+	_impulse=(_impulse+axis*98.0*kick).limit_length(512)
 
 
 func quake(power: float) -> void:
@@ -139,6 +175,11 @@ func _draw() -> void:
 		var worm: Dictionary = dive.fauna.guardian
 		_beast((worm.p - cam).round(), t, worm)
 	dive.fauna.aftermath.paint(self,cam,t)
+	# Shock fronts are in the scene behind the player. Weapon contacts
+	# stay over enemies in the foreground pass.
+	for event in _effects:
+		if event.kind=="impact" and not ImpactArt.FORCE.has(event.style):
+			ImpactArt.draw(self,cam,event)
 	_light.gather(dive,cam)
 	_wildlife()
 	_cable_layer.queue_redraw()
@@ -218,6 +259,7 @@ func _draw_surface_fx(c: CanvasItem) -> void:
 	_socket(c)
 	dive.cave.foreground(c,cam,dive.actor+dive.FOOT,dive.elapsed)
 	_combat_fx(c)
+	if "impact" in dive:dive.impact.draw(c,dive,cam)
 	preload("res://game/world/outfit_overlay.gd").draw(c,dive,cam)
 	if dive.hover_cell != dive.NONE and not dive.recovering:
 		_reticle(c,dive.hover_cell,dive.elapsed)
@@ -372,7 +414,23 @@ func _tether(c: CanvasItem, t: float) -> void:
 	var tip := (line[-2] - line[-1]).normalized()
 	_coupler(c, mount + tip * 2.4, tip, lamp, true)
 	if dive.suspended:
-		_coupler(c, mount + tip * 6.6, tip, MINT, true)
+		_exhaust(c,(dive.actor-cam).round(),t)
+
+
+func _exhaust(c:CanvasItem,at:Vector2,clock:float)->void:
+	var frame:=floori(clock*36.0)
+	for side in [-1,1]:
+		var base:=at+Vector2(side*4,6)
+		var length:int=9+posmod(frame*7+side*3,5)
+		c.draw_circle(base+Vector2(0,5),9,Color("39dfff23"))
+		for y in range(0,length,2):
+			var w:=2 if y<6 else 1
+			var q:=base+Vector2(side*floori(y*.17),y)
+			c.draw_rect(Rect2(q-Vector2(w,0),Vector2(2*w+1,2)),Color("21a7fb") if y>4 else Color("5deafa"))
+			if y<7:c.draw_rect(Rect2(q,Vector2(1,2)),Color("fffdd9"))
+		for j in 3:
+			var age:=posmod(frame+4*j,12)
+			c.draw_rect(Rect2(base+Vector2(side*(2+age%4),9+age),Vector2(1,2)),Color(MINT,1-age/12.0))
 
 
 func _socket(c: CanvasItem) -> void:
@@ -460,6 +518,9 @@ func _warning(c: CanvasItem, p: Vector2, t: float, m: Dictionary) -> void:
 
 
 func _cache(c: CanvasItem, p: Vector2, t: float, entry: Dictionary) -> void:
+	if entry.kind=="fruit":
+		preload("res://game/world/grove_art.gd").windfall(c,p,t,entry,Game.s.day)
+		return
 	var color := MINT
 	if entry.kind == "lost":
 		color = RED
@@ -482,6 +543,8 @@ func _combat_fx(c: CanvasItem) -> void:
 		var from: Vector2 = (e.a - cam).round()
 		match e.kind:
 			"salvo": WeaponFX.draw(c,cam,e)
+			"impact":
+				if ImpactArt.FORCE.has(e.style):ImpactArt.draw(c,cam,e)
 			"beam":
 				var tip: Vector2 = (e.b - cam).round()
 				var weight := maxf(1.0, e.size * (1.0 - u))
@@ -507,7 +570,7 @@ func _reticle(c: CanvasItem, cell: Vector2i, t: float) -> void:
 	var p: Vector2 = dive.center_of(cell) - cam
 	var active: bool = dive.drill_cell == cell
 	var invalid: bool = dive.cave.hardness(cell.x, cell.y) < 0.0
-	if dive.cave.tile(cell.x, cell.y) == "gate" and int(Game.s.clues) < 3:
+	if "impact" in dive and dive.impact.locked(dive,cell):
 		invalid = true
 	var paint := RED if invalid else (AMBER if active else Color("ffead8"))
 	if dive.surveying:
@@ -521,7 +584,3 @@ func _reticle(c: CanvasItem, cell: Vector2i, t: float) -> void:
 	if active and not invalid:
 		_pixel(c, p, -11, 11, 22, 4, INK)
 		_pixel(c, p, -10, 12, maxi(1, roundi(20 * dive.drill_part)), 2, AMBER)
-		var u: float = dive.drill_part
-		for i in range(ceili(5 * u)):
-			var a := Vector2.from_angle(i * 2.4)
-			c.draw_line(p, (p + a * 8.0 * u).round(), Color("25193099"), 1)

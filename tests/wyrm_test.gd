@@ -13,7 +13,7 @@ func _ready() -> void:
 	Game.test_mode = true
 	Sound.set_levels(0, 0, 0)
 	_telegraph_and_resume()
-	_suspended_dodge()
+	_thrust_dodge()
 	_armored_cover()
 	_melee(43)
 	_melee(44)
@@ -133,23 +133,25 @@ func _telegraph_and_resume() -> void:
 	check(d.hp == hp, "The same blow cannot hit twice across a save")
 
 
-func _suspended_dodge() -> void:
+func _thrust_dodge() -> void:
 	if not _enter(43):
 		return
 	check(_wait_for("quake", 1.25), "Second wind-up marks three floor fractures")
 	var hp := float(d.hp)
 	var lock: Vector2 = d.fauna.guardian.target
-	for i in 41:
+	for i in 38:
 		d.advance(DT, 0, false, true)
-	d.toggle_hover()
-	check(d.suspended and d.actor.y < d.fauna.wyrm.floor_y(d) - 57.0, "Rise beyond the marked height and lock the winch")
-	for i in 43:
-		d.advance(DT)
+	var initial:float=d.jet_fuel
+	d.jet_held=true
+	for i in 16:d.advance(DT)
+	check(d.suspended and d.jet_fuel<initial and d.actor.y < d.fauna.wyrm.floor_y(d) - 57.0, "Throttle spends fuel to escape the rising spikes")
+	d.jet_held=false
+	for i in 30:d.advance(DT)
 	check(d.fauna.guardian.target.is_equal_approx(lock), "Quake stays on its original columns")
-	check(d.hp == hp and d.fauna.guardian.after > 0, "Suspension dodges the actual ground impact")
+	check(d.hp == hp and d.fauna.guardian.after > 0, "A short thrust dodges the actual ground impact")
 	var before := int(d.fauna.guardian.hp)
 	_reload()
-	check(d.suspended and d.fauna.guardian.hp == before, "Save retains suspension and the body's shared health")
+	check(not d.suspended and d.jet_fuel<initial and d.fauna.guardian.hp == before, "Save retains jet expenses and shared health")
 
 
 func _armored_cover() -> void:

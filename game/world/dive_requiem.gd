@@ -38,8 +38,12 @@ func begin(f,m:Dictionary,plate: int=-1) -> void:
 		"shell":shell,"bits":fragment,"side":int(m.facing),"id":str(m.get("warden",""))})
 	if boss and not shell:
 		focus=1.24
+		# Leave a recognizable signature on the last beat even if the
+		# killing blow interrupted the guardian before its first cast.
+		preload("res://game/art/impact_art.gd").slam(f.dive.view,14 if kind==0 else kind,p-Vector2(38,0),p+Vector2(38,0),true,false)
 		f.dive.view.quake(4.4)
 	elif shell:
+		preload("res://game/art/impact_art.gd").slam(f.dive.view,14,p-Vector2(13,0),p+Vector2(13,0),false,true)
 		f.dive.view.quake(1.6)
 		f.dive.view.ring(p,CREAM,24,0.28)
 		Sound.fx("break")

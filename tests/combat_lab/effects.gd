@@ -53,3 +53,6 @@ func weapon_fx(gun: Dictionary, direction: Vector2, lines: PackedVector2Array) -
 	var salvo: Dictionary = _effects.back()
 	salvo.ttl *= dive.cfg.fx.duration
 	salvo.width = float(dive.cfg.fx.beam_width)
+
+func impact_options()->Dictionary:
+	return dive.cfg.fx

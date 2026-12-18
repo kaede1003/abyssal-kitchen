@@ -26,6 +26,10 @@ func _draw() -> void:
 	_target(d)
 	Dial.backing(self, Rect2(41, 551, 304, 62), 16)
 	Cast.item(self, Vector2(73, 581), d.cfg.weapon, 3.3)
+	var counter:=Game.Arsenal.Magazines.counter(Game.s,d.cfg.weapon)
+	if not counter.is_empty():
+		Dial.backing(self,Rect2(41,502,155,44),14)
+		S.text(self,52,531,counter,19,S.MINT,131,UI.CENTER)
 	var ratio: float = 1.0 - d.strike_cooldown / maxf(.001, d.strike_interval)
 	Dial.capsule(self, Vector2(73, 603), 38, 3, S.BLUE)
 	if ratio > 0: Dial.capsule(self, Vector2(54 + 19 * ratio, 603), 38 * ratio, 3, S.MINT)

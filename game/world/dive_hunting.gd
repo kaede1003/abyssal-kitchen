@@ -1,13 +1,14 @@
 extends RefCounted
 ## Short committed attacks. The same sampled route is used by the warning,
 ## the hostile body and the hit test. No steering after a creature winds up.
+const Tricks=preload("res://game/world/beast_tricks.gd")
 const INK := Color("181126")
 const ALARM := Color("ff7250")
 const LIGHT := Color("ffe7b4")
-const LEAPS := ["pounce", "scuttle", "dive", "rush"]
+const LEAPS := ["pounce", "scuttle", "dive", "rush", "echo", "heave", "pinch", "resin", "slag"]
 const CLOCK := {"elite":0,"attack_speed":1.0, "speed_scale":1.0, "damage_scale":1.0, "tier":0,
 	"pullback":0.0, "cast_x":0.0, "cast_y":0.0, "arc":0.0, "struck":false,
-	"track_x":0.0, "track_y":0.0, "alert":0.0, "flank":1, "maneuver":0.0}
+	"track_x":0.0, "track_y":0.0, "alert":0.0, "flank":1, "maneuver":0.0, "cadence":0, "step_hit":false}
 
 
 static func initialize(m: Dictionary, depth: int, half_width: int) -> void:
@@ -28,7 +29,7 @@ static func reach(m: Dictionary, base: float) -> float:
 		"crab": return (45.0+6*m.tier) if m.tier>0 else base
 		"mole": return 52 if m.echo>0.0 or m.tier>0 else base
 		"slime": return 52.0+8*m.tier
-		"bat": return 62.0+7*m.tier
+		"bat": return 108 if m.cadence%2==1 and m.tier>0 else 62.0+7*m.tier
 		"golem": return base+8*m.tier
 	return base
 
@@ -48,6 +49,7 @@ static func _curve(a: Vector2,b: Vector2,arc: float,u: float) -> Vector2:
 
 
 static func mark(f,m: Dictionary) -> bool:
+	if Tricks.mark(f,m):return true
 	if m.kind=="golem": return false
 	var d=f.dive
 	var start: Vector2 = m.p
@@ -151,6 +153,9 @@ static func speed(f, m: Dictionary, delta: Vector2, pace: float) -> Vector2:
 
 
 static func start(f, m: Dictionary) -> void:
+	if Tricks.COLORS.has(m.pattern):
+		Tricks.begin(f,m)
+		return
 	m.state="strike"
 	m.duration=clampf((0.44 if m.pattern=="pounce" else 0.25)/m.speed_scale,0.14,0.65)
 	m.timer=m.duration
@@ -161,6 +166,9 @@ static func start(f, m: Dictionary) -> void:
 
 
 static func step(f,m: Dictionary,dt: float) -> void:
+	if Tricks.COLORS.has(m.pattern):
+		Tricks.step(f,m,dt)
+		return
 	var d=f.dive
 	m.timer=maxf(0.0,m.timer-dt)
 	var u:=clampf(1.0-m.timer/m.duration,0,1)
@@ -192,6 +200,9 @@ static func step(f,m: Dictionary,dt: float) -> void:
 
 
 static func warning(c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> void:
+	if Tricks.COLORS.has(m.pattern):
+		Tricks.paint(c,m,cam,t)
+		return
 	var start:=Vector2(m.cast_x,m.cast_y)-cam
 	var end: Vector2=m.target-cam
 	var progress:=clampf(1.0-m.timer/m.duration,0,1)

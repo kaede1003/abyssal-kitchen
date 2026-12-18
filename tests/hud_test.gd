@@ -76,7 +76,16 @@ func _click(id: String) -> void:
 
 func _regions() -> void:
 	var regions: Dictionary = d.hud._regions
-	check(regions.size() == 16, "Both displays, five tools, navigation, avatar, rope and boss remain addressable")
+	check(regions.size() == 17, "Both displays, five tools, navigation, ammo, avatar, rope and boss remain addressable")
+	check(not regions.magazine.visible, "The blade has no reload button")
+	var primary:String=Game.s.weapon
+	Game.s.gear.scatter=1
+	Game.s.weapon="scatter"
+	Game.s.magazines.scatter.loaded=2
+	d.hud.tick(.3)
+	check(regions.magazine.visible and regions.magazine.tooltip_text.contains("霰弹"), "Ammo counter with refill hint")
+	_click("magazine")
+	check(Game.s.magazines.scatter.wait>0 and not d._left_held, "Pressing counter reloads without drilling")
 	for id in regions:
 		var area: Control = regions[id]
 		check(not area.tooltip_text.is_empty(), "Hover detail present for " + id)
@@ -86,6 +95,9 @@ func _regions() -> void:
 		if area is Dive.Hud.RoundTarget:
 			check(area._has_point(_center(id) - area.position), "Active center of " + id)
 			check(not area._has_point(Vector2(1,1)), "The corners of " + id + " do not steal world input")
+	Game.s.weapon=primary
+	Game.s.gear.erase("scatter")
+	Game.s.magazines=Game.Arsenal.Magazines.fresh()
 	Game.settings.hints = false
 	d.hud.tick(0.3)
 	for id in regions:
@@ -122,9 +134,10 @@ func _interact() -> void:
 	for i in 72:
 		d.advance(DT, 0, true, false, Vector2.DOWN)
 	_click("rope")
-	check(d.suspended, "Winch icon sets the brake below the surface")
-	_click("rope")
-	check(not d.suspended, "Winch icon releases the brake")
+	d.advance(DT)
+	check(d.suspended and d.jet_fuel<1.5, "Jet icon consumes fuel")
+	for i in 19:d.advance(DT)
+	check(not d.suspended, "Click produces only a short thrust")
 	var bombs := int(Game.s.consumables.bomb)
 	_click("bomb")
 	check(int(Game.s.consumables.bomb) == bombs - 1, "Click consumes one explosive")

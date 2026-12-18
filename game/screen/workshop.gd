@@ -349,14 +349,14 @@ func _trade(id: String, buy: bool) -> void:
 	_submit(Game.trade(id,buy))
 
 
-func _popup(title: String, width: float, animate: bool) -> void:
+func _popup(title: String, width: float, animate: bool, right:=332.0) -> void:
 	if is_instance_valid(confirm):
 		remove_child(confirm)
 		confirm.queue_free()
 	frame.hide()
 	confirm = UI.layer(self,UI.RECT,true)
 	confirm.name = "Choice"
-	L.shade(confirm,width,332,.12)
+	L.shade(confirm,width,right,.12)
 	L.link(confirm,"Back",Rect2(EDGE,32,228,69),"",title,handle_back,"返回    Esc",Ink.Fog,23)
 	Dial.key(confirm,"close",Rect2(1320,29,70,72),handle_back,"取消    Esc","","plain",1.35)
 	if animate:
@@ -364,9 +364,13 @@ func _popup(title: String, width: float, animate: bool) -> void:
 
 
 func _supplies(animate := true) -> void:
-	_popup("‹    随船仓库",1225,animate)
+	_popup("‹    随船仓库",1225,animate,1170)
 	_credits(confirm)
 	L.label(confirm,"井下补给",EDGE,126,455,75,38)
+	L.label(confirm,"随身弹药",860,126,436,75,32,Ink.Gold)
+	for n in Game.Arsenal.Magazines.ORDERS.size():
+		var type:String=Game.Arsenal.Magazines.ORDERS[n]
+		_ammo_order(type,226+n*208)
 	var s := Game.s
 	for i in C.SUPPLIES.size():
 		var id: String = C.SUPPLIES.keys()[i]
@@ -391,6 +395,29 @@ func _supplies(animate := true) -> void:
 	var enabled: bool = s.market and s.market_left>0 and s.fuel<s.max_fuel and s.credits>=45
 	var tip := "购入一格燃料" if enabled else ("油箱已满" if s.fuel>=s.max_fuel else "星币不足" if s.credits<45 and s.market_left>0 else "暂无货源")
 	_price(confirm,"Supply_market",Rect2(EDGE+417,596,248,59),"购入 1 格",45,_supply.bind("market"),tip,enabled)
+
+
+func _ammo_order(id:String,y:int)->void:
+	var spec:Dictionary=Game.Arsenal.Magazines.FEEDS[id]
+	var slot:Dictionary=Game.s.magazines[id]
+	var bill:=Game.Arsenal.Magazines.quote(Game.s,id)
+	UI.icon(confirm,id,Vector2(890,y+31),4.0)
+	L.label(confirm,spec.name,942,y-5,192,47,25)
+	L.label(confirm,Game.item_name(id),942,y+34,190,38,19,L.BLUE)
+	L.label(confirm,"备弹   %d / %d"%[slot.reserve,spec.limit],1104,y+4,221,47,22,Ink.Aqua,UI.RIGHT)
+	if bill.is_empty():
+		L.label(confirm,"备弹已满",942,y+85,382,50,21,Ink.Fog,UI.RIGHT)
+	else:
+		var can:bool=Game.s.credits>=bill.price
+		var tip:=Game.Arsenal.Magazines.tip(Game.s,id)
+		if not can:tip+="\n星币不足"
+		_price(confirm,"Ammo_"+id,Rect2(942,y+80,382,56),"购买 %d 发"%bill.qty,bill.price,_buy_ammo.bind(id),tip,can)
+	L.rule(confirm,858,y+163,468)
+
+
+func _buy_ammo(id:String)->void:
+	_submit(Game.buy_ammo(id))
+	_supplies(false)
 
 
 func _supply(id: String) -> void:

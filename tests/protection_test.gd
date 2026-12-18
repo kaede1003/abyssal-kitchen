@@ -173,6 +173,9 @@ class Shaft extends Cave:
 		if y>=depth or absi(x)>half_width:return "bedrock"
 		return "rock" if y==floor_row or x==wall else "air"
 
+	func fluid_at(_p:Vector2)->String:
+		return "air"
+
 	func dig(_x:int,_y:int) -> void:
 		cuts+=1
 

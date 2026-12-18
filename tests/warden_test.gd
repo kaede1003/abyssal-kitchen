@@ -106,7 +106,6 @@ func _fight(number: int) -> void:
 	var before: float = d.hp
 	var checkpoint: float = m.timer
 	var line_count: int = m.lanes.size()
-	if not d.suspended:d.toggle_hover()
 	_reload()
 	m = d.fauna.guardian
 	check(is_equal_approx(checkpoint,m.timer) and m.p.is_equal_approx(body) and m.target.is_equal_approx(aim), "Pose and aim survive a save")
@@ -127,12 +126,13 @@ func _fight(number: int) -> void:
 	m = d.fauna.guardian
 	before = d.hp
 	for frame in 38: d.advance(DT, 0, false, true)
-	d.toggle_hover()
-	check(d.suspended, "Operator can lock above an armed attack")
-	for frame in 80: d.advance(DT)
+	d.jet_held=true
+	for frame in 17:d.advance(DT)
+	check(d.suspended, "Operator thrust works during an armed attack")
+	d.jet_held=false
+	for frame in 63:d.advance(DT,0,false,d.vel.y>18.0)
 	if number not in [5, 8, 10, 13]:
 		check(d.hp == before, "Winch escapes the active floor band or locked target %s actor %s" % [m.target, d.actor])
-	if d.suspended: d.toggle_hover()
 	var escaped := false
 	var late := false
 	var parried := false

@@ -178,7 +178,7 @@ class Scanner extends Control:
 			if not _tiles.has(p):
 				continue
 			var kind := "lost" if cache.kind == "lost" else "cache"
-			var detail := "遗失包" if kind == "lost" else "物资箱"
+			var detail := "遗失包" if kind == "lost" else ("落果" if cache.kind=="fruit" else "物资箱")
 			if cache.items.has("core"):
 				kind = "core"
 				detail = "地心焰"

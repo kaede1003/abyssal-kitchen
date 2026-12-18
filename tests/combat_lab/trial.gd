@@ -29,6 +29,8 @@ var _manual_queue := []
 var _boss := false
 var _shoot_dir := 1
 var _weapon: Dictionary
+var rounds_start:=0
+var reloads:=0
 
 
 func configure(configuration: Dictionary, collect_trace := false) -> void:
@@ -59,6 +61,12 @@ func _ready() -> void:
 	state.gear.armor = cfg.armor
 	state.consumables = cfg.supplies.duplicate()
 	Arsenal.fit(state, cfg.weapon, cfg.parts, cfg.level)
+	if cfg.weapon in Arsenal.Magazines.ORDERS:
+		var feed:Dictionary=state.magazines[cfg.weapon]
+		if cfg.rounds>=0:
+			feed.loaded=mini(cfg.rounds,Arsenal.Magazines.FEEDS[cfg.weapon].size)
+			feed.reserve=cfg.rounds-feed.loaded
+		rounds_start=feed.loaded+feed.reserve
 	combat_tuning = cfg.tuning.duplicate()
 	_weapon = weapon_stats()
 	hp_max = Game.attr("hp")
@@ -159,6 +167,19 @@ func _spawn() -> void:
 		if i == 0: foe = m
 
 
+func issue_ammo(_source:String,_pos:Vector2)->void:
+	# Keep the supplied test budget fixed regardless of kill order.
+	pass
+
+
+func _tick_timers(dt:float)->void:
+	var waiting:bool=Game.s.magazines.get(cfg.weapon,{}).get("wait",0)>0
+	super._tick_timers(dt)
+	if waiting and Game.s.magazines[cfg.weapon].wait==0:
+		reloads+=1
+		mark("reload",{"loaded":Game.s.magazines[cfg.weapon].loaded})
+
+
 func _reveal(_cell: Vector2i) -> void:
 	pass # The entire laboratory is visible.
 
@@ -256,7 +277,7 @@ func step(manual: Dictionary = {}) -> void:
 		return
 	var keys := manual if cfg.pilot == "manual" else _auto()
 	if keys.get("jump", false) and grounded: _jump_buffer = .14
-	if keys.get("hover", false): toggle_hover()
+	jet_held=keys.get("jet",false)
 	advance(DT, keys.get("steer", 0), keys.get("down", false), keys.get("winch", false),
 		keys.get("mine", Vector2.ZERO), keys.get("shot", Vector2.ZERO), keys.get("assist", false))
 	if hp <= 0: outcome = "dead"
@@ -293,6 +314,12 @@ func result() -> Dictionary:
 			"attack_speed": foe.attack_speed, "health": foe.total},
 		"spawn": {"pilot": coords(start_at), "target": coords(target_at)}, "profile": _weapon
 	}
+	if cfg.weapon in Arsenal.Magazines.FEEDS:
+		var slot:Dictionary=Game.s.magazines[cfg.weapon]
+		report.feed={"loaded":slot.loaded,"reserve":slot.reserve,"cycles":reloads,"remaining":snappedf(slot.wait,.001)}
+		if cfg.weapon in Arsenal.Magazines.ORDERS:
+			report.feed.initial=rounds_start
+			report.feed.used=rounds_start-slot.loaded-slot.reserve
 	if foe.has("ward"):
 		report.ward = foe.ward
 		report.ward_misses = foe.ward_miss

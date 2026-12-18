@@ -3,6 +3,7 @@ extends RefCounted
 ## All attacks telegraph a locked target, then damage exactly once.
 
 const Elites = preload("res://game/world/dive_elites.gd")
+const Borer = preload("res://game/world/dive_borer.gd")
 const Chain = preload("res://game/art/wyrm_chain.gd")
 const Hunt = preload("res://game/world/dive_hunting.gd")
 const Shell = preload("res://game/world/dive_resonance.gd")
@@ -55,7 +56,7 @@ func boss_hint() -> String:
 		return wyrm.advice()+"\n半血共鸣时离开红圈，反震破甲。"
 	var amount:=0
 	if not guardian.is_empty(): amount=guardian.get("plates",[]).count(0)
-	return "已断节甲  %d / 6  ·  瞄准发光铆钉，断甲后击头。\n离开共鸣红圈可破盾。临击挥刃格挡，收绳避开地刺。"%amount
+	return "已断节甲  %d / 6  ·  瞄准发光铆钉，断甲后击头。\n横向突袭时上喷或收绳，避开共鸣红圈破盾。"%amount
 
 
 func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: String) -> void:
@@ -178,7 +179,7 @@ func _target_visible(m: Dictionary, center: Vector2) -> bool:
 	if "cam" in dive.view and not Rect2(dive.view.cam,Vector2(480,270)).has_point(center):
 		return false
 	if dive.has_method("surveyed") and not dive.surveyed(cell): return false
-	if m.kind!="boss" and "sight" in dive and cell.y>=0:
+	if (m.kind!="boss" or m.get("roving",false)) and "sight" in dive and cell.y>=0:
 		var index:int=cell.y*dive.cave.width+cell.x+dive.cave.half_width
 		if index>=0 and index<dive.sight.visible.size() and dive.sight.visible[index]==0:
 			return false
@@ -286,7 +287,9 @@ func explode() -> void:
 func _inside() -> bool:
 	var cell: Vector2i = dive.tile_at(dive.actor)
 	var gate: Vector2i = dive.cave.gate
-	return int(Game.s.clues) >= 3 and cell.y > gate.y and cell.y <= dive.cave.vault.y and absi(cell.x - gate.x) < 9
+	if int(Game.s.clues)<3:return false
+	if Borer.awake(self):return true
+	return cell.y > gate.y and cell.y <= dive.cave.vault.y and absi(cell.x - gate.x) < 9
 
 
 func rock_hit(cell: Vector2i, kind: String, speed: float) -> void:
@@ -352,6 +355,7 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		dive.view.ring(dive.actor, Color("83ffef"), 24, 0.41)
 		dive.hud.float_text(dive.actor - Vector2(0, 12), "格挡", Color("83ffef"))
 	var value := amount * (3 if weak else (2 if exposed or parry or riposte else 1))
+	if weak and m.pattern=="bore":value=roundi(amount*1.35)
 	if boss and regional:
 		value=Shell.constrain(self,m,value,at)
 		if value<=0:return
@@ -418,6 +422,7 @@ func _defeat(m: Dictionary) -> void:
 		Sound.fx("win")
 	dive.view.burst(m.p, Color("ffc576"), 21, 79)
 	Game.inc("kills")
+	dive.issue_ammo("elite" if m.kind=="boss" or m.get("elite",0)>0 else "kill",m.p)
 	if Game.has_method("record_beast"):
 		Game.call("record_beast", m.kind)
 	if m.kind == "boss":
@@ -434,9 +439,13 @@ func _defeat(m: Dictionary) -> void:
 		dive.hint("获得地心焰", 2.8)
 	# A full pack leaves the drop on the cleared tile. This includes the
 	# unique core, which remains on the map even after leaving the planet's shaft.
-	# The hovering throat is not a stable cache position. Rest the core
-	# near the original entrance-side anchor, clear of both support pillars.
-	var rest: Vector2 = m.home if m.kind == "boss" else m.p
+	# The old chamber still has a safe shrine floor. Out in a tunnel the
+	# pilot's position is the one place guaranteed reachable on this cable.
+	var rest: Vector2 = m.p
+	if m.kind=="boss":
+		var pos:Vector2i=dive.tile_at(dive.actor)
+		var in_chamber:=absi(pos.x-int(dive.cave.vault.x))<9 and pos.y>=int(dive.cave.gate.y) and pos.y<=int(dive.cave.vault.y)
+		rest=m.home if in_chamber or not m.get("roving",false) else dive.actor
 	var cell: Vector2i = dive.tile_at(rest)
 	if dive.cave.solid(cell.x, cell.y):
 		rest = dive._nearest_gap(cell)
@@ -471,6 +480,12 @@ func tick(dt: float) -> void:
 		if boss:
 			boss_active = in_vault
 			if not boss_active:
+				if m.get("roving",false):
+					m.roving=false
+					m.erase("track")
+					m.erase("posed")
+					m.round=0
+					wyrm.pose(dive,m,0.0)
 				m.state = "idle"
 				m.wake = false
 				m.after = 0.0
@@ -491,6 +506,14 @@ func tick(dt: float) -> void:
 				combat=true
 				wyrm.pose(dive,m,dt)
 				continue
+			if wyrm is Wyrm:
+				if not m.get("roving",false) and (dive.cave.continental or m.round>=2) and m.state not in ["charge","strike"]:
+					Borer.start(self,m)
+				if m.get("roving",false):
+					m.wake=true
+					combat=true
+					Borer.tick(self,m,dt)
+					continue
 		elif in_vault:
 			m.state = "idle"
 		elif Ecology.react(self, m, dt, visible):

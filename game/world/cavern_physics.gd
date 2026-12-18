@@ -4,6 +4,7 @@ extends RefCounted
 ## has an integer displacement in twelfths of an art pixel. Saving halfway
 ## through a fall or pour does not round the world to the next tile.
 
+const Cascade=preload("res://game/world/cascade.gd")
 const FULL := 240
 const SUB := 12
 const TILE := 20
@@ -16,6 +17,7 @@ const FALL_DELAY := 8
 var falling: Dictionary = {}
 var placed: Dictionary = {}
 var liquid: Dictionary = {}
+var _falls: Dictionary = {}
 var released := false
 var mount: Dictionary = {}
 var _width: int
@@ -168,6 +170,51 @@ func level(i: int) -> float:
 	return int(liquid.get(i, 0)) / float(FULL)
 
 
+# A full but falling column must not act as solid ground for the row
+# above. Only an unbroken stack bottoming on a real floor supports a pool.
+func airborne(i:int) -> bool:
+	var kind:=_grid[i]
+	var below:=i+_width
+	while _inside(below) and _grid[below]==kind and int(liquid.get(below,0))==FULL:
+		below+=_width
+	if falling.has(below):
+		var stone:Dictionary=falling[below]
+		return stone.delay==0 and stone.speed>0
+	return _accepts(below,kind)
+
+
+# At the top of a drain, two wet banks still enclose a water table.
+# Only the outflow beneath the banks becomes a falling ribbon.
+func _reservoir(i:int)->bool:
+	if i%_width==0 or i%_width==_width-1 or int(liquid[i])<36:return false
+	var kind:=_grid[i]
+	return _grid[i-1]==kind and _grid[i+1]==kind and not airborne(i-1) and not airborne(i+1)
+
+
+func _jet(i:int) -> bool:
+	if not airborne(i) or _reservoir(i):return false
+	# The free surface slopes over tiny pressure differences. The upstream
+	# pool must not turn into a waterfall over a one-pixel vacancy.
+	var next:=i+_width
+	if int(liquid.get(next,0))>=FULL-24 and (not airborne(next) or _reservoir(next)):
+		return false
+	return true
+
+
+func stream(i:int) -> Cascade:
+	if not liquid.has(i):return null
+	if _falls.has(i):return _falls[i]
+	var moving:=_jet(i)
+	var above:=i-_width
+	if not moving and (int(liquid[i])==FULL or above<0 or _grid[above]!=_grid[i] or not _jet(above)):
+		_falls[i]=null
+		return null
+	var fall:=Cascade.new()
+	fall.fit(self,i,moving,_frame+_partial)
+	_falls[i]=fall
+	return fall
+
+
 func _inside(i: int) -> bool:
 	return i >= 0 and i < _grid.size()
 
@@ -177,12 +224,14 @@ func _open(i: int) -> bool:
 
 
 func cut(i: int) -> void:
+	_falls.clear()
 	placed.erase(i)
 	_dirty[i] = true
 	_wake(i)
 
 
 func install(field, i: int, kind: String) -> void:
+	_falls.clear()
 	placed[i] = kind
 	_grid[i] = kind
 	field.volume.place(i)
@@ -191,6 +240,7 @@ func install(field, i: int, kind: String) -> void:
 
 
 func step(field, dt: float) -> Array:
+	_falls.clear()
 	_events = []
 	_partial += dt * 60.0
 	while _partial + 0.0000001 >= 1.0:
@@ -381,6 +431,7 @@ func _flow(field) -> void:
 			continue
 		var kind := _grid[i]
 		var down := i + _width
+		if falling.has(down):continue
 		if _accepts(down, kind):
 			var space := FULL - int(liquid.get(down, 0))
 			var amount := mini(mini(space, int(liquid[i])), int(GRAVITY[kind]))
@@ -388,11 +439,15 @@ func _flow(field) -> void:
 				_transfer(field, i, down, amount)
 				if amount < space or not liquid.has(i):
 					continue
+			# Never spray a horizontal shelf out of a free-falling stack.
+			# The row below can be full for one tick before it, too, falls.
+			if airborne(i):
+				continue
 		# Alternating the first outlet avoids imposing a permanent handedness
 		# on a symmetric basin. Never pull material upwards against gravity.
 		var dx := 1 if (_frame + i) % 2 else -1
 		for n in [i + dx, i - dx]:
-			if not _accepts(n, kind):
+			if n/_width != i/_width or not _accepts(n, kind):
 				continue
 			var diff := int(liquid[i]) - int(liquid.get(n, 0))
 			if diff == 1 and not liquid.has(n) and _accepts(n + _width, kind) and int(liquid.get(n + _width, 0)) < FULL:
@@ -425,6 +480,8 @@ func _pressure(field) -> void:
 			read += 1
 			for off in _sides:
 				var n: int = i + off
+				if absi(off)==1 and n/_width!=i/_width:
+					continue
 				if seen.has(n) or int(liquid.get(n, 0)) < FULL or _grid[n] != kind:
 					continue
 				seen[n] = true

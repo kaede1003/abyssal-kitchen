@@ -181,6 +181,7 @@ func _loot(dive,room:Dictionary) -> void:
 	if room.state.looted:return
 	room.state.looted=true
 	var p:Vector2=dive.center_of(room.chest)
+	if dive.has_method("issue_ammo"):dive.issue_ammo("chest",p)
 	var cargo:String=["chip","relic","crystal","ore"][room.culture]
 	dive.award(cargo,1,p)
 	if not room.micro:

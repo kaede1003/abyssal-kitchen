@@ -46,8 +46,7 @@ func _ready()->void:
 		d.rope.setup(d.cave,start,84,[])
 		d._update_position()
 		d.view._focus=d.view._target()
-		d._braked=false
-		d.suspended=true
+		d._braked=true
 		for tick in (300 if kind=="water" else 180):
 			var down:bool=tick>=24 and tick<(88 if kind=="water" else 54)
 			var reel:bool=tick>=(246 if kind=="water" else 119)

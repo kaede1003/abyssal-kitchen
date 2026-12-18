@@ -19,8 +19,8 @@ static func draw(canvas: CanvasItem, dive, cam: Vector2) -> void:
 	var clock := float(dive.elapsed) if Game.settings.motion else 0.0
 	if rig.lamp>0 and dive.depth>0:
 		_lamp(canvas,dive,actor,rig.lamp)
-	if rig.cap<dive.cave.depth and absf(float(dive.depth)-rig.cap)<4:
-		_barrier(canvas,actor.x,roundf(rig.cap*dive.TILE-cam.y),clock)
+	if rig.cap<dive.cave.depth and absf(float(dive.depth)-rig.cap)<11:
+		_barrier(canvas,dive,cam,rig.cap,clock)
 	if dive.climbing or dive.fauna.boss_active or rig.exposure.is_empty():
 		return
 	if rig.intensity<=0:
@@ -59,17 +59,27 @@ static func _lamp(c: CanvasItem,dive,at: Vector2,rank: int) -> void:
 	c.draw_rect(Rect2(source-Vector2.ONE,Vector2(3,2)),Color.WHITE)
 
 
-static func _barrier(c: CanvasItem,x: float,y: float,t: float) -> void:
-	var slide := floorf(fposmod(t*9.0,12))
-	for i in range(-7,8):
-		var px := x+i*12+slide
-		var strength := 1.0-absf(px-x)/100.0
-		c.draw_rect(Rect2(px,y,7,2),Color(INK,strength))
-		c.draw_rect(Rect2(px,y,6,1),Color(GOLD,strength))
-	# Opposing carets mark the actual permitted depth under both boots.
-	for side in [-1,1]:
-		for j in 3:
-			c.draw_rect(Rect2(x+side*(13+j),y-4+j,2,1),CREAM)
+static func _barrier(c:CanvasItem,dive,cam:Vector2,row:int,t:float)->void:
+	# Solid rock already has a natural silhouette. A safety grate spans
+	# only openings, passing liquid and light through its slots.
+	var y:=roundf(row*20.0-cam.y)
+	var first:=floori(cam.x/20)-1
+	var steel:=Color("496178")
+	var pulse:=GOLD.lerp(CREAM,.5+.5*sin(t*3))
+	for x in range(first,first+27):
+		if dive.cave.solid(x,row) or dive.cave.solid(x,row-1):continue
+		var px:=roundf(x*20-cam.x)
+		c.draw_rect(Rect2(px,y,20,4),INK)
+		c.draw_rect(Rect2(px,y,20,1),steel.lightened(.4))
+		c.draw_rect(Rect2(px,y+2,20,1),steel)
+		for j in 4:
+			c.draw_rect(Rect2(px+1+j*5,y+1,3,2),INK)
+		for side in [-1,1]:
+			if dive.cave.solid(x+side,row) or dive.cave.solid(x+side,row-1):
+				var joint:=px+(0 if side<0 else 16)
+				c.draw_rect(Rect2(joint,y,4,7),INK)
+				c.draw_rect(Rect2(joint+1,y+1,2,4),pulse)
+		if x%2==0:c.draw_rect(Rect2(px+7,y,6,1),pulse)
 
 
 static func _pollen(c: CanvasItem,at: Vector2,t: float) -> void:

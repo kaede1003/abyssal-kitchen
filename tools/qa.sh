@@ -19,7 +19,7 @@ run_test() {
     grep -F "$marker" "$logfile" | tail -1
 }
 run_test import "Godot Engine" --import
-for scene in compile immersion_test progression_test deep_run protection_test rare_meal_test \
+for scene in compile grove_test rockfall_test jet_test ammo_test drill_test impact_test breach_test cascade_test hud_test immersion_test progression_test deep_run protection_test rare_meal_test \
         shuttle_test arsenal_test combat_lab_test elite_test hunt_contract flora_test continent_art \
         continental_encounters core_test expedition_test dinner_test audio_test orbit_test \
         notebook_test robot_test equipment_test banner_test satchel_test hangar_test \
@@ -34,6 +34,7 @@ for scene in compile immersion_test progression_test deep_run protection_test ra
     esac
     run_test "$scene" "$marker" --fixed-fps 60 "res://tests/$scene.tscn"
 done
+run_test lava_path "0 failed" --fixed-fps 60 res://tests/cascade_test.tscn -- --lava
 run_test amber_path "0 errors" --fixed-fps 60 res://tests/protection_test.tscn -- --amber
 run_test voyage_no_bombs "0 failed" --fixed-fps 60 res://tests/voyage_test.tscn -- --no-bombs
 run_test cast "Cast passed" --script res://tests/cast_check.gd
