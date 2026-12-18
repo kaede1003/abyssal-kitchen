@@ -37,6 +37,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 		if id=="arc" and not hits.is_empty():
 			_chain(f,gun,targets,hits,lines,assisted)
 	var dealt:=false
+	var confirmed:=[]
 	for hit in hits:
 		var m:Dictionary=hit.m
 		var before:=int(m.hp)
@@ -45,8 +46,11 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 		var loss:=before-int(m.hp)
 		if loss>0:
 			dealt=true
+			hit.before=before
+			confirmed.append(hit)
 			preload("res://game/art/impact_art.gd").hit(d.view,hit.flash,origin.direction_to(hit.at),
 				id,loss,m.kind=="boss" or m.get("elite",0)>0,m.hp<=0)
+	preload("res://game/world/gem_strike.gd").resolve(f,gun,confirmed)
 	if dealt and gun.heal>0.0 and d.siphon_timer<=0.0 and d.hp>0.0 and d.hp<d.hp_max:
 		var amount:=minf(d.hp_max-d.hp,gun.heal)
 		d.hp+=amount

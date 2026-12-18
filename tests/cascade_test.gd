@@ -63,6 +63,10 @@ func _draw()->void:
 func mass()->Dictionary:
 	var result:={"water":0,"swamp":0,"lava":0}
 	for i in cave.physics.liquid:result[cave._grid[i]]+=cave.physics.liquid[i]
+	var spent:Dictionary=cave.physics.reaction.measures
+	result.water+=spent.tainted+spent.boiled
+	result.swamp+=spent.toxic_vapour-spent.tainted
+	result.lava+=spent.cooled
 	return result
 
 func _ready()->void:

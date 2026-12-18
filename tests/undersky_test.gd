@@ -283,19 +283,45 @@ func check_water(mine) -> void:
 	east.kind = "water"
 	east.cell = p + Vector2i.RIGHT
 	east.above = true
-	for a in range(3, 21):
-		for b in range(3, 21):
-			mine.physics.liquid[index] = a * 12
-			mine.physics.liquid[index + 1] = b * 12
-			west.height = a
-			east.height = b
-			Art._profile(mine, west)
-			Art._profile(mine, east)
-			var h0: int = west.section[-1] if west.section.size() else a
-			var h1: int = east.section[0] if east.section.size() else b
-			verify(absi(h1 - h0) <= 1, "Visible step across a free surface")
-			if west.section.size():
-				verify(west.section[4] == a and east.section[5] == b, "Surface lost physical centre")
+	# Keep the original free-pair matrix. Repeat every pair on a physical
+	# bed so the production renderer will actually select _profile rather
+	# than the free-fall ribbon. Cover the two more viscous liquids as well.
+	for mode in ["air","water","swamp","lava"]:
+		var floating:bool=mode=="air"
+		var liquid:String="water" if floating else mode
+		west.kind=liquid
+		east.kind=liquid
+		for dx in 2:
+			mine._put(p.x+dx,p.y,liquid)
+			mine._put(p.x+dx,p.y+1,"air" if floating else "rock")
+		for a in range(3, 21):
+			for b in range(3, 21):
+				mine.physics.liquid[index] = a * 12
+				mine.physics.liquid[index + 1] = b * 12
+				mine.physics._falls.clear()
+				var wa=mine.physics.stream(index)
+				var ea=mine.physics.stream(index+1)
+				verify((wa!=null and wa.falling)==floating and (ea!=null and ea.falling)==floating, "Incorrect physical surface classification")
+				west.height = a
+				east.height = b
+				Art._profile(mine, west)
+				Art._profile(mine, east)
+				var h0: int = west.section[-1] if west.section.size() else a
+				var h1: int = east.section[0] if east.section.size() else b
+				verify(absi(h1 - h0) <= 1, "Visible step across a free surface")
+				if west.section.size():
+					verify(west.section[4] == a and east.section[5] == b, "Surface lost physical centre")
+	# The banks must not smear a free-falling column into a platform.
+	mine._put(p.x,p.y+1,"air")
+	mine.physics.liquid[index]=36
+	mine.physics.liquid[index+1]=216
+	mine.physics._falls.clear()
+	verify(mine.physics.stream(index)!=null and mine.physics.stream(index).falling, "Thin inflow must spill over this lip")
+	east.height=18
+	Art._profile(mine,east)
+	verify(east.section.is_empty(),"A jet painted a false slope on a supported bank")
+	for dx in 2:mine._put(p.x+dx,p.y+1,"air")
+	mine.physics._falls.clear()
 	# Wide bells occupy three columns. Checking only their four corners
 	# would let a medusa overlap a central tooth of rock.
 	for y in range(13, 15):
@@ -306,4 +332,4 @@ func check_water(mine) -> void:
 	verify(Atmosphere.submerged(mine, host, Vector2(12, 16)), "Deep bell missing")
 	mine._put(p.x, p.y, "rock")
 	verify(not Atmosphere.submerged(mine, host, Vector2(12, 16)), "Bell overlapped a rock tooth")
-	print("Water: isolated jets excluded, sprite interiors submerged and 324 adjacent fill pairs matched.")
+	print("Water: isolated jets excluded, sprite interiors submerged and 1296 adjacent fill pairs matched.")

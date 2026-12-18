@@ -1,10 +1,11 @@
 extends RefCounted
 ## Recorded from the very same world-space rays used to damage the targets.
 ## No retargeting a moving enemy after a shot. Cosmetic sparks never fire hits.
+const Light=preload("res://game/art/salvo_light.gd")
 const Stage=preload("res://game/world/warden_stage.gd")
 const Arsenal=preload("res://game/world/arsenal.gd")
 const Fire=preload("res://game/world/weapon_fire.gd")
-const LIFE:={"blade":.20,"pulse":.145,"scatter":.21,"lance":.29,"arc":.29}
+const LIFE:={"blade":.20,"pulse":.205,"scatter":.21,"lance":.29,"arc":.32}
 const IVORY:=Color("fffae4")
 
 
@@ -13,7 +14,7 @@ static func fire(view, gun:Dictionary, direction:Vector2, rays:PackedVector2Arra
 	var id:String=gun.id
 	var tone:Color=Arsenal.TINT[id]
 	var fx:={"kind":"salvo","id":id,"age":0.0,"ttl":LIFE[id],"color":tone,
-		"a":d.actor,"direction":direction,"rays":rays,"fan":PackedVector2Array()}
+		"a":d.actor,"direction":direction,"rays":rays,"walls":PackedInt32Array(),"fan":PackedVector2Array()}
 	if id=="blade":
 		var n:=28
 		var side:=1.0 if d.facing>0 else -1.0
@@ -26,15 +27,17 @@ static func fire(view, gun:Dictionary, direction:Vector2, rays:PackedVector2Arra
 			var probe:=rays[i]+rays[i-1].direction_to(rays[i])*2.1
 			var wall:Vector2i=d.tile_at(probe)
 			if d.cave.solid(wall.x,wall.y):
+				fx.walls.append(i)
 				view.burst(rays[i],tone,2 if id=="scatter" else 4,28.0)
 		if id=="lance":view.quake(1.15)
+	fx.banks=Light.reflectors(d,fx)
 	view._effects.append(fx)
 
 
 static func draw(c:CanvasItem, cam:Vector2, e:Dictionary) -> void:
 	var u:float=e.age/e.ttl
 	var width:=clampf(float(e.get("width",1.0)),.15,8.0)
-	var color:=Color(e.color,1.0-u*u)
+	var color:=Color(e.color,1.0-smoothstep(.21,1.0,u))
 	if e.id=="blade":
 		_edge(c,cam,e,u,color,width)
 		return
@@ -57,6 +60,8 @@ static func draw(c:CanvasItem, cam:Vector2, e:Dictionary) -> void:
 			"scatter":_pellet(c,a,b,color,u,i,width)
 			"lance":_rail(c,a,b,color,u,width)
 			"arc":_bolt(c,a,b,color,u,i,width)
+		if e.walls.has(i+1) and Game.settings.motion:
+			_wall(c,b,direction,color,u,e.id=="scatter")
 
 
 static func _muzzle(c:CanvasItem,p:Vector2,d:Vector2,id:String,tint:Color,u:float,reach:float,width:float)->void:
@@ -130,13 +135,30 @@ static func _edge(c:CanvasItem,cam:Vector2,e:Dictionary,u:float,color:Color,widt
 				band.append(origin.lerp(tip,scale))
 			c.draw_polyline(band,Color(color,color.a*.74),1.08*width)
 		Stage.halo(c,origin.lerp(hot[hot.size()/2],.69),21,color,color.a*.32)
+		for j in range(1,hot.size()):
+			var taper:=sin(PI*(j-.5)/(hot.size()-1))
+			var a:=origin.lerp(hot[j-1],.96)
+			var b:=origin.lerp(hot[j],.96)
+			c.draw_line(a,b,Color("fffad6",color.a),.7+2.1*taper)
+			if j%3==0:
+				Stage.dot(c,origin.lerp(a,.63-.14*taper),1,Color("ffdf64",color.a))
 	_point(c,fan[roundi(front*(fan.size()-1))]-cam,color,3.5)
 
 
 static func _pulse(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,factor:float) -> void:
-	var head:=a.lerp(b,minf(1.0,u*7.9))
-	c.draw_line(a,b,Color(color,color.a*.65),1.1*factor)
-	_stroke(c,PackedVector2Array([a.lerp(head,u),head]),color,1.43*factor)
+	var d:=a.direction_to(b)
+	var n:=d.orthogonal()
+	var head:=a.lerp(b,minf(1.0,u*5.9))
+	var fade:=1.0-u
+	var tail:=a.lerp(head,u*u)
+	Light.ribbon(c,tail,head,10.0*factor,Color("387bff",color.a*.75))
+	_stroke(c,PackedVector2Array([tail,head]),color,(.65+1.66*fade)*factor)
+	# A pair of tapered fins trails the main discharge. Their tips
+	# cannot reach beyond the recorded contact.
+	for signum in [-1,1]:
+		var span:=minf(24.0,tail.distance_to(head))
+		var wing:Vector2=n*signum*minf(3.8,span*.24)*fade
+		c.draw_line(head-d*span+wing,head,Color("baffff",color.a*.86),1.0)
 	_point(c,head,color,4.2*(1-u*.5))
 
 
@@ -145,16 +167,30 @@ static func _pellet(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,idx:int
 	var tip:=a.lerp(b,q)
 	var trail:=a.lerp(b,maxf(0.0,q-.37*(1-u)))
 	c.draw_line(a,b,Color(color,color.a*.36),factor)
-	_stroke(c,PackedVector2Array([trail,tip]),color,.93*factor)
-	_point(c,tip,color,2.3)
+	var d:=a.direction_to(b)
+	var flank:=d.orthogonal()*minf(1.8,trail.distance_to(tip)*.17)*(1-u)
+	if flank.length()>.12:
+		c.draw_colored_polygon(PackedVector2Array([trail,tip-d*2+flank,tip,tip-d*2-flank]),Color("ffb243",color.a))
+	_stroke(c,PackedVector2Array([trail,tip]),color,1.18*factor)
+	_point(c,tip,Color("ffce59",color.a),2.55)
 
 
 static func _rail(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,factor:float) -> void:
 	var normal:=a.direction_to(b).orthogonal()
-	var width:=(1.85*(1-u)+.56)*factor
+	var width:=(3.65*(1-u)*(1-u)+.80)*factor
+	var steps:=maxi(4,ceili(a.distance_to(b)/3.2))
+	for signum in [-1,1]:
+		var strand:=PackedVector2Array([a])
+		for j in range(1,steps):
+			var q:=float(j)/steps
+			var wave:=sin(q*PI*4.0-u*7.8)*sin(q*PI)
+			strand.append(a.lerp(b,q)+normal*wave*signum*(3.8+u*7))
+		strand.append(b)
+		c.draw_polyline(strand,Color("33ffbe",color.a*.52),2.8)
+		c.draw_polyline(strand,Color(IVORY,color.a*.85),1.0)
 	_stroke(c,PackedVector2Array([a,b]),color,width)
 	for s in [-1,1]:
-		var side:Vector2=normal*(2.3+u*6.0)*s
+		var side:Vector2=normal*(2.3+u*5.0)*s
 		c.draw_line(a+side,b+side,Color(color,color.a*(1-u)*.78),.68)
 	for i in 4:
 		var at:=a.lerp(b,(i+.15+u*.65)*.25)
@@ -179,5 +215,24 @@ static func _bolt(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,idx:int,f
 			var spur:=p+normal*signf(jitter)*4
 			c.draw_polyline(PackedVector2Array([p,spur,spur+normal.rotated(.6)*jitter]),color,.67)
 	path.append(b)
-	_stroke(c,path,color,1.05*factor)
+	_stroke(c,path,color,1.83*factor)
 	_point(c,b,color,4.1)
+
+
+static func _wall(c:CanvasItem,p:Vector2,d:Vector2,tone:Color,u:float,small:bool)->void:
+	# Only a stopped ray can throw these chips back toward the muzzle.
+	var count:=3 if small else 9
+	var span:=9.0 if small else 21.0
+	for i in count:
+		var q:=fposmod(.39+i*.618,1)
+		var dir:Vector2=-d.rotated((q-.5)*2.85)
+		var kick:=dir*span*(.6+.51*cos(1.3*i))
+		var at:=p+kick*(1-(1-u)*(1-u))+Vector2.DOWN*7*u*u
+		var tail:=at-kick*.38*(1-u)
+		c.draw_line(tail,at,Color("ffbc57",tone.a),1.1)
+		Stage.dot(c,at,.5+.42*q,Color(IVORY,tone.a))
+	var hot:float=1-smoothstep(.06,.68,u)
+	if hot>0:
+		var v:=d.orthogonal()*hot*span*.55
+		c.draw_line(p-v,p+v,Color(IVORY,hot),1)
+		Stage.halo(c,p,span,tone,.64*hot)

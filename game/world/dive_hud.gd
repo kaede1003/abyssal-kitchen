@@ -106,6 +106,12 @@ class SurveyTip extends Control:
 					92: action="炉心喷出三束射线。避开标线，引水冷却。"
 				return "%s    %d / %d\n%s" % [name_text, foe.hp, foe.total, action]
 		var tile: Vector2i = dive.tile_at(p)
+		if "ambience" in dive:
+			var vent_tip:String=dive.ambience.tip(dive,tile)
+			if not vent_tip.is_empty():return vent_tip
+		if "shops" in dive:
+			var shop:Dictionary=dive.shops.find(dive,tile)
+			if not shop.is_empty():return shop.name+"   ·   E 交易"
 		if "harvest" in dive and not dive.harvest.tip(tile).is_empty():return dive.harvest.tip(tile)
 		if dive.cave.get("sites") != null:
 			var note: String = dive.cave.sites.tip(tile)
@@ -128,6 +134,9 @@ class SurveyTip extends Control:
 			"lava": return "熔岩  ·  高温灼伤"
 			"swamp": return "沼泽  ·  减速"
 			"water": return "暗河  ·  加倍耗氧"
+			"sand": return "松沙  ·  下方失撑会塌落，受埋后可钻开"+cutting
+			"icicle","spire": return "垂晶与冰锥  ·  破裂后尖片会坠落"+cutting
+			"obsidian": return "黑曜石  ·  熔岩遇水凝成的硬质岩壳"+cutting
 			"dense": return "致密岩  ·  坠地后保持完整\n可作踏脚石、挡水。凿断底部会再下落"+cutting
 			"rock":
 				if tile == Vector2i(3, 6) and dive.cave.solid(4, 6):
@@ -242,7 +251,7 @@ func _tooltips() -> void:
 	_regions.medals.tooltip_text = "星港勋章    ·    H 成就"
 	_regions.drill.tooltip_text = "冲击钻    ·    按住朝前钻\n鼠标左键凿岩，J 加方向键定向开凿。"
 	_regions.health.tooltip_text = "耐久    %d / %d\nA / D 移动    空格跳跃    S 下钻" % [ceili(dive.hp), int(dive.hp_max)]
-	_regions.air_stat.tooltip_text = "氧气    %d / %d 秒\n2 使用氧气罐" % [ceili(dive.oxygen), int(dive.air_max)]
+	_regions.air_stat.tooltip_text = "氧气    %d / %d    ·    消耗 ×%.2f\n2 使用氧气罐   ·   靠近造氧口补给" % [ceili(dive.oxygen), int(dive.air_max),dive.ambience.rate]
 	_regions.position.tooltip_text = "Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x
 	_regions.minimap.tooltip_text = "Tab / M  ·  洞穴图"
 	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    按住 F 喷气 · 落地补充" % [dive.rope.length / 20.0, int(Game.attr("rope"))]
@@ -256,7 +265,12 @@ func _tooltips() -> void:
 	_regions.magazine.tooltip_text=feed
 	if not feed.is_empty():_regions.weapon.tooltip_text+="\n"+feed
 	if not extras.is_empty():_regions.weapon.tooltip_text+="\n"+"  ·  ".join(extras)
+	var stones:=PackedStringArray()
+	for gem in gun.get("gems",[]):stones.append(Game.Arsenal.Gems.LABELS[gem])
+	if not stones.is_empty():_regions.weapon.tooltip_text+="\n"+" → ".join(stones)
 	_regions.med.tooltip_text = "1   医疗包    ·    恢复 55% 生命"
+	if dive.cave.continental:
+		_regions.med.tooltip_text += "\n冷却剩余 %.1f 秒"%dive.repair_wait if dive.repair_wait>0 else "\n冷却 %.1f 秒"%dive.REPAIR_WAIT
 	_regions.air.tooltip_text = "2   氧气罐    ·    补充 60% 氧气"
 	_regions.bomb.tooltip_text = "3   爆破弹    ·    炸开附近岩层"
 	_regions.pack.tooltip_text = "B 背包    ·    E 拾取\n负重 %s / %d 千克     容量 %d / %d 格" % [
@@ -390,6 +404,8 @@ func _equipment() -> void:
 		var at := _tool_at(i)
 		_tool(id, key, at, 54 if _hand == id else 45, _hand == id)
 		if id in SUPPLY:
+			if id=="med" and dive.repair_wait>0.0:
+				draw_arc(at,29.0,-PI*.5,-PI*.5+TAU*dive.repair_wait/dive.REPAIR_WAIT,40,ALERT,3,true)
 			var count := int(Game.s.consumables.get(id, 0))
 			Dial.readout(self, at + Vector2(24, 20), str(count), 23, Dial.WHITE if count > 0 else Color("b5bdc4"))
 		elif id == "weapon" and dive.strike_cooldown > 0:
@@ -454,6 +470,11 @@ func _status() -> void:
 		tint = Dial.SEA
 	elif dive.exposure == "lava":
 		line = "高温灼伤"
+	elif dive.ambience.poisoned and not dive.ambience.filtering:
+		line = "毒雾侵蚀"
+	elif dive.ambience.filling:
+		line = "正在补氧"
+		tint = Dial.SEA
 	elif dive.oxygen < 25:
 		line = "缺氧"
 	elif dive.hp <= dive.hp_max * 0.2:
@@ -503,7 +524,11 @@ func rebuild_card() -> void:
 	_active = ""
 	queue_redraw()
 	if active:
-		if dive.card in ["pack", "chef", "medals", "book"]:
+		if dive.card=="shop":
+			var counter:=preload("res://game/screen/market.gd").new()
+			counter.setup(dive,dive.shops.current)
+			UI.place(_dialogs,counter,UI.RECT,Control.MOUSE_FILTER_STOP)
+		elif dive.card in ["pack", "chef", "medals", "book"]:
 			var overlay := Overlay.new()
 			overlay.setup(dive, dive.card)
 			UI.place(_dialogs, overlay, UI.RECT, Control.MOUSE_FILTER_STOP)

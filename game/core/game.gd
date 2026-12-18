@@ -108,7 +108,7 @@ func _initial(mode: String, seed_id: int) -> Dictionary:
 		"planet":_planet_title(seed_id,biome), "visited":1,"day":1,"total_days":1,
 		"mode":mode, "phase":"intro" if mode=="story" else "base", "evening":false,
 		"credits":35,"rep":10,"clues":0,"fuel":0,"repaired":0 if mode=="story" else 3,
-		"magazines":Arsenal.Magazines.fresh(),
+		"magazines":Arsenal.Magazines.fresh(),"gems":Arsenal.Gems.fresh(),
 		"protection":{},"boss_dead":false,"site_x":0,"gear":{},"weapon":"blade","sidearm":"pulse","modules":[],"shop":{},
 		"stock":{"cap":2,"stone":1},"bag":{},"consumables":{"med":2,"air":1,"bomb":2},
 		"achievements":{},"stats":{},"world":{},"dive":{},"dinner":{},"report":{},

@@ -82,8 +82,8 @@ class Scanner extends Control:
 	## Local and full-planet surveys share one projection. No pin or hover
 	## may disclose a tile that has not entered the persistent survey.
 	const SWATCH := {
-		"air": "395b69", "water": "39b4d8", "swamp": "85b856", "lava": "ff7444",
-		"bedrock": "605774", "gate": "edbb59", "dense": "3c5470",
+		"obsidian": "8578ae", "air": "395b69", "water": "39b4d8", "swamp": "85b856", "lava": "ff7444",
+		"bedrock": "605774", "gate": "edbb59", "dense": "3c5470", "sand":"d4964c","icicle":"abedff","spire":"b494e9",
 		"site_wall": "645665", "site_door": "b07552", "site_pot": "ba7045",
 		"site_crate": "a0784e", "site_chest": "ca9151"
 	}
@@ -165,12 +165,22 @@ class Scanner extends Control:
 				if visited:
 					pins.append({"p":chest, "kind":"looted" if looted else "chest",
 							"text":title + (" · 宝箱已开" if looted else " · 宝箱未开")})
+		if "ambience" in dive:
+			for vent in dive.ambience.vents:
+				var point:=Vector2i(vent.x,vent.y)
+				if _tiles.has(point) and dive.ambience.usable(field,vent):
+					pins.append({"p":point,"kind":"air","text":dive.ambience.tip(dive,point)})
 		if "harvest" in dive:
 			for i in dive.harvest.beds.size():
 				var p:Vector2i=dive.harvest.beds[i]
 				if _tiles.has(p) and dive.harvest.available(i):
 					var id:String=dive.harvest.IDS[i]
 					pins.append({"p":p,"kind":id,"text":Game.item_name(id)})
+		if "shops" in dive:
+			for shop in dive.shops.sites:
+				var where:=Vector2i(shop.x,shop.y)
+				if _tiles.has(where):
+					pins.append({"p":where,"kind":"vendor","text":shop.name})
 		if _tiles.has(field.gate) and not Game.s.boss_dead:
 			pins.append({"p":field.gate, "kind":"gate", "text":"古门"})
 		for cache in dive.caches:
@@ -391,7 +401,8 @@ class Pins:
 		if shadow:
 			c.draw_circle(at, 14, Color("09111cde"), true, -1, true)
 		match kind:
-			"antitoxin","cinder","pearls":Cast.item(c,at,kind,1.85)
+			"vendor":Cast.item(c,at,"coin",1.65)
+			"air","antitoxin","cinder","pearls":Cast.item(c,at,kind,1.85)
 			"actor":
 				c.draw_circle(at, 10.5, B.White, false, 2.0, true)
 				c.draw_circle(at, 5, B.White)

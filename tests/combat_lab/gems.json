@@ -1,0 +1,17 @@
+{
+  "base":{"seconds":2,"pilot":"hold","weapon":"pulse","level":3,"target":"golem","count":4,"health":800,"still":true,"hp_pct":40},
+  "builds":[
+    {"name":"原装脉冲","gems":[]},
+    {"name":"焰心引雷","gems":["ember","storm"]},
+    {"name":"雷纹爆燃","gems":["storm","ember"]},
+    {"name":"霜晶穿星","gems":["frost","rift"]},
+    {"name":"回声汲取","gems":["echo","vine"]}
+  ],
+  "scenarios":[
+    {"name":"近身","distance":1.7},
+    {"name":"远距","distance":5.5},
+    {"name":"硬墙","distance":5.5,"cover":true}
+  ],
+  "control":false,
+  "trace":true
+}

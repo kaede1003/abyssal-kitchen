@@ -3,7 +3,8 @@ const S = preload("res://tests/combat_lab/skin.gd")
 const UI = S.UI
 const Rules = S.Rules
 const Gear = Rules.Arsenal
-const TABS := ["装配", "目标", "道具", "特效"]
+const Gems=Gear.Gems
+const TABS := ["装配", "目标", "道具", "特效", "宝石"]
 var desk
 var page := 0
 var body: Control
@@ -23,14 +24,15 @@ func refresh() -> void:
 	profile = Rules.profile(draft)
 	UI.clear(body)
 	for i in TABS.size():
-		S.word(body, Rect2(i * 95, 0, 92, 43), TABS[i], jump_to.bind(i), "", i == page, 21)
-		if i == page: UI.swatch(body, Rect2(i * 95 + 25, 41, 42, 3), S.GOLD)
+		S.word(body, Rect2(i * 76, 0, 73, 43), TABS[i], jump_to.bind(i), "", i == page, 21)
+		if i == page: UI.swatch(body, Rect2(i * 76 + 16, 41, 42, 3), S.GOLD)
 	S.divider(body, 55)
 	match page:
 		0: _gear()
 		1: _target()
 		2: _items()
 		3: _fx()
+		4: _gems()
 	S.divider(body, 532)
 	_footer()
 
@@ -112,6 +114,41 @@ func _gear() -> void:
 			num(0, 485, "弹数", "count", "tuning")
 			num(195, 485, "半角", "spread", "tuning")
 
+
+func _gems()->void:
+	var pair:Array=draft.gems
+	_title(69,"镶嵌    %d / 2"%pair.size())
+	S.word(body,Rect2(205,66,84,36),"反转",change.bind("gems",[pair.back(),pair.front()] if pair.size()==2 else pair.duplicate()),"交换触发与效果",pair.size()==2,17)
+	S.word(body,Rect2(292,66,84,36),"取下",change.bind("gems",[]),"清空两孔",false,17)
+	for i in Gems.IDS.size():
+		var id:String=Gems.IDS[i]
+		var spot:=Vector2(i%2*192,118+i/2*53)
+		S.Breeze.key(body,Rect2(spot,Vector2(185,46)),_gem.bind(id),Gems.DESCRIPTIONS[id],func(b):
+			var ink:Color=Gems.TINT[id]
+			if b.is_hovered() or id in pair:b.draw_rect(Rect2(0,0,185,46),Color(ink,.16))
+			Gems.icon(b,Vector2(26,24),id,40)
+			S.text(b,54,30,Gems.LABELS[id],19,ink)
+			if id in pair:S.text(b,145,30,str(1+pair.find(id)),20,S.GOLD)
+		)
+	S.divider(body,290)
+	if not pair.is_empty():
+		var text:String=Gems.requirement(draft.weapon,pair.front())+"  →  "+Gems.ACTION[pair.back()]
+		UI.label(body,text,Rect2(5,300,368,47),22,Gems.TINT[pair.back()])
+		UI.label(body,"追加 %d%% · 攻击间隔 %.2f 秒"%[Gems.bonus(pair),profile.cooldown],Rect2(5,348,369,38),19,S.WHITE)
+		UI.label(body,Gems.detail(pair),Rect2(5,391,370,38),18,S.GOLD)
+	else:
+		UI.label(body,"首颗决定触发，次颗决定效果",Rect2(5,342,370,42),20,S.DIM)
+	var telemetry:=UI.label(body,"",Rect2(5,458,370,48),18,S.MINT)
+	telemetry.name="GemMetrics"
+	refresh_counts()
+
+func _gem(id:String)->void:
+	var pair:Array=draft.gems.duplicate()
+	if id in pair:pair.erase(id)
+	else:
+		if pair.size()==2:pair.pop_back()
+		pair.append(id)
+	change("gems",pair)
 
 func _module(id: String) -> void:
 	var parts: Array = draft.parts.duplicate()
@@ -206,6 +243,8 @@ func _fx() -> void:
 	refresh_counts()
 
 func refresh_counts() -> void:
+	if page==4 and body.has_node("GemMetrics"):
+		body.get_node("GemMetrics").text="实测    %d 次    伤害 %d    修复 %d"%[desk.trial.gem_procs,desk.trial.gem_damage,roundi(desk.trial.gem_healed)]
 	if page != 3 or not body.has_node("Telemetry"): return
 	var v = desk.trial.view
 	body.get_node("Telemetry").text = "累计粒子   %d      峰值   %d      闪光   %d" % [v.emitted, v.peak, v.flashes]

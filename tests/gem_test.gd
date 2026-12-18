@@ -1,0 +1,207 @@
+extends Node
+const Rules=preload("res://tests/combat_lab/config.gd")
+const Batch=preload("res://tests/combat_lab/batch.gd")
+const Deck=preload("res://tests/combat_lab/deck.gd")
+const Work=preload("res://game/field/armory.gd")
+const UI=preload("res://game/ui/ui.gd")
+const G=Rules.Arsenal.Gems
+var checks:=0
+var errors:=0
+var folder:=""
+var frames:=0
+
+func check(ok:bool,why:String)->void:
+	checks+=1
+	if not ok:
+		errors+=1
+		push_error(why)
+
+func _ready()->void:
+	Game.test_mode=true
+	Sound.set_levels(0,0,0)
+	if "--film" in OS.get_cmdline_user_args():folder=OS.get_environment("GEM_FILM")
+	call_deferred("_run")
+
+func _storage()->void:
+	Game.new_game("story")
+	Game.go("base")
+	var s:=Game.s
+	for id in G.IDS:check(G.grant(s,id),"Receive "+id)
+	check(not G.grant(s,"invalid") and not G.grant(s,"echo",0) and not G.grant(s,"rift",5),"Reject invalid grants")
+	check(not G.set_pair(s,"scatter",["frost"]),"Locked weapon")
+	check(not G.set_pair(s,"blade",["frost","frost"]),"Duplicate stone")
+	check(G.set_pair(s,"blade",["storm","vine"]),"Equip two")
+	check(not G.set_pair(s,"pulse",["vine","frost"]),"No double spending")
+	check(G.set_pair(s,"blade",["vine","storm"]),"Reverse in place")
+	var db:=Game.Storage.new()
+	db.folder="user://gems-"+str(OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(db.folder)
+	s.gems.hits.blade=4
+	check(db.write(1,s,true),"Slot with mounted crystals")
+	check(db.load_slot(1).gems==s.gems,"Sockets and charge survive slot")
+	var wrong:=s.duplicate(true)
+	wrong.gems.sockets.pulse=["vine"]
+	check(not db.write(1,wrong,true),"Invalid copies rejected")
+	wrong.erase("gems")
+	check(db.write(1,wrong,true) and db.load_slot(1).gems==G.fresh(),"Legacy")
+	for file in DirAccess.get_files_at(db.folder):DirAccess.remove_absolute(db.folder.path_join(file))
+	DirAccess.remove_absolute(db.folder)
+	check(G.set_pair(s,"blade",[]),"Take both out")
+	for pair in [["ember","ember"],["ember","rift","frost"],["invalid"],{}]:
+		check(Rules.validate({"gems":pair})!="","Bad lab pair")
+	for a in G.IDS:
+		for b in G.IDS:
+			if a==b:continue
+			check(G.set_pair(s,"pulse",[a,b]),"Ordered pair "+a+b)
+			check(Rules.Arsenal.valid(s) and G.bonus([a,b])<=67,"Bounded")
+			check(is_equal_approx(Rules.Arsenal.profile(s,"pulse").cooldown,.24*1.12),"Actual rate penalty")
+
+func _click(btn:Button)->void:
+	var at:=btn.get_global_rect().get_center()
+	var motion:=InputEventMouseMotion.new()
+	motion.position=at
+	motion.global_position=at
+	get_viewport().push_input(motion,true)
+	for down in [true,false]:
+		var mouse:=InputEventMouseButton.new()
+		mouse.button_index=MOUSE_BUTTON_LEFT
+		mouse.position=at
+		mouse.global_position=at
+		mouse.pressed=down
+		get_viewport().push_input(mouse,true)
+
+func _shot(n:int)->void:
+	if folder.is_empty():return
+	var motion:=InputEventMouseMotion.new()
+	motion.position=Vector2(45,405)
+	motion.global_position=motion.position
+	get_viewport().push_input(motion,true)
+	for i in n:
+		await RenderingServer.frame_post_draw
+		var img:=get_viewport().get_texture().get_image()
+		check(img.save_png(folder.path_join("gem%04d.png"%frames))==OK,"Save frame")
+		frames+=1
+
+func _menu()->void:
+	G.set_pair(Game.s,"pulse",[])
+	Game.s.weapon="pulse"
+	Game.s.sidearm="blade"
+	var w:=Work.new()
+	w.setup(false)
+	UI.place(self,w,UI.RECT,Control.MOUSE_FILTER_STOP)
+	await get_tree().process_frame
+	await _shot(12)
+	_click(w.buttons.Jewels)
+	await get_tree().process_frame
+	check(is_instance_valid(w.dial),"Open gem bench")
+	if not is_instance_valid(w.dial):return
+	await _shot(9)
+	_click(w.dial._buttons.ember)
+	await _shot(14)
+	_click(w.dial._buttons.storm)
+	await _shot(23)
+	check(G.installed(Game.s,"pulse")==["ember","storm"],"Two clicks mount in order")
+	_click(w.dial._buttons.Reverse)
+	await _shot(17)
+	check(G.installed(Game.s,"pulse")==["storm","ember"],"Swap arrow reverses trigger")
+	_click(w.dial._buttons.slot0)
+	check(G.installed(Game.s,"pulse")==["ember"],"Click slot to release")
+	_click(w.dial._buttons.storm)
+	_click(w.dial._buttons.Done)
+	check(not is_instance_valid(w.dial),"Back to the same weapon")
+	await _shot(9)
+	w.free()
+
+func _fight(pair:Array,patch:Dictionary={})->Dictionary:
+	var row:={"weapon":"pulse","target":"golem","level":3,"count":4,"distance":1.7,"hp_pct":40,
+		"seconds":2,"pilot":"hold","still":true,"health":800,"gems":pair}
+	row.merge(patch,true)
+	check(Rules.validate(row)=="","Legal combat setup")
+	var result:=Batch.operate(self,Rules.resolve(row),true)
+	check(result.target_start-result.target_left==result.damage and result.gem_damage<=result.damage,"Damage accounted")
+	return result
+
+func _loot()->void:
+	Game.new_game("story")
+	Game.go("base")
+	Game.start_dive()
+	var d:=preload("res://game/world/expedition.gd").new()
+	add_child(d)
+	d.set_physics_process(false)
+	var chest:Dictionary=d.cave.sites.rooms[0]
+	check(Game.s.gems.stock.is_empty(),"No unearned gemstones")
+	d.cave.sites._loot(d,chest)
+	var stock:Dictionary=Game.s.gems.stock.duplicate()
+	check(stock.size()==1 and stock.values()[0]==1 and Game.s.world.found_gem,"First relic chest awards one physical stone")
+	d.cave.sites._loot(d,chest)
+	check(Game.s.gems.stock==stock and chest.state.looted,"Cannot claim a chest twice")
+	var id:String=stock.keys()[0]
+	check(G.set_pair(Game.s,"blade",[id]),"Set the stone from the chest")
+	d.sync_save()
+	var slot:=Game.Storage.new()
+	slot.folder="user://chest-%d"%OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute(slot.folder)
+	check(slot.write(1,Game.s,true),"Chest and sockets on disk")
+	d.free()
+	Game.s=slot.load_slot(1)
+	d=preload("res://game/world/expedition.gd").new()
+	add_child(d)
+	d.set_physics_process(false)
+	d.cave.sites._loot(d,d.cave.sites.rooms[0])
+	check(Game.s.gems.stock==stock and G.installed(Game.s,"blade")==[id],"No repeat on real dive save")
+	for file in DirAccess.get_files_at(slot.folder):DirAccess.remove_absolute(slot.folder.path_join(file))
+	DirAccess.remove_absolute(slot.folder)
+	d.free()
+
+func _combat()->void:
+	var base:=_fight([])
+	check(base.gem_damage==0 and base.gem_procs==0,"Bare weapon")
+	for id in G.IDS:
+		var report:=_fight(["storm" if id=="ember" else "ember",id])
+		check(report.gem_damage>0 and report.gem_procs>0 and report.gem_procs<=report.landed,"Payload "+id)
+		if id=="vine":check(report.gem_healed==4,"Siphon clock")
+		if id=="storm":check(report.damage>base.damage,"Additional targets")
+		print(id,"  ",report.damage," / ",report.gem_damage," procs ",report.gem_procs)
+	var warm:=_fight(["ember","frost"])
+	var cold:=_fight(["frost","ember"])
+	check(warm.gem_procs>0 and cold.gem_procs==0,"Order changes the condition")
+	var scatter:=_fight(["echo","storm"],{"weapon":"scatter"})
+	check(scatter.gem_procs==scatter.landed/3,"Count volleys, not pellets")
+	for patch in [{"cover":true,"distance":5.0},{"pilot":"away"}]:
+		var miss:=_fight(["storm","frost"],patch)
+		check(miss.gem_procs==0 and miss.damage==0,"Miss has no gem path")
+	var desk:=Deck.new()
+	desk.size=Vector2(1440,810)
+	add_child(desk)
+	desk.build(Rules.resolve({}))
+	desk._panel.jump_to(4)
+	desk._panel._gem("frost")
+	desk._panel._gem("echo")
+	desk._step_once()
+	check(desk.trial.cfg.gems==["frost","echo"],"Lab panel applies pair")
+	desk.free()
+
+func _film()->void:
+	for target in [["ember","storm"],["storm","ember"],["frost","rift"]]:
+		var desk:=Deck.new()
+		desk.size=Vector2(1440,810)
+		add_child(desk)
+		desk.build(Rules.resolve({"target":"golem","weapon":"pulse","level":3,"still":true,"pilot":"hold","gems":target,"count":4,"distance":6.0 if target[0]=="frost" else 2.5,"health":400}))
+		desk._panel.jump_to(4)
+		desk.set_physics_process(false)
+		for f in 44:
+			for j in 3:desk._step_once()
+			await _shot(1)
+		check(desk.trial.gem_damage>0,"Filmed damage")
+		desk.free()
+
+func _run()->void:
+	_storage()
+	await _menu()
+	if folder.is_empty():
+		_loot()
+		_combat()
+	else:await _film()
+	print("GEMS · %d checks | %d failed"%[checks,errors])
+	await Sound.shutdown()
+	get_tree().quit(int(errors>0))

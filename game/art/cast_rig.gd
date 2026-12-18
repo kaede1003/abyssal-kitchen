@@ -44,7 +44,7 @@ func _init(c: CanvasItem, at: Vector2, facing: int, size: float) -> void:
 	canvas = c
 	# A 2× world canvas and a 1.5× portrait both have room for fine edges.
 	density = 2 if size >= 1.5 or size * c.get_global_transform().x.length() >= 1.99 else 1
-	basis = Transform2D(0.0, Vector2(-size if facing < 0 else size, size) / density, 0.0, at.round())
+	basis = Transform2D(0.0, Vector2(-size if facing < 0 else size, size) / density, 0.0, (at*3).round()/3.0)
 	canvas.draw_set_transform_matrix(basis)
 
 

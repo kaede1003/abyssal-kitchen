@@ -5,6 +5,7 @@ extends RefCounted
 
 const Sheet = preload("res://game/art/wyrm_sheet.gd")
 const Borer = preload("res://game/world/dive_borer.gd")
+const Motion=preload("res://game/art/wyrm_motion.gd")
 const Chain = preload("res://game/art/wyrm_chain.gd")
 const TEMPER := Color("ff932d")
 const FLAME := Color("ff5e37")
@@ -115,42 +116,16 @@ static func _flare(c: CanvasItem, p: Vector2, radius: float, color: Color) -> vo
 
 
 func _plates(c: CanvasItem, camera: Transform2D, t: float) -> void:
-	for j in range(spine.size() - 1, -1, -1):
-		if _disabled[j] or _current.plates[owners[j]]<=0: continue
-		var leg := _local(8, 11, 0.44 + 0.13 * sin(t * 4.6 - j * 0.84), 0.72, 0.92)
-		_part(c, "farLeg", camera * spine[j] * leg)
-	for j in range(spine.size() - 1, -1, -1):
-		if _disabled[j] or _current.plates[owners[j]]<=0: continue
-		var joint := camera * spine[j]
-		_part(c, "trunk", joint)
-		_part(c, "heatrib", joint, heat)
-	for j in range(spine.size() - 1, -1, -1):
-		if _disabled[j] or _current.plates[owners[j]]<=0: continue
-		var joint := camera * spine[j]
-		var ripple := t * 4.6 - j * 0.84
-		var femur := joint * _local(-7, 12, 0.025 + 0.28 * sin(ripple), 1.0, 1.03 + 0.095 * cos(ripple))
-		_part(c, "femur", femur)
-		_part(c, "fang", femur * _local(-12, 34, 0.17 + 0.29 * cos(ripple + 0.3), 0.93, 1.04))
-		var lift := heat * (0.88 + 0.1 * cos(ripple))
-		var shield := joint * _local(-3 * lift, -2 - 13 * lift, 0.04 * sin(ripple) - 0.06 * lift)
-		var key := owners[j]
-		var old_ink := _ink
-		var condition := float(_current.plates[key])/maxf(1.0,_current.plate_hp)
-		_ink = _ink.lerp(Color("da7552"),0.65*(1.0-condition))
-		if _current.flares[key]>0.0: _ink=Color(1.75,1.44,1.21)
-		_part(c, "cap" + ("1" if j % 5 == 0 else ("2" if j % 2 == 1 else "0")), shield)
-		_part(c, "liner", shield, maxf(heat,1.0-condition))
-		_ink = old_ink
-		_part(c, "pivot", joint * _local(-7, 13, 0.08 * sin(ripple), 0.71, 0.71))
+	Motion.paint(self,c,camera,t)
 
 
 func _skull(c: CanvasItem, camera: Transform2D, t: float) -> void:
 	var at := camera * head
-	var tilt := -0.17 + 0.071 * sin(t * 2.3 + 0.91) - 0.086 * heat
-	var antenna := 0.105 + 0.051 * sin(t * 2.8 - 0.33) - 0.088 * heat
+	var tilt := -0.17 + 0.118 * sin(t * 3.1 + 0.91) - 0.15 * heat
+	var antenna := 0.105 + 0.135 * sin(t * 3.1 - 0.33) - 0.15 * heat
 	_part(c, "feelerFar", at * _local(-27, -68, tilt, 0.82, 0.82))
 	_part(c, "crags", at)
-	_part(c, "jaw", at * _local(1, 42, jaw))
+	_part(c, "jaw", at * _local(1, 42, jaw+.041*sin(t*6.4)))
 	_part(c, "skull", at)
 	_part(c, "vents", at)
 	_part(c, "heat", at, 0.16 + 0.84 * heat)
@@ -158,7 +133,7 @@ func _skull(c: CanvasItem, camera: Transform2D, t: float) -> void:
 	_part(c, "cheekLow", at * _local(-2 - 3 * heat, -1 + 14 * heat, -0.01 - 0.078 * heat))
 	_part(c, "barrel", at * _local(112, -18, 0.01))
 	_part(c, "bit" + str(spin), at * _local(135, -18, 0.013))
-	_part(c, "feeler", at * _local(8, -74, antenna))
+	_part(c, "feeler", at * _local(8, -74, antenna+blow*.12))
 	c.draw_set_transform(Vector2.ZERO)
 	_flare(c, at * Vector2(51, -14), 11.0 + 6 * heat, ICE)
 	_flare(c, at * Vector2(-27, 12), 15.0 + 6 * heat, TEMPER)
@@ -261,10 +236,15 @@ func _joints(squad, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> voi
 		var lit := ICE if available else Color("827072")
 		var flash := clampf(m.flares[key]*5.5,0.0,1.0)
 		var color := TEMPER.lerp(lit,0.45+0.55*heat) if available else lit
-		c.draw_circle(p,5.1,INK)
-		c.draw_circle(p,3.5,color.darkened(0.36))
-		c.draw_arc(p,5.1,-PI/2,-PI/2+TAU*maxf(0.01,condition),19,color,1.5)
-		c.draw_rect(Rect2(p.round()-Vector2.ONE*1.5,Vector2.ONE*3),LIGHT if available else INK)
+		var radius:=4.8-.18*key+.3*sin(t*4.0+key)
+		var sides:=4+key%3
+		var ring:=PackedVector2Array()
+		for s in sides+1:ring.append(p+Vector2.from_angle(-PI/2+TAU*s/sides)*radius)
+		c.draw_colored_polygon(ring.slice(0,sides),color.darkened(.57))
+		c.draw_polyline(ring,INK,2.2)
+		c.draw_polyline(ring,color,1.14)
+		c.draw_rect(Rect2(p.round()-Vector2(1,2),Vector2(2,4)),LIGHT if available else INK)
+		if condition<1.0:c.draw_arc(p,6.1,-PI/2,-PI/2+TAU*maxf(.01,condition),18,FLAME,1.1)
 		if flash>0.0:
 			_flare(c,p,9+12*flash,FLAME)
 			c.draw_arc(p,8+7*(1-flash),0,TAU,20,Color(LIGHT,flash),1.4)

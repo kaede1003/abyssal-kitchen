@@ -46,7 +46,7 @@ static func _crab(r: Rig, t: float, action: String) -> void:
 	for side in [1, -1]:
 		for i in 3:
 			var phase: float = t * 13 + i * 1.8 + side * 1.2
-			var gait := sin(phase) if walk else 0.0
+			var gait := sin(phase) if walk else .16*sin(t*4+i*2)
 			var root := Rig.joint(body, Vector2((1 + i) * side, 1), gait * 0.23)
 			var knee := Rig.joint(root, Vector2((1 + i * 0.9) * side, 2))
 			var tip := Vector2((2 + i * 2.7) * side + gait * 2, -1 - (maxf(cos(phase), 0) * 2 if walk else 0))
@@ -56,19 +56,30 @@ static func _crab(r: Rig, t: float, action: String) -> void:
 			r.dot(knee.origin + Vector2(0, 1), "T")
 			r.dot(tip, "q")
 	_crab_claw(r, body, t, 1, ready, strike)
+	for side:int in [-1,1]:
+		var socket:=body.origin+Vector2(2*side,-3)
+		var feeler:=socket+Vector2((4.4+sin(t*5+side))*side,-5.8+cos(t*4+side))
+		r.stroke(socket,feeler,1,"o")
+		r.detail(feeler,"Y")
+		r.detail(feeler+Vector2.UP*.5,"A")
 	r.sprite("crab_body", body.origin + Vector2(-6, -6))
 	if ready:
-		r.rect(body.origin + Vector2(-3, -5), 2, 1, "w")
-		r.rect(body.origin + Vector2(2, -5), 2, 1, "w")
+		r.stroke(body.origin+Vector2(-4,-5),body.origin+Vector2(-2,-4),1,"A")
+		r.stroke(body.origin+Vector2(4,-5),body.origin+Vector2(2,-4),1,"A")
+	# Two bright seams slide across the wet chitin as the shell bobs.
+	var reflection:=body.origin+Vector2(-3+sin(t*5)*1.5,-2)
+	r.detail(reflection,"w")
+	r.detail(reflection+Vector2(.5,0),"c")
+	r.detail(reflection+Vector2(3,.5),"A")
 	_crab_claw(r, body, t, -1, ready, strike)
 
 
 static func _crab_claw(r: Rig, body: Transform2D, t: float, side: int, ready: bool, strike: bool) -> void:
 	var a := -0.25 + sin(t * 5 + side) * 0.18
 	if ready:
-		a = -0.95
+		a = -0.95+.06*sin(t*31+side)
 	elif strike:
-		a = 0.16
+		a = 0.16+.19*cos(t*9.0)
 	var joint := Rig.joint(body, Vector2(3 * side, 1), 0.15 * side)
 	var claw := Rig.joint(joint, Vector2(4 * side, -1), a * side)
 	var pinch := Rig.joint(claw, Vector2(side * 1.5, -5 if ready else -2))
@@ -99,7 +110,7 @@ static func _bat(r: Rig, t: float, action: String) -> void:
 		if ready:
 			flap = -0.87
 		var shoulder := Rig.joint(chest, Vector2(3 * side, 0), flap * side)
-		var elbow := Rig.joint(shoulder, Vector2(5 * side, -1), 0.26 * side)
+		var elbow := Rig.joint(shoulder, Vector2(5 * side, -1), (.26+.4*cos(t*(17 if fly or ready else 10))) * side)
 		var tip := elbow * Vector2(5 * side, 1)
 		# Fill every column between the spars, so no holes can appear
 		# at the limits of the upstroke or downstroke.
@@ -112,10 +123,24 @@ static func _bat(r: Rig, t: float, action: String) -> void:
 			r.rect(edge, 1, depth, "#")
 			r.rect(edge + Vector2.DOWN, 1, maxi(1, depth - 2), "P" if i % 3 == 0 else "x")
 			r.dot(edge + Vector2.DOWN, "H")
+			r.detail(edge+Vector2(0,depth-1.5),"P")
+			if (i+1)%3==0:
+				r.stroke(edge+Vector2(0,1.5),edge+Vector2(side*.5,depth-1),1,"P")
+				r.detail(edge+Vector2(.5,2),"H")
 		r.stroke(shoulder.origin, elbow.origin, 1, "C")
 		r.stroke(elbow.origin, tip, 1, "B")
 		r.dot(elbow.origin, "X")
 		r.dot(elbow.origin + Vector2.UP, "C")
+		r.detail(elbow.origin+Vector2(.5,0),"w")
+		r.detail(tip+Vector2(0,1),"X")
+		var hook:=elbow.origin+Vector2(.5*side,-1)
+		r.detail(hook,"I")
+		r.detail(hook+Vector2(0,-.5),"C")
+		# The tendons brighten as the membranes pull taut.
+		if beat>-.3 or ready:
+			r.detail(elbow.origin+Vector2(.5*side,1),"E")
+			r.detail(elbow.origin+Vector2(side,1.5),"H")
+			r.detail(elbow.origin+Vector2(side,2),"H")
 		r.stroke(chest.origin + Vector2(side, 3), chest.origin + Vector2(side * 2, 5), 1, "Y")
 	r.sprite("bat_body", chest.origin + Vector2(-5, -6))
 	if ready:
@@ -133,7 +158,11 @@ static func _slime(r: Rig, t: float, action: String) -> void:
 	var wave := sin(t * (10 if moving else 3.6))
 	var squashed := ready or action == "hurt" or (wave < -0.72 and not attack)
 	var hop := maxf(0, wave) * (4.3 if moving else 0.7) + (3 if attack else 0)
-	var base := Transform2D(0, Vector2(0, -hop))
+	var base := Transform2D(0,Vector2(sin(t*7.1)*.52,-hop))
+	for i in 3:
+		var u:=fposmod(t*(1.9 if ready else .86)+i*.36,1)
+		var p:=base.origin+Vector2(-6.0+i*4+sin(t*7+i),-3-5*u)
+		r.stroke(p,base.origin+Vector2(-5+i*4,-2),2,"m")
 	var core := Rig.joint(base, Vector2(0, -4 if squashed else -6))
 	var bud := Rig.joint(core, Vector2(-3, -2 if squashed else -4), wave * 0.54)
 	var drop := bud * Vector2(0, -3)
@@ -148,8 +177,23 @@ static func _slime(r: Rig, t: float, action: String) -> void:
 		if ready:
 			r.stroke(eye + Vector2(-1, side), eye + Vector2(1, -side), 1, "A")
 		else:
-			r.rect(eye, 2, 2, "k")
-			r.dot(eye + Vector2(1, 1), "Y")
+			r.rect(eye, 2, 2, "#")
+			r.dot(eye+Vector2(0,0), "A")
+			r.detail(eye,"w")
+			r.detail(eye+Vector2(.5,1),"Y")
+			r.detail(eye+Vector2(1.5,1.5),"o")
+		r.detail(eye+Vector2(side,2.5),"G")
+		r.detail(eye+Vector2(.5+side,2.5),"F")
+	if not attack:
+		r.detail(core.origin+Vector2(1,1),"#")
+		r.detail(core.origin+Vector2(1.5,1.5),"#")
+		r.detail(core.origin+Vector2(2,1.5),"#")
+		r.detail(core.origin+Vector2(2.5,1),"#")
+	for i in 3:
+		var u:=fposmod(t*.8+i*.37,1)
+		var mote:=base.origin+Vector2(-5+i*5+sin(u*6),-1-u*(3 if squashed else 6))
+		r.detail(mote,"F")
+		r.detail(mote+Vector2(.5,.5),"a")
 	if attack:
 		r.rect(core.origin + Vector2(-1, 1), 4, 2, "m")
 		r.rect(core.origin + Vector2(0, 1), 2, 1, "F")
@@ -159,7 +203,7 @@ static func _golem(r: Rig, t: float, action: String) -> void:
 	var walk := action == "walk"
 	var ready := action == "windup"
 	var strike := action == "strike"
-	var cycle: float = t * (8 if walk else 3.4)
+	var cycle: float = t * (9.3 if walk else 3.4)
 	var shift := 2 if strike else (-1 if ready else 0)
 	var bob := sin(cycle) * 0.62 if not ready else 1.0
 	var chest := Transform2D(shift * 0.08, Vector2(shift, -7 + bob))
@@ -169,25 +213,45 @@ static func _golem(r: Rig, t: float, action: String) -> void:
 		r.sprite("golem_boot", foot + Vector2(-3, -2))
 	_golem_arm(r, chest, cycle, 1, ready, strike)
 	r.sprite("golem_body", chest.origin + Vector2(-5, -4))
-	r.sprite("golem_head", chest.origin + Vector2(-6, -10))
+	var crown:=chest.origin+Vector2(-6+sin(cycle-.5)*.54,-10+sin(cycle+.42)*.82)
+	for i in 3:
+		var loc:=crown+Vector2(1+i*4,-1.2+sin(cycle*2+i)*1.24)
+		r.rect(loc,2,2,"d")
+		r.detail(loc+Vector2(.5,.5),"T" if ready else "b")
+	r.sprite("golem_head",crown)
+	# The fissure above the eyes vents before the arms swing forward.
+	var ember:=crown+Vector2(5.0,3.5)
+	for i in 5:
+		var q:=ember+Vector2(i*.5,-i*.5)
+		r.detail(q,"w" if ready else "A" if (i+floori(cycle*2))%4==0 else "T")
+	if ready or strike:
+		for j in 2:
+			var u:=fposmod(t*2.8+.47*j,1)
+			r.detail(ember+Vector2(2+sin(5*u),-2-u*5),"T" if u>.5 else "c")
 	_golem_arm(r, chest, cycle, -1, ready, strike)
 	if ready:
 		r.spark(chest.origin + Vector2(1, 1), "A")
 
 
 static func _golem_arm(r: Rig, chest: Transform2D, cycle: float, side: int, ready: bool, strike: bool) -> void:
-	var swing := sin(cycle) * 0.35 - 0.38
+	var swing := sin(cycle+.65*side)*.49-.38
 	if ready:
-		swing = -2.75
+		swing = -2.75+.1*sin(cycle*6.0)
 	if strike:
 		swing = -0.94 if side > 0 else 0.93
 	var shoulder := Rig.joint(chest, Vector2(side * 6, -2), swing * side)
-	var fist := Rig.joint(shoulder, Vector2(0, 5), -swing * side)
+	var fist := Rig.joint(shoulder, Vector2(0, 5+sin(cycle+side*.4)), -swing * side)
 	r.limb(shoulder.origin, fist.origin, 2, "d", "b")
 	r.rect(shoulder.origin - Vector2.ONE, 2, 1, "g")
 	r.detail(shoulder.origin - Vector2.ONE, "s")
 	r.detail(shoulder.origin + Vector2(-0.5, 0.5), "T")
 	r.sprite("golem_fist", fist.origin - Vector2(3, 3))
+	r.detail(fist.origin+Vector2(-2,-1.5),"s")
+	r.detail(fist.origin+Vector2(-1.5,-2),"X")
+	r.detail(fist.origin+Vector2(-1,-2),"s")
+	if ready:
+		r.detail(fist.origin+Vector2(.5,.5),"w")
+		r.detail(fist.origin+Vector2(1,.5),"I")
 
 
 static func _guardian(r: Rig, t: float, action: String) -> void:

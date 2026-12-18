@@ -40,17 +40,17 @@ func draw_pose(mode:String, t:float):
 			end()
 		"walk","stand":
 			var walk := mode=="walk"
-			var stride:=swing if walk else 0.0
-			if walk: bob=roundi(-absf(stride)*2)
+			var stride:=asin(.94*swing)/1.22388 if walk else 0.0
+			if walk: bob=roundi(-2.4*cos(beat)*cos(beat))
 			tether(-26,27,bob)
 			leg(5,39+bob,5+stride*11,64-(maxf(0,cos(beat))*7 if walk else 0.0),true,false)
 			leg(-4,39+bob,-4-stride*11,64-(maxf(0,-cos(beat))*7 if walk else 0.0),false,false)
 			begin(0,bob)
 			pack(-16,25,false)
-			arm(9,23,13,30,18,35,-1)
+			arm(9,23,13-3*stride,30,18-5*stride,35-3*absf(stride),-1)
 			body(true)
 			head(true,-0.03*swing)
-			var hand:=Vector2(9+2*swing,35+swing)
+			var hand:=Vector2(9+2*swing+4*stride,35+swing-2*absf(stride))
 			drill(hand.x,hand.y,0.18+0.06*swing if walk else 0.64+0.06*swing)
 			arm(-7,23,-5,33,hand.x,hand.y,1)
 			end()

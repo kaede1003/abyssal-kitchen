@@ -5,6 +5,8 @@ extends RefCounted
 ## through a fall or pour does not round the world to the next tile.
 
 const Cascade=preload("res://game/world/cascade.gd")
+const Contact=preload("res://game/world/liquid_contact.gd")
+var reaction:=Contact.new()
 const FULL := 240
 const SUB := 12
 const TILE := 20
@@ -97,7 +99,7 @@ func _intact(i: int) -> bool:
 func protected_cells(save: Dictionary) -> Dictionary:
 	# A regrowing vein waits if its cell is occupied by water or a rock.
 	var blocked := {}
-	for section in ["pools", "solid", "loose"]:
+	for section in ["pools", "solid", "loose", "glass"]:
 		for record in save.get(section, []):
 			blocked[int(record[0])] = true
 	return blocked
@@ -121,16 +123,17 @@ func setup(field, save: Dictionary) -> void:
 		for i in liquid:
 			_awake[i] = true
 		return
+	reaction.restore(field,self,save)
 	released = save.get("released", false)
 	_frame = int(save.get("tick", 0))
 	_partial = float(save.get("remain", 0))
 	for record in save.get("solid", []):
 		var i := int(record[0])
-		if _open(i) and record[1] in ["rock", "dense"]:
+		if _open(i) and record[1] in ["rock", "dense", "sand"]:
 			install(field, i, record[1])
 	for record in save.get("loose", []):
 		var i := int(record[0])
-		if _open(i) and record[1] in ["rock", "dense"]:
+		if _open(i) and record[1] in ["rock", "dense", "sand", "icicle", "spire"]:
 			falling[i] = {"kind": record[1], "offset": int(record[2]),
 				"speed": int(record[3]), "delay": int(record[4]),
 				"from": int(record[5]) if record.size() > 5 else i}
@@ -162,7 +165,8 @@ func packed() -> Dictionary:
 		var a: Dictionary = falling[i]
 		loose.append([i, a.kind, a.offset, a.speed, a.delay, a.from])
 	return {"version": 1, "tick": _frame, "remain": _partial, "released": released,
-		"pools": pools, "solid": solid, "loose": loose,
+		"pools": pools, "solid": solid, "loose": loose, "glass": reaction.packed(),
+		"tempered": reaction.packed(reaction.tempered), "converted":reaction.measures.duplicate(),
 		"dirty": _dirty.keys(), "awake": _awake.keys()}
 
 
@@ -188,7 +192,9 @@ func airborne(i:int) -> bool:
 func _reservoir(i:int)->bool:
 	if i%_width==0 or i%_width==_width-1 or int(liquid[i])<36:return false
 	var kind:=_grid[i]
-	return _grid[i-1]==kind and _grid[i+1]==kind and not airborne(i-1) and not airborne(i+1)
+	var left:=_grid[i-1]==kind and (not airborne(i-1) or int(liquid.get(i-1+_width,0))>=FULL-45)
+	var right:=_grid[i+1]==kind and (not airborne(i+1) or int(liquid.get(i+1+_width,0))>=FULL-45)
+	return (left and right) or ((left or right) and int(liquid[i])>GRAVITY[kind])
 
 
 func _jet(i:int) -> bool:
@@ -196,7 +202,7 @@ func _jet(i:int) -> bool:
 	# The free surface slopes over tiny pressure differences. The upstream
 	# pool must not turn into a waterfall over a one-pixel vacancy.
 	var next:=i+_width
-	if int(liquid.get(next,0))>=FULL-24 and (not airborne(next) or _reservoir(next)):
+	if int(liquid.get(next,0))>=FULL-45 and (not airborne(next) or _reservoir(next)):
 		return false
 	return true
 
@@ -226,6 +232,7 @@ func _open(i: int) -> bool:
 func cut(i: int) -> void:
 	_falls.clear()
 	placed.erase(i)
+	reaction.stone.erase(i)
 	_dirty[i] = true
 	_wake(i)
 
@@ -260,7 +267,7 @@ func step(field, dt: float) -> Array:
 func _fixed(i: int) -> bool:
 	# Door frames and treasure niches are bolted to the rear of the ruin.
 	# A wall can drop out from beneath them without destroying a unique find.
-	return _grid[i] in ["bedrock", "gate", "site_door", "site_chest"] or mount.has(i)
+	return _grid[i] in ["obsidian", "bedrock", "gate", "site_door", "site_chest"] or mount.has(i)
 
 
 func _support(field) -> void:
@@ -270,6 +277,16 @@ func _support(field) -> void:
 	var edges := _dirty
 	_dirty = {}
 	for hole in edges:
+		# Sand bears vertically. A ledge at its side cannot support grains.
+		# Pendants hang by the single root directly over their tip.
+		var col:int=hole-_width
+		if _grid[hole] in VOID:
+			while col>=0 and _grid[col]=="sand":
+				_detach(field,col)
+				col-=_width
+			var root:int=hole+_width
+			if _inside(root) and _grid[root] in ["icicle","spire"]:
+				_detach(field,root)
 		for offset in _sides:
 			var start: int = hole + offset
 			if not _inside(start) or _visit[start] == _turn or _grid[start] in VOID:
@@ -320,7 +337,7 @@ func _prove_or_drop(field, start: int) -> void:
 
 
 func _detach(field, i: int) -> void:
-	var kind := "dense" if _grid[i] == "dense" else "rock"
+	var kind := _grid[i] if _grid[i] in ["dense","sand","icicle","spire"] else "rock"
 	placed.erase(i)
 	field._release(i)
 	falling[i] = {"kind": kind, "offset": 0, "speed": 0, "delay": FALL_DELAY, "from": i}
@@ -359,12 +376,16 @@ func _drop(field) -> void:
 			# with it upwards, into its just-vacated cell. No flood-fill or
 			# teleport through a separating wall is needed for displacement.
 			if liquid.has(below):
+				if reaction.tempered.has(below):
+					reaction.tempered[index]=reaction.tempered[below]
+					reaction.tempered.erase(below)
 				liquid[index] = liquid[below]
 				liquid.erase(below)
 				_grid[index] = _grid[below]
 				_grid[below] = "air"
 				field._changed(index)
 				field._changed(below)
+				Contact.displace(field,self,index,b.speed)
 			_wake(index)
 			_wake(below)
 			index = below
@@ -372,11 +393,11 @@ func _drop(field) -> void:
 			_events.append(["fall", index, b.kind, float(b.speed) * 60.0 / SUB])
 			if _grid[below] in VOID:
 				continue
-		# Only dense basalt survives the impact. Broken sediment leaves no
+		# Sand piles back up under gravity. Broken sediment leaves no
 		# item, no crate and no harvest callback, even if it once held a vein.
 		falling.erase(index)
-		if b.kind == "dense":
-			install(field, index, "dense")
+		if b.kind in ["dense","sand"]:
+			install(field, index, b.kind)
 		_wake(index)
 		_events.append(["land", index, b.kind, float(b.speed) * 60.0 / SUB])
 
@@ -403,6 +424,9 @@ func _transfer(field, a: int, b: int, units: int) -> void:
 	var kind := _grid[a]
 	var remains := int(liquid[a]) - units
 	if remains == 0:
+		if reaction.tempered.has(a):
+			reaction.tempered[b]=int(reaction.tempered.get(b,0))+int(reaction.tempered[a])
+			reaction.tempered.erase(a)
 		_grid[a] = "air"
 		liquid.erase(a)
 		field._changed(a)
@@ -420,42 +444,61 @@ func _transfer(field, a: int, b: int, units: int) -> void:
 
 func _flow(field) -> void:
 	# In-place finite volumes. Descending rows prevent a parcel crossing a
-	# whole shaft on one tick. Liquids are immiscible and stop at solid faces.
+	# whole shaft on one tick. A reaction front consumes only face contacts.
 	var active := _awake.keys()
 	_awake = {}
 	active.sort()
 	active.reverse()
-	for source in active:
-		var i: int = source
-		if not liquid.has(i):
-			continue
-		var kind := _grid[i]
-		var down := i + _width
-		if falling.has(down):continue
-		if _accepts(down, kind):
-			var space := FULL - int(liquid.get(down, 0))
-			var amount := mini(mini(space, int(liquid[i])), int(GRAVITY[kind]))
-			if amount > 0:
-				_transfer(field, i, down, amount)
-				if amount < space or not liquid.has(i):
-					continue
-			# Never spray a horizontal shelf out of a free-falling stack.
-			# The row below can be full for one tick before it, too, falls.
-			if airborne(i):
-				continue
-		# Alternating the first outlet avoids imposing a permanent handedness
-		# on a symmetric basin. Never pull material upwards against gravity.
-		var dx := 1 if (_frame + i) % 2 else -1
-		for n in [i + dx, i - dx]:
-			if n/_width != i/_width or not _accepts(n, kind):
-				continue
-			var diff := int(liquid[i]) - int(liquid.get(n, 0))
-			if diff == 1 and not liquid.has(n) and _accepts(n + _width, kind) and int(liquid.get(n + _width, 0)) < FULL:
-				_transfer(field, i, n, 1)
+	reaction.step(field,self,active)
+	var strikes:={}
+	for i:int in active:
+		if not liquid.has(i):continue
+		var kind:=_grid[i]
+		var down:=i+_width
+		if not _accepts(down,kind):continue
+		var space:=FULL-int(liquid.get(down,0))
+		if space<=0:continue
+		var amount:=mini(mini(space,int(liquid[i])),int(GRAVITY[kind]))
+		if amount<=0:continue
+		_transfer(field,i,down,amount)
+		strikes[down]=amount
+	# Spread *after* gravity. Previously a newly landed jet stood as a
+	# square plug for a whole tick before it could spill to either side.
+	var surface:=_awake.duplicate()
+	for i in active:surface[i]=true
+	var cells:=surface.keys()
+	cells.sort()
+	if _frame%2:cells.reverse()
+	for i:int in cells:
+		if not liquid.has(i) or _jet(i):continue
+		var kind:=_grid[i]
+		var dx:=1 if (_frame+i)%2 else -1
+		var edges:=0
+		var sides:=PackedInt32Array()
+		for n:int in [i+dx,i-dx]:
+			if n/_width!=i/_width or not _accepts(n,kind):continue
+			sides.append(n)
+			if _accepts(n+_width,kind) and int(liquid.get(n+_width,0))<FULL:
+				edges+=1
+		var incoming:int=strikes.get(i,0)
+		# Local normal momentum is turned outwards at a cliff. Divide
+		# the sheet between the open edges before ordinary levelling.
+		if incoming>0 and edges>0 and not _accepts(i+_width,kind):
+			var budget:=maxi(0,int(liquid[i])-mini(26,2+incoming/6))
+			for n:int in sides:
+				if not _accepts(n+_width,kind) or int(liquid.get(n+_width,0))>=FULL:continue
+				_transfer(field,i,n,mini(budget/edges,FULL-int(liquid.get(n,0))))
+		for n:int in sides:
+			if not liquid.has(i):break
+			var diff:=int(liquid[i])-int(liquid.get(n,0))
+			if diff==1 and not liquid.has(n) and _accepts(n+_width,kind) and int(liquid.get(n+_width,0))<FULL:
+				_transfer(field,i,n,1)
 				break
-			if diff < 2:
-				continue
-			_transfer(field, i, n, mini(diff / 2, int(SIDE[kind])))
+			if diff<2:continue
+			var capacity:=maxi(int(SIDE[kind]),incoming)
+			if liquid.has(n) and _jet(n):
+				capacity=mini(capacity,maxi(0,GRAVITY[kind]-int(liquid[n])))
+			_transfer(field,i,n,mini(diff/2,capacity))
 
 
 func _pressure(field) -> void:

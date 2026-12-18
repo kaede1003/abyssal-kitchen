@@ -93,10 +93,30 @@ static func draw(c:CanvasItem,cam:Vector2,e:Dictionary)->void:
 			for j in 3:
 				var tip:=p+axis.rotated(TAU*j/3+u)*radius_now
 				Stage.spark(c,p,tip,u,col)
-		"pulse","scatter","lance":
-			for k in 2:
-				var delta:=axis.angle()+k*PI
-				c.draw_arc(p,radius_now,delta+.44,delta+2.56,11,col,1.17*fade)
+		"pulse":
+			# Blue plasma splays backwards on the face that stopped it.
+			for side in [-1,1]:
+				var normal:=axis.orthogonal()*float(side)
+				var tip:=p+normal*radius_now
+				c.draw_line(tip-axis*radius_now*.58,tip,col,.9)
+				_spike(c,p,(normal-axis*.38)*radius_now,1.6*fade,light)
+		"scatter":
+			for j in 6:
+				var dir:=axis.rotated(1.1*sin(j*4.4))
+				var tail:=p+dir*radius_now*.48
+				_spike(c,tail,dir*radius_now*(1.0+j*.08),1.6*fade,Color("ff8f33",fade))
+				Stage.dot(c,tail+dir*radius_now,.8*fade,light)
+		"lance":
+			# Different inclinations keep a row of pierced armour from
+			# reading as three overlapping reticles on the same line.
+			var tilt:float=sin(e.a.x*.068+e.a.y*.142)*.45+.28
+			var normal:=axis.orthogonal().rotated(tilt)
+			for side in [-1,1]:
+				var shard:=normal*float(side)*radius_now
+				_spike(c,p+shard*.12,shard,1.6*fade,col)
+				_spike(c,p+shard*.12,shard*.75,.6*fade,light)
+				var at:=p+shard*.72
+				c.draw_line(at,at+axis*radius_now*.45,Color("7fffb6",fade),1.1)
 
 
 ## Every family leaves a distinct residue at the actual stopped endpoint.

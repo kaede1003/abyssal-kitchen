@@ -26,7 +26,10 @@ var _light := Lighting.new()
 var _wild := Node2D.new()
 var _hostiles := Node2D.new()
 var _cable_layer: Lighting.Pass
+var _airborne:=false
+var _landing_at:=-1.0
 var _pilot: Lighting.Figure
+var _radiance: Lighting.Pass
 var _overlay: Lighting.Pass
 
 
@@ -34,6 +37,10 @@ func setup(screen) -> void:
 	dive = screen
 	# Ordering is part of the game. The cable crosses the guardian, and
 	# foreground water and visibility still cover every moving sprite.
+	_radiance = _light.pass_layer(self, "WeaponLight", _draw_radiance)
+	var glow := CanvasItemMaterial.new()
+	glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_radiance.material = glow
 	_wild.name = "Wildlife"
 	add_child(_wild)
 	_cable_layer = _light.pass_layer(self, "Tether", _draw_cable)
@@ -70,6 +77,9 @@ func _target() -> Vector2:
 
 
 func tick(dt: float) -> void:
+	if dive.grounded and _airborne:
+		_landing_at=dive.elapsed
+	_airborne=not dive.grounded and dive.vel.y>100 and not dive.wet()
 	dive.rope.hose.advance(dive.rope, dt, dive.facing, dive.climbing, dive.suspended)
 	_focus = _focus.lerp(_target(), 1.0 - exp(-dt * (24.0 if dive.recovering else 10.0)))
 	var offset := Vector2(_rng.randf_range(-_shake, _shake), _rng.randf_range(-_shake, _shake))
@@ -160,7 +170,9 @@ func _draw() -> void:
 	var t: float = dive.elapsed
 	var feet: Vector2 = dive.actor + dive.FOOT
 	dive.cave.render(self, cam, feet, t)
+	if "ambience" in dive:dive.ambience.paint(self,dive,cam,t)
 	if "harvest" in dive:dive.harvest.paint(self,dive,cam,t)
+	if "shops" in dive:dive.shops.paint(self,dive,cam,t)
 	var rig: Vector2 = (dive.rope.anchor + dive.FOOT - cam).round()
 	if rig.y > -1 and rig.y < 372:
 		if is_zero_approx(dive.rope.anchor.y+dive.FOOT.y):
@@ -182,13 +194,14 @@ func _draw() -> void:
 			ImpactArt.draw(self,cam,event)
 	_light.gather(dive,cam)
 	_wildlife()
+	_radiance.queue_redraw()
 	_cable_layer.queue_redraw()
 	var n := 0
 	for m in dive.fauna.mobs:
 		if m.kind=="boss" or not SCREEN.has_point(m.p-cam):
 			continue
 		var actor := _instance(_hostiles,n,Lighting.Role.HOSTILE)
-		actor.point = (m.p-cam).round()
+		actor.point = ((m.p-cam)*3.0).round()/3.0
 		actor.m = m
 		var base: Vector2 = m.p+Vector2(0,7)
 		var size := Vector2(12,10) if m.kind=="mole" else Vector2(9,8)
@@ -197,7 +210,7 @@ func _draw() -> void:
 		_ground_shade(base,size.x,axis)
 		n += 1
 	_unused(_hostiles,n)
-	_pilot.point = (feet-cam).round()
+	_pilot.point = ((feet-cam)*3.0).round()/3.0
 	var direction := _light.prepare(_pilot,dive,cam,feet-Vector2(0,11.5),Vector2(8.0,11.5))
 	if feet.y>0:
 		_ground_shade(feet,9.5,direction)
@@ -247,6 +260,10 @@ func _wildlife() -> void:
 	_unused(_wild,n)
 
 
+func _draw_radiance(c: CanvasItem) -> void:
+	WeaponFX.Light.draw(c,cam,_effects)
+
+
 func _draw_cable(c: CanvasItem) -> void:
 	_tether(c,dive.elapsed)
 	for cache in dive.caches:
@@ -259,6 +276,7 @@ func _draw_surface_fx(c: CanvasItem) -> void:
 	_socket(c)
 	dive.cave.foreground(c,cam,dive.actor+dive.FOOT,dive.elapsed)
 	_combat_fx(c)
+	if "debris" in dive:dive.debris.paint(c,dive,cam)
 	if "impact" in dive:dive.impact.draw(c,dive,cam)
 	preload("res://game/world/outfit_overlay.gd").draw(c,dive,cam)
 	if dive.hover_cell != dive.NONE and not dive.recovering:
@@ -458,8 +476,15 @@ func _diver(p: Vector2, t: float, c: CanvasItem) -> void:
 			action = "dig"
 		elif dive.climbing:
 			action = "climb"
+		elif dive.suspended:
+			action="jet"
+		elif dive.submerged:
+			action="swim"
 		elif not dive.grounded:
-			action = "jump"
+			action="fall" if dive.vel.y>38 else "jump"
+		elif t-_landing_at<.19 and t>=_landing_at:
+			action="land"
+			t-=_landing_at
 		elif absf(dive.vel.x) > 7:
 			action = "walk"
 		var pitch := atan2(dive.aim.y, absf(dive.aim.x))
@@ -536,12 +561,18 @@ func _cache(c: CanvasItem, p: Vector2, t: float, entry: Dictionary) -> void:
 		_pixel(c, p, i - 4, y + i, 9 - i * 2, 1, color)
 
 
+func crystal(id:String,first:String,p:Vector2,axis:Vector2,rays:PackedVector2Array)->void:
+	_effects.append({"kind":"gem","id":id,"first":first,"a":p,"axis":axis,"rays":rays,
+		"age":0.0,"ttl":.31*float(impact_options().get("duration",1)),"color":preload("res://game/world/gems.gd").TINT[id]})
+
+
 func _combat_fx(c: CanvasItem) -> void:
 	for e in _effects:
 		var u: float = e.age / e.ttl
 		var tint := Color(e.color, 1.0 - u)
 		var from: Vector2 = (e.a - cam).round()
 		match e.kind:
+			"gem": preload("res://game/world/gem_strike.gd").draw(c,cam,e)
 			"salvo": WeaponFX.draw(c,cam,e)
 			"impact":
 				if ImpactArt.FORCE.has(e.style):ImpactArt.draw(c,cam,e)

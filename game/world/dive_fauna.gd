@@ -35,6 +35,7 @@ var boss_active := false
 var guardian: Dictionary = {}
 var wyrm = Wyrm.new()
 var _difficulty := 1.0
+var _continental := false
 var _map_depth := 80
 var _edge := 48
 var aftermath = Remnants.new()
@@ -72,6 +73,7 @@ func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: S
 
 func setup(screen, saved: Array, restoring: bool) -> void:
 	dive = screen
+	_continental = dive.cave.continental
 	_map_depth = dive.cave.depth
 	_edge = dive.cave.half_width
 	var key := str(Game.s.get("warden", "B014"))
@@ -134,6 +136,10 @@ func add(kind: String, cell: Vector2i) -> Dictionary:
 	var reach := clampf((absi(cell.x)-22.0)/maxf(1.0,_edge-22.0),0.0,1.0)
 	var remote := maxf(0.0,depth-1.0)+reach*0.44
 	var endurance := _difficulty*(1.0+0.26*remote+depth*(0.09 if kind=="boss" else 0.33))
+	# Keep the nursery readable. Deeper formations survive more of the
+	# first volley and pursue more aggressively after a missed attack.
+	var pressure:=smoothstep(12.0,115.0,float(cell.y)) if _continental else 0.0
+	endurance*=1.0+pressure*(.22 if kind=="boss" else .29)
 	var health := roundi(float(profile[1]) * endurance)
 	# The open shaft is five tiles across. Leave a clean landing area
 	# between it and the guardian so both silhouettes read on entry.
@@ -150,6 +156,10 @@ func add(kind: String, cell: Vector2i) -> Dictionary:
 	m.damage_scale*=1.0+0.18*remote+depth*(0.09 if kind=="boss" else 0.14)
 	m.attack_speed*=1.0+0.08*remote
 	m.speed_scale*=1.0+0.11*remote
+	m.damage_scale*=1.0+.135*pressure
+	if kind!="boss":
+		m.speed_scale*=1.0+.095*pressure
+		m.attack_speed*=1.0+.055*pressure
 	Ecology.initialize(m)
 	if kind == "boss":
 		Wyrm.initialize(m)
@@ -460,6 +470,7 @@ func tick(dt: float) -> void:
 	for m in mobs:
 		# Terrain continues off camera, so the impact guard must expire there too.
 		m.rock_guard = maxf(0.0, m.rock_guard - dt)
+		if m.has("sand_air"):continue
 		var boss: bool = m.kind == "boss"
 		var to_player: Vector2 = dive.actor - m.p
 		if not boss and (absf(to_player.x) >= 289.0 or absf(to_player.y) >= 186.0):

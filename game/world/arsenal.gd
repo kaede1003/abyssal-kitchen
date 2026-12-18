@@ -2,6 +2,7 @@ extends RefCounted
 ## Inventory and deterministic combat values shared by the dive, workbench
 ## and balance lab. An absent optional gear entry has rank zero (blueprint).
 ## Two weapons can be carried. Both share the installed pair of modules.
+const Gems = preload("res://game/world/gems.gd")
 const Catalog = preload("res://game/core/catalog.gd")
 const Magazines = preload("res://game/world/magazines.gd")
 const WEAPONS := ["blade","pulse","scatter","lance","arc"]
@@ -88,6 +89,7 @@ static func swap(state: Dictionary) -> void:
 
 
 static func valid(state: Dictionary) -> bool:
+	if not Gems.valid(state):return false
 	if state.has("magazines") and not Magazines.valid(state.magazines):return false
 	for id in COSTS:
 		var rank: Variant = state.gear.get(id,0)
@@ -170,6 +172,8 @@ static func profile(state: Dictionary, id: String="", tweaks: Dictionary={}) -> 
 				data.spread*=1.0-benefit
 			"siphon": data.heal=benefit
 			"ward": data.guard=benefit
+	data.gems=Gems.installed(state,id)
+	data.cooldown*=Gems.tax(data.gems)
 	for field in ["power","cooldown","reach","count","spread","pierce","heal","guard","chain_distance","chain_scale"]:
 		if tweaks.has(field) and (tweaks[field] is int or tweaks[field] is float) and is_finite(tweaks[field]):
 			data[field]=tweaks[field]

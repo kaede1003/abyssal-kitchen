@@ -59,7 +59,7 @@ func _reload() -> void:
 func _enter(number: int) -> bool:
 	if is_instance_valid(d): d.free()
 	ident = "B%03d" % number
-	var seed_id := 43 # Water entry keeps ambient lava out of the damage assertions.
+	var seed_id := 43 # The flooded vault keeps lava out of the damage assertions.
 	Game.new_scenario("endless", seed_id)
 	Game.s.warden = ident
 	Game.s.clues = 3
@@ -110,15 +110,18 @@ func _fight(number: int) -> void:
 	m = d.fauna.guardian
 	check(is_equal_approx(checkpoint,m.timer) and m.p.is_equal_approx(body) and m.target.is_equal_approx(aim), "Pose and aim survive a save")
 	check(m.lanes.size()==line_count and m.fired==0 and m.warden==ident, "All delayed lanes restored")
+	# Keep the same down input as _charge across both reloads. Releasing
+	# it in the flooded vault floats the pilot clear of the narrow beams.
 	for frame in 130:
-		d.advance(DT)
+		d.advance(DT, 0, true)
 		if m.state == "strike" and m.fired: break
 	check(m.fired != 0, "First volley fires")
+	check(d.actor.is_equal_approx(aim), "Pilot stays on the marked spot until impact")
 	_reload()
 	m = d.fauna.guardian
 	var bits: int = m.fired
 	var once: float = d.hp
-	for frame in 78: d.advance(DT)
+	for frame in 78: d.advance(DT, 0, true)
 	check((m.fired & bits) == bits, "Applied impacts stay consumed")
 	check(d.hp < before, "Standing still in the marked attack takes damage. Aim %s actor %s" % [aim,d.actor])
 	check(once == before or d.hp == once, "A committed attack cannot damage twice across reload")

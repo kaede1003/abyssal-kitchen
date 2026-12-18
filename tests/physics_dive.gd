@@ -33,6 +33,10 @@ func _mass() -> Dictionary:
 	var amount := {"water":0,"lava":0,"swamp":0}
 	for i in d.cave.physics.liquid:
 		amount[d.cave._grid[i]] += int(d.cave.physics.liquid[i])
+	var spent:Dictionary=d.cave.physics.reaction.measures
+	amount.water+=spent.tainted+spent.boiled
+	amount.swamp+=spent.toxic_vapour-spent.tainted
+	amount.lava+=spent.cooled
 	return amount
 
 

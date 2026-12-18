@@ -4,7 +4,8 @@ extends "res://tests/robot_bake/chef.gd"
 
 const ORIGIN := Vector2i(61, 101)
 const SOCKET := Vector2i(64, 56)
-const POSES := ["stand", "walk", "jump", "climb", "cook", "serve", "empty", "aim", "hurt", "wave", "walk_free", "jump_free"]
+const STEPS:=24
+const POSES := ["stand", "walk", "jump", "climb", "cook", "serve", "empty", "aim", "hurt", "wave", "walk_free", "jump_free", "swim", "jet", "fall", "land"]
 const COATS := ["citrus", "lagoon", "berry", "mist", "leaf", "gold"]
 const HATS := ["fold", "pilot", "beret", "miner"]
 const EYES := ["open", "happy", "focus", "wink", "blink"]
@@ -43,7 +44,7 @@ func face(coat: int, hat_id: int, expression: int, profile: bool) -> void:
 
 
 func pose(coat: int, action: String, frame: int) -> void:
-	var t := frame * 0.125
+	var t := float(frame)/STEPS
 	_prepare(coat, t)
 	if action in ["stand", "walk", "jump", "cook", "serve"]:
 		draw_pose(action, t)
@@ -52,6 +53,40 @@ func pose(coat: int, action: String, frame: int) -> void:
 	var bob := roundf(0.8 * swing)
 	begin(ORIGIN.x, ORIGIN.y - 65)
 	match action:
+		"jet", "swim", "fall":
+			# In air the knees trail the hip. Underwater a scissor kick
+			# opposes the arm stroke. The glove holds a folded drill.
+			var glide:=action=="swim"
+			var burning:=action=="jet"
+			var c:=cos(t*TAU)
+			var attitude:=.30 if glide else (.06 if burning else -.09)
+			var kick:=14.0 if glide else (4.5 if burning else 8.0)
+			var reach:=15.0 if glide else (7.0 if burning else 24.0)
+			leg(5,37,2+kick*swing,56+6*c,true,false,7)
+			leg(-6,38,-12-kick*swing,55-6*c,false,false,4)
+			begin(1,1+bob,attitude+.04*c)
+			pack(-16,23,false)
+			arm(10,23,17+5*c,26-reach*.3,23+5*c,32-reach+7*swing,-1)
+			body(true)
+			head(true,(-.26 if glide else (-.20 if burning else .22))+.052*swing)
+			var hand:=Vector2(-15-5*c if glide else -19,35-6*swing if glide else (40+2*c if burning else 17+4*c))
+			drill(hand.x,hand.y,.45+.11*c if not burning else .32,true)
+			arm(-8,23,-17-4*c,28-4*swing,hand.x,hand.y,1)
+			end()
+		"land":
+			var v:=frame/float(STEPS-1)
+			var weight:=(1.0-smoothstep(.13,1,v))*(.76+.24*sin(v*TAU))
+			var settle:=9*weight
+			leg(6,37+settle,14,64,true,false,5)
+			leg(-6,37+settle,-14,64,false,false,4)
+			begin(0,settle,weight*.12)
+			pack(-16,25,false)
+			arm(9,23,16,26,17,34,-1)
+			body(true)
+			head(true,.12*weight)
+			drill(9,35-weight*5,.22+.31*weight)
+			arm(-7,23,-5,33,9,35-weight*5,1)
+			end()
 		"wave":
 			begin(0, 0, 0, true)
 			tether(-25, 25, 0)

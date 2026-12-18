@@ -90,7 +90,7 @@ func _haze(c: CanvasItem, body: Vector2, floor_y: float, t: float, color: Color,
 
 
 func _orbits(c: CanvasItem, p: Vector2, time: float, heat: float, front: bool) -> void:
-	for k in 5:
+	for k in 3:
 		var speed := 0.18 + k*0.047
 		var axis := Vector2.from_angle(k*1.23 + time*speed + heat*0.17)
 		var across := axis.orthogonal()
@@ -275,7 +275,7 @@ func _front(c: CanvasItem, b, m: Dictionary, p: Vector2, time: float, q: float, 
 
 func draw(b, f, c: CanvasItem, t: float, m: Dictionary) -> void:
 	var cam: Vector2 = f.dive.view.cam
-	var p: Vector2 = (m.p - cam).round()
+	var p: Vector2 = ((m.p - cam)*3.0).round()/3.0
 	var y: float = b.origin.y-cam.y
 	var q: float = b.fraction if m.state=="charge" else 0.0
 	var hit: float = clampf(1.0-(m.window-m.timer)/0.30,0.0,1.0) if m.state=="strike" else 0.0
@@ -288,6 +288,7 @@ func draw(b, f, c: CanvasItem, t: float, m: Dictionary) -> void:
 	var spin := 0.0
 	if b.no == 2 and m.state == "strike":
 		spin = b.face * TAU * sin(PI * clampf(1.0-m.timer/maxf(m.window,0.01),0,1))
+	Rig.Anatomy.back(c,b.no,p,y,t,q,hit,spin)
 	Rig.paint(c,b,p,t,q,hit,ink,spin)
 	_front(c,b,m,p,t,q,hit)
 	if m.state == "charge" or m.state == "strike":

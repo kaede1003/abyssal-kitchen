@@ -52,10 +52,11 @@ static func spawn(f,depth:int,at:Vector2i)->Dictionary:
 	var m:Dictionary=f.add(data[1],at)
 	m.elite=depth
 	m.rematch=int(world.get("elites",{}).get(str(depth),0))>0
-	m.total=roundi(data[4]*f._difficulty)
+	var strain:=clampf(depth/100.0,0,1) if f.dive.cave.continental else 0.0
+	m.total=roundi(data[4]*f._difficulty*(1.0+strain*.39))
 	m.hp=clampi(int(world.get("elite_hp",{}).get(str(depth),m.total)),1,m.total)
 	m.cool=0.50
-	m.damage_scale*=1.26
+	m.damage_scale*=1.26+strain*.18
 	m.speed_scale*=1.08
 	m.tier=maxi(2,m.tier)
 	return m

@@ -8,6 +8,9 @@ const Dial=preload("res://game/ui/instruments.gd")
 const Gear=preload("res://game/world/arsenal.gd")
 const Cast=preload("res://game/art/cast.gd")
 const Robot=preload("res://game/art/robot.gd")
+const Gems=Gear.Gems
+const Jewel=preload("res://game/field/jewel_dial.gd")
+var dial: Control
 const DEVICE=preload("res://game/field/images/refit.png")
 const PLATE:=Rect2(150,44,1107,738)
 const IDS:=Gear.WEAPONS+Gear.PARTS
@@ -56,7 +59,8 @@ func _ready() -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	if selected.is_empty():setup(false)
 	_button("Close",Rect2(1353,48,68,68),handle_back,"收起武装台    Esc")
-	_button("Try",Rect2(414,342,235,281),_fire,"试用武器    空格")
+	_button("Jewels",Rect2(409,332,247,64),_jewels,"镶嵌宝石    R")
+	_button("Try",Rect2(414,401,235,221),_fire,"试用武器    空格")
 	for i in IDS.size():
 		_button(IDS[i],Rect2(SPOTS[i]-Vector2(43,43),Vector2(86,87)),_select.bind(IDS[i]))
 	_button("Use",Rect2(904,465,141,59),_install.bind(false))
@@ -97,6 +101,7 @@ func _refresh() -> void:
 	_cost=Game.upgrade_cost(selected)
 	_armed=selected in Game.s.modules
 	var part:=selected in Gear.PARTS
+	buttons.Jewels.visible=not part and _level>0
 	for id in IDS:
 		var level:=Gear.level(Game.s,id)
 		var caption:="图纸" if level==0 else "%d 级"%level
@@ -125,7 +130,25 @@ func _refresh() -> void:
 	queue_redraw()
 
 
+func _jewels()->void:
+	if is_instance_valid(dial) or not buttons.Jewels.visible:return
+	dial=Jewel.new()
+	dial.gun=selected
+	dial.closed.connect(_close_dial)
+	UI.place(self,dial,UI.RECT,Control.MOUSE_FILTER_STOP)
+	Sound.fx("open")
+
+func _close_dial()->void:
+	remove_child(dial)
+	dial.queue_free()
+	dial=null
+	_refresh()
+	Sound.fx("back")
+
 func handle_back() -> bool:
+	if is_instance_valid(dial):
+		_close_dial()
+		return true
 	if not _dismissed:
 		_dismissed=true
 		Sound.fx("back")
@@ -183,7 +206,7 @@ func _build() -> void:
 
 
 func _input(e:InputEvent) -> void:
-	if _dismissed or not is_visible_in_tree() or not e is InputEventKey or not e.pressed or e.echo:return
+	if is_instance_valid(dial) or _dismissed or not is_visible_in_tree() or not e is InputEventKey or not e.pressed or e.echo:return
 	var viewport:=get_viewport()
 	match e.keycode:
 		KEY_ESCAPE: handle_back()
@@ -191,6 +214,7 @@ func _input(e:InputEvent) -> void:
 		KEY_RIGHT,KEY_D,KEY_DOWN:_select(IDS[posmod(IDS.find(selected)+1,IDS.size())])
 		KEY_ENTER,KEY_KP_ENTER: _install(e.shift_pressed)
 		KEY_SPACE: _fire()
+		KEY_R:_jewels()
 		KEY_F: _build()
 		KEY_Q:
 			Gear.swap(Game.s)
@@ -263,8 +287,18 @@ func _portrait() -> void:
 		draw_rect(Rect2(p+Vector2(-60-i*3,i),Vector2(122+i*6,1)),Color("14112588"))
 	Robot.draw(self,p,_clock,1,"shoot" if armed else "aim",gun,9.65,-.25+sin(_clock*2)*.035,
 		Robot.current_look(self),progress)
-	if _hot("Try"):
-		_letter(Vector2(431,361),"试射",20,GOLD,185,UI.CENTER)
+	if buttons.Jewels.visible:
+		var pair:=Gems.installed(Game.s,selected)
+		var hot:=_hot("Jewels")
+		var at:=Vector2(532,363)
+		draw_colored_polygon(PackedVector2Array([at+Vector2(-118,0),at+Vector2(-96,-24),at+Vector2(96,-24),at+Vector2(118,0),at+Vector2(96,24),at+Vector2(-96,24)]),Color("28525c") if hot else Color("102938"))
+		for i in 2:
+			var spot:=at+Vector2(-74+i*148,0)
+			draw_circle(spot,20,SHADE)
+			draw_arc(spot,20,0,TAU,32,GOLD if hot else Color("6697a6"),1.8)
+			if pair.size()>i:Gems.icon(self,spot,pair[i],32)
+			else:_letter(spot+Vector2(-12,6),"+",18,BLUE,24,UI.CENTER)
+		_letter(at+Vector2(-51,7),"镶嵌宝石",21,GOLD if hot else PAPER,102,UI.CENTER)
 	_letter(Vector2(392,314),"配件   %d / 2" % Game.s.modules.size(),22,MINT,280,UI.CENTER)
 	for sign_x in [-1,1]:
 		var v:=Vector2(532+sign_x*82,306)

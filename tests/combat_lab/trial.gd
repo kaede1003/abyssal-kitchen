@@ -31,6 +31,9 @@ var _shoot_dir := 1
 var _weapon: Dictionary
 var rounds_start:=0
 var reloads:=0
+var gem_procs:=0
+var gem_damage:=0
+var gem_healed:=0.0
 
 
 func configure(configuration: Dictionary, collect_trace := false) -> void:
@@ -61,6 +64,7 @@ func _ready() -> void:
 	state.gear.armor = cfg.armor
 	state.consumables = cfg.supplies.duplicate()
 	Arsenal.fit(state, cfg.weapon, cfg.parts, cfg.level)
+	Arsenal.Gems.fixture(state,cfg.weapon,cfg.gems)
 	if cfg.weapon in Arsenal.Magazines.ORDERS:
 		var feed:Dictionary=state.magazines[cfg.weapon]
 		if cfg.rounds>=0:
@@ -165,6 +169,13 @@ func _spawn() -> void:
 			target_at = m.p
 		initial_target += m.hp
 		if i == 0: foe = m
+
+
+func gem_event(pair:Array,loss:int,targets:int,repair:float)->void:
+	gem_procs+=1
+	gem_damage+=loss
+	gem_healed+=repair
+	mark("gem",{"gems":pair,"loss":loss,"targets":targets,"repair":repair})
 
 
 func issue_ammo(_source:String,_pos:Vector2)->void:
@@ -301,6 +312,7 @@ func result() -> Dictionary:
 		"first_hit_frame": meter.first_hit if meter.first_hit >= 0 else null,
 		"shots": meter.shots, "landed": meter.landed, "contacts": meter.contacts,
 		"hit_rate": snappedf(float(meter.landed) / maxi(1, meter.shots), .00001),
+		"gem_procs":gem_procs,"gem_damage":gem_damage,"gem_healed":gem_healed,
 		"damage_events": meter.hits, "damage": meter.dealt, "weapon_damage": meter.weapon_damage,
 		"dps": snappedf(meter.dealt * 60.0 / maxi(frame, 1), .001),
 		"target_start": initial_target, "target_left": remaining(), "kills": meter.kills,

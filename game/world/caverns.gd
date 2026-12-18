@@ -18,7 +18,8 @@ const CEILING := 44
 const PASSABLE := ["air", "water", "lava", "swamp"]
 const DEPOSITS := ["stone", "ore", "spice", "cap", "eel", "crystal", "chip", "relic"]
 const DRILL_TIME := {
-	"rock": 0.22, "dense": 0.49, "stone": 0.34, "ore": 0.39, "spice": 0.25,
+	"sand":0.14,"icicle":0.23,"spire":0.39,
+	"obsidian": 0.76, "rock": 0.22, "dense": 0.49, "stone": 0.34, "ore": 0.39, "spice": 0.25,
 	"cap": 0.22, "eel": 0.35, "crystal": 0.54, "chip": 0.56,
 	"relic": 0.71, "gate": 0.6,
 	"site_wall": 0.34, "site_pot": 0.14, "site_crate": 0.22, "site_chest": 0.40,
@@ -146,6 +147,7 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 		preload("res://game/world/seams.gd").new().generate(self)
 	if mainland != null:
 		mainland.stock(self)
+		preload("res://game/world/loose_strata.gd").seed_beds(self)
 	volume = Relief.new(_grid, width, gate, seed_id)
 	var saved: Dictionary = state.get("strata", {})
 	physics = Strata.new()
@@ -176,7 +178,7 @@ func solid(x: int, y: int) -> bool:
 func hardness(x: int, y: int) -> float:
 	var kind:=tile(x,y)
 	var base:float=DRILL_TIME.get(kind,-1.0)
-	if not continental or kind not in ["rock","stone","dense","ore","crystal","chip","relic"]:
+	if not continental or kind not in ["rock","stone","obsidian","dense","ore","crystal","chip","relic"]:
 		return base
 	# Pressure rises continuously. A slowly undulating bedding plane
 	# keeps adjacent cuts coherent and avoids per-block noise.
@@ -194,6 +196,8 @@ func dig(x: int, y: int) -> void:
 	if hardness(x, y) < 0:
 		return
 	var index := y * width + half_width + x
+	if continental and (_grid[index] in ["icicle","spire"] or (_grid[index]=="crystal" and y>35)):
+		preload("res://game/world/loose_strata.gd").shatter(self,Vector2i(x,y),_grid[index])
 	_release(index)
 	physics.cut(index)
 

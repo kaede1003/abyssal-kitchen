@@ -196,6 +196,11 @@ func gather(d, cam: Vector2) -> void:
 	# the actual hit. Ignore events outside the visible layer.
 	if "_effects" in d.view:
 		for e in d.view._effects:
+			if e.kind in ["salvo","gem"] and e.age<e.ttl*.72 and FIELD.has_point(e.a-cam):
+				var point:Vector2=e.a
+				if e.kind=="salvo":point+=e.direction*12
+				_source(point,56.0,e.color,(1.0-e.age/e.ttl)*.84)
+				continue
 			if e.kind!="impact" or e.age>e.ttl*.65 or not FIELD.has_point(e.a-cam):continue
 			if not art.charted(d.sight.visible,d.tile_at(e.a)):continue
 			_source(e.a,clampf(62*e.force,43,135),e.color,(1.0-e.age/e.ttl)*.88)

@@ -45,7 +45,7 @@ func rebuild(land: Array, seed_id: int, climate: int) -> void:
 	for b in land:
 		_faces[b.cell] = int(b.left) * LEFT + int(b.right) * RIGHT + int(b.below) * BELOW
 	for b in land:
-		if b.matrix.size.x <= 0:
+		if b.matrix.size.x <= 0 or b.kind in ["sand","icicle","spire"]:
 			continue
 		if b.kind == "dense":
 			_pressure(b)
@@ -185,6 +185,7 @@ func _quad(p: Vector2, u: Vector2, v: Vector2, source: Rect2, a: Color, b: Color
 
 
 static func exposure(mine,b) -> void:
+	if b.kind in ["sand","icicle","spire"]:return
 	var a: Vector2i = b.cell
 	var x := a.x
 	var y := a.y

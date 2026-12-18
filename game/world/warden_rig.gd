@@ -2,6 +2,7 @@ extends RefCounted
 ## Articulated atlas cutouts, in 128 × 112 native texels. Each limb is
 ## assigned a joint, a movement and a hand-fitted silhouette. Its texels
 ## are removed from the trunk before it is rotated. No fullscreen morph.
+const Anatomy=preload("res://game/world/warden_limbs.gd")
 const Art = preload("res://game/field/artwork.gd")
 const INK := Color("19162c")
 const CENTER := Vector2(64,56)
@@ -79,8 +80,14 @@ static func _bake(no: int, id: String) -> Array:
 				if Geometry2D.is_point_in_polygon(p + Vector2(0.5,0.5),poly):
 					limb.set_pixel(x,y,pixel)
 					# The overlapping joint covers the seam during a rotation.
-					if p.distance_squared_to(joint) > 65:
-						source.set_pixel(x,y,Color.TRANSPARENT)
+					if p.distance_squared_to(joint)>78:
+						# A narrow, darker underlap closes the atlas cut when
+						# an arm rotates away. Never fill outside the silhouette.
+						var inner:=p.move_toward(CENTER,7.0)
+						if Geometry2D.is_point_in_polygon(inner+Vector2(.5,.5),poly):
+							source.set_pixel(x,y,Color.TRANSPARENT)
+						else:
+							source.set_pixel(x,y,pixel.darkened(.28))
 		layers.append([ImageTexture.create_from_image(limb),joint-CENTER,cut[2]])
 	layers.push_front([ImageTexture.create_from_image(source),Vector2.ZERO,"body"])
 	_cache[no] = layers
@@ -93,17 +100,17 @@ static func _angle(movement: String, side: float, time: float, power: float, hit
 		"jaw": return 0.03 * rhythm + 0.12 * power + 0.065 * hit
 		"crown", "canopy": return 0.027 * sin(time * 2.7)
 		"antler": return side * (0.035 * rhythm + power * 0.07)
-		"ear": return side * (0.08 * rhythm - power * 0.15)
+		"ear": return side * (0.08 * rhythm - power * 0.15+.24*pow(maxf(0.0,cos(time*3.3+side)),9))
 		"neck": return rhythm * 0.046 + power * 0.11 - hit * 0.2
 		"sickle", "paw", "claw": return side * (0.063 * rhythm + power * 0.16 - hit * 0.38)
-		"tail": return side * (0.087 * sin(time * 3.2) + power * 0.07 - hit * 0.17)
-		"wing": return side * (0.10 * sin(time * 6.0) - power * 0.14 + hit * 0.31)
-		"fin": return side * (0.08 * sin(time * 6 - 1.3) - power * 0.09 + hit * 0.12)
+		"tail": return side * (0.145 * sin(time*4.3+side*.75) + power * 0.07 - hit * 0.17)
+		"wing": return side * (0.26 * sin(time * 7.2) - power * 0.14 + hit * 0.31)
+		"fin": return side * (0.16 * sin(time * 7.2 - 1.3) - power * 0.09 + hit * 0.12)
 		"shell": return 0.03 * rhythm - power * 0.045 + hit * 0.15
 		"raft": return 0.031 * sin(time * 3.1)
 		"twin": return 0.04 * rhythm - power * 0.105 + hit * 0.16
 		"foot": return side * 0.084 * sin(time * 3.1)
-		"iris": return time * 0.42 + power * 2.0
+		"iris": return .18*sin(time*1.8)+power*.15
 	return 0
 
 
@@ -125,6 +132,11 @@ static func paint(c: CanvasItem, beast, center: Vector2, time: float, power: flo
 			"wing","antler": shift.y = -2.5 * power
 			"paw","claw","sickle": shift.x = side * (power * 2.2 + hit * 4.4)
 			"twin": shift.x = -power * 4.5
-		c.draw_set_transform_matrix(root * Transform2D(turn, joint + shift))
+		var side_scale:=1.0
+		if movement=="wing" or movement=="fin":
+			var beat:=sin(7.2*time-(1.25 if movement=="fin" else 0.0))
+			side_scale=.87+.13*beat+.08*power
+		c.draw_set_transform_matrix(root * Transform2D(turn,Vector2(side_scale,1),0,joint + shift))
 		c.draw_texture(entry[0], -CENTER - joint, ink)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+	Anatomy.front(c,beast.no,root,time,power,hit)

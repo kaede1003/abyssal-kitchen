@@ -14,6 +14,12 @@ var right_lip := 0
 var lip_head := false
 var free_head := false
 var free_tip := false
+var spray := false
+var throat := false
+var detached := false
+var scatter := 0.0
+var deflect:=0
+var inlet:=0
 var phase := 0
 var strength := 0.0
 var clock := 0.0
@@ -47,30 +53,50 @@ func fit(s, i:int, airborne:bool, tick:float) -> void:
 	var travel:=clampf((fmod(tick,3.0)+1.0)/3.0,0,1)
 	falling=airborne
 	landing=not airborne
+	if up and s._jet(above):
+		var prior=s.stream(above)
+		if prior and prior.lip_head and prior.deflect and not prior.free_tip:
+			inlet=prior.deflect
+			upper=prior.lower
 	if landing:
 		# Extend a stream up to the moving, physical pool surface.
 		end=SIZE-roundi(units/12.0)
-		upper=_edge(x,y,speed,_radius(up))
-		lower=upper + Vector2(-1.5,1.5)
+		if not inlet:upper=_edge(x,y,speed,_radius(up))
 		strength=clampf(up/100.0,.12,1)
+		lower=upper + Vector2(-3.0,3.0)*strength
 		return
 	strength=clampf(units/100.0,.12,1)
 	var radius:=_radius(units)
-	upper=_edge(x,y,speed,(_radius(up)+radius)*.5 if up else radius)
+	if not inlet:upper=_edge(x,y,speed,(_radius(up)+radius)*.5 if up else radius)
 	lower=_edge(x,y+SIZE,speed,(_radius(down)+radius)*.5 if down and s._jet(below) else radius)
 	# Include the spillway entrance as long as a standing bank feeds it.
 	# The exit remains tapered, including when both ledges converge.
-	if i%stride>0 and s._grid[i-1]==kind and s.liquid.has(i-1) and not s.airborne(i-1):
+	if i%stride>0 and s._grid[i-1]==kind and s.liquid.has(i-1) and not s._jet(i-1):
 		left_lip=ceili(int(s.liquid[i-1])/12.0)
-	if i%stride<stride-1 and s._grid[i+1]==kind and s.liquid.has(i+1) and not s.airborne(i+1):
+	if i%stride<stride-1 and s._grid[i+1]==kind and s.liquid.has(i+1) and not s._jet(i+1):
 		right_lip=ceili(int(s.liquid[i+1])/12.0)
 	if not up:
 		if left_lip or right_lip:
 			lip_head=true
 			start=SIZE-maxi(left_lip,right_lip)
+			if (left_lip>0)!=(right_lip>0):
+				deflect=1 if left_lip else -1
+				var entry:=clampf((SIZE-start)*.22+radius*.64,1,4.5)
+				lower=Vector2(0,entry*2) if deflect==1 else Vector2(SIZE-entry*2,SIZE)
 		else:
 			free_head=true
 			start=roundi(lerpf(0,14,travel)*(1.0-units/240.0))
+	if up and not s._jet(above):
+		throat=true
+		upper=Vector2(0,SIZE)
+	# A disconnected slug is a falling droplet, not a hose hanging
+	# from the ceiling. Break thin tails into beads in world-space.
+	detached=free_head and not down
+	var origin:=i
+	while origin>=stride and s._grid[origin-stride]==kind and s._jet(origin-stride):
+		origin-=stride
+	spray=units<35 and not (left_lip or right_lip or throat) and (origin<stride or s._grid[origin-stride]!=kind) and (free_head or origin!=i)
+	scatter=clock*360.0-phase-y
 	if s.falling.has(below):
 		end+=roundi(float(s.falling[below].offset)/s.SUB)
 		free_tip=true
@@ -82,8 +108,20 @@ func fit(s, i:int, airborne:bool, tick:float) -> void:
 func section(row:int) -> Vector2i:
 	if row<start or row>=end:return Vector2i.ZERO
 	var v:=float(row-start)/maxi(1,end-start-1)
-	var edges:=upper.lerp(lower,v)
-	if (left_lip or right_lip) and (v>0.0 or lip_head):
+	var edges:=upper.lerp(lower,1.0-pow(1-v,2.5) if throat else v)
+	if landing:
+		edges=upper.lerp(lower,v*v*v)
+	elif inlet:
+		edges=upper.lerp(lower,1.0-pow(1.0-v,2.0))
+	if deflect!=0:
+		var span:=lerpf(minf(3.0,lower.y-lower.x),lower.y-lower.x,sqrt(v))
+		edges=Vector2(0,span) if deflect>0 else Vector2(SIZE-span,SIZE)
+	if spray and row>0 and row<SIZE-1:
+		var bead:=fposmod(scatter-row,10.0)
+		if bead>4.3:return Vector2i.ZERO
+		var axis:=roundi((edges.x+edges.y)*.5+sin((scatter-row)*.32)*.78)
+		return Vector2i(axis-1,axis+int(bead>1.0 and bead<3.6))
+	if (left_lip or right_lip) and not throat and not deflect and (v>0.0 or lip_head):
 		# Ease towards vertical at the foot of the lip.
 		if left_lip and row>=SIZE-left_lip:
 			edges.x*=smoothstep(.50,1.0,v)
@@ -92,7 +130,8 @@ func section(row:int) -> Vector2i:
 			edges.y=lerpf(SIZE,edges.y,smoothstep(.50,1.0,v))
 			if lip_head and not left_lip:edges.x=lerpf(SIZE-1,edges.x,sqrt(v))
 	var rounding:=1.0
-	if free_head:rounding*=lerpf(.28,1,smoothstep(0,.35,v))
+	if free_head:rounding*=lerpf(.25,1,smoothstep(0,.62,v))
+	if detached:rounding*=lerpf(1,.5,smoothstep(.62,1,v))
 	if free_tip:rounding*=lerpf(1,.22,smoothstep(.74,1,v))
 	var center:=(edges.x+edges.y)*.5
 	var r:=maxf(.52,(edges.y-edges.x)*.5*rounding)
@@ -115,10 +154,11 @@ func draw(c:CanvasItem, p:Vector2, y_world:int, palette:Array, kind:String, fron
 	var shimmer:=.72+1.24*strength
 	# Short runs of pixels carry streaks across cell boundaries. No line or
 	# reflected surface is painted across a suspended packet.
-	for row in range(start,end,2):
+	for row in range(start,end):
 		var span:=section(row)
 		var w:=span.y-span.x
-		var h:=mini(2,end-row)
+		if w<=0:continue
+		var h:=1
 		var z:=y_world+row
 		var a:=posmod(flux-z,23)
 		var b:=posmod(flux*2-z,39)
@@ -128,14 +168,15 @@ func draw(c:CanvasItem, p:Vector2, y_world:int, palette:Array, kind:String, fron
 			if a<7 and w>=3:
 				c.draw_rect(Rect2(base+Vector2(w-2,0),Vector2(1,h)),Color(light,.68))
 			continue
+		var veil:=smoothstep(0,7,row) if throat else 1.0
 		c.draw_rect(Rect2(base,Vector2(w,h)),Color(shade.lerp(body,.65),.80))
 		if w>2:
-			c.draw_rect(Rect2(base+Vector2(1,0),Vector2(w-2,h)),Color(body.lerp(mid,.32),.90))
+			c.draw_rect(Rect2(base+Vector2(1,0),Vector2(w-2,h)),Color(body.lerp(mid,.32),.54+.36*veil))
 		if w>5:
-			c.draw_rect(Rect2(base+Vector2(w*.48,0).floor(),Vector2(maxi(2,w/4),h)),Color(mid,.48))
+			c.draw_rect(Rect2(base+Vector2(w*.48,0).floor(),Vector2(maxi(2,w/4),h)),Color(mid,.48*veil))
 		if w>2 or a<6:
 			c.draw_rect(Rect2(base,Vector2(1,h)),Color(light,.85 if b<11 else .42))
-		if a<10:
+		if a<10 and w>1:
 			c.draw_rect(Rect2(base+Vector2(w/3,0),Vector2(mini(2,w),h)),Color(light,.39+.22*strength))
 		if b<4 and w>3:
 			var side:=span.y+1 if phase%2 else span.x-2
@@ -148,8 +189,8 @@ func draw(c:CanvasItem, p:Vector2, y_world:int, palette:Array, kind:String, fron
 			var dy:=float((j+phase)%3)*1.5
 			if end+dy<SIZE-1:
 				c.draw_rect(Rect2(root+Vector2(dx,dy),Vector2(1,1)),Color(light,.84))
-	if front and landing:
-		var point:=p+Vector2(10,end)
+	if front and landing and end>0:
+		var point:=p+Vector2((lower.x+lower.y)*.5,end)
 		# The splash originates at the actual waterline, including lava and
 		# slime. Each bead has its own ballistic arc and lifetime.
 		var clock_scale:=clock*(2.9 if kind=="water" else 2.2 if kind=="swamp" else 1.65)

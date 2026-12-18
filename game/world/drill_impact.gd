@@ -11,7 +11,7 @@ const CRACKS := [
 	[Vector2(0,0),Vector2(2,3),Vector2(1,7),Vector2(6,11),Vector2(5,17)],
 	[Vector2(1,7),Vector2(-2,10),Vector2(-1,13),Vector2(-4,17)],
 	[Vector2(2,3),Vector2(6,4),Vector2(8,7)]]
-const HARD := ["dense","crystal","ore","chip","relic"]
+const HARD := ["obsidian","dense","crystal","ore","chip","relic"]
 const MAX_PIECES := 144
 enum { SHALE, SPARK, DUST }
 class Piece:

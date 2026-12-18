@@ -39,7 +39,7 @@ const GEAR := {
 		{"credits":55,"stone":2,"ore":1},
 		{"credits":115,"ore":2,"crystal":1},
 		{"credits":225,"chip":1,"crystal":3}]],
-	"oxygen": ["氧气瓶", "储存更多氧气，延长单次探索。", [
+	"oxygen": ["氧气瓶", "提升储量，降低深层额外耗氧。", [
 		{"credits":45,"stone":1,"ore":1},
 		{"credits":95,"ore":2,"crystal":1},
 		{"credits":165,"chip":1,"ore":3}]],

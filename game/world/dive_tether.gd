@@ -10,6 +10,7 @@ const EPS := 0.001
 var cave
 var hose := Hose.new()
 var center: Vector2
+var _in_sand := false
 var anchor: Vector2
 var max_length: float
 var length := 0.0
@@ -29,6 +30,7 @@ func setup(field, origin: Vector2, max_tiles: float, saved: Array) -> void:
 	bends = [anchor]
 	_fixed = 0.0
 	length = 0.0
+	_in_sand=true
 	for endpoint in saved:
 		var point := Vector2(endpoint[0], endpoint[1])
 		if not clear(center, point) or not fits(point):
@@ -37,6 +39,7 @@ func setup(field, origin: Vector2, max_tiles: float, saved: Array) -> void:
 			break
 		_move_to(point)
 	polish()
+	_in_sand=false
 
 
 func packed() -> Array:
@@ -47,11 +50,17 @@ func packed() -> Array:
 	return result
 
 
+func _wall(x:int,y:int,cord:bool)->bool:
+	# A cable can remain embedded in recent sand. Movement, rays and
+	# projectiles still hit the settled material.
+	return cave.solid(x,y) and not (cord and "physics" in cave and cave.physics!=null and cave.tile(x,y)=="sand" and cave.physics.placed.has(y*cave.width+x+cave.half_width))
+
+
 func fits(point: Vector2) -> bool:
 	var tl := Vector2i(((point - HALF + Vector2.ONE * EPS) / TILE).floor())
 	var br := Vector2i(((point + HALF - Vector2.ONE * EPS) / TILE).floor())
-	return not (cave.solid(tl.x, tl.y) or cave.solid(br.x, br.y)
-		or cave.solid(tl.x, br.y) or cave.solid(br.x, tl.y))
+	return not (_wall(tl.x, tl.y,_in_sand) or _wall(br.x, br.y,_in_sand)
+		or _wall(tl.x, br.y,_in_sand) or _wall(br.x, tl.y,_in_sand))
 
 
 # Sweep both leading edges over every grid boundary, rather than sampling
@@ -78,7 +87,7 @@ func clear(a: Vector2, b: Vector2, half: Vector2 = HALF) -> bool:
 			var lo := floori((offset - half[other] + EPS) / TILE)
 			var hi := floori((offset + half[other] - EPS) / TILE)
 			for cross in range(lo, hi + 1):
-				if cave.solid(cell if axis == 0 else cross, cross if axis == 0 else cell):
+				if _wall(cell if axis == 0 else cross, cross if axis == 0 else cell, half==HALF):
 					return false
 	return true
 
@@ -159,6 +168,13 @@ func reel(distance: float) -> void:
 # If sealed in a pocket, the emergency winch catches at the nearest reachable
 # open tile instead of clipping the cable or leaving the player in solid rock.
 func protect() -> bool:
+	_in_sand=true
+	var moved:=_restore_path()
+	_in_sand=false
+	return moved
+
+
+func _restore_path()->bool:
 	var previous := center
 	var valid := fits(center)
 	if valid:
@@ -185,7 +201,7 @@ func protect() -> bool:
 			break
 		for offset in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
 			var next: Vector2i = cell + offset
-			if next.y < -1 or from.has(next) or cave.solid(next.x, next.y):
+			if next.y < -1 or from.has(next) or _wall(next.x,next.y,true):
 				continue
 			var reach := float(cost[cell]) + TILE
 			if reach > max_length + EPS:

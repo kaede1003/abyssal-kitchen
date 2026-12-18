@@ -50,6 +50,11 @@ func mass(c) -> Dictionary:
 		if not a.has(kind) or units < 1 or units > FULL or c.physics.falling.has(i):
 			return {}
 		a[kind] += units
+	# Reconstruct the initial species budgets, not just remaining liquid.
+	var spent:Dictionary=c.physics.reaction.measures
+	a.water+=spent.tainted+spent.boiled
+	a.swamp+=spent.toxic_vapour-spent.tainted
+	a.lava+=spent.cooled
 	return a
 
 
@@ -127,13 +132,66 @@ func _flow() -> void:
 	var v := chamber(["#########","#w#s#l#.#","#w#s#l#.#","#.......#","#.......#","#########"])
 	var before := mass(v)
 	v.step(7.0)
-	check(mass(v)==before and not before.is_empty(), "Mixed fluids do not overwrite or create each other")
+	check(mass(v)==before and not before.is_empty(), "Conserve individual species through cooling and contamination")
 	var speed := []
 	for k in ["w","s","l"]:
 		var line := chamber(["###","#"+k+"#","#.#","#.#","#.#","###"])
 		line.step(.05)
 		speed.append(line.fluid_level(1,2))
 	check(speed[0]>speed[1] and speed[1]>speed[2] and speed[2]>0, "Water, slurry and magma have different viscosity")
+
+
+func _reaction() -> void:
+	# The water does not jump a divider, turn an entire lake toxic in
+	# one frame or release the same gas twice after reloading a crust.
+	var channel:=["#########","#swwww#w#","#########"]
+	var c:=chamber(channel)
+	var source:=mass(c)
+	for x in range(2,6):
+		var event:Array=c.step(3*DT)
+		check(c.tile(x,1)=="swamp" and event.size()==1 and event[0][0]=="taint","Reach poison front %d"%x)
+		check(c.tile(7,1)=="water" and mass(c)==source,"No poison through a divider")
+		if x==3:c=chamber(channel,save(c))
+		if x<5:check(c.tile(x+1,1)=="water","Bounded spread")
+	check(c.step(.5).is_empty(),"Settled mixture does not convert twice")
+	for mix in [["w","steam"],["s","fume"]]:
+		for side in [false,true]:
+			var rows:=["#####","#.%s.#" % mix[0],"##l##","#####"]
+			if side:rows=["#####","#%sl##" % mix[0],"#####"]
+			var hot:=Vector2i(2,1 if side else 2)
+			var field=chamber(rows)
+			var before:=mass(field)
+			var events:Array=field.step(.05)
+			check(events.size()==1 and events[0][0]==mix[1],"Correct vapour at actual face")
+			check(field.tile(hot.x,hot.y)=="obsidian" and field.solid(hot.x,hot.y),"Glass occupies the former lava")
+			check(field.hardness(hot.x,hot.y)>0 and mass(field)==before,"Mineable and conservative")
+			var restored=chamber(rows,save(field))
+			check(fingerprint(restored)==fingerprint(field),"Complete glass save")
+			check(restored.step(.4).is_empty(),"No duplicate emission on reload")
+			restored.dig(hot.x,hot.y)
+			check(restored.physics.reaction.stone.is_empty() and not restored.solid(hot.x,hot.y),"Drilling removes reaction data")
+			var cleared=chamber(rows,save(restored))
+			check(cleared.tile(hot.x,hot.y)!="obsidian","Removed crust stays removed")
+	var drip_rows:=["#####","#lws#","#####"]
+	var drip=chamber(drip_rows)
+	# A small first dose boils, the next wetting front finishes the quench.
+	drip.physics.liquid[drip.width+drip.half_width+2]=12
+	drip.step(3*DT)
+	check(drip.tile(1,1)=="lava" and drip.physics.reaction.tempered.size()==1,"Heat budget on a partial quench")
+	drip=chamber(drip_rows,save(drip))
+	drip.step(.5)
+	check(drip.tile(1,1)=="obsidian" and drip.physics.reaction.tempered.is_empty(),"Repeated drips finish cooling after reload")
+	var spill:=chamber(["#######","#.....#","#..dr##","#.....#","#.....#","#.www.#","#######"])
+	var initial:=mass(spill)
+	spill.dig(4,2)
+	var threw:=false
+	var overtopped:=false
+	for frame in 90:
+		for e in spill.step(DT):
+			if e[0]=="splash" and e[2]=="water" and e[3]>0:threw=true
+		overtopped=overtopped or spill.tile(2,4)=="water" or spill.tile(4,4)=="water"
+		check(mass(spill)==initial,"Closed impact budget")
+	check(threw and overtopped,"Falling mass expels real liquid sideways")
 
 
 func _plug() -> void:
@@ -220,6 +278,7 @@ func _tether() -> void:
 func _initialize() -> void:
 	_supports()
 	_flow()
+	_reaction()
 	_plug()
 	_cistern()
 	_tether()

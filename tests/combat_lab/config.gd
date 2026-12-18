@@ -9,7 +9,7 @@ const ITEMS := ["med", "air", "bomb"]
 const FX := {"numbers": true, "shake": 1.0, "sparks": 1.0, "beam_width": 1.0, "duration": 1.0}
 const DEFAULT := {
 	"seed": 42, "seconds": 15, "pilot": "manual", "weapon": "pulse", "level": 1,
-	"parts": [], "rounds": -1, "tuning": {}, "armor": 1, "hp_pct": 100, "air_pct": 100,
+	"parts": [], "gems": [], "rounds": -1, "tuning": {}, "armor": 1, "hp_pct": 100, "air_pct": 100,
 	"target": "golem", "count": 2, "health": 0, "distance": 5.0, "still": false,
 	"cover": false, "speed_scale": 1.0, "damage_scale": 1.0, "attack_speed": 1.0,
 	"supplies": {"med": 2, "air": 1, "bomb": 2}, "events": [],
@@ -33,7 +33,7 @@ const VISUAL := {
 	"shake": [0.0, 3.0, .1], "sparks": [0.0, 3.0, .1],
 	"beam_width": [.15, 4.0, .1], "duration": [.1, 4.0, .1]
 }
-const LOADOUT := ["name", "weapon", "level", "parts", "tuning", "armor", "supplies", "rounds",
+const LOADOUT := ["name", "weapon", "level", "parts", "gems", "tuning", "armor", "supplies", "rounds",
 	"med_threshold", "air_threshold", "events", "fx"]
 const ARENA := ["name", "target", "count", "health", "distance", "still", "cover",
 	"speed_scale", "damage_scale", "attack_speed", "pilot", "seconds", "hp_pct", "air_pct", "events"]
@@ -73,6 +73,8 @@ static func _profile_error(c: Dictionary) -> String:
 				if key == "fx": limits = VISUAL.get(k, [])
 				if key == "supplies" and k in ITEMS: limits = [0, 99, 1]
 				if limits.is_empty() or not _number(v[k], limits): return "%s.%s 取值非法" % [key, k]
+		elif key == "gems":
+			if not Arsenal.Gems.valid_pair(v): return "宝石无效，最多两枚且不可重复"
 		elif key == "parts":
 			if not v is Array or v.size() > 2: return "最多两个配件"
 			for item in v:
@@ -123,6 +125,7 @@ static func validate(c: Dictionary) -> String:
 static func profile(c: Dictionary) -> Dictionary:
 	var state := {}
 	Arsenal.fit(state, c.weapon, c.parts, c.level)
+	Arsenal.Gems.fixture(state,c.weapon,c.get("gems",[]))
 	return Arsenal.profile(state, c.weapon, c.tuning)
 
 static func _axis_error(axis: Variant, allowed: Array) -> String:

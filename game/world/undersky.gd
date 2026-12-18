@@ -5,6 +5,7 @@ extends RefCounted
 const Habitat = preload("res://game/world/habitats.gd")
 const Atlas = preload("res://game/world/cavern_atlas.gd")
 const Horizon = preload("res://game/world/horizon.gd")
+const Echoes = preload("res://game/world/echoes.gd")
 const WING = preload("res://game/art/strata/mirages.png")
 const VIEW := Vector2(480, 270)
 const SPRITE := Vector2(32, 24)
@@ -19,6 +20,7 @@ const WEATHER := [
 	Color("6adaff"), Color("ac96ff"), Color("bdce49"), Color("ff8243")
 ]
 var horizon := Horizon.new()
+var echoes := Echoes.new()
 var climate := 0
 var seed_id := 0
 var motion := true
@@ -67,6 +69,7 @@ func paint(c: CanvasItem, cam: Vector2, mine, player: Vector2, t: float) -> void
 	var center := cam + VIEW * 0.5
 	var time := t if motion else 0.0
 	horizon.draw(c,cam,eye,_anchor,seed_id,climate)
+	echoes.paint(c,center,_anchor,horizon.weights(center),seed_id,time,TINT)
 	if Atlas.halo and cam.y < 260:
 		var sun := clampf(1.0 - maxf(center.y, 0.0) / 340, 0.0, 1.0)
 		var q := Vector2(54 - fposmod(cam.x * 0.11, 120), -cam.y - 76)
@@ -163,6 +166,7 @@ static func pool_habitable(mine, cell: Vector2i) -> bool:
 
 func shoal(c: CanvasItem, cam: Vector2, mine, water: Array, t: float) -> void:
 	var clock := t if motion else 0.0
+	var run = c.get("dive") if "dive" in c else null
 	for pool in water:
 		if pool.kind != "water" or pool.height < 13:
 			continue
@@ -187,5 +191,7 @@ func shoal(c: CanvasItem, cam: Vector2, mine, water: Array, t: float) -> void:
 		if z not in [5, 6, 9]:
 			z = 6
 		var frame := posmod(floori(clock * 4.2) + (n >> 7), 4) + (4 if cos(a) < 0 else 0)
+		if run and "ambience" in run:
+			run.ambience.remember(pool.cell,p,t,Rect2(Vector2(frame,z-1)*SPRITE+Atlas.BIAS,SPRITE))
 		c.draw_texture_rect_region(WING, Rect2(p - cam - half, half * 2),
 				Rect2(Vector2(frame, z - 1) * SPRITE + Atlas.BIAS, SPRITE), Color(1, 1, 1, 0.81))

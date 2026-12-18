@@ -1,6 +1,8 @@
 extends RefCounted
 ## 井下遗迹与岩层共用 20 像素网格。部件使用双密度像素，和地质图集一致。
 ## backdrop 与 draw_piece 的位置均已减去 cam。此类只绘图，不碰地形、存档或奖励。
+const Patina=preload("res://game/world/weathering.gd")
+const Frame=preload("res://game/field/ruin_frame.gd")
 const ATLAS = preload("res://game/field/pieces/tiles.png")
 const Rock=preload("res://game/world/cavern_atlas.gd")
 const SitesHabitat=preload("res://game/world/habitats.gd")
@@ -54,10 +56,23 @@ static func backdrop(c: CanvasItem, rect: Rect2, culture: int, t: float, lit: bo
 	_masonry(c,p,s,u)
 	for side in [-1,1]:
 		var base := p + Vector2(x+side*(x-32),0)
-		for j in ceili(s.y/64.0):
-			var row := minf(64.0,s.y-j*64)
-			_part(c,u,Rect2(base+Vector2(-12,j*64),Vector2(24,row)),Rect2(128,0,48,row*2),Color("727993"))
+		# Rear ribs are recessed beams, free of repeated foreground carvings.
+		var dark:Color=COOLED[u].darkened(.22)
+		c.draw_rect(Rect2(base+Vector2(-10,0),Vector2(20,s.y)),Color(dark,.78))
+		for rib in [-8,-5,6]:
+			c.draw_rect(Rect2(base+Vector2(rib,0),Vector2(2,s.y)),Color(COOLED[u].lightened(.28),.46))
+		for k in 3:
+			var row:=roundf(s.y*(k+.28)/3.0)
+			c.draw_rect(Rect2(base+Vector2(-11,row),Vector2(22,3)),INK)
+			c.draw_rect(Rect2(base+Vector2(-11,row),Vector2(20,1)),COOLED[u].lightened(.19))
 		_part(c,u,Rect2(base+Vector2(-24,s.y-16),Vector2(48,16)),Rect2(352,96,96,32),Color("656c89"))
+		# One irregular wing of the portico remains behind the pillars.
+		var face_x:=8 if side<0 else -28
+		for j in 5:
+			var point:=base+Vector2(face_x+j*(1 if side<0 else -1),s.y-8-j*7)
+			var rib_tint:Color=COOLED[u].lightened(.27)
+			c.draw_rect(Rect2(point,Vector2(17-j*2,3)),Color(rib_tint,.32))
+			c.draw_rect(Rect2(point+Vector2(0,3),Vector2(17-j*2,1)),Color(INK,.46))
 		var bx := base+Vector2(-9 if side<0 else -75,0)
 		_part(c,u,Rect2(bx,Vector2(-side*84,72)),Rect2(240,0,112,96),Color("838ba0"))
 		var hanging_at := p+Vector2(1 if side<0 else s.x-24,-3)
@@ -71,6 +86,14 @@ static func backdrop(c: CanvasItem, rect: Rect2, culture: int, t: float, lit: bo
 			c.draw_texture_rect_region(CARVED,Rect2(base+Vector2(-12,-6),Vector2(-side*23,37)),Rect2(340 if side<0 else 384,304,44,72),Color("97846c"))
 		_glow(c,base+Vector2(0,53),29,fire,0.19+0.08*sin(t*3.6+side))
 		_glow(c,base+Vector2(0,53),13,fire,.3+.05*sin(t*3.8))
+	# Chipped, uneven piers cast a small local shadow into the rear wall.
+	if room.has("parts"):
+		var mine=_map(c)
+		if mine:
+			for part in room.parts:
+				if part.kind not in Frame.FRAME or not Frame.has_frame(mine,part.p):continue
+				var q:Vector2=p+Vector2(part.p-room.area.position)*20
+				_glow(c,q+Vector2(12,14),26,INK,.52)
 	# 石台接在后墙上，主浮雕独立装配在台座之上。
 	var size := floorf(minf(107.0,minf(s.x*.46,s.y*.64)))
 	var base_y:=y+size*.40
@@ -247,54 +270,6 @@ static func _ground_shadow(c:CanvasItem,p:Vector2,half_width:float) -> void:
 	c.draw_texture_rect(_halo,Rect2(p-Vector2(half_width,3),Vector2(half_width*2,6)),false,Color("061321c9"))
 	c.draw_texture_rect(_halo,Rect2(p-Vector2(half_width*.75,1.15),Vector2(half_width*1.5,2.3)),false,Color("07121fe1"))
 
-## Use one shaft and one capital for a connected vertical run. Equal
-## collision cells do not imply a row of identical emblems. The carving
-## does not stretch when the player cuts out its middle block.
-static func _colonnade(c:CanvasItem,loc:Vector2,u:int) -> void:
-	var mine=_map(c)
-	var cell:=_tile(c,loc)
-	var up:=0
-	var down:=0
-	if mine!=null and "sites" in mine and mine.sites!=null:
-		var pieces:Dictionary=mine.sites.pieces
-		while up<6 and pieces.get(cell+Vector2i.UP*(up+1),{}).get("kind","")=="column":up+=1
-		while down<6 and pieces.get(cell+Vector2i.DOWN*(down+1),{}).get("kind","")=="column":down+=1
-	var stride:=128.0/float(1+up+down)
-	var tint:Color=[Color("9eabb7"),Color("b0c8b7"),Color("beb9ae"),Color("a4acca")][u]
-	if up+down==0:
-		_part(c,u,Rect2(loc,Vector2(20,20)),Rect2(128,73,48,55),tint)
-	else:
-		_part(c,u,Rect2(loc,Vector2(20,20)),Rect2(128,stride*up,48,stride),tint)
-	if mine==null:return
-	if not mine.solid(cell.x,cell.y-1):
-		crag(c,Rect2(loc+Vector2(0,-4),Vector2(20,12)),8+u,Color("7892a6"))
-	if not mine.solid(cell.x,cell.y+1):
-		crag(c,Rect2(loc+Vector2(0,16),Vector2(20,10)),4+u,Color("688497"))
-	elif down==0:
-		_ground_shadow(c,loc+Vector2(10,20),13)
-
-
-static func _wall(c:CanvasItem,loc:Vector2,u:int) -> bool:
-	var mine=_map(c)
-	if mine==null or not "sites" in mine or mine.sites==null:return false
-	var here:=_tile(c,loc)
-	var pieces:Dictionary=mine.sites.pieces
-	var over:bool=pieces.get(here+Vector2i.UP,{}).get("kind","")=="wall"
-	var under:bool=pieces.get(here+Vector2i.DOWN,{}).get("kind","")=="wall"
-	if not (over or under):return false
-	var v:=posmod(here.y,2)
-	var x:=posmod(here.x,2)
-	_part(c,u,Rect2(loc,Vector2(20,20)),Rect2(352+x*38,v*40,40,40),Color("96a3b8"))
-	var side:Color=[Color("804634"),Color("517572"),Color("7f493a"),Color("63618a")][u]
-	for edge in [0,18]:
-		c.draw_rect(Rect2(loc+Vector2(edge,0),Vector2(2,20)),INK)
-		c.draw_rect(Rect2(loc+Vector2(edge+.5,0),Vector2(1,20)),side)
-	if not over or not under:
-		var y:=0.0 if not over else 17.0
-		_part(c,u,Rect2(loc+Vector2(0,y),Vector2(20,3)),Rect2(128,1,48,9),Color("a0aabc"))
-	return true
-
-
 static func _masonry(c:CanvasItem,p:Vector2,size:Vector2,u:int) -> void:
 	# Irregular courses make a crumbling reveal between the dressed
 	# interior and the exposed cave. Keep exposed corners transparent.
@@ -332,10 +307,11 @@ static func draw_piece(c: CanvasItem, p: Vector2, culture: int, kind: String, st
 	if kind=="door":
 		_gate_leaf(c,loc,u,status)
 		return
-	if kind=="column" and status==0:
-		_colonnade(c,loc,u)
-		return
-	if kind=="wall" and status==0 and _wall(c,loc,u):return
+	if kind in Frame.FRAME and status==0:
+		var field=_map(c)
+		if field!=null and "sites" in field and field.sites!=null:
+			Frame.paint(c,field,_tile(c,loc),loc,kind,u)
+			return
 	if kind in ["chest","pot","crate","plate","lever","rotor","tablet"]:
 		var mine=_map(c)
 		var cell:=_tile(c,loc)
@@ -556,6 +532,8 @@ static func fringe(c:CanvasItem,rect:Rect2,culture:int,t:float,room:Dictionary={
 				if not cave.solid(roof.x+1,roof.y):east=minf(x+20,east)
 				width=east-left
 			crag(c,Rect2(left,a.y-h*.24 if cover else a.y,width*z,h),4+var_id,Color(rock_ceiling,.94))
+	if live and "sites" in cave and cave.sites:
+		_weather(c,a,cave,room,ground,rock_ceiling,t)
 	# 前排承重柱上有灯座，后墙同位灯不会被柱子遮成一团亮斑。
 	if live:
 		for side in [-1,1]:
@@ -566,6 +544,93 @@ static func fringe(c:CanvasItem,rect:Rect2,culture:int,t:float,room:Dictionary={
 			_glow(c,base+Vector2(0,53),25,TINT[u],.11+.06*sin(t*3.8+side))
 			_glow(c,base+Vector2(0,53),13,TINT[u],.32+.04*sin(t*3.8))
 
+
+## Sample the same continuous matrix as ordinary rock. The broken contour
+## uses a world-space phase so a root does not restart every twenty pixels.
+static func _shoulder(c:CanvasItem,cell:Vector2i,seam:Vector2,side:int,cave,tone:Color)->void:
+	if cave.tile(cell.x+side,cell.y) not in ["rock","dense","stone"]:return
+	var key:int=cave.seed_id
+	var x:=posmod(cell.x+key,32)*40
+	var y:=posmod(cell.y+key/37,24)*40
+	if cave._art:tone=cave._art._vertex_tint(cell)
+	for k in 10:
+		var j:=cell.y*10+k
+		var dk:=sin(j*.21+cell.x)+.58*sin(j*.7+key)+.18*cos(j*2.7)
+		var w:=clampi(roundi(4+dk*3.75),0,11)
+		if not w:continue
+		var left:=0 if side<0 else 20-w
+		var tex:=Vector2(x+left*2,y+k*4)
+		var q:=seam+Vector2(0 if side<0 else -w,k*2)
+		var dst:=Rect2(q,Vector2(w,2))
+		var tint:=tone.lerp(Color("99aebd"),.1)
+		c.draw_texture_rect_region(Rock.MATRIX,dst,Rect2(tex+Rock.BIAS,dst.size*2),tint)
+		var edge:=q+Vector2(w-1 if side<0 else 0,0)
+		c.draw_rect(Rect2(edge,Vector2(1,2)),Color(INK,.95))
+		c.draw_rect(Rect2(edge+Vector2(side,0),Vector2(.5,2)),Color(tint,.46))
+		c.draw_rect(Rect2(edge-Vector2(side*2,0),Vector2(2,2)),Color(INK,.3))
+
+
+## Border treatment is a separate pass so the root shadows, brick lips
+## and broken arches overlap adjacent surviving pieces in either direction.
+static func _weather(c:CanvasItem,origin:Vector2,cave,room:Dictionary,ground:Color,roof:Color,t:float)->void:
+	var area:Rect2i=room.area
+	var hue:=Color.WHITE.lerp(ground,.44)
+	var u:int=room.culture
+	var climate:=0
+	if cave._art:climate=cave._art._sky_key
+	for part in room.parts:
+		var cell:Vector2i=part.p
+		var tile:Vector2i=cell-area.position
+		var q:=origin+Vector2(tile)*20
+		if not Rect2(-37,-37,554,344).has_point(q):continue
+		if cave.tile(cell.x,cell.y)!="site_wall":continue
+		var h:=absi(hash(Vector3i(cell.x,cell.y,cave.seed_id+u)))
+		var zone:=SitesHabitat.zone_at(cell.x,cell.y,cave.seed_id,climate)
+		var top:=tile.y==0
+		var foot:=tile.y==area.size.y-1
+		var outer:=tile.x==0 or tile.x==area.size.x-1
+		if top:
+			var held:bool=cave.solid(cell.x,cell.y-1)
+			var side:=1 if tile.x<7 else -1
+			if held:
+				# Broken shoulder slips across the junction, all inside
+				# the head of the beam when its neighbours have been dug.
+				crag(c,Rect2(q+Vector2(-2,-9),Vector2(side*24,20)),4+h%4,Color(roof.lightened(.25),.88))
+			if (h%4==1 or outer) and not held:
+				Patina.fragment(c,q+Vector2(8+(h>>4)%5,0),zone,h/11,false,false,Color(hue,.84))
+			if h%4==1 and zone in [1,4,5,6,7,8,9,11,12]:
+				Patina.fragment(c,q+Vector2(10,20),zone,h,false,true,Color(hue,.81))
+		if foot:
+			# A short apron of loose earth binds multiple floor pieces.
+			# The tread stays flat at the player collision plane.
+			if outer or h%5==0:
+				Patina.fragment(c,q+Vector2(10,1),zone,h,false,false,Color(hue,.89))
+			if not cave.solid(cell.x,cell.y+1):
+				crag(c,Rect2(q+Vector2(-2,7),Vector2(23,16)),4+h%4,Color(ground.lightened(.32),.94))
+				if h%2==1:Patina.fragment(c,q+Vector2(10,18),zone,h/7,false,true,Color(hue,.84))
+		if not outer:continue
+		var side:=-1 if tile.x==0 else 1
+		var x:=cell.x+side
+		var against:bool=cave.solid(x,cell.y)
+		var seam:=q+Vector2(0 if side<0 else 20,0)
+		if against:
+			_shoulder(c,cell,seam,side,cave,ground)
+			if (tile.y==1 or tile.y==5) and cave.tile(x,cell.y) in ["rock","dense"]:
+				var bend:=5+(h>>8)%8
+				var edge:=seam+Vector2(side*2,bend)
+				crag(c,Rect2(edge-Vector2(13,8),Vector2(-side*26,19)),8+h%4,Color(hue,.93))
+				Patina.fragment(c,edge-Vector2(0,4),zone,h/7,false,false,Color(hue,.92))
+		elif top or foot:
+			crag(c,Rect2(seam+Vector2(-11-side*6,-2),Vector2(-side*24,21)),(4 if top else 0)+h%4,hue)
+		if top and not against:
+			# A frayed braid drapes from the corbel, not from empty air.
+			var cord:=seam+Vector2(-side*4,8)
+			for j in 22:
+				var dx:=roundf(sin(t*1.3+j*.23)*j*.053)
+				c.draw_rect(Rect2(cord+Vector2(dx,j),Vector2(1.5,1)),COOLED[u])
+				if j%4==1:c.draw_rect(Rect2(cord+Vector2(dx-.5,j),Vector2(2.5,1)),TINT[u].darkened(.42))
+			_spot(c,cord+Vector2(0,22),TINT[u],1.4)
+			_glow(c,cord+Vector2(0,22),8,TINT[u],.36)
 
 ## The first marker is hewn in a single rock spur. Four separate pieces
 ## leave the real wall and its glow visible through the broken silhouette.

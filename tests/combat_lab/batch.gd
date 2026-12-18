@@ -36,7 +36,7 @@ static func flags(args: PackedStringArray) -> Dictionary:
 		elif switch in ["--config", "--out", "--seeds", "--weapons", "--targets", "--screenshot", "--frame", "--tab"]:
 			if pair.size() != 2 or pair[1].is_empty(): return {"error": "%s 缺少值" % switch}
 			if switch in ["--frame", "--tab"]:
-				var limit := 3 if switch == "--tab" else 18000
+				var limit := 4 if switch == "--tab" else 18000
 				if not pair[1].is_valid_int() or int(pair[1]) < 0 or int(pair[1]) > limit:
 					return {"error": "%s 取值非法" % switch}
 			opts[switch] = pair[1]

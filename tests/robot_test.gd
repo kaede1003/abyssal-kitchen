@@ -55,12 +55,12 @@ func _check_atlas() -> void:
 		for index in row:
 			_check(0 < index and index < Atlas.PARTS.size(),"Tool %d" % index)
 	for sequence in Atlas.FRAMES:
-		_check(sequence.size() == 8,"Animation length")
+		_check(sequence.size() == Atlas.STEPS and Atlas.STEPS >= 24,"Animation length")
 		for pose in sequence:
 			_check(pose.size() == 6 and pose[5] in [0,1],"Pose layout")
 			for part in [pose[0],pose[1]]:
 				_check(0 <= part and part < Atlas.PARTS.size(),"Pose reference %d" % part)
-	for action in ["aim","dig","shoot","jump","walk","climb","cook","serve","hurt","wave","idle"]:
+	for action in ["aim","dig","shoot","jump","walk","climb","cook","serve","hurt","wave","idle","jet","fall","swim","land"]:
 		for gear in ["none","drill","pulse","blade"]:
 			_check(Robot._pose(action,gear) in Robot.CLIPS,"Supported pose "+action+" "+gear)
 

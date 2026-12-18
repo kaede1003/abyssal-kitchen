@@ -22,13 +22,16 @@ const ORE_COLORS := {
 	"stone": "a4b0bf", "ore": "ffa575", "crystal": "57ecff", "spice": "ff705b",
 	"cap": "90f6b9", "meat": "ffac8e", "eel": "9abfff", "relic": "ffdb6e",
 	"chip": "c199ff", "core": "ffcb59", "rock": "887789", "gate": "ffe187",
-	"dense": "719ab5",
+	"dense": "719ab5", "sand":"df9e55","spire":"ae98ec","icicle":"ade8ff",
 }
 
 var cave := Caverns.new()
 var rope := Tether.new()
+var debris:=preload("res://game/world/debris.gd").new()
 var fauna := Fauna.new()
 var life
+var ambience:=preload("res://game/world/cave_air.gd").new()
+var shops:=preload("res://game/world/shops.gd").new()
 var flora
 var view
 var hud
@@ -51,6 +54,8 @@ var grounded := false
 var climbing := false
 # The old suspended flag is animation state only. No free-space brake.
 const JET_CAPACITY := 1.5
+const REPAIR_WAIT:=4.5
+var repair_wait:=0.0
 var jet_fuel := JET_CAPACITY
 var jet_held := false
 var jet_burst := 0.0
@@ -126,6 +131,9 @@ static func cache_pos(cache: Dictionary) -> Vector2:
 static func tile_title(kind: String) -> String:
 	match kind:
 		"rock": return "碎岩"
+		"icicle": return "悬冰锥"
+		"spire": return "垂晶"
+		"sand": return "流沙"
 		"dense": return "致密岩"
 		"gate": return "遗迹封印"
 		"site_wall": return "遗迹石墙"
@@ -171,6 +179,7 @@ func _ready() -> void:
 	vel = Vector2(saved.get("vx", 0.0), saved.get("vy", 0.0))
 	death_cause = saved.get("death", "")
 	_braked = saved.get("braked", not cave.solid(int(s.site_x), 0))
+	repair_wait=clampf(saved.get("repair_wait",0.0),0.0,REPAIR_WAIT)
 	jet_fuel = clampf(saved.get("jet", JET_CAPACITY),0.0,JET_CAPACITY)
 	fall_distance = maxf(0.0,saved.get("fall",0.0))
 	rope.setup(cave, Vector2((int(s.site_x) + 0.5) * TILE, -FOOT.y),
@@ -193,6 +202,8 @@ func _ready() -> void:
 	life.setup(self)
 	flora = preload("res://game/world/dive_flora.gd").new()
 	flora.setup(self)
+	shops.setup(self)
+	ambience.setup(self)
 	if hp <= 0.0:
 		show_card("death")
 	sync_save()
@@ -216,7 +227,7 @@ func sync_save() -> void:
 		"vx": vel.x, "vy": vel.y, "facing": facing, "safe": invincible,
 		"death": death_cause, "rope": rope.packed(), "braked": _braked,
 		"reload": strike_cooldown, "interval": strike_interval, "siphon": siphon_timer,
-		"foes": fauna.packed(), "jet": jet_fuel, "fall": fall_distance,
+		"foes": fauna.packed(), "jet": jet_fuel, "fall": fall_distance, "repair_wait":repair_wait,
 	}
 	if field_kit:
 		Game.s.dive.field_kit = field_kit.packed()
@@ -292,7 +303,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					KEY_E:
 						if _closest_cache() >= 0:
 							collect_cache()
-						elif not harvest.use(self,NONE) and not cave.sites.use(self,NONE) and not (life and life.use(self,NONE)) and not (flora and flora.use(self,NONE)):
+						elif not shops.use(self,NONE) and not harvest.use(self,NONE) and not cave.sites.use(self,NONE) and not (life and life.use(self,NONE)) and not (flora and flora.use(self,NONE)):
 							collect_cache()
 					_: return
 		get_viewport().set_input_as_handled()
@@ -305,7 +316,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					collect_cache()
 					get_viewport().set_input_as_handled()
 					return
-				if harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
+				if shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
 					get_viewport().set_input_as_handled()
 					return
 				if life and life.use(self, tile_at(pointer())):
@@ -473,6 +484,9 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	_breathe(dt)
 	if field_kit:
 		field_kit.tick(self,dt)
+		if field_kit.exposure=="mask" and not climbing and combat_tuning.is_empty():
+			ambience.rate+=field_kit.intensity
+	ambience.tick(self,dt)
 	if hp > 0.0:
 		fauna.tick(dt)
 		if life:life.tick(self,dt)
@@ -487,6 +501,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 
 
 func _tick_timers(dt: float) -> void:
+	repair_wait=maxf(0.0,repair_wait-dt)
 	firing = maxf(0.0, firing - dt)
 	invincible = maxf(0.0, invincible - dt)
 	strike_cooldown = maxf(0.0, strike_cooldown - dt)
@@ -530,6 +545,12 @@ func wet() -> bool:
 
 
 func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
+	if debris.buried>0.0:
+		vel=Vector2.ZERO
+		fall_distance=0.0
+		climbing=false
+		suspended=false
+		return
 	rope.taut = false
 	var thrust:= (jet_held or jet_burst>0.0) and not (down or reel or _braked) and jet_fuel>0.0001
 	jet_burst=maxf(0.0,jet_burst-dt)
@@ -643,11 +664,22 @@ func _dry_landing()->bool:
 	return true
 
 
+# A pressure regulator offsets part of the *extra* air cost, in
+# addition to the tank's physical capacity. The shallow rim stays safe.
+static func air_rate(metres:int,tank:int)->float:
+	var depth_below_rim:=maxf(0,metres-8)
+	var pressure:=.006*depth_below_rim+.000052*depth_below_rim*depth_below_rim
+	return 1.0+pressure*(1.0-.095*clampi(tank-1,0,3))
+
+
 func _breathe(dt: float) -> void:
+	ambience.rate=debris.SAND_DRAIN if debris.buried>0.0 else 0.0
 	if depth <= 0:
 		oxygen = minf(air_max, oxygen + dt * 12.0)
 	else:
 		var drain := 1.0 + maxf(0.0, depth - 25.0) * 0.006
+		if cave.continental:
+			drain = air_rate(depth,Game.s.gear.oxygen)
 		if submerged:
 			drain *= 2.0 if exposure == "water" else 1.55
 			if exposure == "water" and Game.s.get("hull",0) == 1:
@@ -657,6 +689,7 @@ func _breathe(dt: float) -> void:
 				Sound.fx("hiss" if exposure == "lava" else "bubble")
 			if int(elapsed * 60.0) % 9 == 0:
 				view.bubbles(actor, exposure)
+		ambience.rate+=drain
 		oxygen = maxf(0.0, oxygen - drain * dt)
 	if exposure == "lava":
 		hurt(13.0, actor, "熔岩灼伤")
@@ -792,6 +825,9 @@ func _survey_pointer() -> void:
 
 
 func find_tile(direction: Vector2) -> Vector2i:
+	if debris.buried>0.0:
+		var pocket:=debris.cover(cave,actor,Tether.HALF)
+		if pocket!=NONE:return pocket
 	if direction.is_zero_approx():
 		return NONE
 	var previous := NONE
@@ -916,7 +952,11 @@ func use_supply(id: String) -> void:
 		return
 	match id:
 		"med":
-			var amount := minf(hp_max - hp, ceilf(hp_max * 0.55))
+			if repair_wait>0.0:
+				hint("修复冷却  %.1f s"%repair_wait,.65)
+				return
+			if cave.continental:repair_wait=REPAIR_WAIT
+			var amount := minf(hp_max - hp, ceilf(hp_max * 55.0 / 100.0))
 			hp += amount
 			hud.float_text(actor, "生命 +%d" % int(amount), Color("80efaa"))
 			Sound.fx("pickup")
@@ -1093,6 +1133,8 @@ func break_support(cell: Vector2i) -> bool:
 
 func _step_terrain(dt: float) -> void:
 	var events := cave.step(dt)
+	debris.tick(self,dt)
+	ambience.events(self,events)
 	if cave.get("sites") != null:
 		cave.get("sites").tick(self,dt)
 	if events.is_empty():
@@ -1119,14 +1161,19 @@ func _step_terrain(dt: float) -> void:
 			"fall":
 				if flora:
 					flora.crush(self, cell)
-				if fauna.has_method("rock_hit"):
-					fauna.rock_hit(cell, kind, e[3])
-				if absf(actor.x - p.x) < 14.8 and absf(actor.y - p.y) < 16.5:
-					hurt(15 if heavy else 6, p, "致密岩挤压" if heavy else "碎岩坠落")
+				debris.contact(self,cell,kind,p,e[3])
+			"steam","fume":
+				settled=true
+			"splash":
+				if near:
+					debris.plume(p,kind,true,e[3])
+					if not landing:Sound.fx("splash")
 			"land":
-				settled = settled or heavy
+				settled = settled or heavy or kind=="sand"
 				if near:
 					landing = true
+					if cave.fluid_level(cell.x,cell.y)==0 and dust<24:
+						debris.plume(p+Vector2(0,8),kind)
 					if dust < 32:
 						dust += 1
 						var tint := Color("9adce5" if heavy else "e2ab81")
@@ -1174,6 +1221,7 @@ func _nearest_gap(origin: Vector2i, body := Vector2(6, 7)) -> Vector2:
 
 
 func _secure_occupants() -> void:
+	debris.settle(self)
 	if rope.protect():
 		vel = Vector2.ZERO
 		suspended = false
@@ -1187,9 +1235,26 @@ func _secure_occupants() -> void:
 			entry.x = free.x
 			entry.y = free.y
 	for mob in fauna.mobs:
+		if debris.cover(cave,mob.p,Vector2(6,7))!=NONE:continue
 		var body := Vector2(25, 27) if mob.kind == "boss" else Vector2(6, 7)
 		var a := tile_at(mob.p - body + Vector2.ONE * 0.01)
 		var b := tile_at(mob.p + body - Vector2.ONE * 0.01)
 		if cave.solid(a.x, a.y) or cave.solid(a.x, b.y) or cave.solid(b.x, a.y) or cave.solid(b.x, b.y):
 			mob.p = _nearest_gap(tile_at(mob.p), body)
 			mob.vel = Vector2.ZERO
+
+func issue_gem(cell:Vector2i,culture:int)->void:
+	if not cave.continental:return
+	var roll:=posmod(hash(Vector3i(cave.seed_id,cell.x,cell.y)),100)
+	# First chest guarantees a stone. Richer rolls come from deeper sites.
+	if Game.s.world.get("found_gem",false) and roll>=42:return
+	var pool:=6 if cell.y>=58 else 4
+	var base:=posmod(hash(Vector3i(cell.x,cell.y,culture+cave.seed_id)),pool)
+	for n in pool:
+		var id:String=Arsenal.Gems.IDS[(base+n)%pool]
+		if not Arsenal.Gems.grant(Game.s,id):continue
+		Game.s.world.found_gem=true
+		view.burst(center_of(cell),Arsenal.Gems.TINT[id],13,42)
+		hud.float_text(center_of(cell)+Vector2.UP*22,Arsenal.Gems.LABELS[id]+" +1",Arsenal.Gems.TINT[id])
+		Game.log_line("遗迹宝石 · "+Arsenal.Gems.LABELS[id])
+		return

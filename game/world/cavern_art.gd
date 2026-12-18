@@ -2,12 +2,14 @@ extends RefCounted
 ## Cave visuals in native 480×270 art pixels. The foreground pass is drawn
 ## over the characters, keeping the waterline visible when submerged.
 
+const Loose=preload("res://game/world/loose_strata.gd")
 const Atlas = preload("res://game/world/cavern_atlas.gd")
 const Depth = preload("res://game/world/cavern_depth.gd")
 const Vista = preload("res://game/art/vista.gd")
 const Habitats = preload("res://game/world/habitats.gd")
 const Cascade = preload("res://game/world/cascade.gd")
 const CURRENTS = preload("res://game/art/strata/currents.png")
+const Weathering=preload("res://game/world/weathering.gd")
 const Ledge = preload("res://game/world/ledge.gd")
 const NEIGHBOURS := Atlas.PORTS
 const CANOPY := [0, 3, 0, 0, 1, 4, 4, 5, 2, 4, 8, 8, 5, 4, 7, 6, 8]
@@ -132,6 +134,7 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 			_slab(c, at, block.kind, block.variation)
 		else:
 			_terrain(c, at, block, mine)
+			Weathering.render(c,block,at,t if _depth.atmosphere.motion else 0.0)
 			if block.cracked:
 				_fault(c, at, t)
 			elif block.socket:
@@ -327,10 +330,10 @@ func _make_block(mine, x: int, y: int) -> Block:
 	if kind.begins_with("site_"):
 		return null
 	var shadow := 0
-	if kind == "air" or LIQUID.has(kind):
+	if kind in ["air","icicle","spire"] or LIQUID.has(kind):
 		for i in NEIGHBOURS.size():
 			var q: Vector2i = Vector2i(x, y) + NEIGHBOURS[i]
-			if mine.solid(q.x, q.y):
+			if mine.solid(q.x, q.y) and mine.tile(q.x,q.y) not in ["icicle","spire"]:
 				shadow |= 1 << i
 		if not shadow and kind == "air":
 			return null
@@ -355,7 +358,7 @@ func _make_block(mine, x: int, y: int) -> Block:
 	b.left = not mine.solid(x - 1, y)
 	b.right = not mine.solid(x + 1, y)
 	b.below = not mine.solid(x, y + 1)
-	if kind != "gate" and kind != "bedrock":
+	if kind not in ["gate","bedrock","icicle","spire"]:
 		b.deposit = Atlas.ORES.find(kind)
 		_substrate(mine, b)
 		Ledge.exposure(mine, b)
@@ -425,10 +428,35 @@ func _substrate(mine, b: Block) -> void:
 
 
 func _terrain(c: CanvasItem, p: Vector2, b: Block, _mine) -> void:
+	if b.kind in ["sand","icicle","spire"]:
+		Loose.draw(c,p,b.kind,b.variation,b.cell.x,b.cell.y,b.above,b.below,false,0.0,_mine)
+		return
 	if b.above and b.cell.y == 0:
 		_piece(c, p, 16 + (b.variation >> 6) % 4, b.zone)
+	if b.kind=="obsidian":
+		_glass(c,p,b)
 	if b.kind == "dense":
 		_basalt(c, p, b.cell, b.habitat, b.variation)
+
+
+func _glass(c:CanvasItem,p:Vector2,b:Block)->void:
+	# Splintered volcanic glass, polished only on the exposed edge.
+	c.draw_rect(Rect2(p,BLOCK),Color("140e2ebd"))
+	var sheen:=Color("9bafe6")
+	for j in 3:
+		var u:=(b.variation>>(3*j))%5
+		var x:=j*6+u
+		var h:=4+((b.variation>>(j*5))%6)
+		for k in h:
+			var span:=mini(4,mini(k+1,h-k))
+			var at:=p+Vector2(mini(20-span,x+(h-k)/3),3+k+u)
+			c.draw_rect(Rect2(at,Vector2(span,1)),Color("30244b"))
+			c.draw_rect(Rect2(at,Vector2(1,1)),Color(sheen,.82-k*.065))
+	if b.above:
+		_r(c,p,0,0,20,2,Color("544080"))
+		_r(c,p,(b.variation%10),0,7,1,sheen)
+	if b.left:_r(c,p,0,2,1,17,Color("5e557f"))
+	if b.right:_r(c,p,19,2,1,18,Color("100d26"))
 
 
 func _meniscus(c: CanvasItem, mine, pool: Block, cam: Vector2, t: float) -> void:
@@ -508,13 +536,18 @@ static func _profile(mine, pool: Block) -> void:
 	if not pool.above or pool.height < 3:
 		return
 	var y := pool.cell.y
+	var row:int=y*mine.width+mine.half_width
+	var current=mine.physics.stream(row+pool.cell.x)
+	var falling:bool=current!=null and current.falling
 	var sides := Vector2i(pool.height, pool.height)
 	for i in 2:
 		var x := pool.cell.x + i * 2 - 1
 		if mine.tile(x, y) != pool.kind:
 			continue
-		if mine.physics.stream(y*mine.width+mine.half_width+x) and not mine.physics.airborne(y*mine.width+mine.half_width+pool.cell.x):
-			continue
+		# Interpolate within a common sheet. Crossing a bank-to-jet
+		# boundary instead would paint an unsupported horizontal lip.
+		var edge=mine.physics.stream(row+x)
+		if falling!=(edge!=null and edge.falling):continue
 		var h := roundi(mine.fluid_level(x, y) * TILE)
 		if h > 2 and abs(h - pool.height) > 1:
 			sides[i] = roundi((pool.height + h) * 0.5)
@@ -536,7 +569,12 @@ func _liquid(c: CanvasItem, p: Vector2, pool: Block, t: float, mine) -> void:
 	var is_lava := kind == "lava"
 	p.y += TILE - height
 	if height <= 2:
-		_r(c, p, h % 11, 0, 4 + h % 6, 1, Color(palette[1], 0.34 if height == 1 else 0.52))
+		# Small residual drops cannot form an isolated flat plate.
+		if not pool.cascade and mine.fluid_level(pool.cell.x,pool.cell.y)<.035:
+			_r(c,p,2+h%11,0,3+h%4,1,Color(palette[1],.38))
+		else:
+			_r(c,p,0,0,TILE,height,Color(palette[2],.72))
+			_r(c,p,0,0,TILE,1,Color(palette[1],.74 if height==1 else .86))
 		return
 	# Sample one continuous current in world coordinates. Liquid depth,
 	# surface foam and caustics follow the actual height of the water table.
@@ -716,6 +754,9 @@ func _falling(mine, c: CanvasItem, cam: Vector2, t: float) -> void:
 		var left:=i%width>0 and _joined(moving,i-1,b.offset)
 		var right:=i%width<width-1 and _joined(moving,i+1,b.offset)
 		if b.delay>0:p.x+=1 if b.delay%4<2 else -1
+		if b.kind in ["sand","icicle","spire"]:
+			Loose.draw(c,p,b.kind,h,x,sy,not above,not below,true,t)
+			continue
 		var habitat:=Habitats.zone_at(x,sy,mine.seed_id,_depth.atmosphere.climate)
 		var tint:=_vertex_tint(Vector2i(x,sy))
 		var src:=Vector2(posmod(x+mine.seed_id,32),posmod(sy+mine.seed_id/37,24))*INSET

@@ -25,13 +25,23 @@ func setup(dive) -> void:
 		_world["life"]=_day
 	actors.clear()
 	for slot in _day.roster:
-		if _day.taken.has(slot.id):continue
+		if _day.taken.has(slot.id) or _day.get("casualties",{}).has(slot.id):continue
 		var record:=Data.row(slot.id)
 		if record.is_empty():continue
 		var m:=Motion.actor(slot,record)
+		if m.kind==5 and not slot.has("freshwater"):
+			slot.freshwater=dive.cave.tile(slot.x,slot.y)=="water"
 		m.known=known.has(slot.id)
 		actors.append(m)
 		Motion.pose(dive,m,dive.elapsed,_climate)
+
+
+# Environmental deaths never count as a harvest, a catalogue unlock
+# or a combat kill. The local-day census is also used on reload.
+func poisoned(index:int)->void:
+	if not _day.has("casualties"):_day.casualties={}
+	_day.casualties[actors[index].id]=true
+	actors.remove_at(index)
 
 
 func tick(dive,_dt:float) -> void:

@@ -1,5 +1,20 @@
 # 第一里程碑技术验收
 
+## 洞窟生态与光效
+
+| 场景 | 核验内容 |
+|---|---|
+| air_test | 造氧口、跨天与存档，毒液扩散、淡水鱼、面具、毒雾致死 |
+| collapse_test | 动态落石、流沙掩埋、钻出、窒息、冰锥与晶刺 |
+| difficulty_test | 同尺寸地图的深度曲线、医疗冷却、存档与氧气罐独立使用 |
+| bazaar_test | 六处地下商店、物资交易、限购与存档 |
+| gem_test | 有序组合、库存、宝箱、战斗与遮挡 |
+| motion_test | 主厨姿态、首领关节和长虫骨链 |
+| ruin_finish | 四类遗迹的拼接和破损、16 个生境 |
+| volley_test | 五件武器、隔墙开火、六种宝石的实弹命中与视觉路径 |
+
+需要复拍特效时，将环境变量 `VOLLEY_DIR` 指向一个已创建的空目录，在图形会话中运行 `godot --resolution 960x540 --fixed-fps 60 res://tests/volley_test.tscn`。12 组各拍 60 帧，使用战斗实验室预置装备、静止目标、1.55 倍镜头和正式的战斗渲染。每秒播放 60 帧为原速，30 帧为半速。设置 `VOLLEY_STILLS=1` 只保留各组四个关键帧。环境与遗迹对照图使用固定机位，关闭 HUD 与视野迷雾。宝石伤害批测参数见 [gems.json](../tests/combat_lab/gems.json)。
+
 ## 洞窟物理与追击战
 
 使用 Godot 4.7.2，按默认 60 Hz 跑 `tools/qa.sh`。本轮附加场景可用 `godot --headless --fixed-fps 60 res://tests/场景名.tscn` 单独运行。
