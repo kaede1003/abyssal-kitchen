@@ -31,6 +31,7 @@ var _camp_hud: Control
 func _ready() -> void:
 	size = UI.RECT.size
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var camp := get_parent()
 	if camp and "hud" in camp and camp.hud is Control and camp.hud.visible:
 		_camp_hud = camp.hud

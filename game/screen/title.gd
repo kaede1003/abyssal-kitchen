@@ -18,6 +18,7 @@ var clock := 0.0
 var cursor: Control
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var view := Surface.new()
 	view.title = true
 	add_child(view)

@@ -14,6 +14,7 @@ var skip: Button
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if Game.s.phase=="intro" and Game.s.intro_page==0:
 		_comic()
 	elif Game.s.phase=="ending":
@@ -40,6 +41,10 @@ func _flight(kind: String) -> void:
 	stage_time=0
 	page=UI.layer(self)
 	flight=Flight.new()
+	flight.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var flight_mat := ShaderMaterial.new()
+	flight_mat.shader = preload("res://game/art/pixel_crisp.gdshader")
+	flight.material = flight_mat
 	var site:Dictionary=Game.launch_site()
 	flight.setup(site,kind!="entry",Game.s.phase=="intro")
 	page.add_child(flight)

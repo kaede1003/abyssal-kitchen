@@ -56,7 +56,7 @@ func setup(below:bool) -> void:
 func _ready() -> void:
 	size=UI.RECT.size
 	mouse_filter=Control.MOUSE_FILTER_STOP
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	if selected.is_empty():setup(false)
 	_button("Close",Rect2(1353,48,68,68),handle_back,"收起武装台    Esc")
 	_button("Jewels",Rect2(409,332,247,64),_jewels,"镶嵌宝石    R")

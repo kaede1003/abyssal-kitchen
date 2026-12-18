@@ -183,6 +183,10 @@ static func icon(parent: Node, id: String, center: Vector2, scale_factor: float=
 	var i := PixelIcon.new()
 	i.key = id
 	i.factor = scale_factor
+	i.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://game/art/pixel_crisp.gdshader")
+	i.material = mat
 	var half := Vector2.ONE * 6 * scale_factor
 	place(parent,i,Rect2(center-half,half*2))
 	return i

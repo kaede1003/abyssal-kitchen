@@ -8,6 +8,7 @@ var help_index := 0
 var owner_game: Control
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	owner_game = get_parent()
 
 func draw_page(id: String) -> void:

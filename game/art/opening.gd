@@ -68,11 +68,15 @@ var _fold := 0.0
 func _ready() -> void:
 	size = Vector2(1440,810)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var crisp_mat := ShaderMaterial.new()
+	crisp_mat.shader = preload("res://game/art/pixel_crisp.gdshader")
 	for i in 6:
 		var frame := Polygon2D.new()
 		frame.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 		var art := Art.new()
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		art.material = crisp_mat
 		art.setup(i)
 		frame.add_child(art)
 		add_child(frame)

@@ -18,10 +18,15 @@ class FlyBy extends Node2D:
 		Vista.ship(self,Vector2(896+cos(elapsed*.55)*100,265+sin(elapsed*.9)*31),elapsed,1,.86,4.)
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	planet=Planet.new(Game.s.biome,Game.s.seed_id,187,true)
 	add_child(planet)
 	planet.point(Vector2(1124,405),t)
 	var pass_by:=FlyBy.new()
+	pass_by.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var ship_mat := ShaderMaterial.new()
+	ship_mat.shader = preload("res://game/art/pixel_crisp.gdshader")
+	pass_by.material = ship_mat
 	add_child(pass_by)
 	UI.label(self,"故事完成    /    %s重燃"%Game.s.ship_name,Rect2(80,63,830,58),22,UI.MINT)
 	UI.label(self,Game.FireArchive.ending(Game.s),Rect2(76,130,801,99),59,UI.CREAM)

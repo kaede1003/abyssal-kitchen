@@ -101,10 +101,12 @@ static func _stroke(c:CanvasItem, line:PackedVector2Array, color:Color, r:float)
 
 static func _point(c:CanvasItem,p:Vector2,color:Color,s:float) -> void:
 	var v:=p.round()
-	c.draw_circle(v,s*1.36,Color(color,color.a*.19))
-	c.draw_line(v-Vector2(s,0),v+Vector2(s,0),color,1.4)
-	c.draw_line(v-Vector2(0,s),v+Vector2(0,s),color,1.4)
-	c.draw_rect(Rect2(v-Vector2.ONE,Vector2(2,2)),Color(IVORY,color.a))
+	Stage.halo(c,v,s*2.35,color,color.a*.52)
+	c.draw_line(v-Vector2(s*1.15,0),v+Vector2(s*1.15,0),color,1.4)
+	c.draw_line(v-Vector2(0,s*1.15),v+Vector2(0,s*1.15),color,1.4)
+	c.draw_line(v-Vector2(s*0.65,s*0.65),v+Vector2(s*0.65,s*0.65),Color(IVORY,color.a*.68),0.9)
+	c.draw_line(v-Vector2(s*0.65,-s*0.65),v+Vector2(s*0.65,-s*0.65),Color(IVORY,color.a*.68),0.9)
+	c.draw_circle(v,maxf(1.1,s*0.36),Color(IVORY,color.a))
 
 
 static func _edge(c:CanvasItem,cam:Vector2,e:Dictionary,u:float,color:Color,width:float) -> void:

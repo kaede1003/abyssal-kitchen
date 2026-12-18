@@ -131,10 +131,19 @@ func _button(rect: Rect2, callback: Callable, accessible: String, hint := "") ->
 	return button
 
 
+var _hero: Control
+
 func _ready() -> void:
 	size = UI.RECT.size
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_hero = UI.layer(self)
+	_hero.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var crisp := ShaderMaterial.new()
+	crisp.shader = preload("res://game/art/pixel_crisp.gdshader")
+	_hero.material = crisp
+	_hero.draw.connect(_draw_hero)
+	draw.connect(_hero.queue_redraw)
 	_load_book()
 	for k in TABS.size():
 		tabs.append(_button(Rect2(0,166,68,53), _filter.bind(k), TABS[k]))
@@ -577,9 +586,30 @@ func _purpose() -> void:
 		draw_rect(Rect2(start - 4,641,w+48,2), tint)
 
 
+func _picture_on(c: CanvasItem, id: String, p: Vector2, edge: float) -> void:
+	if not _stock_data.has(id):
+		Cast.item(c, p, id, edge / 12.0)
+		return
+	var texture := Artwork.texture(id)
+	if texture == null:
+		return
+	var size_px := Vector2.ONE * edge
+	var rect := Rect2((p - size_px * .5).round(), size_px)
+	var shadow := rect
+	shadow.position.y += roundf(edge * .052)
+	c.draw_texture_rect(texture, shadow, false, Color("59281838") if p.x > 830 else Color("030a1ba9"))
+	c.draw_texture_rect(texture, rect, false)
+
+
+func _draw_hero() -> void:
+	if current.is_empty():
+		_picture_on(_hero, "pack", PRODUCT_CENTER + Vector2(0,47), 100)
+	else:
+		_picture_on(_hero, current.id, PRODUCT_CENTER, 128)
+
+
 func _paper() -> void:
 	if current.is_empty():
-		_picture("pack", PRODUCT_CENTER + Vector2(0,47), 100)
 		_text("背包空空" if underground else "仓库空空", Rect2(875,421,262,44), 26, COPPER, UI.CENTER)
 		return
 	_text(current.zone, Rect2(875,195,153,34), 20, COPPER)
@@ -590,7 +620,6 @@ func _paper() -> void:
 			var alpha := .32 * clampf(1 - d.length()/8, 0, 1)
 			if alpha > .01:
 				draw_rect(Rect2(PRODUCT_CENTER + d*9, Vector2(2,2)), Color("b86c30",alpha))
-	_picture(current.id, PRODUCT_CENTER, 128)
 	_text(current.name, Rect2(875,370,262,49), 32, PRINT, UI.CENTER)
 	var sub := RARITY[clampi(int(current.rank)-1,0,3)] as String if current.rank > 0 else "消耗品"
 	_text(sub, Rect2(875,414,262,35), 20, COPPER, UI.CENTER)

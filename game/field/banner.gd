@@ -94,7 +94,7 @@ static func _finish() -> ShaderMaterial:
 func _ready() -> void:
 	size = UI.RECT.size
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	pin_layer = UI.layer(self)
 	pin_layer.material = _finish()
 	pin_layer.draw.connect(_pins)

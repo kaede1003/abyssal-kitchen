@@ -72,7 +72,7 @@ var _tween: Tween
 
 
 func _ready() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	Ink.tint(self,Rect2(0,621,1440,189),Color("060b1891"),true)
 	for i in TABS.size():
 		var tab := Ink.key(self,Rect2(22,182+i*129,119,75),_turn.bind(i),
@@ -91,6 +91,9 @@ func _ready() -> void:
 	# Key legends and enlarged inventory pixels keep their crisp edges.
 	_detail = UI.layer(self)
 	_detail.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var detail_mat := ShaderMaterial.new()
+	detail_mat.shader = preload("res://game/art/pixel_crisp.gdshader")
+	_detail.material = detail_mat
 	_detail.draw.connect(_draw_sketches.bind(_detail,true))
 	_fold = Leaf.new()
 	UI.place(self,_fold,UI.RECT)

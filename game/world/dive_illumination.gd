@@ -30,88 +30,105 @@ void vertex() {
 	pigment = COLOR;
 }
 void fragment() {
-	// Short transition at texel boundaries instead of a blurred full sprite.
-	// Atlas detail above the display frequency gets a wider footprint.
-	vec2 texel = UV / TEXTURE_PIXEL_SIZE;
-	vec2 width = clamp(fwidth(texel)*0.87,vec2(0.28),vec2(1.18));
-	vec2 d = fract(texel)-0.5;
-	vec2 uv = (floor(texel)+0.5 + sign(d)*max((abs(d)-0.5)/width+0.5,vec2(0.0))) * TEXTURE_PIXEL_SIZE;
-	vec4 sample_color = texture(TEXTURE,uv);
-	// Blend nearby opaque texels only. Tiny subpixel visor marks and
-	// transparent sprite boundaries keep their coverage and saturation.
+	vec4 sample_color;
 	vec2 dx_uv = dFdx(UV);
 	vec2 dy_uv = dFdy(UV);
-	if (TEXTURE_PIXEL_SIZE.x<.1 && sample_color.a>.02) {
-		vec4 l = texture(TEXTURE,uv-.55*dx_uv);
-		vec4 r = texture(TEXTURE,uv+.55*dx_uv);
-		vec4 t = texture(TEXTURE,uv-.55*dy_uv);
-		vec4 b = texture(TEXTURE,uv+.55*dy_uv);
-		float weight = l.a+r.a+t.a+b.a;
-		vec3 average = (l.rgb*l.a+r.rgb*r.a+t.rgb*t.a+b.rgb*b.a)/max(.01,weight);
-		float seam = length(average-sample_color.rgb);
-		sample_color.rgb = mix(sample_color.rgb,average,.32*(1.-smoothstep(.17,.64,seam)));
+	bool untextured = TEXTURE_PIXEL_SIZE.x > 0.5 && TEXTURE_PIXEL_SIZE.y > 0.5;
+	vec2 uv = UV;
+	if (untextured) {
+		sample_color = vec4(1.0);
+	} else {
+		// True resolution-adaptive sharp-bilinear sampling:
+		// 1 physical screen pixel transition at texel edges (no 0.28 blur floor,
+		// no destructive 5-tap blur), keeping sprites razor-sharp from 720p to 4K+.
+		vec2 texel = UV / TEXTURE_PIXEL_SIZE;
+		vec2 fw = fwidth(texel);
+		vec2 width = clamp(fw, vec2(0.001), vec2(1.0));
+		vec2 d = fract(texel) - 0.5;
+		uv = (floor(texel) + 0.5 + sign(d) * max((abs(d) - 0.5) / width + 0.5, vec2(0.0))) * TEXTURE_PIXEL_SIZE;
+		sample_color = texture(TEXTURE, uv);
+		// Gentle 4-tap supersampling ONLY when a dense atlas is minified below 1:1
+		// (inactive when magnified at 1440p/4K), preventing 1px outline shimmer.
+		float minify = smoothstep(1.20, 2.05, max(fw.x, fw.y));
+		if (minify > 0.001 && TEXTURE_PIXEL_SIZE.x < 0.08 && sample_color.a > 0.01) {
+			vec2 sdx = dx_uv * 0.26;
+			vec2 sdy = dy_uv * 0.26;
+			vec4 c0 = texture(TEXTURE, uv - sdx - sdy);
+			vec4 c1 = texture(TEXTURE, uv + sdx - sdy);
+			vec4 c2 = texture(TEXTURE, uv - sdx + sdy);
+			vec4 c3 = texture(TEXTURE, uv + sdx + sdy);
+			float wsum = c0.a + c1.a + c2.a + c3.a;
+			if (wsum > 0.02) {
+				vec3 avg = (c0.rgb * c0.a + c1.rgb * c1.a + c2.rgb * c2.a + c3.rgb * c3.a) / wsum;
+				float seam = length(avg - sample_color.rgb);
+				sample_color.rgb = mix(sample_color.rgb, avg, minify * 0.42 * (1.0 - smoothstep(0.28, 0.72, seam)));
+			}
+		}
 	}
-	vec2 side = dx_uv*key.x + dy_uv*key.y;
-	float neighbor = texture(TEXTURE,uv+side*1.46).a;
-	vec4 paint = pigment*sample_color;
-	vec2 local = (stage-body.xy)/body.zw;
-	float edge = smoothstep(0.23,0.90,length(local));
-	vec2 normal = local / max(length(local),0.001);
-	float facing = dot(normal,key.xy);
-	float y = clamp(0.5+0.5*local.y,0.0,1.0);
-	float upper = 1.0-y*y;
-	float luminance = dot(paint.rgb,vec3(.275,.59,.135));
-	float darkness = 1.0-smoothstep(.095,.42,luminance);
-	float light = max(facing,0.0)*edge;
-	float band = (1.0-neighbor)*edge*max(0.0,facing);
+	// Resolution-independent 1-texel silhouette rim probe along the key light axis.
+	vec2 rim_step = untextured ? vec2(0.0) : key.xy * TEXTURE_PIXEL_SIZE * 1.15;
+	float neighbor = untextured ? 1.0 : texture(TEXTURE, uv + rim_step).a;
+	vec4 paint = pigment * sample_color;
+	vec2 local = (stage - body.xy) / body.zw;
+	float edge = smoothstep(0.23, 0.90, length(local));
+	vec2 normal = local / max(length(local), 0.001);
+	float facing = dot(normal, key.xy);
+	float y = clamp(0.5 + 0.5 * local.y, 0.0, 1.0);
+	float upper = 1.0 - y * y;
+	float luminance = dot(paint.rgb, vec3(.275, .59, .135));
+	// Protect crisp dark pixel-art ink outlines from being washed into flat gray.
+	float ink_mask = 1.0 - smoothstep(0.06, 0.20, luminance);
+	float ink_damp = 1.0 - ink_mask * 0.85;
+	float darkness = (1.0 - smoothstep(.095, .42, luminance)) * ink_damp;
+	float light = max(facing, 0.0) * edge;
+	float band = (1.0 - neighbor) * edge * max(0.0, facing) * (1.0 - ink_mask * 0.55);
 	float hero = key.z;
-	float fog = sky.a;
-	float rim = band*(.20+.21*lamp.a);
-	// A soft grazing light rounds the shadow side of painted shells.
-	float bounce = smoothstep(.38,.98,-facing)*smoothstep(.46,1.,edge);
-	float gloss = exp(-9.*pow(abs(local.y+.42+.16*local.x),2.));
-	vec3 diffuse = mix(vec3(luminance),paint.rgb,.85+.055*hero);
-	// Cool valleys, a graded lower half and lifted colored contour ink.
-	vec3 shade = vec3(.69,.73,.82)+sky.rgb*.26;
-	shade *= .81+.19*upper+.064*hero;
-	vec3 lit = diffuse*shade;
-	lit += vec3(.055,.076,.099)*bounce*(.43+darkness);
-	lit += mix(sky.rgb,lamp.rgb,.35)*gloss*(.026+.065*light)*(.32+luminance);
-	lit += (.022+.031*y)*mix(sky.rgb,vec3(.65,.45,.3),.35)*darkness;
-	lit += darkness*(vec3(.018,.028,.044)+sky.rgb*.045);
-	lit += sky.rgb*.043*upper;
-	lit += lamp.rgb*((.035+.31*light)*lamp.a*(.27+luminance)+rim);
-	lit += sky.rgb*(.08*light+.046*edge*(1.0-upper));
+	float fog = sky.a * (1.0 - ink_mask * 0.78);
+	float rim = band * (.22 + .24 * lamp.a);
+	// A subtle grazing bounce rounds the shadow side while keeping contours crisp.
+	float bounce = smoothstep(.38, .98, -facing) * smoothstep(.46, 1.0, edge) * ink_damp;
+	float gloss = exp(-9.0 * pow(abs(local.y + .42 + .16 * local.x), 2.0)) * (1.0 - ink_mask);
+	vec3 diffuse = mix(vec3(luminance), paint.rgb, .96 + .04 * hero);
+	// Crisp cavern ambient shading that harmonizes with foreground terrain without muddying sprites.
+	vec3 shade = vec3(.78, .81, .88) + sky.rgb * .22;
+	shade *= .86 + .15 * upper + .05 * hero;
+	vec3 lit = diffuse * shade;
+	lit += vec3(.045, .064, .088) * bounce * (.35 + darkness);
+	lit += mix(sky.rgb, lamp.rgb, .35) * gloss * (.028 + .068 * light) * (.30 + luminance);
+	lit += (.014 + .022 * y) * mix(sky.rgb, vec3(.65, .45, .3), .35) * darkness;
+	lit += darkness * (vec3(.010, .016, .028) + sky.rgb * .028);
+	lit += sky.rgb * .036 * upper * ink_damp;
+	lit += lamp.rgb * ((.032 + .29 * light) * lamp.a * (.26 + luminance) * (1.0 - ink_mask * 0.78) + rim);
+	lit += sky.rgb * (.072 * light + .038 * edge * (1.0 - upper)) * ink_damp;
 	// Keep the chef's luminous cyan eyes and combat signals legible.
-	float eye = smoothstep(.38,.77,paint.g-paint.r)*smoothstep(.47,.87,paint.b);
-	float signal_hot = smoothstep(.42,.76,paint.r-paint.b);
-	float emission = hero*(eye*.85+.125) + signal_hot*(.27*hero+.48*key.w);
-	lit += hero*upper*max(0.0,paint.r-.42)*vec3(.18,.073,.012);
-	lit = mix(lit,paint.rgb,clamp(emission,0.0,.87));
-	// Preserve folds in the chef's enamel cap and the seams between
-	// bright scales. A hot lamp cannot bleach the top of the palette.
-	vec3 enamel = paint.rgb*(vec3(.83,.805,.797)+sky.rgb*.15)+lamp.rgb*rim*.18;
-	lit = mix(lit,enamel,smoothstep(.57,.91,luminance)*.78);
-	vec3 excess = max(lit-.77,vec3(.0));
-	lit = min(lit,vec3(.77))+excess/(vec3(1.0)+excess*1.4);
-	lit = mix(lit,sky.rgb*vec3(.58,.61,.69),fog);
-	vec2 world = stage+scroll.xy;
-	float dx = floor(world.x/20.0)-banks.w;
-	float line = dx<-.5 ? banks.x : (dx>.5 ? banks.z : banks.y);
-	float depth = world.y-line;
-	float immersed = smoothstep(-.15,.58,depth);
-	float caustic = smoothstep(.26,.92,sin(.75*world.y+.17*world.x+scroll.z+1.8*sin(world.x*.31-scroll.z)));
-	vec3 drowned = lit*vec3(.73,.84,.91)+wet.rgb*(.15+.115*caustic);
-	drowned += vec3(.12,.20,.23)*max(0.0,1.0-abs(depth-.75)*.61);
-	lit = mix(lit,drowned,immersed);
+	float eye = smoothstep(.38, .77, paint.g - paint.r) * smoothstep(.47, .87, paint.b);
+	float signal_hot = smoothstep(.42, .76, paint.r - paint.b);
+	float emission = hero * (eye * .88 + .14) + signal_hot * (.27 * hero + .48 * key.w);
+	lit += hero * upper * max(0.0, paint.r - .42) * vec3(.16, .068, .012);
+	lit = mix(lit, paint.rgb, clamp(emission, 0.0, .90));
+	// Preserve crisp folds in the chef's enamel cap and bright scale highlights.
+	vec3 enamel = paint.rgb * (vec3(.90, .885, .88) + sky.rgb * .12) + lamp.rgb * rim * .16;
+	lit = mix(lit, enamel, smoothstep(.58, .92, luminance) * .76);
+	vec3 excess = max(lit - .88, vec3(.0));
+	lit = min(lit, vec3(.88)) + excess / (vec3(1.0) + excess * 1.35);
+	lit = mix(lit, sky.rgb * vec3(.58, .61, .69), fog);
+	vec2 world = stage + scroll.xy;
+	float dx = floor(world.x / 20.0) - banks.w;
+	float line = dx < -.5 ? banks.x : (dx > .5 ? banks.z : banks.y);
+	float depth = world.y - line;
+	float immersed = smoothstep(-.15, .58, depth);
+	float caustic = smoothstep(.26, .92, sin(.75 * world.y + .17 * world.x + scroll.z + 1.8 * sin(world.x * .31 - scroll.z)));
+	vec3 drowned = lit * vec3(.73, .84, .91) + wet.rgb * (.15 + .115 * caustic);
+	drowned += vec3(.12, .20, .23) * max(0.0, 1.0 - abs(depth - .75) * .61);
+	lit = mix(lit, drowned, immersed);
 	// Untextured UI marks, particles and glows are already additive art.
 	float apply = wet.a;
-	if (TEXTURE_PIXEL_SIZE.x>.98 && signal_hot>.28) { apply *= .42; }
+	if (untextured && signal_hot > .28) { apply *= .42; }
 	if (pigment.a < .66) { apply *= .12; }
-	if (TEXTURE_PIXEL_SIZE.x>.98 && pigment.a < .92 && luminance<.2) {
+	if (untextured && pigment.a < .92 && luminance < .2) {
 		paint.a *= .48;
 	}
-	COLOR = vec4(mix(paint.rgb,clamp(lit,vec3(0),vec3(1)),apply),paint.a);
+	COLOR = vec4(mix(paint.rgb, clamp(lit, vec3(0), vec3(1)), apply), paint.a);
 }
 """
 enum Role { SPECIMEN, HOSTILE, PILOT }

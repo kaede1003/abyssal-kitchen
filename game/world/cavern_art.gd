@@ -204,9 +204,11 @@ func foreground(_mine, c: CanvasItem, cam: Vector2, _player: Vector2, t: float) 
 				c.draw_rect(Rect2(top, Vector2(width,.5)), Color(palette[0], 0.56))
 		if pool.above:
 			var u := 6 + roundi(5 * sin(t * 2.9 + pool.origin.x)) if width == TILE else 8
-			_r(c, p, u, 1, 4, 1, Color(palette[0], 0.69))
+			c.draw_rect(Rect2(p + Vector2(u, 0.5), Vector2(5, 1.0)), Color(palette[0], 0.78))
+			c.draw_rect(Rect2(p + Vector2(u + 1, 0.25), Vector2(2, 0.75)), Color("ffffff", 0.62 if pool.kind != "swamp" else 0.35))
 			if pool.height > 6 and width == TILE:
-				c.draw_rect(Rect2(p + Vector2(14 - u, 4.5), Vector2(4, 0.5)), Color(palette[0], 0.34))
+				c.draw_rect(Rect2(p + Vector2(14 - u, 4.5), Vector2(4.5, 0.6)), Color(palette[0], 0.42))
+				c.draw_rect(Rect2(p + Vector2(3 + (u % 11), 8.0), Vector2(3.0, 0.5)), Color(palette[1], 0.28))
 	if _mine.get("sites") != null:
 		_mine.sites.spill(c,cam,t)
 	_depth.veil(c, cam, _mine, _player)

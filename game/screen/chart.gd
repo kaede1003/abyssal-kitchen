@@ -65,6 +65,7 @@ class Ship extends Node2D:
 		Vista.ship(self,Vector2.ZERO,clock,face,.98 if flying else .61,factor)
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	Game.prepare_routes()
 	sector=Sector.new()
 	UI.place(self,sector,UI.RECT)
@@ -75,6 +76,10 @@ func _ready() -> void:
 	ink.z_index=6
 	UI.place(self,ink,UI.RECT)
 	selected_ship=Ship.new()
+	selected_ship.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var ship_mat := ShaderMaterial.new()
+	ship_mat.shader = preload("res://game/art/pixel_crisp.gdshader")
+	selected_ship.material = ship_mat
 	selected_ship.z_index=7
 	add_child(selected_ship)
 	selected_ship.visible=true

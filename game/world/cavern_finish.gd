@@ -21,19 +21,19 @@ static func strata()->Texture2D:
 	var warm:=Color("d5a185")
 	var cool:=Color("6e83b2")
 	for x in 320:
-		var u:=TAU*x/320.
+		var u:=TAU*x/320.0
 		var displacement:=sin(2*u)*6.5+sin(5*u+1.4)*2.3+sin(15*u)*.53
 		for y in 240:
-			var v:=TAU*y/240
-			var slope:=(y+displacement+2.7*cos(v*3-u*4))*TAU/240
+			var v:=TAU*y/240.0
+			var slope:=(y+displacement+2.7*cos(v*3-u*4))*TAU/240.0
 			var fold:=cos(slope*6+u*2)+.31*sin(slope*19+u)
 			var tone:=.5+.26*sin(v*3+2*u)+.18*fold
 			var veil:=cool.lerp(warm,tone)
 			var fine:=.5+.5*sin(slope*41-u*7)
-			var light:=.52+.14*fold+.05*fine
+			var light:=.52+.15*fold+.06*fine
 			var speck:=rng.randf()
-			var alpha:=.135+.028*fold+.042*(speck-.5)
-			if fine>.92 and speck>.88:alpha+=.09
+			var alpha:=.135+.03*fold+.042*(speck-.5)
+			if fine>.92 and speck>.88:alpha+=.095
 			img.set_pixel(x,y,Color(veil*light,alpha))
 	_lamina=ImageTexture.create_from_image(img)
 	return _lamina

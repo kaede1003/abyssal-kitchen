@@ -38,6 +38,7 @@ static func tag(host:Control,area:Rect2,open:Callable,letters:Array=[])->void:
 
 
 func _ready()->void:
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	if Game.s.phase=="dinner" and Game.s.dinner.get("stage")=="report":
 		var letters:Array=Game.s.dinner.report.get("letters",[])
 		if not letters.is_empty():kind=letters.back()

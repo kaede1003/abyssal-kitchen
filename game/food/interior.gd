@@ -75,10 +75,10 @@ func _init(style: int, seats: int, level: int, assistant := false) -> void:
 
 static func _light_texture() -> Texture2D:
 	if _halo == null:
-		var light := Image.create(48, 48, false, Image.FORMAT_RGBA8)
-		for y in range(48):
-			for x in range(48):
-				var d := Vector2(x - 23.5, y - 23.5).length() / 24.0
+		var light := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		for y in range(128):
+			for x in range(128):
+				var d := Vector2(x - 63.5, y - 63.5).length() / 64.0
 				light.set_pixel(x, y, Color(1, 1, 1, pow(clampf(1.0 - d, 0.0, 1.0), 2.3)))
 		_halo = ImageTexture.create_from_image(light)
 	return _halo

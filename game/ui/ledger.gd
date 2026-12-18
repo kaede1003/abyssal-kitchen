@@ -179,7 +179,7 @@ static func token(host: Control, box: Rect2, id: String, caption: String, count:
 		if owned or hot or chosen:
 			Cast.item(b,p,id,5.14 if hot or chosen else 4.46)
 		else:
-			b.draw_texture_rect(Cast.Rig.texture(id,2),Rect2(p-Vector2(25,25),Vector2(50,50)),false,Color("90a9c7b9"))
+			Cast.item(b,p,id,4.16,Color("90a9c7b9"))
 		if gear:
 			Ink.text(b,Vector2(c.x+18,c.y+11),str(count),20,Ink.White if owned else BLUE,b.size.x*.5-18)
 		var tint := Ink.Gold if chosen or hot else (Ink.White if owned else BLUE)

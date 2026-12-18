@@ -21,7 +21,7 @@ var cooldown:=0.0
 
 
 func _ready() -> void:
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	panel=UI.layer(self)
 	Dial.key(self,"close",Rect2(1313,32,70,72),closed.emit,"返回营地    Esc","","plain",1.25)
 	_refresh()

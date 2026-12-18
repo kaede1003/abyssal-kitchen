@@ -63,9 +63,11 @@ static func _part(canvas: CanvasItem, index: int, tint := Color.WHITE) -> void:
 # half in shadow. The moving highlight never crosses a pupil.
 static func _visor(c:CanvasItem, t:float, action:String, eye:int, flash:Color, power:float)->void:
 	var glint:=roundi(2.5*sin(t*2.6))
-	c.draw_rect(Rect2(-4,-7,5,2),Color("8befeb"))
-	c.draw_rect(Rect2(-5,-5,3,2),Color("eafffa"))
-	c.draw_rect(Rect2(3+glint,-8,6,1),Color("53bacc"))
+	c.draw_rect(Rect2(-5,-7,7,1),Color("a8faf4",0.82))
+	c.draw_rect(Rect2(-4,-6,5,1),Color("f2fffe",0.92))
+	c.draw_rect(Rect2(-6,-5,2,2),Color("eafffa",0.88))
+	c.draw_rect(Rect2(3+glint,-8,6,1),Color("6ad0e0",0.76))
+	c.draw_rect(Rect2(4+glint,-7,3,1),Color("d6fdfa",0.58))
 	c.draw_rect(Rect2(-16,-4,4,2),Color("fff6ce"))
 	c.draw_rect(Rect2(-17,-2,2,5),Color("a0e3e8"))
 	c.draw_rect(Rect2(-14,0,3,3),Color("60f1ea"))
@@ -73,8 +75,10 @@ static func _visor(c:CanvasItem, t:float, action:String, eye:int, flash:Color, p
 	c.draw_rect(Rect2(-3,13,3,1),Color("bee4ee"))
 	if eye==0:
 		for x in [4,14]:
+			c.draw_rect(Rect2(x-3,-2,6,7),Color("3de0cc",0.26))
 			c.draw_rect(Rect2(x-2,-1,4,5),MINT)
 			c.draw_rect(Rect2(x-1,-2,3,3),Color("edfff9"))
+			c.draw_rect(Rect2(x-1,-2,2,1),Color("ffffff"))
 			if action in ["shoot","dig"]:
 				var side:=1 if x==4 else -1
 				c.draw_rect(Rect2(x-2,-5,5,3),Color("0b1b2c"))
@@ -104,10 +108,12 @@ static func _scarf(c:CanvasItem, t:float, pose:String, neck:Vector2)->void:
 			if pass_id==0:
 				c.draw_rect(Rect2(q-Vector2(1,4),Vector2(5,h+3)),INK)
 				continue
-			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,h)),Color("aa2140"))
-			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,h-3)),Color("f84d39"))
-			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,2)),Color("ffbb65" if i<13 else "fff3aa"))
-			if i==14:c.draw_rect(Rect2(q-Vector2(0,2),Vector2(2,h-1)),Color("ffcb77"))
+			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,h)),Color("8d1c3c"))
+			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,h-2)),Color("d8343f"))
+			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,maxi(2,h-4))),Color("fa5a3b"))
+			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,2)),Color("ffc46b" if i<13 else "fff5b4"))
+			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,1)),Color("fff6c9",0.55))
+			if i==14:c.draw_rect(Rect2(q-Vector2(0,2),Vector2(2,h-1)),Color("ffd47e"))
 
 
 static func _landing(c:CanvasItem,t:float)->void:
@@ -195,9 +201,15 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 
 
 static func _joint(canvas: CanvasItem, a: Vector2, b: Vector2, thickness: float) -> void:
-	canvas.draw_line(a,b,INK,thickness+3)
-	canvas.draw_line(a,b,STEEL,thickness)
-	canvas.draw_line(a+Vector2.UP*1.5,b+Vector2.UP*1.5,Color("c0d8da"),2)
+	var dir := (b - a).normalized()
+	var n := Vector2(-dir.y, dir.x)
+	if n.y > 0.0:
+		n = -n
+	canvas.draw_line(a, b, INK, thickness + 3.5)
+	canvas.draw_line(a - n * 0.8, b - n * 0.8, Color("373c56"), thickness)
+	canvas.draw_line(a, b, STEEL, maxf(2.0, thickness - 1.5))
+	canvas.draw_line(a + n * (thickness * 0.28), b + n * (thickness * 0.28), Color("93b1c4"), 2.0)
+	canvas.draw_line(a + n * (thickness * 0.36), b + n * (thickness * 0.36), Color("d6edf0"), 1.0)
 
 
 static func _glint(canvas: CanvasItem, tip: Vector2, color: Color, radius: int) -> void:
@@ -248,10 +260,12 @@ static func _armed(canvas: CanvasItem, root: Transform2D, t: float, action: Stri
 		_joint(canvas,crook,brace,5)
 	_joint(canvas,shoulder,elbow,7.0)
 	_joint(canvas,elbow,hand,6.0)
-	canvas.draw_circle(elbow,5,INK)
-	canvas.draw_circle(elbow,4,COPPER)
-	canvas.draw_circle(elbow,2,STEEL)
-	canvas.draw_rect(Rect2(elbow-Vector2.ONE,Vector2(2,2)),MINT)
+	canvas.draw_rect(Rect2(elbow - Vector2(5, 5), Vector2(10, 10)), INK)
+	canvas.draw_rect(Rect2(elbow - Vector2(4, 4), Vector2(8, 8)), Color("8f492a"))
+	canvas.draw_rect(Rect2(elbow - Vector2(4, 4), Vector2(7, 5)), COPPER)
+	canvas.draw_rect(Rect2(elbow - Vector2(3, 4), Vector2(4, 2)), Color("f6c276"))
+	canvas.draw_rect(Rect2(elbow - Vector2(2, 2), Vector2(4, 4)), STEEL)
+	canvas.draw_rect(Rect2(elbow - Vector2(1, 1), Vector2(2, 2)), MINT)
 	canvas.draw_set_transform_matrix(root*Transform2D(0.0,shoulder))
 	_part(canvas,tools[6])
 	canvas.draw_rect(Rect2(-4,-6,7,2),Color("fff4b8"))

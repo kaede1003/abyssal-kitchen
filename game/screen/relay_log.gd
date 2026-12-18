@@ -43,7 +43,7 @@ static func station(camp)->void:
 			Dial.key(camp.hud,"left" if direction<0 else "right",Rect2(551 if direction<0 else 829,625,59,58),camp.change_district.bind(direction),tip,"","plain",1.0)
 
 func _ready()->void:
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	Ink.key(self,Rect2(1217,86,67,63),closed.emit,"合上手记   ·   Esc",func(b):
 		Ink.text(b,Vector2(7,48),"×",42,RED if b.is_hovered() else INK,55,UI.CENTER,false))
 	arrow=Ink.key(self,Rect2(815,596,375,60),_flip,"翻页    ← / →",func(b):

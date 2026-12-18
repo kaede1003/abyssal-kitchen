@@ -17,7 +17,7 @@ uniform sampler2D slate : repeat_enable, filter_nearest;
 uniform vec2 camera;
 uniform vec3 velvet=vec3(.025,.064,.104);
 void fragment() {
-	vec2 world = camera + (floor(UV * vec2(960.0, 540.0)) + vec2(0.5)) * 0.5;
+	vec2 world = camera + UV * vec2(480.0, 270.0);
 	vec2 bounds = vec2(textureSize(chart, 0));
 	vec2 cell = world / 20.0 + vec2(floor(bounds.x * 0.5), 0.0);
 	bool inside = cell.x >= 0.0 && cell.x < bounds.x && cell.y >= 0.0 && cell.y < bounds.y;

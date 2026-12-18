@@ -39,15 +39,18 @@ static func _spike(c:CanvasItem,p:Vector2,d:Vector2,w:float,tint:Color)->void:
 
 
 static func _flare(c:CanvasItem,p:Vector2,axis:Vector2,tone:Color,r:float,u:float)->void:
-	var pulse:=1.0-smoothstep(.09,.52,u)
+	var pulse:=1.0-smoothstep(.09,.56,u)
 	if pulse<=.01:return
-	Stage.halo(c,p,2.0*r,tone,.44*pulse)
+	Stage.halo(c,p,2.15*r,tone,.48*pulse)
+	var ring_r:=r*(.35+.85*smoothstep(.0,.56,u))
+	c.draw_arc(p,ring_r,0.0,TAU,28,Color(tone,pulse*.58),1.4*pulse,true)
+	c.draw_arc(p,ring_r*.78,0.0,TAU,24,Color(IVORY,pulse*.45),0.75*pulse,true)
 	for k in 8:
 		var dir:=axis.rotated(k*TAU/8)
-		var len:=r*(1.2 if k==0 else .74 if k%2==0 else .43)
-		_spike(c,p,dir*len*pulse,len*.144*pulse,Color(tone,pulse))
-		_spike(c,p,dir*len*pulse*.78,len*.065*pulse,Color(IVORY,pulse))
-	c.draw_circle(p,r*.145*pulse,Color(IVORY,pulse))
+		var len:=r*(1.28 if k==0 else .78 if k%2==0 else .46)
+		_spike(c,p,dir*len*pulse,len*.148*pulse,Color(tone,pulse))
+		_spike(c,p,dir*len*pulse*.82,len*.068*pulse,Color(IVORY,pulse))
+	c.draw_circle(p,r*.16*pulse,Color(IVORY,pulse))
 
 
 static func draw(c:CanvasItem,cam:Vector2,e:Dictionary)->void:

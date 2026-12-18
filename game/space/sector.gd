@@ -17,6 +17,7 @@ var highlighted: int=-1
 
 func _ready() -> void:
 	mouse_filter=MOUSE_FILTER_IGNORE
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	build()
 
 func build() -> void:
@@ -94,10 +95,16 @@ func _draw() -> void:
 		var amt:=.32+sin(i*.669)*.16
 		var side:=maxf(1,floorf(zoom*(3 if i%21==0 else 1.75)))
 		draw_rect(Rect2(p,Vector2(side,side)),Color(.68,.80,.87,amt))
-	# Extended coronal glow with two diffraction streaks.
-	for j in range(15,0,-1):
-		draw_circle(center,(61.+j*8.)*zoom,Color(1,.49,.17,.018))
-		draw_rect(Rect2(center-Vector2(88+j*9,1)*zoom,Vector2(176+j*18,2)*zoom),Color(1,.68,.24,.023))
+	# Extended coronal glow with smooth radial halo and tapered diffraction flares.
+	var halo := Cosmos._glow()
+	var outer := 196.0 * zoom
+	var inner := 112.0 * zoom
+	draw_texture_rect(halo, Rect2(center - Vector2(outer, outer), Vector2(outer * 2.0, outer * 2.0)), false, Color(1.0, 0.45, 0.14, 0.42))
+	draw_texture_rect(halo, Rect2(center - Vector2(inner, inner), Vector2(inner * 2.0, inner * 2.0)), false, Color(1.0, 0.78, 0.34, 0.56))
+	var ray_x := 228.0 * zoom
+	var ray_y := 130.0 * zoom
+	draw_colored_polygon(PackedVector2Array([center - Vector2(ray_x, 0), center + Vector2(0, -3.2 * zoom), center + Vector2(ray_x, 0), center + Vector2(0, 3.2 * zoom)]), Color(1.0, 0.74, 0.30, 0.24))
+	draw_colored_polygon(PackedVector2Array([center - Vector2(0, ray_y), center + Vector2(2.6 * zoom, 0), center + Vector2(0, ray_y), center + Vector2(-2.6 * zoom, 0)]), Color(1.0, 0.78, 0.36, 0.16))
 	for i in range(Nav.ORBITS):
 		var track:=PackedVector2Array()
 		var a:float=s.routes[i].phase_mrad*.001+s.solar.time*TAU/Nav.PERIODS[i]

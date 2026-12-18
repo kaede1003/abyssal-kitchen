@@ -30,26 +30,43 @@ var _cable_layer: Lighting.Pass
 var _airborne:=false
 var _landing_at:=-1.0
 var _pilot: Lighting.Figure
+const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
+var _guardian: Lighting.Pass
 var _radiance: Lighting.Pass
 var _overlay: Lighting.Pass
 
 
 func setup(screen) -> void:
 	dive = screen
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var stage_mat := ShaderMaterial.new()
+	stage_mat.shader = CRISP_SHADER
+	material = stage_mat
 	# Ordering is part of the game. The cable crosses the guardian, and
 	# foreground water and visibility still cover every moving sprite.
+	_guardian = _light.pass_layer(self, "Guardian", _draw_guardian)
+	_guardian.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var guardian_mat := ShaderMaterial.new()
+	guardian_mat.shader = CRISP_SHADER
+	_guardian.material = guardian_mat
 	_radiance = _light.pass_layer(self, "WeaponLight", _draw_radiance)
+	_radiance.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var glow := CanvasItemMaterial.new()
 	glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_radiance.material = glow
 	_wild.name = "Wildlife"
 	add_child(_wild)
 	_cable_layer = _light.pass_layer(self, "Tether", _draw_cable)
+	_cable_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_hostiles.name = "Hostiles"
 	add_child(_hostiles)
 	_pilot = _light.figure(self, self, Lighting.Role.PILOT)
 	_pilot.name = "Pilot"
 	_overlay = _light.pass_layer(self, "Foreground", _draw_surface_fx)
+	_overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var overlay_mat := ShaderMaterial.new()
+	overlay_mat.shader = CRISP_SHADER
+	_overlay.material = overlay_mat
 	_rng.seed = int(Game.s.seed_id)
 	_focus = _target()
 	cam = _focus.round()
@@ -193,9 +210,7 @@ func _draw() -> void:
 			_box(rig,-5,-14,10,3,AMBER)
 			_box(rig,-2,-11,4,4,CREAM)
 	# The immense upper coil must never hide the pilot's escape route.
-	if dive.fauna.boss_active and not dive.fauna.guardian.is_empty():
-		var worm: Dictionary = dive.fauna.guardian
-		_beast((worm.p - cam).round(), t, worm)
+	_guardian.queue_redraw()
 	dive.fauna.aftermath.paint(self,cam,t)
 	# Shock fronts are in the scene behind the player. Weapon contacts
 	# stay over enemies in the foreground pass.
@@ -269,6 +284,12 @@ func _wildlife() -> void:
 			if m.kind in [0,1,2,4,6]:
 				_ground_shade(m.root,size.x*.86,axis)
 	_unused(_wild,n)
+
+
+func _draw_guardian(c: CanvasItem) -> void:
+	if dive.fauna.boss_active and not dive.fauna.guardian.is_empty():
+		var worm: Dictionary = dive.fauna.guardian
+		_beast((worm.p - cam).round(), dive.elapsed, worm, c)
 
 
 func _draw_radiance(c: CanvasItem) -> void:
@@ -449,18 +470,22 @@ func _tether(c: CanvasItem, t: float) -> void:
 
 func _exhaust(c:CanvasItem,at:Vector2,clock:float)->void:
 	var frame:=floori(clock*36.0)
+	var stage=preload("res://game/world/warden_stage.gd")
 	for side in [-1,1]:
 		var base:=at+Vector2(side*4,6)
-		var length:int=9+posmod(frame*7+side*3,5)
-		c.draw_circle(base+Vector2(0,5),9,Color("39dfff23"))
-		for y in range(0,length,2):
-			var w:=2 if y<6 else 1
-			var q:=base+Vector2(side*floori(y*.17),y)
-			c.draw_rect(Rect2(q-Vector2(w,0),Vector2(2*w+1,2)),Color("21a7fb") if y>4 else Color("5deafa"))
-			if y<7:c.draw_rect(Rect2(q,Vector2(1,2)),Color("fffdd9"))
-		for j in 3:
-			var age:=posmod(frame+4*j,12)
-			c.draw_rect(Rect2(base+Vector2(side*(2+age%4),9+age),Vector2(1,2)),Color(MINT,1-age/12.0))
+		var length:float=10.5+float(posmod(frame*7+side*3,5))
+		stage.halo(c,base+Vector2(0,5.5),13.0,Color("3fe2ff"),0.42)
+		var tip:=base+Vector2(side*length*.18,length)
+		c.draw_colored_polygon(PackedVector2Array([base+Vector2(-2.6,0),base+Vector2(2.6,0),tip]),Color("1ea4fb",0.86))
+		c.draw_colored_polygon(PackedVector2Array([base+Vector2(-1.7,0),base+Vector2(1.7,0),base.lerp(tip,0.78)]),Color("6ef4ff",0.95))
+		c.draw_colored_polygon(PackedVector2Array([base+Vector2(-0.9,0),base+Vector2(0.9,0),base.lerp(tip,0.52)]),Color("fffee0"))
+		for j in 4:
+			var age:=posmod(frame+3*j,12)
+			var u:=float(age)/12.0
+			var sp:=base+Vector2(side*(1.5+sin(clock*18.0+j*2.1)*2.4),8.0+float(age)*1.25)
+			c.draw_rect(Rect2(sp,Vector2(1.2,2.2)),Color(MINT,0.9*(1.0-u)))
+			if j%2==0:
+				c.draw_rect(Rect2(sp,Vector2(1.0,1.0)),Color("ffffff",0.85*(1.0-u)))
 
 
 func _socket(c: CanvasItem) -> void:
@@ -512,7 +537,7 @@ func weapon_fx(gun:Dictionary, direction:Vector2, lines:PackedVector2Array) -> v
 
 func _beast(p: Vector2, t: float, m: Dictionary, c: CanvasItem = null) -> void:
 	if m.kind == "boss":
-		dive.fauna.paint(self, p + Vector2(0, dive.fauna.BOSS_HALF_HEIGHT), t, m, m.state)
+		dive.fauna.paint(c if c != null else self, p + Vector2(0, dive.fauna.BOSS_HALF_HEIGHT), t, m, m.state)
 		return
 	var feet := p + Vector2(0, 7)
 	var action: String = m.state
@@ -540,17 +565,19 @@ func _beast(p: Vector2, t: float, m: Dictionary, c: CanvasItem = null) -> void:
 func _warning(c: CanvasItem, p: Vector2, t: float, m: Dictionary) -> void:
 	var fraction: float = clampf(1.0 - m.timer / m.duration, 0.0, 1.0)
 	var target: Vector2 = (m.target - cam).round()
-	var alpha := 0.32 + 0.55 * fraction
+	var alpha := 0.36 + 0.56 * fraction
 	var paint := Color("ff584c")
 	match m.pattern:
 		"laser":
-			c.draw_line(p, target, Color(paint, 0.12 + fraction * 0.12), 7)
+			c.draw_line(p, target, Color(paint, 0.14 + fraction * 0.14), 7, true)
 			c.draw_dashed_line(p, target, Color(paint, alpha), 2, 5)
-			c.draw_line(p, p.lerp(target, fraction), Color("ffe3a5"), 1)
+			c.draw_line(p, p.lerp(target, fraction), Color("ffe9b0"), 1.2, true)
 		_:
 			var reach: float = dive.fauna.STATS[m.kind][4]
-			c.draw_circle(p, reach, Color(paint, 0.12))
-			c.draw_arc(p, reach, -PI / 2, -PI / 2 + TAU * fraction, 24, Color(paint, alpha), 1)
+			c.draw_circle(p, reach, Color(paint, 0.11 + 0.04 * fraction))
+			c.draw_arc(p, reach, -PI / 2, -PI / 2 + TAU * fraction, 32, Color(INK, alpha * 0.7), 2.4, true)
+			c.draw_arc(p, reach, -PI / 2, -PI / 2 + TAU * fraction, 32, Color(paint, alpha), 1.3, true)
+			_pixel(c, p, -2, -26, 4, 9, INK)
 			_pixel(c, p, -1, -25, 2, 5, AMBER)
 			_pixel(c, p, -1, -19, 2, 1, CREAM)
 
@@ -580,6 +607,7 @@ func crystal(id:String,first:String,p:Vector2,axis:Vector2,rays:PackedVector2Arr
 
 
 func _combat_fx(c: CanvasItem) -> void:
+	var stage=preload("res://game/world/warden_stage.gd")
 	for e in _effects:
 		var u: float = e.age / e.ttl
 		var tint := Color(e.color, 1.0 - u)
@@ -593,22 +621,37 @@ func _combat_fx(c: CanvasItem) -> void:
 			"beam":
 				var tip: Vector2 = (e.b - cam).round()
 				var weight := maxf(1.0, e.size * (1.0 - u))
-				c.draw_line(from, tip, Color(tint, tint.a * 0.32), weight + 6)
-				c.draw_line(from, tip, tint, weight + 2)
-				c.draw_line(from, tip, Color("fff5d7", tint.a), weight)
+				c.draw_line(from, tip, Color(tint, tint.a * 0.24), weight + 8.0, true)
+				c.draw_line(from, tip, Color(tint, tint.a * 0.56), weight + 4.0, true)
+				c.draw_line(from, tip, tint, weight + 1.8, true)
+				c.draw_line(from, tip, Color("fff8e0", tint.a), maxf(0.8, weight * 0.85), true)
+				stage.halo(c, tip, weight * 4.5 + 8.0, e.color, tint.a * 0.65)
 			"ring":
-				c.draw_arc(from, maxf(0.3, e.size * sqrt(u)), 0.0, TAU, 36, tint, 1.5)
+				var rad := maxf(0.5, e.size * sqrt(u))
+				c.draw_arc(from, rad + 1.2, 0.0, TAU, 40, Color(tint, tint.a * 0.35), 3.2, true)
+				c.draw_arc(from, rad, 0.0, TAU, 40, tint, 1.6, true)
+				c.draw_arc(from, maxf(0.3, rad * 0.86), 0.0, TAU, 32, Color("fff9e4", tint.a * 0.65), 0.8, true)
 			"slash":
 				var middle: float = e.phi - 1.10 + 2.2 * u
-				c.draw_arc(from, e.size - 4, middle - 0.88, middle + 0.79, 17, Color(tint, tint.a * 0.36), 5)
-				c.draw_arc(from, e.size - 1, middle - 0.74, middle + 0.76, 16, tint, 2)
+				c.draw_arc(from, e.size - 4.5, middle - 0.92, middle + 0.82, 22, Color(tint, tint.a * 0.30), 6.0, true)
+				c.draw_arc(from, e.size - 1.5, middle - 0.78, middle + 0.78, 22, tint, 2.4, true)
+				c.draw_arc(from, e.size - 0.5, middle - 0.58, middle + 0.62, 18, Color("fffbe6", tint.a), 1.1, true)
+				var lead: Vector2 = from + Vector2.from_angle(middle + 0.65) * (float(e.size) - 1.0)
+				stage.halo(c, lead, 8.0, e.color, tint.a * 0.65)
 	for bit in _pieces:
 		var p: Vector2 = (bit.p - cam).round()
 		var side := maxi(1, ceili(bit.size * minf(1.0, bit.life * 7.0)))
-		_pixel(c, p, 0, 0, side, side, bit.tint)
-		if side >= 2:
-			_pixel(c, p, 0, side - 1, side, 1, bit.tint.darkened(0.33))
-			_pixel(c, p, 0, 0, 1, 1, CREAM)
+		if bit.g < 0.0:
+			# Buoyant fluid bubble with glossy highlight
+			c.draw_arc(p, float(side) * 0.75 + 0.6, 0.0, TAU, 10, Color(bit.tint, minf(0.85, bit.life * 2.4)), 0.8, true)
+			c.draw_rect(Rect2(p - Vector2(0.5, 0.5), Vector2(0.8, 0.8)), Color("ffffff", minf(0.8, bit.life * 2.2)))
+		else:
+			if side >= 2:
+				_pixel(c, p, -1, -1, side + 2, side + 2, Color(INK, 0.75))
+			_pixel(c, p, 0, 0, side, side, bit.tint)
+			if side >= 2:
+				_pixel(c, p, 0, side - 1, side, 1, bit.tint.darkened(0.35))
+				_pixel(c, p, 0, 0, 1, 1, CREAM)
 
 
 func _reticle(c: CanvasItem, cell: Vector2i, t: float) -> void:
@@ -624,8 +667,13 @@ func _reticle(c: CanvasItem, cell: Vector2i, t: float) -> void:
 	for dx in [-1, 1]:
 		for dy in [-1, 1]:
 			var a := p + Vector2(dx * 10, dy * 10)
-			c.draw_line(a, a - Vector2(dx * 5, 0), paint, 2)
-			c.draw_line(a, a - Vector2(0, dy * 5), paint, 2)
+			c.draw_line(a, a - Vector2(dx * 5.5, 0), Color(INK, 0.85), 3.4)
+			c.draw_line(a, a - Vector2(0, dy * 5.5), Color(INK, 0.85), 3.4)
+			c.draw_line(a, a - Vector2(dx * 5, 0), paint, 1.8)
+			c.draw_line(a, a - Vector2(0, dy * 5), paint, 1.8)
+			c.draw_rect(Rect2(a - Vector2(dx * 1.0, dy * 1.0) - Vector2(0.5, 0.5), Vector2(1.0, 1.0)), CREAM)
 	if active and not invalid:
 		_pixel(c, p, -11, 11, 22, 4, INK)
-		_pixel(c, p, -10, 12, maxi(1, roundi(20 * dive.drill_part)), 2, AMBER)
+		var fill := maxi(1, roundi(20 * dive.drill_part))
+		_pixel(c, p, -10, 12, fill, 2, AMBER)
+		_pixel(c, p, -10, 12, fill, 1, CREAM)

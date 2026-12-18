@@ -8,6 +8,7 @@ const Interior = preload("res://game/food/interior.gd")
 const Shift = preload("res://game/food/shift.gd")
 const Shuttle = preload("res://game/food/shuttle.gd")
 const CRAFT = preload("res://game/art/vista/spacecraft.png")
+const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
 const GOLD := Color("ffb04d")
 const MINT := Color("6ee6c2")
 const HOT := Color("ff6744")
@@ -37,7 +38,10 @@ func _init(model: Shift) -> void:
 	var framed := shift.level("hangar") > 0 or int(Game.s.get("climate", 0)) > 0
 	var center: int = [849, 825, 838, 851, 831][decor.hull] if framed else 760
 	position = (Vector2(center, GROUND) - decor.pivot * ZOOM).round()
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var mat := ShaderMaterial.new()
+	mat.shader = CRISP_SHADER
+	material = mat
 	t = float(shift.d.clock)
 	if shift.d.stage != "prep":
 		elapsed = DOCK_TIME - (float(shift.d.next) if shift.d.index == 0 else 0.0)
@@ -108,9 +112,11 @@ func _steam(x: int, y: int, count: int) -> void:
 		return
 	for i in range(count):
 		var u := fposmod(t * 0.7 + float(i) / count, 1.0)
-		var dx := 2 * sin(9 * u + i) + (i % 3 - 1) * 3
-		var width := 1 + roundi(u * 2)
-		_rect(x + dx, y - 18 * u, width, width + 1, Color("ffefd4", 0.66 * (1 - u)))
+		var dx := 2.4 * sin(9.0 * u + i) + (i % 3 - 1) * 3.0
+		var r := 1.0 + u * 2.1
+		var p := Vector2(x + dx, y - 19.0 * u)
+		draw_circle(p, r, Color("ffefd4", 0.42 * (1.0 - u)))
+		draw_circle(p - Vector2(0.4, 0.4), r * 0.55, Color("ffffff", 0.36 * (1.0 - u)))
 
 
 func _crew() -> void:
@@ -124,10 +130,12 @@ func _crew() -> void:
 	var y := decor.deck
 	if cooking:
 		for i in range(5):
-			var h := 6 + roundi(3 * sin(t * 15.0 + i * 7.0))
-			_rect(x - 7 + i * 3, y - h, 2, h, HOT)
-			_rect(x - 6 + i * 3, y + 2 - h, 1, h, GOLD)
-		_light(x, y - 4, 24, 20, HOT, 0.57)
+			var h := 6.5 + 3.0 * sin(t * 15.0 + i * 7.0)
+			var bx := x - 7.0 + i * 3.0
+			draw_colored_polygon(PackedVector2Array([Vector2(bx - 0.5, y), Vector2(bx + 2.5, y), Vector2(bx + 1.0, y - h - 1.5)]), Color("e84a2f"))
+			draw_colored_polygon(PackedVector2Array([Vector2(bx, y), Vector2(bx + 2.0, y), Vector2(bx + 1.0, y - h)]), HOT)
+			draw_colored_polygon(PackedVector2Array([Vector2(bx + 0.4, y), Vector2(bx + 1.6, y), Vector2(bx + 1.0, y - h * 0.65)]), GOLD)
+		_light(x, y - 4, 26, 22, HOT, 0.62)
 		_steam(x - 1, y - 11, 9)
 	var chef := Vector2(decor.chef_x, decor.floor_y)
 	Cast.chef(self, chef, t, decor.direction, "cook" if cooking else "idle", "none", 1.65)

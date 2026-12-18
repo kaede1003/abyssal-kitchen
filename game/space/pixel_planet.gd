@@ -13,7 +13,7 @@ func _init(kind: int, seed_id: int, r: float, has_ring: bool=false) -> void:
 	mat.set_shader_parameter("kind",kind)
 	mat.set_shader_parameter("ring",has_ring)
 	mat.set_shader_parameter("world_seed",float(seed_id%1027)*.091)
-	mat.set_shader_parameter("pixel_radius",maxf(6.0,roundf(r*.73)))
+	mat.set_shader_parameter("pixel_radius",maxf(12.0,roundf(r*1.48)))
 	material=mat
 
 func point(center: Vector2, time: float, light: Vector2=Vector2(-.67,-.72), zoom: float=1.) -> void:

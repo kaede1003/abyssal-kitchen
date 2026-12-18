@@ -16,6 +16,7 @@ var modal_id := ""
 var haul_page:=0
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	view = Surface.new()
 	add_child(view)
 	hud = UI.layer(self)

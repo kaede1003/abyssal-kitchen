@@ -15,7 +15,7 @@ static func ribbon(c:CanvasItem,a:Vector2,b:Vector2,w:float,tint:Color)->void:
 			Color.WHITE,Color(1,1,1,.5),Color(1,1,1,.12),Color(1,1,1,0)])
 		_strip=GradientTexture2D.new()
 		_strip.width=4
-		_strip.height=64
+		_strip.height=128
 		_strip.gradient=gradient
 		_strip.fill_to=Vector2.DOWN
 	var side:=a.direction_to(b).orthogonal()*w

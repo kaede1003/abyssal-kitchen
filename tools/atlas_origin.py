@@ -34,10 +34,21 @@ def add_source(path: Path, description: str):
 if __name__ == "__main__":
     for atlas in sorted(ROOT.glob('*.png')):
         if atlas.stem == "spacecraft":
-            source = "tests/vista_ship.gd (folding hull, landing gear, dining room and dock)"
+            source = "tests/vista_ship.gd (folding hull, landing gear, dining room and dock, 1px HD refined)"
         elif atlas.stem in ("land0", "land1", "land2"):
-            source = "tests/vista_sky.gd + tests/vista_terrain.gd (day and dusk, biome %s)" % atlas.stem[-1]
+            source = "tests/vista_sky.gd + tests/vista_terrain.gd (day and dusk, biome %s, 1px HD cliff strata)" % atlas.stem[-1]
         else:
             raise ValueError(f"Unattributed atlas: {atlas.name}")
         add_source(atlas, "Abyssal Kitchen. Original procedural pixel art. "
                           "godot --headless --script tests/vista_bake.gd. " + source)
+
+    cast_root = Path(__file__).resolve().parents[1] / 'game/art/cast'
+    cast_sources = {
+        "diners_hd": "4x HD articulated pixel-art diner and staff rig atlas (game/art/cast/hd_layout.gd, game/art/cast_diners.gd)",
+        "beasts_hd": "4x HD articulated pixel-art cave beast and boss rig atlas (game/art/cast/hd_layout.gd, game/art/cast_beasts.gd)",
+        "icons_hd": "4x HD 48x48 pixel-art UI, dish, tool, and material icon atlas (game/art/cast/icons_layout.gd, game/art/cast.gd)",
+    }
+    for atlas in sorted(cast_root.glob('*.png')):
+        if atlas.stem not in cast_sources:
+            raise ValueError(f"Unattributed cast atlas: {atlas.name}")
+        add_source(atlas, "Abyssal Kitchen. Original HD pixel art. " + cast_sources[atlas.stem])

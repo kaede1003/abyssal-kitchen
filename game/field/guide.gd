@@ -42,7 +42,7 @@ var _pencil: ShaderMaterial
 func _ready() -> void:
 	size=UI.RECT.size
 	mouse_filter=Control.MOUSE_FILTER_STOP
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	_pencil=ShaderMaterial.new()
 	_pencil.shader=Shader.new()
 	_pencil.shader.code="""
@@ -428,7 +428,6 @@ func _plate(c: Control, e: Dictionary, note_title: String) -> void:
 	var center := Vector2(913,270)
 	Pen.splash(c,center,Vector2(124,99),Color(tint,.23),int(e.id.substr(1)))
 	Pen.line(c,Vector2(782,145),Vector2(995,140),Color(Pen.CORAL,.51),2.6)
-	Pen.specimen(c,e,center,Vector2(249,203),Color.WHITE,true)
 	Pen.arrow(c,Vector2(1056,205),Vector2(1023,237),16,Color(Pen.GREEN,.93))
 	Pen.pin(c,Vector2(1079,168))
 	Pen.brush(c,Rect2(1064,249,16+21*note_title.length(),17),Color("efbd6fa8"))
@@ -588,6 +587,12 @@ func _detail(e: Dictionary) -> void:
 	var v := Records.build(e)
 	var image:=UI.layer(paper)
 	image.draw.connect(_plate.bind(image,e,v.note_title))
+	var plate_art:=UI.layer(paper)
+	plate_art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	var crisp:=ShaderMaterial.new()
+	crisp.shader=preload("res://game/art/pixel_crisp.gdshader")
+	plate_art.material=crisp
+	plate_art.draw.connect(func():Pen.specimen(plate_art,e,Vector2(913,270),Vector2(249,203),Color.WHITE,true))
 	var heading: String=e.id+"    ·    "+v.kind
 	if Data.field_item(e.id):
 		heading+="    ·    库存 %d" % Game.count(e.id)

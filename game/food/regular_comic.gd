@@ -33,7 +33,7 @@ func _ready()->void:
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	size=Vector2(1440,810)
 	mouse_filter=Control.MOUSE_FILTER_STOP
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	for i in 3:
 		var frame:=Polygon2D.new()
 		frame.clip_children=CanvasItem.CLIP_CHILDREN_ONLY

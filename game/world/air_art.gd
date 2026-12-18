@@ -3,6 +3,17 @@ const ICE:=Color("70efe3")
 const FOAM:=Color("eafff4")
 const INK:=Color("102438")
 static var _veil:Texture2D
+static var _glow:Texture2D
+
+static func _halo()->Texture2D:
+	if _glow:return _glow
+	var img:=Image.create(96,96,false,Image.FORMAT_RGBA8)
+	for y in 96:
+		for x in 96:
+			var d:=Vector2(x-47.5,y-47.5).length()/47.5
+			img.set_pixel(x,y,Color(1,1,1,pow(maxf(0.0,1.0-d),2.4)))
+	_glow=ImageTexture.create_from_image(img)
+	return _glow
 
 # Sample adjoining regions from the same scrolling 2D mist. The periodic
 # terms agree exactly at the wrap, even at negative world coordinates.
@@ -15,7 +26,7 @@ static func _sheet()->Texture2D:
 			var u:=TAU*x/256
 			var p:=v+.31*sin(2*u+cos(2*v))+.13*cos(5*u+v)
 			var a:=sin(3*p+2*u)*.26+sin(6*p-u)*.18+cos(u*5+p)*.14+cos(p*11+u*4)*.09
-			var alpha:=roundf(10*clampf(.49+a,.07,1.0))/10
+			var alpha:=clampf(.49+a,.07,1.0)
 			img.set_pixel(x,y,Color(1,1,1,alpha))
 	_veil=ImageTexture.create_from_image(img)
 	return _veil
@@ -72,7 +83,7 @@ static func vent(c:CanvasItem,p:Vector2,t:float,charge:float)->void:
 	var rim:=ICE if live else Color("718897")
 	var clock:=t if Game.settings.motion else 0.0
 	if live:
-		for r in [20,13,8]:c.draw_circle(p,r,Color(ICE,.055))
+		c.draw_texture_rect(_halo(),Rect2(p-Vector2(24,24),Vector2(48,48)),false,Color(ICE,.28))
 	for side:int in [-1,1]:
 		for k in 4:
 			var x:=side*(6+k)
@@ -92,8 +103,10 @@ static func vent(c:CanvasItem,p:Vector2,t:float,charge:float)->void:
 		var u:=fposmod(clock*.51+i*.33,1)
 		var q:=pos-Vector2(2.6*sin(clock*3+i+u*4),h+4+u*22)
 		var alpha:=1-u*u
-		c.draw_circle(q.round(),2+i%2,Color(ICE,alpha),false,1.0)
-		c.draw_rect(Rect2(q.round()-Vector2.ONE,Vector2.ONE),Color(FOAM,alpha))
+		var br:=2.0+float(i%2)
+		c.draw_circle(q.round(),br,Color(ICE,alpha*.22))
+		c.draw_circle(q.round(),br,Color(ICE,alpha),false,1.0)
+		c.draw_rect(Rect2(q.round()-Vector2(1,1),Vector2(1,1)),Color(FOAM,alpha))
 	if live and charge<.99:
 		c.draw_rect(Rect2(p+Vector2(-9,7),Vector2(18,3)),INK)
 		c.draw_rect(Rect2(p+Vector2(-8,8),Vector2(ceilf(16*charge),1)),ICE)

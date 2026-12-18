@@ -24,11 +24,11 @@ var salt:float
 
 static func _soft()->Texture2D:
 	if mist==null:
-		var img:=Image.create(48,48,false,Image.FORMAT_RGBA8)
-		for y in 48:
-			for x in 48:
-				var r:=Vector2(x-23.5,y-23.5).length()/24
-				img.set_pixel(x,y,Color(1,1,1,pow(maxf(0,1-r*r),3.6)))
+		var img:=Image.create(128,128,false,Image.FORMAT_RGBA8)
+		for y in 128:
+			for x in 128:
+				var r:=Vector2(x-63.5,y-63.5).length()/63.5
+				img.set_pixel(x,y,Color(1,1,1,pow(maxf(0,1-r*r),3.4)))
 		mist=ImageTexture.create_from_image(img)
 	return mist
 
@@ -66,11 +66,14 @@ func _streak(a:Vector2,b:Vector2,t:Color,w:=1.0,opacity:=1.0)->void:
 	c.draw_line(a.round(),b.round(),Color(WHITE,f),w)
 
 func _glint(q:Vector2,size:float,t:Color)->void:
-	_light(q,size*2,t,.68)
+	_light(q,size*2.35,t,.72)
 	for v in [Vector2.RIGHT,Vector2.UP]:
 		var arm:Vector2=v*size
-		c.draw_line(_clip(q,q-arm).round(),_clip(q,q+arm).round(),Color(t,fade*.81),1)
-	_pixel(q-Vector2.ONE,WHITE,2,2)
+		c.draw_line(_clip(q,q-arm).round(),_clip(q,q+arm).round(),Color(t,fade*.86),1.15)
+	for v in [Vector2(0.7,0.7),Vector2(0.7,-0.7)]:
+		var arm:Vector2=v*(size*0.56)
+		c.draw_line(_clip(q,q-arm).round(),_clip(q,q+arm).round(),Color(WHITE,fade*.62),0.85)
+	c.draw_circle(q,1.35,Color(WHITE,fade))
 
 func _coals(origin:Vector2,scale:float)->void:
 	# Three offset, rotating cellular lobes reveal hot cores as the

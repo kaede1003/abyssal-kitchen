@@ -209,13 +209,14 @@ func draw(c:CanvasItem,d,cam:Vector2)->void:
 		if absf(bit.p.x-d.actor.x)<7 and bit.p.y<d.actor.y-3 and bit.p.y>d.actor.y-17:continue
 		match bit.role:
 			DUST:
-				var side:=roundf(bit.size*(.75+.95*u))
-				c.draw_rect(Rect2(p-Vector2.ONE*floorf(side/2),Vector2.ONE*side),Color(bit.color,.41*(1-u)))
+				var rad:=bit.size*(.52+.62*u)
+				c.draw_circle(p,rad,Color(bit.color,.34*(1.0-u)))
+				c.draw_circle(p-Vector2(.5,.5),rad*.55,Color(bit.color.lightened(.28),.26*(1.0-u)))
 			SPARK:
-				var tail:=(p-bit.v*.065*(1-u)).round()
-				c.draw_line(tail,p,Color(bit.color.darkened(.18),1-u),1)
-				c.draw_line(tail.lerp(p,.5).round(),p,Color(bit.color,1-u*.5),1.5)
-				c.draw_rect(Rect2(p,Vector2.ONE*(2 if u<.34 else 1)),bit.color.lightened(.55))
+				var tail:=(p-bit.v*.075*(1-u)).round()
+				c.draw_line(tail,p,Color(bit.color.darkened(.18),1-u),1.2)
+				c.draw_line(tail.lerp(p,.5).round(),p,Color(bit.color,1-u*.4),1.6)
+				c.draw_rect(Rect2(p-Vector2(.5,.5),Vector2.ONE*(2.0 if u<.38 else 1.2)),bit.color.lightened(.65))
 			FLAKE:
 				var lean:=Vector2.from_angle(8*bit.age+bit.v.x)
 				var v:=lean*bit.size*.64*(1-u)
@@ -245,9 +246,11 @@ func draw(c:CanvasItem,d,cam:Vector2)->void:
 	var k:=minf(1,_pulse/(.19 if _blocked else .095))
 	var hit:=(_contact-cam).round()
 	var glow:=RED if _blocked else HOT
-	c.draw_circle(hit,5+7*k,Color(glow,.14*k))
-	c.draw_line(hit-axis*7*k,hit+axis*7*k,glow,2)
-	c.draw_rect(Rect2(hit-Vector2.ONE*2,Vector2.ONE*4),WHITE)
+	preload("res://game/world/warden_stage.gd").halo(c,hit,11.0+10.0*k,glow,.42*k)
+	c.draw_line(hit-axis*8.5*k,hit+axis*8.5*k,glow,2.2)
+	c.draw_line(hit-axis*6.0*k,hit+axis*6.0*k,WHITE,1.0)
+	c.draw_line(hit-_inward*5.0*k,hit+_inward*3.5*k,glow,1.6)
+	c.draw_rect(Rect2(hit-Vector2.ONE*1.5,Vector2.ONE*3.0),WHITE)
 	if _blocked:
 		# Crimson recoil chevrons spring away from the tool. No flakes
 		# and no progress bar are emitted on an uncuttable surface.

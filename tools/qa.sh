@@ -40,7 +40,7 @@ run_test amber_path "0 errors" --fixed-fps 60 res://tests/protection_test.tscn -
 run_test voyage_no_bombs "0 failed" --fixed-fps 60 res://tests/voyage_test.tscn -- --no-bombs
 run_test cast "Cast passed" --script res://tests/cast_check.gd
 for script in guide_test workshop_test physics_test sites_test life_world ledge_check dive_lighting_test \
-        undersky_test undersky_visibility seams_test horizon_test; do
+        undersky_test undersky_visibility seams_test horizon_test hd_art_test; do
     marker="0 failed"
     case "$script" in
         undersky_test|undersky_visibility|ledge_check) marker="0 failures";;

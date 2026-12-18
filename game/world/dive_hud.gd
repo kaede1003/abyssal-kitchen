@@ -166,6 +166,7 @@ class SurveyTip extends Control:
 
 func setup(screen) -> void:
 	dive = screen
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rail = UI.layer(self)
 	var survey := SurveyTip.new()

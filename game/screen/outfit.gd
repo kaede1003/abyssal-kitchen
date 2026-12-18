@@ -54,6 +54,9 @@ func _ready() -> void:
 	image.texture = BAY
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var crisp := ShaderMaterial.new()
+	crisp.shader = preload("res://game/art/pixel_crisp.gdshader")
+	image.material = crisp
 	UI.place(self,image,STAGE)
 	_display = _switch("display",0,STAGE,"试看勘探与料理动作",_preview)
 	for i in HATS.size():
@@ -88,7 +91,13 @@ func _switch(kind: String, choice: int, rect: Rect2, tip: String, callback: Call
 	button.pressed.connect(callback)
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.focus_mode = Control.FOCUS_NONE
-	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if kind in ["display", "hat", "eye"]:
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://game/art/pixel_crisp.gdshader")
+		button.material = mat
+	else:
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	for mode in ["normal","hover","pressed","focus","disabled"]:
 		button.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
 	UI.tip(button,tip)

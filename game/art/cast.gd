@@ -8,6 +8,9 @@ const Rig = preload("res://game/art/cast_rig.gd")
 const Robot = preload("res://game/art/robot.gd")
 const Guests = preload("res://game/art/cast_diners.gd")
 const Beasts = preload("res://game/art/cast_beasts.gd")
+const IconAtlas = preload("res://game/art/cast/icons_layout.gd")
+const ICONS_HD: Texture2D = preload("res://game/art/cast/icons_hd.png")
+static var _icons_sheet: Texture2D
 const ICON_ALIASES := {
 	"credits": "coin", "bag": "pack", "sword": "blade", "health": "heart",
 	"cup": "achievement", "settings": "options", "wrench": "repair",
@@ -15,13 +18,32 @@ const ICON_ALIASES := {
 }
 
 
-static func item(c: CanvasItem, p: Vector2, id: String, size: float = 1.0) -> void:
+static func _icon_sheet() -> Texture2D:
+	if _icons_sheet != null:
+		return _icons_sheet
+	if Vector2i(ICONS_HD.get_size()) == IconAtlas.SIZE:
+		_icons_sheet = ICONS_HD
+	else:
+		var img := Image.new()
+		if img.load("res://game/art/cast/icons_hd.png") == OK and img.get_size() == IconAtlas.SIZE:
+			_icons_sheet = ImageTexture.create_from_image(img)
+		else:
+			_icons_sheet = ICONS_HD
+	return _icons_sheet
+
+
+static func item(c: CanvasItem, p: Vector2, id: String, size: float = 1.0, tint: Color = Color.WHITE) -> void:
 	if id in Weapons.TOOLS or id in Weapons.MODULES:
 		Weapons.icon(c,p,id,size*12.0)
 		return
 	var key: String = ICON_ALIASES.get(id, id)
 	if not Rig.Icons.DATA.has(key):
 		key = "star"
+	if IconAtlas.REGIONS.has(key):
+		var span := Vector2.ONE * (12.0 * size)
+		var origin := (p - span * 0.5).round()
+		c.draw_texture_rect_region(_icon_sheet(), Rect2(origin, span), IconAtlas.REGIONS[key], tint)
+		return
 	var r := Rig.new(c, p, 1, size)
 	r.sprite(key, Vector2(-6, -6))
 	r.finish()

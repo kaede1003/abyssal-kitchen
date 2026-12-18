@@ -81,7 +81,7 @@ func _label(text:String,area:Rect2,px:int,tint:Color,align:int=UI.CENTER)->Label
 func setup(parent:Control, model:Shift, select:Callable)->void:
 	UI.place(parent,self,BOARD)
 	bill=model.d.stage=="report"
-	texture_filter=TEXTURE_FILTER_NEAREST
+	texture_filter=TEXTURE_FILTER_LINEAR
 	if bill:
 		_receipt(model.d.report)
 		return

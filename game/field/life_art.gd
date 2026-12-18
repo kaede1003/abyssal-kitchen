@@ -22,8 +22,8 @@ static func glow(c:CanvasItem,p:Vector2,r:float,col:Color,intensity:float) -> vo
 		_lamp.fill=GradientTexture2D.FILL_RADIAL
 		_lamp.fill_from=Vector2(.5,.5)
 		_lamp.fill_to=Vector2(1,.5)
-		_lamp.width=48
-		_lamp.height=48
+		_lamp.width=96
+		_lamp.height=96
 	c.draw_texture_rect(_lamp,Rect2(p-Vector2.ONE*r,Vector2.ONE*r*2.0),false,Color(col,intensity))
 
 
@@ -59,24 +59,25 @@ static func _span(c:CanvasItem,basis:Transform2D,src:Rect2,dst:Rect2,start:float
 
 
 static func _pose(c:CanvasItem,m:Dictionary,root:Vector2,tint:Color) -> void:
-	var scale:=Vector2(m.face,1)
+	var phase:float=m.step
+	var breath:=.022*sin(phase*2.8+float(m.no)*.73) if m.kind!=4 else 0.0
+	var scale:=Vector2(m.face*(1.0+breath),1.0-breath)
 	var basis:=Transform2D(m.angle,scale,0,root)
 	var source:Rect2=m.src
 	source.size.y=ceilf(source.size.y*m.clip)
 	var w:float=m.size.x
 	var h:float=m.size.y*m.clip
 	var area:=Rect2(-w*.5,-h,w,h)
-	var phase:float=m.step
 	if m.kind==2 and m.no in WINGS:
-		# Left and right forewings oscillate on opposite shoulder joints.
+		# Left and right forewings oscillate on opposite shoulder joints with shoulder overlap.
 		var flap:=.22*sin(phase*14.5)
-		_span(c,basis,source,area,0,.36,Vector2(-w*.14,-h*.56),flap,tint)
-		_span(c,basis,source,area,.64,1,Vector2(w*.14,-h*.56),-flap,tint)
-		_span(c,basis,source,area,.335,.665,Vector2.ZERO,0,tint)
+		_span(c,basis,source,area,0,.385,Vector2(-w*.14,-h*.56),flap,tint)
+		_span(c,basis,source,area,.615,1,Vector2(w*.14,-h*.56),-flap,tint)
+		_span(c,basis,source,area,.325,.675,Vector2.ZERO,0,tint)
 	elif m.kind==5 and m.no in FIN:
 		var kick:=.17*sin(phase*7.2)
-		_span(c,basis,source,area,.735,1,Vector2(w*.23,-h*.5),kick,tint)
-		_span(c,basis,source,area,0,.758,Vector2.ZERO,0,tint)
+		_span(c,basis,source,area,.715,1,Vector2(w*.22,-h*.5),kick,tint)
+		_span(c,basis,source,area,0,.768,Vector2.ZERO,0,tint)
 	elif m.kind==0 and m.no in VINES:
 		# Flexible crown above a fixed stem.
 		var y:=roundf(source.size.y*.73)
@@ -107,8 +108,9 @@ static func draw(c:CanvasItem,m:Dictionary,cam:Vector2,player:Vector2) -> void:
 	var k:int=m.kind
 	var center:=root-Vector2(w*.43,1.1)
 	if k in [0,1,4]:
-		c.draw_rect(Rect2(center,Vector2(w*.86,1.8)),Color("0c1029be"))
-		c.draw_rect(Rect2(center+Vector2(1,-.52),Vector2(w*.76,1.3)),Color("18132e90"))
+		c.draw_rect(Rect2(root-Vector2(w*.45,.9),Vector2(w*.90,1.4)),Color("0a0e2498"))
+		c.draw_rect(Rect2(root-Vector2(w*.34,1.35),Vector2(w*.68,2.2)),Color("0c1029bc"))
+		c.draw_rect(Rect2(root-Vector2(w*.22,1.65),Vector2(w*.44,2.6)),Color("080b1c80"))
 	if k==5:
 		light=Color("ff9b53") if id==145 else Color("79f5ff")
 	if k in [0,2,5,6]:

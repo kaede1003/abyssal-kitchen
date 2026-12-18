@@ -37,7 +37,7 @@ func setup(d,site:Dictionary)->void:
 	if dive:closed.connect(dive.show_card.bind(""))
 
 func _ready()->void:
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	var back:=Ink.link(self,Rect2(64,32,300,60),"","‹    "+("随船仓库" if shop.is_empty() else "回到洞窟"),closed.emit,"返回    Esc",Ink.Fog,24)
 	back.name="Back"
 	Dial.key(self,"close",Rect2(1320,29,70,72),closed.emit,"关闭    Esc","","plain",1.35)

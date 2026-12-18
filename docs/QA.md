@@ -12,6 +12,7 @@
 | hearth_fight、shore_walk | 高阶配置在灯盏峡东井走通机关、四轮战斗、战时读档、鲜汤和回信，后者走实际召回与经营界面 |
 | shore_test | 模拟不同深度的炉火进度，通过晚市交付 24 家 96 份订单，检查存档、回礼与恢复上限 |
 | research_test、play_clock_test | 研究费用与互斥、采购折价与恢复、地方原料替代、独立有效时间账本 |
+| hd_art_test | 4× 高清角色/怪物/58 图标图集边界与完整性、`pixel_crisp.gdshader`、960×540 星云与 2× 行星网格、PNG 出处元数据及全 UI 零旧 `Rig.texture` 残留；OpenGL3 实机 2560×1440 全场景视觉复检 |
 
 ### 复录
 

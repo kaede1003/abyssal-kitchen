@@ -5,6 +5,7 @@ const Vista = preload("res://game/art/vista.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Hulls = preload("res://game/art/hulls.gd")
 const Interior=preload("res://game/food/interior.gd")
+const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
 const HOP := 3.0
 var t := 0.0
 var title := false
@@ -17,6 +18,10 @@ var cabin: Interior
 
 func _ready() -> void:
 	scale=Vector2(3,3)
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	var mat := ShaderMaterial.new()
+	mat.shader = CRISP_SHADER
+	material = mat
 	if title:
 		var style := Hulls.selected()
 		cabin = Interior.new(style, Interior.BASE_SEATS[style], 1)

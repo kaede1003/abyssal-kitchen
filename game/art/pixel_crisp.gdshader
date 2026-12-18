@@ -1,0 +1,44 @@
+shader_type canvas_item;
+render_mode unshaded;
+
+// Resolution-adaptive sharp-bilinear pixel-art filter.
+// Keeps texel interiors 100% crisp at any display resolution (720p..4K+)
+// while anti-aliasing only the single physical pixel straddling a texel edge,
+// eliminating both bilinear Vaseline blur and non-integer nearest-neighbor warp.
+varying vec4 pigment;
+
+void vertex() {
+	pigment = COLOR;
+}
+
+void fragment() {
+	// Untextured primitives (draw_rect/draw_line/draw_circle) bind a 1x1 white texture.
+	if (TEXTURE_PIXEL_SIZE.x > 0.5 && TEXTURE_PIXEL_SIZE.y > 0.5) {
+		COLOR = pigment;
+	} else {
+		vec2 texel = UV / TEXTURE_PIXEL_SIZE;
+		vec2 fw = fwidth(texel);
+		vec2 width = clamp(fw, vec2(0.001), vec2(1.0));
+		vec2 d = fract(texel) - 0.5;
+		vec2 uv = (floor(texel) + 0.5 + sign(d) * max((abs(d) - 0.5) / width + 0.5, vec2(0.0))) * TEXTURE_PIXEL_SIZE;
+		vec4 col = texture(TEXTURE, uv);
+		// Only lightly supersample when strongly minified (e.g. 128x112 sprites at 720p)
+		// so 1px ink outlines do not drop out; completely inactive at 1440p/4K magnification.
+		float minify = smoothstep(1.18, 2.0, max(fw.x, fw.y));
+		if (minify > 0.001 && TEXTURE_PIXEL_SIZE.x < 0.08 && col.a > 0.01) {
+			vec2 dx = dFdx(UV) * 0.28;
+			vec2 dy = dFdy(UV) * 0.28;
+			vec4 c0 = texture(TEXTURE, uv - dx - dy);
+			vec4 c1 = texture(TEXTURE, uv + dx - dy);
+			vec4 c2 = texture(TEXTURE, uv - dx + dy);
+			vec4 c3 = texture(TEXTURE, uv + dx + dy);
+			float wsum = c0.a + c1.a + c2.a + c3.a;
+			if (wsum > 0.02) {
+				vec3 avg = (c0.rgb * c0.a + c1.rgb * c1.a + c2.rgb * c2.a + c3.rgb * c3.a) / wsum;
+				col.rgb = mix(col.rgb, avg, minify * 0.55);
+				col.a = mix(col.a, wsum * 0.25, minify * 0.45);
+			}
+		}
+		COLOR = col * pigment;
+	}
+}

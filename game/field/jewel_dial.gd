@@ -27,7 +27,7 @@ var _pair:Array
 
 func _ready()->void:
 	_pair=Gems.installed(Game.s,gun)
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	_btn("Back",Vector2(1387,82),Vector2(68,68),closed.emit,"回到武装台    Esc")
 	_btn("Done",Vector2(1068,581),Vector2(238,73),closed.emit,"回到武装台    R")
 	for i in Gems.IDS.size():

@@ -53,7 +53,7 @@ void fragment() {
 	}
 }
 """
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	Dial.key(self,"close",Rect2(1286,64,65,65),closed.emit,"返回航行日志    Esc","","plain",1.25).name="CloseFreight"
 	for side:int in [-1,1]:

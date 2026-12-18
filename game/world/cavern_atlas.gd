@@ -557,23 +557,25 @@ func _polish(w: int, h: int) -> void:
 
 
 func _sediment(p: Array[Color], variant: int) -> void:
-	for i in range(9):
-		var x := _grain.randi_range(2, 30)
+	for i in range(16):
+		var x := _grain.randi_range(2, 31)
 		var y := _grain.randi_range(2, 37)
-		var n := _grain.randi_range(2, 8)
+		var n := _grain.randi_range(2, 7)
 		var base := _img.get_pixelv(_origin * DETAIL + Vector2i(x, y))
-		_fine(x, y, n, 1, base.lerp(p[3], 0.25))
-		_fine(x + 1, y + 1, n / 2, 1, base.lerp(p[6], 0.48))
+		_fine(x, y, n, 1, base.lerp(p[3], 0.28))
+		_fine(x + 1, y + 1, maxi(1, n / 2), 1, base.lerp(p[6], 0.52))
 		if i % 3 == 0:
-			_fine(x - 1, y, 1, 1, p[3].lerp(base, 0.41))
+			_fine(x - 1, y, 1, 1, p[2].lerp(base, 0.35))
+		if i % 5 == 0:
+			_fine(x + n / 2, y - 1, 1, 1, p[1].lerp(base, 0.55))
 	if variant % 3 == 2:
-		var x := _grain.randi_range(14, 24)
+		var x := _grain.randi_range(12, 24)
 		var y := _grain.randi_range(3, 16)
 		var dx := -1 if variant % 2 else 1
-		for i in range(4 + variant % 3):
+		for i in range(5 + variant % 3):
 			_fine(x, y, 1, 4, p[6])
 			_fine(mini(x, x + 2 * dx), y + 3, 3, 1, p[6])
-			_fine(mini(x, x + 2 * dx) + 1, y + 2, 2, 1, p[4])
+			_fine(mini(x, x + 2 * dx) + 1, y + 2, 2, 1, p[3].lerp(p[4], 0.45))
 			x += 2 * dx
 			y += 3
 
@@ -581,18 +583,26 @@ func _sediment(p: Array[Color], variant: int) -> void:
 func _face_grain(p: Array[Color], direction: int) -> void:
 	if direction == 0:
 		_fine(0, 0, 40, 1, p[0])
-		for i in range(6):
-			var x := _grain.randi_range(1, 37)
-			var y := _grain.randi_range(2, 8)
-			_fine(x, y, 2, 1, p[1] if i % 2 else p[3])
+		_fine(0, 1, 40, 1, p[1].lerp(p[0], 0.35))
+		for i in range(12):
+			var x := _grain.randi_range(1, 36)
+			var y := _grain.randi_range(2, 9)
+			_fine(x, y, _grain.randi_range(1, 3), 1, p[0] if i % 4 == 0 else (p[1] if i % 2 else p[3]))
+			if i % 3 == 0:
+				_fine(x, y + 1, 2, 1, p[5])
 	elif direction < 3:
 		var x := 0 if direction == 1 else 39
+		var inner := 1 if direction == 1 else 38
 		var c := p[1] if direction == 1 else p[2]
-		for i in range(4):
-			_fine(x, _grain.randi_range(0, 32), 1, 4, c)
+		for i in range(7):
+			var ry := _grain.randi_range(0, 33)
+			_fine(x, ry, 1, 4, c)
+			_fine(inner, ry + 1, 1, 2, p[3] if direction == 1 else p[5])
 	else:
-		for i in range(6):
-			_fine(_grain.randi_range(0, 34), _grain.randi_range(34, 38), 4, 1, p[5])
+		for i in range(10):
+			var rx := _grain.randi_range(0, 34)
+			var ry := _grain.randi_range(33, 38)
+			_fine(rx, ry, _grain.randi_range(2, 5), 1, p[5] if i % 2 else p[6])
 
 const PORTS := [
 	Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN,

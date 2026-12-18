@@ -53,10 +53,19 @@ func setup(below: bool) -> void:
 	underground = below
 
 
+var _hero: Control
+
 func _ready() -> void:
 	size = UI.RECT.size
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_hero = UI.layer(self)
+	_hero.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var crisp := ShaderMaterial.new()
+	crisp.shader = preload("res://game/art/pixel_crisp.gdshader")
+	_hero.material = crisp
+	_hero.draw.connect(_draw_hero)
+	draw.connect(_hero.queue_redraw)
 	_button("portrait",FACE,_portrait_pressed,"预览手持装备" if underground else "更改主厨造型")
 	_button("lever",LEVER,_toggle_weapon,"")
 	if Kit.available(Game.s):
@@ -327,12 +336,15 @@ func _socket(i: int) -> void:
 
 
 func _stand() -> void:
-	var look := Robot.current_look(self)
 	_halo(Vector2(529,414),Vector2(211,218),Color("25878f5d"))
 	var shadow := Vector2(531,644)
 	for i in range(-8,9):
 		var width := 84-absi(i)*4
 		draw_rect(Rect2(shadow+Vector2(-width,i),Vector2(width*2,1)),Color("240f2d63"))
+
+
+func _draw_hero() -> void:
+	var look := Robot.current_look(self)
 	var preview := _hover("portrait") or _hover("weapon") or _hover("drill") or _hover("lever") or _tool_time>0
 	if preview:
 		var offset := _aim-(PIVOT-Vector2(0,116))
@@ -340,12 +352,12 @@ func _stand() -> void:
 		var pitch := clampf(atan2(offset.y,absf(offset.x)),-1.25,.65)
 		var drill := _hover("drill") or (selected==0 and not _hover("weapon") and not _hover("lever"))
 		var feet := PIVOT-Vector2(19*facing,0)
-		Robot.draw(self,feet,_time,facing,"aim","drill" if drill else Game.s.weapon,11.84,pitch,look)
+		Robot.draw(_hero,feet,_time,facing,"aim","drill" if drill else Game.s.weapon,11.84,pitch,look)
 		return
 	var src := Rect2(128*(look%16),112*(look/16),128,112)
 	var point := PIVOT-Vector2(61,101)*3.11
 	var y := roundf(1.6*sin(_time*3.3))
-	draw_texture_rect_region(LOOKS,Rect2(point.round()+Vector2(0,y),Vector2(398,348)),src)
+	_hero.draw_texture_rect_region(LOOKS,Rect2(point.round()+Vector2(0,y),Vector2(398,348)),src)
 
 
 func _cycle_kit(step:int)->void:
@@ -441,7 +453,7 @@ func _rail() -> void:
 			draw_texture_rect_region(LOOKS,Rect2(p-Vector2(32,27),Vector2(64,53)),crop)
 		else:
 			var tint := Color.WHITE if i==0 or hot else Color("c6c0ad")
-			draw_texture_rect(Cast.Rig.texture(tab[1],2),Rect2(p-Vector2(25,25),Vector2(50,50)),false,tint)
+			Cast.item(self,p,tab[1],4.16,tint)
 		Dial.print_at(self,p+Vector2(-43,52),tab[2],24,GOLD if hot or i==0 else PAPER,86,UI.CENTER,4)
 
 

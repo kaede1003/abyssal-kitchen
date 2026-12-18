@@ -22,14 +22,14 @@ static func halo(c: CanvasItem, p: Vector2, radius: float, color: Color, amount:
 	if _glare == null:
 		_glare = GradientTexture2D.new()
 		var ramp := Gradient.new()
-		ramp.offsets = PackedFloat32Array([0,0.2,0.55,1])
-		ramp.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0.81),Color(1,1,1,0.21),Color.TRANSPARENT])
+		ramp.offsets = PackedFloat32Array([0.0, 0.14, 0.36, 0.66, 1.0])
+		ramp.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.88), Color(1, 1, 1, 0.44), Color(1, 1, 1, 0.12), Color.TRANSPARENT])
 		_glare.gradient = ramp
 		_glare.fill = GradientTexture2D.FILL_RADIAL
-		_glare.fill_from = Vector2(0.5,0.5)
-		_glare.fill_to = Vector2(1,0.5)
-		_glare.width = 64
-		_glare.height = 64
+		_glare.fill_from = Vector2(0.5, 0.5)
+		_glare.fill_to = Vector2(1, 0.5)
+		_glare.width = 128
+		_glare.height = 128
 	c.draw_texture_rect(_glare, Rect2(p-Vector2.ONE*radius, Vector2.ONE*radius*2), false, Color(color,amount))
 
 

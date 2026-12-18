@@ -162,8 +162,7 @@ static func windfall(c:CanvasItem,p:Vector2,t:float,entry:Dictionary,day:int)->v
 	var at:Vector2=(p+Vector2(away*6*u,6-dy)).snapped(Vector2.ONE*.5)
 	var pal:=colors(clampi(entry.get("band",0),0,SHADES.size()-1))
 	c.draw_rect(Rect2(p+Vector2(away*6*u-4,8),Vector2(8,1.5)),Color("10142897"))
-	for i in [7,5,4]:
-		c.draw_circle(at,i,Color(pal[5],.085))
+	preload("res://game/world/warden_stage.gd").halo(c,at,10.5,pal[5],.36)
 	c.draw_set_transform(at,0,Vector2(1.8,1.8))
 	_berry(c,Vector2.ZERO,pal)
 	c.draw_rect(Rect2(1,-3,2,1),pal[3])
@@ -171,4 +170,7 @@ static func windfall(c:CanvasItem,p:Vector2,t:float,entry:Dictionary,day:int)->v
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	var spark:=fposmod(t*1.7,1.0)
 	var xy:Vector2=at+Vector2(-4,-3-5*spark)
-	c.draw_rect(Rect2(xy,Vector2(1,1)),Color("ffedaa",1-spark))
+	var sa:=1.0-spark
+	c.draw_line(xy-Vector2(1.5,0),xy+Vector2(1.5,0),Color("ffedaa",sa*.8),0.8)
+	c.draw_line(xy-Vector2(0,1.5),xy+Vector2(0,1.5),Color("ffedaa",sa*.8),0.8)
+	c.draw_rect(Rect2(xy-Vector2(.5,.5),Vector2(1,1)),Color("fffdf0",sa))

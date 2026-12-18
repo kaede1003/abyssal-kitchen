@@ -50,20 +50,23 @@ static func _mole(c: CanvasItem, feet: Vector2, t: float, m: Dictionary, action:
 		tilt += clampf((m.target.y - m.p.y) * 0.024, -0.41, 0.41)
 	var facing := int(m.facing)
 	var scale := 0.40 if m.elite else 0.246
-	c.draw_set_transform(feet + Vector2(forward * facing, lift), tilt * facing, Vector2(-facing, 1) * scale)
+	var breath := 0.024 * sin(t * (7.0 if moving else 3.8))
+	var stretch := Vector2(1.0 + breath, 1.0 - breath)
+	if action == "windup":
+		stretch = Vector2(1.08, 0.92)
+	elif action == "strike":
+		stretch = Vector2(0.94, 1.06)
+	c.draw_set_transform(feet + Vector2(forward * facing, lift), tilt * facing, Vector2(-facing * stretch.x, stretch.y) * scale)
 	var pigment := Color("ff9695") if action == "hurt" else Color.WHITE
-	for side in [-1,1]:
-		var foot:=Vector2(side*17+stride*side*9,-9-maxf(0.0,cos(t*17.0)*side)*6)
-		c.draw_line(Vector2(side*15,-24),foot,INK,11)
-		c.draw_line(Vector2(side*15,-24),foot,Color("a47140"),6)
-		c.draw_circle(foot,7,INK)
-		c.draw_rect(Rect2(foot-Vector2(6,3),Vector2(9,4)),Color("cf9750"))
+	for side in [-1, 1]:
+		var foot := Vector2(side * 17 + stride * side * 9, -9 - maxf(0.0, cos(t * 17.0) * side) * 6).round()
+		c.draw_line(Vector2(side * 15, -24), foot, INK, 11)
+		c.draw_line(Vector2(side * 15, -24), foot, Color("8a5a35"), 7)
+		c.draw_line(Vector2(side * 14, -24), foot + Vector2(-1, -1), Color("bd8449"), 3)
+		c.draw_rect(Rect2(foot - Vector2(8, 5), Vector2(16, 10)), INK)
+		c.draw_rect(Rect2(foot - Vector2(6, 3), Vector2(12, 6)), Color("a47140"))
+		c.draw_rect(Rect2(foot - Vector2(6, 3), Vector2(9, 3)), Color("d9a35b"))
 	c.draw_texture(MOLE, Vector2(-58, -96), pigment)
-	for j in 3:
-		var a:=Vector2(-14,-44+j*4)
-		var b:=Vector2(-36-j*5,-49+j*5+2*cos(t*8.0+j*.31))
-		c.draw_line(a,b,INK,1.9)
-		c.draw_line(a,b,Color("ffd99c"),.8)
 	# Two opposite-phase highlights travel down the brass augers.
 	for i in 2:
 		var root := Vector2(-29, -30) if i == 0 else Vector2(15, -27)

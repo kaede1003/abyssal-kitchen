@@ -81,11 +81,15 @@ func _ready() -> void:
 	if _ships.is_empty():setup(false)
 	size=UI.RECT.size
 	mouse_filter=Control.MOUSE_FILTER_STOP
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	Climate._load()
 	var frame:=UI.layer(self,STAGE)
 	frame.clip_contents=true
 	_station=UI.layer(frame,Rect2(Vector2.ZERO,STAGE.size))
+	_station.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	var crisp:=ShaderMaterial.new()
+	crisp.shader=preload("res://game/art/pixel_crisp.gdshader")
+	_station.material=crisp
 	_station.draw.connect(_diorama)
 	for i in 8:
 		_switch("climate%d"%i,Rect2(369+i*76,16,70,66),_weather.bind(i))

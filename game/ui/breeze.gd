@@ -55,6 +55,7 @@ static func text(c:CanvasItem,pos:Vector2,words:String,sz:int,col:Color,width:fl
 static func key(host:Control,r:Rect2,click:Callable,tip:String,draw_button:Callable)->BreezeButton:
 	var b:=BreezeButton.new()
 	b.draw_hot=draw_button
+	b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	b.focus_mode=Control.FOCUS_NONE
 	b.accessibility_name=tip.get_slice("\n",0)
@@ -98,22 +99,27 @@ static func main(host:Control,r:Rect2,symbol:String,word:String,click:Callable,t
 		var w:float=b.size.x
 		# A single hand-shaped ribbon. There is no separate icon border.
 		var points:=PackedVector2Array([Vector2(0,14+y),Vector2(19,y+3),Vector2(w-12,y),Vector2(w,y+8),Vector2(w-12,y+30),Vector2(w-3,y+55),Vector2(23,y+59),Vector2(1,y+51),Vector2(10,y+33)])
-		var shadow:=Transform2D(0,Vector2(0,3))*points
-		b.draw_colored_polygon(shadow,Color("814430e0"))
-		b.draw_colored_polygon(points,Color("ffe5a1") if hot else Color("ffca74"))
-		UI.Cast.item(b,Vector2(49,y+30),symbol,3.12)
-		text(b,Vector2(81,y+40),word,26,Color("342431"),w-101,UI.CENTER,false)
+		var shadow:=Transform2D(0,Vector2(0,3.5))*points
+		b.draw_colored_polygon(shadow,Color("5c2b22e8"))
+		b.draw_colored_polygon(points,Color("ffe7a8") if hot else Color("ffcb72"))
+		var rim:=PackedVector2Array([Vector2(20,y+4.5),Vector2(w-14,y+1.8)])
+		b.draw_polyline(rim,Color("fff9decc"),2.2,true)
+		var border:=points.duplicate()
+		border.append(points[0])
+		b.draw_polyline(border,Color("3d1f2668"),1.6,true)
+		UI.Cast.item(b,Vector2(49,y+30),symbol,3.2)
+		text(b,Vector2(81,y+40),word,26,Color("2e1d2b"),w-101,UI.CENTER,false)
 	)
 
 
-static func backplate(parent:Control,r:Rect2,alpha:float=.76)->Panel:
+static func backplate(parent:Control,r:Rect2,alpha:float=.80)->Panel:
 	var panel:=Panel.new()
-	var style:=UI.box(Color(Color("0b1b2b"),alpha),Color("92b9c787"),18,2)
+	var style:=UI.box(Color(Color("091727"),alpha),Color("a0cddc9c"),18,2)
 	style.anti_aliasing=true
-	style.corner_detail=7
-	style.shadow_color=Color("05142544")
-	style.shadow_offset=Vector2(0,3)
-	style.shadow_size=4
+	style.corner_detail=8
+	style.shadow_color=Color("030a1868")
+	style.shadow_offset=Vector2(0,4)
+	style.shadow_size=6
 	panel.add_theme_stylebox_override("panel",style)
 	UI.place(parent,panel,r)
 	return panel

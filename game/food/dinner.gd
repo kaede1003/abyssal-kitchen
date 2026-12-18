@@ -63,6 +63,7 @@ var speech_left := 0.0
 func _ready() -> void:
 	size = Vector2(1440, 810)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	shift = Shift.new()
 	shift.cue.connect(_cue)
 	room = Room.new(shift)

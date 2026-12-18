@@ -56,19 +56,23 @@ static func draw(c:CanvasItem,cam:Vector2,e:Dictionary)->void:
 			Stage.dot(c,b,1.8*alpha,tone)
 		for i in 2:
 			var a:=axis.angle()+i*PI+phase*1.8
-			c.draw_arc(p,9+14*phase,a,a+1.36,13,tone,1.25)
+			c.draw_arc(p,9+14*phase,a,a+1.36,16,Color(INK,alpha*.65),2.8)
+			c.draw_arc(p,9+14*phase,a,a+1.36,16,tone,1.4)
+			c.draw_arc(p,11+18*phase,a+.18,a+1.18,14,Color(IVORY,alpha*.58),0.85)
+		Stage.halo(c,p,24*alpha,tone,.32*alpha)
 	elif e.style=="finish":
 		# Three rotating petals fan out, then collapse into the centre.
 		var r:=11+25*sin(PI*pow(u,.62))
+		c.draw_arc(p,r*1.12,0,TAU,28,Color(tone,alpha*.32),1.2)
 		for i in 3:
 			var phi:=axis.angle()+TAU*i/3+phase*2.8
 			var path:=PackedVector2Array()
 			for j in 13:
 				var t:=j/12.0
 				path.append(p+Vector2.from_angle(phi-t*1.9)*r*(1-.36*t))
-			c.draw_polyline(path,Color("1cbaef",.55*alpha),4)
-			c.draw_polyline(path,tone,1.6)
-			c.draw_line(path[0],path[3],hi,1.1)
-			Stage.glint(c,path[0],4.5*alpha,tone)
-		Stage.halo(c,p,34,tone,.38*alpha)
-		if u>.64:Stage.glint(c,p,13*sin(PI*(u-.64)/.36),hi)
+			c.draw_polyline(path,Color("1cbaef",.55*alpha),4.2)
+			c.draw_polyline(path,tone,1.7)
+			c.draw_line(path[0],path[3],hi,1.2)
+			Stage.glint(c,path[0],4.8*alpha,tone)
+		Stage.halo(c,p,38,tone,.42*alpha)
+		if u>.64:Stage.glint(c,p,14*sin(PI*(u-.64)/.36),hi)

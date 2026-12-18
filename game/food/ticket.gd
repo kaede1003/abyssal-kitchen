@@ -24,6 +24,7 @@ var last_stamp := 0
 
 func setup(parent: Control, i: int, amount: int, callback: Callable) -> void:
 	index = i
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var center := Art.center(i,amount)
 	var width := mini(202,Art.spacing(amount)-18)
 	UI.place(parent,self,Rect2(roundf(center-width*.5),589,width,210))

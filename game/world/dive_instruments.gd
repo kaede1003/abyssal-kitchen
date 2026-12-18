@@ -141,18 +141,27 @@ static func glass(c: CanvasItem, origin: Vector2, width: float, level: float, ti
 	var center := origin + Vector2(width * 0.5, 0)
 	var filled := roundf(width * clampf(level, 0.0, 1.0))
 	var height := 14.0 if over else 12.0
-	capsule(c, center + Vector2(0, 1), width + 3, height + 4, Color("07101e8c"))
-	capsule(c, center, width, height, Color("33445a"))
-	if filled <= 0:
-		return
-	var position := origin + Vector2(filled * 0.5, 0)
-	capsule(c, position, filled, height, tint.darkened(0.17))
-	capsule(c, position + Vector2(0, -1), filled, height - 2, tint)
-	if filled > 12.0:
-		capsule(c, position - Vector2(0, 3), filled - 6, 2.0, tint.lightened(0.29))
+	capsule(c, center + Vector2(0, 1.5), width + 4, height + 5, Color("050c19a8"))
+	capsule(c, center, width + 1, height + 1, Color("172638"))
+	capsule(c, center, width, height, Color("243449"))
+	if filled > 0:
+		var position := origin + Vector2(filled * 0.5, 0)
+		capsule(c, position, filled, height, tint.darkened(0.24))
+		capsule(c, position + Vector2(0, -1), filled, height - 2, tint)
+		if filled > 12.0:
+			capsule(c, position - Vector2(0, 3), filled - 6, 2.2, tint.lightened(0.36))
+		if filled > 6.0 and filled < width - 2.0:
+			c.draw_circle(origin + Vector2(filled - 2.0, -0.5), height * 0.34, Color("ffffff85"))
+	# Subtle precision quarter ticks inside the gauge tube
+	for i in range(1, 4):
+		var tx := roundf(origin.x + width * float(i) * 0.25)
+		c.draw_line(Vector2(tx, origin.y - height * 0.42), Vector2(tx, origin.y + height * 0.42), Color("09142348"), 1.0)
 
 
 static func heart(c: CanvasItem, center: Vector2, tint := CORAL) -> void:
+	if tint == CORAL:
+		preload("res://game/art/cast.gd").item(c, center, "heart", 2.35)
+		return
 	var origin := center - Vector2(12, 10)
 	c.draw_rect(Rect2(origin + Vector2(3, 0), Vector2(6, 3)), tint)
 	c.draw_rect(Rect2(origin + Vector2(15, 0), Vector2(6, 3)), tint)
@@ -164,10 +173,7 @@ static func heart(c: CanvasItem, center: Vector2, tint := CORAL) -> void:
 
 
 static func oxygen(c: CanvasItem, center: Vector2) -> void:
-	var left := center + Vector2(-3, 2)
-	c.draw_circle(left, 6.7, CYAN, false, 3.1, true)
-	c.draw_circle(center + Vector2(6, -6), 3.3, CYAN, false, 2.3, true)
-	c.draw_circle(left - Vector2(1.2, 1.4), 1.6, Color("c2f8ee"), true, -1, true)
+	preload("res://game/art/cast.gd").item(c, center, "oxygen", 2.35)
 
 
 # One translucent surface per instrument group. Reuse the rounded path
@@ -188,10 +194,13 @@ static func backing(c: CanvasItem, area: Rect2, radius := 19.0) -> void:
 		var edge := body.duplicate()
 		edge.append(body[0])
 		var bottom := body.slice(11, 25)
-		_outlines[area] = [body, edge, Transform2D(0, Vector2(0, 2.0)) * bottom,
-			Transform2D(0, Vector2(0, -1.6)) * bottom]
+		var top_arc := PackedVector2Array([Vector2(area.position.x + radius, area.position.y + 1.5), Vector2(area.end.x - radius, area.position.y + 1.5)])
+		_outlines[area] = [body, edge, Transform2D(0, Vector2(0, 3.0)) * bottom,
+			Transform2D(0, Vector2(0, -1.6)) * bottom, top_arc]
 	var shape: Array = _outlines[area]
-	c.draw_polyline(shape[2], Color("06112448"), 3.0, true)
-	c.draw_colored_polygon(shape[0], Color("0b1b2bc4"))
-	c.draw_polyline(shape[1], Color("aecfddab"), 1.5, true)
-	c.draw_polyline(shape[3], Color("a1deed19"), 1.0, true)
+	c.draw_polyline(shape[2], Color("03091688"), 5.0, true)
+	c.draw_colored_polygon(shape[0], Color("091727d4"))
+	c.draw_polyline(shape[1], Color("050d1ae0"), 3.2, true)
+	c.draw_polyline(shape[1], Color("a4d0e0b8"), 1.5, true)
+	c.draw_polyline(shape[4], Color("dcf7ff48"), 1.2, true)
+	c.draw_polyline(shape[3], Color("80d0e824"), 1.0, true)

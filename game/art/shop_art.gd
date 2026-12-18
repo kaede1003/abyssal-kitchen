@@ -26,9 +26,22 @@ func item(p:Vector2,id:String,size:float)->void:
 func box(x:float,y:float,w:float,h:float,col:Color)->void:
 	c.draw_rect(Rect2(x,y,w,h),col)
 
+static var _bloom:Texture2D
+
+static func _halo()->Texture2D:
+	if _bloom==null:
+		var img:=Image.create(128,128,false,Image.FORMAT_RGBA8)
+		for y in 128:
+			for x in 128:
+				var d:=Vector2(x-63.5,y-63.5).length()/63.5
+				var a:=pow(maxf(0.0,1.0-d),2.35)
+				img.set_pixel(x,y,Color(1,1,1,a))
+		_bloom=ImageTexture.create_from_image(img)
+	return _bloom
+
 func glow(x:int,y:int,r:int,col:Color)->void:
-	for k in 14:
-		c.draw_circle(Vector2(x,y),r*(14-k)/14.0,Color(col,.013+k*.002))
+	var rad:=float(r)*1.15
+	c.draw_texture_rect(_halo(),Rect2(Vector2(x,y)-Vector2(rad,rad),Vector2(rad*2.0,rad*2.0)),false,Color(col,.34))
 
 func bottle(x:int,y:int,col:Color)->void:
 	box(x+2,y-10,5,5,INK)

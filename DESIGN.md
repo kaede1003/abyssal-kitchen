@@ -97,10 +97,11 @@ components:
 
 | 图集 | 绘制源与用途 |
 | --- | --- |
-| `land0.png`、`land1.png`、`land2.png` | [天空](tests/vista_sky.gd) 与 [地形](tests/vista_terrain.gd) 分别绘制赤色台地、菌林湿地和极光冰原。每张 960 × 1960，上下各 980 像素存放昼夜图层。 |
-| `spacecraft.png` | [船体图集](tests/vista_ship.gd) 以 768 × 352 存放船身及活动部件。[船体装配](game/art/vista_craft.gd) 让上下舱门分开滑动，机库建成后伸出接驳平台。 |
+| `land0.png`、`land1.png`、`land2.png` | [天空](tests/vista_sky.gd) 与 [地形](tests/vista_terrain.gd) 分别绘制赤色台地、菌林湿地和极光冰原。每张 960 × 1960，上下各 980 像素存放昼夜图层，近景崖壁经 1px 岩层精修并写入 `tEXt Source` 出处。 |
+| `spacecraft.png` | [船体图集](tests/vista_ship.gd) 以 768 × 352 存放船身及活动部件，经 1px 高清轮廓精修。[船体装配](game/art/vista_craft.gd) 让上下舱门分开滑动，机库建成后伸出接驳平台。 |
+| `diners_hd.png`、`beasts_hd.png`、`icons_hd.png` | 位于 `game/art/cast/` 的 4× 高清像素图集，分别承载 10 名食客/员工的分层骨架、5 种洞穴战斗怪物（含首领）的分层骨架及 58 个 48 × 48 菜品/工具/系统图标，布局见 [hd_layout.gd](game/art/cast/hd_layout.gd) 与 [icons_layout.gd](game/art/cast/icons_layout.gd)，并由 [atlas_origin.py](tools/atlas_origin.py) 写入出处元数据。 |
 
-[角色和食物](game/art/cast_rig.gd) 使用项目内的像素字模与调色板。[矿层](game/world/cavern_atlas.gd) 运行时绘制，[行星](game/space/planet.gdshader) 由着色器生成。[应用图标](game/assets/mark.svg) 使用矢量路径。实机截图仅供复核。
+[角色和食物](game/art/cast_rig.gd) 保留原始像素字模回退与校验契约，实机由 [cast_diners.gd](game/art/cast_diners.gd)、[cast_beasts.gd](game/art/cast_beasts.gd) 与 [cast.gd](game/art/cast.gd) 驱动 4× 高清图集。[pixel_crisp.gdshader](game/art/pixel_crisp.gdshader) 为 1440p/2560p/4K 提供分辨率自适应锐化双线性缩放。[矿层](game/world/cavern_atlas.gd) 运行时绘制，[行星](game/space/planet.gdshader) 由着色器生成，[星云](game/space/cosmos.gd) 缓存为 960 × 540 高清纹理。[应用图标](game/assets/mark.svg) 使用矢量路径。实机截图仅供复核。
 
 ## Colors
 
