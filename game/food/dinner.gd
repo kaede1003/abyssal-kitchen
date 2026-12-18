@@ -96,7 +96,8 @@ func _build() -> void:
 	Breeze.tint(layer, Rect2(0, 508, 1440, 302), Color("100f23cb"), true)
 	if stage == "prep":
 		Breeze.backplate(layer, Rect2(16, 580, 1090, 215))
-	if stage == "report" and not shift.d.report.market:
+	var report_banner := stage == "report" and (bool(shift.d.report.market) or not _m5_receipt(shift.d.report).is_empty())
+	if stage == "report" and not report_banner:
 		Breeze.backplate(layer, Rect2(1121, 665, 303, 130))
 	else:
 		Breeze.backplate(layer, Rect2(1121, 580, 303, 215))
@@ -510,12 +511,80 @@ func _report() -> void:
 		UI.label(group,numbers[i],Rect2(49,0,118,46),24,Art.PRINT)
 		UI.tip(group,notes[i])
 	_notes(r)
-	if r.market:
+	var m5 := _m5_receipt(r)
+	if r.market and not m5.is_empty():
+		var trade := UI.layer(layer, Rect2(1134, 586, 276, 40))
+		UI.icon(trade, "fuel", Vector2(26, 20), 2.3)
+		Art.soft(UI.label(trade, "明早黑市", Rect2(56, 3, 214, 34), 20, Art.BRIGHT))
+		UI.tip(trade, "灰帽商人将在营地出售少量燃料。")
+		var banner := UI.layer(layer, Rect2(1134, 630, 276, 40))
+		banner.name = "ShoreReceipt"
+		UI.icon(banner, m5.icon, Vector2(26, 20), 2.3)
+		var heading := Art.soft(UI.label(banner, "", Rect2(56, 3, 214, 34), 19, m5.color))
+		_figure(heading, m5.title, 19)
+		UI.tip(banner, m5.tip)
+	elif r.market:
 		var trade := UI.layer(layer,Rect2(1140,610,252,56))
 		UI.icon(trade,"fuel",Vector2(56,30),3.0)
 		Art.soft(UI.label(trade,"明早黑市",Rect2(85,6,150,46),23,Art.BRIGHT))
 		UI.tip(trade,"灰帽商人将在营地出售少量燃料。")
+	elif not m5.is_empty():
+		var banner := UI.layer(layer, Rect2(1134, 608, 276, 56))
+		banner.name = "ShoreReceipt"
+		UI.icon(banner, m5.icon, Vector2(28, 28), 3.0)
+		var heading := Art.soft(UI.label(banner, "", Rect2(58, 6, 214, 46), 21, m5.color))
+		_figure(heading, m5.title, 21)
+		UI.tip(banner, m5.tip)
 	Tool.new().make(layer,"close","收摊",Rect2(1141,679,250,99),_finish,"进入第 %d 天   ·   Enter" % (int(Game.s.day)+1))
+
+
+func _m5_receipt(r: Dictionary) -> Dictionary:
+	var s := Game.s
+	var w: Dictionary = s.world
+	if not w.has("atlas"):
+		return {}
+	var D = Game.Districts
+	var notes := PackedStringArray()
+	var title := ""
+	var short := ""
+	var icon := "signal"
+	var color := Art.GLASS
+	# Check if tonight delivers a Shore Suppers family letter.
+	if w.atlas.has("kitchen") and Game.local_haul():
+		var order := Suppers.request(s)
+		if not order.is_empty() and int(order.left) == 0 and int(r.get("local_dishes", {}).get(order.dish, 0)) >= 1:
+			var j := int(order.stage)
+			var story: Array = Suppers.TALES.LETTERS[int(w.district)]
+			var gift: Array = Suppers.REWARDS[j]
+			title = "深井来信 · %s" % story[0]
+			short = "深井来信"
+			icon = gift[0]
+			color = Art.BRIGHT
+			notes.append("%s来信（第 %d / 4 封）· 回礼 %s ×%d" % [story[1], j + 1, Game.item_name(gift[0]), gift[1]])
+	# Check if tonight's fresh meals unlock or upgrade this district's beacon tier.
+	if int(r.get("local_meals", 0)) > 0 and Game.local_haul():
+		var scan := D.survey(s)
+		var food: Dictionary = w.get("tavern", {}).duplicate()
+		for dish in r.get("local_dishes", {}):
+			food[dish] = s.day
+		if food.is_empty():
+			food["fresh"] = s.day
+		var lit: bool = scan.seats.size() >= 4 and scan.n >= 3 and not food.is_empty()
+		var middle: bool = lit and scan.deep >= 5 and scan.n >= 6 and scan.trail.looted >= 4 and food.size() >= 2
+		var full: bool = middle and scan.deep >= 9 and scan.n == 8 and scan.trail.looted >= 12 and (scan.trail.complete or int(w.district) == 0) and food.size() >= 3
+		var new_tier := 3 if full else (2 if middle else (1 if lit else 0))
+		var old_tier := int(w.atlas.get("stars", {}).get(str(w.district), 0))
+		if new_tier > old_tier:
+			var label: String = ["", "信标点亮", "工坊复苏 · 模组 ×2", "全境修复 · 甲核 ×1"][new_tier]
+			if title.is_empty():
+				title = "%s · %s" % [D.NAMES[int(w.district)], ["", "信标点亮", "工坊复苏", "全境修复"][new_tier]]
+				short = ["", "信标点亮", "工坊复苏", "全境修复"][new_tier]
+				icon = "signal" if new_tier == 1 else ("chip" if new_tier == 2 else "carapace")
+				color = Art.GLASS if new_tier == 1 else Art.BRIGHT
+			notes.append("%s · %s（收摊后结算）" % [D.NAMES[int(w.district)], label])
+	if notes.is_empty():
+		return {}
+	return {"title": title, "short": short, "icon": icon, "color": color, "tip": "\n".join(notes)}
 
 
 func _notes(r: Dictionary) -> void:

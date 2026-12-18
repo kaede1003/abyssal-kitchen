@@ -147,6 +147,9 @@ func _next(d)->void:
 	d.view.ring(center,Color("ffe287"),90,.66)
 	Game.inc("hearths")
 	if preload("res://game/core/shore_suppers.gd").nourish(d,w):
+		d.view.ring(d.actor,SAFE,26,.45)
+		d.view.burst(d.actor,Color("86ffd4"),12,42)
+		if is_instance_valid(d.hud):d.hud.float_text(d.actor+Vector2(0,-18),"+6 生命  +24s 氧",SAFE)
 		d.hint("饭盒补给  ·  生命与氧气恢复",3)
 	else:
 		d.hint("余火相传  ·  "+current.title,3)

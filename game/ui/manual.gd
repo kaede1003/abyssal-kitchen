@@ -9,9 +9,9 @@ const Pen = preload("res://game/field/note_ink.gd")
 const Leaf = preload("res://game/field/note_folio.gd")
 const Sketch = preload("res://game/ui/manual_sketch.gd")
 const BOOK = preload("res://game/field/images/field-notes.png")
-const NAMES := ["下井与生存","餐厅与委托","维修与航行"]
-const TABS := ["下井","餐厅","航行"]
-const TITLES := ["补给与回收","客人带来的消息","下一颗星球"]
+const NAMES := ["下井与生存","餐厅与委托","维修与航行","沿岸炉火"]
+const TABS := ["下井","餐厅","航行","炉火"]
+const TITLES := ["补给与回收","客人带来的消息","下一颗星球","守灶、回信与工艺"]
 const LESSONS := [
 	[
 		["移动与喷气", "@A / D@ 左右移动，@空格@ 跳跃。", "@W@ 收绳，按住 @F@ 喷气，落地充能。"],
@@ -34,6 +34,13 @@ const LESSONS := [
 		["提炼燃料", "在船坞用 1 份星酵提炼 2 格燃料。", "故事模式下，启航会预扣 3 格燃料。"],
 		["转让旧店", "换星着陆时，店面和设施一起转让。", "装备、库存和星币随船带走。"],
 		["飞向群星", "通关后进入无尽模式。星门通往新星系。", "点选行星，抵达轨道按 @L@ 降落。"]
+	],[
+		["沿岸移泊", "白昼 @Q / E@ 移泊，或按 @M@ 点区直达。", "洞道、遗灶与失物留在各矿区。"],
+		["复燃遗灶", "遗迹开箱后点击炉心或按 @Y@ 点火。", "击退两波并应对两次机关，每轮保存。"],
+		["反击与连击", "敌人蓄力亮金光时近战点按可反击。", "短时间三连击破，立即补充喷气。"],
+		["深井饭盒", "复燃足够遗灶，备菜页亮起信封徽章。", "端上当日鲜味，次日按 @M@ 读回信。"],
+		["回响碑与失物", "按 @M@ 查回响碑、旧灶菜谱与失物。", "失物记录页点击矿区标签一键移泊。"],
+		["舰载工艺", "点亮航灯后按 @T@ 研究，换星保留。", "同舱免费换装，@Q / E@ 换本区原料。"]
 	]
 ]
 # Reuse the same six illustrations and physical page turns for both inputs.
@@ -59,6 +66,13 @@ const PAD_LESSONS := [
 		["提炼燃料","船坞内用 1 份星酵提炼 2 格燃料。","故事模式启航预扣 3 格燃料。"],
 		["转让旧店","换星着陆时，店面和设施一起转让。","装备、库存和星币随船带走。"],
 		["飞向群星","十字键 @左 / 右@ 选星，@A@ 飞往目标。","@LB / RB@ 回应来讯，入轨后 @X@ 降落。"]
+	],[
+		["沿岸移泊","地表 @十字键上下@ 换区，@按左杆@ 开手记。","手记 @LB / RB@ 翻页，@左摇杆@ 点区直达。"],
+		["复燃遗灶","开箱后站近炉心，按住 @LB@ 再按 @X@。","击退两波并应对两次机关，每轮保存。"],
+		["反击与连击","蓄力亮金光时近战点按 @RT@ 反击。","短时间三连击破，立即补充喷气。"],
+		["深井饭盒","复燃足够遗灶，备菜页亮起信封徽章。","端上当日鲜味，次日 @按左杆@ 读回信。"],
+		["回响碑与失物","手记查回响碑、失物标签与旧灶菜谱。","点亮 15 处外区航灯，穿出碎石带。"],
+		["舰载工艺","地表 @按右杆@ 开工艺板，@LB / RB@ 换料。","@A@ 研究，@Y@ 换装，随船跨星保留。"]
 	]
 ]
 var gamepad:=false
@@ -75,7 +89,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	Ink.tint(self,Rect2(0,621,1440,189),Color("060b1891"),true)
 	for i in TABS.size():
-		var tab := Ink.key(self,Rect2(22,182+i*129,119,75),_turn.bind(i),
+		var tab := Ink.key(self,Rect2(22,158+i*116,119,75),_turn.bind(i),
 			NAMES[i]+"    "+str(i+1),_bookmark.bind(i))
 		tab.name = "Chapter%d" % i
 		_tabs.append(tab)
@@ -140,7 +154,7 @@ func _input(e: InputEvent) -> void:
 		KEY_LEFT,KEY_A: _step(-1)
 		KEY_RIGHT,KEY_D: _step(1)
 		KEY_TAB: _step(-1 if e.shift_pressed else 1)
-		KEY_1,KEY_2,KEY_3: _turn(e.keycode-KEY_1)
+		KEY_1,KEY_2,KEY_3,KEY_4: _turn(e.keycode-KEY_1)
 		_: return
 	Sound.fx("select")
 	get_viewport().set_input_as_handled()
@@ -214,7 +228,7 @@ func _origin(i: int) -> Vector2:
 
 func _draw_sketches(c: Control, fine: bool) -> void:
 	for i in 6:
-		var reduced := (chapter==0 and i<2) or (chapter==1 and i==0) or (chapter==2 and i in [0,1,5])
+		var reduced := (chapter==0 and i<2) or (chapter==1 and i==0) or (chapter==2 and i in [0,1,5]) or (chapter==3 and i==0)
 		if reduced==fine:
 			Sketch.draw(c,_origin(i)+Vector2(-82,32),chapter,i)
 

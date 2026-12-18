@@ -212,8 +212,16 @@ func menu()->void:
 	one_key.pressed=true
 	c.overlay._unhandled_input(one_key)
 	check(c.overlay.chapter==0,"Number key jumps directly to chapter 0")
+	var f1=c.overlay.find_child("Filter1",true,false)
+	var f2=c.overlay.find_child("Filter2",true,false)
+	check(f1!=null and f1.visible and f2!=null and f2.visible,"Beacon filter pills visible on chapter 0")
+	c.overlay._set_filter(1)
+	check(c.overlay._filter==1 and c.overlay._filter_matches(true,0,false) and not c.overlay._filter_matches(true,1,false),"Unlit filter highlights open unlit districts")
+	await picture("page0-filter")
+	c.overlay._set_filter(0)
 	for i in 5:
 		await picture("page"+str(i))
+		if i==1:check(not f1.visible,"Filter pills hide outside chapter 0")
 		if i==3:
 			var tip_col1:String=c.overlay._get_tooltip(Vector2(878,223))
 			var tip_col2:String=c.overlay._get_tooltip(Vector2(1130,223))

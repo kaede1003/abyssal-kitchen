@@ -95,7 +95,7 @@ func manual()->void:
 	check(not page.gamepad and "Q / E" in copy and "J" in copy and "F" in copy,"Keyboard guide includes current dinner and freight actions")
 	for hand in [true,false]:
 		page.gamepad=hand
-		for chapter in 3:
+		for chapter in page.TABS.size():
 			page.chapter=chapter
 			for row in page._lessons():
 				for index in [1,2]:
@@ -103,6 +103,14 @@ func manual()->void:
 					for part in row[index].split("@"):
 						width+=page.UI.FONT.get_string_size(part,0,-1,19).x
 					check(width<=399,"Guide line fits "+row[index])
+	page.gamepad=true
+	page.chapter=0
+	page._turn(3)
+	check(page.chapter==3 and "沿岸移泊" in page._paper.accessibility_description and "LB" in page._paper.accessibility_description,"M5 Coastal Hearth chapter in manual (gamepad)")
+	await snap("pad-manual-m5")
+	tap(JOY_BUTTON_X)
+	check(not page.gamepad and "复燃遗灶" in page._paper.accessibility_description and "舰载工艺" in page._paper.accessibility_description,"M5 Coastal Hearth chapter in manual (keyboard)")
+	await snap("key-manual-m5")
 	tap(JOY_BUTTON_B)
 	check(not get_tree().paused,"Close manual")
 

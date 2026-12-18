@@ -6,7 +6,8 @@ const Hull = preload("res://game/art/hulls.gd")
 const WASH := [
 	["4b9b92","d49634","d75b37","5685b2","93a644","e59032"],
 	["db8b32","d56239","55a27b","dc9b31","6a83bf","c1714d"],
-	["659d8f","9275b0","e05f36","cca343","eb8a38","478c9d"]
+	["659d8f","9275b0","e05f36","cca343","eb8a38","478c9d"],
+	["4e9890","e06e3b","e0a238","d86a42","5c8eb2","589e78"]
 ]
 
 
@@ -16,6 +17,7 @@ static func draw(c: CanvasItem, p: Vector2, chapter: int, i: int) -> void:
 		0: _cave(c,p,i)
 		1: _dinner(c,p,i)
 		2: _flight(c,p,i)
+		3: _hearth(c,p,i)
 
 
 static func _cave(c: CanvasItem, p: Vector2, i: int) -> void:
@@ -102,6 +104,40 @@ static func _flight(c: CanvasItem, p: Vector2, i: int) -> void:
 			Hull.preview(c,Hull.selected(),Rect2(p+Vector2(-34,-45),Vector2(108,49)),0.0)
 			Pen.star(c,p+Vector2(-19,-42),8,true)
 			Pen.star(c,p+Vector2(37,31),7,true)
+
+
+static func _hearth(c: CanvasItem, p: Vector2, i: int) -> void:
+	match i:
+		0:
+			Hull.preview(c,Hull.selected(),Rect2(p-Vector2(74,44),Vector2(148,74)),1.0)
+			Cast.item(c,p+Vector2(42,-34),"signal",3.8)
+			Pen.arrow(c,p+Vector2(-44,34),p+Vector2(44,34),9,Pen.GREEN)
+		1:
+			Cast.item(c,p+Vector2(-12,-8),"core",6.6)
+			Cast.item(c,p+Vector2(30,22),"relic",4.0)
+			_rays(c,p+Vector2(-12,-38))
+		2:
+			Cast.item(c,p+Vector2(-16,4),"blade",6.5)
+			_spark(c,p+Vector2(28,-22))
+			for j in 3:
+				Pen.star(c,p+Vector2(14+j*17,22-j*6),7,true,Pen.TEAL if j==2 else Pen.CORAL)
+		3:
+			Cast.item(c,p+Vector2(-16,10),"soup",5.8)
+			var env := Rect2(p+Vector2(8,-30),Vector2(38,25))
+			c.draw_rect(env,Color("fff2d4"))
+			c.draw_rect(env,Pen.BODY,false,2.2)
+			c.draw_polyline(PackedVector2Array([env.position,env.get_center()+Vector2(0,4),Vector2(env.end.x,env.position.y)]),Pen.CORAL,2.2,true)
+			c.draw_circle(env.get_center()+Vector2(0,3),3.2,Pen.CORAL)
+		4:
+			Cast.item(c,p+Vector2(-16,4),"journal",6.0)
+			Cast.item(c,p+Vector2(26,18),"pack",4.2)
+			Pen.pin(c,p+Vector2(24,-28),Pen.CORAL)
+		5:
+			Cast.item(c,p+Vector2(0,-20),"chip",5.6)
+			Cast.item(c,p+Vector2(-26,20),"drill",4.2)
+			Cast.item(c,p+Vector2(26,20),"feast",4.2)
+			Pen.line(c,p+Vector2(-8,-4),p+Vector2(-20,10),Pen.TEAL,2.2)
+			Pen.line(c,p+Vector2(8,-4),p+Vector2(20,10),Pen.CORAL,2.2)
 
 
 static func _rays(c: CanvasItem, p: Vector2) -> void:

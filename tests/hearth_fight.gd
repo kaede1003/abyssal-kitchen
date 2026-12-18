@@ -254,6 +254,10 @@ func _cook()->void:
 		shift.advance(.1)
 		if shift.d.stage=="report":break
 	check(shift.d.stage=="report" and shift.d.report.get("local_dishes",{}).get("soup",0)>0,"Pay for today's soup")
+	ui._build()
+	var receipt_banner=ui.layer.find_child("ShoreReceipt",true,false)
+	check(receipt_banner!=null and receipt_banner.tooltip_text.contains("弥罗"),"Evening receipt previews Shore Suppers letter delivery")
+	await _picture("receipt-supper")
 	ui.free()
 	Game.finish_dinner(shift.d.report)
 	check(Meals.chapter(Game.s.world)==1 and Game.count("yeast")==yeast+shift.d.report.yeast+1,"First letter and separate gift")

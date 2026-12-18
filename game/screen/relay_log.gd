@@ -17,6 +17,8 @@ const RED:=Color("ad432e")
 const AMBER:=Color("c87619")
 const TABS:=["航灯","炉火","来信","菜谱","饭盒"]
 const TAB_TIPS:=["信标档案与24区移泊    1","沿岸炉火与失物记录    2","沿岸来信    3","旧灶菜谱    4","深井饭盒    5"]
+const FILTERS:=["全部","待亮","饭盒"]
+const FILTER_TIPS:=["显示全部 24 个矿区","高亮尚未点亮信标的已解锁矿区","高亮尚未收齐 4 封回信的已解锁矿区"]
 const GRID_ORIGIN:=Vector2(770,240)
 const GRID_STEP:=Vector2(81,41)
 const GRID_CELL:=Vector2(77,37)
@@ -24,6 +26,8 @@ var chapter:=0
 var clock_refresh:=0.0
 var arrow:Button
 var _nav_buttons:Array[Button]=[]
+var _filter_buttons:Array[Button]=[]
+var _filter:=0
 var _hover_sector:=-1
 
 static func station(camp)->void:
@@ -65,6 +69,19 @@ func _ready()->void:
 	mouse_exited.connect(_clear_hover)
 	Ink.key(self,Rect2(1217,86,67,63),closed.emit,"合上手记   ·   Esc",func(b):
 		Ink.text(b,Vector2(7,48),"×",42,RED if b.is_hovered() else INK,55,UI.CENTER,false))
+	for k in FILTERS.size():
+		var fb:=Ink.key(self,Rect2(1018+k*60,118,56,28),_set_filter.bind(k),FILTER_TIPS[k],func(b):
+			var active:bool=_filter==k
+			var accent:=RED if k!=2 else AMBER
+			var col:=accent if active else (INK if b.is_hovered() else FADE)
+			var fill:=Color(accent,0.14) if active else Color("e5cfa155" if b.is_hovered() else "d8be9640")
+			var edge:=accent if active else Color("9e775170")
+			b.draw_style_box(UI.box(fill,edge,7,1.6 if active else 1.0),Rect2(0,0,56,28))
+			Ink.text(b,Vector2(0,20),FILTERS[k],15,col,56,UI.CENTER,false)
+		)
+		fb.name="Filter"+str(k)
+		fb.visible=(chapter==0)
+		_filter_buttons.append(fb)
 	var prev:=Ink.key(self,Rect2(768,603,42,46),_flip.bind(-1),"上一页    ←",func(b):
 		Ink.text(b,Vector2(0,32),"‹",28,RED if b.is_hovered() else TEAL,42,UI.CENTER,false))
 	_nav_buttons.append(prev)
@@ -104,6 +121,16 @@ func _process(dt:float)->void:
 		queue_redraw()
 
 
+func _set_filter(mode:int)->void:
+	var target:=clampi(mode,0,FILTERS.size()-1)
+	if target==_filter:return
+	_filter=target
+	for b in _filter_buttons:
+		if is_instance_valid(b):b.queue_redraw()
+	Sound.fx("select")
+	queue_redraw()
+
+
 func _goto(page:int)->void:
 	var target:=posmod(page,5)
 	if target==chapter:return
@@ -112,6 +139,8 @@ func _goto(page:int)->void:
 	mouse_default_cursor_shape=Control.CURSOR_ARROW
 	for b in _nav_buttons:
 		if is_instance_valid(b):b.queue_redraw()
+	for fb in _filter_buttons:
+		if is_instance_valid(fb):fb.visible=(chapter==0)
 	Sound.fx("select")
 	queue_redraw()
 
@@ -284,6 +313,12 @@ func line(x:int,y:int,text:String,px:=22,color:=INK,width:=480)->void:
 	Ink.text(self,Vector2(x,y),text,px,color,width,HORIZONTAL_ALIGNMENT_LEFT,false)
 
 
+func _filter_matches(is_open:bool,tier:int,family_done:bool)->bool:
+	if _filter==1:return is_open and tier==0
+	if _filter==2:return is_open and not family_done
+	return true
+
+
 func _draw_beacons(s:Dictionary,w:Dictionary,current_idx:int,scan:Dictionary)->void:
 	var atlas:Dictionary=w.atlas
 	var unlocked_max:=D.unlocked(s)
@@ -300,14 +335,25 @@ func _draw_beacons(s:Dictionary,w:Dictionary,current_idx:int,scan:Dictionary)->v
 		if is_here:tier=maxi(tier,int(scan.tier))
 		var lost:int=w.get("lost",[]).size() if is_here else int(pages_map.get(key,{}).get("lost",0))
 		var family_done:bool=int(letters_map.get(key,0))>=4
+		var matched:bool=_filter_matches(is_open,tier,family_done)
+		var dimmed:bool=_filter>0 and not matched
 		var fill:=Color("d8be9640")
 		var border:=Color("b6936a48")
 		var border_w:=1.0
-		if is_open:
+		if dimmed:
+			fill=Color("e5cfa152") if is_hot else Color("d8be9622")
+			border=Color("9e775158") if is_hot else Color("b6936a30")
+			border_w=1.3 if is_hot else 1.0
+		elif is_open:
 			if is_here:
 				fill=Color("fff6da")
 				border=RED
 				border_w=2.0
+			elif _filter>0:
+				var accent:=RED if _filter==1 else AMBER
+				fill=Color("fff3d4") if is_hot else Color("f6e4bc")
+				border=accent
+				border_w=2.0 if is_hot else 1.5
 			elif tier>0:
 				fill=Color("16706224") if not is_hot else Color("1670623a")
 				border=TEAL
@@ -319,20 +365,26 @@ func _draw_beacons(s:Dictionary,w:Dictionary,current_idx:int,scan:Dictionary)->v
 		draw_rect(box,fill)
 		draw_rect(box,border,false,border_w)
 		var text_col:=Color("a68868")
-		if is_open:
+		if dimmed:
+			text_col=FADE if is_hot else Color("b49878")
+		elif is_open:
 			text_col=RED if is_here else (TEAL if tier>0 else INK)
 		Ink.text(self,box.position+Vector2(0,21),D.NAMES[idx],15,text_col,box.size.x,UI.CENTER,false)
 		if is_open:
 			for k in 3:
 				var dot_p:=Vector2(box.position.x+27+k*11.5,box.end.y-6.5)
-				var dot_col:=AMBER if (tier>k and k==2) else (TEAL if tier>k else Color("c7a57988"))
+				var dot_col:Color
+				if dimmed:
+					dot_col=Color("16706244") if tier>k else Color("c7a57944")
+				else:
+					dot_col=AMBER if (tier>k and k==2) else (TEAL if tier>k else Color("c7a57988"))
 				draw_circle(dot_p,2.6,dot_col)
 		else:
-			draw_line(box.position+Vector2(28,box.end.y-6.5),box.position+Vector2(49,box.end.y-6.5),Color("b5967070"),1.5)
+			draw_line(box.position+Vector2(28,box.end.y-6.5),box.position+Vector2(49,box.end.y-6.5),Color("b5967050" if dimmed else "b5967070"),1.5)
 		if family_done:
-			draw_circle(box.position+Vector2(7,7),2.6,AMBER)
+			draw_circle(box.position+Vector2(7,7),2.6,Color(AMBER,0.35 if dimmed else 1.0))
 		if lost>0:
-			draw_circle(Vector2(box.end.x-7,box.position.y+7),3.0,RED)
+			draw_circle(Vector2(box.end.x-7,box.position.y+7),3.0,Color(RED,0.45 if dimmed else 1.0))
 
 
 func _draw()->void:
