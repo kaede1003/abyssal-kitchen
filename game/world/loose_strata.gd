@@ -42,84 +42,137 @@ static func shatter(c,cell:Vector2i,kind:String)->void:
 	# first. Narrower splinters are kicked out to both sides of the break.
 	for j in [0,-1,1]:
 		if store.size()>=96:break
-		store.append({"x":pos.x+j*4,"y":pos.y,"vx":j*27.0,"vy":28.0 if j==0 else -19.0,
-			"age":0.0,"ice":kind=="icicle","size":8 if j==0 else 5})
+		store.append({"x":pos.x+j*4,"y":pos.y-(5 if j==0 else 3),"vx":j*27.0,"vy":28.0 if j==0 else -19.0,
+			"age":0.0,"ice":kind=="icicle","size":13 if j==0 else 8})
 
 
-static func crystal(c:CanvasItem,p:Vector2,w:int,length:int,tint:Color,phase:int)->void:
-	for y in range(0,length,2):
-		var r:=maxi(1,roundi(w*(1.0-pow(float(y)/length,1.35))))
-		var q:=p+Vector2(roundf((phase%5-2)*y*.074),y)
-		var height:=mini(length-y,2)
-		c.draw_rect(Rect2(q-Vector2(r+1,0),Vector2(r*2+2,height)),Color("162345"))
-		c.draw_rect(Rect2(q-Vector2(r,0),Vector2(2*r,height)),tint.darkened(.34))
-		c.draw_rect(Rect2(q-Vector2(r,0),Vector2(maxi(1,r),height)),tint)
-		if r>1:
-			c.draw_rect(Rect2(q-Vector2(1,0),Vector2(1,height)),tint.lightened(.64))
-		if (phase+y)%7<2:c.draw_rect(Rect2(q+Vector2(1,0),Vector2(1,height)),Color("ffffffa0"))
+
+# Cut crystal profiles on a half-pixel grid. Each needle has one lit rim,
+# a refracted band and an asymmetric keel. The broken root tapers at both
+# ends. Tilt is measured from the tip so it stays on the collider.
+static var _tips:Dictionary={}
+static var _dust:Texture2D
+
+static func _needle(w:int,length:int,q:int,ice:bool,broken:bool)->Texture2D:
+	var span:=w*2
+	var rows:=length*2
+	var ox:=span+5
+	var img:=Image.create(ox*2+1,rows,false,Image.FORMAT_RGBA8)
+	var dark:=Color("264168eb") if ice else Color("44256deb")
+	var tint:=Color("7ccff1") if ice else Color("bd84fe")
+	var deep:=Color("3977ac") if ice else Color("6349b4")
+	var rim:=Color("dbfffe") if ice else Color("f6d3ff")
+	for y in rows:
+		var t:=float(y)/rows
+		var taper:=1-pow(t,1.16) if ice else 1-.44*t-.56*smoothstep(.66,1,t)
+		if broken:taper*=.27+.73*smoothstep(0,.17,t)
+		var lean:=roundi((q-3.0)*1.12*(1-t))
+		var lo:=ox+lean-roundi(span*taper)
+		var hi:=ox+lean+floori(span*taper*.82)
+		if y==rows-1:
+			img.set_pixel(ox,y,rim)
+			continue
+		var ridge:=lerpf(lo,hi,.35+.16*t)
+		for x in range(lo-1,hi+2):
+			if x<lo or x>hi:
+				img.set_pixel(x,y,Color(dark, .73-.26*t))
+				continue
+			var f:float=float(x-lo)/maxi(1,hi-lo)
+			var shade:=tint.lerp(rim, .24+.42*t) if x<ridge else deep.lerp(tint,.35+.32*t)
+			var fracture:=posmod(y-x/2+q,11)
+			if x==lo or x==roundi(ridge):shade=shade.lerp(rim,.56)
+			elif x==hi:shade=deep
+			if fracture==0 or fracture==1:shade=shade.lerp(rim,.38 if x<=ridge else .17)
+			if fracture==10 and f>.44:shade=shade.lerp(dark,.32)
+			if x==lo and y>rows/6 and y<rows/2:shade=Color("fdffff")
+			if broken and y<=maxi(1,roundi(absf(f-.5)*span)):shade=rim
+			img.set_pixel(x,y,Color(shade,.94))
+	return ImageTexture.create_from_image(img)
+
+
+static func crystal(c:CanvasItem,p:Vector2,w:int,length:int,ice:bool,phase:int,broken:=false,opacity:=1.0)->void:
+	var q:=posmod(phase,7)
+	var key:=Vector3i(w,length,q+7*int(ice)+14*int(broken))
+	if not _tips.has(key):_tips[key]=_needle(w,length,q,ice,broken)
+	var tex:Texture2D=_tips[key]
+	var origin:=(p-Vector2(w+2.5,0)).snapped(Vector2(.5,.5))
+	c.draw_texture_rect(tex,Rect2(origin,tex.get_size()*.5),false,Color(1,1,1,opacity))
+
+
+# A repeatable ripple field. Shared pixel coordinates cross all cell edges,
+# including the foreground edge that covers boots after a collapse.
+static func _bake_sand()->Texture2D:
+	var img:=Image.create(200,120,false,Image.FORMAT_RGBA8)
+	for x in 200:
+		var phase:=x*TAU/200
+		var drift:=sin(phase*2)*3.5+sin(phase*3)*2.8+sin(phase*7)*.81
+		for y in 120:
+			var t:=y*TAU/120
+			var strata:=t*5+phase+drift*.48+.31*sin(phase+t*2)
+			var hue:=.35+.19*sin(strata)+.10*sin(strata*2)+.06*sin(t*9+phase+drift)
+			var h:=absi(hash(Vector2i(x,y)))
+			if h%17==0:hue+=.19
+			elif h%29==0:hue-=.23
+			var shade:=Shadow.lerp(Sand,clampf(hue,0,1))
+			if h%301==0:shade=Color("e7b775")
+			img.set_pixel(x,y,shade)
+	return ImageTexture.create_from_image(img)
+
+
+static func sand(c:CanvasItem,p:Vector2,x:int,y:int,above:bool,below:bool,moving:bool,t:float,mine)->void:
+	if not _dust:_dust=_bake_sand()
+	var uv:=Vector2(posmod(x,5)*40,posmod(y,3)*40)
+	var off:=Vector2(.015625,.015625)
+	c.draw_texture_rect_region(_dust,Rect2(p,Vector2(20,20)),Rect2(uv+off,Vector2(40,40)),Color(1,1,1,.96 if moving else .9))
+	for j in 20:
+		var u:=x*20+j
+		var h:=absi(hash(Vector2i(floori(u*.5),y)))
+		if above:
+			var crest:=roundf(1+sin(u*.23)+.57*cos(u*.49)+h%3*.28)*.5
+			c.draw_rect(Rect2(p+Vector2(j,0),Vector2(1,1+crest)),Color("b77444"))
+			c.draw_rect(Rect2(p+Vector2(j,crest),Vector2(1,1)),Color("efbf78"))
+			if h%7==0:c.draw_rect(Rect2(p+Vector2(j,-1),Vector2(.5,1.5)),Color("ffd78c"))
+		if below:
+			c.draw_rect(Rect2(p+Vector2(j,19-h%3*.5),Vector2(1,1+h%3*.5)),Color("52293596"))
+		if moving and h%5==0:
+			var v:=posmod(h+int(t*121),28)-4
+			c.draw_rect(Rect2(p+Vector2(j,v),Vector2(.5,1.5)),Color("ffd18fb6"))
+	if moving:return
+	for side in [-1,1]:
+		if mine.tile(x+side,y)=="sand":continue
+		var edge:=0 if side==-1 else 20
+		for j in 10:
+			var n:=absi(hash(Vector2i(x+side,y*10+j)))
+			var span:=1.5+.5*(n%4)
+			var at:=p+Vector2(edge-(span if side==1 else 0),j*2)
+			c.draw_rect(Rect2(at,Vector2(span,2)),Color("48263959"))
+			if n%3==0:c.draw_rect(Rect2(at+Vector2(1,1),Vector2(1,.5)),Color("e69655c9"))
 
 
 static func draw(c:CanvasItem,p:Vector2,kind:String,h:int,x:int,y:int,above:bool,below:bool,moving:=false,t:=0.0,mine=null)->void:
 	if kind=="sand":
-		var dust:=Color(Sand.lerp(Shadow,.47),1.0 if moving else .72)
-		var offset:=floori(fmod(t*70,10)) if moving else 0
-		c.draw_rect(Rect2(p,Vector2(20,20)),dust)
-		# Cross-bedded ochre laminae, sampled continuously across columns.
-		for k in 10:
-			var u:=x*20+k*2
-			var fold:=floori(3.3*sin(u*.09)+u*.16+1.1*sin(u*.20))
-			for j in 2:
-				var dy:=posmod(fold-y*20+j*10+offset,20)
-				var q:=p+Vector2(k*2,dy)
-				c.draw_rect(Rect2(q,Vector2(2,mini(3,20-dy))),Color(Sand.darkened(.16),.7))
-				if dy>1:c.draw_rect(Rect2(q-Vector2(0,1),Vector2(2,1)),Color("663748a0"))
-			if above:
-				c.draw_rect(Rect2(p+Vector2(2*k,0), Vector2(2,1+posmod(fold,2))),Color("ffd38b"))
-			if below:
-				c.draw_rect(Rect2(p+Vector2(2*k,18), Vector2(2,2)),Shadow)
-		for j in 11:
-			var a:=absi(hash(Vector2i(h,j)))
-			var q:=p+Vector2(a%20,((a/199)+offset)%20)
-			c.draw_rect(Rect2(q,Vector2.ONE),Color("ffcf79") if j%3 else Shadow)
-		if not moving:
-			# Leave the matrix visible through a torn meniscus along the
-			# host stone. Quiet grain-to-grain joins keep beds continuous.
-			for side:Vector2i in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
-				if mine.tile(x+side.x,y+side.y)=="sand":continue
-				var base:=p+Vector2(maxi(0,side.x)*19,maxi(0,side.y)*19)
-				var tangent:=Vector2(absi(side.y),absi(side.x))
-				for k in 10:
-					var key:=absi(hash(Vector3i(h,k/2,side.x*4+side.y)))
-					var reach:=1+(key%5)+((h>>k)%2)
-					var pin:=base+tangent*(2*k)
-					var clip:=pin-Vector2(maxi(0,side.x),maxi(0,side.y))*(reach-1)
-					c.draw_rect(Rect2(clip,tangent*2+Vector2(absf(side.x),absf(side.y))*reach),Color("321d3a70"))
-					c.draw_rect(Rect2(pin-Vector2(side)*reach,tangent+Vector2.ONE),Color("703638aa"))
-					if k%3:
-						c.draw_rect(Rect2(pin+Vector2(side)*(1+key%3),Vector2.ONE),Color("e8905bb7"))
+		sand(c,p,x,y,above,below,moving,t,mine)
 		return
-	var tint:=Cool if kind=="icicle" else Violet
-	# Irregular frost roots overlap the ceiling and vary from short
-	# translucent fringe to a full blade, including over adjacent tiles.
+	var ice:=kind=="icicle"
+	var tint:=Cool if ice else Violet
 	var main:=6+posmod(h,9)
 	var length:=15+posmod(h>>3,6)
 	for pair in 4:
 		var n:=absi(hash(Vector2i(h,pair)))
 		var x0:=2+pair*5+n%2
 		var w:=1+posmod(n>>5,3)
-		crystal(c,p+Vector2(x0,1),w,4+posmod(n>>7,10),tint.darkened(.27+n%13*.01),n)
-	crystal(c,p+Vector2(main,0),3+posmod(h>>4,3),length,tint,h)
-	for j in 10:
-		var u:=x*20+j*2
-		var k:=absi(hash(Vector2i(u/3,y)))
-		var a:=1+k%4
-		var base:=p+Vector2(j*2,1-a)
-		c.draw_rect(Rect2(base, Vector2(2,a+2)),tint.darkened(.54))
-		c.draw_rect(Rect2(base, Vector2(2,1)),tint.darkened(.22))
-		c.draw_rect(Rect2(base+Vector2(0,a),Vector2(2,1+posmod(k,3))),tint.lightened(.05))
-		if k%4!=1:c.draw_rect(Rect2(base+Vector2(1,a+1),Vector2(1,1)),Color("fafaff"))
-		if not moving and k%3==1:c.draw_rect(Rect2(base-Vector2(0,1+k%4),Vector2(2,1)),Color(tint,.48))
+		crystal(c,p+Vector2(x0,1),w,4+posmod(n>>7,10),ice,n,false,.68)
+	crystal(c,p+Vector2(main,0),3+posmod(h>>4,3),length,ice,h)
+	for j in 20:
+		var u:=x*20+j
+		var k:=absi(hash(Vector2i(floori(u*.4),y)))
+		var a:=1+k%3
+		var base:=p+Vector2(j,1-a)
+		c.draw_rect(Rect2(base, Vector2(1,a+1)),tint.darkened(.54))
+		c.draw_rect(Rect2(base+Vector2(0,a-1),Vector2(1,1)),tint.darkened(.26))
+		c.draw_rect(Rect2(base+Vector2(0,a),Vector2(1,.5+posmod(k,3)*.5)),tint)
+		if k%4!=1:c.draw_rect(Rect2(base+Vector2(0,a),Vector2(1,.5)),Color("fafaff"))
 	if moving:
 		for k in 3:
 			var dy:=posmod(floori(t*90)+k*4,13)
-			c.draw_rect(Rect2(p+Vector2(3+k*6,-dy),Vector2(1,3)),Color(tint,.64))
+			c.draw_rect(Rect2(p+Vector2(3+k*6,-dy),Vector2(.5,3)),Color(tint,.54))

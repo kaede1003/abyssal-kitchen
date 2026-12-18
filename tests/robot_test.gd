@@ -36,6 +36,8 @@ func _check(ok: bool, note: String) -> void:
 
 func _check_atlas() -> void:
 	_check(Outfit.PORTRAITS.get_size() == Vector2(128*16,112*6),"Wardrobe grid")
+	_check(Vector2i(Robot.SHEET.get_size())==Atlas.SIZE,"Texture import and motion table are from the same bake")
+	_check(Robot.resolve_sheet(Robot.SHEET)==Robot.SHEET,"Use the packed sheet in normal play")
 	var bounds := Rect2(Vector2.ZERO,Robot.SHEET.get_size())
 	for i in range(1,Atlas.PARTS.size()):
 		var v: Array = Atlas.PARTS[i]

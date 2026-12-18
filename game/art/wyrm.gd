@@ -232,7 +232,7 @@ func _joints(squad, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> voi
 		var p := point-cam
 		if section(point)!=key: continue
 		var available: bool = squad._target_visible(m,point)
-		var condition := float(m.plates[key])/maxf(1.0,m.plate_hp)
+		var condition:=float(m.plates[key])/maxf(1.0,m.plate_hp)
 		var lit := ICE if available else Color("827072")
 		var flash := clampf(m.flares[key]*5.5,0.0,1.0)
 		var color := TEMPER.lerp(lit,0.45+0.55*heat) if available else lit
@@ -244,7 +244,6 @@ func _joints(squad, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> voi
 		c.draw_polyline(ring,INK,2.2)
 		c.draw_polyline(ring,color,1.14)
 		c.draw_rect(Rect2(p.round()-Vector2(1,2),Vector2(2,4)),LIGHT if available else INK)
-		if condition<1.0:c.draw_arc(p,6.1,-PI/2,-PI/2+TAU*maxf(.01,condition),18,FLAME,1.1)
 		if flash>0.0:
 			_flare(c,p,9+12*flash,FLAME)
 			c.draw_arc(p,8+7*(1-flash),0,TAU,20,Color(LIGHT,flash),1.4)

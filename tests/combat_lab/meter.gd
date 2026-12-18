@@ -30,6 +30,20 @@ func attack(direction: Vector2, ranged: bool, assisted: bool) -> void:
 	dive.healed += maxf(0.0, dive.hp - old_hp + dive.taken - taken)
 
 
+var _before_flight:=0.0
+
+
+func flight_start()->void:
+	_before_flight=dive.hp+dive.taken
+	_firing=true
+
+
+func flight_end(count_volley:bool)->void:
+	if count_volley:landed+=1
+	dive.healed+=maxf(0,dive.hp+dive.taken-_before_flight)
+	_firing=false
+
+
 func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := false,
 		contact: Vector2 = Vector2.INF) -> void:
 	var hp_before := int(m.hp)

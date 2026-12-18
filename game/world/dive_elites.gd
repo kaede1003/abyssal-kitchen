@@ -188,13 +188,8 @@ static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
 
 
 static func crest(c:CanvasItem, p:Vector2, t:float, m:Dictionary)->void:
-	var at:=p-Vector2(0,33)
+	var at:=p-Vector2(0,25)
 	var tone:=Color(HOMES[m.elite][3])
-	var v:=clampf(float(m.hp)/maxf(m.total,1.0),0,1)
-	c.draw_rect(Rect2(at-Vector2(20,2),Vector2(40,5)),INK)
-	c.draw_rect(Rect2(at-Vector2(19,1),Vector2(38*v,3)),tone)
-	c.draw_rect(Rect2(at-Vector2(19,1),Vector2(38*v,1)),WHITE)
-	for j in [-10,0,10]:c.draw_line(at+Vector2(j,-2),at+Vector2(j,2),INK,0.75)
 	var top:=at+Vector2(0,-8+1.1*sin(t*3))
 	var crown:=PackedVector2Array([top+Vector2(-5,2),top+Vector2(-7,-4),top+Vector2(-3,-2),top+Vector2(0,-7),top+Vector2(3,-2),top+Vector2(7,-4),top+Vector2(5,2)])
 	Art.halo(c,top,13,tone,0.37)

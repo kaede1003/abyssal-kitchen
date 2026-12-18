@@ -47,13 +47,13 @@ func _ready() -> void:
 	_pencil.shader=Shader.new()
 	_pencil.shader.code="""
 shader_type canvas_item;
+render_mode unshaded;
 void fragment() {
-	// Only the lightly inked specimen is muted. Text and stars stay clear.
-	if (COLOR.a < 0.84) {
-		float value = dot(COLOR.rgb, vec3(.30,.59,.11));
-		vec3 sepia = mix(vec3(.24,.14,.10),vec3(.91,.79,.56),value);
-		COLOR.rgb = mix(COLOR.rgb,sepia,.76);
-	}
+	// Inherit the coverage of the actual specimen, never its palette or
+	// surface detail. The fine pencil hatching follows the page.
+	float stripe = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 7.0);
+	float graphite = 0.395 + step(5.0, stripe)*0.045;
+	COLOR = vec4(vec3(graphite),smoothstep(0.06,0.48,COLOR.a));
 }
 """
 	UI.swatch(self,UI.RECT,Color("091122ce"))
@@ -72,7 +72,7 @@ void fragment() {
 	UI.place(self,image,BOOK_RECT)
 	query=LineEdit.new()
 	query.name="Search"
-	query.placeholder_text="名称或编号"
+	query.placeholder_text="已遇见的名称或编号"
 	query.add_theme_font_override("font",UI.FONT)
 	query.add_theme_font_size_override("font_size",18)
 	query.add_theme_color_override("font_color",Pen.INK)
@@ -262,8 +262,7 @@ func _group_of(id:String)->int:
 	return {"C":0,"T":2,"R":3,"B":4,"Q":5}.get(id[0],1)
 
 func _display(e:Dictionary)->String:
-	if e.has("name"):return e.name
-	return str(e.client)
+	return Records.name_of(e)
 
 func _ranked()->Array:
 	var a:Array=Data.db()[GROUPS[group]]
@@ -273,11 +272,16 @@ func _ranked()->Array:
 	for e in a:
 		var got:=_known(e.id)
 		if got:total+=1
-		if zone!=0 and e.zone!=zone:continue
+		var exposed:=Records.encountered(e.id)
+		if zone!=0 and (not exposed or e.zone!=zone):continue
 		if mode==1 and not got:continue
 		if mode==2 and not Game.s.book.stars.has(e.id):continue
 		if not term.is_empty():
-			var haystack:="%s %s %s %s %s %s %s %s %s"%[e.id,_display(e),e.get("look",""),e.get("body",""),e.get("item",""),e.get("use",""),e.get("job",""),e.get("kind",""),e.get("culture","")]
+			if not exposed:continue
+			# Query only fields already visible in the notebook. The raw
+			# record also contains names of future drops, recipes and jobs.
+			var haystack:String=e.id+" "+_display(e)
+			if e.id.begins_with("Q"):haystack+=" "+_display(Data.row(e.target))
 			if not haystack.to_lower().contains(term):continue
 		chosen.append(e)
 	return chosen
@@ -315,8 +319,8 @@ func _refresh() -> void:
 		var info := _cell_tip(entry)
 		var cell := Ink.key(paper,r,_focus.bind(entry.id),info,_draw_cell.bind(entry))
 		cell.name="Entry_"+entry.id
-		if not _known(entry.id) and entry.id!=pick:
-			cell.material=_pencil
+		if not Records.encountered(entry.id):
+			_silhouette(cell,entry,Vector2(53,33),Vector2(74,54))
 	var pages:=maxi(1,ceili(float(matches.size())/SIZE))
 	_arrow("Previous",Vector2(523,589),-1,_jump.bind(-1),"上一页    ←",page>0)
 	_arrow("Next",Vector2(682,589),1,_jump.bind(1),"下一页    →",page<pages-1)
@@ -370,6 +374,13 @@ func _focus(id:String) -> void:
 	_refresh()
 
 
+func _silhouette(host: Control,entry: Dictionary,mid:Vector2,span:Vector2) -> void:
+	var mask:=UI.layer(host,Rect2(Vector2.ZERO,host.size))
+	mask.name="Silhouette"
+	mask.material=_pencil
+	mask.draw.connect(Pen.specimen.bind(mask,entry,mid,span))
+
+
 func _draw_cell(b: Button,e: Dictionary) -> void:
 	var hot := b.is_hovered()
 	var lit: bool = e.id==pick
@@ -377,9 +388,9 @@ func _draw_cell(b: Button,e: Dictionary) -> void:
 	var center := Vector2(53,33-(2 if hot else 0))
 	if lit or hot:
 		Pen.splash(b,center,Vector2(43,31),Color("ffae388e") if lit else Color("649f994b"),int(e.id.substr(1)))
-	var tint := Color.WHITE if lit or hot or known else Color(.95,.94,.94,.74)
-	var size := Vector2(79,59) if hot or lit else Vector2(74,54)
-	Pen.specimen(b,e,center,size,tint)
+	if Records.encountered(e.id):
+		var size := Vector2(79,59) if hot or lit else Vector2(74,54)
+		Pen.specimen(b,e,center,size)
 	if lit:
 		Pen.arc(b,center,Vector2(46,31),Pen.CORAL,1.7)
 		Pen.line(b,Vector2(23,89),Vector2(78,87),Pen.CORAL)
@@ -389,11 +400,13 @@ func _draw_cell(b: Button,e: Dictionary) -> void:
 	if Game.s.book.stars.has(e.id):
 		Pen.star(b,Vector2(92,12),9,true,Pen.CORAL)
 	var col := Pen.CORAL if lit else Pen.GREEN if known or hot else Pen.BODY
-	var title := _display(e) if group!=5 else str(Data.row(e.target).name)
+	var title := _display(e)
+	if group==5 and Records.encountered(e.id):title=_display(Data.row(e.target))
 	Pen.text(b,Vector2(0,82),title,105,17,col,UI.CENTER)
 
 
 func _cell_tip(e: Dictionary) -> String:
+	if not Records.encountered(e.id):return Records.HIDDEN
 	var caption := "%s    %s" % [e.id,_display(e)]
 	if e.id.begins_with("Q"):caption+="    "+e.type
 	var note := Records.hint(e)
@@ -424,7 +437,7 @@ func _plate(c: Control, e: Dictionary, note_title: String) -> void:
 		var p := Vector2(973+i*9,362+3*cos(i))
 		Pen.line(c,p,p+Vector2(12,-9),Color(Pen.BODY,.42),1.5)
 	Pen.line(c,Vector2(786,531),Vector2(1294,529),Color("a76d3a73"))
-	var stamp := "已收录" if _known(e.id) else "未收录"
+	var stamp := "已收录" if _known(e.id) else "已遇见"
 	if group==5:stamp="已交付" if _known(e.id) else "委托中"
 	if e.id==Game.s.warden: stamp="已击败" if Game.s.boss_dead else "本星球"
 	Pen.stamp(c,Vector2(1175,102),stamp,_known(e.id))
@@ -442,8 +455,9 @@ func _connection(c: Button, e: Dictionary, label: String, current: bool) -> void
 	var hot := c.is_hovered()
 	var mid := Vector2(w*.5,54-(3 if hot else 0))
 	var color := Pen.CORAL if hot or current else Pen.TEAL
-	Pen.text(c,Vector2(1,18),label,w-2,16,Pen.FADED,UI.CENTER)
-	Pen.specimen(c,e,mid,Vector2(74,61))
+	if Records.encountered(e.id):
+		Pen.text(c,Vector2(1,18),label,w-2,16,Pen.FADED,UI.CENTER)
+		Pen.specimen(c,e,mid,Vector2(74,61))
 	Pen.text(c,Vector2(1,109),_display(e),w-2,19,color,UI.CENTER)
 	if current or hot:
 		Pen.line(c,Vector2(19,117),Vector2(w-19,114),Color(color,.66),2)
@@ -468,6 +482,8 @@ func _chain(items: Array) -> void:
 		var action := _open.bind(row.id) if not same else Callable()
 		var btn:=Ink.key(paper,Rect2(at-77,388,154,122),action,hint,_connection.bind(row,pair[1],same))
 		btn.name="Link_"+row.id
+		if not Records.encountered(row.id):
+			_silhouette(btn,row,Vector2(77,54),Vector2(74,61))
 		if same:btn.mouse_default_cursor_shape=Control.CURSOR_HELP
 
 
@@ -491,12 +507,17 @@ func _caption(value: String) -> void:
 
 func _craft(id: String) -> void:
 	var recipe := Data.row(id)
+	if not Records.encountered(recipe.rawId):
+		_caption(Records.HIDDEN)
+		return
 	var count := Game.count(recipe.rawId)
 	var complete: bool = recipe.type!="料理" and Game.count(recipe.outId)>0
 	var affordable: bool = Game.s.credits>=recipe.cost
 	var can: bool = Game.s.phase=="base" and count>0 and affordable and not complete
 	var caption := "制作" if recipe.type=="料理" else "加工"
-	var tip := "制作%s\n%s × 1    %d 星币" % [recipe.use,recipe.item,recipe.cost]
+	var revealed:=Records.encountered(recipe.outId)
+	if not revealed:caption="试制"
+	var tip := "%s%s\n%s × 1    %d 星币" % [caption,Records.name_of(Data.row(recipe.outId)),recipe.item,recipe.cost]
 	if complete:
 		caption="已制作"
 	elif Game.s.phase=="dive":
@@ -509,7 +530,7 @@ func _craft(id: String) -> void:
 	UI.icon(paper,"coin",Vector2(976,576),2.4)
 	var val:=Pen.label(paper,str(int(recipe.cost)),Rect2(1000,545,78,61),20,Pen.BODY if affordable else Pen.CORAL)
 	UI.tip(val,"制作花费    ·    持有 %d 星币" % Game.s.credits)
-	_action(caption,_cook.bind(id),can,tip,"stove" if recipe.type=="料理" else "repair")
+	_action(caption,_cook.bind(id),can,tip,"stove" if revealed and recipe.type=="料理" else "repair")
 
 
 func _footer(e: Dictionary, v: Dictionary) -> void:
@@ -527,6 +548,9 @@ func _footer(e: Dictionary, v: Dictionary) -> void:
 		var ready:bool = not _known(e.id) and v.ready and Game.s.phase=="base"
 		_action("已交付" if _known(e.id) else "交付",_deliver.bind(e.id),ready,Records.hint(e),"coin")
 	elif not v.visit.is_empty():
+		if not Records.encountered(v.visit):
+			_caption(v.foot)
+			return
 		var to:=Data.row(v.visit)
 		var word: String={"C":"生物","T":"地貌","R":"遗迹","O":"矿材","A":"文物","K":"遗物"}.get(v.visit[0],"来源")
 		_caption(v.foot)
@@ -536,7 +560,31 @@ func _footer(e: Dictionary, v: Dictionary) -> void:
 		_action("查看来源",_open.bind(e.source),true,"查看来源","journal")
 
 
+func _masked_page(e: Dictionary) -> void:
+	var plate:=UI.layer(paper)
+	plate.draw.connect(func():
+		Pen.stamp(plate,Vector2(1175,102),"未遇见",false)
+		Pen.line(plate,Vector2(782,145),Vector2(958,143),Color(Pen.CORAL,.5),2.0)
+		Pen.splash(plate,Vector2(1033,302),Vector2(170,116),Color("947a643c"))
+		Pen.arc(plate,Vector2(1033,302),Vector2(180,130),Color("725c444f"),1.5)
+		Pen.sprig(plate,Vector2(899,424),.82,Color("73645d97"))
+		Pen.line(plate,Vector2(786,459),Vector2(1294,457),Color("a76d3a73"))
+	)
+	Pen.label(paper,Records.HIDDEN,Rect2(RIGHT_X,88,340,54),36,Pen.INK)
+	_silhouette(plate,e,Vector2(1033,302),Vector2(280,215))
+	for i in 3:
+		var x:=799+i*172
+		Pen.label(paper,["生境","类别","记录"][i],Rect2(x,474,140,44),19,Pen.FADED,UI.CENTER)
+		Pen.label(paper,Records.HIDDEN,Rect2(x,514,140,54),24,Pen.BODY,UI.CENTER)
+
+
 func _detail(e: Dictionary) -> void:
+	var marked:bool=Game.s.book.stars.has(e.id)
+	var fav:=Ink.key(paper,Rect2(1247,72,56,56),_mark.bind(e.id),"移出珍藏" if marked else "加入珍藏",_favorite.bind(marked))
+	fav.name="Star"
+	if not Records.encountered(e.id):
+		_masked_page(e)
+		return
 	var v := Records.build(e)
 	var image:=UI.layer(paper)
 	image.draw.connect(_plate.bind(image,e,v.note_title))
@@ -545,9 +593,6 @@ func _detail(e: Dictionary) -> void:
 		heading+="    ·    库存 %d" % Game.count(e.id)
 	Pen.label(paper,heading,Rect2(RIGHT_X,59,335,35),17,Pen.FADED)
 	Pen.label(paper,v.title,Rect2(RIGHT_X,88,340,54),36,Pen.INK)
-	var marked:bool=Game.s.book.stars.has(e.id)
-	var fav:=Ink.key(paper,Rect2(1247,72,56,56),_mark.bind(e.id),"移出珍藏" if marked else "加入珍藏",_favorite.bind(marked))
-	fav.name="Star"
 	var target:=UI.layer(paper,Rect2(789,151,246,226))
 	UI.tip(target,_cell_tip(e))
 	Pen.label(paper,v.site,Rect2(1097,149,209,43),22,Pen.GREEN)

@@ -132,10 +132,33 @@ func _test_field_book() -> void:
 	link.pressed.emit()
 	check(d.card=="book","Open the field guide from the map")
 	var book=d.hud._dialogs.get_child(0).panel
+	# The live shelf is filtered by both habitat and line-of-sight discoveries.
+	# A revealed map tile alone must not publish an unknown specimen's profile.
+	var expected:=PackedStringArray()
+	var actual:=PackedStringArray()
+	for i in range(1,11):
+		var code:="C%03d"%i
+		if Game.s.book.seen.has(code) or Game.s.book.get("encounters",{}).has(code):expected.append(code)
+	for entry in book.matches:actual.append(entry.id)
+	check(book.zone==1 and actual==expected and not actual.is_empty() and actual.size()<10,"No unseen species on the local shelf")
+	book._open("C031")
+	check(book.pick=="C031" and book.paper.has_node("Entry_C031/Silhouette")
+		and book.find_child("Action",true,false)==null,"A hidden species has no recipe action")
+	book._back()
+	# Model a return visit with the entire local shelf and an affordable
+	# recipe. An empty stock would also disable the button on the surface.
+	for i in range(1,11):Game.observe("C%03d"%i)
+	Game.observe("C031")
+	Game.give("D031")
+	book._refresh()
 	check(book.zone==1 and book.matches.size()==10,"Biome filter follows the player, not the chart cursor")
 	book._open("C031")
 	var button:Button=book.find_child("Action",true,false)
 	check(button!=null and button.disabled,"Cannot spend ingredients in the cavern")
+	var credits:int=Game.s.credits
+	check(credits>=Game.Records.row("C031").cost and Game.count("D031")==1,"Recipe is funded")
+	book._cook("C031")
+	check(Game.count("D031")==1 and Game.count("P031")==0 and Game.s.credits==credits,"Underground crafting also blocked by game state")
 	await save("03-field-book")
 	d._physics_process(1.)
 	check(d.oxygen==air and d.seen==seen and Game.s.bag==party,"Reading pauses exploration without discovering distant rooms")

@@ -110,9 +110,9 @@ func _breach()->void:
 			var sx:=int(track)
 			if (passes<2 or (passes==2 and k<409)) and m.state!="resonance":
 				var aim:=Vector2.ZERO
-				if k>126:aim=d.fauna.assist(Vector2(sx,0))
+				if k>68:aim=d.fauna.assist(Vector2(sx,0))
 				var jet:bool=(k>=78 and k<117) or (k>=303 and k<325) or (k>344 and y<40 and k<406)
-				if k>=343 and k<407 and absf(x)>240:sx=0
+				if absf(x)>213:sx=0
 				d.jet_held=jet
 				var brake:bool=d.fall_distance>75.0 and d.vel.y>140
 				d.advance(STEP,sx,false,brake,Vector2.ZERO,aim,true)

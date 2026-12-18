@@ -120,7 +120,7 @@ static func place(w, m: Dictionary, t: float,dt:float) -> void:
 	# Face changes around a curved track, with no invisible reach extension.
 	m.p=world
 	m.tilt=theta
-	var up:=1.0 if cos(theta)>=0 else -1.0
+	var up:=float(m.roll_sign) if roaming and m.has("roll_sign") else (1.0 if cos(theta)>=0 else -1.0)
 	w.head=Transform2D(theta,Vector2(HEAD,HEAD*up),0.0,world)
 	w.tip=w.head*Vector2(317,-17)
 	w.spine.clear()

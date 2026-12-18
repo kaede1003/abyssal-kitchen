@@ -79,13 +79,12 @@ static func backdrop(c: CanvasItem, rect: Rect2, culture: int, t: float, lit: bo
 		_part(c,u,Rect2(hanging_at,Vector2(-side*22,60)),Rect2(496,0,48,128),Color("8497a4"))
 		var hang := p+Vector2(x+side*(x-67),0)
 		_part(c,u,Rect2(hang+Vector2(-16,0),Vector2(32,56)),Rect2(176,0,64,112),Color("adb2bc"))
-		_part(c,u,Rect2(base+Vector2(-12,30),Vector2(24,40)),Rect2(448,0,48,80))
+		if room.is_empty():_lantern(c,base,u,t,side)
 		if u==1:
 			c.draw_texture_rect_region(CARVED,Rect2(base+Vector2(-23,-9),Vector2(-side*50,48)),Rect2(148 if side<0 else 244,304,96,88),Color("90aba6"))
 		elif u==2:
 			c.draw_texture_rect_region(CARVED,Rect2(base+Vector2(-12,-6),Vector2(-side*23,37)),Rect2(340 if side<0 else 384,304,44,72),Color("97846c"))
-		_glow(c,base+Vector2(0,53),29,fire,0.19+0.08*sin(t*3.6+side))
-		_glow(c,base+Vector2(0,53),13,fire,.3+.05*sin(t*3.8))
+
 	# Chipped, uneven piers cast a small local shadow into the rear wall.
 	if room.has("parts"):
 		var mine=_map(c)
@@ -423,7 +422,7 @@ static func spill(c:CanvasItem, p:Vector2, culture:int, kind:String, state:int, 
 		if active:
 			_glow(c,pos,73,flame,.10+.05*glow)
 		for side in [-1,1]:
-			var torch:=p+Vector2(10+108*side,-9)
+			var torch:=p+Vector2(10+110*side,-9)
 			_radiate(c,torch,81,lamp_color,.88+.06*sin(3.8*t+side))
 			_glow(c,torch,41,lamp_color,.15+.06*glow)
 		return
@@ -534,15 +533,27 @@ static func fringe(c:CanvasItem,rect:Rect2,culture:int,t:float,room:Dictionary={
 			crag(c,Rect2(left,a.y-h*.24 if cover else a.y,width*z,h),4+var_id,Color(rock_ceiling,.94))
 	if live and "sites" in cave and cave.sites:
 		_weather(c,a,cave,room,ground,rock_ceiling,t)
-	# 前排承重柱上有灯座，后墙同位灯不会被柱子遮成一团亮斑。
+	# A lamp has a single seat on its own narrow rib. Cross the pillar
+	# with a mounting plate and keep the flame inside its bay, including
+	# when both neighbouring roof cells have turned into rubble.
 	if live:
 		for side in [-1,1]:
 			var lamp_x:int=1 if side<0 else 12
-			if cave.tile(origin.x+lamp_x,origin.y+2)!="site_wall":continue
-			var base:=a+Vector2(140+side*108,0)
-			_part(c,u,Rect2(base+Vector2(-11,30),Vector2(22,40)),Rect2(448,0,48,80))
-			_glow(c,base+Vector2(0,53),25,TINT[u],.11+.06*sin(t*3.8+side))
-			_glow(c,base+Vector2(0,53),13,TINT[u],.32+.04*sin(t*3.8))
+			var lamp:=origin+Vector2i(lamp_x,2)
+			var body:String=cave.tile(lamp.x,lamp.y)
+			if body not in ["site_wall","air"]:continue
+			_lantern(c,a+Vector2(140+side*110,0),u,t,side)
+
+
+static func _lantern(c:CanvasItem,base:Vector2,u:int,t:float,side:int)->void:
+	var col:Color=TINT[u]
+	_glow(c,base+Vector2(0,53),25,INK,.64)
+	c.draw_rect(Rect2(base+Vector2(-4,27),Vector2(8,6)),INK)
+	c.draw_rect(Rect2(base+Vector2(-3,28),Vector2(6,4)),col.darkened(.58))
+	c.draw_rect(Rect2(base+Vector2(-2,28),Vector2(3,.5)),col)
+	_part(c,u,Rect2(base+Vector2(-9,31),Vector2(18,38)),Rect2(448,0,48,80))
+	_glow(c,base+Vector2(0,53),29,col,.17+.04*sin(t*3.6+side))
+	_glow(c,base+Vector2(0,53),13,col,.24+.05*sin(t*3.8))
 
 
 ## Sample the same continuous matrix as ordinary rock. The broken contour
@@ -553,21 +564,47 @@ static func _shoulder(c:CanvasItem,cell:Vector2i,seam:Vector2,side:int,cave,tone
 	var x:=posmod(cell.x+key,32)*40
 	var y:=posmod(cell.y+key/37,24)*40
 	if cave._art:tone=cave._art._vertex_tint(cell)
-	for k in 10:
-		var j:=cell.y*10+k
-		var dk:=sin(j*.21+cell.x)+.58*sin(j*.7+key)+.18*cos(j*2.7)
-		var w:=clampi(roundi(4+dk*3.75),0,11)
-		if not w:continue
-		var left:=0 if side<0 else 20-w
-		var tex:=Vector2(x+left*2,y+k*4)
-		var q:=seam+Vector2(0 if side<0 else -w,k*2)
-		var dst:=Rect2(q,Vector2(w,2))
-		var tint:=tone.lerp(Color("99aebd"),.1)
+	var tint:=tone.lerp(Color("879baa"),.054)
+	for k in 20:
+		var j:=cell.y*20+k
+		var dk:=sin(j*.19+cell.x)+.56*sin(j*.43+key)+.23*cos(j*2.7)
+		var w:=clampf(roundf(8+dk*5.1)*.5,1.5,7.0)
+		var left:=0.0 if side<0 else 20-w
+		var tex:=Vector2(x+left*2,y+k*2)
+		var q:=seam+Vector2(0 if side<0 else -w,k)
+		var dst:=Rect2(q,Vector2(w,1))
 		c.draw_texture_rect_region(Rock.MATRIX,dst,Rect2(tex+Rock.BIAS,dst.size*2),tint)
-		var edge:=q+Vector2(w-1 if side<0 else 0,0)
-		c.draw_rect(Rect2(edge,Vector2(1,2)),Color(INK,.95))
-		c.draw_rect(Rect2(edge+Vector2(side,0),Vector2(.5,2)),Color(tint,.46))
-		c.draw_rect(Rect2(edge-Vector2(side*2,0),Vector2(2,2)),Color(INK,.3))
+		var edge:=q+Vector2(w-.5 if side<0 else 0,0)
+		c.draw_rect(Rect2(edge,Vector2(.5,1)),Color(INK,.76))
+		c.draw_rect(Rect2(edge+Vector2(side,0),Vector2(.5,1)),Color(tint,.19+.16*sin(j*.47)))
+		for r in [1,2,3]:
+			c.draw_rect(Rect2(edge+Vector2(-side*r,0),Vector2(1,1)),Color(INK,.48-.13*r))
+
+
+## Exposed courses carry earth and fine rootlets past the material seam.
+## Both ends use the neighbour's material, never filling an open cell.
+static func _crown(c:CanvasItem,q:Vector2,cell:Vector2i,cave,h:int,shade:Color)->void:
+	for side in [-1,1]:
+		var other:Vector2i=cell+Vector2i(side,0)
+		if cave.tile(other.x,other.y) not in ["rock","dense","stone"]:continue
+		var join:=q+Vector2(0 if side<0 else 20,0)
+		_shoulder(c,cell,join,side,cave,shade)
+		var inset:=Color("223643").lerp(shade,.33)
+		var bed:Color=shade.lerp(Color("86aa6b"),.26)
+		var span:=6+h%6
+		for j in span:
+			var y:=roundf(1.+sin(j*.42+other.x)+.5*sin(j*2.3))
+			var foot:=join+Vector2(-side*j,y)
+			var r:=1.+3.*(span-j)/span
+			c.draw_rect(Rect2(foot,Vector2(1,r)),Color(INK,.56))
+			c.draw_rect(Rect2(foot-Vector2(0,.5),Vector2(1,r*.65)),inset)
+			c.draw_rect(Rect2(foot-Vector2(0,.5),Vector2(1,1)),Color(bed,.69))
+			if j==2 or j==span-3:
+				for i in range(4,9+(h+j)%6):
+					var edge:=foot+Vector2(roundf(sin(i*.56)*side),i-2)
+					c.draw_rect(Rect2(edge,Vector2(1,1)),Color(INK,.71))
+					c.draw_rect(Rect2(edge,Vector2(.5,1)),Color(bed,.61-i*.031))
+		_glow(c,join+Vector2(0,10),14,INK,.28)
 
 
 ## Border treatment is a separate pass so the root shadows, brick lips
@@ -589,7 +626,9 @@ static func _weather(c:CanvasItem,origin:Vector2,cave,room:Dictionary,ground:Col
 		var top:=tile.y==0
 		var foot:=tile.y==area.size.y-1
 		var outer:=tile.x==0 or tile.x==area.size.x-1
+		if room.mode=="lamps" and tile.y in [2,3]:Frame.anchor(c,cave,cell,q,u)
 		if top:
+			_crown(c,q,cell,cave,h,roof)
 			var held:bool=cave.solid(cell.x,cell.y-1)
 			var side:=1 if tile.x<7 else -1
 			if held:

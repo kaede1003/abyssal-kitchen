@@ -15,7 +15,9 @@ const BELT := Rect2(515, 700, 414, 93)
 const MAGAZINE := Rect2(561, 652, 160, 43)
 const NAV_KEYS := Rect2(18, 706, 181, 87)
 const CARGO := Rect2(1178, 706, 244, 87)
-const BOSS := Rect2(501, 14, 438, 59)
+const BOSS := Rect2(231, 713, 920, 78)
+const RAID_BELT := Rect2(515,14,414,93)
+const RAID_MAGAZINE := Rect2(945,38,160,43)
 const FACE := Vector2(70, 60)
 const MEDALS := Vector2(1230, 754)
 const BAG := Vector2(1310, 754)
@@ -34,6 +36,9 @@ var _notes: Array = []
 var _sample := 0.0
 var _hand := "drill"
 var _last_weapon := ""
+var _in_battle := false
+var _opponent:Dictionary={}
+var _trailing := 0.0
 
 
 # Round controls use their drawn footprint. Their corners remain interactive
@@ -90,7 +95,7 @@ class SurveyTip extends Control:
 				if foe.get("elite",0)>0:
 					name_text=dive.fauna.Elites.HOMES[foe.elite][2]
 				if section>=0:
-					return "%s · 第 %d 节甲    %d / %d\n%s"%[name_text,section+1,foe.plates[section],foe.plate_hp,dive.fauna.boss_hint()]
+					return "%s · 节甲\n%s"%[name_text,dive.fauna.boss_hint()]
 				if section==-1:
 					name_text+=" · 颅甲" if foe.plates.count(0)<6 else " · 头部"
 				var action := "右键攻击     K 自动锁定"
@@ -104,6 +109,7 @@ class SurveyTip extends Control:
 					26: action="钳击向两边扫过地面，收绳越过波峰。"
 					58: action="地刺会锁住三处落点，撤向空隙或攀高。"
 					92: action="炉心喷出三束射线。避开标线，引水冷却。"
+				if boss or foe.get("elite",0)>0:return name_text+"\n"+action
 				return "%s    %d / %d\n%s" % [name_text, foe.hp, foe.total, action]
 		var tile: Vector2i = dive.tile_at(p)
 		if "ambience" in dive:
@@ -195,11 +201,12 @@ func _swap() -> void:
 
 
 func _tool_at(i: int) -> Vector2:
-	return Vector2(562 + 79 * i, 746 - (6 if TOOLS[i] == _hand else 0))
+	var belt:=RAID_BELT if _in_battle else BELT
+	return belt.position + Vector2(47 + 79 * i, 46 - (6 if TOOLS[i] == _hand else 0))
 
 
 func _align_tools() -> void:
-	for i in 2:
+	for i in TOOLS.size():
 		var key: String = TOOLS[i]
 		var target: RoundTarget = _regions[key]
 		target.position = _tool_at(i) - Vector2.ONE * target.radius
@@ -256,11 +263,13 @@ func _tooltips() -> void:
 	_regions.minimap.tooltip_text = "Tab / M  ·  洞穴图"
 	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    按住 F 喷气 · 落地补充" % [dive.rope.length / 20.0, int(Game.attr("rope"))]
 	var gun:Dictionary=dive.weapon_stats()
-	var values:="%d × %d"%[gun.power,gun.count] if gun.id=="scatter" else str(gun.power)
+	var values:="%d × %d"%[gun.power,gun.count] if gun.id=="scatter" and not gun.has("mode") else str(gun.power)
 	var extras:=PackedStringArray()
 	for part in Game.s.modules:extras.append(Game.item_name(part))
 	_regions.weapon.tooltip_text = "%s    攻击 %s    间隔 %.2f 秒\nQ 换用%s    C 查看配件\n右键攻击    K 自动锁定" % [
-		Game.item_name(Game.s.weapon),values,gun.cooldown,Game.item_name(Game.Arsenal.spare(Game.s))]
+		gun.get("mode",Game.item_name(Game.s.weapon)),values,gun.cooldown,Game.item_name(Game.Arsenal.spare(Game.s))]
+	if dive.has_method("mode_tip") and not dive.mode_tip().is_empty():
+		_regions.weapon.tooltip_text+="\n"+dive.mode_tip()
 	var feed:=Game.Arsenal.Magazines.tip(Game.s,gun.id)
 	_regions.magazine.tooltip_text=feed
 	if not feed.is_empty():_regions.weapon.tooltip_text+="\n"+feed
@@ -277,11 +286,34 @@ func _tooltips() -> void:
 		str(Game.weight()), int(Game.attr("weight")), Game.volume(), int(Game.attr("volume"))]
 	_regions.map.tooltip_text = "Tab / M  ·  洞穴图与回收信标"
 	_regions["return"].tooltip_text = "R 收绳返航    ·    结束当天探索"
-	_regions.boss.tooltip_text = dive.fauna.boss_name() + "\n" + dive.fauna.boss_hint()
+	_regions.boss.tooltip_text = _title() if _opponent.get("elite",0)>0 else _title()+"\n"+dive.fauna.boss_hint()
+
+
+func _title()->String:
+	var rank:=int(_opponent.get("elite",0))
+	return dive.fauna.Elites.HOMES[rank][2] if rank>0 else dive.fauna.boss_name()
+
+
+func _encounter()->Dictionary:
+	if dive.fauna.boss_active and not dive.fauna.guardian.is_empty():
+		return dive.fauna.guardian
+	# The three regional hunts use the same meter. A sleeping encounter or
+	# a monster behind fog must not steal input or disclose its identity.
+	for foe in dive.fauna.mobs:
+		if foe.get("elite",0)<=0 or not foe.wake or foe.hp<=0:continue
+		var p:Vector2=foe.p-dive.view.cam
+		if Rect2(0,0,480,270).has_point(p) and dive.surveyed(dive.tile_at(foe.p)):
+			return foe
+	return {}
 
 
 func _has_boss() -> bool:
-	return dive.fauna.boss_active and not dive.fauna.guardian.is_empty()
+	return not _opponent.is_empty() and _opponent.hp>0
+
+
+func _fraction() -> float:
+	var m:Dictionary=_opponent
+	return clampf(float(m.hp)/maxi(1,m.total),0.0,1.0)
 
 
 func tick(dt: float) -> void:
@@ -292,7 +324,18 @@ func tick(dt: float) -> void:
 		_hand = "weapon"
 	_last_weapon = Game.s.weapon
 	_regions.magazine.visible=Game.Arsenal.Magazines.FEEDS.has(Game.s.weapon)
-	if previous != _hand:
+	_opponent=_encounter()
+	var switch_layout:=_has_boss()!=_in_battle
+	if switch_layout:
+		_in_battle=not _in_battle
+		_regions.boss.visible=_in_battle
+		_regions.magazine.position=(RAID_MAGAZINE if _in_battle else MAGAZINE).position
+		_trailing=_fraction() if _in_battle else 0.0
+		_sample=0.0
+	if _in_battle:
+		var level:=_fraction()
+		_trailing=maxf(level,_trailing-dt*.29) if Game.settings.motion else level
+	if previous != _hand or switch_layout:
 		_align_tools()
 	for i in range(_notes.size() - 1, -1, -1):
 		_notes[i].age += dt
@@ -376,26 +419,28 @@ func _magazine() -> void:
 	var slot:Dictionary=Game.s.magazines[id]
 	var spec:Dictionary=Game.Arsenal.Magazines.FEEDS[id]
 	var tone:Color=Game.Arsenal.TINT[id]
-	var x:=int(_tool_at(1).x)
-	Dial.backing(self,MAGAZINE,14)
+	var plate:=RAID_MAGAZINE if _in_battle else MAGAZINE
+	var x:=int(plate.get_center().x)
+	var y:=int(plate.get_center().y)
+	Dial.backing(self,plate,14)
 	if slot.wait>0:
 		var fraction:=clampf(1.0-slot.wait/spec.delay,0,1)
-		Dial.capsule(self,Vector2(x-46,674),44,6,Color("33465e"))
-		if fraction>.05:Dial.capsule(self,Vector2(x-68+22*fraction,674),44*fraction,6,tone)
+		Dial.capsule(self,Vector2(x-46,y),44,6,Color("33465e"))
+		if fraction>.05:Dial.capsule(self,Vector2(x-68+22*fraction,y),44*fraction,6,tone)
 	else:
 		var pitch:float=48.0/spec.size
 		for k in spec.size:
-			var at:=Vector2(x-70+k*pitch,666)
+			var at:=Vector2(x-70+k*pitch,y-7)
 			var tint:=tone if k<slot.loaded else Color("40536a")
 			draw_rect(Rect2(at,Vector2(pitch-3,15)),tint)
 			draw_rect(Rect2(at+Vector2(1,-2),Vector2(pitch-5,2)),tint.lightened(.15))
-	Dial.readout(self,Vector2(x+27,673),Game.Arsenal.Magazines.counter(Game.s,id),18,
+	Dial.readout(self,Vector2(x+27,y),Game.Arsenal.Magazines.counter(Game.s,id),18,
 		ALERT if slot.loaded==0 and slot.wait<=0 else Dial.WHITE)
 
 
 func _equipment() -> void:
 	_magazine()
-	Dial.backing(self, BELT, 21)
+	Dial.backing(self, RAID_BELT if _in_battle else BELT, 21)
 	Dial.backing(self, NAV_KEYS)
 	Dial.backing(self, CARGO)
 	for i in TOOLS.size():
@@ -439,27 +484,49 @@ func _equipment() -> void:
 
 
 func _guardian() -> void:
-	var actor: Dictionary = dive.fauna.guardian
-	var color := Dial.CYAN if actor.state == "charge" else Dial.CORAL
-	Dial.backing(self, BOSS, 17)
-	Cast.item(self, Vector2(541, 43), "core", 2.65)
-	Dial.readout(self, Vector2(616, 42), dive.fauna.boss_name(), 20)
-	if actor.get("ward",0)==1:
-		color=Color("ffc458")
-	if not actor.has("plates"):
-		Dial.glass(self, Vector2(685,43),221,float(actor.hp)/actor.total,color,_active=="boss")
-		return
-	# One long heart bar followed by six separate physical carapaces.
-	var raw_head:float=maxf(1,actor.total-actor.plate_hp*actor.plates.size())
-	Dial.glass(self,Vector2(685,43),59,actor.skull_hp/raw_head,color,_active=="boss")
-	for j in actor.plates.size():
-		var at:=Vector2(751+j*26,43)
-		var remaining:=float(actor.plates[j])/float(actor.plate_hp)
-		if remaining>0:
-			var glow:=Color("fff7c0") if actor.flares[j]>0 else Color("84ecf5")
-			Dial.glass(self,at,22,remaining,glow,_active=="boss")
-		else:
-			draw_polyline(PackedVector2Array([at+Vector2(7,4),at+Vector2(11,0),at+Vector2(8,0),at+Vector2(14,-5)]),Color("77879a"),2)
+	# Single continuous pool, including every attached plate and the skull.
+	# A short amber afterimage communicates the size of the last hit.
+	var m:Dictionary=_opponent
+	var ward:bool=m.get("ward",0)==1
+	var gold:=Color("ffc471") if ward else Color("dea578")
+	var width:=BOSS.size.x-64
+	var mid:=BOSS.get_center()+Vector2(0,16)
+	var end:=Vector2(width*.5,0)
+	var hot:=_active=="boss"
+	var height:=18.0 if hot else 16.0
+	Dial.shadow(self,mid-Vector2(0,9),Vector2(BOSS.size.x+144,119),Color("050d1ad8"))
+	Dial.capsule(self,mid+Vector2.DOWN*2,width+12,height+15,Color("050b17"))
+	Dial.capsule(self,mid,width+8,height+8,gold)
+	Dial.capsule(self,mid,width+5,height+5,Dial.BLACK)
+	Dial.capsule(self,mid,width,height,Color("331e31"))
+	var tone:=Color("f8b949") if ward else Color("ec505e")
+	var filled:=width*_fraction()
+	var trail:=width*_trailing
+	if trail>filled+.4:
+		Dial.capsule(self,mid-end+Vector2(trail*.5,0),trail,height,Color("ffda91"))
+	if filled>.5:
+		var p:=mid-end+Vector2(filled*.5,0)
+		Dial.capsule(self,p,filled,height,tone.darkened(.26))
+		Dial.capsule(self,p-Vector2(0,1),filled,height-3,tone)
+		if filled>13:
+			Dial.capsule(self,p-Vector2(0,4),filled-9,3,tone.lightened(.42))
+			Dial.shadow(self,mid-end+Vector2(filled-6,0),Vector2(40,37),Color("ffdc9597"))
+	var label:=mid-Vector2(0,35)
+	var title:=_title()
+	Dial.readout(self,label,title,25,Dial.WHITE)
+	var inset:=UI.FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x*.5+21
+	for side in [-1,1]:
+		var dx:=Vector2(side,0)
+		var jewel:=mid+dx*(width*.5+4)
+		var corners:=PackedVector2Array([Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT])
+		draw_colored_polygon(Transform2D(0,Vector2(17,17),0,jewel)*corners,Dial.BLACK)
+		draw_colored_polygon(Transform2D(0,Vector2(14,14),0,jewel)*corners,gold)
+		draw_colored_polygon(Transform2D(0,Vector2(10,10),0,jewel)*corners,Color("652638"))
+		draw_colored_polygon(Transform2D(0,Vector2(6,7),0,jewel)*corners,Color("ffde9a") if ward else Color("ff786b"))
+		draw_line(jewel-Vector2(0,4),jewel+Vector2(0,1),Dial.WHITE,2)
+		var barb:=label+dx*inset
+		draw_colored_polygon(PackedVector2Array([barb-dx*6,barb+Vector2.UP*4,barb+dx*6,barb+Vector2.DOWN*4]),gold)
+		draw_line(barb+dx*9,barb+dx*58,Color(gold,.72),1.6)
 
 
 func _status() -> void:
@@ -486,7 +553,7 @@ func _status() -> void:
 		line = "牵引绳已绷紧"
 		tint = Dial.WARM
 	if not line.is_empty():
-		Dial.caption(self, Vector2(720, 619 if _regions.magazine.visible else 666), line, 21, tint, 7)
+		Dial.caption(self, Vector2(720, 141 if _in_battle else (619 if _regions.magazine.visible else 666)), line, 21, tint, 7)
 
 
 func float_text(p: Vector2, text: String, color: Color, pickup: bool = false) -> void:

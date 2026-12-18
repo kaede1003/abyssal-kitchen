@@ -72,6 +72,7 @@ func _ready() -> void:
 			feed.reserve=cfg.rounds-feed.loaded
 		rounds_start=feed.loaded+feed.reserve
 	combat_tuning = cfg.tuning.duplicate()
+	if cfg.alternate:projectiles.modes[cfg.weapon]=true
 	_weapon = weapon_stats()
 	hp_max = Game.attr("hp")
 	air_max = Game.attr("oxygen")
@@ -276,7 +277,7 @@ func _auto() -> Dictionary:
 			steer = -1 if foe.mark_x > origin.x else 1
 			if absf(actor.x - foe.mark_x) > 42: steer = 0
 			jump = false
-	return {"steer": steer, "jump": jump, "shot": fauna.assist(fallback) if strike_cooldown <= DT else aim, "assist": true}
+	return {"steer": steer, "jump": jump, "shot": fauna.assist(fallback) if strike_cooldown <= DT or (cfg.weapon=="arc" and cfg.alternate) else aim, "assist": true}
 
 
 func step(manual: Dictionary = {}) -> void:

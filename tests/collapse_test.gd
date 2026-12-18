@@ -39,6 +39,12 @@ func _place(pos:Vector2i)->void:
 	var dock:=pos+Vector2i.LEFT
 	if mine.solid(dock.x,dock.y):dock=pos+Vector2i.RIGHT
 	if mine.solid(dock.x,dock.y):dock=pos
+	if film and pos.y>10:
+		# Leave the nearby crab and the shard trajectory in full view.
+		for off in [Vector2i(-3,-2),Vector2i(3,-2),Vector2i(-2,-1),Vector2i(2,-1)]:
+			if d.rope.clear(d.center_of(pos),d.center_of(pos+off)):
+				dock=pos+off
+				break
 	d.rope.setup(mine,d.center_of(dock),220,[[pos.x*20+10,pos.y*20+10]])
 	d._braked=false
 	d._update_position()

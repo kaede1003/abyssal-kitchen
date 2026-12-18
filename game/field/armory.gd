@@ -125,8 +125,8 @@ func _refresh() -> void:
 		_hint("Bench",hint)
 		var materials:=PackedStringArray()
 		for id in _cost:
-			materials.append("%s   %d / %d" % [Game.item_name(id),Game.count(id),_cost[id]])
-		_hint("Stock","已有 / 需要\n"+"\n".join(materials))
+			materials.append("%s  需 %d，已备 %d" % [Game.item_name(id),_cost[id],Game.count(id)])
+		_hint("Stock","所需材料\n"+"\n".join(materials))
 	queue_redraw()
 
 
@@ -299,7 +299,7 @@ func _portrait() -> void:
 			if pair.size()>i:Gems.icon(self,spot,pair[i],32)
 			else:_letter(spot+Vector2(-12,6),"+",18,BLUE,24,UI.CENTER)
 		_letter(at+Vector2(-51,7),"镶嵌宝石",21,GOLD if hot else PAPER,102,UI.CENTER)
-	_letter(Vector2(392,314),"配件   %d / 2" % Game.s.modules.size(),22,MINT,280,UI.CENTER)
+	_letter(Vector2(392,314),["未装配件","可再装一件","配件已装满"][Game.s.modules.size()],22,MINT,280,UI.CENTER)
 	for sign_x in [-1,1]:
 		var v:=Vector2(532+sign_x*82,306)
 		draw_line(v,v+Vector2(sign_x*29,0),Color("6ecfc97d"),2)
@@ -329,7 +329,7 @@ func _numbers() -> void:
 		if _level>0 and _level<4:val+="  →  "+_benefit(_level+1)
 		_letter(Vector2(1023,303),val,22,GOLD,166,UI.RIGHT)
 		_letter(Vector2(910,338),"已装配" if _armed else "配件",19,MINT,130)
-		_letter(Vector2(1052,338),"槽位    %d / 2" % Game.s.modules.size(),19,PAPER,137,UI.RIGHT)
+		_letter(Vector2(1052,338),["两处空槽","一处空槽","槽位已满"][Game.s.modules.size()],19,PAPER,137,UI.RIGHT)
 
 
 func _stock() -> void:
@@ -344,8 +344,7 @@ func _stock() -> void:
 		var pos:=Vector2(905+i*width,439)
 		var required:=int(_cost[id])
 		var owned:=Game.count(id)
-		var text:="%d / %d"%[owned,required]
-		if count==3 or owned>999:text="× %d"%required
+		var text:=str(required) if id=="credits" else "× %d"%required
 		Cast.item(self,pos+Vector2(16,0),"coin" if id=="credits" else id,2.4)
 		_letter(pos+Vector2(36,7),text,19,GOLD if owned>=required else RED,width-37)
 

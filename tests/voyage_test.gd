@@ -322,6 +322,15 @@ func _prepare() -> void:
 			break
 		if _check(Game.upgrade(id),"Pay for "+id):
 			spent += int(cost.credits)
+	# The final dive can pass through a toxic reaction before the old
+	# gate opens. Buy a reserve from actual shift income before descending.
+	if Game.s.clues == 3 and Game.s.gear.rope >= 3 and not Game.s.boss_dead:
+		var pack_price: int = Game.Catalog.SUPPLIES.med[1]
+		while Game.s.consumables.med < 5 and Game.s.credits >= pack_price:
+			if not _check(Game.buy_supply("med"), "Pay for a repair pack"):
+				break
+			bought["med"] = int(bought.get("med", 0)) + 1
+			spent += pack_price
 	var price: int = Game.Catalog.SUPPLIES.bomb[1]
 	if use_bombs and Game.s.consumables.bomb==0 and not Game.s.boss_dead and Game.count("crystal")<3 and Game.s.credits>=price:
 		if _check(Game.buy_supply("bomb"),"Restock a blast charge"):

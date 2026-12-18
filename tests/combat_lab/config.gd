@@ -9,7 +9,7 @@ const ITEMS := ["med", "air", "bomb"]
 const FX := {"numbers": true, "shake": 1.0, "sparks": 1.0, "beam_width": 1.0, "duration": 1.0}
 const DEFAULT := {
 	"seed": 42, "seconds": 15, "pilot": "manual", "weapon": "pulse", "level": 1,
-	"parts": [], "gems": [], "rounds": -1, "tuning": {}, "armor": 1, "hp_pct": 100, "air_pct": 100,
+	"parts": [], "gems": [], "alternate": false, "rounds": -1, "tuning": {}, "armor": 1, "hp_pct": 100, "air_pct": 100,
 	"target": "golem", "count": 2, "health": 0, "distance": 5.0, "still": false,
 	"cover": false, "speed_scale": 1.0, "damage_scale": 1.0, "attack_speed": 1.0,
 	"supplies": {"med": 2, "air": 1, "bomb": 2}, "events": [],
@@ -33,7 +33,7 @@ const VISUAL := {
 	"shake": [0.0, 3.0, .1], "sparks": [0.0, 3.0, .1],
 	"beam_width": [.15, 4.0, .1], "duration": [.1, 4.0, .1]
 }
-const LOADOUT := ["name", "weapon", "level", "parts", "gems", "tuning", "armor", "supplies", "rounds",
+const LOADOUT := ["name", "weapon", "alternate", "level", "parts", "gems", "tuning", "armor", "supplies", "rounds",
 	"med_threshold", "air_threshold", "events", "fx"]
 const ARENA := ["name", "target", "count", "health", "distance", "still", "cover",
 	"speed_scale", "damage_scale", "attack_speed", "pilot", "seconds", "hp_pct", "air_pct", "events"]
@@ -88,7 +88,7 @@ static func _profile_error(c: Dictionary) -> String:
 		elif key == "weapon" and v not in Arsenal.WEAPONS: return "武器编号无效"
 		elif key == "target" and v not in targets(): return "目标编号无效"
 		elif key == "pilot" and v not in PILOTS: return "驾驶策略无效"
-		elif key in ["still", "cover"] and not v is bool: return "%s 应为布尔值" % key
+		elif key in ["still", "cover", "alternate"] and not v is bool: return "%s 应为布尔值" % key
 	return ""
 
 static func merged(base: Dictionary, patch: Dictionary) -> Dictionary:
@@ -115,6 +115,7 @@ static func validate(c: Dictionary) -> String:
 	var err := _profile_error(c)
 	if err: return err
 	var cfg := resolve(c)
+	if cfg.alternate and cfg.weapon not in Arsenal.MODES:return "仅脉冲枪、霰星铳和引雷器有副模式"
 	if cfg.weapon=="lance" and cfg.rounds>27:return "贯星矛最多携带 27 发"
 	if cfg.target == "B014" and cfg.health > 0 and cfg.health < 7: return "B014 需要至少 7 点生命或 0（默认）"
 	if cfg.cover and cfg.distance < 3.5: return "掩体至少需要 3.5 格间距"
@@ -126,7 +127,7 @@ static func profile(c: Dictionary) -> Dictionary:
 	var state := {}
 	Arsenal.fit(state, c.weapon, c.parts, c.level)
 	Arsenal.Gems.fixture(state,c.weapon,c.get("gems",[]))
-	return Arsenal.profile(state, c.weapon, c.tuning)
+	return Arsenal.profile(state, c.weapon, c.tuning, c.get("alternate",false))
 
 static func _axis_error(axis: Variant, allowed: Array) -> String:
 	if not axis is Array or axis.is_empty() or axis.size() > MAX_RUNS:

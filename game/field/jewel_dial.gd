@@ -32,11 +32,22 @@ func _ready()->void:
 	_btn("Done",Vector2(1068,581),Vector2(238,73),closed.emit,"回到武装台    R")
 	for i in Gems.IDS.size():
 		var id:String=Gems.IDS[i]
-		_btn(id,RIM[i],Vector2(90,87),_pick.bind(id),Gems.LABELS[id]+"    "+str(i+1)+"\n"+Gems.DESCRIPTIONS[id]+"\n开遗迹箱或在洞窟商铺换取")
+		_btn(id,RIM[i],Vector2(90,87),_pick.bind(id),_source(id,i))
 	for i in 2:
 		_btn("slot"+str(i),SLOTS[i],Vector2(98,101),_remove.bind(i),"取下宝石")
 	_btn("Reverse",Vector2(531,479),Vector2(80,68),_swap,"交换触发与效果    Q")
 	_btn("Reset",Vector2(1049,485),Vector2(266,57),_clear,"取下所有宝石    Backspace")
+
+func _source(id:String,index:int)->String:
+	var hint:String=Gems.LABELS[id]+"    "+str(index+1)+"\n"+Gems.DESCRIPTIONS[id]
+	var fee:Array=Gems.TRIBUTE[id]
+	hint+="\n%s  ·  %s ×%d  ·  %d 星币"%[Gems.MERCHANT[id],Game.item_name(fee[0]),fee[1],Gems.price(Game.s,id)]
+	if not Gems.unlocked(Game.s,id):hint+="\n须先击败"+Game.BOUNTIES[Gems.DEEDS[id]]
+	for key in Gems.FIND:
+		if id not in Gems.FIND[key]:continue
+		var clue:=Gems.ruin_hint(Game.s.world,int(key))
+		if not clue.is_empty():hint+="\n"+clue+"（可能获得）"
+	return hint
 
 func _btn(id:String,at:Vector2,span:Vector2,action:Callable,hint:String)->void:
 	var btn:=Ink.key(self,Rect2(at-span*.5,span),action,hint,func(_b):pass)
@@ -61,7 +72,7 @@ func _pick(id:String)->void:
 		_remove(_pair.find(id))
 		return
 	if Gems.count(Game.s,id)<=Gems.used(Game.s,id):
-		_info="先从另一件武器上取下" if Gems.count(Game.s,id)>0 else "遗迹宝箱  ·  地下商铺"
+		_info="先从另一件武器上取下" if Gems.count(Game.s,id)>0 else "可在"+Gems.MERCHANT[id]+"换取"
 		_timeout=1.9
 		Sound.fx("deny")
 		queue_redraw()
@@ -141,9 +152,12 @@ func _wheel()->void:
 		_bezel(at,36 if hot else 32,color,hot or fitted)
 		Gems.icon(self,at,id,56 if hot else 48)
 		if remaining==0 and not hot and not fitted:draw_circle(at,29,Color("081522ac"))
-		var mark:=at+Vector2(25,21)
-		draw_circle(mark,14,Color("182235"))
-		_txt(mark+Vector2(-14,6),str(remaining) if not fitted else ("Ⅰ" if _pair[0]==id else "Ⅱ"),17,MINT if fitted else GOLD,28)
+		if fitted:
+			_facet(at+Vector2(26,22),color,7.0)
+		elif remaining>1:
+			var mark:=at+Vector2(25,21)
+			draw_circle(mark,14,Color("182235"))
+			_txt(mark+Vector2(-14,6),str(remaining),17,GOLD,28)
 		_txt(at+Vector2(-52,61),Gems.LABELS[id],19,PAPER if fitted or remaining>0 else BLUE,104)
 	for i in 2:
 		var pos:Vector2=SLOTS[i]
@@ -161,23 +175,72 @@ func _wheel()->void:
 		draw_line(p+d*24,p+d*14-Vector2(0,side*7),arrow,3)
 	_txt(Vector2(384,609),Gear.LABELS[gun],26,PAPER,292)
 
+func _facet(p:Vector2,t:Color,r:float)->void:
+	var v:=Vector2.DOWN*r
+	var h:=Vector2.RIGHT*r*.78
+	draw_colored_polygon(PackedVector2Array([p-v,p+h,p+v,p-h]),t.darkened(.25))
+	draw_colored_polygon(PackedVector2Array([p-v,p+h,p-h]),t.lightened(.5))
+	draw_colored_polygon(PackedVector2Array([p-v,p+v,p-h]),Color(1,1,1,.42))
+
+func _filigree(y:int,t:Color)->void:
+	var p:=Vector2(1049,y)
+	for signum in [-1,1]:
+		var side:=Vector2(signum,0)
+		draw_line(p+side*19,p+side*123,Color(t,.32),1)
+		draw_line(p+side*19,p+side*57,Color(t,.52),2)
+		_facet(p+side*14,t,3.0)
+	_facet(p,t,6.0)
+
+func _trait(first:String)->String:
+	match first:
+		"ember":return "3 米内命中时"
+		"frost":return "命中距离至少 %d 米时"%(1 if gun=="blade" else 4)
+		"storm":return "每两次命中"
+		"vine":return "自身耐久不足 65% 时命中"
+		"echo":return "每三次命中"
+		"rift":return "命中耐久不足 45% 的敌人"
+	return ""
+
+func _lines(last:String,stats:Dictionary)->Array:
+	var power:=Gems.factor(_pair)
+	match last:
+		"ember":return ["溅射 2 米内至多两名敌人","各造成 %d%% 伤害"%roundi(32*power)]
+		"frost":return ["冰棱延缓普通敌人的下一击","出招最多延后 0.20 秒"]
+		"storm":return ["电弧可跳跃两次，每跳 3.6 米","依次造成 %d%% 和 %d%% 伤害"%[roundi(45*power),roundi(27*power)]]
+		"vine":return ["修复自身 %d 点耐久"%maxi(stats.heal,2),"与汲能泵共享 1.35 秒冷却"]
+		"echo":return ["声波再次击中同一部位","保留对头部或节甲的判定"]
+		"rift":return ["贯穿后方 4 米内的一名敌人","造成 %d%% 伤害"%roundi(75*power)]
+	return []
+
 func _screen()->void:
-	_txt(Vector2(913,265),"宝石共鸣",27,MINT,160,HORIZONTAL_ALIGNMENT_LEFT)
-	_txt(Vector2(1078,265),"%d / 2"%_pair.size(),22,GOLD,108,UI.RIGHT)
-	if _pair.is_empty():
-		_txt(Vector2(909,329),"选择一颗宝石",24,GOLD,282)
-		_txt(Vector2(909,383),"首颗决定触发条件",21,PAPER,282)
-		_txt(Vector2(909,419),"次颗决定释放效果",21,PAPER,282)
+	var stats:=Gear.profile(Game.s,gun)
+	var fitted:=not _pair.is_empty()
+	var hue:=GOLD if _pair.size()==2 else MINT if fitted else PAPER
+	var nameplate:String=Gear.LABELS[gun]
+	if fitted:nameplate=Gems.ACTION[_pair.back()]+nameplate
+	_txt(Vector2(905,263),nameplate,27,hue,287)
+	_txt(Vector2(905,293),"攻击间隔 %.2f 秒"%stats.cooldown,19,BLUE,287)
+	_filigree(309,hue)
+	if not fitted:
+		var p:=Vector2(1049,374)
+		for i in 12:
+			var d:=Vector2.from_angle(TAU*i/12+elapsed*.18)
+			draw_line(p+d*36,p+d*(42 if i%3 else 47),Color(BLUE,.57),1.7)
+		draw_arc(p,31,0,TAU,48,Color(BLUE,.22),1.2)
+		_facet(p,BLUE,18)
+		_txt(Vector2(905,447),"尚未镶嵌",20,BLUE,287)
 	else:
-		var first:String=_pair.front()
-		var last:String=_pair.back()
-		_txt(Vector2(906,312),Gems.requirement(gun,first)+"  →  "+Gems.ACTION[last],23,Gems.TINT[last],285)
-		_txt(Vector2(906,353),"追加伤害  %d%%"%Gems.bonus(_pair),23,PAPER,285)
-		_txt(Vector2(905,390),Gems.detail(_pair),19,PAPER,286)
-		var stats:=Gear.profile(Game.s,gun)
-		_txt(Vector2(905,433),"间隔 +%d%%    %.2f 秒"%[roundi(100*(Gems.tax(_pair)-1)),stats.cooldown],20,GOLD,286)
+		var lines:=_lines(_pair.back(),stats)
+		var x:=920
+		_txt(Vector2(x,338),_trait(_pair.front()),21,PAPER,268,HORIZONTAL_ALIGNMENT_LEFT)
+		_txt(Vector2(x,368),"附加 %d%% 伤害"%Gems.bonus(_pair),21,Color("97fca8"),268,HORIZONTAL_ALIGNMENT_LEFT)
+		_txt(Vector2(x,398),lines[0],20,Color("8ae6ff"),268,HORIZONTAL_ALIGNMENT_LEFT)
+		_txt(Vector2(x,425),lines[1],20,Color("8ae6ff"),268,HORIZONTAL_ALIGNMENT_LEFT)
+		_txt(Vector2(x,456),"攻击间隔延长 %d%%"%roundi(100*(Gems.tax(_pair)-1)),20,Color("ffb495"),268,HORIZONTAL_ALIGNMENT_LEFT)
+		_facet(Vector2(906,331),Gems.TINT[_pair.front()],5)
+		_facet(Vector2(906,391),Gems.TINT[_pair.back()],5)
 	if _timeout>0:_txt(Vector2(904,493),_info,20,RED,288)
-	elif not _pair.is_empty():_txt(Vector2(913,493),"全部取下",21,GOLD if _hot("Reset") else BLUE,270)
+	elif fitted:_txt(Vector2(913,495),"全部取下",19,GOLD if _hot("Reset") else BLUE,270)
 	_txt(Vector2(957,597),"完成",24,Color("5e2d13"),64)
 
 func _draw()->void:

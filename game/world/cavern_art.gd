@@ -9,6 +9,7 @@ const Vista = preload("res://game/art/vista.gd")
 const Habitats = preload("res://game/world/habitats.gd")
 const Cascade = preload("res://game/world/cascade.gd")
 const CURRENTS = preload("res://game/art/strata/currents.png")
+const Finish=preload("res://game/world/cavern_finish.gd")
 const Weathering=preload("res://game/world/weathering.gd")
 const Ledge = preload("res://game/world/ledge.gd")
 const NEIGHBOURS := Atlas.PORTS
@@ -36,6 +37,7 @@ var _seed_key := -1
 var _width := 97
 var _tints := {}
 var _mantle: ArrayMesh
+var _patina: ArrayMesh
 var _cache_key := Vector2i(-1000, 0)
 var _active := Rect2i()
 var _known := {}
@@ -127,11 +129,12 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 	# Draw one continuous geological sheet, then raised edges and inlays.
 	if _mantle != null:
 		c.draw_mesh(_mantle, Atlas.MATRIX, Transform2D(0.0, -cam))
+		c.draw_mesh(_patina, Finish.strata(), Transform2D(0.0, -cam))
 	_ledges.paint(c, cam)
 	for block in _land:
 		var at := block.origin - cam
 		if block.kind == "bedrock" or block.kind == "gate":
-			_slab(c, at, block.kind, block.variation)
+			Finish.border(c,at,block,mine,t if _depth.atmosphere.motion else 0.0)
 		else:
 			_terrain(c, at, block, mine)
 			Weathering.render(c,block,at,t if _depth.atmosphere.motion else 0.0)
@@ -300,6 +303,7 @@ func _ground(seed_id: int) -> void:
 	# is rebuilt only for the camera's new tile or an edited cell.
 	var xy := PackedVector2Array()
 	var uv := PackedVector2Array()
+	var wash := PackedVector2Array()
 	var rgba := PackedColorArray()
 	var ids := PackedInt32Array()
 	var texture_size := Atlas.MATRIX.get_size()
@@ -307,12 +311,15 @@ func _ground(seed_id: int) -> void:
 		if b.matrix.size.x == 0:
 			continue
 		var i := xy.size()
+		var s:=Vector2(posmod(b.cell.x,8),posmod(b.cell.y,6))
 		for d: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.ONE, Vector2i.DOWN]:
 			xy.append(b.origin + Vector2(d) * BLOCK)
 			uv.append((b.matrix.position + Vector2(d) * INSET + Atlas.BIAS) / texture_size)
+			wash.append((s+Vector2(d)+Atlas.BIAS*.025)/Vector2(8,6))
 			rgba.append(_vertex_tint(b.cell + d))
 		ids.append_array(PackedInt32Array([i, i + 1, i + 2, i, i + 2, i + 3]))
 	_mantle = null
+	_patina = null
 	if xy.is_empty():
 		return
 	var data := []
@@ -323,6 +330,9 @@ func _ground(seed_id: int) -> void:
 	data[Mesh.ARRAY_INDEX] = ids
 	_mantle = ArrayMesh.new()
 	_mantle.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+	data[Mesh.ARRAY_TEX_UV] = wash
+	_patina = ArrayMesh.new()
+	_patina.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
 
 
 func _make_block(mine, x: int, y: int) -> Block:
@@ -519,13 +529,6 @@ func _haze(c: CanvasItem, cam: Vector2, t: float, _biome: int) -> void:
 		var col := Color(_depth.atmosphere.tint_at(cam + Vector2(x,y)), 0.105)
 		var p := Vector2(x, y).round() - Vector2(137, 40)
 		c.draw_texture_rect(Atlas.halo, Rect2(p, Vector2(274, 80)), false, col)
-
-
-func _slab(c: CanvasItem, p: Vector2, kind: String, h: int) -> void:
-	if kind == "gate":
-		_piece(c, p, 4 + h % 4, 10)
-	else:
-		_piece(c, p, h % 4, 10)
 
 
 static func _profile(mine, pool: Block) -> void:

@@ -89,7 +89,7 @@ func _header() -> void:
 	S.word(self, Rect2(509, 18, 84, 48), "重开", restart, "从相同种子重新开始    R", false, 19)
 	_pace_btn = S.word(self, Rect2(599, 18, 94, 48), "1×", _speed, "切换观察速度。逻辑固定每秒 60 帧", true, 21)
 	var controls := UI.label(self, "操作", Rect2(720, 18, 105, 48), 18, S.DIM, UI.CENTER)
-	UI.tip(controls, S.PILOT_HINTS[0] + "\nP 暂停，R 重开，句点单帧")
+	UI.tip(controls, S.PILOT_HINTS[0] + "\nP 暂停，R 重开，句点单帧，V 切换攻击模式")
 	S.word(self, Rect2(1004, 18, 119, 48), "载入配置", _dialog.bind("load"),
 		"打开配置文件。批测矩阵会取第一轮", false, 18)
 	S.word(self, Rect2(1133, 18, 119, 48), "保存配置", _dialog.bind("save"), "保存右侧设置", false, 18)
@@ -322,6 +322,10 @@ func _input(event: InputEvent) -> void:
 		match event.keycode:
 			KEY_P, KEY_ESCAPE: _toggle()
 			KEY_R: restart()
+			KEY_V:
+				if draft.weapon in Game.Arsenal.MODES:
+					_panel.change("alternate",not draft.alternate)
+					if trial.frame==0:_rebuild()
 			KEY_T:
 				if not paused and trial.cfg.pilot=="manual":trial.reload_weapon()
 			KEY_PERIOD: _step_once()

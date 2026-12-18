@@ -124,7 +124,11 @@ func _draw_row(b:Button,i:int)->void:
 	if r.qty>1 and r.id not in Sales.FAVOURS:label+=" ×%d"%r.qty
 	var tag:bool=r.left>=0 and dive!=null
 	Ink.text(b,Vector2(74,36 if tag else 47),label,24,INK,190,HORIZONTAL_ALIGNMENT_LEFT,false)
-	if tag:Ink.text(b,Vector2(74,61),"余 %d 份"%r.left if r.left else "今日售罄",17,ROSE if not r.left else SKIP,192,HORIZONTAL_ALIGNMENT_LEFT,false)
+	if tag:
+		var stamp:="余 %d 份"%r.left if r.left else "今日售罄"
+		if r.id in Gem.IDS and r.left>0:
+			stamp="需击败"+Game.BOUNTIES[Gem.DEEDS[r.id]].get_slice(" ",0) if not Gem.unlocked(Game.s,r.id) else "全星限购一颗"
+		Ink.text(b,Vector2(74,61),stamp,17,ROSE if not r.left else SKIP,192,HORIZONTAL_ALIGNMENT_LEFT,false)
 	Ink.text(b,Vector2(242,47),r.stock,19,TEAL,110,UI.CENTER,false)
 	if r.fee>0:
 		Cast.item(b,Vector2(391,38),r.token,2.15)

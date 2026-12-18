@@ -4,6 +4,7 @@ extends Node
 ## inspect all four room silhouettes at native game resolution.
 const Dive=preload("res://game/world/expedition.gd")
 const Frame=preload("res://game/field/ruin_frame.gd")
+const Finish=preload("res://game/world/cavern_finish.gd")
 const Patina=preload("res://game/world/weathering.gd")
 const Habitats=preload("res://game/world/habitats.gd")
 var d
@@ -50,6 +51,9 @@ func _ready()->void:
 			elif part.kind in ["door","floor","pot","chest","lever"]:
 				check(not Frame.has_frame(cave,part.p),"Interactive surface painted over")
 	check(room_centers.size()==4,"Four material palettes")
+	Finish._forge()
+	check(Finish._frieze.get_size()==Vector2(240,40),"Six joined metal courses")
+	check(Finish.strata().get_size()==Vector2(320,240),"Eight by six seamless mineral wash")
 	Frame._bake()
 	check(Frame._texture.get_size()==Vector2(160,800),"Joint atlas")
 	Patina._init_sheet()
@@ -87,6 +91,15 @@ func _ready()->void:
 		check(not Frame.has_frame(cave,removed),"Destruction clears stale room record")
 		check(Frame.has_frame(cave,above) and Frame.has_frame(cave,below),"Remaining wood stays anchored")
 		if not dir.is_empty():await _capture(dir,tribe.area.get_center(),"damaged")
+		var upper:Vector2i=tribe.origin+Vector2i(2*tribe.dir,2)
+		var lower:=upper+Vector2i.DOWN
+		check(Frame.suspended(cave,upper) and Frame.suspended(cave,lower),"Two parts of the carved pendant")
+		check(not Frame.suspended(cave,above),"A wall must never draw chains")
+		cave.dig(upper.x,upper.y)
+		check(not Frame.suspended(cave,upper),"Remove chain with the damaged block")
+		check(Frame.suspended(cave,lower),"Loose lower ornament independently attaches to a support")
+		cave.dig(lower.x,lower.y)
+		check(not Frame.suspended(cave,lower),"No detached ropes after both cells are gone")
 	d.free()
 	await Sound.shutdown()
 	print("RUIN FINISH · %d checks | %d failed"%[checks,errors])

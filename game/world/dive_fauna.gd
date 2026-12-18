@@ -57,7 +57,7 @@ func boss_hint() -> String:
 		return wyrm.advice()+"\n半血共鸣时离开红圈，反震破甲。"
 	var amount:=0
 	if not guardian.is_empty(): amount=guardian.get("plates",[]).count(0)
-	return "已断节甲  %d / 6  ·  瞄准发光铆钉，断甲后击头。\n横向突袭时上喷或收绳，避开共鸣红圈破盾。"%amount
+	return "已击破 %d 节护甲  ·  瞄准发光铆钉，断甲后击头。\n横向突袭时上喷或收绳，避开共鸣红圈破盾。"%amount
 
 
 func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: String) -> void:
@@ -378,7 +378,7 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 				m.shed[section]=Chain.SPLIT_TIME
 				aftermath.begin(self,m,section)
 				var count:int=m.plates.count(0)
-				dive.hud.float_text(at+Vector2.UP*18,"断甲 %d/6"%count,Color("ffedaf"))
+				dive.hud.float_text(at+Vector2.UP*18,"断甲" if count<6 else "颅甲暴露",Color("ffedaf"))
 				if count==Chain.COUNT and m.ward==0:
 					m.ward=1
 					m.ward_wait=0.15

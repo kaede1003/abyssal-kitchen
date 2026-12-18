@@ -19,7 +19,7 @@ run_test() {
     grep -F "$marker" "$logfile" | tail -1
 }
 run_test import "Godot Engine" --import
-for scene in compile motion_test volley_test difficulty_test air_test bazaar_test collapse_test gem_test ruin_finish grove_test rockfall_test jet_test ammo_test drill_test impact_test breach_test cascade_test hud_test immersion_test progression_test deep_run protection_test rare_meal_test \
+for scene in compile flight_test wyrm_orbit plant_decay_test motion_test volley_test difficulty_test air_test bazaar_test collapse_test gem_test ruin_finish grove_test rockfall_test jet_test ammo_test drill_test impact_test breach_test cascade_test hud_test immersion_test progression_test deep_run protection_test rare_meal_test \
         shuttle_test arsenal_test combat_lab_test elite_test hunt_contract flora_test continent_art \
         continental_encounters core_test expedition_test dinner_test audio_test orbit_test \
         notebook_test robot_test equipment_test banner_test satchel_test hangar_test \

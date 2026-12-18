@@ -33,11 +33,25 @@ void fragment() {
 	// Short transition at texel boundaries instead of a blurred full sprite.
 	// Atlas detail above the display frequency gets a wider footprint.
 	vec2 texel = UV / TEXTURE_PIXEL_SIZE;
-	vec2 width = clamp(fwidth(texel)*0.63,vec2(0.18),vec2(1.0));
+	vec2 width = clamp(fwidth(texel)*0.87,vec2(0.28),vec2(1.18));
 	vec2 d = fract(texel)-0.5;
 	vec2 uv = (floor(texel)+0.5 + sign(d)*max((abs(d)-0.5)/width+0.5,vec2(0.0))) * TEXTURE_PIXEL_SIZE;
 	vec4 sample_color = texture(TEXTURE,uv);
-	vec2 side = dFdx(UV)*key.x + dFdy(UV)*key.y;
+	// Blend nearby opaque texels only. Tiny subpixel visor marks and
+	// transparent sprite boundaries keep their coverage and saturation.
+	vec2 dx_uv = dFdx(UV);
+	vec2 dy_uv = dFdy(UV);
+	if (TEXTURE_PIXEL_SIZE.x<.1 && sample_color.a>.02) {
+		vec4 l = texture(TEXTURE,uv-.55*dx_uv);
+		vec4 r = texture(TEXTURE,uv+.55*dx_uv);
+		vec4 t = texture(TEXTURE,uv-.55*dy_uv);
+		vec4 b = texture(TEXTURE,uv+.55*dy_uv);
+		float weight = l.a+r.a+t.a+b.a;
+		vec3 average = (l.rgb*l.a+r.rgb*r.a+t.rgb*t.a+b.rgb*b.a)/max(.01,weight);
+		float seam = length(average-sample_color.rgb);
+		sample_color.rgb = mix(sample_color.rgb,average,.32*(1.-smoothstep(.17,.64,seam)));
+	}
+	vec2 side = dx_uv*key.x + dy_uv*key.y;
 	float neighbor = texture(TEXTURE,uv+side*1.46).a;
 	vec4 paint = pigment*sample_color;
 	vec2 local = (stage-body.xy)/body.zw;
@@ -52,12 +66,18 @@ void fragment() {
 	float band = (1.0-neighbor)*edge*max(0.0,facing);
 	float hero = key.z;
 	float fog = sky.a;
-	float rim = band*(.28+.27*lamp.a);
+	float rim = band*(.20+.21*lamp.a);
+	// A soft grazing light rounds the shadow side of painted shells.
+	float bounce = smoothstep(.38,.98,-facing)*smoothstep(.46,1.,edge);
+	float gloss = exp(-9.*pow(abs(local.y+.42+.16*local.x),2.));
 	vec3 diffuse = mix(vec3(luminance),paint.rgb,.85+.055*hero);
 	// Cool valleys, a graded lower half and lifted colored contour ink.
 	vec3 shade = vec3(.69,.73,.82)+sky.rgb*.26;
 	shade *= .81+.19*upper+.064*hero;
 	vec3 lit = diffuse*shade;
+	lit += vec3(.055,.076,.099)*bounce*(.43+darkness);
+	lit += mix(sky.rgb,lamp.rgb,.35)*gloss*(.026+.065*light)*(.32+luminance);
+	lit += (.022+.031*y)*mix(sky.rgb,vec3(.65,.45,.3),.35)*darkness;
 	lit += darkness*(vec3(.018,.028,.044)+sky.rgb*.045);
 	lit += sky.rgb*.043*upper;
 	lit += lamp.rgb*((.035+.31*light)*lamp.a*(.27+luminance)+rim);

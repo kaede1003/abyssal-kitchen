@@ -233,6 +233,7 @@ func _unused(layer: Node2D, from: int) -> void:
 
 
 func _ground_shade(feet: Vector2, radius: float, axis: Vector2) -> void:
+	if dive.cave.tile(floori(feet.x/20.0),floori((feet.y-6.0)/20.0))=="sand":return
 	var x := floori(feet.x/20)
 	var y := ceili((feet.y-3)/20.0)
 	var surface := y*20.0
@@ -275,6 +276,7 @@ func _draw_cable(c: CanvasItem) -> void:
 func _draw_surface_fx(c: CanvasItem) -> void:
 	_socket(c)
 	dive.cave.foreground(c,cam,dive.actor+dive.FOOT,dive.elapsed)
+	if "projectiles" in dive:dive.projectiles.paint(c,cam,dive.elapsed)
 	_combat_fx(c)
 	if "debris" in dive:dive.debris.paint(c,dive,cam)
 	if "impact" in dive:dive.impact.draw(c,dive,cam)

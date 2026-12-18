@@ -13,7 +13,7 @@ const CRACKS := [
 	[Vector2(2,3),Vector2(6,4),Vector2(8,7)]]
 const HARD := ["obsidian","dense","crystal","ore","chip","relic"]
 const MAX_PIECES := 144
-enum { SHALE, SPARK, DUST }
+enum { SHALE, SPARK, DUST, FLAKE }
 class Piece:
 	var p:Vector2
 	var v:Vector2
@@ -71,7 +71,7 @@ func tick(d,dt:float)->void:
 		else:
 			piece.v.y+=dt*(358 if piece.role==SHALE else 202)
 		var pos:=piece.p+piece.v*dt
-		if piece.role==SHALE:
+		if piece.role in [SHALE,FLAKE]:
 			var cell:Vector2i=d.tile_at(pos)
 			if d.cave.solid(cell.x,cell.y):
 				if piece.bounced:
@@ -107,7 +107,7 @@ func _spray(at:Vector2,outward:Vector2,tint:Color,role:int,count:int,force:float
 		var bias:=(-1 if i%2 else 1)*_rng.randf_range(.52,1.38)
 		var v:=outward.rotated(bias)*_rng.randf_range(.42,1.0)*force
 		var p:=at+tangent*_rng.randf_range(-2.3,2.3)+outward*1.4
-		if role==SHALE:
+		if role in [SHALE,FLAKE]:
 			v.y-=33
 			var c:=tint.lerp(WHITE,_rng.randf_range(.0,.38)).darkened(_rng.randf_range(.0,.25))
 			_spawn(p,v,c,role,_rng.randi_range(2,5),_rng.randf_range(.30,.54))
@@ -160,8 +160,12 @@ func shatter(d,cell:Vector2i,kind:String,blast:bool)->void:
 	var tint:=Color(d.ORE_COLORS.get(kind,"b9a183"))
 	var out:Vector2=-_inward if not blast and _cell==cell else center.direction_to(d.actor)
 	var origin:=center+out*7
-	_spray(origin,out,tint,SHALE,5 if blast else 12,114)
-	_spray(origin,out,tint,DUST,3 if blast else 6,80)
+	if kind in ["icicle","spire","crystal"]:
+		_spray(origin,out,tint,FLAKE,5 if blast else 8,102)
+		_spray(origin,out,tint,SPARK,3,75)
+	else:
+		_spray(origin,out,tint,SHALE,5 if blast else 12,114)
+		_spray(origin,out,tint,DUST,3 if blast else 6,80)
 	if kind in HARD:_spray(origin,out,tint,SPARK,4 if blast else 9,160)
 	if not blast:
 		_contact=origin
@@ -207,6 +211,13 @@ func draw(c:CanvasItem,d,cam:Vector2)->void:
 				c.draw_line(tail,p,Color(bit.color.darkened(.18),1-u),1)
 				c.draw_line(tail.lerp(p,.5).round(),p,Color(bit.color,1-u*.5),1.5)
 				c.draw_rect(Rect2(p,Vector2.ONE*(2 if u<.34 else 1)),bit.color.lightened(.55))
+			FLAKE:
+				var lean:=Vector2.from_angle(8*bit.age+bit.v.x)
+				var v:=lean*bit.size*.64*(1-u)
+				var wing:=lean.orthogonal()*.24*bit.size*(1-u)
+				if wing.length()<.16:continue
+				c.draw_colored_polygon(PackedVector2Array([p-v,p+wing,p+v,p-wing]),Color(bit.color,.88))
+				c.draw_line(p-v,p+v,Color("f4feff"),.55)
 			SHALE:
 				var n:=maxi(1,roundi((bit.size-1)*minf(1,(1-u)*3.6)))
 				var pale:=bit.color.lightened(.43)

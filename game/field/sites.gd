@@ -68,7 +68,13 @@ func tip(cell:Vector2i) -> String:
 	match part.kind:
 		"pot":return title+"  ·  陶罐\n左键敲碎，取出封存食材"
 		"crate":return title+"  ·  补给箱\n左键凿开，回收旧物资"
-		"chest":return title+"  ·  宝箱\n靠近后按 E 或左键开启"
+		"chest":
+			var note:="靠近后按 E 或左键开启"
+			if cave.continental:
+				var clue:=preload("res://game/world/gems.gd").ruin_hint(cave._world,cell.y)
+				if not clue.is_empty():
+					note=clue if room.state.open else "先解开机关可得印记\n"+clue
+			return title+"  ·  宝箱\n"+note
 		"lever":
 			if status==1:return "扳杆已锁定  ·  "+title
 			if room.micro and cave.solid(room.entry.x,room.entry.y):return "拉杆被陶罐挡住了  ·  先打碎陶罐"

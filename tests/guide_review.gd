@@ -28,12 +28,14 @@ func _run()->void:
 	root.add_child(camp)
 	camp.open_device("book")
 	guide=camp.overlay.panel
-	for id in ["C001","C011","C015","C022","C024","C026","C031","C033","C034","C039","C041","C055"]:
+	for id in ["C001","C011","C015","C022","C024","C026","C033","C034","C039","C041","C055"]:
 		game.observe(id)
 	guide._mark("C024")
-	guide._mark("C031")
-	game.give("D031",2)
 	guide._open("C031")
+	await _capture("unknown")
+	game.observe("C031")
+	game.give("D031",2)
+	guide._mark("C031")
 	await _capture("honey")
 	guide._open("D031")
 	await _capture("fruit")

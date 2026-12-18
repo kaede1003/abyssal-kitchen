@@ -13,7 +13,11 @@ const HANGING := 20
 const GroveArt=preload("res://game/world/grove_art.gd")
 const Grove=preload("res://game/world/grove.gd")
 const HARVEST:={1:"spice",3:"D021",4:"D031",7:"D065",8:"D076",10:"D096",11:"D101",12:"D116",15:"D141",16:"D157"}
+const Decay=preload("res://game/world/plant_decay.gd")
 var grove:=Grove.new()
+var decay:=Decay.new()
+var _by_index:Dictionary={}
+var _loaded:=true
 const DENSITY := [0,74,39,22,86,48,57,71,33,25,28,42,66,22,27,12,36]
 const PALETTES := [0,0,1,1,2,3,2,4,3,3,4,4,2,5,1,5,4]
 const LEAF := [Color("99dc56"), Color("ebae53"), Color("6ad999"), Color("74d8d2"), Color("ce8adc"), Color("8ab8be")]
@@ -93,6 +97,9 @@ func setup(dive) -> void:
 	_day.width = mine.width
 	_day.depth = mine.depth
 	plants.clear()
+	_by_index.clear()
+	_loaded=true
+	decay.marks.clear()
 	_occupied.clear()
 	_patches.clear()
 	_stirred.clear()
@@ -293,7 +300,9 @@ func _spawn(mine, support: Vector2i, form: int, record: bool) -> void:
 		_patches[patch] = []
 	_patches[patch].append(stem)
 	for i in stem.cells():
-		_occupied[cell+Vector2i(0,i if hanging else -i)]=stem
+		var axis:=cell+Vector2i(0,i if hanging else -i)
+		_occupied[axis]=stem
+		_by_index[axis.y*mine.width+mine.half_width+axis.x]=stem
 	if record:
 		_day.stems.append((key << 5) | form)
 
@@ -321,13 +330,13 @@ static func _standing(mine, plant: Plant) -> bool:
 		var cell:=plant.cell+Vector2i(0,i if plant.hanging() else -i)
 		if mine.solid(cell.x, cell.y) or mine.falling_at(cell.x, cell.y) != "air":
 			return false
-		if mine.tile(cell.x, cell.y) == "lava" and mine.fluid_level(cell.x,cell.y) > .15:
-			return false
 	return true
 
 
 func tick(dive, dt: float) -> void:
 	_motion = bool(Game.settings.get("motion", true))
+	decay.tick(dt)
+	_scorch(dive)
 	grove.tick(dive,dt)
 	var delta: Vector2 = dive.actor - _last
 	var speed := delta.x / maxf(dt,.001)
@@ -422,6 +431,40 @@ func _shake(dive,stem:Plant,hand:bool)->void:
 	Sound.fx("bell")
 
 
+func _cut(stem:Plant)->void:
+	stem.broken=true
+	_day.cut[str(stem.key)]=int(_day.day)+(2 if stem.meal.is_empty() and stem.form<8 else 3)
+	for i in stem.cells():
+		var axis:=stem.cell+Vector2i(0,i if stem.hanging() else -i)
+		_occupied.erase(axis)
+		_by_index.erase(axis.y*int(_day.width)+int(_day.width)/2+axis.x)
+
+
+func _scorch(dive)->void:
+	# Flow wakes both arriving parcels and newly tainted neighbours. On
+	# load sample resting pools once too. Never traverse the whole planet.
+	var mine=dive.cave
+	var changed:Dictionary=mine.physics.liquid if _loaded else mine.physics._awake
+	_loaded=false
+	for i:int in changed:
+		var stem:Plant=_by_index.get(i)
+		if not stem or stem.woody() or stem.broken:continue
+		var cell:=Vector2i(i%mine.width-mine.half_width,i/mine.width)
+		var hit:=Decay.contact(mine,cell,stem.root,stem.height,stem.hanging())
+		if not hit.is_finite():continue
+		# Consume the original claim before any effects. No edible yield,
+		# quest progress, journal discovery or reward for an ambient kill.
+		_cut(stem)
+		var hot:bool=mine.tile(cell.x,cell.y)=="lava"
+		if stem.hanging():
+			decay.start(dive,hit,stem.root,stem.height,true,hot,stem.variation)
+		else:
+			var pose:=clampi(roundi(stem.lean*4.0)+4,0,8)
+			var frame:=Vector2i((stem.form%4)*9+pose,stem.band*5+stem.form/4)
+			var src:=Rect2(Vector2(frame*Vector2i(56,48))+BIAS,Vector2(56,44))
+			decay.start(dive,hit,stem.root,stem.height,false,hot,stem.variation,BLOOM,src,Vector2(28,22))
+
+
 func _sever(dive, stem: Plant, point: Vector2, collect: bool,hand:=false,crushed:=false) -> void:
 	if stem.broken:
 		return
@@ -431,10 +474,7 @@ func _sever(dive, stem: Plant, point: Vector2, collect: bool,hand:=false,crushed
 		return
 	# Record the cut before issuing an award. A full pack makes a crate
 	# and still consumes the same bloom. Removing the ledge has no yield.
-	stem.broken = true
-	_day.cut[str(stem.key)] = int(_day.day) + (2 if stem.meal.is_empty() and stem.form < 8 else 3)
-	for i in stem.cells():
-		_occupied.erase(stem.cell+Vector2i(0,i if stem.hanging() else -i))
+	_cut(stem)
 	var tint: Color = LEAF[stem.band]
 	var close: bool = dive.actor.distance_squared_to(point) <= 340.0*340.0
 	if _motion and close:
@@ -569,6 +609,7 @@ func paint(c: CanvasItem, cam: Vector2, t: float) -> void:
 			continue
 		var tint := Color("bccbd1") if dive.cave.fluid_level(stem.cell.x,stem.cell.y) > .28 else Color("f4f8f4")
 		_sprite(c,root,stem,tint,false)
+	decay.paint(c,cam,_motion)
 
 
 static func _sprite(c: CanvasItem, root: Vector2, stem: Plant, tint: Color, front: bool) -> void:

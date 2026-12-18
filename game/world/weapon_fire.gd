@@ -15,6 +15,9 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 	# cutscenes and training fixtures, independently of the active hand.
 	if ranged!=(id!="blade"):id="pulse" if ranged else "blade"
 	var gun:Dictionary=d.weapon_stats(id)
+	if gun.has("mode"):
+		d.projectiles.launch(d,gun,direction,assisted)
+		return
 	var origin:Vector2=d.actor
 	var targets: Array=[]
 	var hits: Array=[]
@@ -36,6 +39,22 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 			_ray(f,gun,origin,direction.rotated(bias),targets,hits,lines,assisted)
 		if id=="arc" and not hits.is_empty():
 			_chain(f,gun,targets,hits,lines,assisted)
+	resolve(f,gun,hits,origin)
+	Sound.fx({"blade":"swing","pulse":"shoot","scatter":"blast","lance":"charge","arc":"seal"}[id])
+	if d.view.has_method("weapon_fx"):
+		d.view.weapon_fx(gun,direction,lines)
+	elif ranged:
+		for i in range(0,lines.size(),2):
+			d.view.beam(lines[i],lines[i+1],Arsenal.TINT[id],1.0,.16)
+	else:
+		d.view.slash(origin,direction,gun.reach)
+
+## Ordinary hitscan and delayed contacts share damage, defensive reactions,
+## module healing and gem triggers. One continuous charge can only proc once.
+static func resolve(f,gun:Dictionary,hits:Array,origin:Vector2,spent:=false)->bool:
+	var d=f.dive
+	var id:String=gun.id
+	var ranged:bool=gun.ranged
 	var dealt:=false
 	var confirmed:=[]
 	for hit in hits:
@@ -50,6 +69,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 			confirmed.append(hit)
 			preload("res://game/art/impact_art.gd").hit(d.view,hit.flash,origin.direction_to(hit.at),
 				id,loss,m.kind=="boss" or m.get("elite",0)>0,m.hp<=0)
+	if spent:return dealt
 	preload("res://game/world/gem_strike.gd").resolve(f,gun,confirmed)
 	if dealt and gun.heal>0.0 and d.siphon_timer<=0.0 and d.hp>0.0 and d.hp<d.hp_max:
 		var amount:=minf(d.hp_max-d.hp,gun.heal)
@@ -57,14 +77,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 		d.siphon_timer=Arsenal.REPAIR_DELAY
 		d.hud.float_text(origin+Vector2(-5,-18),"+%d" % ceili(amount),Arsenal.TINT.siphon)
 		d.view.ring(origin,Arsenal.TINT.siphon,16,.30)
-	Sound.fx({"blade":"swing","pulse":"shoot","scatter":"blast","lance":"charge","arc":"seal"}[id])
-	if d.view.has_method("weapon_fx"):
-		d.view.weapon_fx(gun,direction,lines)
-	elif ranged:
-		for i in range(0,lines.size(),2):
-			d.view.beam(lines[i],lines[i+1],Arsenal.TINT[id],1.0,.16)
-	else:
-		d.view.slash(origin,direction,gun.reach)
+	return dealt
 
 
 static func _entry(hits: Array, mob: Dictionary) -> Dictionary:

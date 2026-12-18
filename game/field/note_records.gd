@@ -10,6 +10,25 @@ const SEAM := "离开竖直主井，钻取与同类相邻的矿脉。\n每种矿
 const RELIC := "在遗迹里打开宝箱，访古委托会自动结算。"
 
 
+const HIDDEN := "？？？"
+
+
+static func encountered(id: String) -> bool:
+	if Game.s.book.seen.has(id):return true
+	# A contract must become readable before delivery. Show it once its
+	# subject is documented, without awarding completion on the player's behalf.
+	if id.begins_with("Q"):
+		var target:String=Data.row(id).get("target","")
+		return not target.is_empty() and Game.s.book.seen.has(target)
+	var notes:Variant=Game.s.book.get("encounters",{})
+	return notes is Dictionary and notes.has(id)
+
+
+static func name_of(e: Dictionary) -> String:
+	if not encountered(e.id):return HIDDEN
+	return e.get("name",e.get("client",""))
+
+
 static func anchor(zone: int) -> String:
 	if zone==14:
 		return "古门下方 · 深 %d m"%(Game.gate_depth()+11)
@@ -49,6 +68,7 @@ static func _flora(zone: int, terrain: String) -> String:
 
 
 static func hint(e: Dictionary) -> String:
+	if not encountered(e.id):return HIDDEN
 	var kind: String = e.id[0]
 	if kind in ["C","D","P"]: return SAMPLE
 	if kind in ["O","T"]: return SEAM
@@ -73,7 +93,7 @@ static func _item(v: Dictionary,e: Dictionary) -> void:
 			v.recipe=c.id
 			if code=="D":
 				v.note_title="采收笔记"
-				v.note="每份 %s kg，占 %d 格。\n来自%s。" % [String.num(float(e.mass),2).trim_suffix(".0"),e.size,c.name]
+				v.note="每份 %s kg，占 %d 格。\n来自%s。" % [String.num(float(e.mass),2).trim_suffix(".0"),e.size,name_of(c)]
 			elif e.kind=="料理":
 				v.note_title="上桌笔记"
 				v.note="随晚市订单加售。\n每份 %d 星币。" % e.sell
@@ -92,14 +112,14 @@ static func _item(v: Dictionary,e: Dictionary) -> void:
 			v.visit=e.source
 		"A":
 			v.note_title="旧事"
-			v.note=source.lore if Game.s.book.seen.has(e.id) else source.look
+			v.note=source.lore if encountered(source.id) else HIDDEN
 			v.links=[[e.source,"遗迹"],[e.id,"文物"],[_job_for(e.source),"访古"]]
 			v.exhibit=e.id
 		"K","X":
 			var boss := source if code=="K" else Data.row(source.source)
 			v.links=[[boss.id,"首领"],[boss.relicId,"遗物"],[boss.decorId,"陈列品"]]
 			v.note_title="旧主"
-			v.note=boss.name+"。"+boss.look+"。"
+			v.note=(boss.name+"。"+boss.look+"。") if encountered(boss.id) else HIDDEN
 			v.exhibit=e.id
 		"W":
 			v.site="舰队加装"
@@ -128,11 +148,11 @@ static func _job(v: Dictionary,e: Dictionary) -> void:
 			v.links=[[target.source,"地貌"],[target.id,"所需矿材"]]
 		"考察":
 			actual=Data.row(target.rawId)
-			v.note="记录%s，再带回它的%s。" % [target.name,target.item]
+			v.note="记录%s，再带回它的%s。" % [name_of(target),name_of(actual)]
 			v.links=[[e.target,"考察对象"],[target.rawId,"交付物"]]
 		"点单":
 			var raw := Data.row(target.source)
-			v.note="%s带回地表后，可制成%s。" % [raw.name,target.name]
+			v.note="%s带回地表后，可制成%s。" % [name_of(raw),name_of(target)]
 			v.links=[[raw.source,"生物"],[raw.id,"原料"],[e.target,"交付物"]]
 	v.foot="报酬  %d 星币" % int(e.credit)
 	if e.type!="访古":
@@ -146,6 +166,10 @@ static func build(e: Dictionary) -> Dictionary:
 		"location":anchor(e.zone),"note_title":"观察","note":"","links":[],"foot":"",
 		"recipe":"","visit":"","exhibit":"","job":"","ready":false,"hangar":false
 	}
+	if not encountered(e.id):
+		for key in ["title","kind","site","location","note_title","note","foot"]:
+			v[key]=HIDDEN
+		return v
 	match e.id[0]:
 		"C":
 			v.kind=e.body+" · "+e.grade

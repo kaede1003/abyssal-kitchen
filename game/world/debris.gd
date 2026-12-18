@@ -8,6 +8,7 @@ var buried:=0.0
 var clouds:Array[Dictionary]=[]
 var _rng:=RandomNumberGenerator.new()
 var _warning:=0.0
+static var _mist:GradientTexture2D
 
 
 func _init()->void:
@@ -96,7 +97,7 @@ func _splinters(d,shards:Array,dt:float)->void:
 						break
 		if hit:
 			if tip.distance_squared_to(d.actor)<75000:
-				d.view.burst(tip,MaterialArt.Cool if s.ice else MaterialArt.Violet,8,56)
+				d.view.burst(tip,MaterialArt.Cool if s.ice else MaterialArt.Violet,3,42)
 				Sound.fx("hit")
 			shards.remove_at(j)
 
@@ -133,7 +134,7 @@ func settle(d)->void:
 
 func plume(origin:Vector2,kind:String,splash:=false,volume:=1.0)->void:
 	var tint:=Color(TONES.get(kind,"bca48b"))
-	var count:=clampi(ceili(volume*17.0),6,20) if splash else 12
+	var count:=clampi(ceili(volume*17.0),6,20) if splash else (5 if kind=="sand" else 12)
 	for k in count:
 		if clouds.size()>=200:clouds.pop_front()
 		var side:float=-1.0 if k%2==1 else 1.0
@@ -148,32 +149,78 @@ func plume(origin:Vector2,kind:String,splash:=false,volume:=1.0)->void:
 			"cloud":not mote,"splash":splash})
 
 
+
+func _cloud(c:CanvasItem,at:Vector2,r:float,col:Color)->void:
+	if not _mist:
+		_mist=GradientTexture2D.new()
+		var g:=Gradient.new()
+		g.offsets=PackedFloat32Array([0,.35,.72,1])
+		g.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.78),Color(1,1,1,.18),Color(1,1,1,0)])
+		_mist.gradient=g
+		_mist.fill=GradientTexture2D.FILL_RADIAL
+		_mist.fill_from=Vector2(.5,.5)
+		_mist.fill_to=Vector2(1,.5)
+		_mist.width=28
+		_mist.height=28
+	var radius:=Vector2(r,r*.8)
+	c.draw_texture_rect(_mist,Rect2(at-radius,radius*2),false,col)
+
+
 func paint(c:CanvasItem,d,cam:Vector2)->void:
 	for f in clouds:
 		var at:Vector2=(f.p-cam).round()
 		var fade:float=1.0-float(f.age)/f.life
 		var col:Color=f.color
 		if f.cloud:
-			var r:=maxi(1,roundi(f.size*(1.3-fade*.76)))
-			for j in range(-r,r+1,2):
-				var span:=roundi(sqrt(r*r-j*j))
-				c.draw_rect(Rect2(at+Vector2(-span,j),Vector2(2*span,2)),Color(col,.35*fade))
+			var r:float=maxf(1,f.size*(1.8-fade*.97))
+			_cloud(c,at,r,Color(col,.26*fade))
 		else:
 			var dir:Vector2=f.v.normalized()
-			c.draw_line(at,at-dir*(5 if f.splash else 2),Color(col,fade),1.6)
-			c.draw_rect(Rect2(at,Vector2(2,2)),Color(col.lightened(.4),fade))
+			c.draw_line(at,at-dir*(4 if f.splash else 2),Color(col,fade),1.0)
+			c.draw_rect(Rect2(at,Vector2(1,.75)),Color(col.lightened(.4),fade))
 	for s in d.cave._world.get("splinters",[]):
-		var pos:Vector2=(Vector2(s.x,s.y)-cam).round()
-		if Rect2(-16,-16,512,302).has_point(pos):
-			MaterialArt.crystal(c,pos,2,s.size,MaterialArt.Cool if s.ice else MaterialArt.Violet,0)
-	if buried>0.0:_mound(c,d.actor-cam)
+		var pos:Vector2=(Vector2(s.x,s.y)-cam).snapped(Vector2(.5,.5))
+		if not Rect2(-16,-16,512,302).has_point(pos):continue
+		var tint:Color=MaterialArt.Cool if s.ice else MaterialArt.Violet
+		var blade:int=3 if s.vx==0 else 2
+		var angle:=3-roundi(s.vx*.085)
+		if Game.settings.motion:
+			var trail:=Vector2(s.vx,s.vy)*.045
+			c.draw_line(pos,pos-trail,Color(tint,.45),.8)
+			_cloud(c,pos+Vector2(0,s.size*.4),8,Color(tint,.21))
+		MaterialArt.crystal(c,pos,blade,s.size,s.ice,angle,true)
+		var glint:=pos+Vector2(-1,s.size*(.38+.18*sin(s.age*39.0)))
+		c.draw_line(glint-Vector2(1,0),glint+Vector2(1,0),Color("ffffffcf"),.5)
+	if buried>0.0:_bury(c,d.cave,cam,d.actor,false)
 	for m in d.fauna.mobs:
 		if m.has("sand_air") and Rect2(cam,Vector2(480,270)).has_point(m.p):
-			_mound(c,m.p-cam)
+			_bury(c,d.cave,cam,m.p,true)
 
 
-func _mound(c:CanvasItem,at:Vector2)->void:
-	for j in range(8):
-		var w:=4+j
-		c.draw_rect(Rect2(at.round()+Vector2(-w,-5+j*2),Vector2(2*w,2)),MaterialArt.Sand.lerp(MaterialArt.Shadow,j*.09))
-		c.draw_rect(Rect2(at.round()+Vector2(-w+1,-5+j*2),Vector2(2,1)),Color("ffeead"))
+func _bury(c:CanvasItem,mine,cam:Vector2,actor:Vector2,small:bool)->void:
+	# Cut the visible sand from exactly the same world-space texture that
+	# lies behind the character. Limit occlusion to settled, occupied sand.
+	if not MaterialArt._dust:return
+	var radius:=9 if small else 11
+	var half:=7 if small else 9
+	var feet:=floori(actor.y+half)
+	for x in range(floori(actor.x)-radius,floori(actor.x)+radius+1):
+		var u:=absf(actor.x-x)/radius
+		var opacity:=1-smoothstep(.56,1.0,u)
+		if opacity<.01:continue
+		var h:=absi(hash(Vector2i(x,feet)))
+		var crest:=roundi(actor.y+.9+u*u*2.7+sin(x*.53)*.66+.3*(h%3))
+		var column:=floori(x/20.0)
+		for row in range(floori(crest/20.0),floori(feet/20.0)+1):
+			if mine.tile(column,row)!="sand" or not mine.physics.placed.has(row*mine.width+mine.half_width+column):continue
+			var top:=maxi(crest,row*20)
+			var depth:=mini(feet+1,(row+1)*20)-top
+			var at:=Vector2(x,top)-cam
+			var uv:=Vector2(posmod(x,100)*2,posmod(top,60)*2)
+			var volume:=Vector2(1,depth)
+			var shade:=Color(.82,.78,.8,opacity)
+			c.draw_texture_rect_region(MaterialArt._dust,Rect2(at,volume),Rect2(uv+Vector2(.015625,.015625),volume*2),shade)
+			if top!=crest:continue
+			c.draw_rect(Rect2(at,Vector2(1,.5)),Color(Color("f6b874"),opacity*.79))
+			c.draw_rect(Rect2(at+Vector2(0,.5),Vector2(1,.5)),Color(Color("ca7c45"),opacity*.8))
+			if h%3==0:c.draw_rect(Rect2(at+Vector2(0,1.5),Vector2(.5,.5)),Color(Color("ffce90"),opacity*.77))

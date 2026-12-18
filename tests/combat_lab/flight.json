@@ -1,0 +1,17 @@
+{
+  "control": false,
+  "base": {"target": "golem", "pilot": "hold", "level": 3, "health": 900, "distance": 5.0, "seconds": 6, "still": true},
+  "builds": [
+    {"name": "脉冲枪", "weapon": "pulse"},
+    {"name": "激光球", "weapon": "pulse", "alternate": true},
+    {"name": "霰星铳", "weapon": "scatter"},
+    {"name": "爆星榴弹", "weapon": "scatter", "alternate": true},
+    {"name": "引雷器", "weapon": "arc"},
+    {"name": "流光鞭", "weapon": "arc", "alternate": true}
+  ],
+  "scenarios": [
+    {"name": "近身", "count": 1, "distance": 1.5},
+    {"name": "密集", "count": 3},
+    {"name": "遮挡", "count": 3, "cover": true}
+  ]
+}

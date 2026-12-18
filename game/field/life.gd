@@ -11,6 +11,8 @@ var _source:WeakRef
 var _world:Dictionary
 var _day:Dictionary
 var _climate:int
+var _next_note:=0.0
+const SPECIES:={"mole":"C015","crab":"C008","bat":"C013","slime":"C052","golem":"C149"}
 
 
 func setup(dive) -> void:
@@ -45,10 +47,61 @@ func poisoned(index:int)->void:
 
 
 func tick(dive,_dt:float) -> void:
-	if dive.fauna.boss_active:return
 	var time:float=dive.elapsed
-	for m in actors:
-		Motion.pose(dive,m,time,_climate)
+	if "flora" in dive and dive.flora:
+		# Test rooted specimens before the animal retreat solver. A plant
+		# cannot step sideways when a broken spillway floods its bed.
+		for j in range(actors.size()-1,-1,-1):
+			var herb:=actors[j]
+			if herb.kind!=0:continue
+			var cell:Vector2i=herb.home
+			var liquid:String=dive.cave.tile(cell.x,cell.y)
+			if liquid!="lava" and liquid!="swamp":continue
+			var at:=Vector2(cell*20)+Vector2(10,20)
+			var p:Vector2=dive.flora.Decay.contact(dive.cave,cell,at,herb.size.y,false)
+			if not p.is_finite():continue
+			poisoned(j)
+			herb.awake=false
+			dive.flora.decay.start(dive,p,at,herb.size.y,false,liquid=="lava",herb.no,
+				Wildlife.ATLAS,herb.src,herb.size)
+	if not dive.fauna.boss_active:
+		for m in actors:
+			Motion.pose(dive,m,time,_climate)
+	if time>=_next_note and "sight" in dive:
+		_next_note=time+.12
+		_note_visible(dive)
+
+
+# An encounter only inks a sketch. Collection credit, drops, job completion
+# and medals continue to use book.seen, awarded by the actual interaction.
+static func _in_view(dive,p:Vector2i)->bool:
+	var field=dive.cave
+	if absi(p.x)>field.half_width or p.y<0 or p.y>field.depth:return false
+	var i:int=p.y*field.width+p.x+field.half_width
+	return i<dive.sight.visible.size() and dive.sight.visible[i]!=0
+
+
+func _note_visible(dive)->void:
+	var book:Dictionary=Game.s.book
+	if not book.get("encounters") is Dictionary:book.encounters={}
+	var notes:Dictionary=book.encounters
+	if dive.fauna.boss_active:
+		notes[Game.s.warden]=true
+	else:
+		for m in actors:
+			if m.awake and not notes.has(m.id) and _in_view(dive,dive.tile_at(m.p)):
+				notes[m.id]=true
+	for m in dive.fauna.mobs:
+		if not SPECIES.has(m.kind) or notes.has(SPECIES[m.kind]):continue
+		if _in_view(dive,dive.tile_at(m.p)):notes[SPECIES[m.kind]]=true
+	if dive.cave.sites:
+		var focus:Vector2i=dive.tile_at(dive.actor)
+		for room in dive.cave.sites.rooms:
+			if notes.has(room.id) or not room.area.grow(16).has_point(focus):continue
+			for part in room.parts:
+				if _in_view(dive,part.p):
+					notes[room.id]=true
+					break
 
 
 func paint(c:CanvasItem,cam:Vector2,_t:float) -> void:

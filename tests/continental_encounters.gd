@@ -65,6 +65,11 @@ func _run(job:Array)->void:
 	add_child(d)
 	d.set_physics_process(false)
 	check(d.cave.stops.has(Game.s.site_x),"Pilot used a surface landing site")
+	await fight(goal)
+
+# Reuse the same inputs when recording a journey from an earlier checkpoint.
+func fight(goal:int,frame_hook:=Callable())->void:
+	var boss:=goal==144
 	var unit:Dictionary={}
 	if not boss:
 		for m in d.fauna.mobs:
@@ -129,6 +134,7 @@ func _run(job:Array)->void:
 						break
 			var drill:=Vector2.DOWN if attack.is_zero_approx() else Vector2.ZERO
 			d.advance(DT,0,true,false,drill,attack)
+		if frame_hook.is_valid():await frame_hook.call(seen)
 		if frame%360==359:
 			print("Route ",goal," f",frame," p ",d.actor," hp ",d.hp," drill ",d.drill_cell," at ",d.cave.tile(d.drill_cell.x,d.drill_cell.y)," live ",d.fauna.combat," ",d.hint_text)
 		if d.depth>last+29:

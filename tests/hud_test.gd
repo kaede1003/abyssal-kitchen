@@ -30,6 +30,7 @@ func _ready() -> void:
 	d.set_physics_process(false)
 	await get_tree().process_frame
 	_regions()
+	_encounter()
 	_interact()
 	_navigation()
 	await get_tree().process_frame
@@ -155,3 +156,22 @@ func _navigation() -> void:
 			check(is_instance_valid(dialog.panel), "Mounted real content for " + page)
 		d.handle_back()
 		check(d.card.is_empty() and d.hud._rail.visible, "Back restores HUD from " + page)
+
+func _encounter()->void:
+	var g:Dictionary=d.fauna.guardian
+	var hud=d.hud
+	var original:int=g.hp
+	d.fauna.boss_active=true
+	hud.tick(DT)
+	var area:Rect2=hud._regions.boss.get_rect()
+	check(area.position.y>705 and area.size.x>=900, "Long guardian meter below the camera")
+	for id in hud._regions:
+		if id!="boss":check(not area.intersects(hud._regions[id].get_rect()),"Clear of "+id)
+	for id in hud.TOOLS:
+		check(_center(id).y<110 and _center(id)==hud._tool_at(hud.TOOLS.find(id)), "Belt moved with its active area")
+	g.hp-=g.plates[1]
+	check(is_equal_approx(hud._fraction(),float(g.hp)/original), "One full meter includes plate damage")
+	g.hp=original
+	d.fauna.boss_active=false
+	hud.tick(DT)
+	check(not hud._regions.boss.visible and _center("drill").y>700,"Clear the bar and return tools on retreat")

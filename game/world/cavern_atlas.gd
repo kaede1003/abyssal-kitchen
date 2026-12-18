@@ -455,13 +455,38 @@ func _vault() -> void:
 				_r(x - 1 - j * 2, 118 + j * 10, 22 + j * 4, 10, stone[4])
 				_r(x - 1 - j * 2, 118 + j * 10, 22 + j * 4, 2, stone[2])
 				_r(x + 4 - j * 2, 120 + j * 10, 2, 7, stone[3])
-		for i in range(15):
-			var x: int = 170 + side * (61 + 6 * i)
-			var y := 23 + int(8 * sin(i * 0.45))
-			_r(x - 3, y, 7, 2, stone[5])
-			if i % 4 == 2:
-				_r(x, y, 1, 8, brass[3])
-				_r(x - 1, y + 7, 3, 3, brass[1])
+			# Chiselled coves and beveled flutes. Fine metal catches light
+			# on the same side as each column's recessed lamp.
+			for ledge in [2,8,36,42,119,129,139,149]:
+				var half:=12 if ledge<120 else 14
+				_fine((x+10-half)*2,ledge*2,4*half,1,stone[3].lerp(brass[1],.47))
+				_fine((x+10-half)*2,ledge*2+1,4*half,1,stone[4])
+			for j in [3,5,13,16]:
+				var glow:=stone[3].lerp(brass[1],.16 if j in [3,13] else .06)
+				_fine((x+j)*2,30,1,40,glow)
+				_fine((x+j)*2,94,1,142,glow)
+				_fine((x+j)*2+1,94,1,142,stone[5])
+			for j in range(11):
+				var n:=absi(5-j)
+				_fine((x+10)*2-5+n,8+j,11-n*2,1,brass[3])
+				if n<4:_fine((x+10)*2-3+n,8+j,7-n*2,1,stone[5])
+			_fine((x+10)*2,12,1,3,brass[1])
+			for j in range(5):
+				for rank in [-1,1]:
+					_r(x+10+(5-j)*rank,60+j,1,1,brass[2])
+					_r(x+10+(5-j)*rank,51-j,1,1,brass[3])
+		# Continuous paired chains with tiny suspended weights.
+		for segment in 2:
+			for i in 79:
+				var x:int=340+side*(132+78*segment+i)
+				var y:=38+roundi(19.0*sin(i*PI/78))
+				_fine(x,y,1,3,stone[5])
+				_fine(x,y,1,1,brass[2] if i%5<2 else brass[4])
+				if i in [19,39,59]:
+					var drop:=10 if i!=39 else 16
+					_fine(x,y+2,1,drop,brass[3])
+					_fine(x-1,y+drop,3,3,brass[1])
+					_fine(x,y+drop,1,2,brass[0])
 	# The glyph bands and clockwork are part of the masonry, drawn once.
 	var bands := [[65, stone[5]], [62, brass[3]], [61, brass[4]], [58, brass[2]],
 			[56, brass[4]], [52, brass[2]], [50, stone[5]], [47, brass[3]], [46, stone[5]]]

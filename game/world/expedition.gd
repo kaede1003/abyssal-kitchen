@@ -76,6 +76,7 @@ var strike_cooldown := 0.0
 var dry_click := 0.0
 var strike_interval := 0.0
 var siphon_timer := 0.0
+var projectiles:=preload("res://game/world/flight_weapons.gd").new()
 var combat_tuning: Dictionary = {} # Transient lab overrides, never written to disk.
 var firing_weapon := ""
 var firing_duration := .20
@@ -163,6 +164,7 @@ func _ready() -> void:
 		seen.resize(cave.width * (cave.depth + 1))
 		seen.fill(0)
 	var saved: Dictionary = s.dive
+	projectiles.restore(saved.get("projectiles",{}))
 	if Outfit.enabled(s) and combat_tuning.is_empty():
 		field_kit = Outfit.new(s,saved.get("field_kit",{}))
 	elapsed = saved.get("elapsed", 0.0)
@@ -227,6 +229,7 @@ func sync_save() -> void:
 		"vx": vel.x, "vy": vel.y, "facing": facing, "safe": invincible,
 		"death": death_cause, "rope": rope.packed(), "braked": _braked,
 		"reload": strike_cooldown, "interval": strike_interval, "siphon": siphon_timer,
+		"projectiles":projectiles.packed(),
 		"foes": fauna.packed(), "jet": jet_fuel, "fall": fall_distance, "repair_wait":repair_wait,
 	}
 	if field_kit:
@@ -295,6 +298,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				match event.keycode:
 					KEY_SPACE: _jump_buffer = 0.14
 					KEY_Q: swap_weapon()
+					KEY_V: projectiles.toggle(self)
 					KEY_T: reload_weapon()
 					KEY_F: jet_held=true
 					KEY_1: use_supply("med")
@@ -474,6 +478,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 			firing_duration = minf(strike_interval,.20 if stats.id in ["pulse","blade"] else .32)
 			firing = firing_duration
 			fauna.attack(aim, stats.ranged, assist)
+	projectiles.tick(self,dt,shot)
 	_cancel_drill_if_idle(mine)
 	if not mine.is_zero_approx() and firing <= 0.0:
 		_aim(mine)
@@ -1007,12 +1012,18 @@ func issue_ammo(source:String,pos:Vector2)->void:
 
 
 func weapon_stats(id := "") -> Dictionary:
-	return Arsenal.profile(Game.s,id,combat_tuning)
+	if id.is_empty():id=Game.s.weapon
+	return Arsenal.profile(Game.s,id,combat_tuning,projectiles.modes.has(id))
+
+
+func mode_tip()->String:
+	return projectiles.tip(Game.s.weapon)
 
 
 func swap_weapon() -> void:
 	if finished or recovering or not card.is_empty():
 		return
+	projectiles.cord.clear()
 	Arsenal.swap(Game.s)
 	Sound.fx("select")
 
@@ -1243,18 +1254,23 @@ func _secure_occupants() -> void:
 			mob.p = _nearest_gap(tile_at(mob.p), body)
 			mob.vel = Vector2.ZERO
 
-func issue_gem(cell:Vector2i,culture:int)->void:
+func issue_gem(cell:Vector2i,_culture:int)->void:
 	if not cave.continental:return
-	var roll:=posmod(hash(Vector3i(cave.seed_id,cell.x,cell.y)),100)
-	# First chest guarantees a stone. Richer rolls come from deeper sites.
-	if Game.s.world.get("found_gem",false) and roll>=42:return
-	var pool:=6 if cell.y>=58 else 4
-	var base:=posmod(hash(Vector3i(cell.x,cell.y,culture+cave.seed_id)),pool)
-	for n in pool:
-		var id:String=Arsenal.Gems.IDS[(base+n)%pool]
-		if not Arsenal.Gems.grant(Game.s,id):continue
-		Game.s.world.found_gem=true
-		view.burst(center_of(cell),Arsenal.Gems.TINT[id],13,42)
-		hud.float_text(center_of(cell)+Vector2.UP*22,Arsenal.Gems.LABELS[id]+" +1",Arsenal.Gems.TINT[id])
+	var piece:Dictionary=cave.sites.pieces.get(cell,{})
+	if piece.get("kind")!="chest":return
+	var room:Dictionary=cave.sites.rooms[piece.which]
+	var band:=Arsenal.Gems.band(cell.y)
+	if band.is_empty() or not room.state.open:return
+	var before:=Arsenal.Gems.seals(Game.s.world,band).size()
+	var id:=Arsenal.Gems.unseal(Game.s,room)
+	var p:=center_of(cell)
+	if id=="relic":
+		award("relic",1,p)
+	elif not id.is_empty():
+		view.burst(p,Arsenal.Gems.TINT[id],13,42)
+		hud.float_text(p+Vector2.UP*35,Arsenal.Gems.LABELS[id]+" +1",Arsenal.Gems.TINT[id])
 		Game.log_line("遗迹宝石 · "+Arsenal.Gems.LABELS[id])
+	elif Arsenal.Gems.seals(Game.s.world,band).size()>before:
+		hud.float_text(p+Vector2.UP*35,"解封印记 +1",Color("ffda80"))
+		Game.log_line(Arsenal.Gems.ruin_hint(Game.s.world,cell.y))
 		return

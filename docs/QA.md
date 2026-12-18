@@ -1,5 +1,30 @@
 # 第一里程碑技术验收
 
+## 连续流程录制与交互验证
+
+| 测试 | 核验内容 |
+|---|---|
+| flight_test | 投射飞行时间、撞墙、溅射、光鞭持续扫动、命中计费与存档 |
+| wyrm_orbit | 故事与无尽行星上的连续弧形掉头，检查头尾与非邻近节段间距 |
+| plant_decay_test | 腐蚀、焚烧、真实水线与掩体、无重复掉落 |
+| guide_test、notebook_test、map_ui | 未见条目在查询、筛选、跳转和制作中不可泄露，已知条目保留原操作 |
+| robot_test | 检查角色贴图导入尺寸匹配动作表，避免新动作读取旧缓存的空区域 |
+| voyage_test | 旧地图按实价采购医疗包，计入收支，普通与禁用炸弹路线分别通关 |
+
+复拍前运行 `godot --headless --import`。图形会话中将 `REEL_SAVES` 指向专用的新目录，按下列顺序录制。录制测试会更新这个目录的 1 号存档。
+
+```bash
+export REEL_SAVES="$(mktemp -d)"
+for chapter in start east night hunt descent guard home flight finale
+do
+    godot --resolution 960x540 --fixed-fps 24 --write-movie "$REEL_SAVES/$chapter.avi" res://tests/story_reel.tscn -- "$chapter" || break
+done
+```
+
+主线从故事星新档开始。各段通过录像专用存档延续，可用同一检查点复拍。中期省略反复采矿、经营和重复首领战，为录像补入常用材料、星币、重复甲核和琥珀。三件独有飞船零件、地心焰、收支、机库、主线情报、维修与离星仍检查真实结果。古门前通过背包操作留出容量。部分赶路与营业加速，`finale` 另录无界面餐厅与片尾。成片采用这些片段和独立验收场景交叉剪辑。
+
+图鉴采收、遗迹、液体、坍塌、克隆、宝石和武器展示含固定场景或预置条件。武器在战斗实验室使用三级武器与静止靶。商店演示设定已有对应首领战绩。独立静音素材使用游戏内音乐与效果音补配。宣传片使用格里格《在山魔王的宫殿中》，捷克国家交响乐团演奏，由 [Musopen 释为公有领域](https://commons.wikimedia.org/wiki/File:Musopen_-_In_the_Hall_Of_The_Mountain_King.ogg)，经节选、动态调整和混音。该录音仅用于宣传片。
+
 ## 洞窟生态与光效
 
 | 场景 | 核验内容 |

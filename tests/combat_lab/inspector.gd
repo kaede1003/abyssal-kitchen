@@ -48,9 +48,10 @@ func change(key: String, value: Variant, group := "", redraw := true) -> void:
 		draft[key] = value
 	else:
 		draft[group][key] = value
-	if key == "weapon":
+	if key in ["weapon","alternate"]:
 		draft.tuning.clear()
-		if value=="lance":draft.rounds=mini(draft.rounds,27)
+		if key=="weapon":draft.alternate=false
+		if key=="weapon" and value=="lance":draft.rounds=mini(draft.rounds,27)
 	if key == "cover" and value: draft.distance = maxf(3.5, draft.distance)
 	if key == "target" and value not in Rules.FOES: draft.count = 1
 	desk.edited()
@@ -100,11 +101,18 @@ func _gear() -> void:
 		S.pick(body, Rect2(195 * (i % 2), 254 + (i / 2) * 46, 184, 43), id, id in draft.parts,
 			_module.bind(id), Gear.LABELS[id], Gear.DESCRIPTIONS[id], "module")
 	_title(349, "攻击参数")
+	if draft.weapon in Gear.MODES:
+		var name_alt:String=Gear.MODES[draft.weapon]
+		S.word(body,Rect2(111,348,144,34),name_alt+"    V",change.bind("alternate",not draft.alternate),
+			"切换至"+(Gear.LABELS[draft.weapon] if draft.alternate else name_alt)+"，切换时清除覆盖参数",draft.alternate,17)
 	S.word(body, Rect2(266, 348, 113, 34), "还原默认", change.bind("tuning", {}), "清除全部武器和防护覆盖值", false, 16)
 	num(0, 389, "威力", "power", "tuning")
 	num(195, 389, "间隔", "cooldown", "tuning")
 	num(0, 437, "射程", "reach", "tuning")
-	if draft.weapon == "arc":
+	if draft.alternate:
+		var details:={"pulse":"击中或到达射程后，分射两束激光。", "scatter":"弧线投掷，溅射随距离衰减。", "arc":"按住右键甩动，每次放电最多击中三人。"}
+		UI.label(body,details[draft.weapon],Rect2(3,485,376,36),17,S.MINT)
+	elif draft.weapon == "arc":
 		num(195, 437, "目标", "count", "tuning")
 		num(0, 485, "跳距", "chain_distance", "tuning")
 		num(195, 485, "保留", "chain_scale", "tuning")

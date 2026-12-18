@@ -13,10 +13,10 @@ const LABELS := {
 }
 const DESCRIPTIONS := {
 	"blade":"横扫身前一片。迎着守卫的蓄力挥刃，能格挡反击。",
-	"pulse":"无限供能。命中蓄力中的守卫造成三倍伤害。",
-	"scatter":"消耗霰弹。近身齐射，一次可命中多枚弹丸。",
+	"pulse":"无限供能。井下 V 换激光球，触敌分射。",
+	"scatter":"近身齐射。井下 V 换爆星榴弹，抛射炸群。",
 	"lance":"消耗穿甲钉。远距离直线贯穿敌群。",
-	"arc":"电容回充。电弧跳向附近目标，每跳衰减三成。",
+	"arc":"连锁闪电。井下 V 换流光鞭，按住右键甩动。",
 	"overdrive":"缩短两次攻击的间隔，两把武器都生效。",
 	"focus":"延长攻击距离，也能收拢霰星铳的弹道。",
 	"siphon":"击伤敌人时修复机体，单次齐射只触发一次。",
@@ -31,6 +31,7 @@ const POWER := {
 	"blade": Catalog.ATTRS.blade, "pulse": Catalog.ATTRS.pulse,
 	"scatter":[5,8,11,15], "lance":[27,43,61,81], "arc":[11,17,25,34]
 }
+const MODES := {"scatter":"爆星榴弹","pulse":"激光球","arc":"流光鞭"}
 const BASE := {
 	"blade":{"cooldown":.36,"reach":36.0,"ranged":false},
 	"pulse":{"cooldown":.24,"reach":197.0,"ranged":true},
@@ -150,10 +151,29 @@ static func fit(state: Dictionary, weapon: String, parts: Array, level: int=1) -
 	return true
 
 
+static func _alternate(gun:Dictionary)->void:
+	# Base attack intervals already include the player's modules and gem tax.
+	# The slower modes exchange single-target damage per second for area.
+	gun.mode=MODES[gun.id]
+	gun.count=1
+	gun.spread=0.0
+	match gun.id:
+		"scatter":
+			gun.cooldown*=1.30
+			gun.reach*=1.38
+			gun.power=roundi(gun.power*3.2)
+		"pulse":
+			gun.cooldown*=2.4
+			gun.power=roundi(gun.power*1.55)
+		"arc":
+			gun.cooldown*=1.14
+			gun.reach*=.90
+
+
 ## Power per projectile, interval in seconds, reach in world pixels,
 ## spread as a half angle in radians, pierce as extra enemies after the
 ## first. Tweaks are absolute values after modifiers and never enter saves.
-static func profile(state: Dictionary, id: String="", tweaks: Dictionary={}) -> Dictionary:
+static func profile(state: Dictionary, id: String="", tweaks: Dictionary={}, alternate:=false) -> Dictionary:
 	if id.is_empty():id=state.get("weapon","blade")
 	if id not in WEAPONS:id="blade"
 	var rank:=clampi(level(state,id),1,4)
@@ -174,6 +194,7 @@ static func profile(state: Dictionary, id: String="", tweaks: Dictionary={}) -> 
 			"ward": data.guard=benefit
 	data.gems=Gems.installed(state,id)
 	data.cooldown*=Gems.tax(data.gems)
+	if alternate and MODES.has(id):_alternate(data)
 	for field in ["power","cooldown","reach","count","spread","pierce","heal","guard","chain_distance","chain_scale"]:
 		if tweaks.has(field) and (tweaks[field] is int or tweaks[field] is float) and is_finite(tweaks[field]):
 			data[field]=tweaks[field]

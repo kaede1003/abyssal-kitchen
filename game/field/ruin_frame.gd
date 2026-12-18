@@ -33,7 +33,17 @@ static func _bake()->void:
 			if x in [0,1,38,39,9,29]:stripe=0
 			elif x in [3,7,10,14,31,35]:stripe=3
 			elif x in [4,5,6,8,11,12,13,15,16,17,18,19,20,30,32,33]:stripe=2
-			img.fill_rect(Rect2i(ox+x,0,1,800),p[stripe])
+			var bend:=.50+.50*cos((x-13)*.115)
+			var lit:=p[stripe].lerp(p[2] if x<26 else p[1],.32 if stripe>0 else .15)
+			if stripe>0:lit=lit.lerp(p[4],.14*bend)
+			img.fill_rect(Rect2i(ox+x,0,1,800),lit)
+		# Narrow glints in different shades follow the longitudinal grain.
+		for k in 490:
+			var x:=rng.randi_range(3,36)
+			var y:=rng.randi_range(0,778)
+			var tone:=img.get_pixel(ox+x,y)
+			var pick:=p[4] if k%5<2 else p[0]
+			img.fill_rect(Rect2i(ox+x,y,1,rng.randi_range(2,18)),tone.lerp(pick,rng.randf_range(.04,.17)))
 		for s in 210:
 			var y:=rng.randi_range(2,770)
 			var x:=rng.randi_range(2,36)
@@ -155,6 +165,8 @@ static func paint(c:CanvasItem,mine,cell:Vector2i,p:Vector2,kind:String,u:int)->
 	var s:=has_frame(mine,cell+Vector2i.DOWN)
 	var w:=has_frame(mine,cell+Vector2i.LEFT)
 	var beam:=kind=="beam" or (not (n or s) and (e or w))
+	var hanger:=suspended(mine,cell)
+	if hanger:beam=false
 	var h:=absi(hash(Vector3i(cell.x,cell.y,mine.seed_id)))
 	var row:=posmod((cell.x if beam else cell.y),20)
 	var src:=Rect2(Vector2(u*40,row*40)+Rock.BIAS,Vector2(40,40))
@@ -165,6 +177,36 @@ static func paint(c:CanvasItem,mine,cell:Vector2i,p:Vector2,kind:String,u:int)->
 	# A through beam has an uninterrupted underside. Vertical pieces share
 	# their end colours and only receive collars at actual joints.
 	c.draw_texture_rect_region(_texture,Rect2(p,Vector2(20,20)),src,tint,beam,true)
+	if hanger:
+		# A carved weight hangs from the back wall. The vertical grain and
+		# channel are continuous along its body, even across two colliders.
+		_box(c,p,0,0,1.5,20,pal[0])
+		_box(c,p,18.5,0,1.5,20,pal[0])
+		for j in [2,17]:
+			_box(c,p,j,0,.5,20,pal[4])
+			_box(c,p,j+.5,0,.5,20,pal[1])
+		if not n:
+			_box(c,p,1,-1,18,3,pal[0])
+			_box(c,p,2,-.5,16,1,pal[5])
+			_box(c,p,3,-.5,14,.5,pal[6])
+			_inlay(c,p,pal,u)
+		else:
+			_box(c,p,8,-2,4,11,pal[0])
+			_box(c,p,9,-2,2,10,pal[5])
+			_box(c,p,9,-2,.5,9,pal[6])
+			for j in 4:
+				_box(c,p,4+j,3+j,1.5,2,pal[6])
+				_box(c,p,14.5-j,3+j,1.5,2,pal[6])
+		if not s:
+			_box(c,p,1,17,18,3,pal[0])
+			_box(c,p,2,17,16,1.5,pal[5])
+			_box(c,p,3,17,14,.5,pal[6])
+			for j in [4,9,14]:
+				var drop:=3 if j!=9 else 6
+				_box(c,p,j,19,2,drop,pal[0])
+				_box(c,p,j,19,1,drop-1,pal[6])
+				_box(c,p,j-.5,18,2,.5,pal[7])
+		return
 	if beam:
 		_box(c,p,0,17,20,3,SHADE)
 		_box(c,p,0,2,20,1,pal[3])
@@ -175,8 +217,12 @@ static func paint(c:CanvasItem,mine,cell:Vector2i,p:Vector2,kind:String,u:int)->
 		if not e:
 			_box(c,p,18,0,2,20,INK)
 			_worn(c,p,20,-1,pal,h)
-		if s or (h%5==0 and w and e):
+		if not (s or e or w):
+			_key(c,p,pal,u)
+		if s:
 			for x in [2,15]:
+				var side:=-1 if x==2 else 1
+				if not has_frame(mine,cell+Vector2i(side,0)) and mine.solid(cell.x+side,cell.y):continue
 				_box(c,p,x,1,3,18,INK)
 				_box(c,p,x+.5,1,2,17,pal[5])
 				_box(c,p,x+.5,1,1,16,pal[6])
@@ -198,8 +244,8 @@ static func paint(c:CanvasItem,mine,cell:Vector2i,p:Vector2,kind:String,u:int)->
 	elif h%5==1 and n and not (w or e):
 		_box(c,p,1,10,18,1,pal[0])
 		_box(c,p,3,11,13,1,pal[3])
-	if not w:_worn(c,p,0,1,pal,h)
-	if not e:_worn(c,p,20,-1,pal,h>>1)
+	if not w and h%4==2:_worn(c,p,0,1,pal,h)
+	if not e and h%3==2:_worn(c,p,20,-1,pal,h>>1)
 	if n and s and kind=="column":
 		if not has_frame(mine,cell+Vector2i.UP*2):_inlay(c,p,pal,u)
 		elif h%4==0:_recessed(c,p,pal,u,h)
@@ -207,3 +253,59 @@ static func paint(c:CanvasItem,mine,cell:Vector2i,p:Vector2,kind:String,u:int)->
 		# A join between adjacent uprights has recessed mortar, not a
 		# pair of independent heavy dark outlines.
 		_box(c,p,0 if w else 18,0,2,20,Color(pal[1],.84))
+
+
+## The two interactive blocks behind the lamp were previously drawn as a
+## disconnected horizontal beam over a freestanding column. The original
+## part metadata identifies the hanger even after half of it was dug out.
+static func suspended(mine,cell:Vector2i)->bool:
+	if not has_frame(mine,cell):return false
+	var part:Dictionary=mine.sites.pieces[cell]
+	var room:Dictionary=mine.sites.rooms[part.which]
+	if room.micro or room.mode!="lamps":return false
+	var local:=cell-Vector2i(room.origin)
+	return local.x==2*room.dir and local.y in [2,3]
+
+
+static func anchor(c:CanvasItem,mine,cell:Vector2i,p:Vector2,u:int)->void:
+	if not suspended(mine,cell) or suspended(mine,cell+Vector2i.UP):return
+	var pal:Array=_tones[u]
+	var span:=6
+	for i in [1,2,3]:
+		if has_frame(mine,cell+Vector2i.UP*i):
+			span=i*20-20
+			break
+	# A short bronze peg on the rear wall takes over when the lintel
+	# has been dug away. The rope is scenery, never a phantom collider.
+	if span==6:
+		_box(c,p,2,-8,16,4,pal[0])
+		_box(c,p,3,-7,14,2,pal[3])
+	for x in [4,15]:
+		_box(c,p,x-1,-span,2.5,span,INK)
+		_box(c,p,x,-span,1,span,pal[5])
+		for y in range(-span,0,3):
+			_box(c,p,x-.5,y,1,1.5,pal[6])
+			_box(c,p,x,y-1,.5,1,pal[4])
+		for y in [-span,-1]:
+			_box(c,p,x-2,y-1,4.5,3.5,pal[0])
+			_box(c,p,x-1.5,y-.5,3.5,2,pal[5])
+			_box(c,p,x-1.5,y-.5,3,.5,pal[7])
+			_box(c,p,x,y,.5,1.5,pal[6])
+
+## A short member between rock shoulders ends in a wedged cap. Its roots
+## and ice overhangs are still applied later, just like a long beam.
+static func _key(c:CanvasItem,p:Vector2,pal:Array,u:int)->void:
+	for y in 18:
+		var left:=roundf(3.0+absf(6.0-y)*.31)
+		var span:=20.0-left*2
+		_box(c,p,left-1,y,span+2,1,INK)
+		_box(c,p,left,y,span,1,pal[1])
+		_box(c,p,left,y,.5,1,pal[5])
+		_box(c,p,left+.5,y,1,1,pal[3])
+		_box(c,p,19-left,y,1,1,pal[5])
+	for k in range(-4,5):
+		var length:=4-absi(k)
+		_box(c,p,10-length,9+k,2*length+1,1,pal[6 if k<0 else 5])
+		if length>0:_box(c,p,11-length,9+k,2*length-1,1,pal[0])
+	_box(c,p,10,8,1,2,LAMPS[u])
+	_box(c,p,8,14,4,.5,pal[5])

@@ -28,11 +28,13 @@ func _ready()->void:
 		if a.begins_with("out="):
 			out=a.trim_prefix("out=")
 			DirAccess.make_dir_recursive_absolute(out)
-	_validate()
-	_exchange()
-	_ship_skills()
-	_previous()
-	await _walk()
+	if not "discovery" in OS.get_cmdline_user_args():
+		_validate()
+		_exchange()
+		_ship_skills()
+		_previous()
+		await _walk()
+	await _discover()
 	await Sound.shutdown()
 	print("FIELD GUIDE · %d checks | %d failed"%[checks,errors])
 	get_tree().quit(0 if not errors else 1)
@@ -196,7 +198,10 @@ func _walk()->void:
 	g._select_tab(0)
 	g.query.text="C031"
 	g._search("C031")
-	check(g.matches.size()==1 and g.pick=="C031","Search")
+	check(g.matches.is_empty() and g.pick.is_empty(),"Hidden codes cannot be looked up")
+	Game.observe("C031")
+	g._search("C031")
+	check(g.matches.size()==1 and g.pick=="C031","Search after collection")
 	g._mark("C031")
 	g._open("D031")
 	check(g.group==1 and g.pick=="D031","Harvest link")
@@ -233,4 +238,61 @@ func _walk()->void:
 	await frame("haul")
 	camp.close_modal()
 	check(Game.s.debrief.is_empty() and camp.hud.visible,"Closing haul returns to the same active map")
+	camp.free()
+
+
+# The central story shaft contains the ordinary starter mushroom. Until
+# the rock face opens, even the live, nearby actor must remain a silhouette.
+func _discover()->void:
+	Game.new_game("story")
+	Game.go("base")
+	var notes=Guide.Records
+	check(not notes.encountered("C001"),"No discovery on world creation")
+	camp=Camp.new()
+	UI.place(root,camp,UI.RECT)
+	camp.open_device("book")
+	await frame("first-locked")
+	camp.free()
+	check(Game.start_dive(),"Enter the central well")
+	var d:=preload("res://game/world/expedition.gd").new()
+	UI.place(root,d,UI.RECT)
+	d.set_physics_process(false)
+	var dt:=1.0/60
+	var collected:=-1
+	var acquired:=false
+	var film:=not out.is_empty() and DisplayServer.get_name()!="headless"
+	for i in 196:
+		if not acquired and d.grounded and d.depth>=6:
+			acquired=true
+			print("First landing ",i," at ",d.actor)
+		if not acquired:d.advance(dt,0,true,false,Vector2.DOWN)
+		else:d.advance(dt,-1 if d.actor.x>0 else 0)
+		if i==0:check(not notes.encountered("C001"),"Rock blocks the first observation")
+		if collected<0 and acquired and d.actor.x<=0 and notes.encountered("C001"):
+			check(not Game.s.book.seen.has("C001") and not notes.encountered("D001"),"Observation precedes harvest")
+			check(not notes.encountered("B014"),"Knowing which planet is home does not reveal its boss")
+			var key:=InputEventKey.new()
+			key.keycode=KEY_E
+			key.pressed=true
+			d._unhandled_input(key)
+			if Game.count("D001",true)>0:collected=i
+		if film and i%3==0:
+			await RenderingServer.frame_post_draw
+			var picture:=get_viewport().get_texture().get_image()
+			check(picture.save_png(out.path_join("down%03d.png"%(i/3)))==OK,"Record descent")
+		if collected>=0 and i-collected>=34:break
+	print("Collection frame ",collected," last position ",d.actor," / ",Game.s.book.get("encounters"))
+	check(collected>=0 and Game.s.book.seen.has("C001") and Game.count("D001",true)==1,"E collects the recorded mushroom")
+	d._finish(false)
+	d.free()
+	camp=Camp.new()
+	UI.place(root,camp,UI.RECT)
+	camp.open_device("book")
+	var guide=camp.overlay.panel
+	check(guide.pick=="C001" and not notes.encountered("P001"),"The recipe stays unknown until the first preparation")
+	await frame("first-entered")
+	guide._cook("C001")
+	check(Game.count("P001")==1 and notes.encountered("P001"),"First preparation reveals soup")
+	guide._open("P001")
+	await frame("first-soup")
 	camp.free()

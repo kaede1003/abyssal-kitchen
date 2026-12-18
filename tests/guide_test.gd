@@ -58,6 +58,18 @@ func _capture(name: String) -> void:
 func _all_paths() -> void:
 	var db: Dictionary=game.Records.db()
 	var count:=0
+	var prior:Dictionary=game.s.book.duplicate(true)
+	# Exercise all data links after collection as well as every locked record.
+	game.s.book.seen.clear()
+	for group in guide.GROUPS:
+		for e in db[group]:
+			var hidden:Dictionary=guide.Records.build(e)
+			_check(guide._cell_tip(e)=="？？？" and guide._display(e)=="？？？","Concealed index "+e.id)
+			for key in ["title","kind","site","location","note_title","note","foot"]:
+				_check(hidden[key]=="？？？","No "+key+" in locked note "+e.id)
+			_check(hidden.links.is_empty() and hidden.recipe.is_empty() and hidden.visit.is_empty(),"No locked links "+e.id)
+	for group in guide.GROUPS:
+		for e in db[group]:game.Records.award(game.s,e.id)
 	for group in guide.GROUPS:
 		for e in db[group]:
 			var v: Dictionary=guide.Records.build(e)
@@ -71,6 +83,7 @@ func _all_paths() -> void:
 			if group=="jobs":
 				_check(v.note!=e.clue and not guide.Records.hint(e).is_empty(),"No conceptual hint "+e.id)
 			count+=1
+	game.s.book=prior
 	_check(count==824,"All six categories")
 	var warden: Dictionary=game.Records.row(game.s.warden)
 	var position: String=guide.Records.boss_position(warden)
@@ -117,13 +130,22 @@ func _run() -> void:
 	guide.fold._tween.custom_step(.5)
 	game.settings.motion=false
 	_click("Entry_C031")
+	var masked:Button=guide.find_child("Entry_C031",true,false)
+	_check(masked.get_meta("hover_text")=="？？？" and masked.accessibility_name=="？？？","Mask tooltip and accessibility name")
+	_check(masked.has_node("Silhouette") and guide.paper.find_children("Silhouette","Control",true,false).size()==21,"Selection keeps all masks")
+	_check(not guide.paper.find_child("Action",true,false) and not guide.paper.find_child("Link_D031",true,false),"No action or links in an unopened entry")
 	_click("Star")
 	_check(game.s.book.stars.has("C031") and not game.s.book.seen.has("C031"),"Favorite preview without unlocking")
 	game.observe("C031")
 	game.give("D031")
 	guide._refresh()
 	_click("Link_D031")
+	var product:Button=guide.find_child("Link_P031",true,false)
+	_check(product.has_node("Silhouette") and product.get_meta("hover_text")=="？？？","Concealed product link")
+	var caption:String=guide.find_child("Action",true,false).get_meta("hover_text")
+	_check(not caption.contains(game.Records.row("P031").name) and caption.contains("？？？"),"Ingredient action keeps product secret")
 	_click("Link_P031")
+	_check(not guide.paper.find_child("Action",true,false),"Uncrafted preview stays masked")
 	_check(guide.pick=="P031" and guide.group==1,"Species to ingredient to product")
 	_click("Return")
 	_check(guide.pick=="D031","Return to ingredient")
@@ -137,9 +159,13 @@ func _run() -> void:
 	_check(guide.matches.is_empty(),"Favorite removal")
 	_click("Reset")
 	_click("NextZone")
-	_check(guide.zone==1 and guide.matches.size()==10,"Habitat filter")
+	_check(guide.zone==1 and guide.matches.is_empty(),"Habitat filter does not identify unobserved species")
+	for n in range(1,11):game.observe("C%03d"%n)
+	guide._refresh()
+	_check(guide.zone==1 and guide.matches.size()==10,"Habitat filter after observing all ten")
 	_click("PrevZone")
 	guide._open("Q003")
+	_check(not guide.paper.find_child("Action",true,false),"No job details until the subject is found")
 	game.give("O001",2)
 	guide._refresh()
 	_click("Action")

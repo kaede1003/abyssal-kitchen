@@ -3,7 +3,16 @@ extends RefCounted
 ## including the mounted stones. No mutation on an impossible arrangement.
 const IDS:=["ember","frost","storm","vine","echo","rift"]
 const LABELS:={"ember":"焰心石","frost":"雾凇石","storm":"雷纹石","vine":"青藤玉","echo":"回声晶","rift":"裂隙晶"}
-const PRICE:={"ember":96,"frost":105,"storm":135,"vine":140,"echo":180,"rift":215}
+const PRICE:={"ember":120,"vine":135,"frost":175,"storm":195,"echo":255,"rift":290}
+# Trade deeds stay with their planet. They never consume a guardian core,
+# which can still be spent on drilling, equipment or ship repairs.
+const DEEDS:={"ember":26,"vine":26,"frost":58,"storm":58,"echo":92,"rift":92}
+const TRIBUTE:={"ember":["ore",2],"vine":["cap",4],"frost":["crystal",2],
+	"storm":["chip",2],"echo":["relic",2],"rift":["chip",3]}
+const MERCHANT:={"ember":"井道补给机","vine":"露芽药铺","frost":"冰泉冷柜",
+	"storm":"钳匠工坊","echo":"星铃商队","rift":"旧舰密库"}
+const FIND:={"32":["ember","vine"],"80":["frost","storm"]}
+const REQUIRED:=3
 const TINT:={"ember":Color("ff744e"),"frost":Color("84ebff"),"storm":Color("ffcc4e"),"vine":Color("75ec88"),"echo":Color("c3a1ff"),"rift":Color("ff78af")}
 const GUNS:=["blade","pulse","scatter","lance","arc"]
 const TRIGGER:={"ember":"3 米内命中","frost":"远距命中","storm":"每 2 次命中","vine":"耐久低于 65%","echo":"每 3 次命中","rift":"目标耐久低于 45%"}
@@ -88,6 +97,55 @@ static func grant(state:Dictionary,id:String,qty:=1)->bool:
 	state.gems.stock[id]=count(state,id)+qty
 	return true
 
+static func price(state:Dictionary,id:String)->int:
+	return ceili(PRICE[id]*(1.0+count(state,id)*.5))
+
+static func unlocked(state:Dictionary,id:String)->bool:
+	return int(state.world.get("elites",{}).get(str(DEEDS[id]),0))>0
+
+static func sold_today(state:Dictionary)->bool:
+	# Read the ordinary store ledger so an in-progress older save that
+	# already purchased a crystal today cannot buy at the next store.
+	for shop in state.world.get("shops",{}).get("sites",[]):
+		if shop.day!=state.day:continue
+		for gem in shop.sold:
+			if gem in IDS and shop.sold[gem]>0:return true
+	return false
+
+static func band(y:int)->String:
+	return "80" if y>=80 else "32" if y>=32 else ""
+
+static func seals(world:Dictionary,key:String)->Array:
+	return world.get("gem_seals",{}).get(key,[])
+
+static func ruin_hint(world:Dictionary,y:int)->String:
+	var key:=band(y)
+	if key.is_empty():return ""
+	var missing:=REQUIRED-seals(world,key).size()
+	if missing<=0:return ""
+	var depth:="32 至 79 米" if key=="32" else "80 米及更深处"
+	return "%s  ·  再解封 %d 座遗迹可得宝石"%[depth,missing]
+
+## Count distinct completed puzzles, never the number of interactions.
+## Choosing a chest or reloading before opening it cannot reroll the stone.
+static func unseal(state:Dictionary,room:Dictionary)->String:
+	var key:=band(room.chest.y)
+	if key.is_empty() or room.micro or not room.state.open or not room.state.looted:return ""
+	var world:Dictionary=state.world
+	var entries:=seals(world,key)
+	if entries.size()>=REQUIRED or room.id in entries:return ""
+	if not world.has("gem_seals"):world.gem_seals={}
+	entries.append(room.id)
+	world.gem_seals[key]=entries
+	if entries.size()<REQUIRED:return ""
+	# Prefer the least represented stone. A full collection of both
+	# still receives a sellable relic instead of a sixth unusable copy.
+	var pool:Array=FIND[key]
+	var pick:=posmod(hash(Vector2i(state.seed_id,int(key))),pool.size())
+	for id in pool:
+		if count(state,id)<count(state,pool[pick]):pick=pool.find(id)
+	return pool[pick] if grant(state,pool[pick]) else "relic"
+
 static func installed(state:Dictionary,gun:String)->Array:
 	return state.get("gems",{}).get("sockets",{}).get(gun,[]).duplicate()
 
@@ -104,6 +162,15 @@ static func valid_pair(pair:Variant)->bool:
 	return true
 
 static func valid(state:Dictionary)->bool:
+	var seals_by_band:Variant=state.get("world",{}).get("gem_seals",{})
+	if not seals_by_band is Dictionary:return false
+	var seen:={}
+	for key in seals_by_band:
+		var group:Variant=seals_by_band[key]
+		if key not in FIND or not group is Array or group.size()>REQUIRED:return false
+		for room_id in group:
+			if not room_id is String or seen.has(room_id):return false
+			seen[room_id]=true
 	if not state.has("gems"):return true
 	var g:Variant=state.gems
 	if not g is Dictionary:return false

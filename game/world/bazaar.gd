@@ -36,7 +36,8 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 		var data:Array=C.SUPPLIES[id]
 		row.cost=data[1]+(4 if away else 0)
 		row.tip=data[2]
-		row.stock="%d / 9"%s.consumables[id]
+		row.stock="×%d"%s.consumables[id]
+		row.tip+="\n携带上限 9"
 		if s.consumables[id]>=9:row.reason="随身补给已满"
 		if k==1 and id=="med":row.cost=14
 	elif id in Mag.ORDERS:
@@ -44,7 +45,8 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 		var bill:=Mag.quote(s,id)
 		row.label=spec.name
 		row.tip=Game.item_name(id)+"  ·  "+Mag.tip(s,id)
-		row.stock="%d / %d"%[s.magazines[id].reserve,spec.limit]
+		row.stock="%d 发"%s.magazines[id].reserve
+		row.tip+="\n备弹上限 %d 发"%spec.limit
 		if bill.is_empty():
 			row.reason="备弹已满"
 		else:
@@ -56,7 +58,8 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 		row.label="黑市燃料"
 		row.cost=45
 		row.tip="灰帽商人在店时限购两格"
-		row.stock="%d / %d"%[s.fuel,s.max_fuel]
+		row.stock="%d 格"%s.fuel
+		row.tip+="\n油箱容量 %d 格"%s.max_fuel
 		if not s.market:row.reason="今日未到"
 		elif s.market_left<=0:row.reason="售罄"
 		elif s.fuel>=s.max_fuel:row.reason="燃料已满"
@@ -84,14 +87,19 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 	elif id in Gems.IDS:
 		row.label=Gems.LABELS[id]
 		row.tip=Gems.DESCRIPTIONS[id]
-		row.cost=Gems.PRICE[id]
-		row.stock="%d / 5"%Gems.count(s,id)
-		if Gems.count(s,id)>=5:row.reason="宝石已满"
-		if id=="vine":row.token="cap";row.fee=2
-		if id=="echo":row.token="crystal";row.fee=1
-		if id=="rift":row.token="chip";row.fee=1
+		row.cost=Gems.price(s,id)
+		row.stock="持有 %d"%Gems.count(s,id)
+		row.token=Gems.TRIBUTE[id][0]
+		row.fee=Gems.TRIBUTE[id][1]
+		row.tip+="\n每颗星球每天合计限购一颗，重复购入同种宝石加价。"
+		if Gems.count(s,id)>=Gems.GUNS.size():row.reason="宝石已满"
+		elif Gems.sold_today(s):
+			row.left=0
+			row.reason="今日宝石已售出"
+		elif not Gems.unlocked(s,id):
+			row.reason="须先击败"+Game.BOUNTIES[Gems.DEEDS[id]]
 	else:return {}
-	if row.left==0:row.reason="售罄"
+	if row.left==0 and row.reason.is_empty():row.reason="售罄"
 	if row.fee>0:
 		var have:=Game.count(row.token,true)
 		row.tip+="\n背包中有%s ×%d"%[Game.item_name(row.token),have]

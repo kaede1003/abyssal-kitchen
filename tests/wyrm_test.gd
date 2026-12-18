@@ -192,6 +192,9 @@ func _melee(seed_id: int) -> void:
 		HuntPilot.run(d,DT)
 		var g: Dictionary = d.fauna.guardian
 		if not g.is_empty():
+			if "--trace" in OS.get_cmdline_user_args() and frame%40==0:
+				var pin:Vector2=d.center_of(d.cave.vault)
+				print(seed_id," ",frame," ",g.state," ",g.pattern," ",(d.actor-pin).round()," ",(g.p-pin).round()," ",d.hp,"/",g.hp," ",d.exposure)
 			broken=maxi(broken,g.plates.count(0))
 			if broken>0 and broken<6 and not rejoined:
 				var plates: Array=g.plates.duplicate()

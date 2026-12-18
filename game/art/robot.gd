@@ -5,6 +5,21 @@ extends RefCounted
 const Weapons=preload("res://game/art/weapon_art.gd")
 const Atlas = preload("res://game/art/robot/layout.gd")
 const SHEET: Texture2D = preload("res://game/art/robot/components.png")
+static var _resolved_sheet: Texture2D
+
+# A review checkout can contain an old imported texture and the new rig.
+# Recover from the raw master once in a development tree. Exported games
+# rely on the same dimension check in the build's robot regression.
+static func resolve_sheet(imported:Texture2D) -> Texture2D:
+	if Vector2i(imported.get_size()) == Atlas.SIZE:
+		return imported
+	var source := Image.new()
+	if source.load("res://game/art/robot/components.png")==OK and source.get_size()==Atlas.SIZE:
+		push_warning("Robot texture import is stale. Using the source atlas until the next Godot import.")
+		return ImageTexture.create_from_image(source)
+	push_error("The robot atlas does not match its motion table. Reimport the project.")
+	return imported
+
 const LOOKS := 96
 const CLIPS := ["stand", "walk", "jump", "climb", "cook", "serve", "empty", "aim", "hurt", "wave", "walk_free", "jump_free", "swim", "jet", "fall", "land"]
 const FPS := [15, 38, 24, 33, 27, 21, 15, 24, 30, 18, 38, 24, 34, 29, 25, 120]
@@ -40,7 +55,8 @@ static func _part(canvas: CanvasItem, index: int, tint := Color.WHITE) -> void:
 	if index == 0:
 		return
 	var v: Array = Atlas.PARTS[index]
-	canvas.draw_texture_rect_region(SHEET, Rect2(v[4], v[5], v[2], v[3]), Rect2(v[0], v[1], v[2], v[3]), tint)
+	if not _resolved_sheet:_resolved_sheet=resolve_sheet(SHEET)
+	canvas.draw_texture_rect_region(_resolved_sheet, Rect2(v[4], v[5], v[2], v[3]), Rect2(v[0], v[1], v[2], v[3]), tint)
 
 
 # Key light reaches the bent glass and copper cheek, leaving the lower

@@ -172,11 +172,13 @@ static func specimen(c: CanvasItem, e: Dictionary, center: Vector2, size: Vector
 			var substrate := Rect2(160*(index%4),128*(index/4%3),160,128)
 			var stone := tint*Color(["b4cead","d4b9aa","acbed6"][index%3])
 			_expand(c,ROCK,substrate,center+size*Vector2(.0,.13),size*Vector2(.98,.70),stone)
-			icon(c,e.oreId,center+Vector2(0,-size.y*.15),size*.64,tint)
+			if Game.s.book.seen.has(e.oreId):
+				icon(c,e.oreId,center+Vector2(0,-size.y*.15),size*.64,tint)
 		"R":
 			var culture := maxi(0,CULTURES.find(e.culture))
 			_expand(c,RELIEF,Rect2(0,culture*128,128,128),center-size*Vector2(.07,.02),size*.92,tint,large)
-			icon(c,e.artifactId,center+size*Vector2(.28,.25),size*.48,tint)
+			if Game.s.book.seen.has(e.artifactId):
+				icon(c,e.artifactId,center+size*Vector2(.28,.25),size*.48,tint)
 		"Q":
 			specimen(c,Data.row(e.target),center,size,tint,large)
 		_:
