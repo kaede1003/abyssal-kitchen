@@ -14,6 +14,8 @@ var locked := false
 var sold := false
 var ingredient := ""
 var regular_count := ""
+var supper := false
+var supper_fresh := false
 
 
 func setup(parent: Control, dish: String, index: int, portions: int, sealed: bool, choose: Callable) -> void:
@@ -40,8 +42,10 @@ func setup(parent: Control, dish: String, index: int, portions: int, sealed: boo
 	quantity = Art.soft(UI.label(self,regular_count,Rect2(96,136,63,42),24,Art.FOG,UI.RIGHT))
 
 
-func select(mark: bool, value: int, premium: Dictionary = {}, portions := 0) -> void:
+func select(mark: bool, value: int, premium: Dictionary = {}, portions := 0, letter := false, fresh_letter := false) -> void:
 	special = mark
+	supper = letter
+	supper_fresh = letter and fresh_letter
 	ingredient = premium.item if not premium.is_empty() and portions>0 and not button.disabled else ""
 	if not button.disabled:
 		nameplate.text = Game.item_name(id) if ingredient.is_empty() else premium.name
@@ -63,6 +67,22 @@ func _draw() -> void:
 	if special:
 		UI.Cast.item(self,Vector2(123,y-27),"star",2.3)
 		Art.dot(self,Vector2(40,y-10),Art.BRIGHT,3)
+	if supper:
+		var badge := Vector2(39, y - 24)
+		var ring := Color("ffae52") if supper_fresh else Color("a89c94")
+		var fill := Color("3b1e28ee") if supper_fresh else Color("232533d8")
+		if supper_fresh:
+			Art.glow(self, badge, Vector2(24, 20), Color("ff9d4a66"))
+		draw_circle(badge, 14.5, Art.BLACK, true, -1, true)
+		draw_circle(badge, 13.0, ring, true, -1, true)
+		draw_circle(badge, 11.0, fill, true, -1, true)
+		# Tiny hand-drawn envelope glyph for the Shore Suppers letter request.
+		var env := Rect2(badge - Vector2(7, 4.5), Vector2(14, 9))
+		draw_rect(env, Color("fff0d4") if supper_fresh else Color("c7c0ba"))
+		draw_rect(env, Art.BLACK, false, 1.0)
+		draw_polyline(PackedVector2Array([env.position + Vector2(0.5, 0.5), badge + Vector2(0, 1.5), Vector2(env.end.x - 0.5, env.position.y + 0.5)]), Color("b84c35") if supper_fresh else Color("5c5a63"), 1.5, true)
+		if supper_fresh:
+			Art.dot(self, badge + Vector2(9, -9), Art.BRIGHT, 2)
 	if not ingredient.is_empty():
 		Art.glow(self,Vector2(34,y+17),Vector2(29,23),Color("6be2d255"))
 		if ingredient.begins_with("D"):

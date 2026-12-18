@@ -39,6 +39,7 @@ func open_device(which:String)->void:
 		if not Game.s.world.has("atlas"):return
 		overlay=preload("res://game/screen/relay_log.gd").new()
 		overlay.closed.connect(close_modal)
+		overlay.relocated.connect(move_to_district)
 	elif which=="research":
 		if not Game.Research.available(Game.s):return
 		overlay=preload("res://game/screen/research_board.gd").new()
@@ -163,14 +164,25 @@ func change_district(direction:int)->void:
 	var count:=Game.Districts.unlocked(Game.s)
 	if not count or Game.s.evening:return
 	var index:=posmod(int(Game.s.world.district)+direction,count+1)
+	move_to_district(index,signi(direction))
+
+
+func move_to_district(index:int,aim_dir:=0)->void:
+	var count:=Game.Districts.unlocked(Game.s)
+	if not count or Game.s.evening:return
+	var old:=int(Game.s.world.district)
+	if index==old or index<0 or index>count:return
 	if not Game.move_district(index):return
 	# The move belongs to the surface. Re-use the folding VTOL animation,
 	# keeping the same restaurant and the day's stock.
 	view.old_camera=view.camera
 	view.moving_time=view.HOP
-	view.aim=signi(direction)
+	view.aim=aim_dir if aim_dir!=0 else (1 if index>old else -1)
 	Sound.fx("servo")
-	rebuild()
+	if is_instance_valid(overlay) and modal_id=="district":
+		close_modal()
+	else:
+		rebuild()
 
 
 func _drive(dx: int) -> void:

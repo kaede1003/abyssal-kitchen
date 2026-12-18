@@ -16,15 +16,45 @@ const ROUTES:=[Vector2(261,393),Vector2(639,393)]
 var selected:=0
 var sample:=""
 var panel: Control
+var _hero: Control
+var _routes: Control
 var clock:=0.0
 var cooldown:=0.0
 
 
 func _ready() -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	_hero=UI.layer(self)
+	_hero.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	var crisp:=ShaderMaterial.new()
+	crisp.shader=preload("res://game/art/pixel_crisp.gdshader")
+	_hero.material=crisp
+	_hero.draw.connect(_draw_hero)
+	draw.connect(_hero.queue_redraw)
+	_routes=UI.layer(self)
+	_routes.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	_routes.draw.connect(_draw_routes)
+	draw.connect(_routes.queue_redraw)
 	panel=UI.layer(self)
 	Dial.key(self,"close",Rect2(1313,32,70,72),closed.emit,"返回营地    Esc","","plain",1.25)
 	_refresh()
+
+
+func _draw_hero() -> void:
+	Hulls.preview(_hero,Game.s.hull,Rect2(133,123,592,259),1.0)
+	UI.Cast.chef(_hero,Vector2(141,365),clock,1,"idle","drill",3.0)
+
+
+func _draw_routes() -> void:
+	for i in 2:
+		var from:=Vector2(354+179*i,334)
+		var to:Vector2=ROUTES[i]
+		var tint:=AQUA if i==0 else BRASS
+		_routes.draw_polyline(PackedVector2Array([from,from+Vector2(0,20),to-Vector2(0,12),to]),Color(tint,.72),2,true)
+		_routes.draw_circle(from,9,Color("081627"))
+		_routes.draw_circle(from,6+sin(clock*3)*1.2,tint)
+		_routes.draw_circle(to,4,tint)
+		Ink.text(_routes,to+Vector2(-160,33),"下潜舱" if i==0 else "料理舱",23,tint,320,UI.CENTER)
 
 
 func _process(dt: float) -> void:
@@ -88,7 +118,10 @@ func _refresh() -> void:
 	if level>0 and not active:
 		L.link(panel,"Mount",Rect2(921,665,176,66),"repair","装配",_switch,"装配已完成的工艺    R\n替换本舱室当前装配。",AQUA)
 	elif active:
-		L.label(panel,"已装配",934,670,155,55,23,AQUA)
+		var badge:=Panel.new()
+		badge.add_theme_stylebox_override("panel",UI.box(Color("163d4990"),AQUA if selected<2 else BRASS,14,1))
+		UI.place(panel,badge,Rect2(920,676,126,44))
+		L.label(panel,"已装配",920,676,126,44,21,AQUA if selected<2 else BRASS,UI.CENTER)
 	if not maxed:
 		var ready:bool=n>=Lab.REQUIRED[level] and Game.has(cost)
 		var hint:="研究并装配    Enter\n同舱的原工艺保留，可免费换回。"
@@ -96,30 +129,30 @@ func _refresh() -> void:
 		elif not ready:hint="还缺  "+Game.cost_text(cost,true)
 		L.action(panel,"Develop",Rect2(1090,666,252,73),Lab.ICONS[id],"研究并装配",_develop.bind(id,level),hint,ready)
 		var tags:=cost.keys()
-		for i in tags.size():_cost(tags[i],cost[tags[i]],451+55*i)
+		for i in tags.size():_cost(tags[i],cost[tags[i]],450+46*i)
 		if not choices.is_empty():
 			var legend:="换用本区原料" if sample.is_empty() else "切换材料"
-			L.link(panel,"Material",Rect2(918,600,270,52),"pack",legend,_material.bind(1),
+			L.link(panel,"Material",Rect2(918,602,270,52),"pack",legend,_material.bind(1),
 				"轮换材料    Q / E\n同生境的野生原料可替代稀有物资，省两成星币。",BRASS,20)
 		else:
-			L.label(panel,"可用本区野生原料替代，省两成星币",923,601,435,46,19,STEEL)
+			L.label(panel,"可用本区野生原料替代，省两成星币",923,604,435,46,19,STEEL)
 	queue_redraw()
 
 
 func _cost(id: String, count: int, y: int) -> void:
 	var have:=Game.count(id)
-	var unit:=UI.layer(panel,Rect2(915,y,441,52))
+	var unit:=UI.layer(panel,Rect2(915,y,441,44))
 	if id.begins_with("D"):
 		var icon:=TextureRect.new()
 		icon.texture=Samples.texture(id)
 		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		UI.place(unit,icon,Rect2(0,1,50,50))
-	else:UI.icon(unit,id,Vector2(25,26),2.9)
+		UI.place(unit,icon,Rect2(3,1,42,42))
+	else:UI.icon(unit,id,Vector2(24,22),2.65)
 	var label:=Game.item_name(id)
 	var size:=mini(21,floori(195/maxf(1.0,label.length())))
-	L.label(unit,label,59,0,199,50,size,Ink.White)
-	L.label(unit,"× %d"%count,255,0,91,50,21,AQUA if have>=count else Ink.Pink,UI.RIGHT)
-	L.label(unit,"余 %d"%have,345,0,95,50,17,STEEL,UI.RIGHT)
+	L.label(unit,label,59,0,199,44,size,Ink.White)
+	L.label(unit,"× %d"%count,255,0,91,44,21,AQUA if have>=count else Ink.Pink,UI.RIGHT)
+	L.label(unit,"余 %d"%have,345,0,95,44,17,STEEL,UI.RIGHT)
 	if id.begins_with("D"):UI.tip(unit,Game.Records.row(id).detail)
 	else:UI.tip(unit,Game.item_tip(id) if id!="credits" else "营业收入与交易所得")
 
@@ -150,17 +183,6 @@ func _blueprint() -> void:
 	for k in 4:
 		var a:=k*PI*.5+.1
 		draw_arc(center,145,a,a+1.37,32,Color("90cfdd48"),1.5,true)
-	Hulls.preview(self,Game.s.hull,Rect2(133,123,592,259),1.0)
-	UI.Cast.chef(self,Vector2(141,365),clock,1,"idle","drill",3.0)
-	for i in 2:
-		var from:=Vector2(354+179*i,334)
-		var to:Vector2=ROUTES[i]
-		var tint:=AQUA if i==0 else BRASS
-		draw_polyline(PackedVector2Array([from,from+Vector2(0,20),to-Vector2(0,12),to]),Color(tint,.72),2,true)
-		draw_circle(from,9,Color("081627"))
-		draw_circle(from,6+sin(clock*3)*1.2,tint)
-		draw_circle(to,4,tint)
-		Ink.text(self,to+Vector2(-160,33),"下潜舱" if i==0 else "料理舱",23,tint,320,UI.CENTER)
 
 
 func _effect(id: String, n: int) -> String:

@@ -5,11 +5,11 @@
 | 用例 | 核验内容 |
 |---|---|
 | story_campaign | 默认开局，94 次下潜和营业，15 外区，起飞、制作名单、无尽降落和首夜。记录采购、实收、委托、精英掉落与跨阶段存盘 |
-| district_campaign、district_sites_test | 随机星球、移泊归档、旧存档、手记、16 类机关与食谱收藏 |
+| district_campaign、district_sites_test | 随机星球、移泊归档、24 区航灯总览直达移泊与锁区/晚市拦截、旧存档、五页签手记与双栏菜谱悬停、16 类机关与食谱收藏 |
 | district_art、district_foes、district_duel、rhythm_test | 视差、地形连接、生态组合、反击窗口、喷气回充和站桩对照 |
 | hearth_access | 逐处核对箱底锚点、开箱、可见性、引火、第一波。使用测试绞盘和清障。加压模式再跑 51、46、56 三颗星 |
 | tidal_hearth | 黑潮港东井的宝箱曾是最后一根支撑。开门开箱后箱座保持可钻，实际击退八只敌人并完成四轮 |
-| hearth_fight、shore_walk | 高阶配置在灯盏峡东井走通机关、四轮战斗、战时读档、鲜汤和回信，后者走实际召回与经营界面 |
+| hearth_fight、shore_walk | 高阶配置在灯盏峡东井走通机关、四轮战斗、战时读档、洞穴图复燃/回响碑标记、晚市饭盒信封徽章、鲜汤和回信，后者走实际召回与经营界面 |
 | shore_test | 模拟不同深度的炉火进度，通过晚市交付 24 家 96 份订单，检查存档、回礼与恢复上限 |
 | research_test、play_clock_test | 研究费用与互斥、采购折价与恢复、地方原料替代、独立有效时间账本 |
 | hd_art_test | 4× 高清角色/怪物/58 图标图集边界与完整性、`pixel_crisp.gdshader`、960×540 星云与 2× 行星网格、PNG 出处元数据及全 UI 零旧 `Rig.texture` 残留；OpenGL3 实机 2560×1440 全场景视觉复检 |

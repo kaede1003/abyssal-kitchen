@@ -171,6 +171,17 @@ func _fight()->void:
 		d.advance(STEP,int(signf(dx)))
 	check(d.actor.distance_to(d.center_of(hall.chest))<46,"At the beacon for replay test")
 	await _picture("hearth-complete")
+	d.show_card("map")
+	var chart=d.hud.find_child("Chart",true,false)
+	var found_lit:=false
+	var found_stele:=false
+	for pin in chart.pins:
+		if pin.kind=="lit" and pin.p==hall.chest:found_lit=true
+		if pin.kind=="stele_lit":found_stele=true
+	check(found_lit,"Relit hearth shows lit beacon pin on cave map")
+	check(found_stele or not hall.has("station"),"Echo stele shows resonated stele pin on cave map")
+	await _picture("hearth-map")
+	d.show_card("")
 	_reload()
 	var bag:Dictionary=Game.s.bag.duplicate(true)
 	press(KEY_Y)
@@ -193,7 +204,7 @@ func _ready()->void:
 			DirAccess.make_dir_recursive_absolute(shots)
 	if _begin():
 		await _fight()
-		if visit==1 and Game.s.stats.get("hearths",0)==1:_cook()
+		if visit==1 and Game.s.stats.get("hearths",0)==1:await _cook()
 	d.free()
 	for file in DirAccess.get_files_at(Game.storage.folder):DirAccess.remove_absolute(Game.storage.folder.path_join(file))
 	DirAccess.remove_absolute(Game.storage.folder)
@@ -204,12 +215,22 @@ func _ready()->void:
 
 func _cook()->void:
 	const Meals=preload("res://game/core/shore_suppers.gd")
+	const DinnerUI=preload("res://game/food/dinner.gd")
 	d.sync_save()
 	Game.finish_dive(false,abs(d.tile_at(d.actor).y))
 	var letter:=Meals.request(Game.s)
 	check(letter.left==0 and letter.dish=="soup","First eastern stove unlocks its letter")
 	check(Game.start_dinner(),"First stove to tonight's supper")
-	var shift:=preload("res://game/food/shift.gd").new()
+	Game.settings.hints=true
+	var ui:=DinnerUI.new()
+	ui.theme=preload("res://game/ui/ui.gd").make_theme()
+	add_child(ui)
+	ui.set_process(false)
+	var soup_card=ui.menu[0]
+	check(soup_card.id=="soup" and soup_card.supper and soup_card.supper_fresh,"Prep menu badges tonight's ready Shore Suppers dish")
+	check(soup_card.button.tooltip_text.contains("深井饭盒") and soup_card.button.tooltip_text.contains("弥罗"),"Prep dish hover explains family letter reward")
+	await _picture("dinner-supper")
+	var shift=ui.shift
 	check(shift.select("soup"),"Use the mushrooms just collected")
 	shift.begin()
 	var yeast:=Game.count("yeast")
@@ -218,6 +239,7 @@ func _cook()->void:
 		shift.advance(.1)
 		if shift.d.stage=="report":break
 	check(shift.d.stage=="report" and shift.d.report.get("local_dishes",{}).get("soup",0)>0,"Pay for today's soup")
+	ui.free()
 	Game.finish_dinner(shift.d.report)
 	check(Meals.chapter(Game.s.world)==1 and Game.count("yeast")==yeast+shift.d.report.yeast+1,"First letter and separate gift")
 	check(Game.storage.write(1,Game.s,true) and Game.read_slot(1) and Meals.chapter(Game.s.world)==1,"Letter persists")

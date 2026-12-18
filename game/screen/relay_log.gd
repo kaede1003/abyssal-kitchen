@@ -1,5 +1,6 @@
 extends Control
 signal closed
+signal relocated(index:int)
 const UI=preload("res://game/ui/ui.gd")
 const Ink=preload("res://game/ui/breeze.gd")
 const Dial=preload("res://game/ui/instruments.gd")
@@ -13,9 +14,17 @@ const INK:=Color("492e2b")
 const TEAL:=Color("167062")
 const FADE:=Color("8c674f")
 const RED:=Color("ad432e")
+const AMBER:=Color("c87619")
+const TABS:=["航灯","炉火","来信","菜谱","饭盒"]
+const TAB_TIPS:=["信标档案与24区移泊    1","沿岸炉火与失物记录    2","沿岸来信    3","旧灶菜谱    4","深井饭盒    5"]
+const GRID_ORIGIN:=Vector2(770,240)
+const GRID_STEP:=Vector2(81,41)
+const GRID_CELL:=Vector2(77,37)
 var chapter:=0
 var clock_refresh:=0.0
 var arrow:Button
+var _nav_buttons:Array[Button]=[]
+var _hover_sector:=-1
 
 static func station(camp)->void:
 	var s:Dictionary=Game.s
@@ -23,17 +32,26 @@ static func station(camp)->void:
 	var available:=D.unlocked(s)
 	var named:String=D.NAMES[sector]
 	var facts:=D.survey(s)
+	var order:=Meals.request(s)
+	var supper_ready:bool=not order.is_empty() and int(order.get("left",1))==0
 	var blurb:="深井记录   ·   M\n四处井口到达 14 米，取得三类发现，上桌一单当日鲜味。"
+	if supper_ready:
+		blurb+="\n深井饭盒就绪：今晚供应当日鲜味「%s」可收来信。"%Game.recipes()[order.dish].name
 	if available==0:blurb+="\n修好舱体后可移泊到其他矿区。"
+	elif not s.evening:blurb+="\n打开手记可直接点击已解锁矿区移泊。"
 	var area:=Rect2(546,626,348,61)
 	var b:=Ink.key(camp.hud,area,camp.open_device.bind("district"),blurb,func(c):
 		var edge:=Ink.Gold if c.is_hovered() else Color("607c87")
 		c.draw_style_box(UI.box(Color("071928ee"),edge,15,2),Rect2(2,1,344,57))
-		Ink.text(c,Vector2(72,38),named,23,Ink.White,126)
+		Ink.text(c,Vector2(68,38),named,22,Ink.White,112)
+		for k in 3:
+			c.draw_circle(Vector2(178+k*11,29),4.0,Ink.Gold if facts.tier>k else Color("475971"))
 		for i in 4:
-			var p:=Vector2(211+16*i,30)
-			c.draw_line(p+Vector2(0,6),p-Vector2(0,5+3*i),Ink.Aqua if facts.seats.size()>i else Color("47617b"),7)
-		c.draw_circle(Vector2(191,28),6,Ink.Gold if facts.tier else Color("475971"))
+			var p:=Vector2(215+15*i,30)
+			c.draw_line(p+Vector2(0,6),p-Vector2(0,5+3*i),Ink.Aqua if facts.seats.size()>i else Color("47617b"),6)
+		if supper_ready:
+			c.draw_circle(Vector2(276,20),5.5,Color("ff994f44"))
+			c.draw_circle(Vector2(276,20),3.2,Ink.Gold)
 	)
 	b.name="Signal"
 	if available>0 and not s.evening:
@@ -44,11 +62,38 @@ static func station(camp)->void:
 
 func _ready()->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	mouse_exited.connect(_clear_hover)
 	Ink.key(self,Rect2(1217,86,67,63),closed.emit,"合上手记   ·   Esc",func(b):
 		Ink.text(b,Vector2(7,48),"×",42,RED if b.is_hovered() else INK,55,UI.CENTER,false))
-	arrow=Ink.key(self,Rect2(815,596,375,60),_flip,"翻页    ← / →",func(b):
-		Ink.text(b,Vector2(5,37),"‹    "+["炉火传讯","沿岸来信","旧灶菜谱","深井饭盒","信标档案"][chapter]+"    ›",23,RED if b.is_hovered() else TEAL,358,UI.CENTER,false))
+	var prev:=Ink.key(self,Rect2(768,603,42,46),_flip.bind(-1),"上一页    ←",func(b):
+		Ink.text(b,Vector2(0,32),"‹",28,RED if b.is_hovered() else TEAL,42,UI.CENTER,false))
+	_nav_buttons.append(prev)
+	for k in TABS.size():
+		var tab:=Ink.key(self,Rect2(814+k*78,603,74,46),_goto.bind(k),TAB_TIPS[k],func(b):
+			var active:bool=chapter==k
+			var col:=RED if active or b.is_hovered() else TEAL
+			if active:
+				b.draw_rect(Rect2(6,4,62,36),Color("ad432e16"))
+				b.draw_line(Vector2(12,40),Vector2(62,40),RED,2.5)
+			Ink.text(b,Vector2(0,30),TABS[k],19,col,74,UI.CENTER,false)
+			if k==4:
+				var req:=Meals.request(Game.s)
+				if not req.is_empty() and int(req.get("left",1))==0:
+					b.draw_circle(Vector2(63,11),4.2,AMBER)
+		)
+		tab.name="Tab"+str(k)
+		_nav_buttons.append(tab)
+	arrow=Ink.key(self,Rect2(1208,603,42,46),_flip.bind(1),"下一页    →",func(b):
+		Ink.text(b,Vector2(0,32),"›",28,RED if b.is_hovered() else TEAL,42,UI.CENTER,false))
+	_nav_buttons.append(arrow)
 	queue_redraw()
+
+
+func _clear_hover()->void:
+	if _hover_sector!=-1:
+		_hover_sector=-1
+		mouse_default_cursor_shape=Control.CURSOR_ARROW
+		queue_redraw()
 
 
 func _process(dt:float)->void:
@@ -59,25 +104,113 @@ func _process(dt:float)->void:
 		queue_redraw()
 
 
-func _flip(step:=1)->void:
-	chapter=posmod(chapter+step,5)
-	arrow.queue_redraw()
+func _goto(page:int)->void:
+	var target:=posmod(page,5)
+	if target==chapter:return
+	chapter=target
+	_hover_sector=-1
+	mouse_default_cursor_shape=Control.CURSOR_ARROW
+	for b in _nav_buttons:
+		if is_instance_valid(b):b.queue_redraw()
 	Sound.fx("select")
 	queue_redraw()
+
+
+func _flip(step:=1)->void:
+	_goto(chapter+step)
+
+
+static func _sector_rect(idx:int)->Rect2:
+	return Rect2(GRID_ORIGIN+Vector2((idx%6)*GRID_STEP.x,(idx/6)*GRID_STEP.y),GRID_CELL)
+
+
+func _sector_at(point:Vector2)->int:
+	if chapter!=0:return -1
+	var rel:=point-GRID_ORIGIN
+	if rel.x<0 or rel.y<0:return -1
+	var col:=int(rel.x/GRID_STEP.x)
+	var row:=int(rel.y/GRID_STEP.y)
+	if col<0 or col>=6 or row<0 or row>=4:return -1
+	var idx:=row*6+col
+	return idx if _sector_rect(idx).has_point(point) else -1
+
+
+func _gui_input(event:InputEvent)->void:
+	if chapter!=0:return
+	if event is InputEventMouseMotion:
+		var idx:=_sector_at(event.position)
+		if idx!=_hover_sector:
+			_hover_sector=idx
+			var can_jump:bool=idx>=0 and idx!=int(Game.s.world.district) and idx<=D.unlocked(Game.s) and not Game.s.evening
+			mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if can_jump else Control.CURSOR_ARROW
+			queue_redraw()
+	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		var idx:=_sector_at(event.position)
+		if idx<0:return
+		accept_event()
+		if idx==int(Game.s.world.district):return
+		if idx<=D.unlocked(Game.s) and not Game.s.evening:
+			relocated.emit(idx)
+		else:
+			Sound.fx("deny")
+
+
+func _sector_tip(idx:int)->String:
+	var s:=Game.s
+	var w:Dictionary=s.world
+	var atlas:Dictionary=w.atlas
+	var key:=str(idx)
+	var unlocked_max:=D.unlocked(s)
+	var is_here:bool=idx==int(w.district)
+	var region:=int(w.theme) if is_here else D.theme(s,idx)
+	var stars:=int(atlas.stars.get(key,0))
+	var scan:=D.survey(s) if is_here else {}
+	if is_here:stars=maxi(stars,int(scan.tier))
+	var tiers:=["未点亮","★ 信标点亮","★★ 工坊复苏","★★★ 全境修复"]
+	var out:PackedStringArray=["%02d · %s · %s"%[idx+1,D.NAMES[idx],Bio.NAMES[region]]]
+	if idx>unlocked_max:
+		var req_repair:=1 if idx<=7 else (2 if idx<=15 else 3)
+		out.append("未解锁 · 完成第 %d 段船体维修后可达"%req_repair)
+		return "\n".join(out)
+	var status:String=tiers[clampi(stars,0,3)]
+	if is_here:status="当前停泊 · "+status
+	out.append(status)
+	var page:Dictionary=atlas.pages.get(key,{})
+	var letters:=int(atlas.get("letters",{}).get(key,0))
+	var stamps:=int(atlas.get("kitchen",{}).get("stamps",{}).get(key,0))
+	var lit_hearths:=0
+	if is_here:
+		lit_hearths=preload("res://game/world/hearth.gd").score(w)
+	else:
+		for bit in 32:
+			if stamps&(1<<bit):lit_hearths+=1
+	if is_here:
+		out.append("井口 %d · 发现 %d/8 · 炉火 %d · 饭盒 %d/4"%[scan.seats.size(),scan.n,lit_hearths,letters])
+		var lost_here:int=w.get("lost",[]).size()
+		if lost_here>0:out.append("本区留有 %d 处遗失包"%lost_here)
+	elif not page.is_empty() or lit_hearths>0 or letters>0:
+		out.append("井口 %d · 发现 %d/8 · 炉火 %d · 饭盒 %d/4"%[int(page.get("wells",0)),int(page.get("n",0)),lit_hearths,letters])
+		if int(page.get("lost",0))>0:out.append("遗失包 %d 处"%int(page.get("lost",0)))
+	if not is_here:
+		out.append("晚市期间不可移泊" if s.evening else "单击直接移泊至此矿区")
+	return "\n".join(out)
 
 
 func _get_tooltip(point:Vector2)->String:
 	if not Game.settings.hints:return ""
 	if chapter==0 and Game.play_clock and Rect2(1015,162,226,46).has_point(point):
 		return Game.play_clock.details(Game.s)
+	if chapter==0:
+		var idx:=_sector_at(point)
+		if idx>=0:return _sector_tip(idx)
 	if chapter==3:
 		var group:=int((point.y-203)/42)
-		var x:=int(point.x)-897
-		if x>=242:
+		var x:=int(point.x)-867
+		if x>=252:
 			group+=8
-			x-=242
-		if group<0 or group>=16 or x<0 or x>=132 or point.y<203 or point.y>=539:return ""
-		var card:=x/22
+			x-=252
+		if group<0 or group>=16 or x<0 or x>=126 or point.y<203 or point.y>=539:return ""
+		var card:=x/21
 		var count:=int(Game.s.world.atlas.get("kitchen",{}).get("layers",{}).get(str(group),0))
 		if count>=(card+1)*8:return Game.item_name(Game.FireArchive.product(group,card))
 		return "？？？ · "+Bio.NAMES[group+1]+"还差 %d 口遗灶"%((card+1)*8-count)
@@ -87,6 +220,9 @@ func _get_tooltip(point:Vector2)->String:
 func _unhandled_input(e:InputEvent)->void:
 	if not e is InputEventKey or not e.pressed or e.echo:return
 	get_viewport().set_input_as_handled()
+	if e.keycode>=KEY_1 and e.keycode<=KEY_5:
+		_goto(e.keycode-KEY_1)
+		return
 	match e.keycode:
 		KEY_ESCAPE,KEY_M:closed.emit()
 		KEY_RIGHT,KEY_D,KEY_ENTER:_flip()
@@ -95,6 +231,57 @@ func _unhandled_input(e:InputEvent)->void:
 
 func line(x:int,y:int,text:String,px:=22,color:=INK,width:=480)->void:
 	Ink.text(self,Vector2(x,y),text,px,color,width,HORIZONTAL_ALIGNMENT_LEFT,false)
+
+
+func _draw_beacons(s:Dictionary,w:Dictionary,current_idx:int,scan:Dictionary)->void:
+	var atlas:Dictionary=w.atlas
+	var unlocked_max:=D.unlocked(s)
+	var stars_map:Dictionary=atlas.get("stars",{})
+	var pages_map:Dictionary=atlas.get("pages",{})
+	var letters_map:Dictionary=atlas.get("letters",{})
+	for idx in D.TOTAL:
+		var box:=_sector_rect(idx)
+		var key:=str(idx)
+		var is_open:bool=idx<=unlocked_max
+		var is_here:bool=idx==current_idx
+		var is_hot:bool=idx==_hover_sector
+		var tier:=int(stars_map.get(key,0))
+		if is_here:tier=maxi(tier,int(scan.tier))
+		var lost:int=w.get("lost",[]).size() if is_here else int(pages_map.get(key,{}).get("lost",0))
+		var family_done:bool=int(letters_map.get(key,0))>=4
+		var fill:=Color("d8be9640")
+		var border:=Color("b6936a48")
+		var border_w:=1.0
+		if is_open:
+			if is_here:
+				fill=Color("fff6da")
+				border=RED
+				border_w=2.0
+			elif tier>0:
+				fill=Color("16706224") if not is_hot else Color("1670623a")
+				border=TEAL
+				border_w=1.8 if is_hot else 1.2
+			else:
+				fill=Color("efe0bb") if is_hot else Color("e5cfa17a")
+				border=RED if (is_hot and not s.evening) else Color("9e775170")
+				border_w=1.6 if is_hot else 1.0
+		draw_rect(box,fill)
+		draw_rect(box,border,false,border_w)
+		var text_col:=Color("a68868")
+		if is_open:
+			text_col=RED if is_here else (TEAL if tier>0 else INK)
+		Ink.text(self,box.position+Vector2(0,21),D.NAMES[idx],15,text_col,box.size.x,UI.CENTER,false)
+		if is_open:
+			for k in 3:
+				var dot_p:=Vector2(box.position.x+27+k*11.5,box.end.y-6.5)
+				var dot_col:=AMBER if (tier>k and k==2) else (TEAL if tier>k else Color("c7a57988"))
+				draw_circle(dot_p,2.6,dot_col)
+		else:
+			draw_line(box.position+Vector2(28,box.end.y-6.5),box.position+Vector2(49,box.end.y-6.5),Color("b5967070"),1.5)
+		if family_done:
+			draw_circle(box.position+Vector2(7,7),2.6,AMBER)
+		if lost>0:
+			draw_circle(Vector2(box.end.x-7,box.position.y+7),3.0,RED)
 
 
 func _draw()->void:
@@ -142,20 +329,22 @@ func _draw()->void:
 	line(202,608,["点亮后解锁舰载研究","信标亮起","工坊复苏","全境修复"][scan.tier],22,RED)
 	line(202,640,"平安返航，打烊时结算。本区可分多日完成。",20,FADE)
 	if chapter==0:
-		line(788,144,"航道上的灯",36,RED)
-		line(791,194,"外区点亮 %d 处"%D.count(s),25,TEAL)
+		line(772,144,"航道上的灯",35,RED)
+		var goal_text:="外区点亮 %d / %d"%[D.count(s),D.TARGET] if (s.mode=="story" and w.atlas.required) else "外区点亮 %d 处"%D.count(s)
+		line(774,193,goal_text,24,TEAL,240)
 		if Game.play_clock:
 			var clock:=Game.play_clock
 			line(1023,193,"本站  "+clock.duration(clock.total(clock.visit(s))),19,FADE,230)
-		line(791,242,"穿越碎石带需要十五处外区信标。" if s.mode=="story" and w.atlas.required else "自由远航，已复燃的矿区会保留记录。",22)
-		line(791,299,"回响碑",26,TEAL)
-		line(791,339,scan.trail.hint if i>0 else "移泊到外区后，寻找第一座回响碑。",21)
-		line(791,394,"工坊复苏   ·   赠两份模组",23,TEAL)
-		line(791,432,"五口井到 40 米，六种发现，四只宝箱。",21)
-		line(791,465,"用今日鲜料卖出两种主菜。",21)
-		line(791,520,"全境修复   ·   赠一枚甲核",23,TEAL)
-		line(791,558,"九口井到 40 米，八种发现，十二只宝箱。",21)
-		line(791,587,"三种鲜味主菜，外区另需四碑共鸣。",21)
+		line(774,225,"穿越碎石带需要十五处外区信标。" if s.mode=="story" and w.atlas.required else "自由远航，已复燃的矿区会保留记录。",19,FADE,480)
+		_draw_beacons(s,w,i,scan)
+		draw_line(Vector2(770,413),Vector2(1253,413),Color("955d3638"),1.5)
+		line(774,441,"回响碑",21,TEAL,82)
+		line(858,441,scan.trail.hint if i>0 else "移泊到外区后，寻找第一座回响碑。",19,INK,396)
+		draw_line(Vector2(770,458),Vector2(1253,458),Color("955d3638"),1.5)
+		line(774,487,"工坊复苏   ·   赠两份模组",20,TEAL,496)
+		line(774,513,"五口井到 40 米，六种发现，四只宝箱，两种当日鲜味主菜。",17,INK,496)
+		line(774,548,"全境修复   ·   赠一枚甲核",20,TEAL,496)
+		line(774,574,"九口井到 40 米，八种发现，十二宝箱，三鲜味，外区四碑共鸣。",17,INK,496)
 	elif chapter==1:
 		line(788,144,"沿岸炉火",36,RED)
 		line(791,193,"开箱后点击炉心，或按 Y 点火。",21)
@@ -181,21 +370,21 @@ func _draw()->void:
 		_suppers(s)
 	else:
 		var archive:Dictionary=w.atlas.get("kitchen",{})
-		line(788,144,"旧灶菜谱",36,RED)
-		line(791,190,"每个生境复燃八处，回船领一道可搭售的菜。",20)
+		line(766,144,"旧灶菜谱",36,RED)
+		line(768,190,"每个生境复燃八处，回船领一道可搭售的菜。",20)
 		for group in 16:
-			var x:=782+group/8*242
+			var x:=764+group/8*252
 			var y:=230+group%8*42
 			var n:=int(archive.get("layers",{}).get(str(group),0))
-			line(x,y,Bio.NAMES[group+1],18,TEAL if n else FADE,113)
+			line(x,y,Bio.NAMES[group+1],17,TEAL if n else FADE,104)
 			for j in 6:
-				var at:=Vector2(x+126+22*j,y-7)
+				var at:=Vector2(x+114+21*j,y-7)
 				if n>=(j+1)*8:
-					draw_texture_rect(Art.texture(Game.FireArchive.product(group,j)),Rect2(at-Vector2(13,13),Vector2(26,26)),false)
+					draw_texture_rect(Art.texture(Game.FireArchive.product(group,j)),Rect2(at-Vector2(12,12),Vector2(24,24)),false)
 				else:
-					draw_circle(at,6,Color("dabc91"))
-					if n>j*8:draw_arc(at,7,-PI/2,TAU*(n%8)/8.-PI/2,16,TEAL,2.5)
-		line(791,581,"全集九十六道。最后一碗蛋炒饭，留给你。",19,FADE)
+					draw_circle(at,5.5,Color("dabc91"))
+					if n>j*8:draw_arc(at,6.5,-PI/2,TAU*(n%8)/8.-PI/2,16,TEAL,2.5)
+		line(768,581,"全集九十六道。最后一碗蛋炒饭，留给你。",19,FADE)
 
 
 func _suppers(s:Dictionary)->void:

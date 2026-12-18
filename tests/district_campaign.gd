@@ -199,12 +199,46 @@ func menu()->void:
 	event.keycode=KEY_M
 	c._unhandled_input(event)
 	check(c.modal_id=="district","Open paper record")
+	Game.settings.hints=true
+	var cell5:Vector2=c.overlay._sector_rect(5).get_center()
+	check(c.overlay._get_tooltip(cell5).contains("黑潮港") and c.overlay._get_tooltip(cell5).contains("移泊"),"24-district grid tooltip")
+	var left_key:=InputEventKey.new()
+	left_key.keycode=KEY_LEFT
+	left_key.pressed=true
+	c.overlay._unhandled_input(left_key)
+	check(c.overlay.chapter==4,"Left key from chapter 0 opens Shore Suppers")
+	var one_key:=InputEventKey.new()
+	one_key.keycode=KEY_1
+	one_key.pressed=true
+	c.overlay._unhandled_input(one_key)
+	check(c.overlay.chapter==0,"Number key jumps directly to chapter 0")
 	for i in 5:
 		await picture("page"+str(i))
+		if i==3:
+			var tip_col1:String=c.overlay._get_tooltip(Vector2(878,223))
+			var tip_col2:String=c.overlay._get_tooltip(Vector2(1130,223))
+			check(tip_col1.contains("荧苔浅层") and tip_col2.contains("纯液深海"),"Cookbook two-column tooltips match non-overlapping slots")
 		c.overlay._flip()
-	c.close_modal()
-	c.change_district(-1)
-	check(Game.s.world.district==0 and Game.cave_seed()==42,"Return to ground zero")
+	var click:=InputEventMouseButton.new()
+	click.button_index=MOUSE_BUTTON_LEFT
+	click.pressed=true
+	click.position=cell5
+	c.overlay._gui_input(click)
+	check(Game.s.world.district==5 and not is_instance_valid(c.overlay),"Direct relocate from 24-district beacon grid")
+	Game.s.repaired=1
+	event.keycode=KEY_M
+	c._unhandled_input(event)
+	click.position=c.overlay._sector_rect(10).get_center()
+	c.overlay._gui_input(click)
+	check(Game.s.world.district==5 and c.overlay._get_tooltip(click.position).contains("未解锁"),"Reject locked district click")
+	Game.s.repaired=3
+	Game.s.evening=true
+	click.position=c.overlay._sector_rect(0).get_center()
+	c.overlay._gui_input(click)
+	check(Game.s.world.district==5,"Reject direct relocate during evening")
+	Game.s.evening=false
+	c.overlay._gui_input(click)
+	check(Game.s.world.district==0 and Game.cave_seed()==42,"Return to ground zero via direct relocate")
 	c.free()
 
 

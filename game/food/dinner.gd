@@ -14,6 +14,7 @@ const Marks = preload("res://game/food/marks.gd")
 const Platter = preload("res://game/food/platter.gd")
 const Tool = preload("res://game/food/utensil.gd")
 const Sign = preload("res://game/food/style_sign.gd")
+const Suppers = preload("res://game/core/shore_suppers.gd")
 const NUMBERS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
 const CUES := {
 	"open": "bell", "sit": "bell", "cook": "cook", "serve": "serve",
@@ -235,6 +236,13 @@ func _prep() -> void:
 	_show_selection()
 
 
+func _supper_order() -> Dictionary:
+	if not Game.s.world.has("atlas"):
+		return {}
+	var order := Suppers.request(Game.s)
+	return order if not order.is_empty() and int(order.get("left", 1)) == 0 else {}
+
+
 func _description(id: String, index: int) -> String:
 	var recipe: Dictionary = shift.recipes[id]
 	var source := ""
@@ -251,6 +259,14 @@ func _description(id: String, index: int) -> String:
 			source += "\n特制 %d 份" % n
 			if regular>0:
 				source += "   ·   %s %d 份，每份 %d 星币" % [recipe.name,regular,shift.price(id,selected)]
+	var supper := _supper_order()
+	if not supper.is_empty() and supper.dish == id:
+		var story: Array = Suppers.TALES.LETTERS[int(Game.s.world.district)]
+		var gift: Array = Suppers.REWARDS[int(supper.stage)]
+		if shift.local_recipe(id):
+			source += "\n深井饭盒 · %s正在等这道当日鲜味（回礼：%s ×%d）" % [story[1], Game.item_name(gift[0]), gift[1]]
+		else:
+			source += "\n深井饭盒 · %s在等这道菜（需当日鲜料才能寄出回信）" % story[1]
 	if recipe.level > shift.level("stove"):
 		return "%s   ·   炉灶 %d 级解锁" % [recipe.name, recipe.level] + source
 	if shift.local_recipe(id):
@@ -292,11 +308,13 @@ func _show_selection() -> void:
 		open.update(open.caption.text,not issue.is_empty())
 		UI.tip(open.button,open_help if issue.is_empty() else issue+"\n可切回常规营业。")
 		count.text="0 / %d"%shift.guest_total()
+	var supper := _supper_order()
 	for i in range(menu.size()):
 		var entry := menu[i]
 		var selected: bool = entry.id == shift.d.special
 		var portions := mini(shift.servings(entry.id),shift.specialty_count(entry.id))
-		entry.select(selected, shift.price(entry.id,selected,portions>0), Shift.specialty(entry.id), portions)
+		var is_supper: bool = not supper.is_empty() and supper.dish == entry.id
+		entry.select(selected, shift.price(entry.id,selected,portions>0), Shift.specialty(entry.id), portions, is_supper, is_supper and shift.local_recipe(entry.id))
 		UI.tip(entry.button, _description(entry.id, i))
 	var plain: bool = shift.d.special == "bread"
 	var keep := shift.keep_snacks_on_bread()

@@ -137,6 +137,8 @@ class Scanner extends Control:
 			_tiles[cell] = field.tile(cell.x, cell.y)
 			_bounds = _bounds.expand(cell)
 		if field.get("sites") != null:
+			var is_atlas: bool = Game.s.world.has("atlas")
+			var trail: Dictionary = Game.s.world.get("sites", {}).get("trail", {})
 			for room in field.sites.rooms:
 				# A mural belongs to the visible portion of the ruin. Even
 				# a known mural cannot reveal the location of an unseen box.
@@ -158,20 +160,30 @@ class Scanner extends Control:
 				var chest: Vector2i = room.chest
 				var visited := _tiles.has(chest)
 				var looted := visited and bool(room.state.looted)
+				var is_stele: bool = is_atlas and (room.has("station") or trail.has(room.id))
+				var echoed: bool = is_stele and bool(room.state.open)
 				if looted:
 					opened += 1
 				if not visited or anchor.distance_squared_to(chest) >= 4:
-					pins.append({"p":anchor, "kind":"site", "text":title})
+					var site_kind := ("stele_lit" if echoed else "stele") if is_stele else "site"
+					var site_text := title + (" · 回响碑已共鸣" if echoed else " · 回响碑未共鸣") if is_stele else title
+					pins.append({"p":anchor, "kind":site_kind, "text":site_text})
 				if visited:
 					var pin:="looted" if looted else "chest"
 					var desc:=" · 宝箱已开" if looted else " · 宝箱未开"
-					if looted and Game.s.world.has("atlas"):
-						var phase:int=Game.s.world.get("hearths",{}).get(room.id,0)
+					var phase:=0
+					if is_stele and anchor.distance_squared_to(chest) < 4:
+						desc += " · 回响碑已共鸣" if echoed else " · 回响碑未共鸣"
+					if looted and is_atlas:
+						phase = int(Game.s.world.get("hearths",{}).get(room.id,0))
 						if phase>=4:
 							desc+=" · 炉火已复燃"
 							pin="lit"
-						else:desc+=" · 遗灶已守住 %d 轮"%phase
-					pins.append({"p":chest,"kind":pin,"text":title+desc})
+						elif phase>0:
+							desc+=" · 遗灶已守住 %d / 4 轮"%phase
+							pin="hearth"
+						else:desc+=" · 遗灶待复燃"
+					pins.append({"p":chest,"kind":pin,"text":title+desc,"phase":phase})
 		if "ambience" in dive:
 			for vent in dive.ambience.vents:
 				var point:=Vector2i(vent.x,vent.y)
@@ -379,7 +391,7 @@ class Scanner extends Control:
 		_cable(last, dive.actor)
 		for pin in pins:
 			if _contains(pin.p):
-				Pins.mark(self, _map(pin.p).round(), pin.kind, true)
+				Pins.mark(self, _map(pin.p).round(), pin.kind, true, int(pin.get("phase", 0)))
 		var actor: Vector2i = dive.tile_at(dive.actor)
 		actor.y = maxi(0, actor.y)
 		if _contains(actor):
@@ -390,16 +402,21 @@ class Scanner extends Control:
 
 class Symbols extends Control:
 	func _draw() -> void:
+		var atlas: bool = Game.s.world.has("atlas")
 		var items := [["actor", "当前位置"], ["site", "遗迹"], ["chest", "宝箱"], ["looted", "已开启"],
+				["lit", "炉火复燃"], ["stele_lit", "回响碑"], ["water", "暗河"], ["swamp", "毒沼"], ["lava", "熔岩"], ["lost", "遗失包"]] if atlas else [
+				["actor", "当前位置"], ["site", "遗迹"], ["chest", "宝箱"], ["looted", "已开启"],
 				["water", "暗河"], ["swamp", "毒沼"], ["lava", "熔岩"], ["lost", "遗失包"]]
+		var step_y := 37 if atlas else 42
+		var base_y := 16 if atlas else 19
 		for j in items.size():
-			var center := Vector2((j % 2) * 152 + 14, (j / 2) * 42 + 19)
+			var center := Vector2((j % 2) * 152 + 14, (j / 2) * step_y + base_y)
 			Pins.mark(self, center, items[j][0], false)
 			Dial.readout(self, center + Vector2(23, 0), items[j][1], 18, B.Fog, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 class Pins:
-	static func mark(c: CanvasItem, at: Vector2, kind: String, shadow: bool) -> void:
+	static func mark(c: CanvasItem, at: Vector2, kind: String, shadow: bool, extra := 0) -> void:
 		if kind in ["water", "swamp", "lava"]:
 			var color := Color(Scanner.SWATCH[kind])
 			c.draw_rect(Rect2(at - Vector2(9, 6), Vector2(18, 13)), color)
@@ -420,9 +437,24 @@ class Pins:
 				c.draw_rect(Rect2(at + Vector2(-9, 6),Vector2(18,3)),col)
 				for dx in [-7, 0, 7]:
 					c.draw_rect(Rect2(at + Vector2(dx-1, -2),Vector2(3,8)),col)
+			"stele", "stele_lit":
+				var col := Color("6effc5") if kind == "stele_lit" else Color("86dcff")
+				var pts := PackedVector2Array([at + Vector2(0, -11), at + Vector2(8, -1), at + Vector2(5, 9), at + Vector2(-5, 9), at + Vector2(-8, -1)])
+				c.draw_colored_polygon(pts, col)
+				c.draw_circle(at + Vector2(0, -1), 3.2, Color("fff4cf") if kind == "stele_lit" else MAP_INK)
+				if kind == "stele_lit":
+					c.draw_arc(at, 11.5, 0, TAU, 24, Color("6effc588"), 1.5, true)
 			"lit":
-				c.draw_circle(at,11,Color("17444a"))
-				Cast.item(c,at,"core",1.90)
+				c.draw_circle(at, 11.5, Color("46291e"))
+				c.draw_arc(at, 11.5, 0, TAU, 24, Color("ffbe62"), 1.8, true)
+				Cast.item(c, at, "core", 1.90)
+			"hearth":
+				c.draw_circle(at, 10.0, Color("20313d"))
+				c.draw_arc(at, 10.0, 0, TAU, 24, Color("567185"), 1.8, true)
+				var frac := clampf(float(maxi(1, extra)) / 4.0, 0.25, 0.75)
+				c.draw_arc(at, 10.0, -PI * 0.5, -PI * 0.5 + TAU * frac, 24, Color("6effc5"), 2.6, true)
+				c.draw_circle(at, 4.2, Color("ffb55c"))
+				c.draw_circle(at + Vector2(0, -1), 2.0, Color("fff6d6"))
 			"looted", "chest":
 				var col := B.Gold if kind == "chest" else MUTE
 				c.draw_rect(Rect2(at - Vector2(9, 0), Vector2(18, 8)), col)
@@ -588,26 +620,41 @@ static func _map(root: Control, d) -> void:
 	var habitat: String = Habitat.NAMES[zone] if d.depth > 0 else "地表井口"
 	B.label(info, habitat, Rect2(0, 0, 315, 49), 29)
 	B.label(info, _coordinate(tile.x, d.depth), Rect2(0, 51, 307, 42), 22, B.Aqua)
+	var atlas: bool = Game.s.world.has("atlas")
+	var row_y := 102 if atlas else 119
+	var row_step := 44 if atlas else 52
 	var count := "%d / %d" % [survey.opened, survey.rooms]
-	B.label(info, "已开箱的遗迹", Rect2(0, 119, 204, 43), 21, B.Fog)
-	B.label(info, count, Rect2(190, 116, 100, 46), 25, B.Gold, UI.RIGHT)
-	UI.tip(UI.layer(info, Rect2(0, 114, 293, 48)), "已开启的宝箱数与已发现的遗迹数")
+	B.label(info, "已开箱的遗迹", Rect2(0, row_y, 204, 43), 21, B.Fog)
+	B.label(info, count, Rect2(190, row_y - 3, 100, 46), 25, B.Gold, UI.RIGHT)
+	UI.tip(UI.layer(info, Rect2(0, row_y - 5, 293, 44)), "已开启的宝箱数与已发现的遗迹数")
+	row_y += row_step
+	if atlas:
+		var lit_count := preload("res://game/world/hearth.gd").score(Game.s.world)
+		B.label(info, "本区炉火", Rect2(0, row_y, 204, 42), 21, B.Fog)
+		B.label(info, "%d / 32" % lit_count, Rect2(170, row_y - 3, 120, 46), 24, B.Gold if lit_count > 0 else B.White, UI.RIGHT)
+		var hearth_tip := "本区已复燃的遗灶数量。开箱后靠近按 Y 可点火复燃。"
+		if int(Game.s.world.get("district", 0)) > 0:
+			var trail_info: Dictionary = preload("res://game/field/district_sites.gd").report(Game.s.world)
+			hearth_tip += "\n回响碑共鸣：%d / 4  ·  %s" % [int(trail_info.cleared), str(trail_info.hint)]
+		UI.tip(UI.layer(info, Rect2(0, row_y - 5, 293, 44)), hearth_tip)
+		row_y += row_step
 	var condition := "已开启" if Game.s.boss_dead else "%d / 3" % int(Game.s.clues)
-	B.label(info, "古门情报", Rect2(0, 171, 204, 42), 21, B.Fog)
-	B.label(info, condition, Rect2(166, 168, 124, 46), 25, B.White, UI.RIGHT)
+	B.label(info, "古门情报", Rect2(0, row_y, 204, 42), 21, B.Fog)
+	B.label(info, condition, Rect2(166, row_y - 3, 124, 46), 25, B.White, UI.RIGHT)
 	var signal_tip := "招待食客取得情报，集齐三条后可钻开古门。"
 	if int(Game.s.clues) > 0:
 		signal_tip += "\n" + _coordinate(d.cave.gate.x, d.cave.gate.y)
-	UI.tip(UI.layer(info, Rect2(0, 166, 293, 48)), signal_tip)
-	B.label(info, "回收信标", Rect2(0, 223, 200, 44), 21, B.Fog)
-	B.label(info, str(survey.losses.size()), Rect2(185, 220, 105, 47), 25,
+	UI.tip(UI.layer(info, Rect2(0, row_y - 5, 293, 44)), signal_tip)
+	row_y += row_step
+	B.label(info, "回收信标", Rect2(0, row_y, 200, 44), 21, B.Fog)
+	B.label(info, str(survey.losses.size()), Rect2(185, row_y - 3, 105, 47), 25,
 			B.Pink if not survey.losses.is_empty() else B.White, UI.RIGHT)
 	if not survey.losses.is_empty():
 		var where: Vector2i = survey.losses.front()
-		B.label(info, _coordinate(where.x, where.y), Rect2(0, 269, 300, 34), 18, B.Pink)
-		UI.tip(UI.layer(info, Rect2(0, 221, 302, 86)), "接近信标后按 E 取回遗失物资。")
+		B.label(info, _coordinate(where.x, where.y), Rect2(0, row_y + 42, 300, 34), 18, B.Pink)
+		UI.tip(UI.layer(info, Rect2(0, row_y - 2, 302, 82)), "接近信标后按 E 取回遗失物资。")
 	var marks := Symbols.new()
-	UI.place(info, marks, Rect2(0, 333, 316, 183))
+	UI.place(info, marks, Rect2(0, 314 if atlas else 333, 316, 204 if atlas else 183))
 	B.link(root, Rect2(108, 694, 227, 70), "compass", "回到当前位置",
 			func(): survey.overview = false; survey._frame(30, Vector2(d.tile_at(d.actor))),
 			"以当前位置为中心放大地图", B.Aqua, 20)
@@ -806,6 +853,12 @@ static func minimap(c: CanvasItem, dive, box: Rect2) -> void:
 				continue
 			var cell: Vector2i = room.chest
 			var color := B.Gold if not room.state.looted else B.Aqua
+			if room.state.looted and Game.s.world.has("atlas"):
+				var phase := int(Game.s.world.get("hearths", {}).get(room.id, 0))
+				if phase >= 4:
+					color = Color("ffae52")
+				elif phase > 0:
+					color = Color("6effc5")
 			if not _charted(dive, frame, cell):
 				color = B.Aqua
 				for part in room.parts:
