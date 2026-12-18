@@ -90,6 +90,7 @@ var elapsed := 0.0
 var caches: Array = []
 var seen := PackedByteArray()
 var sight := Sight.new()
+var hearth:=preload("res://game/world/hearth.gd").new()
 var harvest:=preload("res://game/world/deep_harvest.gd").new()
 var field_kit: Outfit
 var near_cache := -1
@@ -157,7 +158,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var s: Dictionary = Game.s
 	var world: Dictionary = s.world
-	cave.setup(Game.s.seed_id, int(s.biome), int(s.day), world)
+	cave.setup(Game.cave_seed(), int(s.biome), int(s.day), world)
 	harvest.setup(self)
 	world.gate_x = cave.gate.x
 	world.gate_y = cave.gate.y
@@ -210,6 +211,7 @@ func _ready() -> void:
 	flora.setup(self)
 	shops.setup(self)
 	ambience.setup(self)
+	hearth.setup(self,saved.get("hearth",{}))
 	if hp <= 0.0:
 		show_card("death")
 	sync_save()
@@ -233,9 +235,10 @@ func sync_save() -> void:
 		"vx": vel.x, "vy": vel.y, "facing": facing, "safe": invincible,
 		"death": death_cause, "rope": rope.packed(), "braked": _braked,
 		"reload": strike_cooldown, "interval": strike_interval, "siphon": siphon_timer,
-		"projectiles":projectiles.packed(),
+		"projectiles":projectiles.packed(),"rhythm":fauna.rhythm.packed(),
 		"foes": fauna.packed(), "jet": jet_fuel, "fall": fall_distance, "repair_wait":repair_wait,
 	}
+	if not hearth.task.is_empty():Game.s.dive.hearth=hearth.task.duplicate(true)
 	if field_kit:
 		Game.s.dive.field_kit = field_kit.packed()
 
@@ -302,6 +305,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					return
 				match event.keycode:
 					KEY_SPACE: _jump_buffer = 0.14
+					KEY_Y: hearth.light(self)
 					KEY_Q: swap_weapon()
 					KEY_V: projectiles.toggle(self)
 					KEY_L: fauna.Hound.light(self)
@@ -326,7 +330,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					collect_cache()
 					get_viewport().set_input_as_handled()
 					return
-				if shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
+				if hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
 					get_viewport().set_input_as_handled()
 					return
 				if life and life.use(self, tile_at(pointer())):
@@ -486,6 +490,8 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	hover_cell = NONE
 	hover_foe = {}
 	surveying = false
+	fauna.rhythm.tick(dt)
+	fauna.rhythm.trigger(shot,assist)
 	if not shot.is_zero_approx():
 		_aim(shot)
 		if strike_cooldown <= 0.0 and _discharge():
@@ -514,6 +520,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	ambience.tick(self,dt)
 	if hp > 0.0:
 		fauna.tick(dt)
+		if hp>0:hearth.tick(self,dt)
 		if life:life.tick(self,dt)
 		if flora:
 			flora.tick(self, dt)
@@ -956,8 +963,8 @@ func _survey_seam(cell:Vector2i,kind:String)->void:
 			adjacent=true
 			break
 	if not adjacent or cell.x==Game.s.site_x:return
-	var region:=Habitats.zone_at(cell.x,cell.y,Game.s.seed_id,Game.s.climate)
-	var variant:=int(absi(hash(Vector3i(cell.x,cell.y,Game.s.seed_id)))%3)
+	var region:=Habitats.zone_at(cell.x,cell.y,Game.cave_seed(),Game.s.climate)
+	var variant:=int(absi(hash(Vector3i(cell.x,cell.y,Game.cave_seed())))%3)
 	if region==14 and cell.y==cave.ceiling+11:
 		var offset:=(cell.x-cave.gate.x)*signi(cave.gate.x)
 		variant=0 if offset<=-5 else 2 if offset>=6 else 1

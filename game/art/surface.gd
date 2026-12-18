@@ -54,7 +54,7 @@ func move_to(x: int) -> void:
 func _draw() -> void:
 	var x:=333 if title else 240
 	var biome: int=0 if title else Game.s.biome
-	var seed_id: int=42 if title else Game.s.seed_id
+	var seed_id: int=42 if title else Game.cave_seed()
 	Vista.land(self,t,biome,camera,dusk,seed_id)
 	if not title:
 		var dx:=int(round(camera))%200

@@ -65,14 +65,27 @@ static func resolve(f,gun:Dictionary,hits:Array,origin:Vector2,spent:=false)->bo
 		# validation and for any gem resonance on that exact plate.
 		var source:Vector2=hit.flash if id=="arc" else origin
 		hit.contact_origin=source if gun.has("mode") else Vector2.INF
-		f._damage(m,hit.power,ranged,false,not ranged,hit.at,hit.contact_origin)
+		# The hit list is built from actual visible colliders. A counter can
+		# spend only one button edge and never scales the socket's base power.
+		var perfect:bool=not ranged and f.rhythm.claim(m)
+		var damage:int=hit.power
+		if perfect and m.exposed<=0.0 and not m.get("cracked",false):
+			damage+=maxi(1,roundi(damage*.40))
+		f._damage(m,damage,ranged,false,not ranged,hit.at,hit.contact_origin)
 		var loss:=before-int(m.hp)
 		if loss>0:
 			dealt=true
 			hit.before=before
 			confirmed.append(hit)
-			preload("res://game/art/impact_art.gd").hit(d.view,hit.flash,origin.direction_to(hit.at),
+			if perfect:f.rhythm.counter(d,m,hit.at)
+			if m.hp<=0:f.rhythm.defeat(d,m,hit.at)
+			var axis:Vector2=hit.get("axis",Vector2.ZERO)
+			if axis.is_zero_approx():axis=origin.direction_to(hit.at)
+			preload("res://game/art/impact_art.gd").hit(d.view,hit.flash,axis,
 				id,loss,m.kind=="boss" or m.get("elite",0)>0,m.hp<=0)
+	if dealt and gun.has("mode") and id=="arc":
+		var contact:Vector2=confirmed[0].flash
+		Sound.fx("lash_crack",clampf((contact.x-d.actor.x)/180,-1,1))
 	if spent:return dealt
 	preload("res://game/world/gem_strike.gd").resolve(f,gun,confirmed)
 	if dealt and gun.heal>0.0 and d.siphon_timer<=0.0 and d.hp>0.0 and d.hp<d.hp_max:
@@ -90,7 +103,8 @@ static func _entry(hits: Array, mob: Dictionary) -> Dictionary:
 	return {}
 
 
-static func _record(hits: Array, target: Dictionary, power: int, flash:=Vector2.INF) -> void:
+static func _record(hits: Array, target: Dictionary, power: int, flash:=Vector2.INF,
+		axis:=Vector2.ZERO) -> void:
 	# A head hit cannot add damage to a plate on the other side of the
 	# body. Group pellets at their own collider, then take one best group.
 	var hit:=_entry(hits,target.m)
@@ -102,6 +116,7 @@ static func _record(hits: Array, target: Dictionary, power: int, flash:=Vector2.
 	if amount>hit.power:
 		hit.at=target.p
 		hit.flash=flash if flash.is_finite() else target.p
+		hit.axis=axis
 		hit.power=amount
 
 
@@ -159,7 +174,7 @@ static func _ray(f, gun: Dictionary, origin: Vector2, direction:Vector2,
 	for contact in contacts:
 		if not _entry(seen,contact.t.m).is_empty():continue
 		seen.append(contact.t)
-		_record(hits,contact.t,gun.power,origin+direction*contact.distance)
+		_record(hits,contact.t,gun.power,origin+direction*contact.distance,direction)
 		if seen.size()>gun.pierce:
 			tip=origin+direction*contact.distance
 			break
@@ -179,5 +194,5 @@ static func _chain(f,gun:Dictionary,targets:Array,hits:Array,lines:PackedVector2
 			next=t
 		if next.is_empty():break
 		var power:=maxi(1,roundi(gun.power*pow(gun.chain_scale,hits.size())))
-		_record(hits,next,power)
+		_record(hits,next,power,next.p,start.direction_to(next.p))
 		_line(f.dive,lines,start,next.p,true,assisted)

@@ -31,7 +31,7 @@ func _work(leg: int) -> bool:
 			if not _check(Game.make_fuel() and Game.s.fuel==old+2,"Refine surplus fuel"):return false
 			earned_fuel+=2
 		if Game.s.fuel>=target and (leg>0 or Game.count("yeast")>0):break
-		if not _sortie(0) or not await _run_service(""):return false
+		if not await _sortie(0) or not await _run_service(""):return false
 	if not _check(Game.s.fuel>=target and (leg>0 or Game.count("yeast")>0),"Prepare earned fuel and cargo"):return false
 	return _check(Game.sale_value()>0 and not Game.s.world.get("tunnels",{}).is_empty()
 		and not Game.s.world.get("seen","").is_empty(),"A developed local restaurant and explored shaft")
@@ -148,7 +148,7 @@ func _voyage() -> bool:
 		if not _leg(leg):return false
 	if not _check(memories.size()==4 and Game.s.visited==6 and Game.s.stats.route_trades==1,"Four planets, two revisits and one trade"):return false
 	if not _check(Game.s.fuel==earned_fuel-charge_count and shift_rewards>0,"Fuel ledger and earned gathering premiums"):return false
-	if not _sortie(0) or not await _run_service(""):return false
+	if not await _sortie(0) or not await _run_service(""):return false
 	if not _check(Game.s.stats.nights==Game.s.stats.dives and Game.s.stats.nights>=5
 		and not Game.s.regulars.is_empty(),"Keep playing on the revisited planet"):return false
 	return _save()

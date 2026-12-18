@@ -1,6 +1,9 @@
 extends RefCounted
 ## Physical ruin mechanisms. Runtime annotations use tile positions. Only
 ## plain values are persisted, alongside the cave's actual drilled holes.
+signal solved(id:String)
+signal looted(id:String)
+const District=preload("res://game/field/district_sites.gd")
 const Layout=preload("res://game/field/site_map.gd")
 const Art=preload("res://game/field/ruin_art.gd")
 const Planet=preload("res://game/field/planet_sites.gd")
@@ -51,7 +54,24 @@ func _status(cave,room:Dictionary,part:Dictionary) -> int:
 	return 0
 
 
+func _gauge_at(cell:Vector2i)->Vector2i:
+	# Pointing at a raised dial selects its foot switch. Leave a fallen
+	# block targetable by the drill, never operate the switch through rock.
+	if pieces.has(cell):return cell
+	var foot:=cell+Vector2i.DOWN
+	var part:Dictionary=pieces.get(foot,{})
+	if part.get("kind")!="lever":return cell
+	var r:Dictionary=rooms[part.which]
+	if r.mode!="district" or r.station.type not in [2,6,9,14,15]:return cell
+	var cave=_owner.get_ref()
+	if not cave or cave.solid(cell.x,cell.y):return cell
+	if r.station.type in [6,9]:
+		return foot if not r.state.open and foot==r.switches[r.notes[r.state.step]] else cell
+	return foot if foot!=r.switches[2] else cell
+
+
 func tip(cell:Vector2i) -> String:
+	cell=_gauge_at(cell)
 	if not pieces.has(cell):return ""
 	var cave=_owner.get_ref()
 	if not cave:return ""
@@ -63,6 +83,8 @@ func tip(cell:Vector2i) -> String:
 		if room.micro and part.kind=="pot" and not room.state.open:
 			return "陶罐已碎  ·  靠近上方金色扳杆按 E"
 		return "已开封  ·  "+str(room.artifact) if part.kind=="chest" else ""
+	if room.mode=="district" and part.kind not in ["pot","crate"]:
+		return District.tip(cave._world,room,part)
 	if room.mode in Planet.IDS and part.kind not in ["pot","crate"]:
 		return Planet.tip(room,part)
 	var title:String=room.title
@@ -122,6 +144,7 @@ func _candidate(dive,cell:Vector2i) -> bool:
 
 
 func use(dive,cell:Vector2i) -> bool:
+	if cell!=dive.NONE:cell=_gauge_at(cell)
 	if cell==dive.NONE:
 		var best:=INF
 		var current:Vector2i=dive.tile_at(dive.actor)
@@ -140,6 +163,9 @@ func use(dive,cell:Vector2i) -> bool:
 		dive.cave.dig(cell.x,cell.y)
 		dive.rope.polish()
 		_loot(dive,room)
+		return true
+	if room.mode=="district":
+		District.use(self,dive,room,part)
 		return true
 	if room.mode in Planet.IDS:
 		Planet.use(self,dive,room,part)
@@ -203,6 +229,7 @@ func _loot(dive,room:Dictionary) -> void:
 	if game and game.has_method("record_ruin"):
 		game.call("record_ruin",room.id)
 	_pulse(dive,room.chest,GOLD,"pickup")
+	looted.emit(room.id)
 	var extra:=Planet.loot(dive,room,p) if room.mode in Planet.IDS else ""
 	dive.hint("%s  ·  发现%s%s"%[room.title,room.artifact,extra],2.8)
 
@@ -216,11 +243,13 @@ func _open(dive,room:Dictionary) -> void:
 		dive.cave._release(index)
 		dive.cave.physics.cut(index)
 	dive.rope.polish()
+	solved.emit(room.id)
 	var p:Vector2i=room.doors[-1]
 	if dive.actor.distance_squared_to(dive.center_of(p))<320.0*320.0:
 		_pulse(dive,p,LINE,"seal")
 		dive.view.quake(1.03)
-		dive.hint("%s  ·  石门开启"%room.title,1.9)
+		if room.mode=="district":District.finish(dive,room)
+		else:dive.hint("%s  ·  石门开启"%room.title,1.9)
 
 
 func tick(dive,_dt:float) -> void:
@@ -229,6 +258,9 @@ func tick(dive,_dt:float) -> void:
 	# door from closing on a player or intersecting an existing tether.
 	for room in rooms:
 		if room.state.open:continue
+		if room.mode=="district":
+			District.tick(self,dive,room,_dt)
+			continue
 		if room.mode in Planet.IDS:
 			Planet.tick(self,dive,room)
 			continue
@@ -301,17 +333,19 @@ func paint(c:CanvasItem,cam:Vector2,t:float) -> void:
 		var rect:=_rect(room,cam)
 		if not HORIZON.intersects(rect):continue
 		var regional:bool=room.mode in Planet.IDS
-		if not regional:_links(c,cam,room,t)
+		var district:bool=room.mode=="district"
+		if not regional and not district:_links(c,cam,room,t)
 		for part in room.parts:
 			var status:=_status(cave,room,part)
 			if status<0:continue
 			var p:=Vector2(part.p)*TILE-cam
-			if regional and part.kind=="lever":continue
+			if (regional or district) and part.kind=="lever":continue
 			Art.draw_piece(c,p,room.culture,part.kind,status,t)
 			if part.role=="plug" and status==1:
 				var color:=Color("65fcff" if room.mode in ["sluice","pollen"] else "ffad65")
 				c.draw_line(p+Vector2(7,7),p+Vector2(10,11),color,1.5)
 				c.draw_line(p+Vector2(10,11),p+Vector2(13,7),color,1.5)
+		if district:District.paint(c,cave,cam,room,t)
 		if regional:Planet.paint(c,cave,cam,room,t)
 		if not room.micro:Art.fringe(c,rect,room.culture,t,room,cave)
 

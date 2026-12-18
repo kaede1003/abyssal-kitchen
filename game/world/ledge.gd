@@ -29,6 +29,15 @@ var _palette := {}
 var _labels := {}
 var _seed := 0
 var _sky := -1
+var _theme:=0
+var _district:=0
+
+
+func district(zone:int,id:int)->void:
+	if zone==_theme and id==_district:return
+	_theme=zone
+	_district=id
+	_palette.clear()
 
 
 func rebuild(land: Array, seed_id: int, climate: int) -> void:
@@ -86,6 +95,9 @@ func _ecotone(node: Vector2i) -> Color:
 			var pos := node + Vector2i(dx - 3, dy - 3)
 			tint += TONE[label(pos)] * (TAP[dx] * TAP[dy])
 	tint = Color(tint / 144.0,1.0)
+	if _district and _theme:
+		var weight:=preload("res://game/world/cavern_sculpt.gd").local_weight(node.y,_district)
+		tint=tint.lerp(TONE[_theme],.13+weight*.64)
 	var light := 0.94 + 0.055 * sin(.89 * node.x + .6 * node.y) + .035 * sin(.37 * node.x - .94 * node.y)
 	tint = Color(tint * light,1.0)
 	_palette[node] = tint

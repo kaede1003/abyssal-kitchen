@@ -8,7 +8,8 @@ const HOMES := {
 	92: [Vector2i(-52,92),"golem","焚脉傀儡","ff7a47",258]
 }
 const Salvo=preload("res://game/world/planet_salvo.gd")
-const SKILLS:=["breaker","spurs","kiln","fork"]+Salvo.SKILLS
+const Hunt=preload("res://game/world/district_hunters.gd")
+const SKILLS:=["breaker","spurs","kiln","fork"]+Salvo.SKILLS+Hunt.SKILLS
 const HONEY:=Color("ffce61")
 const INK:=Color("181427")
 const WHITE:=Color("fff1c4")
@@ -79,8 +80,12 @@ static func hit(m:Dictionary)->void:
 	world.elite_hp[str(m.elite)]=int(m.hp)
 
 
+static func disperse(f,m:Dictionary)->void:
+	Hunt.disperse(f,m)
+
+
 static func prepare(f,m:Dictionary)->bool:
-	if Salvo.prepare(f,m):return true
+	if Hunt.prepare(f,m) or Salvo.prepare(f,m):return true
 	var veteran:bool=m.kind=="golem" and m.tier>=3 and not m.cracked
 	if m.elite==0 and not veteran:return false
 	var style:="fork"
@@ -114,6 +119,7 @@ static func prepare(f,m:Dictionary)->bool:
 
 
 static func lanes(f,m:Dictionary)->Array:
+	if m.pattern in Hunt.SKILLS:return Hunt.lanes(f,m)
 	if m.pattern in Salvo.SKILLS:return Salvo.lanes(f,m)
 	var origin:=Vector2(m.cast_x,m.cast_y)
 	var result:=[]
@@ -139,6 +145,9 @@ static func lanes(f,m:Dictionary)->Array:
 
 
 static func strike(f,m:Dictionary)->void:
+	if m.pattern in Hunt.SKILLS:
+		Hunt.fire(f,m)
+		return
 	if m.pattern in Salvo.SKILLS:
 		Salvo.strike(f,m)
 		return
@@ -162,6 +171,9 @@ static func strike(f,m:Dictionary)->void:
 
 
 static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
+	if m.pattern in Hunt.SKILLS:
+		Hunt.warning(f,c,m,t)
+		return
 	if m.pattern in Salvo.SKILLS:
 		Salvo.paint(f,c,m,t)
 		return

@@ -25,7 +25,60 @@ func _as_ints(value: Variant) -> Variant:
 
 # A checksum alone cannot tell if an incomplete transaction is playable.
 # Validate only fields that have shipped. Older saves can omit them.
+func _field_ledger(world:Dictionary)->bool:
+	if not world.has("atlas"):return true
+	var atlas:Variant=world.atlas
+	if not atlas is Dictionary or atlas.get("v")!=1 or not atlas.get("required") is bool:return false
+	if not world.get("district") is int or not world.district in range(24):return false
+	if not world.get("theme") is int or not world.theme in range(1,17):return false
+	for group in ["hold","stars","done","pages"]:
+		if not atlas.get(group) is Dictionary:return false
+		for station in atlas[group]:
+			if not station is String or not station.is_valid_int():return false
+			if int(station) not in range(24) or station!=str(int(station)):return false
+			var record:Variant=atlas[group][station]
+			match group:
+				"hold":
+					if not record is Dictionary or not record.get("size") is int:return false
+					if record.size<=0 or record.size>12*1024*1024 or not record.get("data") is String:return false
+					if record.data.is_empty() or int(station)==world.district:return false
+				"stars":
+					if not record is int or record not in [1,2,3]:return false
+				"done":
+					if not record is int or record<=0:return false
+				"pages":
+					if not record is Dictionary:return false
+	if not world.get("hearths",{}) is Dictionary:return false
+	for room in world.get("hearths",{}):
+		if not room is String or room.length()!=4 or not room.begins_with("R"):return false
+		var code:=int(room.substr(1))
+		if code not in range(1,33) or room!="R%03d"%code:return false
+		if not world.hearths[room] is int or world.hearths[room] not in range(5):return false
+	if not atlas.get("letters",{}) is Dictionary:return false
+	for entry in atlas.get("letters",{}):
+		if not entry is String or entry!=str(int(entry)) or int(entry) not in range(24):return false
+		if not atlas.letters[entry] is int or atlas.letters[entry] not in range(1,5):return false
+	if atlas.has("kitchen"):
+		var kitchen:Variant=atlas.kitchen
+		if not kitchen is Dictionary or not kitchen.get("stamps") is Dictionary or not kitchen.get("layers") is Dictionary:return false
+		if not kitchen.get("count") is int or kitchen.count<0 or kitchen.count>768:return false
+		if not kitchen.get("pages") is int or kitchen.pages<0 or kitchen.pages>96:return false
+		for mask in kitchen.stamps.values():
+			if not mask is int or mask<0 or mask>4294967295:return false
+		for n in kitchen.layers.values():
+			if not n is int or n<0 or n>48:return false
+	return true
+
+
 func _ledger_valid(value: Dictionary) -> bool:
+	if not _field_ledger(value.world):return false
+	if value.has("research"):
+		var book:Variant=value.research
+		if not book is Dictionary or not book.get("stars",{}) is Dictionary or not book.get("levels",{}) is Dictionary:return false
+		for n in book.get("stars",{}).values():
+			if not n is int or n<0 or n>24:return false
+		for n in book.get("levels",{}).values():
+			if not n is int or n<0 or n>8:return false
 	if not Freight.valid(value):return false
 	var guests:Variant=value.get("regulars",{})
 	if not guests is Dictionary or value.get("invited","") not in ["","moss","mole","slug"]:return false

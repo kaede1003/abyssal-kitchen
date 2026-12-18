@@ -59,7 +59,7 @@ func _photo(label:String)->void:
 func _enter(_requested:int)->bool:
 	# Alternate landing sites for clean shafts. Every move goes through
 	# the camp. Destroyed starter deposits do not respawn on reload.
-	return super._enter(WELLS[(Game.s.day-1)%WELLS.size()])
+	return await super._enter(WELLS[(Game.s.day-1)%WELLS.size()])
 
 
 func _run_service(label:String)->bool:
@@ -105,7 +105,7 @@ func _station(home:bool)->bool:
 	var served_with_shield:=false
 	var visits:=0
 	for i in 9:
-		if not _sortie(0):return false
+		if not await _sortie(0):return false
 		visits+=1
 		var chapter:=""
 		if i==0:chapter="first" if home else "destination"
@@ -237,7 +237,7 @@ func _journey(biome:int)->bool:
 	if not _check(Game.s.protected_sky and Game.s.climate==sky,"Retain purchased protection"):return false
 	if not _check(Game.s.fuel==earned_fuel-charge_count,"Fuel conservation across both journeys"):return false
 	if not _check(_retained(),"Original kit retained after return"):return false
-	if not _sortie(0) or not await _run_service("homecoming"):return false
+	if not await _sortie(0) or not await _run_service("homecoming"):return false
 	if not _check(Game.s.visited==3 and Game.s.stats.nights==Game.s.stats.dives,"One expedition per shift, with return visit"):return false
 	if not _check((mode=="standard")== (shift_rewards==0),"Both special rigs earned actual bonuses"):return false
 	print("RETURN ",Game.s.planet," visits ",Game.s.visited," nights ",Game.s.stats.nights," dives ",Game.s.stats.dives," fuel earned ",earned_fuel," spent ",charge_count," kit bonus ",shift_rewards," prior saves ",saves)

@@ -1,6 +1,7 @@
 extends RefCounted
 ## 井下遗迹与岩层共用 20 像素网格。部件使用双密度像素，和地质图集一致。
 ## backdrop 与 draw_piece 的位置均已减去 cam。此类只绘图，不碰地形、存档或奖励。
+const Arch=preload("res://game/field/ruin_arch.gd")
 const Patina=preload("res://game/world/weathering.gd")
 const Frame=preload("res://game/field/ruin_frame.gd")
 const ATLAS = preload("res://game/field/pieces/tiles.png")
@@ -54,6 +55,7 @@ static func backdrop(c: CanvasItem, rect: Rect2, culture: int, t: float, lit: bo
 	var center := p+Vector2(x,y)
 	# 一块块嵌在岩层中的后墙，留出两侧天然洞隙。
 	_masonry(c,p,s,u)
+	Arch.recess(c,p,s,center,u,t,lit)
 	for side in [-1,1]:
 		var base := p + Vector2(x+side*(x-32),0)
 		# Rear ribs are recessed beams, free of repeated foreground carvings.
@@ -648,6 +650,7 @@ static func _weather(c:CanvasItem,origin:Vector2,cave,room:Dictionary,ground:Col
 				crag(c,Rect2(q+Vector2(-2,7),Vector2(23,16)),4+h%4,Color(ground.lightened(.32),.94))
 				if h%2==1:Patina.fragment(c,q+Vector2(10,18),zone,h/7,false,true,Color(hue,.84))
 		if not outer:continue
+		if top or foot:Arch.shoulder(c,q,u,zone,h,-1 if tile.x==0 else 1,top)
 		var side:=-1 if tile.x==0 else 1
 		var x:=cell.x+side
 		var against:bool=cave.solid(x,cell.y)
@@ -678,7 +681,12 @@ static func shrine(c:CanvasItem, rect:Rect2, culture:int, t:float, lit:bool) -> 
 	var u:=clampi(culture,0,3)
 	var p:=rect.position.round()
 	var mid:=p+Vector2(30,17)
-	_glow(c,mid+Vector2(-2,18),61,Color("0b1e29"),.41)
+	_glow(c,mid+Vector2(-2,18),65,Color("0b1e29"),.55)
+	var stone_light:Color=TINT[u]
+	_glow(c,mid+Vector2(0,-5),51,stone_light,.12)
+	for flank in [-1,1]:
+		var pos:=mid+Vector2(flank*24,-5)
+		_glow(c,pos,19,stone_light,.16+.04*sin(t*1.3+flank))
 	var mine=_map(c)
 	var cell:=_tile(c,p)
 	if mine!=null and (mine.solid(cell.x+1,cell.y-2) or mine.solid(cell.x+2,cell.y-1)):

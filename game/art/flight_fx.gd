@@ -31,6 +31,17 @@ static func ball(c:CanvasItem,b:Dictionary,cam:Vector2,t:float)->void:
 			var off:=normal*(2+sin(i*1.3-t*12)*4)
 			if i%3==0:
 				Stage.dot(c,a+off,.72,Color(GOLD if lob else COLD,progress))
+			if lob:
+				# Hot cinders peel upwards away from the ballistic arc.
+				var ash:=a+off*1.4-Vector2(0,14*(1-progress))
+				Stage.dot(c,ash,1.4-progress*.56,Color(heat,progress*.62))
+				Stage.dot(c,ash+Vector2.UP,.57,Color(GOLD,progress))
+			else:
+				var wave:=sin(i*.79-t*19.0)
+				var wake:=a+normal*wave*progress*6
+				var tip:=end+normal*sin((i+1)*.79-t*19.0)*progress*6
+				c.draw_line(wake,tip,Color(MAGENTA,progress*.8),1.05)
+				c.draw_line(2*a-wake,2*end-tip,Color(COLD,progress*.85),1.15)
 	Stage.halo(c,p,26,heat,.50)
 	Stage.halo(c,p,12,dye,.67)
 	if lob:
@@ -91,6 +102,16 @@ static func whip(c:CanvasItem,path:PackedVector2Array,cam:Vector2,t:float)->void
 	c.draw_polyline(points,Color(MAGENTA,.63),4.6)
 	c.draw_polyline(points,Color("ffaeff"),2.8)
 	c.draw_polyline(points,WHITE,1.35)
+	# The moving knots expose the delay from wrist to tip during reversal.
+	if Game.settings.motion and points.size()>5:
+		for j in 2:
+			var q:=fposmod(phase*.13+j*.5,1.0)*(points.size()-1)
+			var k:=mini(points.size()-2,floori(q))
+			var center:=points[k].lerp(points[k+1],q-k)
+			var angle:=points[k].angle_to_point(points[k+1])
+			var tone:=COLD if j==0 else MAGENTA
+			Stage.halo(c,center,9,tone,.44)
+			Stage.gem(c,center,3.15,tone,angle)
 	var head:=points[-1]
 	Stage.halo(c,head,16,MAGENTA,.71)
 	Stage.halo(c,points[0],14,INDIGO,.46)
@@ -118,6 +139,25 @@ static func burst(c:CanvasItem,e:Dictionary,cam:Vector2)->void:
 			c.draw_line(p,at,Color(WHITE,fade),1.25*fade)
 			Stage.glint(c,at,4.5*fade,COLD)
 	if not Game.settings.motion:return
+	if lob and e.has("rim") and not e.rim.is_empty():
+		var rim:PackedVector2Array=e.rim
+		for i in rim.size():
+			var a:=p+rim[i]*radius
+			var b:=p+rim[(i+1)%rim.size()]*radius
+			if a.distance_squared_to(b)>130 or a.distance_squared_to(b)<.2:continue
+			c.draw_line(a,b,Color(HOT,.48*fade),3.8*fade+.2)
+			c.draw_line(a,b,Color(GOLD,fade),1.1*fade+.2)
+			if i%3==1:Stage.dot(c,a,1.05*fade,Color(WHITE,fade))
+	elif not lob:
+		# The split lasers leave the two orbits expanding from the core.
+		for side in [-1,1]:
+			var axis:=Vector2.from_angle(side*(.71+u*.52))
+			var path:=PackedVector2Array()
+			for j in 19:
+				var phi:=TAU*j/18
+				var r:=9+radius*16
+				path.append(p+axis*cos(phi)*r+axis.orthogonal()*sin(phi)*r*.29)
+			c.draw_polyline(path,Color(INDIGO if side<0 else COLD,fade),1.3)
 	var count:=12 if lob else 7
 	for i in count:
 		var axis:=Vector2.from_angle(i*TAU/count+.4+u*.44)

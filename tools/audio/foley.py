@@ -387,6 +387,40 @@ def fight(name, key):
         s.air(.032,230,3890,.066,.224,.557,.05,31)
         s.air(0,92,530,.082,.34,.471,-.16)
         s.save(-20.2,.136,.71)
+    elif key=="riposte":
+        # A delayed second tine over the low sword stop.
+        s.tone(0,112,.057,.70,bend=2.6,bright=.19)
+        s.clink(.002,1319,.54,-.22,.075)
+        s.clink(.04,1976,.36,.30,.086)
+        s.air(.01,700,6300,.046,.14)
+        s.gliss(.01,175,720,.11,.25)
+        s.save(-18.5,.13,.38)
+    elif key=="trinity":
+        for i, note in enumerate((659,988,1319)):
+            s.tone(i*.057,note,.075+i*.013,.37,.24*(i-1),1.036,.003,.18)
+        s.tone(.101,164,.082,.52,bend=1.49)
+        s.air(.105,910,6050,.052,.12)
+        s.echo(.094,.13)
+        s.save(-19.8,.12,.42)
+    elif key=="ion_snap":
+        s.gliss(0,1360,256,.097,.34,-.1,.19)
+        s.gliss(.018,1720,2360,.073,.17,.25)
+        s.tone(.01,210,.047,.42,bend=1.68)
+        s.air(0,1540,5600,.036,.16)
+        s.echo(.042,.22)
+        s.save(-22,.073,.32)
+    elif key=="fuse_pop":
+        s.tone(0,74,.104,.67,bend=2.26,bright=.22)
+        s.air(.002,152,3160,.08,.60)
+        s.chips(.009,14,.143,.20,612)
+        s.gliss(.003,735,93,.132,.24,.16)
+        s.save(-19.4,.14,.58)
+    elif key=="lash_crack":
+        s.air(0,1410,6500,.021,.60,.001,.15,63)
+        s.tone(.003,131,.05,.54,bend=3.26,bright=.14)
+        s.gliss(.012,2380,711,.085,.24,-.11,.42)
+        s.chips(.013,6,.052,.12,1710)
+        s.save(-21.7,.077,.29)
     elif key=="blast":
         s.air(0,116,3900,.183,.53,.005,.0,36)
         s.air(.06,1260,6500,.16,.19,.012,-.46)
@@ -443,7 +477,7 @@ def kitchen(name):
 
 UI = "click back select deny buy upgrade launch open type win cash clue achievement whoosh servo thruster landing".split()
 MINE = "step dig break pickup splash rope jump hiss bubble seal".split()
-FIGHT = "swing shoot hit hurt death alarm roar bomb charge blast".split()
+FIGHT = "swing shoot hit hurt death alarm roar bomb charge blast riposte trinity ion_snap fuse_pop lash_crack".split()
 KITCHEN = "bell tea cook serve angry".split()
 VARIANTS = {"step":3, "dig":3, "break":2, "hit":3, "hurt":2, "shoot":2}
 

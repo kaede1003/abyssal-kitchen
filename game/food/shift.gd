@@ -8,6 +8,7 @@ signal departing(kind: String)
 signal served(guest: Dictionary, fresh: bool, garnish: String)
 
 const Style = preload("res://game/food/service_style.gd")
+const Research = preload("res://game/core/research.gd")
 const Regulars=preload("res://game/food/regulars.gd")
 const Forage=preload("res://game/food/forage_menu.gd")
 const DISHES := ["soup", "grill", "skewer", "rice", "feast", "bread"]
@@ -430,6 +431,19 @@ func _lose_patience(i: int) -> void:
 
 
 func price(id: String, special: bool, rare := false) -> int:
+	var posted := _list_price(id,special,rare)
+	if rare or recipes[id].level == 0:return posted
+	var cut := Research.discount(Game.s)
+	if cut == 0:return posted
+	# Only pressure the margin on commercial ingredients. A discounted
+	# plate should never cost more, or fall below its wholesale bill.
+	var supply:=0
+	for item in recipes[id].cost:
+		supply+=int(recipes[id].cost[item])*int(Game.Catalog.ITEMS[item][4])
+	return clampi(roundi(posted*(100-cut)*.01),mini(supply,posted),posted)
+
+
+func _list_price(id: String, special: bool, rare: bool) -> int:
 	var base: int = recipes[id].price
 	if rare:base+=int(specialty(id).get("extra",0))
 	if Game.s.get("hull", 0) == 1 and recipes[id].cost.has("eel"):
@@ -444,7 +458,8 @@ func _deliver(i: int) -> void:
 	var base := price(guest.dish, d.special == guest.dish)
 	if not guest.get("ingredient","").is_empty() and specialty(guest.dish).get("item","")==guest.ingredient:
 		var upgraded := price(guest.dish, d.special == guest.dish, true)
-		report.rare_sales = int(report.get("rare_sales",0)) + upgraded - base
+		var regular := _list_price(guest.dish,d.special==guest.dish,false)
+		report.rare_sales = int(report.get("rare_sales",0)) + upgraded - regular
 		if not report.has("specialties"):
 			report.specialties = {}
 		report.specialties[guest.dish] = int(report.specialties.get(guest.dish,0))+1
@@ -479,6 +494,7 @@ func _deliver(i: int) -> void:
 		Game.achieve("alien")
 	bonus += Weather.tip(Game.s,d,guest.dish)
 	bonus += Style.signature_tip(d,guest,base,garnish)
+	bonus += Research.gratuity(Game.s,report,guest)
 	if Game.local_haul():
 		bonus+=Forage.settle(Game.s.world.landing_catch,report,local)
 	guest.paid = base + bonus
@@ -500,7 +516,10 @@ func _deliver(i: int) -> void:
 		report.quest = Game.offer_quest()
 	# Settle after delivery, never at reservation. A local course and a
 	# local garnish on one plate still serve just one guest.
-	if local:report.local_meals=int(report.get("local_meals",0))+1
+	if local:
+		report.local_meals=int(report.get("local_meals",0))+1
+		if not report.has("local_dishes"):report.local_dishes={}
+		report.local_dishes[guest.dish]=int(report.local_dishes.get(guest.dish,0))+1
 	if guest.get("deep",false):report.deep_brew=1
 	if guest.kind=="merchant" and Game.local_haul():
 		report.market=true

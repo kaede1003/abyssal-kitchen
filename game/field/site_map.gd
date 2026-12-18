@@ -3,6 +3,7 @@ extends RefCounted
 ## side of the map. The frame, doors, brittle masonry, pots and chests occupy
 ## the same 20px cells as ordinary mining. No second puzzle board exists.
 const Habitats = preload("res://game/world/habitats.gd")
+const District=preload("res://game/field/district_sites.gd")
 const Planet=preload("res://game/field/planet_sites.gd")
 const CULTURES := ["古代机械","石雕文明","遗忘部落","不死埋骨地"]
 const SOLIDS := {"pot":"site_pot","crate":"site_crate","chest":"site_chest",
@@ -20,6 +21,7 @@ var _room:Dictionary
 var _claimed:Dictionary={}
 var _protected:Dictionary={}
 var _legacy:=false
+var _trail:Dictionary={}
 
 
 static func _atlas() -> void:
@@ -50,6 +52,8 @@ func build(cave,world: Dictionary, saved:Dictionary) -> void:
 		saved["version"]=1
 		saved["progress"]={}
 		saved["layout"]=_plans(cave.seed_id)
+	District.prepare(cave,world,saved)
+	_trail=saved.get("trail",{})
 	for plan in saved.layout:
 		_install(plan,saved.progress)
 	_field=null
@@ -136,6 +140,9 @@ func _install(plan:Array,progress:Dictionary) -> void:
 		"culture":CULTURES.find(item.culture),"title":item.name,"artifact":item.artifact,
 		"area":Rect2i(corner,size),"state":state,"doors":[],"parts":[],
 		"switches":[],"micro":number==1,"index":rooms.size()}
+	if _trail.has(key):
+		_room.mode="district"
+		_room.station=_trail[key]
 	rooms.append(_room)
 	if number==1:
 		_shrine()
@@ -223,6 +230,9 @@ func _hall() -> void:
 		_piece(8,6,"crate","crate")
 	else:
 		_piece(7,6,"crate","crate")
+	if _room.mode=="district":
+		District.install(self,_room)
+		return
 	if _room.mode in Planet.IDS:
 		Planet.install(self,_room)
 		return

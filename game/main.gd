@@ -27,6 +27,7 @@ var running := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if Game.PlayClock.eligible(self):Game.play_clock=Game.PlayClock.new()
 	get_tree().auto_accept_quit = false
 	# Godot 4.7.2 Linux release fails to detach signals from embedded PopupPanels.
 	if OS.has_feature("linux") and OS.has_feature("release") and DisplayServer.get_name() == "X11":
@@ -68,6 +69,7 @@ func transition(to: String) -> void:
 	if changing:
 		return
 	changing = true
+	if Game.play_clock:Game.play_clock.flush()
 	pad.clear()
 	if is_instance_valid(menu):
 		close_menu()
@@ -118,6 +120,7 @@ func _show_toast() -> void:
 	tw.tween_callback(displayed_toast.queue_free)
 
 func checkpoint() -> bool:
+	if Game.play_clock:Game.play_clock.flush()
 	if not Game.playing:
 		return true
 	if is_instance_valid(screen) and not changing and screen.has_method("sync_save"):
@@ -126,10 +129,18 @@ func checkpoint() -> bool:
 	return Game.save_game()
 
 func _process(delta: float) -> void:
+	if Game.play_clock:Game.play_clock.frame(self)
 	if changing or get_tree().paused:
 		return
 	if Game.playing:
 		Game.s.play_seconds += delta
+		if phase in ["base","dive","dinner"] and Game.s.get("world",{}).has("atlas"):
+			var atlas:Dictionary=Game.s.world.atlas
+			atlas.played=float(atlas.get("played",0.0))+delta
+			if phase=="dive":
+				atlas.under=float(atlas.get("under",0.0))+delta
+			elif phase=="dinner":
+				atlas.service=float(atlas.get("service",0.0))+delta
 		last_save+=delta
 		if last_save>=12.0:
 			checkpoint()
@@ -182,6 +193,8 @@ func _input(event: InputEvent) -> void:
 	if changing:
 		get_viewport().set_input_as_handled()
 		return
+	if Game.play_clock and Game.playing and not get_tree().paused and get_window().has_focus():
+		Game.play_clock.listen(event)
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.keycode==KEY_F11:
@@ -215,6 +228,7 @@ func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
 		quit_game()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+		if Game.play_clock:Game.play_clock.suspend()
 		if Game.playing and not Game.test_mode and not changing:
 			if Game.settings.autopause and phase in ["dive","dinner"] and not get_tree().paused:
 				show_menu()

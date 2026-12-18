@@ -44,11 +44,14 @@ static func render(camp)->void:
 	Dial.key(hud,"book",Rect2(1252,16,68,62),camp._manual,"随船手册    F1")
 	Dial.key(hud,"pause",Rect2(1340,16,68,62),camp._pause,"暂停    Esc")
 	preload("res://game/food/regular_book.gd").tag(hud,Rect2(475,17,248,67),camp.open_device.bind("guestbook"))
+	if s.world.has("atlas"):
+		preload("res://game/screen/relay_log.gd").station(camp)
 	var next:Array=camp._goal()
 	var show_job:bool=not s.quest.is_empty() and Game.count(s.quest.item)>=s.quest.qty
 	var width:=maxf(215.0,UI.FONT.get_string_size(next[1],0,-1,21).x+76)
 	Ink.backplate(hud,Rect2(19,116,width,52+(int(s.market)+int(show_job))*48),.71)
-	Ink.link(hud,Rect2(33,116,width-20,49),next[0],next[1],camp.open_book.bind(4),next[2],Ink.Gold,21)
+	var target:Callable=camp.open_device.bind("district") if next[1].begins_with("离港航灯") else camp.open_book.bind(4)
+	Ink.link(hud,Rect2(33,116,width-20,49),next[0],next[1],target,next[2],Ink.Gold,21)
 	if s.market:
 		Ink.link(hud,Rect2(33,170,198,44),"fuel","黑市",camp.open_book.bind(2,"market"),"灰帽商人    ·    %d 格燃料" % s.market_left,Ink.Aqua)
 	if not s.quest.is_empty() and Game.count(s.quest.item)>=s.quest.qty:
@@ -73,7 +76,7 @@ static func render(camp)->void:
 			b.disabled=here+dx<0 or here+dx>=sites.size()
 		for k in sites.size():
 			var current:=k==here
-			UI.swatch(hud,Rect2(657+120.0*k/(sites.size()-1),769,8 if current else 4,4),Ink.Gold if current else Color("748999"))
+			UI.swatch(hud,Rect2(657+120.0*k/(sites.size()-1),769,8 if current else 4,4),Ink.Gold if current else (Ink.Aqua if s.world.get("soundings",{}).has(str(sites[k])) else Color("748999")))
 		Ink.link(hud,Rect2(1012,708,139,67),"dinner","营业",camp._skip_prompt,"跳过白天    N\n"+terms,Ink.White,24)
 	var action:="营业" if s.protected_sky else "舱内营业"
 	Ink.main(hud,Rect2(1168,701,230,74),"dinner" if s.evening else "drill",action if s.evening else "下井",camp._primary,"准备晚餐    Enter\n"+terms if s.evening else "进入矿井    Enter")

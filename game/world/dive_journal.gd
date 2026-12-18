@@ -163,8 +163,15 @@ class Scanner extends Control:
 				if not visited or anchor.distance_squared_to(chest) >= 4:
 					pins.append({"p":anchor, "kind":"site", "text":title})
 				if visited:
-					pins.append({"p":chest, "kind":"looted" if looted else "chest",
-							"text":title + (" · 宝箱已开" if looted else " · 宝箱未开")})
+					var pin:="looted" if looted else "chest"
+					var desc:=" · 宝箱已开" if looted else " · 宝箱未开"
+					if looted and Game.s.world.has("atlas"):
+						var phase:int=Game.s.world.get("hearths",{}).get(room.id,0)
+						if phase>=4:
+							desc+=" · 炉火已复燃"
+							pin="lit"
+						else:desc+=" · 遗灶已守住 %d 轮"%phase
+					pins.append({"p":chest,"kind":pin,"text":title+desc})
 		if "ambience" in dive:
 			for vent in dive.ambience.vents:
 				var point:=Vector2i(vent.x,vent.y)
@@ -413,6 +420,9 @@ class Pins:
 				c.draw_rect(Rect2(at + Vector2(-9, 6),Vector2(18,3)),col)
 				for dx in [-7, 0, 7]:
 					c.draw_rect(Rect2(at + Vector2(dx-1, -2),Vector2(3,8)),col)
+			"lit":
+				c.draw_circle(at,11,Color("17444a"))
+				Cast.item(c,at,"core",1.90)
 			"looted", "chest":
 				var col := B.Gold if kind == "chest" else MUTE
 				c.draw_rect(Rect2(at - Vector2(9, 0), Vector2(18, 8)), col)
@@ -574,7 +584,7 @@ static func _map(root: Control, d) -> void:
 	B.label(root, Game.s.planet, Rect2(345, 53, 664, 51), 22, B.Fog)
 	var info := UI.layer(root, Rect2(998, 144, 323, 529))
 	var tile: Vector2i = d.tile_at(d.actor)
-	var zone := Habitat.zone_at(tile.x, tile.y, int(Game.s.seed_id), int(Game.s.get("climate", 0)))
+	var zone := Habitat.zone_at(tile.x, tile.y, int(Game.cave_seed()), int(Game.s.get("climate", 0)))
 	var habitat: String = Habitat.NAMES[zone] if d.depth > 0 else "地表井口"
 	B.label(info, habitat, Rect2(0, 0, 315, 49), 29)
 	B.label(info, _coordinate(tile.x, d.depth), Rect2(0, 51, 307, 42), 22, B.Aqua)

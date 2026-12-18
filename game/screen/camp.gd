@@ -34,7 +34,15 @@ func open_device(which:String)->void:
 	if which=="gear":
 		open_book(0)
 		return
-	if which=="guestbook":
+	if which=="district":
+		if not Game.s.world.has("atlas"):return
+		overlay=preload("res://game/screen/relay_log.gd").new()
+		overlay.closed.connect(close_modal)
+	elif which=="research":
+		if not Game.Research.available(Game.s):return
+		overlay=preload("res://game/screen/research_board.gd").new()
+		overlay.closed.connect(close_modal)
+	elif which=="guestbook":
 		if not Game.s.world.has("continent"):return
 		overlay=preload("res://game/food/regular_book.gd").new()
 		overlay.closed.connect(close_modal)
@@ -95,8 +103,18 @@ func _goal() -> Array:
 		return ["signal","星际来客  ·  2 / 3","用今日收获做晚餐，招待至少三人，其中一位要来自太空。"]
 	if s.clues==2:
 		return ["signal","星际来客  ·  2 / 3","有机库了。今晚招待一位星际客人，并让至少 3 位食客满意。"]
+	if s.mode=="story" and s.world.get("district",0)>0:
+		if s.repaired<3 and Game.Districts.count(s)>=Game.Districts.unlocked(s):
+			return ["repair","修复下一段船体","已点亮当前可达的外区。到船坞查看下一步维修材料。"]
+		if s.repaired==3 and not Game.Districts.home_clear(s):
+			return ["core","返回着陆坡","还需击败着陆坡的古门守卫。地表移泊回到着陆坡，再从古门进入。"]
+	if Game.Districts.needs_route(s) and (s.world.get("district",0)>0 or (s.repaired==3 and Game.Districts.home_clear(s))):
+		var n:=Game.Districts.count(s)
+		return ["signal","离港航灯   %d 盏"%n,"点亮 15 处外区信标，穿出碎石带。白天 Q / E 换矿区，M 查阅记录。"]
+	if s.mode=="story" and s.repaired==3 and Game.Districts.home_clear(s):
+		return ["fuel","离港燃料","航道已打通。用星酵提炼燃料后启航。"]
 	if not s.boss_dead:
-		if mainland and s.mode=="story":
+		if mainland and s.mode=="story" and s.repaired<3:
 			var next_hunt:=Game.gate_depth()
 			for depth in Game.PARTS:
 				if not s.world.get("elites",{}).has(str(depth)):
@@ -115,8 +133,8 @@ func _goal() -> Array:
 			if Game.attr("rope")<next_hunt+4:
 				return ["rope","升级牵引绳","下一站在地下 %d 米。为绕过岩层留出余量。"%next_hunt]
 			if Game.PARTS.has(next_hunt):
-				return ["repair",Game.item_name(Game.PARTS[next_hunt]),Game.BOUNTIES[next_hunt]]
-		var gate := Cave.vault_column(s.seed_id,s.world.has("continent"))
+				return ["repair",Game.item_name(Game.PARTS[next_hunt]),Game.bounty(next_hunt)]
+		var gate := Cave.vault_column(Game.cave_seed(),s.world.has("continent"))
 		var where := "%s %d 米" % ["西" if gate<0 else "东",absi(gate)]
 		if Game.attr("rope")<Game.gate_depth()+12:
 			return ["rope","古门在地下 %d 米"%Game.gate_depth(),"延长牵引绳，再移到原点以%s的井口下潜。" % where]
@@ -137,8 +155,22 @@ func _manual() -> void:
 
 func stops()->Array[int]:
 	var s:=Game.s
-	var radius:=Cave.dimensions(s.seed_id,s.world.continent.story).x/2 if s.world.has("continent") else 48
+	var radius:=Cave.dimensions(Game.cave_seed(),s.world.continent.story).x/2 if s.world.has("continent") else 48
 	return Cave.docks(radius)
+
+func change_district(direction:int)->void:
+	var count:=Game.Districts.unlocked(Game.s)
+	if not count or Game.s.evening:return
+	var index:=posmod(int(Game.s.world.district)+direction,count+1)
+	if not Game.move_district(index):return
+	# The move belongs to the surface. Re-use the folding VTOL animation,
+	# keeping the same restaurant and the day's stock.
+	view.old_camera=view.camera
+	view.moving_time=view.HOP
+	view.aim=signi(direction)
+	Sound.fx("servo")
+	rebuild()
+
 
 func _drive(dx: int) -> void:
 	var sites:=stops()
@@ -273,6 +305,10 @@ func _unhandled_input(e: InputEvent) -> void:
 					_primary()
 				else:
 					_skip_prompt()
+			KEY_Q: change_district(-1)
+			KEY_E: change_district(1)
+			KEY_M: open_device("district")
+			KEY_T: open_device("research")
 			KEY_J: open_device("guestbook")
 			KEY_U: open_device("protection")
 			KEY_C: open_device("chef")

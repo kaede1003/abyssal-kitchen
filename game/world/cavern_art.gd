@@ -2,6 +2,8 @@ extends RefCounted
 ## Cave visuals in native 480×270 art pixels. The foreground pass is drawn
 ## over the characters, keeping the waterline visible when submerged.
 
+const Bloom=preload("res://game/world/cavern_bloom.gd")
+const Sculpt=preload("res://game/world/cavern_sculpt.gd")
 const Loose=preload("res://game/world/loose_strata.gd")
 const Atlas = preload("res://game/world/cavern_atlas.gd")
 const Depth = preload("res://game/world/cavern_depth.gd")
@@ -27,6 +29,7 @@ const MOTES := [
 	Color("77e4ff"), Color("d0fa78"), Color("ff9555"), Color("ffd088"), Color("ffc2fb"),
 ]
 
+var _sculpt:=Sculpt.new()
 var _atlas := Atlas.new()
 var _ledges := Ledge.new()
 var _flora
@@ -76,7 +79,11 @@ class Block:
 
 func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> void:
 	_depth.paint(c, cam, mine, player, t)
-	_haze(c, cam, t, mine.biome)
+	var clock:=t if _depth.atmosphere.motion else 0.0
+	if _sculpt.configure(_depth.atmosphere.theme,_depth.atmosphere.district):
+		_ledges.district(_sculpt.theme,_sculpt.district)
+		_cache_key=Vector2i(-1000,0)
+	_haze(c, cam, clock, mine.biome)
 	if cam.y < 0:
 		c.draw_set_transform(Vector2(0, -206 - cam.y))
 		Vista.land(c, t, mine.biome, cam.x, 0.0, mine.seed_id, false)
@@ -103,7 +110,7 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 	if absf(altar.x - 240) < 440 and absf(altar.y - 135) < 245:
 		_sanctum(c, altar, t)
 	if cam.y < 204:
-		_daylight(mine, c, cam, t)
+		_daylight(mine, c, cam, clock)
 	for pool in _water:
 		var fill: float = mine.fluid_level(pool.cell.x, pool.cell.y)
 		pool.height = clampi(roundi(fill * TILE), 1, TILE)
@@ -131,13 +138,15 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 		c.draw_mesh(_mantle, Atlas.MATRIX, Transform2D(0.0, -cam))
 		c.draw_mesh(_patina, Finish.strata(), Transform2D(0.0, -cam))
 	_ledges.paint(c, cam)
+	_sculpt.paint(c,cam)
 	for block in _land:
 		var at := block.origin - cam
 		if block.kind == "bedrock" or block.kind == "gate":
 			Finish.border(c,at,block,mine,t if _depth.atmosphere.motion else 0.0)
 		else:
 			_terrain(c, at, block, mine)
-			Weathering.render(c,block,at,t if _depth.atmosphere.motion else 0.0)
+			Weathering.render(c,block,at,clock)
+			Bloom.motif(c,block,at,_sculpt.theme,_sculpt.district,clock)
 			if block.cracked:
 				_fault(c, at, t)
 			elif block.socket:
@@ -170,8 +179,9 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 				false, Color(0.024, 0.036, 0.115, 0.65 * blind))
 		if lamp_in_frame:
 			_glow(c, pos, 82, Color("ffce84"), 0.14 + 0.012 * sin(t * 3))
-	_emit(c, cam, t, lit)
-	_dust(mine, c, cam, t)
+	_emit(c, cam, clock, lit)
+	if _flora and _flora.has_method("illuminate"):_flora.illuminate(c,cam,clock)
+	_dust(mine, c, cam, clock)
 
 
 func foreground(_mine, c: CanvasItem, cam: Vector2, _player: Vector2, t: float) -> void:
@@ -299,6 +309,7 @@ func _vertex_tint(corner: Vector2i, _seed_id := -1) -> Color:
 
 func _ground(seed_id: int) -> void:
 	_ledges.rebuild(_land, seed_id, _sky_key)
+	_sculpt.rebuild(_land,seed_id)
 	# A single flat indexed 2D draw for the visible geology. The geometry
 	# is rebuilt only for the camera's new tile or an edited cell.
 	var xy := PackedVector2Array()
@@ -312,12 +323,17 @@ func _ground(seed_id: int) -> void:
 			continue
 		var i := xy.size()
 		var s:=Vector2(posmod(b.cell.x,8),posmod(b.cell.y,6))
-		for d: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.ONE, Vector2i.DOWN]:
-			xy.append(b.origin + Vector2(d) * BLOCK)
-			uv.append((b.matrix.position + Vector2(d) * INSET + Atlas.BIAS) / texture_size)
-			wash.append((s+Vector2(d)+Atlas.BIAS*.025)/Vector2(8,6))
-			rgba.append(_vertex_tint(b.cell + d))
-		ids.append_array(PackedInt32Array([i, i + 1, i + 2, i, i + 2, i + 3]))
+		var shape:=Sculpt.polygon(b)
+		for pt:Vector2 in shape:
+			var corner:=b.cell+Vector2i((pt/TILE).round())
+			xy.append(b.origin+pt)
+			uv.append((b.matrix.position+pt*Atlas.DETAIL+Atlas.BIAS)/texture_size)
+			wash.append((s+pt/TILE+Atlas.BIAS*.025)/Vector2(8,6))
+			rgba.append(_sculpt.light(corner,_vertex_tint(corner)))
+		for j in range(2,shape.size()):
+			ids.append(i)
+			ids.append(i+j-1)
+			ids.append(i+j)
 	_mantle = null
 	_patina = null
 	if xy.is_empty():
@@ -519,7 +535,10 @@ func _daylight(mine, c: CanvasItem, cam: Vector2, t: float) -> void:
 			var u := 10 + 8 * sin(t * 1.5 + 9 * i)
 			_r(c, p, int(u), int(y), 1, 1, Color("ffefadac"))
 		if height <= 180:
-			_glow(c, p + Vector2(10, height - 4), 39, Color("ffe1a0"), 0.15)
+			var color:=Color("ffe1a0")
+			if _sculpt.district and _sculpt.theme:color=color.lerp(Sculpt.TINT[_sculpt.theme],.55)
+			_glow(c, p + Vector2(10, height - 4), 48, color, 0.22)
+			Bloom.halo(c,p+Vector2(10,height-3),Vector2(44,7),color,.22)
 
 
 func _haze(c: CanvasItem, cam: Vector2, t: float, _biome: int) -> void:
@@ -657,7 +676,7 @@ func _emit(c: CanvasItem, cam: Vector2, t: float, lit: PackedByteArray) -> void:
 
 
 func _dust(mine, c: CanvasItem, cam: Vector2, t: float) -> void:
-	for i in range(29):
+	for i in range(19):
 		var speed := float(5 + i % 9)
 		var x := fposmod(83.0 * i - cam.x * 0.7 + 4 * sin(t * 1.2 + i), 480)
 		var y := fposmod(47.0 * i - cam.y * 0.8 - t * speed, 270)

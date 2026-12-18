@@ -45,6 +45,7 @@ var _continental := false
 var _map_depth := 80
 var _edge := 48
 var aftermath = Remnants.new()
+var rhythm = preload("res://game/world/combat_rhythm.gd").new()
 
 
 func clear_aftermath() -> void:
@@ -85,6 +86,7 @@ func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: S
 
 func setup(screen, saved: Array, restoring: bool) -> void:
 	dive = screen
+	rhythm.restore(Game.s.get("dive",{}).get("rhythm",{}))
 	_continental = dive.cave.continental
 	_map_depth = dive.cave.depth
 	_edge = dive.cave.half_width
@@ -386,6 +388,7 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		dive.view.ring(dive.actor, Color("83ffef"), 24, 0.41)
 		dive.hud.float_text(dive.actor - Vector2(0, 12), "格挡", Color("83ffef"))
 	var value := amount * (3 if weak else (2 if exposed or parry or riposte else 1))
+	if pulse and not boss and not impact:value=Elites.Hunt.guard(self,m,value,at,contact_origin)
 	if weak and m.pattern=="bore":value=roundi(amount*1.35)
 	if boss and regional:
 		value=Shell.constrain(self,m,value,at)
@@ -444,6 +447,7 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 func _defeat(m: Dictionary) -> void:
 	if not mobs.has(m):return
 	mobs.erase(m)
+	Elites.disperse(self,m)
 	aftermath.begin(self,m)
 	if m.kind=="hound":
 		Game.s.world.life.taken[Hound.ID]=true
@@ -457,6 +461,9 @@ func _defeat(m: Dictionary) -> void:
 		Sound.fx("win")
 	dive.view.burst(m.p, Color("ffc576"), 21, 79)
 	Game.inc("kills")
+	if m.has("hearth"):
+		dive.hearth.fallen(m)
+		return
 	dive.issue_ammo("elite" if m.kind=="boss" or m.get("elite",0)>0 else "kill",m.p)
 	if Game.has_method("record_beast"):
 		Game.call("record_beast", m.kind)

@@ -28,6 +28,9 @@ var _labels:Dictionary={}
 var _mixes:Dictionary={}
 var _span:=Vector2(1940,1600)
 var _seed:int
+const Profile=preload("res://game/world/cavern_sculpt.gd")
+var district:=0
+var theme:=0
 var _sky:int
 var _samples:Array[Dictionary]=[]
 var _layers:Dictionary={}
@@ -133,6 +136,11 @@ func weights(world:Vector2)->Dictionary:
 		var mix_at:=_mix(cell+d)
 		for k:int in mix_at:
 			result[k]=float(result.get(k,0.0))+w*float(mix_at[k])
+	if theme and district>0:
+		var area:=Profile.local_weight(world.y/20.0,district)*.89
+		if area>.00001:
+			for zone:int in result:result[zone]*=1.0-area
+			result[theme]=float(result.get(theme,0.0))+area
 	return result
 
 
@@ -167,11 +175,15 @@ func draw(c:CanvasItem,cam:Vector2,eye:Vector2,anchors:PackedVector2Array,planet
 	uv.resize(_xy.size())
 	for k:int in layers:
 		var sheet:Texture2D=PLATES[(k-1)/4]
-		var ref:=anchors[k]
+		var ref:=Vector2(0,125) if k==theme and district else anchors[k]
 		var src:=region(k,center-ref,_span)
 		var distance:=region(k,(center-ref)*.31,_span)
 		var plane:=_sheet(k,(distance.position-src.position)/sheet.get_size())
 		var grade:Color=GRADE[k]*float(LIGHT[k])
+		if theme>0 and district:
+			var accent:Color=Profile.TINT[theme]
+			grade=grade.lerp((accent*.61+GRADE[theme]*.39)*.78,.23)
+
 		for i in _xy.size():
 			var weight:float=_samples[i].get(k,0.0)
 			sum[i]+=weight

@@ -33,12 +33,12 @@ static func name_of(e: Dictionary) -> String:
 static func anchor(zone: int) -> String:
 	if zone==14:
 		return "古门下方 · 深 %d m"%(Game.gate_depth()+11)
-	return Biome.hint(zone,Game.s.seed_id,Game.s.climate)
+	return Biome.hint(zone,Game.cave_seed(),Game.s.climate)
 
 
 static func boss_position(e: Dictionary) -> String:
 	if e.id != Game.s.warden:return "无尽航行"
-	var x := Cave.vault_column(Game.s.seed_id,Game.s.world.has("continent"))
+	var x := Cave.vault_column(Game.cave_seed(),Game.s.world.has("continent"))
 	return "横坐标 %+d · 深 %d m" % [x,Game.gate_depth()]
 
 
@@ -50,6 +50,8 @@ static func ruin_hint(e: Dictionary) -> String:
 
 
 static func mechanism(id: String) -> String:
+	var local:Dictionary=Game.s.world.get("sites",{}).get("trail",{}).get(id,{})
+	if not local.is_empty():return Rooms.District.NAMES[int(local.type)]
 	var region:=Rooms.Planet.mode(Game.s.world,Game.s.biome,int(id.substr(1)))
 	if not region.is_empty():return Rooms.Planet.NAMES[Rooms.Planet.IDS.find(region)]
 	for key in Rooms.ACTIONS:

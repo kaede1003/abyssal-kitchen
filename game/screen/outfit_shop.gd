@@ -177,7 +177,7 @@ func _ruler() -> void:
 	L.label(frame,"可下探",x,608,122,44,22,Ink.Fog)
 	var cap:=Outfit.depth_limit(Game.s)
 	var rope:=int(Game.attr("rope"))
-	var world_depth:=Cave.dimensions(Game.s.seed_id,Game.s.world.continent.story).y
+	var world_depth:=Cave.dimensions(Game.cave_seed(),Game.s.world.continent.story).y
 	var reach:=mini(world_depth,mini(cap,rope))
 	var status:=L.label(frame,"%d m"%reach,x+169,607,w-169,44,25,Ink.Aqua,UI.RIGHT)
 	UI.tip(status,"直井估算 · 本星球深 %d m\n钻头可到 %d m，牵引绳长 %d m。绕岩会多用绳长。"%[world_depth,cap,rope])
@@ -225,7 +225,7 @@ func _order() -> void:
 	var risk:String=RISK.get(selected,"")
 	if selected=="bit":
 		var next:int=Outfit.LIMIT[lv+1] if not maxed else Outfit.LIMIT[lv]
-		var depth:=Cave.dimensions(Game.s.seed_id,Game.s.world.continent.story).y
+		var depth:=Cave.dimensions(Game.cave_seed(),Game.s.world.continent.story).y
 		if Outfit.LIMIT[lv]>=depth:
 			risk="钻头已覆盖本星球全部岩层"
 		elif next>Game.attr("rope"):

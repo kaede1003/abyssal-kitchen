@@ -264,6 +264,10 @@ func _description(id: String, index: int) -> String:
 		return "选择只卖烤饼   ·   %d\n保留仓库食材和全部特色小吃。" % (index + 1)
 	if not shift.servings(id):
 		action = "食材不足"
+	if recipe.level>0 and Shift.Research.discount(Game.s)>0:
+		var terms:="久未采鲜，普通份降价。特制份照常。"
+		var posted:="每份 %d 星币   ·   招牌 %d 星币"%[shift.price(id,false),shift.price(id,true)]
+		return "\n".join([action,"  ".join(needs),terms,posted,"下潜 14 米或带回鲜食，返航后恢复原价。"])+source
 	return "%s\n%s\n招牌优先供应，售价提高 25%%。" % [action, "  ".join(needs)] + source
 
 
@@ -441,14 +445,15 @@ func _report() -> void:
 	var snacks := int(r.get("bonus_dishes",0))
 	var extra := int(r.get("rare_sales",0))
 	var kit:=int(r.get("kit_bonus",0))
+	var craft:=int(r.get("research_tips",0))
 	UI.label(layer,"今晚入账",Rect2(92,608,148,40),22,Art.BROWN)
 	Marks.stamp(layer,"满堂彩" if perfect else "已结账",Rect2(267,609,109,37))
 	UI.icon(layer,"coin",Vector2(113,678),4.0)
 	var sum := UI.label(layer,"",Rect2(150,640,235,71),42,Art.PRINT)
 	_figure(sum,"+%d" % r.earned,42)
-	var summary := UI.label(layer,"",Rect2(92,698 if snacks or extra or kit else 717,298,41),24,Art.BROWN)
+	var summary := UI.label(layer,"",Rect2(92,698 if snacks or extra or kit or craft else 717,298,41),24,Art.BROWN)
 	_figure(summary,"菜金 %d    小费 %d" % [r.base,r.tips],24)
-	if snacks>0 or extra>0 or kit>0:
+	if snacks>0 or extra>0 or kit>0 or craft>0:
 		bonus_line = UI.label(layer,"",Rect2(92,735,298,36),24,Art.LEAF)
 		var snack_total := int(r.get("bonus_sales",0))
 		var caption := "含小吃 %d 份    +%d" % [snacks,snack_total]
@@ -459,6 +464,12 @@ func _report() -> void:
 			caption="%s +%d"%[r.kit_name,kit]
 			if snacks or extra:caption+="   菜品加价 +%d"%(snack_total+extra)
 			sold.append("%s  +%d · 已计入小费"%[r.kit_name,kit])
+		if craft>0:
+			caption="%s +%d"%[r.research_name,craft]
+			if kit:caption+="   %s +%d"%[r.kit_name,kit]
+			elif snacks or extra:caption+="   菜品加价 +%d"%(snack_total+extra)
+			sold.append("%s   %d 单  +%d · 已计入小费"%[r.research_name,r.research_orders,craft])
+			if snacks or extra:sold.append("小吃 +%d    特制 +%d"%[snack_total,extra])
 		_figure(bonus_line,caption,24)
 		for id in r.get("specialties",{}):
 			var rare:=Shift.specialty(id)

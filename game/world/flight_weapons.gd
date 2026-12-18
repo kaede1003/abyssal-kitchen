@@ -72,7 +72,7 @@ func launch(d,gun:Dictionary,axis:Vector2,assisted:bool)->void:
 			angles.fill(axis.angle())
 		cord={"gun":gun,"angles":angles,"path":PackedVector2Array(),"hit":[],
 			"auto":assisted,"spent":false,"left":gun.cooldown}
-		Sound.fx("seal")
+		Sound.fx("swing")
 		return
 	var v:=axis*260.0
 	if gun.id=="scatter":
@@ -155,7 +155,7 @@ func _detonate(d,ball:Dictionary,victim:Dictionary,lob:bool)->void:
 	var ends:=PackedVector2Array()
 	# A direct strike takes precedence over a nearby splash candidate,
 	# including when two overlapping circles belong to a single boss.
-	if not victim.is_empty():Fire._record(hits,victim,gun.power,p)
+	if not victim.is_empty():Fire._record(hits,victim,gun.power,p,ball.v.normalized())
 	var targets:=_targets(d,p,radius)
 	targets.sort_custom(func(a,b):return p.distance_squared_to(a.p)<p.distance_squared_to(b.p))
 	for target in targets:
@@ -163,16 +163,20 @@ func _detonate(d,ball:Dictionary,victim:Dictionary,lob:bool)->void:
 		if not Fire._entry(hits,target.m).is_empty() or not d.fauna._visible(p,target.p):continue
 		var gap:=maxf(0,p.distance_to(target.p)-target.r)
 		var power:=roundi(float(gun.power)*(lerpf(1.0,.40,gap/radius) if lob else .45))
-		Fire._record(hits,target,maxi(1,power),target.p)
+		Fire._record(hits,target,maxi(1,power),target.p,p.direction_to(target.p))
 		ends.append(target.p)
 	if lob:
 		if d.flora and not ball.auto:d.flora.blast(d,p,BLAST_RADIUS)
 		d.view.quake(1.25)
-		Sound.fx("break")
-	else:
-		Sound.fx("shoot")
+	var pan:=clampf((p.x-d.actor.x)/180,-1,1)
+	Sound.fx("fuse_pop" if lob else "ion_snap",pan)
 	d.view.burst(p,Paint.HOT if lob else Paint.COLD,9,46)
-	bursts.append({"p":p,"lob":lob,"ends":ends,"age":0.0,"ttl":.33 if lob else .26})
+	# A concave blast rim stops at the same solid cover as the explosion.
+	# Snapshot only at impact. No terrain scans are needed while drawing.
+	var rim:=PackedVector2Array()
+	if lob and Game.settings.motion:
+		for i in 24:rim.append(d.fauna._trace(p,Vector2.from_angle(i*TAU/24),radius)-p)
+	bursts.append({"p":p,"lob":lob,"ends":ends,"rim":rim,"age":0.0,"ttl":.33 if lob else .26})
 	_resolve(d,gun,hits,p,false)
 
 
@@ -211,7 +215,7 @@ func _whip(d,axis:Vector2,dt:float)->void:
 			if cord.hit.any(func(m):return is_same(m,target.m)):continue
 			var at:=Geometry2D.get_closest_point_to_segment(target.p,a,edge)
 			if at.distance_to(target.p)>target.r+1.45 or not d.fauna._visible(at,target.p):continue
-			Fire._record(hits,target,gun.power,at)
+			Fire._record(hits,target,gun.power,at,a.direction_to(edge))
 			cord.hit.append(target.m)
 		if not edge.is_equal_approx(b):break
 	cord.path=path

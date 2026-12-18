@@ -24,11 +24,17 @@ func _ready() -> void:
 	var pass_by:=FlyBy.new()
 	add_child(pass_by)
 	UI.label(self,"故事完成    /    %s重燃"%Game.s.ship_name,Rect2(80,63,830,58),22,UI.MINT)
-	UI.label(self,"下一站，开饭。",Rect2(76,130,801,99),59,UI.CREAM)
+	UI.label(self,Game.FireArchive.ending(Game.s),Rect2(76,130,801,99),59,UI.CREAM)
 	var words := [
 		"在%s的第 %d 天，引擎重新亮了起来。" % [Game.s.planet,Game.s.day],
 		"你下潜了 %d 次，最远到达地下 %d 米。" % [Game.s.stats.get("dives",0),Game.s.stats.get("deepest",0)],
 		"有 %d 位客人在这儿吃过一顿热饭。" % Game.s.stats.get("served",0)]
+	var book:Dictionary=Game.s.world.get("atlas",{}).get("kitchen",{})
+	if not book.is_empty():
+		var finale:="你为 %d 口遗灶续上火，找回了 %d 道菜。"%[book.count,book.pages]
+		if book.stamps.size()==24:finale="飞船在云下转了一圈。每座港口都留了一盏灯。"
+		if book.count==Game.FireArchive.ALL:finale="最后一碗蛋炒饭，留给点亮整颗星的你。"
+		UI.label(self,finale,Rect2(82,397,797,39),22,UI.AMBER)
 	for i in 3:
 		lines.append(UI.label(self,words[i],Rect2(82,258+i*48,797,50),23,UI.SKY))
 	UI.swatch(self,Rect2(81,442,535,2),UI.BORDER)

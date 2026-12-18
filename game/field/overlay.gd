@@ -32,7 +32,7 @@ func _ready() -> void:
 			panel=load("res://game/field/guide.gd").new()
 			if dive and dive.depth>0:
 				var cell:Vector2i=dive.tile_at(dive.actor)
-				panel.zone=preload("res://game/world/habitats.gd").zone_at(cell.x,cell.y,Game.s.seed_id,Game.s.climate)
+				panel.zone=preload("res://game/world/habitats.gd").zone_at(cell.x,cell.y,Game.cave_seed(),Game.s.climate)
 		"hangar":
 			panel=load("res://game/field/hangar.gd").new()
 			panel.setup(false)

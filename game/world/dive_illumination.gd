@@ -216,7 +216,7 @@ func gather(d, cam: Vector2) -> void:
 	# the actual hit. Ignore events outside the visible layer.
 	if "_effects" in d.view:
 		for e in d.view._effects:
-			if e.kind in ["salvo","gem"] and e.age<e.ttl*.72 and FIELD.has_point(e.a-cam):
+			if e.kind in ["salvo","gem","accent"] and e.age<e.ttl*.72 and FIELD.has_point(e.a-cam):
 				var point:Vector2=e.a
 				if e.kind=="salvo":point+=e.direction*12
 				_source(point,56.0,e.color,(1.0-e.age/e.ttl)*.84)
@@ -224,6 +224,14 @@ func gather(d, cam: Vector2) -> void:
 			if e.kind!="impact" or e.age>e.ttl*.65 or not FIELD.has_point(e.a-cam):continue
 			if not art.charted(d.sight.visible,d.tile_at(e.a),d.cave.width):continue
 			_source(e.a,clampf(62*e.force,43,135),e.color,(1.0-e.age/e.ttl)*.88)
+	if "projectiles" in d and d.projectiles:
+		for ball in d.projectiles.flights:
+			if not FIELD.has_point(ball.p-cam) or not art.charted(d.sight.visible,d.tile_at(ball.p),d.cave.width):continue
+			var hue:Color=d.projectiles.Paint.HOT if ball.gun.id=="scatter" else d.projectiles.Paint.COLD
+			_source(ball.p,46,hue,.68)
+		var path:PackedVector2Array=d.projectiles.cord.get("path",PackedVector2Array())
+		if not path.is_empty() and FIELD.has_point(path[-1]-cam) and art.charted(d.sight.visible,d.tile_at(path[-1]),d.cave.width):
+			_source(path[-1],41,d.projectiles.Paint.MAGENTA,.57)
 	# Temple torches are painted after the fauna. Sample their established
 	# seats here so the lit edge faces the torch, even when the body moves.
 	if d.cave.sites:

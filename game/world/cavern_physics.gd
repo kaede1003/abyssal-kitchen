@@ -46,6 +46,11 @@ func native_roots(field) -> void:
 	_parent.fill(-1)
 	var roots: Array[int] = []
 	for i in range(_grid.size()):
+		# The chest disappears when opened. Rivet the original plinth too,
+		# otherwise a door and chest can be the last two supports of an
+		# entire hall. This single anchor remains drillable by the player.
+		if _grid[i]=="site_chest" and i+_width<_grid.size() and _grid[i+_width]=="site_wall":
+			mount[i+_width]=true
 		if _fixed(i):
 			_parent[i] = i
 			roots.append(i)

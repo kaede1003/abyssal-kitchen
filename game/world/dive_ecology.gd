@@ -3,6 +3,7 @@ extends RefCounted
 ## individual creature and are ordinary save fields. A route commits one tile
 ## at a time, so a changed support or a rising pool can invalidate the next step.
 
+const District = preload("res://game/world/district_hunters.gd")
 const WATER := ["water", "swamp"]
 const EARSHOT := 124.0
 const DRILL_TIME := 0.72
@@ -59,6 +60,7 @@ static func populate(squad) -> void:
 			used[den] = true
 			counts[band] = counts.get(band,0)+1
 			break
+	District.pair(squad)
 
 
 static func _permitted(d, cell: Vector2i) -> bool:
@@ -299,6 +301,12 @@ static func _reserve_heat(squad, m: Dictionary, dt: float, liquid: String) -> bo
 
 
 static func react(squad, m: Dictionary, dt: float, visible: bool) -> bool:
+	if _terrain(squad,m,dt,visible):return true
+	if m.has("pack_id"):District.rally(squad,m,dt,visible)
+	return m.has("link_cool") and District.advance(squad,m,dt)
+
+
+static func _terrain(squad, m: Dictionary, dt: float, visible: bool) -> bool:
 	m.stun = maxf(0.0, m.stun - dt)
 	m.probe = maxf(0.0, m.probe - dt)
 	m.exposed = maxf(0.0, m.exposed - dt)

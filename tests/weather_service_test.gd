@@ -171,6 +171,9 @@ func repair_path()->void:
 	Game.s.clues=3
 	Game.s.boss_dead=true
 	Game.s.fuel=12
+	check(not Game.can_leave(),"Story cannot leave before restoring beacons")
+	# This migration test follows a completed pre-network campaign.
+	Game.s.world.erase("atlas")
 	check(Game.launch(),"Takeoff")
 	Game.finish_takeoff()
 	Game.s.erase("story_complete")

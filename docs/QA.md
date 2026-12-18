@@ -1,5 +1,35 @@
 # 里程碑技术验收
 
+## 沿岸炉火
+
+| 用例 | 核验内容 |
+|---|---|
+| story_campaign | 默认开局，94 次下潜和营业，15 外区，起飞、制作名单、无尽降落和首夜。记录采购、实收、委托、精英掉落与跨阶段存盘 |
+| district_campaign、district_sites_test | 随机星球、移泊归档、旧存档、手记、16 类机关与食谱收藏 |
+| district_art、district_foes、district_duel、rhythm_test | 视差、地形连接、生态组合、反击窗口、喷气回充和站桩对照 |
+| hearth_access | 逐处核对箱底锚点、开箱、可见性、引火、第一波。使用测试绞盘和清障。加压模式再跑 51、46、56 三颗星 |
+| tidal_hearth | 黑潮港东井的宝箱曾是最后一根支撑。开门开箱后箱座保持可钻，实际击退八只敌人并完成四轮 |
+| hearth_fight、shore_walk | 高阶配置在灯盏峡东井走通机关、四轮战斗、战时读档、鲜汤和回信，后者走实际召回与经营界面 |
+| shore_test | 模拟不同深度的炉火进度，通过晚市交付 24 家 96 份订单，检查存档、回礼与恢复上限 |
+| research_test、play_clock_test | 研究费用与互斥、采购折价与恢复、地方原料替代、独立有效时间账本 |
+
+### 复录
+
+需要 Godot 4.7.2、可用的图形显示、FFmpeg、Python 与 NumPy。下列命令在仓库根目录执行。默认 QA 不需要显示环境。视频用桌面视口画面，音轨按标记混入游戏素材。
+
+```bash
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/story_campaign.tscn
+mkdir -p artifacts/film
+film="$PWD/artifacts/film"
+godot --resolution 960x540 --disable-vsync --fixed-fps 24 --audio-driver Dummy res://tests/story_campaign.tscn -- --movie="$film/all.mp4" --tempo=2 --stride=2
+python3 tools/review/assemble_campaign.py "$film/Story.mp4" "$film/all.mp4"
+python3 tools/review/offline.py "$film/Story.mp4" "$film/Review.html"
+godot --resolution 960x540 --disable-vsync --fixed-fps 24 --audio-driver Dummy res://tests/shore_walk.tscn -- --movie="$film/letters.mp4"
+python3 tools/review/assemble_campaign.py "$film/Supper.mp4" "$film/letters.mp4"
+```
+
+分段录制须使用同一个全新目录作为 `--checkpoints`，另加 `--append --from=0 --until=1`。下一段使用前段结束编号作为起点，依次经过 1、3、9、18、19。任何状态摘要不一致均会停止。每段保留同名的 .mp4.tsv 交给合片工具，按录制顺序传入 MP4。不同帧采样会使战斗、探索与物理轨迹产生细微差异，不能混接两次新开局。
+
 ## 一张远航菜单
 
 | 用例 | 核验内容 |

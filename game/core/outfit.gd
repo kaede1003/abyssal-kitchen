@@ -172,7 +172,7 @@ func tick(dive, dt: float) -> void:
 	if not dive.combat_tuning.is_empty() or dive.recovering or dive.climbing or dive.hp<=0:
 		return
 	var p: Vector2i = dive.tile_at(dive.actor)
-	var zone := Habitats.zone_at(p.x,p.y,Game.s.seed_id,Game.s.climate)
+	var zone := Habitats.zone_at(p.x,p.y,Game.cave_seed(),Game.s.climate)
 	var hazard := "" if dive.fauna.boss_active else danger(zone,dive.depth)
 	if hazard != exposure:
 		exposure = hazard

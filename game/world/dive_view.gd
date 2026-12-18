@@ -3,6 +3,7 @@ extends Node2D
 ## on the unscaled HUD instead, so Chinese characters stay sharp.
 
 const ImpactArt = preload("res://game/art/impact_art.gd")
+const Accent = preload("res://game/art/combat_accent.gd")
 const WeaponFX = preload("res://game/art/weapon_fx.gd")
 const Lighting = preload("res://game/world/dive_illumination.gd")
 const Cast = preload("res://game/art/cast.gd")
@@ -127,6 +128,14 @@ func impact(at:Vector2,axis:Vector2,style:String,color:Color,force:float,life:fl
 	_impulse=(_impulse+axis*98.0*kick).limit_length(512)
 
 
+func accent(style:String,at:Vector2,axis:Vector2,tone:Color,duration:float)->void:
+	if axis.is_zero_approx():axis=Vector2.RIGHT
+	_effects.append({"kind":"accent","style":style,"a":at,"axis":axis,"color":tone,
+		"age":0.0,"ttl":duration})
+	if Game.settings.motion:
+		_impulse=(_impulse-axis*(156 if style=="counter" else 101)*float(impact_options().get("shake",1))).limit_length(480)
+
+
 func quake(power: float) -> void:
 	if not Game.settings.get("motion", true):
 		return
@@ -172,6 +181,7 @@ func _draw() -> void:
 	dive.cave.render(self, cam, feet, t)
 	if "ambience" in dive:dive.ambience.paint(self,dive,cam,t)
 	if "harvest" in dive:dive.harvest.paint(self,dive,cam,t)
+	if "hearth" in dive:dive.hearth.paint(dive,self,cam,t)
 	if "shops" in dive:dive.shops.paint(self,dive,cam,t)
 	var rig: Vector2 = (dive.rope.anchor + dive.FOOT - cam).round()
 	if rig.y > -1 and rig.y < 372:
@@ -524,6 +534,7 @@ func _beast(p: Vector2, t: float, m: Dictionary, c: CanvasItem = null) -> void:
 	elif m.hp < m.total or m.state == "charge":
 		_pixel(c, p, -10, -16, 20, 4, INK)
 		_pixel(c, p, -9, -15, maxi(1, roundi(18.0 * m.hp / m.total)), 2, RED)
+	if m.state=="charge":Accent.warning(c,dive,m,p)
 
 
 func _warning(c: CanvasItem, p: Vector2, t: float, m: Dictionary) -> void:
@@ -576,6 +587,7 @@ func _combat_fx(c: CanvasItem) -> void:
 		match e.kind:
 			"gem": preload("res://game/world/gem_strike.gd").draw(c,cam,e)
 			"salvo": WeaponFX.draw(c,cam,e)
+			"accent": Accent.draw(c,cam,e)
 			"impact":
 				if ImpactArt.FORCE.has(e.style):ImpactArt.draw(c,cam,e)
 			"beam":

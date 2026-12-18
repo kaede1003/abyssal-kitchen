@@ -1,6 +1,7 @@
 extends RefCounted
 ## Small, cuttable growth shares the geology's real surfaces. It is separate
 ## from journal specimens, which keep priority for observation and harvest.
+const Bloom=preload("res://game/world/cavern_bloom.gd")
 const Ledge = preload("res://game/world/ledge.gd")
 const Habitats = preload("res://game/world/habitats.gd")
 const Weapons = preload("res://game/world/weapon_fire.gd")
@@ -592,7 +593,18 @@ func crush(dive, cell: Vector2i) -> void:
 		_sever(dive,plant,plant.point(),false,false,true)
 
 
+## Gather just the living blooms already visited for this camera pass.
+## The dimmer and layered foreground remain above the reflected light.
+var _lights:Array[Plant]=[]
+
+
+func illuminate(c:CanvasItem,cam:Vector2,t:float)->void:
+	for stem in _lights:
+		Bloom.plant(c,stem.root-cam,stem,t if _motion else 0.0)
+
+
 func paint(c: CanvasItem, cam: Vector2, t: float) -> void:
+	_lights.clear()
 	var dive = _owner.get_ref()
 	if not dive:
 		return
@@ -601,6 +613,7 @@ func paint(c: CanvasItem, cam: Vector2, t: float) -> void:
 		if not _standing(dive.cave,stem):
 			continue
 		var root := stem.root - cam
+		if stem.form>=8:_lights.append(stem)
 		if stem.form>=GroveArt.WOOD:
 			GroveArt.paint(c,root,stem,t if _motion else 0.0)
 			continue

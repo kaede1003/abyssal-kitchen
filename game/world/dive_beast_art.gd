@@ -135,6 +135,8 @@ static func paint(squad, c: CanvasItem, feet: Vector2, t: float, m: Dictionary, 
 			_heat(c, feet, t, m)
 		if m.exposed > 0.0 and m.kind in ["crab", "bat"]:
 			_water(c, feet, t, m.kind == "crab")
+	if m.elite or m.has("pack_id") or m.has("link_cool"):
+		preload("res://game/world/district_hunters.gd").adorn(c,feet,t,m)
 	if m.stun > 0:
 		for i in 3:
 			var phi := t * 6 + i * TAU / 3

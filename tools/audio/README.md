@@ -1,6 +1,6 @@
 # 胡椒号的声音
 
-游戏直接读取 `game/audio` 中的十段配乐和 51 个音效文件。所有音色、曲谱、混响和拟音都在本目录生成，无外部采样。玩家运行游戏无需安装 Python 或 FFmpeg。
+游戏直接读取 `game/audio` 中的十段配乐和 56 个音效文件。所有音色、曲谱、混响和拟音都在本目录生成，无外部采样。玩家运行游戏无需安装 Python 或 FFmpeg。
 
 | 场景 | 乐曲 | 时长 | 编配 |
 |---|---|---:|---|
@@ -34,11 +34,12 @@ godot --headless --import
 godot --headless res://tests/audio_test.tscn
 ```
 
-单独重绘四段地下配乐与三种载具拟音时可使用下列命令。
+下列命令分别重建四段地下配乐、三种载具拟音和五种战斗反馈。战斗音效依次对应热能刃反击、三连破、激光球分射、榴弹引爆和流光鞭命中。
 
 ```sh
 python3 tools/audio/score.py dive depths battle boss
 python3 tools/audio/foley.py landing servo thruster
+python3 tools/audio/foley.py riposte trinity ion_snap fuse_pop lash_crack
 ```
 
 `synth.py` 定义乐器、鼓组、声像、空间响应和编码。`score.py` 中每个竖线隔开一个小节，音名后缀是八度，短横线表示延音，点号表示休止。`foley.py` 合成离散音效。随机变化均使用固定种子。编码器版本可能改变音频容器字节。

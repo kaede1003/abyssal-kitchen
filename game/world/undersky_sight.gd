@@ -13,7 +13,9 @@ render_mode unshaded, blend_disabled;
 uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_nearest;
 uniform sampler2D chart : repeat_disable, filter_linear;
 uniform sampler2D smoke : repeat_disable, filter_nearest;
+uniform sampler2D slate : repeat_enable, filter_nearest;
 uniform vec2 camera;
+uniform vec3 velvet=vec3(.025,.064,.104);
 void fragment() {
 	vec2 world = camera + (floor(UV * vec2(960.0, 540.0)) + vec2(0.5)) * 0.5;
 	vec2 bounds = vec2(textureSize(chart, 0));
@@ -23,6 +25,12 @@ void fragment() {
 	float row = mod(floor(cell.x), 4.0) + 4.0 * mod(floor(cell.y), 4.0);
 	vec2 texel = vec2(0.0, row * 40.0) + floor(fract(cell) * 40.0) + vec2(0.5);
 	vec3 dark = textureLod(smoke, texel / 640.0, 0.0).rgb;
+	// An independent, opaque charcoal print for uncharted paper. Its
+	// coordinates do not depend on a seed, the current cut or scene light.
+	vec2 fold = vec2(world.x*.00114+world.y*.00017,world.y*.00147);
+	vec3 rock = textureLod(slate,fold+vec2(.154,.649),0.0).rgb;
+	float wash = smoothstep(.05,.55,dot(rock,vec3(.3,.55,.15)));
+	dark = min(vec3(.108),dark*.66+velvet*(.19+.42*wash));
 	vec3 result;
 	if (world.y < 0.0) {
 		result = textureLod(scene, SCREEN_UV, 0.0).rgb;
@@ -87,6 +95,14 @@ func install(view: CanvasItem) -> void:
 	_atlas = ImageTexture.create_from_image(_chart)
 	_filter.set_shader_parameter("chart", _atlas)
 	_filter.set_shader_parameter("smoke", SMOKE)
+	_filter.set_shader_parameter("slate", preload("res://game/art/strata/matrix.png"))
+	if view.is_inside_tree():
+		var game:=view.get_node_or_null("/root/Game")
+		if game and "s" in game:
+			var theme:int=clampi(int(game.s.get("world",{}).get("theme",0)),0,16)
+			var tint:Color=preload("res://game/world/cavern_sculpt.gd").TINT[theme]
+			var shade:=Vector3(.021,.047,.093)+Vector3(tint.r,tint.g,tint.b)*.026
+			_filter.set_shader_parameter("velvet",shade)
 	layer.material = _filter
 	view.add_child(layer)
 	_layer = layer

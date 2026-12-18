@@ -132,7 +132,15 @@ func _axis(axis:int,value:float)->void:
 
 func _key(button:int)->int:
 	if button==JOY_BUTTON_START:return KEY_ESCAPE
-	if _zone=="field":return FIELD.get(button,KEY_NONE)
+	if _zone=="field":
+		if button==JOY_BUTTON_X and jet:return KEY_Y
+		return FIELD.get(button,KEY_NONE)
+	if _zone=="base" and Game.s.world.has("atlas"):
+		match button:
+			JOY_BUTTON_DPAD_UP:return KEY_Q
+			JOY_BUTTON_DPAD_DOWN:return KEY_E
+			JOY_BUTTON_LEFT_STICK:return KEY_M
+			JOY_BUTTON_RIGHT_STICK:return KEY_T
 	if _zone=="card" and button==JOY_BUTTON_BACK and _host.screen.card=="map":return KEY_ESCAPE
 	if button in ARROWS:return ARROWS[button]
 	match button:

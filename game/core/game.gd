@@ -5,6 +5,9 @@ signal phase_changed(phase: String)
 signal toast(message: String)
 signal menu_requested(id: String)
 
+const FireArchive = preload("res://game/core/fire_archive.gd")
+const Districts = preload("res://game/core/districts.gd")
+const Research = preload("res://game/core/research.gd")
 const RouteEvent = preload("res://game/core/route_event.gd")
 const Routes = preload("res://game/world/planet_routes.gd")
 const Kit = preload("res://game/core/descent_kit.gd")
@@ -22,6 +25,8 @@ var settings := {"master":0.9,"music":0.8,"fx":1.0,"fullscreen":false,"window_wi
 var slot: int = 0
 var test_mode: bool = false
 var playing: bool = false
+const PlayClock=preload("res://game/core/play_clock.gd")
+var play_clock:PlayClock
 var storage := Storage.new()
 var dlc := Expansions.new()
 var last_save_ok: bool = true
@@ -146,7 +151,9 @@ func _start_run(mode:String,seed_id:int,save_slot:int,look:int,hull:int,full_map
 	last_slot = slot
 	playing = true
 	s = _initial("endless" if mode=="endless" else "story", randi_range(10000,99999999) if seed_id==0 else clampi(seed_id,1,99999999))
-	if full_map:s.world.continent=Routes.chart(s.mode=="story")
+	if full_map:
+		s.world.continent=Routes.chart(s.mode=="story")
+		Districts.start(s,s.mode=="story")
 	_prepare_biomes()
 	s.look=clampi(look,0,95)
 	if owned(hull):Records.hull_info(s,hull)
@@ -159,6 +166,7 @@ func _start_run(mode:String,seed_id:int,save_slot:int,look:int,hull:int,full_map
 	log_line(s.ship_name+"迫降。给路过的人做点热的。" if s.mode=="story" else "第一站，%s。让%s开张吧。" % [s.planet,s.ship_name])
 	refresh_collection()
 	save_game(true)
+	if play_clock and not test_mode:play_clock.begin(slot,true,last_save_ok)
 	save_settings()
 	phase_changed.emit(s.phase)
 
@@ -174,6 +182,9 @@ func read_slot(save_slot: int) -> bool:
 	if not loaded.has("story_complete") and loaded.achievements.has("departure") and loaded.repaired==3:
 		defaults.story_complete=true
 	s = defaults
+	# Existing M4 continental charts keep the old departure contract.
+	# Adding local stations does not reseed the already excavated ground.
+	if s.world.has("continent") and not s.world.has("atlas"):Districts.start(s,false)
 	s.kit=Kit.current(s)
 	_prepare_biomes()
 	s.sidearm = Arsenal.spare(s)
@@ -195,6 +206,7 @@ func read_slot(save_slot: int) -> bool:
 	playing = true
 	last_slot = slot
 	last_save_ok = true
+	if play_clock and not test_mode:play_clock.begin(slot,false)
 	save_settings()
 	phase_changed.emit(s.phase)
 	if fallback:
@@ -339,7 +351,7 @@ func gear_value(key:String,level:int)->float:
 	if key=="drill" and earned_repairs()>=2:base*=1.15
 	if key in ["weight","drill"] and s.get("hull",0)>0:
 		base=snappedf(base*float(Records.gear_of(s.hull)[key]),0.01)
-	return Kit.scale_value(s,key,base)
+	return Research.value(s,key,Kit.scale_value(s,key,base))
 
 func weight() -> float:
 	var total := 0.0
@@ -415,6 +427,7 @@ func finish_dive(dead: bool, depth: int) -> void:
 	if s.phase!="dive":
 		return
 	_mark_landing(dead)
+	Districts.landed(s,dead,depth)
 	s.stats.deepest = maxi(int(s.stats.get("deepest",0)),depth)
 	s.debrief = {"dead":dead, "depth":depth, "haul":{} if dead else s.bag.duplicate()}
 	s.evening = true
@@ -435,9 +448,11 @@ func finish_dive(dead: bool, depth: int) -> void:
 					s.harvest[c.rawId]=true
 		if not s.bag.is_empty():
 			achieve("first_dive")
+		FireArchive.resolve(self)
 		log_line("安全返航，本次最深 %d 米。" % depth)
 	if depth>=40:
 		achieve("deep")
+	Research.open_night(s,not dead and (depth>=14 or local_food_count()>0))
 	s.bag = {}
 	s.dive = {}
 	refresh_collection()
@@ -446,6 +461,8 @@ func finish_dive(dead: bool, depth: int) -> void:
 func start_dinner() -> bool:
 	if s.phase!="base":
 		return false
+	if not s.evening:Research.open_night(s,false)
+	elif local_food_count()>0:Research.open_night(s,true)
 	s.dinner = {}
 	s.market = false
 	s.market_left = 0
@@ -476,6 +493,7 @@ func finish_dinner(report: Dictionary) -> void:
 	if s.protected_sky and report.get("served",0)>0:
 		Records.award(s,"W%02d"%(1+int(s.climate)))
 	s.market_left = 2 if s.market else 0
+	Districts.supper(self,report)
 	s.world.erase("landing_catch")
 	log_line("打烊。招待 %d 位食客，收入 %d 星币。" % [report.get("served",0),report.get("earned",0)])
 	s.day += 1
@@ -485,13 +503,21 @@ func finish_dinner(report: Dictionary) -> void:
 	refresh_collection()
 	go("base")
 
+func cave_seed()->int:
+	return Districts.active_seed(s)
+
+
+func move_district(index:int)->bool:
+	return Districts.move(self,index)
+
+
 func local_chart()->Dictionary:
 	var layout:Dictionary=s.get("world",{}).get("continent",{})
 	if layout.get("routes",0)!=Routes.REVISION:return {}
-	var plan:=preload("res://game/world/habitats.gd").layers(s.seed_id)
+	var plan:=preload("res://game/world/habitats.gd").layers(cave_seed())
 	if plan.get("chart",{}).get("revision",0)!=Routes.REVISION:
 		_prepare_biomes()
-		plan=preload("res://game/world/habitats.gd").layers(s.seed_id)
+		plan=preload("res://game/world/habitats.gd").layers(cave_seed())
 	return plan.chart
 
 
@@ -707,7 +733,7 @@ func launch_site() -> Dictionary:
 		"hangar":s.shop.hangar,"stove":s.shop.stove,"seats":s.base_seats+s.shop.seats}
 
 func can_leave() -> bool:
-	return s.fuel>=minimum_fuel() and s.repaired==3 and (s.mode=="endless" or (s.boss_dead and s.clues>=3))
+	return s.fuel>=minimum_fuel() and s.repaired==3 and (s.mode=="endless" or (Districts.home_clear(s) and s.clues>=3 and not Districts.needs_route(s)))
 
 func sale_value() -> int:
 	var price := 10*mini(12,s.day-s.opened_day)+maxi(0,s.rep-10)
@@ -803,6 +829,7 @@ func land(index: int) -> bool:
 	var legacy:bool=not s.world.has("continent")
 	Nav.arrive(s,index)
 	if first and not legacy:s.world.continent=Routes.chart(false)
+	if s.world.has("continent") and not s.world.has("atlas"):Districts.start(s,false)
 	_prepare_biomes()
 	s.climate=int(route.get("climate",Records.travel_climate(s.seed_id,s.biome)))
 	if first:
@@ -1004,12 +1031,12 @@ func display_item(id:String)->bool:
 func _prepare_biomes()->void:
 	var layout:Dictionary=s.world.get("continent",{})
 	var story:bool=layout.get("story",false)
-	var size:=preload("res://game/world/caverns.gd").dimensions(s.seed_id,story) if not layout.is_empty() else Vector2i(97,80)
-	preload("res://game/world/habitats.gd").configure(s.seed_id,size.x,size.y,story,layout.get("routes",0))
+	var size:=preload("res://game/world/caverns.gd").dimensions(cave_seed(),story) if not layout.is_empty() else Vector2i(97,80)
+	preload("res://game/world/habitats.gd").configure(cave_seed(),size.x,size.y,story,layout.get("routes",0))
 
 func gate_depth()->int:
 	if not s.world.has("continent"):return 44
-	return preload("res://game/world/caverns.gd").dimensions(s.seed_id,s.world.continent.story).y-24
+	return preload("res://game/world/caverns.gd").dimensions(cave_seed(),s.world.continent.story).y-24
 
 func rope_range(level:int)->int:
 	return [24,52,100,220][level-1] if s.world.has("continent") else Catalog.ATTRS.rope[level-1]
@@ -1033,5 +1060,5 @@ func repair_job(stage:int)->Array:
 		var depth:int=[26,58,92][stage]
 		job[2][PARTS[depth]]=1
 		job[2].carapace=1
-		job[1]=BOUNTIES[depth]+"\n"+["密封供氧 +35 秒","导航校准 · 钻速 +15%","点火后可离星"][stage]+"\n首领甲核与钻头共用，次日可再战。"
+		job[1]=bounty(depth)+"\n"+["密封供氧 +35 秒","导航校准 · 钻速 +15%","点燃引擎"][stage]+"\n首领甲核与钻头共用，次日可再战。"
 	return job

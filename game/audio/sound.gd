@@ -10,16 +10,19 @@ const EFFECTS := [
 	"step","dig","break","pickup","splash","swing","shoot","hit","hurt",
 	"death","alarm","rope","jump","roar","win","bell","cook","serve","angry",
 	"cash","clue","achievement","whoosh","tea","bomb","hiss","charge","blast",
-	"bubble","seal","landing","servo","thruster"
+	"bubble","seal","landing","servo","thruster",
+	"riposte","trinity","ion_snap","fuse_pop","lash_crack"
 ]
 const VARIANTS := {"step":3, "dig":3, "break":2, "hit":3, "hurt":2, "shoot":2}
 const COOLDOWN_MS := {
+	"riposte":114, "trinity":290, "ion_snap":82, "fuse_pop":105, "lash_crack":122,
 	"select":54, "type":43, "deny":164, "step":104, "dig":107, "break":84,
 	"pickup":118, "hit":61, "hurt":114, "alarm":600, "bubble":600, "hiss":360,
 	"splash":220, "jump":95, "rope":168, "bell":146, "cook":82, "cash":104,
 	"thruster":150, "servo":155, "landing":540, "serve":83, "angry":227, "achievement":620, "blast":104, "roar":720
 }
 const PITCH_JITTER := {
+	"ion_snap":.046, "fuse_pop":.073, "lash_crack":.08,
 	"step":.096, "dig":.062, "break":.093, "hit":.102, "hurt":.045, "shoot":.061,
 	"rope":.043, "swing":.071, "jump":.056, "type":.124, "splash":.094, "cook":.107,
 	"servo":.038, "thruster":.061, "bubble":.149, "angry":.071, "hiss":.08, "bomb":.041

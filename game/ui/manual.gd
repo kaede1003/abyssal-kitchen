@@ -158,8 +158,20 @@ func _turn(to: int, direction := 0) -> void:
 
 func _lessons()->Array:
 	var notes:Array=(PAD_LESSONS if gamepad else LESSONS)[chapter]
-	if chapter!=1:return notes
 	var copy:Array=notes.duplicate(true)
+	if Game.s.get("world",{}).has("atlas"):
+		if chapter==0:
+			copy[4][1]="@X@ 互动，@LB + X@ 点燃开箱后的遗灶。" if gamepad else "@E@ 互动，开箱后按 @Y@ 挑战遗灶。"
+			if not gamepad:copy[4][2]="@Tab@ 地图，@G@ 图鉴，@L@ 调节灯光。"
+		elif chapter==2:
+			var stranded:bool=Game.s.mode=="story" and Game.s.world.atlas.required
+			if gamepad:
+				copy[0][2]="@十字键上下@ 换矿区，@按左杆@ 看航灯。"
+				copy[2][2]="@按右杆@ 研究工艺，故事需十五盏外区灯。" if stranded else "@按右杆@ 研究工艺，点亮航灯解锁新等级。"
+			else:
+				copy[0][2]="@Q / E@ 换矿区，@M@ 航灯，@T@ 舰载工艺。"
+				copy[2][2]="还需点亮十五盏外区航灯，记录见 @M@。" if stranded else "点亮各地航灯，解锁新工艺。"
+	if chapter!=1:return copy
 	if Game.s.get("world",{}).has("continent"):
 		if not gamepad:
 			copy[0][2]="@Q / E@ 换经营方式，@J@ 打开常客簿。"

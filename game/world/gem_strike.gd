@@ -20,6 +20,7 @@ static func _proc(f,m:Dictionary,p:Vector2,damage:int,contact_origin:=Vector2.IN
 	if m.hp<=0:return 0
 	var old:int=m.hp
 	f._damage(m,maxi(1,damage),false,false,false,p,contact_origin)
+	if m.hp<=0:f.rhythm.defeat(f.dive,m,p)
 	return old-int(m.hp)
 
 static func resolve(f,gun:Dictionary,confirmed:Array)->void:

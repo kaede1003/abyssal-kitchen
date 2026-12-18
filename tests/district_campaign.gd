@@ -1,0 +1,229 @@
+extends Control
+## Boundary cases independent of the real input walkthrough in story_campaign.
+## Fixtures deliberately exercise the last stamp, deadlines and archive data.
+const D=preload("res://game/core/districts.gd")
+const Archive=preload("res://game/core/fire_archive.gd")
+const Hearth=preload("res://game/world/hearth.gd")
+const Camp=preload("res://game/screen/camp.gd")
+const Cave=preload("res://game/world/caverns.gd")
+var checks:=0
+var errors:=0
+var folder:=""
+
+
+func check(ok:bool,desc:String)->void:
+	checks+=1
+	if not ok:
+		errors+=1
+		push_error(desc)
+
+
+func reload()->void:
+	var slot:=Game.slot
+	check(Game.storage.write(slot,Game.s,true) and Game.read_slot(slot) and not Game.storage.recovered,"Save active field and archive")
+
+
+func prepare()->void:
+	Game.new_game("story")
+	Game.go("base")
+	Game.s.clues=3
+	Game.s.boss_dead=true
+	Game.s.fuel=8
+	check(not Game.move_district(1),"Broken hull")
+	for rank in range(1,4):
+		Game.s.repaired=rank
+		check(D.unlocked(Game.s)==8*rank-1,"Repair opens a bank")
+		check(not Game.move_district(-1) and not Game.move_district(8*rank),"Reject unreachable index")
+	check(not Game.launch(),"A repaired engine alone cannot clear the belt")
+
+
+func boundaries()->void:
+	prepare()
+	Game.s.world.sites={"progress":{"R001":{"open":true},"R002":{"looted":true}}}
+	check(not D.survey(Game.s).proof[0],"Cross-room auto-open and bypass do not constitute a solution")
+	Game.s.world.sites.progress.R001.looted=true
+	check(D.survey(Game.s).proof[0],"Open and loot the same room")
+	Game.s.world.erase("sites")
+	for key in ["0","10","-10","20"]:Game.s.world.get_or_add("soundings",{})[key]=14
+	Game.s.world.elites={"26":1,"58":1,"92":1}
+	check(D.survey(Game.s).tier==0,"No actual table order")
+	Game.s.world.landing_catch={"day":Game.s.day,"food":{"meat":1}}
+	D.supper(Game,{"local_meals":1,"local_dishes":{"grill":1}})
+	check(D.survey(Game.s).tier==1 and D.count(Game.s)==0,"Home is a research project but not an outer lamp")
+	Game.s.world.erase("landing_catch")
+	Game.s.world.guardian_hp=0
+	Game.s.world.caches=[{"x":5,"y":20,"items":{"ore":3},"kind":"lost"}]
+	Game.s.world.tunnels={"288":"air"}
+	for i in range(1,16):
+		check(Game.move_district(i),"Visit district "+str(i))
+		check(Game.s.seed_id==42 and Game.cave_seed()!=42 and not Game.s.boss_dead,"Independent local guardian")
+		for x in [-10,0,20,40]:
+			Game.s.site_x=x
+			D.landed(Game.s,true,46)
+			D.landed(Game.s,false,13)
+			check(not Game.s.world.has("soundings") or not Game.s.world.soundings.has(str(x)),"No dead or shallow exploits")
+			D.landed(Game.s,false,14)
+		Game.s.world.elites={"26":1,"58":1}
+		Game.s.world.deep_harvest={"pearls":Game.s.day}
+		D.landed(Game.s,false,48)
+		check(D.survey(Game.s).n==2,"Missing cargo is not a successful recovery")
+		Game.s.bag.pearls=1
+		D.landed(Game.s,false,48)
+		Game.s.bag.clear()
+		Game.s.world.landing_catch={"day":Game.s.day,"food":{}}
+		var r:={"local_meals":1,"local_dishes":{"rice":1}}
+		D.supper(Game,r)
+		D.supper(Game,r)
+		Game.s.world.erase("landing_catch")
+		check(D.count(Game.s)==i and D.home_clear(Game.s),"Exactly one stamp per district")
+		check(Game.can_leave()==(i>=15),"Fifteenth beacon unlocks flight")
+	reload()
+	check(Game.move_district(0),"Return to the original winch")
+	check(Game.s.boss_dead and Game.s.world.guardian_hp==0,"Home guardian is still dead")
+	check(Game.s.world.caches[0].items.ore==3 and Game.s.world.tunnels["288"]=="air","Caches and tunnels survive")
+	check(Game.move_district(12) and Game.s.world.salvage.pearls==Game.s.day,"Reopen sleeping field")
+	check(Game.can_leave() and Game.launch(),"Ready while abroad")
+	Game.finish_takeoff()
+	Game.finish_credits()
+	check(Game.fly_to(4) and Game.advance_flight(9.) and Game.land(4),"Travel to second planet")
+	Game.go("base")
+	check(D.count(Game.s)==0 and Game.Research.progress(Game.s)==16,"Fresh planet retains research")
+	Game.s.fuel=8
+	check(Game.launch(),"Leave without a compulsory rebuild")
+	Game.finish_takeoff()
+	check(Game.fly_to(Game.Nav.ORIGIN) and Game.advance_flight(9.) and Game.land(Game.Nav.ORIGIN),"Return from orbit")
+	Game.go("base")
+	check(Game.s.world.district==12 and D.count(Game.s)==15,"Original sector and lights remembered")
+	reload()
+	check(Game.move_district(0) and Game.s.boss_dead,"Original region accessible after landing")
+	Game.s.evening=true
+	check(not Game.move_district(1),"Lock berth before service")
+	Game.s.evening=false
+	var malformed:Dictionary=Game.s.world.atlas.hold["1"]
+	var size:int=malformed.size
+	malformed.size=0
+	check(not Game.move_district(1) and Game.s.world.district==0,"Refuse damaged archive without losing work")
+	malformed.size=size
+	var poisoned:=JSON.stringify({"field":{"district":1},"boss":false}).to_utf8_buffer()
+	Game.s.world.atlas.hold["1"]={"size":poisoned.size(),"data":Marshalls.raw_to_base64(poisoned.compress(FileAccess.COMPRESSION_ZSTD))}
+	check(not Game.move_district(1) and Game.s.world.district==0,"Rejected archive lacks guardian identity")
+	Game.s.world.atlas.hold["1"]=malformed
+	check(Game.move_district(1),"Healthy archive still accessible")
+
+
+func legacy()->void:
+	prepare()
+	Game.s.world.erase("atlas")
+	Game.s.world.erase("district")
+	Game.s.world.erase("theme")
+	Game.s.world.tunnels={"875":"air"}
+	Game.s.research={"stars":{"654":12},"levels":{"torque":2},"rig":"torque"}
+	reload()
+	check(not D.needs_route(Game.s) and Game.can_leave(),"Preserve M4 departure permit")
+	check(Game.s.world.tunnels.has("875") and Game.attr("drill")>1.15,"Migration keeps old digs and installed engineering")
+	check(Game.move_district(1) and Game.move_district(0),"Use new berths on a migrated planet")
+	check(Game.s.world.tunnels.has("875") and Game.can_leave(),"No new obligation on return")
+	for key in ["hold","pages","done","stars"]:
+		var bad:=Game.s.duplicate(true)
+		bad.world.atlas[key]=[]
+		check(not Game.storage._valid(bad),"Reject invalid "+key)
+
+
+func catalogue()->void:
+	prepare()
+	var rewarded:={}
+	for i in 24:
+		if i>0:check(Game.move_district(i),"Recipe field")
+		var w:Dictionary=Game.s.world
+		w.hearths={}
+		for number in range(1,33):
+			var id:="R%03d"%number
+			w.hearths[id]=3
+			check(Archive.resolve(Game).is_empty(),"An unfinished round pays nothing")
+			w.hearths[id]=4
+			for gift in Archive.resolve(Game):
+				check(Game.Records.row(gift).get("kind")=="料理" and not rewarded.has(gift) and Game.count(gift)==1,"One edible recipe per page")
+				rewarded[gift]=true
+			check(Archive.resolve(Game).is_empty(),"Cannot redeem twice")
+			if i==23 and number==1:check(Archive.ending(Game.s)=="灯下有家","All districts welcome the chef")
+		check(Hearth.score(w)==32,"No lost chambers")
+		if i%8==7:reload()
+	check(rewarded.size()==96 and Game.s.world.atlas.kitchen.count==768 and Archive.ending(Game.s)=="一颗星的团圆饭","All 96 original recipe cards and full ending")
+	check(Game.move_district(0) and Archive.resolve(Game).is_empty(),"No double collection on revisit")
+	var total_time:=Archive.ALL*Hearth.CYCLE*Hearth.ROUNDS
+	print("Optional challenge schedule, not a timed playthrough · ",total_time," seconds · ",rewarded.size()," dishes")
+
+
+func generation()->void:
+	var variants:={}
+	for key in range(1000,1256):
+		var state:={"mode":"endless","seed_id":key,"world":{"atlas":{}}}
+		var regions:={}
+		var seeds:={}
+		for i in 24:
+			var region:=D.theme(state,i)
+			var local:=D.seed_for(state,i)
+			var dim:=Cave.dimensions(local,false)
+			var wells:=Cave.docks(dim.x/2)
+			check(not seeds.has(local) and wells.size()>=9 and dim.y<=192,"Real district size and dock budget")
+			seeds[local]=true
+			regions[region]=true
+			var signature:=Hearth.plan(local,i,2,region)
+			var distinct:={}
+			for step in signature:distinct[step[0]]=true
+			check(distinct.size()==4 and signature==Hearth.plan(local,i,2,region),"Deterministic changing trials")
+			variants[hash(signature)]=true
+		check(regions.size()==16,"No missing habitat")
+	check(variants.size()>4000,"Hundreds of route variants")
+	print("Seed matrix · 256 planets · 6144 independently sampled districts · ",variants.size()," distinct first eastern sequences")
+
+
+func picture(id:String)->void:
+	if folder.is_empty():return
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	check(get_viewport().get_texture().get_image().save_png(folder.path_join(id+".png"))==OK,"Capture")
+
+
+func menu()->void:
+	prepare()
+	var c:=Camp.new()
+	add_child(c)
+	var event:=InputEventKey.new()
+	event.keycode=KEY_E
+	event.pressed=true
+	c._unhandled_input(event)
+	check(Game.s.world.district==1,"Surface changes field directly")
+	c.view._process(3.1)
+	await picture("camp")
+	event.keycode=KEY_M
+	c._unhandled_input(event)
+	check(c.modal_id=="district","Open paper record")
+	for i in 5:
+		await picture("page"+str(i))
+		c.overlay._flip()
+	c.close_modal()
+	c.change_district(-1)
+	check(Game.s.world.district==0 and Game.cave_seed()==42,"Return to ground zero")
+	c.free()
+
+
+func _ready()->void:
+	Game.test_mode=true
+	Sound.set_levels(0,0,0)
+	Game.storage.folder="user://atlas-"+str(OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(Game.storage.folder)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			folder=arg.trim_prefix("--shots=")
+			DirAccess.make_dir_recursive_absolute(folder)
+	generation()
+	boundaries()
+	legacy()
+	catalogue()
+	await menu()
+	for path in DirAccess.get_files_at(Game.storage.folder):DirAccess.remove_absolute(Game.storage.folder.path_join(path))
+	DirAccess.remove_absolute(Game.storage.folder)
+	await Sound.shutdown()
+	print("DISTRICT CAMPAIGN · ",checks," checks | ",errors," failed")
+	get_tree().quit(int(errors>0))

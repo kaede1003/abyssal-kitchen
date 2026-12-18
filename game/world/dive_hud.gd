@@ -71,6 +71,9 @@ class SurveyTip extends Control:
 			return ""
 		var p: Vector2 = at / 3.0 + dive.view.cam
 		if not dive.surveyed(dive.tile_at(p)):return ""
+		if "hearth" in dive:
+			var stoke:=str(dive.hearth.tip(dive,p))
+			if not stoke.is_empty():return stoke
 		for cache in dive.caches:
 			if p.distance_squared_to(dive.cache_pos(cache)) < 196.0:
 				var label := "遗失包" if cache.kind == "lost" else ("落果" if cache.kind=="fruit" else "物资箱")
@@ -114,6 +117,8 @@ class SurveyTip extends Control:
 				if foe.get("elite",0)>0:
 					var zone:int=dive.fauna.Elites.Salvo.biome()
 					if zone>=0:action+="\n"+dive.fauna.Elites.Salvo.HINTS[zone]
+				var tactics:=preload("res://game/world/district_hunters.gd").hint(foe)
+				if not tactics.is_empty():action+="\n"+tactics
 				if boss or foe.get("elite",0)>0:return name_text+"\n"+action
 				return "%s    %d / %d\n%s" % [name_text, foe.hp, foe.total, action]
 		var tile: Vector2i = dive.tile_at(p)
@@ -273,6 +278,8 @@ func _tooltips() -> void:
 	for part in Game.s.modules:extras.append(Game.item_name(part))
 	_regions.weapon.tooltip_text = "%s    攻击 %s    间隔 %.2f 秒\nQ 换用%s    C 查看配件\n右键攻击    K 自动锁定" % [
 		gun.get("mode",Game.item_name(Game.s.weapon)),values,gun.cooldown,Game.item_name(Game.Arsenal.spare(Game.s))]
+	if gun.id=="blade":_regions.weapon.tooltip_text+="\n瞄准蓄力将满的敌人，金光亮时点按反击。"
+	_regions.weapon.tooltip_text+="\n连续击破三个敌人可补充喷气燃料。"
 	if dive.has_method("mode_tip") and not dive.mode_tip().is_empty():
 		_regions.weapon.tooltip_text+="\n"+dive.mode_tip()
 	var feed:=Game.Arsenal.Magazines.tip(Game.s,gun.id)
@@ -363,6 +370,7 @@ func _draw() -> void:
 	_equipment()
 	if _has_boss():
 		_guardian()
+	elif "hearth" in dive:dive.hearth.meter(self)
 	_status()
 
 
@@ -387,7 +395,7 @@ func _vitals() -> void:
 func _bearing() -> void:
 	var cell:Vector2i=dive.tile_at(dive.actor)
 	var regions=preload("res://game/world/habitats.gd")
-	var title: String = regions.NAMES[regions.zone_at(cell.x,cell.y,Game.s.seed_id,Game.s.climate)] if dive.depth>0 else "地表井口"
+	var title: String = regions.NAMES[regions.zone_at(cell.x,cell.y,Game.cave_seed(),Game.s.climate)] if dive.depth>0 else "地表井口"
 	var amount: float = clampf(dive.rope.length / maxf(dive.rope.max_length, 1.0), 0.0, 1.0)
 	var color := ALERT if amount >= 0.97 else (Dial.SEA if dive.suspended else Color("ffcb73"))
 	Dial.backing(self, NAVIGATOR)
@@ -576,6 +584,17 @@ func float_text(p: Vector2, text: String, color: Color, pickup: bool = false) ->
 	if _notes.size() >= 9:
 		_notes.pop_front()
 	_notes.append({"p": p, "text": text, "age": 0.0, "color": color})
+
+
+# One short caption on the pilot side of the fight. A piercing shot
+# can earn both milestones in a single frame, alongside several drops.
+func combo_notice(text:String,color:Color) -> void:
+	for i in range(_notes.size()-1,-1,-1):
+		if _notes[i].get("combo",false):_notes.remove_at(i)
+	var p:Vector2=dive.actor+Vector2(-19*dive.facing,-26)
+	p.x=clampf(p.x,dive.view.cam.x+31,dive.view.cam.x+449)
+	float_text(p,text,color)
+	_notes.back().combo=true
 
 
 func _floaters() -> void:

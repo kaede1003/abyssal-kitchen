@@ -92,7 +92,10 @@ func _ready()->void:
 		Game.give("core")
 		Game.s.clues=3
 		Game.s.fuel=12
-		check(Game.repair() and Game.can_leave() and Game.launch(),"Repair and depart")
+		check(Game.repair() and not Game.can_leave() and not Game.launch(),"New campaign still needs the coastal network")
+		# Preserve pre-network saves at the end of the original M4 route.
+		Game.s.world.erase("atlas")
+		check(Game.can_leave() and Game.launch(),"Original repaired campaign can depart")
 		Game.finish_takeoff()
 		Game.finish_credits()
 		check(Game.fly_to(2) and Game.advance_flight(9) and Game.land(2),"New planet")

@@ -11,6 +11,7 @@ const C = preload("res://game/core/catalog.gd")
 const Cave = preload("res://game/world/caverns.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Freight=preload("res://game/core/freight.gd")
+const Research=preload("res://game/core/research.gd")
 const NAV := ["装备强化","餐厅设施","仓库补给","维修船坞","航行日志"]
 const SYMBOLS := ["drill","stove","pack","repair","journal"]
 const SUBPAGES := ["quest","log","trophies"]
@@ -66,6 +67,8 @@ func key_pressed(code: Key) -> void:
 		_swap()
 	elif code==KEY_X and page==0:
 		_armory()
+	elif code==KEY_T and page==0 and Research.available(Game.s):
+		_open("research")
 	elif code==KEY_F and page==4:
 		_freight()
 	elif code in [KEY_PAGEUP,KEY_PAGEDOWN] and page==4 and pick[4]=="log":
@@ -200,6 +203,8 @@ func _upgrades(host: Control) -> void:
 		L.link(host,"Profile",Rect2(EDGE,695,165,64),"cook","主厨机体",_open.bind("chef"),"人物装备    C\n"+stats,Ink.Fog,21)
 		L.link(host,"Swap",Rect2(254,695,217,64),other,"换用"+Game.item_name(other),_swap,"切换主武器    Q")
 		L.link(host,"Armory",Rect2(492,695,209,64),"scatter","武器与配件",_armory,"打开武装台    X",Ink.Gold)
+		if Research.available(s):
+			L.link(host,"Research",Rect2(721,695,206,64),"chip","舰载工艺",_open.bind("research"),"工艺研究    T\n已完成 %d 处矿区，研究随船保留。"%Research.progress(s),Ink.Aqua)
 	else:
 		var seats: int = s.base_seats+s.shop.seats
 		var summary := "%d 席    机库 %d 级    厨师 %d 级    保安 %d 级" % [seats,s.shop.hangar,s.shop.cook,s.shop.guard]
@@ -431,8 +436,10 @@ func _dock(host: Control) -> void:
 	if not ready:
 		if s.repaired<3:
 			status = "还有 %d 项待修复" % (3-s.repaired)
-		elif s.mode=="story" and not s.boss_dead:
-			status = "古门守卫还在"
+		elif s.mode=="story" and not Game.Districts.home_clear(s):
+			status="着陆坡古门守卫还在"
+		elif Game.Districts.needs_route(s):
+			status="还需点亮 %d 处外区信标"%(Game.Districts.TARGET-Game.Districts.count(s))
 		elif s.mode=="story" and s.clues<3:
 			status = "还缺 %d 条古门情报" % (3-s.clues)
 		else:
@@ -441,6 +448,8 @@ func _dock(host: Control) -> void:
 	var source := "每服务 3 位满意食客可得 1 份星酵，也能在黑市购入燃料。"
 	if s.world.has("continent"):
 		source = "招待三人并端上一份当日鲜味，可得一份星酵。带货返航后也可以找灰帽商人。"
+	if Game.Districts.needs_route(s) and s.repaired==3:
+		source="白天 Q / E 换矿区。每区从四口井下潜 14 米、带回三类发现、供应一单当日鲜味。"
 	var hint := "查看转让与航行费用" if ready else source
 	L.action(host,"Leave",Rect2(1092,692,282,73),"ship","收舱启航" if s.mode=="story" else "打开星图",_leave,hint,ready)
 
@@ -521,7 +530,7 @@ func _quest(host: Control) -> void:
 		if i<2: L.rule(host,EDGE+67,y+91,359)
 	var place := "当地食客也许知道飞船需要什么。"
 	if s.clues>0:
-		place = "横坐标  %+d     ·     古门深度  %d m" % [Cave.vault_column(s.seed_id,s.world.has("continent")),Game.gate_depth()]
+		place = "横坐标  %+d     ·     古门深度  %d m" % [Cave.vault_column(Game.cave_seed(),s.world.has("continent")),Game.gate_depth()]
 	L.label(host,place,EDGE,680,553,54,21,Ink.Aqua)
 	if s.boss_dead:
 		L.label(host,"古门守卫已击败",EDGE,730,373,50,21,Ink.Gold)

@@ -108,13 +108,16 @@ static func _bake_sand()->Texture2D:
 		var drift:=sin(phase*2)*3.5+sin(phase*3)*2.8+sin(phase*7)*.81
 		for y in 120:
 			var t:=y*TAU/120
-			var strata:=t*5+phase+drift*.48+.31*sin(phase+t*2)
-			var hue:=.35+.19*sin(strata)+.10*sin(strata*2)+.06*sin(t*9+phase+drift)
+			var strata:=t*5+phase+drift*.31+.47*sin(phase+t*2)
+			var slope:=sin(strata)+.38*sin(strata*2)+.23*sin(t*9+phase+drift)
+			var hue:float=.37+.063*floor(2.6*slope)+.12*sin(t+drift*.4)
+			if slope>1.05:hue+=.19
+			if slope<-.78:hue-=.12
 			var h:=absi(hash(Vector2i(x,y)))
 			if h%17==0:hue+=.19
 			elif h%29==0:hue-=.23
 			var shade:=Shadow.lerp(Sand,clampf(hue,0,1))
-			if h%301==0:shade=Color("e7b775")
+			if h%401==0:shade=Color("e7b775")
 			img.set_pixel(x,y,shade)
 	return ImageTexture.create_from_image(img)
 
@@ -138,15 +141,30 @@ static func sand(c:CanvasItem,p:Vector2,x:int,y:int,above:bool,below:bool,moving
 			var v:=posmod(h+int(t*121),28)-4
 			c.draw_rect(Rect2(p+Vector2(j,v),Vector2(.5,1.5)),Color("ffd18fb6"))
 	if moving:return
-	for side in [-1,1]:
-		if mine.tile(x+side,y)=="sand":continue
-		var edge:=0 if side==-1 else 20
-		for j in 10:
-			var n:=absi(hash(Vector2i(x+side,y*10+j)))
-			var span:=1.5+.5*(n%4)
-			var at:=p+Vector2(edge-(span if side==1 else 0),j*2)
-			c.draw_rect(Rect2(at,Vector2(span,2)),Color("48263959"))
-			if n%3==0:c.draw_rect(Rect2(at+Vector2(1,1),Vector2(1,.5)),Color("e69655c9"))
+	# Silt follows the actual bank. A jagged, undercut contact runs in
+	# world coordinates and disappears the instant the neighbour falls.
+	for normal:Vector2i in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.UP]:
+		var tile:String=mine.tile(x+normal.x,y+normal.y)
+		if tile=="sand":continue
+		var held:bool=mine.solid(x+normal.x,y+normal.y)
+		if normal.y and not held:continue
+		for k in 10:
+			var at:=(y if normal.x else x)*10+k
+			var code:=absi(hash(Vector2i(at/3,normal.x*x+normal.y*y)))
+			var length:=roundf(2.5+1.25*sin(at*.74)+.62*cos(at*2.04)+code%3)
+			var penetration:=.5*(code%4) if held else 0.0
+			var along:=Vector2(0,k*2) if normal.x else Vector2(k*2,0)
+			var step:=Vector2(0,2) if normal.x else Vector2(2,0)
+			var axis:=Vector2(normal)
+			var start:=p+Vector2(maxi(0,normal.x),maxi(0,normal.y))*20+along
+			var width:=maxf(1.0,length*.68)
+			var base:=start-axis*width
+			c.draw_rect(Rect2(base,step+axis*(width+penetration)).abs(),Color("351a2aac"))
+			if code%3==0:
+				c.draw_rect(Rect2(base-axis,step+axis*1.0).abs(),Color("ffbe6573"))
+			if held and code%4==0 and k%3==1:
+				var chip:=(start+axis*(1+code%3)).snapped(Vector2.ONE*.5)
+				c.draw_rect(Rect2(chip,Vector2(1.5,.5)),Color("d18951a0"))
 
 
 static func draw(c:CanvasItem,p:Vector2,kind:String,h:int,x:int,y:int,above:bool,below:bool,moving:=false,t:=0.0,mine=null)->void:

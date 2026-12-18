@@ -21,6 +21,8 @@ const WEATHER := [
 ]
 var horizon := Horizon.new()
 var echoes := Echoes.new()
+var district := 0
+var theme := 0
 var climate := 0
 var seed_id := 0
 var motion := true
@@ -36,6 +38,11 @@ func _planet(c: CanvasItem, mine) -> void:
 		var session := c.get_node_or_null("/root/Game")
 		if session and "s" in session:
 			var state: Dictionary = session.get("s")
+			var world:Dictionary=state.get("world",{})
+			district=clampi(int(world.get("district",0)),0,23)
+			theme=clampi(int(world.get("theme",0)),0,16)
+			horizon.theme=theme
+			horizon.district=district
 			sky = clampi(int(state.get("climate", 0)), 0, 7)
 			var settings: Dictionary = session.get("settings")
 			motion = bool(settings.get("motion", true))

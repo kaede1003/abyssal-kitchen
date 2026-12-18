@@ -4,6 +4,7 @@ extends RefCounted
 ## these same capsules. One impact per volley, even across a save.
 const Records = preload("res://game/field/records.gd")
 const Shell = preload("res://game/world/dive_resonance.gd")
+const District = preload("res://game/world/district_ward.gd")
 const Stage = preload("res://game/world/warden_stage.gd")
 const PATTERNS := ["", "tongue", "roll", "dunes", "vine", "drip", "surf", "spores", "prism",
 	"undertow", "chord", "eclipse", "ferry", "pole", "", "smelter", "chime"]
@@ -56,7 +57,7 @@ func title() -> String:
 
 
 func advice() -> String:
-	return ADVICE[no] + "\n蓄力时脉冲三倍，热能刃双倍。临击挥刃可格挡。"
+	return ADVICE[no] + District.advice() + "\n蓄力时脉冲三倍，热能刃双倍。临击挥刃可格挡。"
 
 
 func health(multiplier: float) -> int:
@@ -101,6 +102,8 @@ func pose(d, m: Dictionary, dt: float) -> void:
 				12: m.p.x += 21 * swing * m.flow
 				13: m.p += Vector2(17 * face * m.flow, -9) * swing
 				15: m.p.y += 4 * swing
+			if m.has("fury"):
+				m.p=Vector2(m.anchor_x,m.anchor_y)+District.recoil(m,face,s)
 	else:
 		if no == 11 and m.hp * 2 <= m.total and int(m.round) % 2 == 1:
 			face *= -1
@@ -176,6 +179,9 @@ func prepare(f, m: Dictionary) -> void:
 	m.round = int(m.round) + 1
 	m.duration = maxf(0.68, float(profile.warn) * (0.89 if m.phase2 else 1.0) / float(m.get("attack_speed",1.0)))
 	m.timer = m.duration
+	if District.prepare(self,f,m):
+		Sound.fx("charge")
+		return
 	var dir := float(m.flow) * face
 	var a: Vector2 = m.p
 	var p: Vector2 = d.actor
@@ -364,6 +370,9 @@ func resolve(f, m: Dictionary) -> void:
 func finish(f, m: Dictionary) -> void:
 	if not m.grazed:
 		m.counter = 1.2 if no in [4, 5, 9, 16] else 0.88
+		if m.has("fury"):
+			m.counter = 1.38
+			f.dive.view.burst(m.p,Color("82ffe3"),11,61)
 		f.dive.view.ring(m.p, Color("82ffe3"), 34, 0.34)
 		if no == 16 and m.phase2:
 			# Evading all marked echoes returns a pulse to the clock.
@@ -373,3 +382,4 @@ func finish(f, m: Dictionary) -> void:
 
 func draw(f, c: CanvasItem, t: float, m: Dictionary) -> void:
 	_stage.draw(self, f, c, t, m)
+	District.draw(c,m,m.p-f.dive.view.cam,t)
