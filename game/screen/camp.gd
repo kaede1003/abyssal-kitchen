@@ -274,14 +274,39 @@ func _debrief() -> void:
 			UI.label(p,"%s ×%d" % [Game.item_name(id),data.haul[id]],Rect2(x+52,y,205,48),20)
 			i+=1
 		if pages>1:
-			var prev:=Instruments.key(p,"left",Rect2(635,321,55,52),_flip.bind(-1),"上一页")
-			var nxt:=Instruments.key(p,"right",Rect2(786,321,55,52),_flip.bind(1),"下一页")
+			var prev:=Instruments.key(p,"left",Rect2(635,315,55,50),_flip.bind(-1),"上一页")
+			var nxt:=Instruments.key(p,"right",Rect2(786,315,55,50),_flip.bind(1),"下一页")
 			prev.disabled=haul_page==0
 			nxt.disabled=haul_page==pages-1
-			Ink.label(p,"%d / %d"%[haul_page+1,pages],Rect2(689,322,98,52),22,Ink.White,UI.CENTER)
-		UI.label(p,"已入仓  ·  %d 种"%data.haul.size(),Rect2(43,327,779,40),19,UI.DIM)
-	Ink.link(p,Rect2(70,398,273,76),"repair","地表整备",close_modal,"返回地表    Esc",Ink.White,24)
-	Ink.main(p,Rect2(559,401,280,71),"dinner","备菜营业",Game.start_dinner,"进入晚市    Enter")
+			Ink.label(p,"%d / %d"%[haul_page+1,pages],Rect2(689,316,98,50),22,Ink.White,UI.CENTER)
+		UI.label(p,"已入仓  ·  %d 种"%data.haul.size(),Rect2(43,322,360,36),19,UI.DIM)
+	if not data.dead and Game.s.world.has("atlas"):
+		var s:=Game.s
+		var D=preload("res://game/core/districts.gd")
+		var Meals=preload("res://game/core/shore_suppers.gd")
+		var Hearth=preload("res://game/world/hearth.gd")
+		var scan:=D.survey(s)
+		var order:=Meals.request(s)
+		var note_text:=""
+		var note_col:=UI.SKY
+		var note_tip:=""
+		if not order.is_empty() and int(order.get("left",1))==0:
+			var dish_name:String=Game.recipes()[order.dish].name
+			var fresh_ready:bool=Meals.fresh_for(order.dish)
+			note_col=Ink.Gold if fresh_ready else UI.AMBER
+			note_text="深井饭盒就绪  ·  今晚供应当日鲜味「%s」可收来信"%dish_name if fresh_ready else "深井饭盒就绪  ·  需当日鲜料烹饪「%s」才可收信"%dish_name
+			note_tip="前往晚市备菜页，带有信封徽章的菜品即为本区来信订单。"
+		elif scan.tier==0 and scan.seats.size()>=4 and scan.n>=3 and scan.food.is_empty():
+			note_col=Ink.Aqua
+			note_text="信标即将点亮  ·  今晚供应一份当日鲜味即可点亮「%s」"%D.NAMES[int(s.world.district)]
+			note_tip="打烊结算后点亮本区信标并记录舰载研究进度。"
+		else:
+			note_text="%s  ·  井口 %d / 4  ·  发现 %d / 3  ·  遗灶复燃 %d 处"%[D.NAMES[int(s.world.district)],scan.seats.size(),scan.n,Hearth.score(s.world)]
+			note_tip="按 M 打开深井记录查看本区详情与 24 区航灯总览。"
+		var strip:=UI.label(p,note_text,Rect2(43,360,820,34),19,note_col)
+		UI.tip(strip,note_tip)
+	Ink.link(p,Rect2(70,404,273,76),"repair","地表整备",close_modal,"返回地表    Esc",Ink.White,24)
+	Ink.main(p,Rect2(559,407,280,71),"dinner","备菜营业",Game.start_dinner,"进入晚市    Enter")
 
 func _flip(dir:int)->void:
 	haul_page+=dir

@@ -124,7 +124,34 @@ static func _sector_rect(idx:int)->Rect2:
 	return Rect2(GRID_ORIGIN+Vector2((idx%6)*GRID_STEP.x,(idx/6)*GRID_STEP.y),GRID_CELL)
 
 
+static func _lost_districts(w:Dictionary)->Array[int]:
+	var found:Array[int]=[]
+	var here:=int(w.get("district",0))
+	if w.get("lost",[]).size()>0:found.append(here)
+	var pages:Dictionary=w.get("atlas",{}).get("pages",{})
+	for k in pages:
+		var idx:=int(k)
+		if idx!=here and int(pages[k].get("lost",0))>0 and idx not in found:
+			found.append(idx)
+	found.sort()
+	return found
+
+
+static func _lost_tag_rect(slot:int)->Rect2:
+	return Rect2(Vector2(786+(slot%5)*94,530+(slot/5)*34),Vector2(88,28))
+
+
+func _lost_at(point:Vector2)->int:
+	if chapter!=1:return -1
+	var lost:=_lost_districts(Game.s.world)
+	for slot in mini(10,lost.size()):
+		if _lost_tag_rect(slot).has_point(point):
+			return lost[slot]
+	return -1
+
+
 func _sector_at(point:Vector2)->int:
+	if chapter==1:return _lost_at(point)
 	if chapter!=0:return -1
 	var rel:=point-GRID_ORIGIN
 	if rel.x<0 or rel.y<0:return -1
@@ -136,7 +163,7 @@ func _sector_at(point:Vector2)->int:
 
 
 func _gui_input(event:InputEvent)->void:
-	if chapter!=0:return
+	if chapter not in [0,1]:return
 	if event is InputEventMouseMotion:
 		var idx:=_sector_at(event.position)
 		if idx!=_hover_sector:
@@ -192,7 +219,7 @@ func _sector_tip(idx:int)->String:
 		out.append("井口 %d · 发现 %d/8 · 炉火 %d · 饭盒 %d/4"%[int(page.get("wells",0)),int(page.get("n",0)),lit_hearths,letters])
 		if int(page.get("lost",0))>0:out.append("遗失包 %d 处"%int(page.get("lost",0)))
 	if not is_here:
-		out.append("晚市期间不可移泊" if s.evening else "单击直接移泊至此矿区")
+		out.append("晚市期间不可移泊" if s.evening else "单击或按空格直接移泊至此矿区")
 	return "\n".join(out)
 
 
@@ -203,6 +230,13 @@ func _get_tooltip(point:Vector2)->String:
 	if chapter==0:
 		var idx:=_sector_at(point)
 		if idx>=0:return _sector_tip(idx)
+	if chapter==1:
+		var idx:=_lost_at(point)
+		if idx>=0:
+			var is_here:bool=idx==int(Game.s.world.district)
+			var count:int=Game.s.world.get("lost",[]).size() if is_here else int(Game.s.world.atlas.pages.get(str(idx),{}).get("lost",0))
+			var tail:="当前矿区 · 下井按 M 查看回收信标" if is_here else ("晚市期间不可移泊" if Game.s.evening else "单击直接移泊至此矿区取回")
+			return "%s · 遗失包 %d 处\n%s"%[D.NAMES[idx],count,tail]
 	if chapter==3:
 		var group:=int((point.y-203)/42)
 		var x:=int(point.x)-867
@@ -217,6 +251,15 @@ func _get_tooltip(point:Vector2)->String:
 	return ""
 
 
+func _step_sector(delta:int)->void:
+	var cap:=D.unlocked(Game.s)
+	if chapter!=0 or cap<=0:return
+	var cur:=_hover_sector if _hover_sector>=0 else int(Game.s.world.district)
+	_hover_sector=posmod(cur+delta,cap+1)
+	Sound.fx("select")
+	queue_redraw()
+
+
 func _unhandled_input(e:InputEvent)->void:
 	if not e is InputEventKey or not e.pressed or e.echo:return
 	get_viewport().set_input_as_handled()
@@ -225,8 +268,16 @@ func _unhandled_input(e:InputEvent)->void:
 		return
 	match e.keycode:
 		KEY_ESCAPE,KEY_M:closed.emit()
-		KEY_RIGHT,KEY_D,KEY_ENTER:_flip()
-		KEY_LEFT,KEY_A:_flip(-1)
+		KEY_RIGHT,KEY_D,KEY_ENTER,KEY_E:_flip()
+		KEY_LEFT,KEY_A,KEY_Q:_flip(-1)
+		KEY_UP:_step_sector(-1)
+		KEY_DOWN:_step_sector(1)
+		KEY_SPACE:
+			if chapter==0 and _hover_sector>=0 and _hover_sector!=int(Game.s.world.district):
+				if _hover_sector<=D.unlocked(Game.s) and not Game.s.evening:
+					relocated.emit(_hover_sector)
+				else:
+					Sound.fx("deny")
 
 
 func line(x:int,y:int,text:String,px:=22,color:=INK,width:=480)->void:
@@ -355,10 +406,18 @@ func _draw()->void:
 		var book:Dictionary=w.atlas.get("kitchen",{})
 		line(791,460,"全星复燃    %d 处    ·    %d 道旧菜单"%[book.get("count",0),book.get("pages",0)],20,TEAL)
 		line(791,515,"失物记录",24,RED)
-		var lost:PackedStringArray=[]
-		for k in w.atlas.pages:
-			if w.atlas.pages[k].get("lost",0)>0:lost.append(D.NAMES[int(k)])
-		line(791,558,"、".join(lost) if not lost.is_empty() else "暂无遗失包。",21)
+		var lost:=_lost_districts(w)
+		if lost.is_empty():
+			line(791,558,"暂无遗失包。",21,FADE)
+		else:
+			for slot in mini(10,lost.size()):
+				var idx:int=lost[slot]
+				var tag:=_lost_tag_rect(slot)
+				var hot:bool=idx==_hover_sector
+				var is_here:bool=idx==i
+				draw_rect(tag,Color("ad432e2e") if hot else Color("ad432e16"))
+				draw_rect(tag,RED if (hot or is_here) else Color("ad432e88"),false,1.8 if hot else 1.2)
+				Ink.text(self,tag.position+Vector2(0,20),D.NAMES[idx],16,RED if (hot or is_here) else INK,tag.size.x,UI.CENTER,false)
 	elif chapter==2:
 		line(788,144,"沿岸来信",36,RED)
 		for j in 6:
@@ -410,6 +469,7 @@ func _suppers(s:Dictionary)->void:
 	var order:=Meals.request(s)
 	var gift:Array=Meals.REWARDS[rank]
 	var dish:String=Game.recipes()[order.dish].name
+	var fresh_ready:bool=Meals.fresh_for(order.dish)
 	var hint:="先下井勘查，返船后可查遗迹入口。"
 	if not order.left:
 		hint="已备妥，今晚试试把它选作招牌菜。"
@@ -418,6 +478,8 @@ func _suppers(s:Dictionary)->void:
 		hint="入口线索   ·   %s %d 格，深 %d 米"%["东" if spot.x>=0 else "西",absi(spot.x),spot.y]
 	line(790,428,Meals.BANDS[rank]+("  ·  还需复燃 %d 处遗灶"%order.left if order.left else "  ·  炉火已齐"),23,TEAL)
 	line(790,468,hint,21,FADE)
-	line(790,514,"当日鲜味上桌  ·  "+dish,23,INK)
+	Cast.item(self,Vector2(804,507),order.dish,1.75)
+	line(834,516,"当日鲜味上桌  ·  "+dish,22,INK,275)
+	line(1110,516,"✓ 鲜料已备" if fresh_ready else "待采鲜料",18,TEAL if fresh_ready else FADE,126)
 	Cast.item(self,Vector2(804,556),gift[0],1.6)
 	line(834,565,"回礼  "+Game.item_name(gift[0])+" ×"+str(gift[1])+"    ·    每晚一封",20,RED)

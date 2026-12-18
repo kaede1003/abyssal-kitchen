@@ -216,10 +216,25 @@ func _ready()->void:
 func _cook()->void:
 	const Meals=preload("res://game/core/shore_suppers.gd")
 	const DinnerUI=preload("res://game/food/dinner.gd")
+	const CampUI=preload("res://game/screen/camp.gd")
 	d.sync_save()
 	Game.finish_dive(false,abs(d.tile_at(d.actor).y))
 	var letter:=Meals.request(Game.s)
-	check(letter.left==0 and letter.dish=="soup","First eastern stove unlocks its letter")
+	check(letter.left==0 and letter.dish=="soup" and Meals.fresh_for("soup"),"First eastern stove unlocks its letter with fresh haul")
+	var arrive:=CampUI.new()
+	arrive.size=preload("res://game/ui/ui.gd").RECT.size
+	arrive.theme=preload("res://game/ui/ui.gd").make_theme()
+	add_child(arrive)
+	arrive.view._process(3.1)
+	var found_debrief_note:=false
+	if is_instance_valid(arrive.overlay):
+		for node in arrive.overlay.find_children("*","Label",true,false):
+			if node.text.contains("深井饭盒就绪") and node.text.contains("灯菇汤"):
+				found_debrief_note=true
+				break
+	check(found_debrief_note,"Return debrief highlights ready Shore Suppers dish")
+	await _picture("debrief-supper")
+	arrive.free()
 	check(Game.start_dinner(),"First stove to tonight's supper")
 	Game.settings.hints=true
 	var ui:=DinnerUI.new()

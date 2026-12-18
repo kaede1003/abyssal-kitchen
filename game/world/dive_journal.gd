@@ -613,7 +613,10 @@ static func _map(root: Control, d) -> void:
 	_close(root, d)
 	UI.icon(root, "map", Vector2(130, 77), 4.13)
 	B.label(root, "洞穴图", Rect2(177, 43, 182, 65), 37)
-	B.label(root, Game.s.planet, Rect2(345, 53, 664, 51), 22, B.Fog)
+	var header_sub: String = Game.s.planet
+	if Game.s.world.has("atlas"):
+		header_sub += "   ·   " + Game.Districts.NAMES[int(Game.s.world.district)]
+	B.label(root, header_sub, Rect2(345, 53, 664, 51), 22, B.Fog)
 	var info := UI.layer(root, Rect2(998, 144, 323, 529))
 	var tile: Vector2i = d.tile_at(d.actor)
 	var zone := Habitat.zone_at(tile.x, tile.y, int(Game.cave_seed()), int(Game.s.get("climate", 0)))

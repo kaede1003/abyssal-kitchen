@@ -270,8 +270,11 @@ func _tooltips() -> void:
 	_regions.drill.tooltip_text = "冲击钻    ·    按住朝前钻\n鼠标左键凿岩，J 加方向键定向开凿。"
 	_regions.health.tooltip_text = "耐久    %d / %d\nA / D 移动    空格跳跃    S 下钻" % [ceili(dive.hp), int(dive.hp_max)]
 	_regions.air_stat.tooltip_text = "氧气    %d / %d    ·    消耗 ×%.2f\n2 使用氧气罐   ·   靠近造氧口补给" % [ceili(dive.oxygen), int(dive.air_max),dive.ambience.rate]
-	_regions.position.tooltip_text = "Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x
-	_regions.minimap.tooltip_text = "Tab / M  ·  洞穴图"
+	var sector_prefix:=""
+	if Game.s.world.has("atlas"):
+		sector_prefix=Game.Districts.NAMES[int(Game.s.world.district)]+"  ·  "
+	_regions.position.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x
+	_regions.minimap.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图"
 	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    按住 F 喷气 · 落地补充" % [dive.rope.length / 20.0, int(Game.attr("rope"))]
 	var gun:Dictionary=dive.weapon_stats()
 	var values:="%d × %d"%[gun.power,gun.count] if gun.id=="scatter" and not gun.has("mode") else str(gun.power)
@@ -367,12 +370,37 @@ func _draw() -> void:
 		return
 	_floaters()
 	_vitals()
+	_rhythm()
 	_bearing()
 	_equipment()
 	if _has_boss():
 		_guardian()
 	elif "hearth" in dive:dive.hearth.meter(self)
 	_status()
+
+
+func _rhythm() -> void:
+	if not dive or not dive.fauna or not dive.fauna.rhythm:
+		return
+	var r = dive.fauna.rhythm
+	if r.streak <= 0 or r.left <= 0.0:
+		return
+	var ratio := clampf(r.left / r.GRACE, 0.0, 1.0)
+	var tone: Color = r.FINISH if r.streak >= 2 else r.COUNTER
+	var box := Rect2(22, 121, 176, 30)
+	draw_style_box(UI.box(Color("081526e2"), Color(tone, 0.78), 10, 1), box)
+	Dial.caption(self, Vector2(52, 134), "连击", 14, Color("cde2ec"), 2)
+	for k in 3:
+		var c := Vector2(88 + k * 21, 134)
+		var lit: bool = k < r.streak
+		var d := 5.5 if lit else 4.2
+		var pts := PackedVector2Array([c + Vector2(0, -d), c + Vector2(d, 0), c + Vector2(0, d), c + Vector2(-d, 0)])
+		draw_colored_polygon(pts, tone if lit else Color("33495e"))
+		if lit:
+			draw_circle(c, 1.7, Color("fff8de"))
+	var bar_bg := Rect2(146, 131, 42, 6)
+	draw_rect(bar_bg, Color("1c2c40"))
+	draw_rect(Rect2(bar_bg.position, Vector2(maxf(2.0, bar_bg.size.x * ratio), bar_bg.size.y)), tone)
 
 
 static func figure_px(regular:int)->int:

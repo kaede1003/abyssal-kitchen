@@ -115,6 +115,7 @@ static func move(game,index:int)->bool:
 			"boss":false,"guard":"B%03d"%region}
 	var record:=_pack(s.world,s)
 	if record.is_empty():return false
+	snapshot(s)
 	if at==0:atlas.crash_guard=s.boss_dead
 	atlas.hold[str(at)]=record
 	atlas.hold.erase(sector)
@@ -159,17 +160,26 @@ static func survey(state:Dictionary)->Dictionary:
 		"tier":3 if full else 2 if middle else 1 if lit else 0}
 
 
+static func snapshot(state:Dictionary)->void:
+	var w:Dictionary=state.world
+	if not w.has("atlas"):return
+	var scan:=survey(state)
+	w.atlas.pages[str(w.district)]={"wells":scan.seats.size(),"n":scan.n,"food":scan.food.size(),"deep":scan.deep,"opened":scan.trail.looted,"lost":w.get("lost",[]).size()}
+
+
 static func landed(s:Dictionary,dead:bool,depth:int)->void:
 	var w:Dictionary=s.world
-	if not w.has("atlas") or dead:return
-	if depth>=14:
-		if not w.has("soundings"):w.soundings={}
-		var shaft:=str(s.site_x)
-		w.soundings[shaft]=maxi(depth,w.soundings.get(shaft,0))
-	for id in SPECIALS:
-		if w.get("deep_harvest",{}).get(id,-1)!=s.day or s.bag.get(id,0)<1:continue
-		if not w.has("salvage"):w.salvage={}
-		w.salvage[id]=s.day
+	if not w.has("atlas"):return
+	if not dead:
+		if depth>=14:
+			if not w.has("soundings"):w.soundings={}
+			var shaft:=str(s.site_x)
+			w.soundings[shaft]=maxi(depth,w.soundings.get(shaft,0))
+		for id in SPECIALS:
+			if w.get("deep_harvest",{}).get(id,-1)!=s.day or s.bag.get(id,0)<1:continue
+			if not w.has("salvage"):w.salvage={}
+			w.salvage[id]=s.day
+	snapshot(s)
 
 
 static func supper(game,r:Dictionary)->void:
@@ -184,7 +194,7 @@ static func supper(game,r:Dictionary)->void:
 	var scan:=survey(s)
 	var key:=str(w.district)
 	var atlas:Dictionary=w.atlas
-	atlas.pages[key]={"wells":scan.seats.size(),"n":scan.n,"food":scan.food.size(),"deep":scan.deep,"opened":scan.trail.looted,"lost":w.get("lost",[]).size()}
+	snapshot(s)
 	if not scan.tier:return
 	var old:=int(atlas.stars.get(key,0))
 	if old>=scan.tier:return

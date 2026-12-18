@@ -70,6 +70,8 @@ func key_pressed(code: Key) -> void:
 		_armory()
 	elif code==KEY_T and page==0 and Research.available(Game.s):
 		_open("research")
+	elif code==KEY_M and page==3 and Game.s.world.has("atlas"):
+		_open("district")
 	elif code==KEY_F and page==4:
 		_freight()
 	elif code in [KEY_PAGEUP,KEY_PAGEDOWN] and page==4 and pick[4]=="log":
@@ -450,7 +452,9 @@ func _dock(host: Control) -> void:
 	if s.world.has("continent"):
 		source = "招待三人并端上一份当日鲜味，可得一份星酵。带货返航后也可以找灰帽商人。"
 	if Game.Districts.needs_route(s) and s.repaired==3:
-		source="白天 Q / E 换矿区。每区从四口井下潜 14 米、带回三类发现、供应一单当日鲜味。"
+		source="白天 Q / E 或按 M 打开深井记录一键移泊。每区四井下潜 14 米、三类发现、一单当日鲜味。"
+	if s.world.has("atlas"):
+		L.link(host,"Beacons",Rect2(RIGHT,624,210,56),"signal","航灯记录",_open.bind("district"),"打开深井记录 · 查看 24 区进度与移泊    M",Ink.Aqua,21)
 	var hint := "查看转让与航行费用" if ready else source
 	L.action(host,"Leave",Rect2(1092,692,282,73),"ship","收舱启航" if s.mode=="story" else "打开星图",_leave,hint,ready)
 

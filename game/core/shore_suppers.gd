@@ -66,6 +66,17 @@ static func deliver(game,r:Dictionary)->bool:
 	return true
 
 
+static func fresh_for(dish:String)->bool:
+	if not Game.local_haul():return false
+	var recipes:Dictionary=Game.recipes()
+	if not recipes.has(dish):return false
+	var extra:Dictionary=preload("res://game/food/shift.gd").specialty(dish)
+	if not extra.is_empty() and Game.local_food_count(extra.item)>0:return true
+	for item in recipes[dish].cost:
+		if Game.local_food_count(item)>0:return true
+	return false
+
+
 static func nourish(d,w:Dictionary)->bool:
 	if chapter(w)<4:return false
 	d.hp=minf(d.hp_max,d.hp+6.0)

@@ -239,6 +239,42 @@ func menu()->void:
 	Game.s.evening=false
 	c.overlay._gui_input(click)
 	check(Game.s.world.district==0 and Game.cave_seed()==42,"Return to ground zero via direct relocate")
+	# Test live lost-bag snapshot across move() and clickable lost-bag tag on chapter 1.
+	check(Game.move_district(5),"Move to district 5 for lost-bag check")
+	Game.s.world.lost=[{"x":6,"y":18}]
+	check(Game.move_district(1),"Move away snapshots lost bag immediately")
+	check(int(Game.s.world.atlas.pages.get("5",{}).get("lost",0))==1,"Live lost-bag count stored on move")
+	event.keycode=KEY_M
+	c._unhandled_input(event)
+	var e_key:=InputEventKey.new()
+	e_key.keycode=KEY_E
+	e_key.pressed=true
+	c.overlay._unhandled_input(e_key)
+	check(c.overlay.chapter==1,"E / RB flips to chapter 1")
+	await picture("page1-lost")
+	var tag0:Vector2=c.overlay._lost_tag_rect(0).get_center()
+	check(c.overlay._get_tooltip(tag0).contains("黑潮港") and c.overlay._get_tooltip(tag0).contains("遗失包"),"Lost-bag tag tooltip")
+	click.position=tag0
+	c.overlay._gui_input(click)
+	check(Game.s.world.district==5 and not is_instance_valid(c.overlay),"Clicking lost-bag tag relocates directly to recover pack")
+	Game.s.world.lost=[]
+	check(Game.move_district(0) and int(Game.s.world.atlas.pages.get("5",{}).get("lost",0))==0,"Cleared lost bag updates snapshot")
+	# Test Dock -> Beacons log shortcut and keyboard Up/Down + Space direct relocate.
+	c.open_book(3)
+	check(c.overlay.frame.find_child("Beacons",true,false)!=null,"Dock exposes Beacons log link")
+	await picture("dock-beacons")
+	c.overlay.key_pressed(KEY_M)
+	check(c.modal_id=="district","M from Dock opens coastal relay log")
+	var down_key:=InputEventKey.new()
+	down_key.keycode=KEY_DOWN
+	down_key.pressed=true
+	c.overlay._unhandled_input(down_key)
+	var space_key:=InputEventKey.new()
+	space_key.keycode=KEY_SPACE
+	space_key.pressed=true
+	c.overlay._unhandled_input(space_key)
+	check(Game.s.world.district==1 and not is_instance_valid(c.overlay),"Up/Down + Space relocates directly from relay log")
+	check(Game.move_district(0) and Game.cave_seed()==42,"Back to ground zero")
 	c.free()
 
 
