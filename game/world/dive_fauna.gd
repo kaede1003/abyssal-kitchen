@@ -5,6 +5,7 @@ extends RefCounted
 const Elites = preload("res://game/world/dive_elites.gd")
 const Borer = preload("res://game/world/dive_borer.gd")
 const Chain = preload("res://game/art/wyrm_chain.gd")
+const Native=preload("res://game/world/planet_fauna.gd")
 const Hound=preload("res://game/world/shadow_hound.gd")
 const Hunt = preload("res://game/world/dive_hunting.gd")
 const Shell = preload("res://game/world/dive_resonance.gd")
@@ -20,10 +21,13 @@ const STATS := {
 	"bat":   ["晶翼蝠", 18, 9, 49.0, 34.0, 104.0, 0.44],
 	"slime": ["沼团", 36, 13, 27.0, 30.0, 74.0, 0.65],
 	"golem": ["熔岩傀儡", 58, 16, 15.0, 126.0, 132.0, 0.98],
+	"sun_tail":["日轮蝎",35,11,0.0,120.0,137.0,.88],
+	"fruit_ape":["投果猿",36,11,0.0,110.0,124.0,.74],
+	"skater":["刀靴企鹅",34,8,0.0,106.0,109.0,.74],
 	"hound": ["咬影犬", 181, 18, 38.0, 78.0, 129.0, .94],
 	"boss":  ["断层吞掘者", 410, 24, 0.0, 318.0, 318.0, 1.30],
 }
-const LOOT := {"hound":"D108", "mole": "chip", "crab": "meat", "bat": "meat", "slime": "spice", "golem": "crystal", "boss": "core"}
+const LOOT := {"sun_tail":"D025","fruit_ape":"D039","skater":"D078","hound":"D108", "mole": "chip", "crab": "meat", "bat": "meat", "slime": "spice", "golem": "crystal", "boss": "core"}
 const BLADE_REACH := 36.0
 const PULSE_REACH := 197.0
 const QUAKES := [-52.0, 0.0, 52.0]
@@ -72,6 +76,9 @@ func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: S
 		return
 	if m.kind=="hound":
 		Hound.draw(self,canvas,m,feet,t)
+		return
+	if m.kind in Native.KINDS:
+		Native.draw(self,canvas,m,feet,t)
 		return
 	BeastArt.paint(self, canvas, feet, t, m, action)
 
@@ -477,6 +484,11 @@ func _defeat(m: Dictionary) -> void:
 	var cell: Vector2i = dive.tile_at(rest)
 	if dive.cave.solid(cell.x, cell.y):
 		rest = dive._nearest_gap(cell)
+	if m.kind in Native.KINDS:
+		if not Native.last(self,m.kind):return
+		var id:String=Native.SPECIES[m.kind]
+		Game.s.world.life.taken[id]=true
+		Game.observe(id)
 	dive.award(LOOT[m.kind], 1, rest)
 
 
@@ -497,6 +509,9 @@ func tick(dt: float) -> void:
 		m.cool = maxf(0.0, m.cool - dt)
 		if m.kind=="hound":
 			Hound.step(self,m,dt,in_vault)
+			continue
+		if m.kind in Native.KINDS:
+			Native.tick(self,m,dt,in_vault)
 			continue
 		var stats: Array = STATS[m.kind]
 		var distance := to_player.length()

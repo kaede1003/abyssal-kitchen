@@ -4,7 +4,10 @@ extends RefCounted
 
 signal cue(event: String, seat: int, line: String)
 signal departing(kind: String)
+# Fired once per paid order, after updating the report and earned yeast.
+signal served(guest: Dictionary, fresh: bool, garnish: String)
 
+const Forage=preload("res://game/food/forage_menu.gd")
 const DISHES := ["soup", "grill", "skewer", "rice", "feast", "bread"]
 # Optional deep ingredients improve the matching main course, independently
 # of the prepared snack served alongside it. Prices precede menu/hull bonuses.
@@ -128,17 +131,21 @@ func servings(id: String, reserve_orders := false) -> int:
 	return maxi(0, portions)
 
 
+static func specialty(id:String)->Dictionary:
+	return SPECIALTIES[id] if SPECIALTIES.has(id) else Forage.choice(Game.s,id)
+
+
 static func dish_name(id: String, ingredient := "") -> String:
-	if SPECIALTIES.has(id) and SPECIALTIES[id].item==ingredient:
-		return SPECIALTIES[id].name
+	var extra:=specialty(id)
+	if not extra.is_empty() and extra.item==ingredient:return extra.name
 	return Game.item_name(id)
 
 
 func specialty_count(id: String, claims := false) -> int:
-	if not SPECIALTIES.has(id):
-		return 0
-	var item: String = SPECIALTIES[id].item
-	var available := Game.count(item)
+	var extra:=specialty(id)
+	if extra.is_empty():return 0
+	var item:String=extra.item
+	var available:=Game.count(item) if SPECIALTIES.has(id) else Game.local_food_count(item)
 	if claims:
 		for order in d.slots:
 			if order.get("state") in ["arrive","wait"] and order.get("ingredient","")==item:
@@ -147,12 +154,13 @@ func specialty_count(id: String, claims := false) -> int:
 
 
 func _ingredient(id: String) -> String:
-	return SPECIALTIES[id].item if specialty_count(id,true)>0 else ""
+	return specialty(id).item if specialty_count(id,true)>0 else ""
 
 
 func local_recipe(id:String)->bool:
 	if not Game.local_haul() or not recipes.has(id):return false
-	if SPECIALTIES.has(id) and Game.local_food_count(SPECIALTIES[id].item)>0:return true
+	var extra:=specialty(id)
+	if not extra.is_empty() and Game.local_food_count(extra.item)>0:return true
 	for item in recipes[id].cost:
 		if Game.local_food_count(item)>0:return true
 	return false
@@ -305,15 +313,17 @@ func _cook(index: int, lane: String) -> void:
 	var fresh:=false
 	for item in cost:
 		if Game.local_food_count(item)>0:fresh=true
-	var deep:=not ingredient.is_empty() and Game.local_food_count(ingredient)>0
+	var deep:=SPECIALTIES.has(guest.dish) and not ingredient.is_empty() and Game.local_food_count(ingredient)>0
+	# Starter ships supply one broth when the pantry lacks mushrooms.
+	# A regional addition is still a real resource and must be charged.
+	var broth:bool=guest.dish=="soup" and Game.s.get("backup_meal",false) and Game.count("cap")==0
+	if broth:cost.erase("cap")
 	if not Game.pay(cost):
 		fresh=false
 		deep=false
 		ingredient = ""
-		if guest.dish=="soup" and Game.s.get("backup_meal",false):
-			Game.s.backup_meal=false
-		else:
-			guest.dish = "bread"
+		if not broth:guest.dish = "bread"
+	if broth:Game.s.backup_meal=false
 	guest.ingredient = ingredient
 	guest.fresh=fresh
 	guest.deep=deep
@@ -373,8 +383,7 @@ func _lose_patience(i: int) -> void:
 
 func price(id: String, special: bool, rare := false) -> int:
 	var base: int = recipes[id].price
-	if rare and SPECIALTIES.has(id):
-		base += int(SPECIALTIES[id].extra)
+	if rare:base+=int(specialty(id).get("extra",0))
 	if Game.s.get("hull", 0) == 1 and recipes[id].cost.has("eel"):
 		base = roundi(base * 1.12)
 	return roundi(base * 1.25) if special and id != "bread" else base
@@ -385,7 +394,7 @@ func _deliver(i: int) -> void:
 	var report: Dictionary = d.report
 	var alien := TRAVELLERS.has(guest.kind)
 	var base := price(guest.dish, d.special == guest.dish)
-	if not guest.get("ingredient","").is_empty() and SPECIALTIES.has(guest.dish):
+	if not guest.get("ingredient","").is_empty() and specialty(guest.dish).get("item","")==guest.ingredient:
 		var upgraded := price(guest.dish, d.special == guest.dish, true)
 		report.rare_sales = int(report.get("rare_sales",0)) + upgraded - base
 		if not report.has("specialties"):
@@ -398,7 +407,9 @@ func _deliver(i: int) -> void:
 	var addon: Dictionary = {} if keep else Game.field_offer()
 	var local:bool=guest.get("fresh",false)
 	var fresh_snack:=not addon.is_empty() and Game.local_food_count(addon.id)>0
+	var garnish:=""
 	if not addon.is_empty() and Game.pay({addon.id:1}):
+		garnish=addon.id
 		local=local or fresh_snack
 		var extra:=int(addon.sell)
 		if Game.s.get("hull",0)==1 and Game.Records.row("C"+str(addon.id).substr(1)).body=="水生":
@@ -419,6 +430,8 @@ func _deliver(i: int) -> void:
 		Game.inc("aliens")
 		Game.achieve("alien")
 	bonus += Weather.tip(Game.s,d,guest.dish)
+	if Game.local_haul():
+		bonus+=Forage.settle(Game.s.world.landing_catch,report,local)
 	guest.paid = base + bonus
 	guest.bonus = bonus
 	guest.time = 0.0
@@ -449,6 +462,7 @@ func _deliver(i: int) -> void:
 	if brew>0:
 		report.yeast+=brew
 		Game.give("yeast",brew)
+	served.emit(guest,local,garnish)
 	var variation := posmod(int(Game.s.day) + int(report.served) + i, 2)
 	var reply: String = GUESTS[guest.kind][3 + variation]
 	if guest.kind=="merchant" and not report.market:

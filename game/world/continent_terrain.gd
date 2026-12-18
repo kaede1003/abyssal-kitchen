@@ -2,7 +2,7 @@ extends RefCounted
 ## One continuous XY slice. A band shares its walls and fluid solver with
 ## its neighbours. Changing horizons never changes the seed or the camera.
 const Habitats = preload("res://game/world/habitats.gd")
-const ELITES := [Vector2i(-24,26), Vector2i(36,58), Vector2i(-52,92)]
+var elites: Array[Vector2i]
 const FLUIDS := ["water", "swamp", "lava"]
 const MARKER := "natural_shelf"
 const SAMPLE := ["", "cap", "ore", "stone", "spice", "eel", "eel", "cap", "crystal",
@@ -39,14 +39,15 @@ func _init(field, sites: Array[Vector2i]) -> void:
 	stops = field.stops
 	points = sites
 	var layout := Habitats.layers(seed_id)
+	elites = layout.chart.hunts
 	starts = layout.starts
 	zones = layout.zones
 	_rng.seed = hash(Vector2i(seed_id, 4591))
 	_reserved.append(Rect2i(gate-Vector2i(12,5),Vector2i(25,20)))
 	_reserved.append(Rect2i(-8,1,18,14))
-	for p in points + ELITES:
+	for p in points + elites:
 		_reserved.append(Rect2i(p-Vector2i(10,5),Vector2i(21,9)))
-	_reserved.append(Habitats.BOG.grow(2))
+	_reserved.append(layout.chart.bog.grow(2))
 	_plan_halls()
 
 
@@ -356,18 +357,18 @@ func _alcove(cave, p: Vector2i, elite: bool, prize: String = "") -> void:
 
 
 func _bog(cave) -> void:
-	# Fixed side channel in both modes. The platform at (76,72) has a dry
-	# approach from the right-hand winch and poison directly to its left.
-	for x in range(65,76):
-		for y in range(69,72):
-			cave._put(x,y,"air")
-		for y in range(72,76):
-			if _samples.has(Vector2i(x,y)):
-				continue
-			cave._put(x,y,"swamp" if x >= 66 and x <= 72 and y < 75 else "rock")
-	for x in range(73,76):
-		cave._put(x,72,"air")
-		cave._put(x,71,"air")
+	# The bog spills inward. The winch above the dry bank stays clear.
+	var p:=points[1]
+	var inward:=-signi(p.x)
+	for distance in range(1,12):
+		var x:=p.x+inward*distance
+		for dy in range(-3,4):
+			var y:=p.y+dy
+			if _samples.has(Vector2i(x,y)):continue
+			var kind:="rock"
+			if dy<0 or (dy==0 and distance<4):kind="air"
+			elif distance>=4 and distance<=10 and dy<3:kind="swamp"
+			cave._put(x,y,kind)
 
 
 func _gallery(cave) -> void:
@@ -494,7 +495,7 @@ func connect_routes(cave) -> void:
 	_open_halls(cave)
 	_gallery(cave)
 	_detours(cave)
-	for p: Vector2i in ELITES:
+	for p: Vector2i in elites:
 		_alcove(cave,p,true)
 	for i in points.size():
 		_alcove(cave,points[i],false,["eel","relic","spice"][i])
@@ -523,7 +524,7 @@ func _safe_spawn(cave, p: Vector2i, occupied: Array[Vector2i]) -> bool:
 			return false
 	elif wall_left or wall_right:
 		return false
-	for target: Vector2i in ELITES:
+	for target: Vector2i in elites:
 		if absi(target.x-p.x)<=7 and absi(target.y-p.y)<=5:
 			return false
 	for target in points:

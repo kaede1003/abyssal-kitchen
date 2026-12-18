@@ -65,7 +65,11 @@ func _draw() -> void:
 		Art.dot(self,Vector2(40,y-10),Art.BRIGHT,3)
 	if not ingredient.is_empty():
 		Art.glow(self,Vector2(34,y+17),Vector2(29,23),Color("6be2d255"))
-		UI.Cast.item(self,Vector2(33,y+17),ingredient,2.8)
+		if ingredient.begins_with("D"):
+			var icon:=preload("res://game/field/artwork.gd").texture(ingredient)
+			draw_texture_rect(icon,Rect2(10,y-6,46,46),false)
+		else:
+			UI.Cast.item(self,Vector2(33,y+17),ingredient,2.8)
 		Art.dot(self,Vector2(20,y+2),Art.GLASS,2)
 	if locked:
 		Art.rounded(self,Rect2(76,145,14,16),Art.DIM,7)

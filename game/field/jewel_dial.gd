@@ -42,7 +42,7 @@ func _source(id:String,index:int)->String:
 	var hint:String=Gems.LABELS[id]+"    "+str(index+1)+"\n"+Gems.DESCRIPTIONS[id]
 	var fee:Array=Gems.TRIBUTE[id]
 	hint+="\n%s  ·  %s ×%d  ·  %d 星币"%[Gems.MERCHANT[id],Game.item_name(fee[0]),fee[1],Gems.price(Game.s,id)]
-	if not Gems.unlocked(Game.s,id):hint+="\n须先击败"+Game.BOUNTIES[Gems.DEEDS[id]]
+	if not Gems.unlocked(Game.s,id):hint+="\n须先击败"+Game.bounty(Gems.DEEDS[id])
 	for key in Gems.FIND:
 		if id not in Gems.FIND[key]:continue
 		var clue:=Gems.ruin_hint(Game.s.world,int(key))

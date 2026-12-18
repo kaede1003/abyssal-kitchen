@@ -71,7 +71,7 @@ static func docks(radius: int) -> Array[int]:
 
 
 static func special_sites(_seed_id: int, _story: bool) -> Array[Vector2i]:
-	return [Vector2i(-36, 48), Vector2i(76, 72), Vector2i(-85, 115)]
+	return Habitats.Routes.FIXED_BEDS.duplicate()
 
 
 static func vault_column(planet_seed: int, wide: bool = false) -> int:
@@ -115,7 +115,7 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 	half_width = width / 2
 	ceiling = depth - 24 if continental else CEILING
 	stops = docks(half_width)
-	Habitats.configure(seed_id, width, depth, story)
+	Habitats.configure(seed_id, width, depth, story, layout.get("routes",0))
 	_grid.resize(width * (depth + 1))
 	_grid.fill("rock")
 	gate = Vector2i(vault_column(seed_id, continental), ceiling)
@@ -126,7 +126,7 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 	state["geology"] = 1 if old_profile else 2
 	mainland = null
 	if continental:
-		mainland = Land.new(self, special_sites(seed_id, story))
+		mainland = Land.new(self, Habitats.layers(seed_id).chart.beds)
 		mainland.shape(self)
 	else:
 		_cut_caves()

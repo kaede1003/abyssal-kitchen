@@ -12,18 +12,19 @@ const NAMES := [
 # The 16 biomes share one XY grid. The row table follows the same undulating
 # boundaries for art, resource identification, roaming life and field notes.
 const ORDER := [1, 2, 3, 4, 5, 6, 7, 12, 8, 9, 10, 11, 13, 14, 15, 16]
-const BOG := Rect2i(64, 68, 17, 10)
+const Routes = preload("res://game/world/planet_routes.gd")
 static var _worlds: Dictionary = {}
 
 
-static func configure(seed_id: int, width: int, depth: int, story: bool = false) -> void:
+static func configure(seed_id: int, width: int, depth: int, story: bool = false, revision: int = 0) -> void:
 	if width <= 97:
 		_worlds.erase(seed_id)
 		return
 	if _worlds.has(seed_id):
 		var old: Dictionary = _worlds[seed_id]
-		if old.width == width and old.depth == depth and old.story == story:
+		if old.width == width and old.depth == depth and old.story == story and old.chart.revision == revision:
 			return
+	var chart := Routes.prepare(seed_id,width,revision)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector2i(seed_id, 437))
 	var order := ORDER.duplicate()
@@ -50,15 +51,15 @@ static func configure(seed_id: int, width: int, depth: int, story: bool = false)
 	for i in 16:
 		var x := (20 + 20 * ((i+1)%4)) * (-1 if i % 2 else 1)
 		var center := Vector2i(x, (starts[i] + starts[i+1]) / 2)
-		if BOG.has_point(center):
-			center.x = 60
+		if chart.bog.has_point(center):
+			center.x = 60 if revision==0 else -center.x
 		anchors[order[i]] = center
 		for y in range(starts[i], starts[i+1]):
 			rows[y] = order[i]
 	var slot := posmod(hash(Vector2i(seed_id, 814)), 4)
 	var gate := (-1 if slot < 2 else 1) * (10 + 10 * (slot % 2))
 	anchors[1] = Vector2i(0, 5)
-	anchors[12] = Vector2i(76, 72)
+	anchors[12] = chart.beds[1]
 	anchors[14] = Vector2i(gate, depth - 20)
 	rows[depth] = rows[depth-1]
 	var offsets := PackedInt32Array()
@@ -69,7 +70,7 @@ static func configure(seed_id: int, width: int, depth: int, story: bool = false)
 	if _worlds.size() >= 16:
 		_worlds.erase(_worlds.keys()[0])
 	_worlds[seed_id] = {"width":width, "depth":depth, "story":story, "starts":starts,
-		"zones":order, "gate":gate, "anchors":anchors, "rows":rows, "offsets":offsets}
+		"chart":chart, "zones":order, "gate":gate, "anchors":anchors, "rows":rows, "offsets":offsets}
 
 
 static func layers(seed_id: int) -> Dictionary:
@@ -79,7 +80,7 @@ static func layers(seed_id: int) -> Dictionary:
 static func _wide_zone(x: int, y: int, plan: Dictionary, climate: int) -> int:
 	if y <= 8 and absi(x) <= 12:
 		return 2 if x >= 3 else 1
-	if x >= 64 and x <= 80 and y >= 68 and y <= 77:
+	if y >= 68 and y <= 77 and plan.chart.bog.has_point(Vector2i(x,y)):
 		return 12
 	if y >= plan.depth - 24 and y <= plan.depth - 13 and absi(x - plan.gate) <= 9:
 		return 14

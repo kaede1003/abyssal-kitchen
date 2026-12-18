@@ -217,7 +217,7 @@ func _record(id: String, qty: int) -> Dictionary:
 		}
 	if Catalog.ITEMS.has(id):
 		var item: Array = BASICS.get(id, ["其他", "地底", 1, ""])
-		var notes := str(Catalog.ITEMS[id][5])
+		var notes := str(Game.item_tip(id))
 		return {
 			"id":id, "qty":qty, "name":Game.item_name(id), "kind":item[0],
 			"zone":"星港餐厅" if id == "yeast" else "地下探索", "rank":item[2],

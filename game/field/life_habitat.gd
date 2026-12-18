@@ -117,9 +117,11 @@ var climate:int
 var day:int
 var known:Dictionary
 var _field
+var _native:=0
 
 
-func reserve(cave,mobs:Array,sky:int,identified:Dictionary) -> Array:
+func reserve(cave,mobs:Array,sky:int,identified:Dictionary,local:=0) -> Array:
+	_native=local
 	seed_id=cave.seed_id
 	climate=sky
 	day=cave.day
@@ -190,6 +192,7 @@ func _rank(number:int) -> int:
 	var id:="C%03d"%number
 	var bonus:=0 if known.has(id) else -60
 	if day==1 and number in SURVEY:bonus-=180
+	if number==_native:bonus-=250
 	# Stagger the rare bloom across four layers. Only one species receives
 	# this daily nudge, so other plants still rotate through the same slots.
 	if _field.continental and number==[100,150,30,20][posmod(day-1,4)]:bonus-=110
@@ -267,6 +270,20 @@ func _score(p:Vector2i,focus:Vector2i,num:int,role:int,relaxed:bool) -> float:
 	var score:=p.distance_to(focus)*(.99 if priority else .47)
 	score+=absi(hash(Vector3i(p.x,p.y,seed_id+num*931+day*53)))%1024*(.00058 if priority else .0037)
 	if p.x in _field.stops:score+=5.2
+	if num==_native:
+		# Keep the day-one workbench and its escape paths safe. Favour a
+		# broad open shelf well clear of the winches and elite chambers.
+		if p.y<14:return INF
+		for shaft in _field.stops:
+			if absi(shaft-p.x)<5:score+=24.0
+		for den in _field.mainland.elites:
+			if den.distance_squared_to(p)<81:score+=35.0
+		for side in [-1,1]:
+			for step in [1,2]:
+				var x:int=p.x+side*step
+				if _field.solid(x,p.y):score+=8.0
+				if num==78 and not _field.solid(x,p.y+1):score+=15.0
+		if num==39 and _field.solid(p.x,p.y-1):score+=14.0
 	if num==108 and _field.continental:
 		for shaft in _field.stops:
 			if absi(p.x-shaft)<4:score+=13.0

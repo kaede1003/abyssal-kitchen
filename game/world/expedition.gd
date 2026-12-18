@@ -596,7 +596,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		_coyote = 0.11
 	var in_fluid := wet()
 	var speed := 49.0 if exposure == "swamp" else (72.0 if in_fluid else 103.0)
-	var desired := speed * steer
+	var desired := Game.Kit.scale_value(Game.s,"move",speed) * steer
 	if down and steer == 0:
 		# Magnetise to the centre of the shaft underfoot. Hitting S while
 		# straddling a tile edge must never leave the avatar stuck on a lip.

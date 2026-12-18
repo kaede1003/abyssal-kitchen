@@ -17,6 +17,7 @@ static func draw(canvas: CanvasItem, dive, cam: Vector2) -> void:
 	var rig: Outfit = dive.field_kit
 	var actor: Vector2 = (dive.actor - cam).round()
 	var clock := float(dive.elapsed) if Game.settings.motion else 0.0
+	if Game.Kit.current(Game.s)=="light":_collect(canvas,dive,cam)
 	if rig.lamp>0 and dive.depth>0:
 		_lamp(canvas,dive,actor,rig.lamp)
 	if rig.cap<dive.cave.depth and absf(float(dive.depth)-rig.cap)<11:
@@ -31,6 +32,35 @@ static func draw(canvas: CanvasItem, dive, cam: Vector2) -> void:
 		"mask": _pollen(canvas,actor,clock)
 		"rod": _storm(canvas,rig,actor,cam,clock)
 		"shell": _heat(canvas,rig,actor,clock)
+
+
+static func _collect(c:CanvasItem,d,cam:Vector2)->void:
+	if not d.life or not Game.settings.motion:return
+	var duration:=.28
+	var t:float=(d.elapsed-d.life.last_pick)/duration
+	if t<0.0 or t>=1.0:return
+	var item:Vector2=d.life.pick_point
+	# Keep the jaws on the same sightline that produced the harvest.
+	if not d.rope.clear(d.actor,item,Vector2.ONE*.45):return
+	var axis:Vector2=d.actor.direction_to(item)
+	var length:float=d.actor.distance_to(item)
+	if length<12.0:return
+	var a:Vector2=d.actor+axis*8-cam
+	var p:Vector2=(a.lerp(item-cam,1.0-smoothstep(.26,1.0,t))).round()
+	c.draw_line(a,p,INK,2.8)
+	c.draw_line(a,p,Color("56baa4"),1.3)
+	for joint in [.3,.64,1.0]:
+		var q:=a.lerp(p,joint).round()
+		c.draw_rect(Rect2(q-Vector2.ONE*2,Vector2(4,4)),INK)
+		c.draw_rect(Rect2(q-Vector2.ONE,Vector2(2,2)),CREAM)
+	for sign_ in [-1,1]:
+		var n:Vector2=axis.orthogonal()*float(sign_)
+		var hinge:Vector2=p+axis*2+n*3
+		var tip:Vector2=p+axis*6+n*(1.0+3.0*(1.0-smoothstep(.0,.24,t)))
+		var claw:=PackedVector2Array([p,hinge,tip])
+		c.draw_polyline(claw,INK,2.8)
+		c.draw_polyline(claw,MINT,1.25)
+	c.draw_circle(p+axis*4,1.2,GOLD)
 
 
 static func _lamp(c: CanvasItem,dive,at: Vector2,rank: int) -> void:

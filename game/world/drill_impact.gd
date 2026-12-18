@@ -151,6 +151,11 @@ func contact(d,cell:Vector2i,kind:String,blocked:bool)->void:
 	_spray(_contact,-_inward,_tint,SHALE,2,68)
 	_spray(_contact,-_inward,_tint,DUST,2,35)
 	_spray(_contact,-_inward,HOT if kind!="crystal" else _tint,SPARK,6 if hard else 3,128)
+	if Game.Kit.current(Game.s)=="heavy":
+		# Opposed carbide teeth throw two small blue sparks at the real
+		# contact. Sealed layers and bedrock still take the red recoil.
+		for side in [-1,1]:
+			_spray(_contact+_inward.orthogonal()*side*3,-_inward,Color("9cdfff"),SPARK,2,112)
 	if hard:d.view.quake(.44)
 	Sound.fx("dig",pan)
 

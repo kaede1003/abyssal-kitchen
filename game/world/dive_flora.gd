@@ -128,7 +128,7 @@ func _reserve(mine, world: Dictionary) -> void:
 	for slot in world.get("life", {}).get("roster", []):
 		reserved[Vector2i(int(slot.x), int(slot.y))] = true
 	if mine.mainland:
-		for site: Vector2i in mine.mainland.points + mine.mainland.ELITES:
+		for site: Vector2i in mine.mainland.points + mine.mainland.elites:
 			for dx in range(-1,2):
 				reserved[site + Vector2i(dx,0)] = true
 		for device in mine.mainland.devices:

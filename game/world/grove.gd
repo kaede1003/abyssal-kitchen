@@ -61,7 +61,7 @@ func _spawn(d,home:Vector2i,zone:int,id:String,champion:bool)->bool:
 					legal=false
 					break
 			if not legal:continue
-			for p:Vector2i in cave.mainland.points+cave.mainland.ELITES:
+			for p:Vector2i in cave.mainland.points+cave.mainland.elites:
 				if p.distance_squared_to(spot)<64:
 					legal=false
 					break

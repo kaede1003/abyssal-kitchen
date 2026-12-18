@@ -3,6 +3,7 @@ extends RefCounted
 ## side of the map. The frame, doors, brittle masonry, pots and chests occupy
 ## the same 20px cells as ordinary mining. No second puzzle board exists.
 const Habitats = preload("res://game/world/habitats.gd")
+const Planet=preload("res://game/field/planet_sites.gd")
 const CULTURES := ["古代机械","石雕文明","遗忘部落","不死埋骨地"]
 const SOLIDS := {"pot":"site_pot","crate":"site_crate","chest":"site_chest",
 	"door":"site_door","wall":"site_wall","floor":"site_wall","beam":"site_wall","column":"site_wall"}
@@ -121,6 +122,8 @@ func _install(plan:Array,progress:Dictionary) -> void:
 		if number in ACTIONS[what]:
 			motor=what
 			break
+	var region:=Planet.mode(_field._world,_field.biome,number)
+	if not region.is_empty():motor=region
 	var state: Dictionary=progress.get(key,{})
 	if state.is_empty():
 		state={"open":false,"looted":false,"lamps":{},"broken":{}}
@@ -220,6 +223,9 @@ func _hall() -> void:
 		_piece(8,6,"crate","crate")
 	else:
 		_piece(7,6,"crate","crate")
+	if _room.mode in Planet.IDS:
+		Planet.install(self,_room)
+		return
 	match _room.mode:
 		"sluice":
 			# Real finite water. Cutting the plug at u2/v4 lets it fall onto

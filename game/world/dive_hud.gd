@@ -102,6 +102,7 @@ class SurveyTip extends Control:
 				match foe.kind:
 					"boss": action = dive.fauna.boss_hint()
 					"hound": action = dive.fauna.Hound.HINT
+					"sun_tail","fruit_ape","skater": action = dive.fauna.Native.INFO[foe.kind]
 					"mole": action = "听见钻声会掘开脆岩，致密岩能挡住它。"
 					"crab": action = "涨水时逃往高处，逃跑时受双倍伤害。"
 					"bat": action = "翅膀沾水会坠地，此时受双倍伤害。"
@@ -110,6 +111,9 @@ class SurveyTip extends Control:
 					26: action="钳击向两边扫过地面，收绳越过波峰。"
 					58: action="地刺会锁住三处落点，撤向空隙或攀高。"
 					92: action="炉心喷出三束射线。避开标线，引水冷却。"
+				if foe.get("elite",0)>0:
+					var zone:int=dive.fauna.Elites.Salvo.biome()
+					if zone>=0:action+="\n"+dive.fauna.Elites.Salvo.HINTS[zone]
 				if boss or foe.get("elite",0)>0:return name_text+"\n"+action
 				return "%s    %d / %d\n%s" % [name_text, foe.hp, foe.total, action]
 		var tile: Vector2i = dive.tile_at(p)

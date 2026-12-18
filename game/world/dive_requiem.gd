@@ -6,7 +6,8 @@ const Cast=preload("res://game/art/cast.gd")
 const Rig=preload("res://game/world/warden_rig.gd")
 const Stage=preload("res://game/world/warden_stage.gd")
 const Mole=preload("res://game/world/dive_mole.png")
-const PALETTE={"hound":"ec5466","crab":"ff7746","bat":"70eaff","slime":"b8f67b","golem":"ff9041","mole":"ffc448","boss":"ffb54a"}
+const Native=preload("res://game/world/planet_fauna.gd")
+const PALETTE={"sun_tail":"f7b546","fruit_ape":"da67e9","skater":"69bde9","hound":"ec5466","crab":"ff7746","bat":"70eaff","slime":"b8f67b","golem":"ff9041","mole":"ffc448","boss":"ffb54a"}
 const CREAM=Color("fff5ca")
 var events:Array[Dictionary]=[]
 var focus:=0.0
@@ -127,7 +128,9 @@ func paint(c:CanvasItem,cam:Vector2,t:float) -> void:
 		elif u<0.51:
 			var loc:=p+Vector2(-e.side*8*u,6-11*sin(u*PI*1.9)+3*u)
 			var scale:=1.0-smoothstep(0.18,0.54,u)*0.88
-			if e.kind=="hound":
+			if e.kind in Native.KINDS:
+				Native.body(c,loc,e.kind,e.side,-u*3*e.side,scale,Color.WHITE)
+			elif e.kind=="hound":
 				preload("res://game/world/shadow_hound.gd").sprite(c,loc,e.side,t,"jaw",1.0,Color.WHITE,scale)
 			elif e.kind=="mole":
 				c.draw_set_transform(loc,-u*e.side*4,Vector2(e.side*scale,scale))

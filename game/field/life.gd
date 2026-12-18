@@ -5,14 +5,18 @@ const Habitats=preload("res://game/field/life_habitat.gd")
 const Motion=preload("res://game/field/life_motion.gd")
 const Wildlife=preload("res://game/field/life_art.gd")
 const Data=preload("res://game/field/records.gd")
+const Kit = preload("res://game/core/descent_kit.gd")
 const DISTANCE:=41.5
+var last_pick:=-1.0
+var pick_point:=Vector2.ZERO
 var actors:Array[Dictionary]=[]
 var _source:WeakRef
 var _world:Dictionary
 var _day:Dictionary
 var _climate:int
 var _next_note:=0.0
-const SPECIES:={"hound":"C108","mole":"C015","crab":"C008","bat":"C013","slime":"C052","golem":"C149"}
+const Native=preload("res://game/world/planet_fauna.gd")
+const SPECIES:={"sun_tail":"C025","fruit_ape":"C039","skater":"C078","hound":"C108","mole":"C015","crab":"C008","bat":"C013","slime":"C052","golem":"C149"}
 
 
 func setup(dive) -> void:
@@ -21,13 +25,17 @@ func setup(dive) -> void:
 	_climate=clampi(int(Game.s.get("climate",0)),0,7)
 	_day=_world.get("life",{})
 	var known:Dictionary=Game.s.get("book",{}).get("seen",{})
+	var local:=Native.native(Game.s)
 	if int(_day.get("day",-1))!=dive.cave.day or int(_day.get("planet",-1))!=dive.cave.seed_id:
-		var census:=Habitats.new().reserve(dive.cave,dive.fauna.mobs,_climate,known)
+		var census:=Habitats.new().reserve(dive.cave,dive.fauna.mobs,_climate,known,Native.NUM.get(local,0))
 		_day={"version":1,"day":dive.cave.day,"planet":dive.cave.seed_id,"roster":census,"taken":{}}
 		_world["life"]=_day
 	actors.clear()
 	for slot in _day.roster:
 		if _day.taken.has(slot.id) or _day.get("casualties",{}).has(slot.id):continue
+		if not local.is_empty() and slot.id==Native.SPECIES[local]:
+			Native.install(dive,slot,local)
+			continue
 		if slot.id=="C108" and dive.cave.continental:
 			dive.fauna.Hound.install(dive,slot)
 			continue
@@ -128,6 +136,7 @@ func paint(c:CanvasItem,cam:Vector2,_t:float) -> void:
 func _pick(dive,cell:Vector2i,interacting:bool) -> int:
 	if dive.fauna.boss_active:return -1
 	var near:bool=cell==dive.NONE
+	var reach:=DISTANCE+(Kit.EXTRA_REACH if interacting and Kit.current(Game.s)=="light" else 0.0)
 	var best:float=INF
 	var choice:=-1
 	for j in actors.size():
@@ -138,7 +147,9 @@ func _pick(dive,cell:Vector2i,interacting:bool) -> int:
 		if dive.cave.solid(current.x,current.y) or dive.cave.falling_at(current.x,current.y)!="air":continue
 		var d:float=dive.actor.distance_squared_to(m.p)
 		if d>=best:continue
-		if interacting and (d>DISTANCE*DISTANCE or not dive.rope.clear(dive.actor,m.p,Vector2.ONE*.45)):continue
+		if interacting:
+			if d>reach*reach or not dive.rope.clear(dive.actor,m.p,Vector2.ONE*.45):continue
+			if d>DISTANCE*DISTANCE and not _in_view(dive,current):continue
 		choice=j
 		best=d
 	return choice
@@ -147,7 +158,12 @@ func _pick(dive,cell:Vector2i,interacting:bool) -> int:
 func use(dive,cell:Vector2i) -> bool:
 	var which:=_pick(dive,cell,true)
 	if which<0:return false
-	return take(dive,which,true)
+	var target:=actors[which]
+	var used:=take(dive,which,true)
+	if used and Kit.current(Game.s)=="light" and _day.taken.has(target.id):
+		last_pick=dive.elapsed
+		pick_point=target.p
+	return used
 
 
 func take(dive,which:int,collect:bool)->bool:

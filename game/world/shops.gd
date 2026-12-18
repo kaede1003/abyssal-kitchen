@@ -4,7 +4,6 @@ extends RefCounted
 const NAMES := ["井道补给机","露芽药铺","冰泉冷柜","钳匠工坊","星铃商队","旧舰密库"]
 const NESTS := [Vector2i(12,11),Vector2i(-34,24),Vector2i(43,41),Vector2i(-63,59),Vector2i(62,86),Vector2i(-71,119)]
 const VEND := [0,2,5]
-const KEEP_CLEAR := [Vector2i(-24,26),Vector2i(36,58),Vector2i(-52,92)]
 var sites:Array=[]
 var current:Dictionary={}
 
@@ -32,8 +31,8 @@ func _find_site(d,k:int,occupied:Dictionary)->Vector2i:
 	var target:Vector2i=NESTS[k]
 	var best:Vector2i=d.NONE
 	var weight:=INF
-	var reserved:Array[Vector2i]=cave.special_sites(cave.seed_id,Game.s.world.continent.story)
-	reserved.append_array(KEEP_CLEAR)
+	var reserved:Array[Vector2i]=cave.mainland.points.duplicate()
+	reserved.append_array(cave.mainland.elites)
 	for y in range(maxi(5,target.y-7),mini(cave.ceiling-4,target.y+9)):
 		for x in range(target.x-19,target.x+20):
 			if absi(x)<6 or cave.stops.has(x):continue

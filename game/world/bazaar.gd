@@ -99,7 +99,7 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 			row.left=0
 			row.reason="今日宝石已售出"
 		elif not Gems.unlocked(s,id):
-			row.reason="须先击败"+Game.BOUNTIES[Gems.DEEDS[id]]
+			row.reason="须先击败"+Game.bounty(Gems.DEEDS[id])
 	else:return {}
 	if row.left==0 and row.reason.is_empty():row.reason="售罄"
 	if row.fee>0:

@@ -723,7 +723,7 @@ static func _pack(root: Control, d) -> void:
 		UI.label(shell, "%s 千克" % str(Game.unit_weight(id) * count), Rect2(546, y, 120, 39), 17, UI.DIM)
 		UI.label(shell, "%d 格" % (Game.unit_volume(id) * count), Rect2(673, y, 71, 39), 17, UI.DIM)
 		var info := UI.layer(shell, Rect2(294, y, 457, 41))
-		UI.tip(info, Game.Catalog.ITEMS[id][5])
+		UI.tip(info, Game.item_tip(id))
 		var drop := UI.button(shell, "－", Rect2(761, y, 55, 40), d.drop_one.bind(id), "bare", 24)
 		UI.tip(drop, "放下 1 份%s   ·   E 重新拾取" % Game.item_name(id))
 

@@ -1,4 +1,13 @@
-# 第一里程碑技术验收
+# 里程碑技术验收
+
+## 第二条下潜路线
+
+| 测试 | 核验内容 |
+|---|---|
+| planet_routes_test、continent_terrain | 旧图坐标不变，千个种子分布，现场首领与攻略提示坐标，极限尺寸实地检查 |
+| kit_test、regional_meals_test | 地表换装、背包和氧气取舍、鲜味小费与遗物赏金、特产菜单 |
+| planet_fauna_test、planet_salvo_test、planet_sites_test | 原生种群、蓄力预警与反制、三个地方机关的完整操作和掉落 |
+| endless_campaign | 三种配置的新档，实价采购防护、营业、炼油、换星、重访与检查点读档 |
 
 ## 从新档复验日夜与远航
 

@@ -146,17 +146,13 @@ func _refresh(offset := Vector2.ZERO) -> void:
 
 func _attribute_text(id: String, level: int) -> String:
 	if id=="rope":return "%d 米"%Game.rope_range(level)
-	var restored:=Game.earned_repairs()
-	if id=="oxygen" and restored>=1:return "%d 秒"%(C.ATTRS.oxygen[level-1]+35)
+	if id=="oxygen":return "%d 秒"%int(Game.gear_value("oxygen",level))
 	if id=="pack":
-		var weight: float = snappedf(C.ATTRS.weight[level-1]*float(Game.Records.gear_of(Game.s.hull).weight),.01)
-		return "%s kg / %d 格" % [L.number(weight),C.ATTRS.volume[level-1]]
+		return "%s kg / %d 格" % [L.number(Game.gear_value("weight",level)),int(Game.gear_value("volume",level))]
 	if id=="seats":
 		return "%d 席" % (level+Game.s.base_seats)
 	if id=="drill":
-		var speed: float = snappedf(C.ATTRS.drill[level-1]*float(Game.Records.gear_of(Game.s.hull).drill),.01)
-		if restored>=2:speed=snappedf(speed*1.15,.01)
-		return "×"+L.number(speed)
+		return "×"+L.number(Game.gear_value("drill",level))
 	if id=="stove" and level==0:
 		return "基础"
 	if id in C.SHOP:
@@ -293,13 +289,13 @@ func _warehouse(host: Control) -> void:
 	for i in mini(11,keys.size()-start):
 		var id: String = keys[i+start]
 		var n := Game.count(id)
-		L.token(host,Rect2(44+150*(i%3),147+122*(i/3),143,117),id,Game.item_name(id),n,key==id,n>0,_pick.bind(id),C.ITEMS[id][5])
+		L.token(host,Rect2(44+150*(i%3),147+122*(i/3),143,117),id,Game.item_name(id),n,key==id,n>0,_pick.bind(id),Game.item_tip(id))
 	L.link(host,"CargoPage",Rect2(60,637,350,45),"pack","特殊物资   ›" if start==0 else "‹   常用物资",_pick.bind(keys[11] if start==0 else keys[0]),"切换库存页",Ink.Aqua,20)
 	var item: Array = C.ITEMS[key]
 	L.display(host,Vector2(RIGHT+61,208),key)
 	L.label(host,item[0],RIGHT+148,159,260,60,36)
 	L.label(host,"库存   ×%d" % Game.count(key),RIGHT+150,214,233,42,22,Ink.Gold)
-	L.para(host,str(item[5]).replace("。","。\n").strip_edges(),Rect2(RIGHT,290,WIDTH,85),21)
+	L.para(host,Game.item_tip(key).replace("。","。\n").strip_edges(),Rect2(RIGHT,290,WIDTH,85),21)
 	L.label(host,"单件    %s kg    /    %d 格" % [L.number(item[1]),item[2]],RIGHT,384,WIDTH,47,21,L.BLUE)
 	L.rule(host,RIGHT,454,WIDTH)
 	if item[3]>0:

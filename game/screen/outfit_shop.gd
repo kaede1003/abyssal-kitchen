@@ -273,7 +273,7 @@ func _material(id: String, need: int, x: int, y: int) -> void:
 	var title:=Game.item_name(id)
 	var icon:=UI.icon(frame,id,Vector2(x+17,y+24),2.91)
 	if Game.Catalog.ITEMS.has(id):
-		UI.tip(icon,Game.Catalog.ITEMS[id][5])
+		UI.tip(icon,Game.item_tip(id))
 	L.label(frame,title,x+45,y,90,46,21,Ink.White)
 	var count:="%d / %d"%[available,need]
 	if available>999:
@@ -283,14 +283,14 @@ func _material(id: String, need: int, x: int, y: int) -> void:
 		L.label(frame,"已备齐",x+273,y,125,46,20,Ink.Aqua,UI.RIGHT)
 		return
 	if field_only:
-		var source:Array=Outfit.SOURCES[Outfit.level(Game.s,"bit")+1]
+		var source:Array=Game.bit_source(Outfit.level(Game.s,"bit")+1)
 		var location:=L.label(frame,source[0],x+239,y,159,46,20,Ink.Gold,UI.RIGHT)
 		var detail:="装备防毒面具后，在毒沼采集琥珀。" if id=="antitoxin" else "击败%s，次日可再战。\n掉落物可升级钻头，也可用于修船。"%source[1]
 		UI.tip(location,detail+"\n"+source[0]+"  ·  非卖品")
 		UI.tip(icon,location.get_meta(&"hover_text"))
 		return
 	var total:int=Game.Catalog.ITEMS[id][4]*missing
-	var tip:="按仓库价补齐 %s ×%d    ·    %d 星币\n%s"%[Game.item_name(id),missing,total,Game.Catalog.ITEMS[id][5]]
+	var tip:="按仓库价补齐 %s ×%d    ·    %d 星币\n%s"%[Game.item_name(id),missing,total,Game.item_tip(id)]
 	var b:=Ink.key(frame,Rect2(x+246,y,155,47),_replenish.bind(id),tip,func(row):
 		var tint:=Ink.Gold if row.is_hovered() else Ink.White
 		Ink.text(row,Vector2(12,31),"买入",20,tint,49)

@@ -127,6 +127,9 @@ func _brew_note() -> String:
 			detail+="\n今日带回的食材和小吃共 %d 份。"%Game.local_food_count()
 	else:
 		detail+="\n当日鲜味已上桌 %d 单。"%fresh
+	if Game.local_haul():
+		var offer:=Shift.Forage.offer(Game.s.world.landing_catch)
+		if not offer.is_empty():detail+="\n"+offer
 	if shift.d.report.get("deep_brew",0)>0:
 		detail+="\n深层特餐额外获得 1 份星酵。"
 	return detail
@@ -197,12 +200,14 @@ func _prep() -> void:
 func _description(id: String, index: int) -> String:
 	var recipe: Dictionary = shift.recipes[id]
 	var source := ""
-	if Shift.SPECIALTIES.has(id) and (Game.s.world.has("continent") or shift.specialty_count(id)>0):
-		var rare: Dictionary = Shift.SPECIALTIES[id]
-		var where: String = Game.Catalog.ITEMS[rare.item][5].get_slice("。",0)
+	var rare:=Shift.specialty(id)
+	if not rare.is_empty() and (Game.s.world.has("continent") or shift.specialty_count(id)>0):
+		var where: String = Game.item_tip(rare.item).get_slice("。",0) if Shift.SPECIALTIES.has(id) else "当天采回或解谜开箱"
 		var n := mini(shift.servings(id),shift.specialty_count(id))
 		var selected: bool = shift.d.special == id
 		source = "\n%s   ·   %s   ·   %s" % [rare.name,Game.item_name(rare.item),where]
+		if not Shift.SPECIALTIES.has(id):
+			source+="\n地方菜加价 %d 星币，仅当晚供应。"%rare.extra
 		if n>0:
 			var regular := shift.servings(id)-n
 			source += "\n特制 %d 份" % n
@@ -230,7 +235,7 @@ func _show_selection() -> void:
 		var entry := menu[i]
 		var selected: bool = entry.id == shift.d.special
 		var portions := mini(shift.servings(entry.id),shift.specialty_count(entry.id))
-		entry.select(selected, shift.price(entry.id,selected,portions>0), Shift.SPECIALTIES.get(entry.id,{}), portions)
+		entry.select(selected, shift.price(entry.id,selected,portions>0), Shift.specialty(entry.id), portions)
 		UI.tip(entry.button, _description(entry.id, i))
 	var plain: bool = shift.d.special == "bread"
 	var keep := shift.keep_snacks_on_bread()
@@ -376,24 +381,30 @@ func _report() -> void:
 	var perfect: bool = r.served == r.total
 	var snacks := int(r.get("bonus_dishes",0))
 	var extra := int(r.get("rare_sales",0))
+	var kit:=int(r.get("kit_bonus",0))
 	UI.label(layer,"今晚入账",Rect2(92,608,148,40),22,Art.BROWN)
 	Marks.stamp(layer,"满堂彩" if perfect else "已结账",Rect2(267,609,109,37))
 	UI.icon(layer,"coin",Vector2(113,678),4.0)
 	var sum := UI.label(layer,"",Rect2(150,640,235,71),42,Art.PRINT)
 	_figure(sum,"+%d" % r.earned,42)
-	var summary := UI.label(layer,"",Rect2(92,698 if snacks or extra else 717,298,41),24,Art.BROWN)
+	var summary := UI.label(layer,"",Rect2(92,698 if snacks or extra or kit else 717,298,41),24,Art.BROWN)
 	_figure(summary,"菜金 %d    小费 %d" % [r.base,r.tips],24)
-	if snacks > 0 or extra > 0:
+	if snacks>0 or extra>0 or kit>0:
 		bonus_line = UI.label(layer,"",Rect2(92,735,298,36),24,Art.LEAF)
 		var snack_total := int(r.get("bonus_sales",0))
 		var caption := "含小吃 %d 份    +%d" % [snacks,snack_total]
 		if extra>0:
 			caption = "小吃 +%d    特制 +%d" % [snack_total,extra] if snacks else "含特制加价    +%d" % extra
-		_figure(bonus_line,caption,24)
 		var sold := PackedStringArray()
+		if kit>0:
+			caption="%s +%d"%[r.kit_name,kit]
+			if snacks or extra:caption+="   菜品加价 +%d"%(snack_total+extra)
+			sold.append("%s  +%d · 已计入小费"%[r.kit_name,kit])
+		_figure(bonus_line,caption,24)
 		for id in r.get("specialties",{}):
-			if Shift.SPECIALTIES.has(id):
-				sold.append("%s  ×%d" % [Shift.SPECIALTIES[id].name,r.specialties[id]])
+			var rare:=Shift.specialty(id)
+			if not rare.is_empty():
+				sold.append("%s  ×%d" % [rare.name,r.specialties[id]])
 		for id in r.get("garnishes",{}):
 			sold.append("%s  ×%d" % [Game.item_name(id),r.garnishes[id]])
 		if not sold.is_empty():

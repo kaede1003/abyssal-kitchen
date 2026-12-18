@@ -5,6 +5,8 @@ signal phase_changed(phase: String)
 signal toast(message: String)
 signal menu_requested(id: String)
 
+const Routes = preload("res://game/world/planet_routes.gd")
+const Kit = preload("res://game/core/descent_kit.gd")
 const Nav = preload("res://game/core/navigation.gd")
 const Catalog = preload("res://game/core/catalog.gd")
 const Arsenal = preload("res://game/world/arsenal.gd")
@@ -109,7 +111,7 @@ func _initial(mode: String, seed_id: int) -> Dictionary:
 		"mode":mode, "phase":"intro" if mode=="story" else "base", "evening":false,
 		"credits":35,"rep":10,"clues":0,"fuel":0,"repaired":0 if mode=="story" else 3,
 		"magazines":Arsenal.Magazines.fresh(),"gems":Arsenal.Gems.fresh(),
-		"protection":{},"boss_dead":false,"site_x":0,"gear":{},"weapon":"blade","sidearm":"pulse","modules":[],"shop":{},
+		"kit":"standard","protection":{},"boss_dead":false,"site_x":0,"gear":{},"weapon":"blade","sidearm":"pulse","modules":[],"shop":{},
 		"stock":{"cap":2,"stone":1},"bag":{},"consumables":{"med":2,"air":1,"bomb":2},
 		"achievements":{},"stats":{},"world":{},"dive":{},"dinner":{},"report":{},
 		"log":[],"quest":{},"market":false,"market_left":0,"debrief":{},"routes":[],
@@ -143,7 +145,7 @@ func _start_run(mode:String,seed_id:int,save_slot:int,look:int,hull:int,full_map
 	last_slot = slot
 	playing = true
 	s = _initial("endless" if mode=="endless" else "story", randi_range(10000,99999999) if seed_id==0 else clampi(seed_id,1,99999999))
-	if full_map:s.world.continent={"version":1,"story":s.mode=="story"}
+	if full_map:s.world.continent=Routes.chart(s.mode=="story")
 	_prepare_biomes()
 	s.look=clampi(look,0,95)
 	if owned(hull):Records.hull_info(s,hull)
@@ -171,6 +173,7 @@ func read_slot(save_slot: int) -> bool:
 	if not loaded.has("story_complete") and loaded.achievements.has("departure") and loaded.repaired==3:
 		defaults.story_complete=true
 	s = defaults
+	s.kit=Kit.current(s)
 	_prepare_biomes()
 	s.sidearm = Arsenal.spare(s)
 	for route in s.routes:
@@ -316,16 +319,26 @@ func earned_repairs() -> int:
 	if not s.world.has("continent"):return 0
 	return int(s.repaired) if s.mode=="story" or s.get("story_complete",false) else 0
 
+func choose_kit(id:String)->bool:
+	if id not in Kit.IDS or not Kit.can_change(s) or id==Kit.current(s):return false
+	s.kit=id
+	save_game()
+	return true
+
 func attr(key: String) -> float:
 	if key=="rope":return rope_range(s.gear.rope)
 	if key in Arsenal.WEAPONS:return float(Arsenal.profile(s,key).power)
 	var group: String = {"weight":"pack","volume":"pack","hp":"armor"}.get(key,key)
-	var base:float=Catalog.ATTRS[key][s.gear[group]-1]
+	return gear_value(key,s.gear[group])
+
+# The comparison screen and the actual dive share the same multipliers.
+func gear_value(key:String,level:int)->float:
+	var base:float=Catalog.ATTRS[key][level-1]
 	if key=="oxygen" and earned_repairs()>=1:base+=35
 	if key=="drill" and earned_repairs()>=2:base*=1.15
 	if key in ["weight","drill"] and s.get("hull",0)>0:
-		return snappedf(base*float(Records.gear_of(s.hull)[key]),0.01)
-	return base
+		base=snappedf(base*float(Records.gear_of(s.hull)[key]),0.01)
+	return Kit.scale_value(s,key,base)
 
 func weight() -> float:
 	var total := 0.0
@@ -359,6 +372,7 @@ func start_dive() -> bool:
 
 # Provenance is local to one day on one planet. Keep it separate from
 # the debrief (dismissible), the bag (banked), and the ship's greenhouse.
+const Forage=preload("res://game/food/forage_menu.gd")
 const FRESH_FOOD:=["cap","meat","spice","eel","pearls","cinder"]
 
 
@@ -372,8 +386,9 @@ func local_food_count(id: String="")->int:
 	var supplies:Dictionary=s.world.landing_catch.food
 	if not id.is_empty():return mini(count(id),int(supplies.get(id,0)))
 	var total:=0
+	var regional:String=Forage.native(s).get("item","")
 	for key:String in supplies:
-		if not key.begins_with("D"):
+		if not key.begins_with("D") or key==regional:
 			total+=mini(count(key),int(supplies[key]))
 	return total
 
@@ -390,7 +405,9 @@ func _mark_landing(dead:bool)->void:
 		cargo=true
 		if id in FRESH_FOOD or (id.begins_with("D") and Records.row(id).get("kind")=="食材"):
 			food[id]=amount
-	if cargo:s.world.landing_catch={"day":s.day,"food":food}
+	if cargo:
+		s.world.landing_catch={"day":s.day,"food":food}
+		Forage.record(s,s.world.landing_catch,s.bag)
 
 
 func finish_dive(dead: bool, depth: int) -> void:
@@ -467,7 +484,46 @@ func finish_dinner(report: Dictionary) -> void:
 	refresh_collection()
 	go("base")
 
+func local_chart()->Dictionary:
+	var layout:Dictionary=s.get("world",{}).get("continent",{})
+	if layout.get("routes",0)!=Routes.REVISION:return {}
+	var plan:=preload("res://game/world/habitats.gd").layers(s.seed_id)
+	if plan.get("chart",{}).get("revision",0)!=Routes.REVISION:
+		_prepare_biomes()
+		plan=preload("res://game/world/habitats.gd").layers(s.seed_id)
+	return plan.chart
+
+
+func bounty(depth:int)->String:
+	var chart:=local_chart()
+	if chart.is_empty():return BOUNTIES[depth]
+	var p:Vector2i=chart.hunts[Routes.TROPHIES.find(depth)]
+	return "%s  ·  %s，深 %d m"%[BOUNTIES[depth].get_slice(" ",0),Routes.coordinate(p),p.y]
+
+
+func bit_source(level:int)->Array:
+	var fixed:Array=preload("res://game/core/outfit.gd").SOURCES[level]
+	var chart:=local_chart()
+	if chart.is_empty():return fixed
+	var p:Vector2i=chart.beds[1] if level==5 else chart.hunts[[2,4,6].find(level)]
+	return ["%s · %d m"%[Routes.coordinate(p),p.y],fixed[1]]
+
+
+func item_tip(id:String)->String:
+	var description:String=Catalog.ITEMS[id][5]
+	if id not in Routes.BEDS:return description
+	var chart:=local_chart()
+	if chart.is_empty():return description
+	var p:Vector2i=chart.beds[Routes.BEDS.find(id)]
+	var location:="%s 格、深 %d 米"%[Routes.coordinate(p),p.y]
+	return location+description.substr(description.find("米")+1)
+
+
 func clue_text(step: int) -> String:
+	if step in [1,2,3] and not local_chart().is_empty():
+		var depth:int=Routes.TROPHIES[step-1]
+		var lead:String="可取得首领甲核。" if step==1 else ("毒沼琥珀在"+bit_source(5)[0]+"。" if step==2 else "古门在地下 %d 米。"%gate_depth())
+		return bounty(depth)+"。"+lead
 	if s.world.has("continent") and s.mode=="story" and step in [1,2,3]:
 		var depth:int=[26,58,92][step-1]
 		var message:String=BOUNTIES[depth]+"，身上有"+item_name(PARTS[depth])+"。"
@@ -742,7 +798,7 @@ func land(index: int) -> bool:
 		s[key]={}
 	var legacy:bool=not s.world.has("continent")
 	Nav.arrive(s,index)
-	if first and not legacy:s.world.continent={"version":1,"story":false}
+	if first and not legacy:s.world.continent=Routes.chart(false)
 	_prepare_biomes()
 	s.climate=int(route.get("climate",Records.travel_climate(s.seed_id,s.biome)))
 	if first:
@@ -945,7 +1001,7 @@ func _prepare_biomes()->void:
 	var layout:Dictionary=s.world.get("continent",{})
 	var story:bool=layout.get("story",false)
 	var size:=preload("res://game/world/caverns.gd").dimensions(s.seed_id,story) if not layout.is_empty() else Vector2i(97,80)
-	preload("res://game/world/habitats.gd").configure(s.seed_id,size.x,size.y,story)
+	preload("res://game/world/habitats.gd").configure(s.seed_id,size.x,size.y,story,layout.get("routes",0))
 
 func gate_depth()->int:
 	if not s.world.has("continent"):return 44

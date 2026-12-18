@@ -3,6 +3,7 @@ extends RefCounted
 ## plain values are persisted, alongside the cave's actual drilled holes.
 const Layout=preload("res://game/field/site_map.gd")
 const Art=preload("res://game/field/ruin_art.gd")
+const Planet=preload("res://game/field/planet_sites.gd")
 const TILE:=20
 const MID:=Vector2(10,10)
 const RANGE:=42.0
@@ -62,6 +63,8 @@ func tip(cell:Vector2i) -> String:
 		if room.micro and part.kind=="pot" and not room.state.open:
 			return "陶罐已碎  ·  靠近上方金色扳杆按 E"
 		return "已开封  ·  "+str(room.artifact) if part.kind=="chest" else ""
+	if room.mode in Planet.IDS and part.kind not in ["pot","crate"]:
+		return Planet.tip(room,part)
 	var title:String=room.title
 	if part.role=="plug":
 		return "裂纹石塞  ·  向上凿开放水" if room.mode=="sluice" else "承重插销  ·  凿断后重岩坠落"
@@ -138,6 +141,9 @@ func use(dive,cell:Vector2i) -> bool:
 		dive.rope.polish()
 		_loot(dive,room)
 		return true
+	if room.mode in Planet.IDS:
+		Planet.use(self,dive,room,part)
+		return true
 	room.state.lamps[part.key]=true
 	_pulse(dive,cell,LINE,"servo")
 	match room.mode:
@@ -197,7 +203,8 @@ func _loot(dive,room:Dictionary) -> void:
 	if game and game.has_method("record_ruin"):
 		game.call("record_ruin",room.id)
 	_pulse(dive,room.chest,GOLD,"pickup")
-	dive.hint("%s  ·  发现%s"%[room.title,room.artifact],2.8)
+	var extra:=Planet.loot(dive,room,p) if room.mode in Planet.IDS else ""
+	dive.hint("%s  ·  发现%s%s"%[room.title,room.artifact,extra],2.8)
 
 
 func _open(dive,room:Dictionary) -> void:
@@ -222,6 +229,9 @@ func tick(dive,_dt:float) -> void:
 	# door from closing on a player or intersecting an existing tether.
 	for room in rooms:
 		if room.state.open:continue
+		if room.mode in Planet.IDS:
+			Planet.tick(self,dive,room)
+			continue
 		match room.mode:
 			"sluice":
 				var p:Vector2i=room.rotor
@@ -290,16 +300,19 @@ func paint(c:CanvasItem,cam:Vector2,t:float) -> void:
 	for room in rooms:
 		var rect:=_rect(room,cam)
 		if not HORIZON.intersects(rect):continue
-		_links(c,cam,room,t)
+		var regional:bool=room.mode in Planet.IDS
+		if not regional:_links(c,cam,room,t)
 		for part in room.parts:
 			var status:=_status(cave,room,part)
 			if status<0:continue
 			var p:=Vector2(part.p)*TILE-cam
+			if regional and part.kind=="lever":continue
 			Art.draw_piece(c,p,room.culture,part.kind,status,t)
 			if part.role=="plug" and status==1:
-				var color:=Color("65fcff" if room.mode=="sluice" else "ffad65")
+				var color:=Color("65fcff" if room.mode in ["sluice","pollen"] else "ffad65")
 				c.draw_line(p+Vector2(7,7),p+Vector2(10,11),color,1.5)
 				c.draw_line(p+Vector2(10,11),p+Vector2(13,7),color,1.5)
+		if regional:Planet.paint(c,cave,cam,room,t)
 		if not room.micro:Art.fringe(c,rect,room.culture,t,room,cave)
 
 

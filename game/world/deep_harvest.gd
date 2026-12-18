@@ -10,7 +10,7 @@ var picked:Dictionary
 
 func setup(d)->void:
 	if not Game.s.world.has("continent"):return
-	beds=d.Caverns.special_sites(Game.s.seed_id,Game.s.world.continent.story)
+	beds=d.cave.mainland.points
 	picked=Game.s.world.get("deep_harvest",{})
 	Game.s.world.deep_harvest=picked
 

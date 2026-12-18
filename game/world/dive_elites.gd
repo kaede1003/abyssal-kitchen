@@ -1,5 +1,5 @@
 extends RefCounted
-## Three daily encounters in the continuous world. The fixed locations
+## Three daily encounters in the continuous world. The seeded locations
 ## also drive the map. The combatant and its hit memory save like any mob.
 const Art=preload("res://game/world/warden_stage.gd")
 const HOMES := {
@@ -7,7 +7,8 @@ const HOMES := {
 	58: [Vector2i(36,58),"mole","逐金鼹王","ffc765",197],
 	92: [Vector2i(-52,92),"golem","焚脉傀儡","ff7a47",258]
 }
-const SKILLS:=["breaker","spurs","kiln","fork"]
+const Salvo=preload("res://game/world/planet_salvo.gd")
+const SKILLS:=["breaker","spurs","kiln","fork"]+Salvo.SKILLS
 const HONEY:=Color("ffce61")
 const INK:=Color("181427")
 const WHITE:=Color("fff1c4")
@@ -37,8 +38,7 @@ static func populate(f)->void:
 				present=true
 				break
 		if present:continue
-		var data:Array=HOMES[depth]
-		var at:Vector2i=data[0]
+		var at:Vector2i=f.dive.cave.mainland.elites[HOMES.keys().find(depth)]
 		# On later visits a fallen pillar can occupy the marked point.
 		# Keep its arena, move to the nearest breathable opening.
 		if f.dive.cave.solid(at.x,at.y):
@@ -80,6 +80,7 @@ static func hit(m:Dictionary)->void:
 
 
 static func prepare(f,m:Dictionary)->bool:
+	if Salvo.prepare(f,m):return true
 	var veteran:bool=m.kind=="golem" and m.tier>=3 and not m.cracked
 	if m.elite==0 and not veteran:return false
 	var style:="fork"
@@ -113,6 +114,7 @@ static func prepare(f,m:Dictionary)->bool:
 
 
 static func lanes(f,m:Dictionary)->Array:
+	if m.pattern in Salvo.SKILLS:return Salvo.lanes(f,m)
 	var origin:=Vector2(m.cast_x,m.cast_y)
 	var result:=[]
 	var aim:Vector2=origin.direction_to(m.target)
@@ -137,6 +139,9 @@ static func lanes(f,m:Dictionary)->Array:
 
 
 static func strike(f,m:Dictionary)->void:
+	if m.pattern in Salvo.SKILLS:
+		Salvo.strike(f,m)
+		return
 	m.state="strike"
 	m.duration=0.38
 	m.timer=m.duration
@@ -157,6 +162,9 @@ static func strike(f,m:Dictionary)->void:
 
 
 static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
+	if m.pattern in Salvo.SKILLS:
+		Salvo.paint(f,c,m,t)
+		return
 	var cam:Vector2=f.dive.view.cam
 	var flash:bool=m.state=="strike"
 	var u:=clampf(1.0-m.timer/maxf(0.01,m.duration),0,1)

@@ -158,16 +158,18 @@ func geology(c,story: bool) -> void:
 	verify(c.spawns.size()>=60,"unoccupied galleries")
 	for m in c.spawns:
 		verify(c.tile(m.x,m.y)=="air" and m.x not in c.stops,"blocked spawn")
-		for p:Vector2i in Land.ELITES:
+		for p:Vector2i in c.mainland.elites:
 			verify(absi(p.x-m.x)>6 or absi(p.y-m.y)>4,"ordinary enemy in elite arena")
-	for p:Vector2i in Land.ELITES:
+	for p:Vector2i in c.mainland.elites:
 		for x in range(p.x-5,p.x+6):
 			verify(c.solid(x,p.y+1),"elite platform missing")
 			for y in range(p.y-3,p.y+1):
 				verify(c.tile(x,y)=="air","elite body obstruction")
-	for p:Vector2i in Cave.special_sites(c.seed_id,story):
+	for p:Vector2i in c.mainland.points:
 		verify(c.tile(p.x,p.y)=="air" and c.solid(p.x,p.y+1),"harvest point")
-	verify(c.tile(70,73)=="swamp" and Habitats.zone_at(70,73,c.seed_id,0)==12,"toxic branch")
+	var amber:Vector2i=c.mainland.points[1]
+	var wet:=amber.x-6*signi(amber.x)
+	verify(c.tile(wet,73)=="swamp" and Habitats.zone_at(wet,73,c.seed_id,0)==12,"toxic branch")
 
 
 func mechanisms(c) -> void:
@@ -209,20 +211,21 @@ func reel(c, p: Vector2i, max_length: int) -> void:
 func revisit(c, state: Dictionary, story: bool) -> void:
 	c.dig(c.gate.x,c.gate.y)
 	for i in 3:
-		reel(c,Land.ELITES[i],[52,100,100][i])
-		reel(c,Cave.special_sites(c.seed_id,story)[i],[52,100,220][i])
+		reel(c,c.mainland.elites[i],[52,100,100][i])
+		reel(c,c.mainland.points[i],[52,100,220][i])
 	c.sync_save()
 	var grid_hash:=hash(c._grid)
 	var saved: Dictionary=JSON.parse_string(JSON.stringify(state,"",false,true))
 	var same:=Cave.new()
 	same.setup(c.seed_id,c.biome,1,saved)
+	verify(c.mainland.points==same.mainland.points and c.mainland.elites==same.mainland.elites,"moved landmarks on reload")
 	verify(hash(same._grid)==grid_hash,"changed geology on reload")
 	verify(same.tile(same.gate.x,same.ceiling)=="air","gate closed on reload")
 
 
 func inspect(key:int,story:bool) -> void:
 	var c:=Cave.new()
-	var s:={"continent":{"version":1,"story":story}}
+	var s:={"continent":Habitats.Routes.chart(story)}
 	label=str(key)
 	c.setup(key,posmod(key,3),1,s)
 	maps+=1

@@ -4,6 +4,7 @@ extends Control
 signal closed
 signal navigate(section: String)
 
+const Kit = preload("res://game/core/descent_kit.gd")
 const Armory = preload("res://game/field/armory.gd")
 const Gear = preload("res://game/world/arsenal.gd")
 const UI = preload("res://game/ui/ui.gd")
@@ -58,6 +59,12 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_button("portrait",FACE,_portrait_pressed,"预览手持装备" if underground else "更改主厨造型")
 	_button("lever",LEVER,_toggle_weapon,"")
+	if Kit.available(Game.s):
+		_button("kit",Rect2(467,185,126,62),_cycle_kit.bind(1),"")
+		if not underground and Kit.can_change(Game.s):
+			_button("kit_left",Rect2(424,186,43,60),_cycle_kit.bind(-1),"")
+			_button("kit_right",Rect2(593,186,43,60),_cycle_kit.bind(1),"")
+		else:buttons.kit.mouse_default_cursor_shape=Control.CURSOR_HELP
 	for i in SOCKETS.size():
 		_button(IDS[i],Rect2(SOCKETS[i]-Vector2(41,41),Vector2(82,88)),_choose.bind(i),"")
 	_button("close",Rect2(1358,85,61,60),handle_back,"关闭    Esc")
@@ -119,7 +126,7 @@ func _value(index: int) -> String:
 
 
 func _state() -> Array:
-	var key := [Game.s.weapon,Game.s.get("hull",0),Game.s.get("look",0)]
+	var key := [Game.s.weapon,Game.s.get("hull",0),Game.s.get("look",0),Kit.current(Game.s)]
 	for i in IDS.size():
 		key.append(Game.s.gear[_gear(i)])
 	return key
@@ -127,6 +134,7 @@ func _state() -> Array:
 
 func refresh() -> void:
 	_last = _state()
+	_kit_hints()
 	var other := Gear.spare(Game.s)
 	var change := "切换至"+Game.item_name(other)+"    Q"
 	buttons.lever.accessibility_name = change
@@ -213,6 +221,10 @@ func handle_back() -> bool:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if _closing or is_instance_valid(bench) or not is_visible_in_tree() or not event is InputEventKey or not event.pressed or event.echo:
 		return
+	if event.keycode in [KEY_LEFT,KEY_RIGHT] and not underground and Kit.can_change(Game.s):
+		get_viewport().set_input_as_handled()
+		_cycle_kit(1 if event.keycode==KEY_RIGHT else -1)
+		return
 	if event.keycode not in [KEY_X,KEY_Q,KEY_C,KEY_ESCAPE,KEY_B,KEY_TAB,KEY_H]:
 		return
 	get_viewport().set_input_as_handled()
@@ -270,7 +282,14 @@ func _wire(i: int) -> void:
 	var elbow := p+Vector2(85 if i<3 else -85,0)
 	var active := i==selected
 	var color := Color("ffc15f") if active else Color("7edace70")
-	for edge in [[p,elbow],[elbow,JOINTS[i]]]:
+	var edges:=[[p,elbow],[elbow,JOINTS[i]]]
+	if Kit.available(Game.s) and i in [0,3]:
+		# Route the upper two leads around the kit lettering.
+		var side:=1 if i==0 else -1
+		var bend:=p+Vector2(44*side,0)
+		var below:=bend+Vector2(0,61)
+		edges=[[p,bend],[bend,below],[below,JOINTS[i]]]
+	for edge in edges:
 		var a: Vector2 = edge[0]
 		var length: float = a.distance_to(edge[1])
 		var axis := a.direction_to(edge[1])
@@ -327,6 +346,57 @@ func _stand() -> void:
 	var point := PIVOT-Vector2(61,101)*3.11
 	var y := roundf(1.6*sin(_time*3.3))
 	draw_texture_rect_region(LOOKS,Rect2(point.round()+Vector2(0,y),Vector2(398,348)),src)
+
+
+func _cycle_kit(step:int)->void:
+	if underground or _closing or is_instance_valid(bench) or not Kit.can_change(Game.s):return
+	var index:int=Kit.IDS.find(Kit.current(Game.s))
+	if not Game.choose_kit(Kit.IDS[posmod(index+step,Kit.IDS.size())]):return
+	Sound.fx("servo")
+	refresh()
+
+
+func _kit_hints()->void:
+	if not buttons.has("kit"):return
+	var current:=Kit.current(Game.s)
+	var idx:=Kit.IDS.find(current)
+	for key:String in ["kit","kit_left","kit_right"]:
+		if not buttons.has(key):continue
+		var step:=0 if key=="kit" else -1 if key=="kit_left" else 1
+		var id:String=Kit.IDS[posmod(idx+step,Kit.IDS.size())]
+		var heading:String=Kit.LABEL[id]+"  ·  "+Kit.TOOL[id]
+		var detail:String=Kit.BONUS[id]
+		if not Kit.COST[id].is_empty():detail+="\n"+Kit.COST[id]
+		var action:="左右切换    ← / →" if Kit.can_change(Game.s) else "地表白天可更换"
+		buttons[key].accessibility_name=heading
+		var note:String=Kit.NOTE[id]
+		if id=="light":note=note%Game.Forage.PICKER
+		if id=="heavy":note=note%Game.Forage.CASE
+		UI.tip(buttons[key],heading+"\n"+detail+"\n"+note+"\n"+action)
+
+
+func _kit_display()->void:
+	var id:=Kit.current(Game.s)
+	var accent:Color={"light":MINT,"standard":PAPER,"heavy":GOLD}[id]
+	var center:=Vector2(530,214)
+	_halo(center,Vector2(126,55),Color(accent,.10))
+	# The choice sits under the inspection lamp in the empty upper arc.
+	Dial.print_at(self,center+Vector2(-68,10),Kit.LABEL[id],27,accent,136,UI.CENTER,4)
+	for side in [-1,1]:
+		var key:="kit_left" if side<0 else "kit_right"
+		var p:=center+Vector2(side*82,0)
+		if buttons.has(key):
+			var hot:=_hover(key)
+			if hot:_halo(p,Vector2(30,30),Color("ffaf4f72"))
+			Dial.mark(self,"left" if side<0 else "right",p,GOLD if hot else accent,.72)
+		else:_diamond(p,5,accent)
+	Dial.print_at(self,Vector2(400,255),Kit.TOOL[id],21,PAPER,260,UI.CENTER,3)
+	if id=="standard":
+		for x in [477,530,583]:
+			_diamond(Vector2(x,280),5,GOLD if x==477 else Color("456869"))
+		return
+	Dial.print_at(self,Vector2(395,282),Kit.BONUS[id],19,MINT,270,UI.CENTER,3)
+	Dial.print_at(self,Vector2(395,307),Kit.COST[id],19,Color("ffb59a"),270,UI.CENTER,3)
 
 
 func _display() -> void:
@@ -392,4 +462,5 @@ func _draw() -> void:
 	for i in SOCKETS.size():
 		_socket(i)
 	_display()
+	if Kit.available(Game.s):_kit_display()
 	_rail()

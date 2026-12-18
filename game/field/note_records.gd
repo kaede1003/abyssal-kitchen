@@ -10,6 +10,7 @@ const SEAM := "离开竖直主井，钻取与同类相邻的矿脉。\n每种矿
 const RELIC := "在遗迹里打开宝箱，访古委托会自动结算。"
 
 
+const Native=preload("res://game/world/planet_fauna.gd")
 const HIDDEN := "？？？"
 
 
@@ -49,6 +50,8 @@ static func ruin_hint(e: Dictionary) -> String:
 
 
 static func mechanism(id: String) -> String:
+	var region:=Rooms.Planet.mode(Game.s.world,Game.s.biome,int(id.substr(1)))
+	if not region.is_empty():return Rooms.Planet.NAMES[Rooms.Planet.IDS.find(region)]
 	for key in Rooms.ACTIONS:
 		if int(id.substr(1)) in Rooms.ACTIONS[key]:
 			return {"weight":"悬岩压板","sluice":"水塞铜轮","step":"踏板光轨","lamps":"门柱引灯"}[key]
@@ -69,6 +72,9 @@ static func _flora(zone: int, terrain: String) -> String:
 
 static func hint(e: Dictionary) -> String:
 	if not encountered(e.id):return HIDDEN
+	var local:=Native.native(Game.s)
+	if local!="" and e.id[0] in ["C","D","P"] and int(e.id.substr(1))==Native.NUM[local]:
+		return Native.INFO[local]
 	if e.id in ["C108","D108","P108"] and Game.s.world.has("continent"):
 		return "咬影犬亮齿时按 L 低照，收绳也能躲开。扑空后伤害翻倍。"
 	var kind: String = e.id[0]
@@ -179,6 +185,14 @@ static func build(e: Dictionary) -> Dictionary:
 			# route, without promising planned combat or puzzle mechanics.
 			v.note_title="外观"
 			v.note=e.look
+			var local:=Native.native(Game.s)
+			if local!="" and e.id==Native.SPECIES[local]:
+				v.note_title=Native.TITLE[local]
+				v.note=Native.INFO[local]
+				for slot in Game.s.world.get("life",{}).get("roster",[]):
+					if slot.id==e.id:
+						v.location="%s %d 格 · 深 %d m"%["西" if slot.x<0 else "东",absi(slot.x),slot.y]
+						break
 			if e.id=="C108" and Game.s.world.has("continent"):
 				v.note_title="咬合锁臂"
 				v.note="亮齿时按 L 低照或收绳。扑空后伤害翻倍，击败可回收齿圈。"

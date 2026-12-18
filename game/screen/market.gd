@@ -127,7 +127,7 @@ func _draw_row(b:Button,i:int)->void:
 	if tag:
 		var stamp:="余 %d 份"%r.left if r.left else "今日售罄"
 		if r.id in Gem.IDS and r.left>0:
-			stamp="需击败"+Game.BOUNTIES[Gem.DEEDS[r.id]].get_slice(" ",0) if not Gem.unlocked(Game.s,r.id) else "全星限购一颗"
+			stamp="需击败"+Game.bounty(Gem.DEEDS[r.id]).get_slice(" ",0) if not Gem.unlocked(Game.s,r.id) else "全星限购一颗"
 		Ink.text(b,Vector2(74,61),stamp,17,ROSE if not r.left else SKIP,192,HORIZONTAL_ALIGNMENT_LEFT,false)
 	Ink.text(b,Vector2(242,47),r.stock,19,TEAL,110,UI.CENTER,false)
 	if r.fee>0:

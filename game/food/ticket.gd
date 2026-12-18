@@ -11,6 +11,7 @@ var meal: Label
 var condition: Label
 var badge: Label
 var dish := ""
+var garnish := ""
 var state := ""
 var queued_now := false
 var alien := false
@@ -94,6 +95,7 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 				note = "离席"
 				ink = Art.OXIDE
 	var ingredient: String = guest.get("ingredient","")
+	garnish=ingredient if ingredient.begins_with("D") else ""
 	if not ingredient.is_empty():
 		description += "\n特制   ·   "+Game.item_name(ingredient)
 	if special and dish != "bread":
@@ -109,7 +111,7 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 	condition.text = note
 	fill = roundi((size.x - 48) * clampf(ratio, 0, 1))
 	display.visible = not state.is_empty() and state != "leave"
-	var stamp := hash([state, dish, mark, alien, fill, focused, ink, queued_now])
+	var stamp := hash([state, dish, garnish, mark, alien, fill, focused, ink, queued_now])
 	if stamp != last_stamp:
 		last_stamp = stamp
 		queue_redraw()
@@ -124,6 +126,9 @@ func _draw() -> void:
 			Art.glow(self,Vector2(x,96),Vector2(x+31,141),Color("ffb65c66"))
 		Art.paper(self, Rect2(0, 27+lift, w, 168), 619+index, focused)
 		Cast.item(self,Vector2(x,69+lift),dish,4.55)
+		if not garnish.is_empty():
+			var icon:=preload("res://game/field/artwork.gd").texture(garnish)
+			draw_texture_rect(icon,Rect2(x+10,63+lift,31,31),false)
 		if alien and badge.text.is_empty():
 			Cast.item(self,Vector2(w-25,55+lift),"shuttle",2.3)
 		var bar_tint := Color("48bda6")
