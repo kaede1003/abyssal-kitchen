@@ -1,6 +1,8 @@
 extends Control
 ## One shift from the printed menu to the final paper receipt. The live
 ## model persists under Game.s.dinner, including orders already in flight.
+const Guestbook=preload("res://game/food/regular_book.gd")
+var guestbook:Control
 const Artwork = preload("res://game/field/artwork.gd")
 const UI = preload("res://game/ui/ui.gd")
 const Breeze = preload("res://game/ui/breeze.gd")
@@ -11,6 +13,7 @@ const Art = preload("res://game/food/counter.gd")
 const Marks = preload("res://game/food/marks.gd")
 const Platter = preload("res://game/food/platter.gd")
 const Tool = preload("res://game/food/utensil.gd")
+const Sign = preload("res://game/food/style_sign.gd")
 const NUMBERS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
 const CUES := {
 	"open": "bell", "sit": "bell", "cook": "cook", "serve": "serve",
@@ -35,6 +38,9 @@ var earned: Label
 var offer: Label
 var offer_state: Label
 var bonus_line: Label
+var signboard: Sign
+var style_warning: Label
+var open_help := ""
 var count: Label
 var yeast: Label
 var help_key: Tool
@@ -82,6 +88,8 @@ func _build() -> void:
 	offer = null
 	offer_state = null
 	bonus_line = null
+	signboard = null
+	style_warning = null
 	# Single surfaces per group keep distant climate effects clear of the HUD.
 	Breeze.tint(layer, Rect2(0, 508, 1440, 302), Color("100f23cb"), true)
 	if stage == "prep":
@@ -96,7 +104,28 @@ func _build() -> void:
 		"prep": _prep()
 		"service": _service()
 		"report": _report()
+	if stage!="service":Guestbook.tag(layer,Rect2(1167,83,250,68),_book,shift.d.report.get("letters",[]))
 	_refresh()
+
+
+func _book()->void:
+	if is_instance_valid(guestbook) or not Guestbook.Guests.available() or stage=="service":return
+	guestbook=Guestbook.new()
+	guestbook.closed.connect(_close_book)
+	UI.place(self,guestbook,UI.RECT,Control.MOUSE_FILTER_STOP)
+
+
+func _close_book()->void:
+	remove_child(guestbook)
+	guestbook.queue_free()
+	guestbook=null
+	_build()
+
+
+func handle_back()->bool:
+	if not is_instance_valid(guestbook):return false
+	if not guestbook.handle_back():_close_book()
+	return true
 
 
 func _stat(x: int, icon: String, w: int, color: Color, detail: String) -> Label:
@@ -130,6 +159,9 @@ func _brew_note() -> String:
 	if Game.local_haul():
 		var offer:=Shift.Forage.offer(Game.s.world.landing_catch)
 		if not offer.is_empty():detail+="\n"+offer
+	var cost:=int(shift.d.report.get("style_cost",0))
+	if cost>0:
+		detail+="\n%s营业消耗 %d 星酵，今晚酿得 %d。"%[Shift.Style.LABEL[shift.style_id()],cost,shift.d.report.yeast]
 	if shift.d.report.get("deep_brew",0)>0:
 		detail+="\n深层特餐额外获得 1 份星酵。"
 	return detail
@@ -194,6 +226,11 @@ func _prep() -> void:
 		help="机库停运   ·   Enter 或空格\n"+Shift.Weather.caption(shift.d.weather,false)
 	open = Tool.new().make(layer, "open", caption, Rect2(1141, 679, 250, 99), _begin, help)
 	if shift.d.weather!=Shift.Weather.CLEAR:open.caption.add_theme_font_size_override("font_size",24)
+	if Game.s.world.has("continent"):
+		open_help = help
+		signboard = Sign.new()
+		signboard.setup(layer,shift,_select_style)
+		style_warning = Art.soft(UI.label(layer,"",Rect2(1134,578,273,33),20,Art.CORAL,UI.CENTER))
 	_show_selection()
 
 
@@ -230,7 +267,26 @@ func _description(id: String, index: int) -> String:
 	return "%s\n%s\n招牌优先供应，售价提高 25%%。" % [action, "  ".join(needs)] + source
 
 
+func _select_style(id:String)->void:
+	if stage!="prep" or not signboard or not shift.select_style(id):return
+	_show_selection()
+	Sound.fx("select")
+
+
+func _cycle_style(step:int)->void:
+	var ids:=Shift.Style.IDS
+	_select_style(ids[posmod(ids.find(shift.style_id())+step,ids.size())])
+
+
 func _show_selection() -> void:
+	if signboard:
+		signboard.refresh(shift)
+		var issue:=shift.style_issue()
+		style_warning.text=issue
+		style_warning.visible=not issue.is_empty()
+		open.update(open.caption.text,not issue.is_empty())
+		UI.tip(open.button,open_help if issue.is_empty() else issue+"\n可切回常规营业。")
+		count.text="0 / %d"%shift.guest_total()
 	for i in range(menu.size()):
 		var entry := menu[i]
 		var selected: bool = entry.id == shift.d.special
@@ -291,7 +347,10 @@ func _reserve() -> void:
 func _begin() -> void:
 	if stage != "prep":
 		return
-	shift.begin(room.docking_delay())
+	if not shift.begin(room.docking_delay()):
+		_show_selection()
+		Sound.fx("deny")
+		return
 	_build()
 	Game.save_game()
 
@@ -410,6 +469,10 @@ func _report() -> void:
 		if not sold.is_empty():
 			UI.tip(bonus_line,"\n".join(sold))
 	var numbers := ["%d / %d" % [r.served,r.total],"%+d" % r.rep_delta,"+%d" % r.yeast]
+	if Game.s.world.has("continent") and r.get("style","normal") in ["chef","rush"]:
+		numbers[2]="%+d"%(int(r.yeast)-int(r.get("style_cost",0)))
+		signboard=Sign.new()
+		signboard.setup(layer,shift,Callable())
 	var notes := ["满意食客 %d 位，流失 %d 位。" % [r.served,r.lost],"口碑变化",_brew_note()]
 	for i in 3:
 		var group := UI.layer(layer, Rect2(418,617 + 49*i,168,46))
@@ -527,7 +590,7 @@ func _refresh() -> void:
 	prestige.text = str(Game.s.rep)
 	var r: Dictionary = shift.d.report
 	_till(r)
-	var tally := "%d / %d" % [r.served, r.total]
+	var tally := "%d / %d" % [r.served, shift.guest_total()]
 	if stage=="service" and count.text!=tally and Game.s.world.has("continent"):
 		UI.tip(count.get_parent(),"满意食客 / 今晚预约\n"+_brew_note())
 		UI.tip(yeast.get_parent(),"星酵可提炼为燃料。\n"+_brew_note())
@@ -571,6 +634,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var key: int = event.keycode
+	if is_instance_valid(guestbook):return
+	if key==KEY_J and stage!="service":
+		_book()
+		get_viewport().set_input_as_handled()
+		return
 	var num := NUMBERS.find(key)
 	match stage:
 		"prep":
@@ -578,6 +646,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif key in [KEY_LEFT, KEY_A]: _cycle(-1)
 			elif key in [KEY_RIGHT, KEY_D]: _cycle(1)
 			elif key == KEY_R: _reserve()
+			elif signboard and key in [KEY_Q,KEY_E]: _cycle_style(-1 if key==KEY_Q else 1)
 			elif key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]: _begin()
 			else: return
 		"service":

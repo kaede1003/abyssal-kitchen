@@ -34,7 +34,11 @@ func open_device(which:String)->void:
 	if which=="gear":
 		open_book(0)
 		return
-	if which=="protection":
+	if which=="guestbook":
+		if not Game.s.world.has("continent"):return
+		overlay=preload("res://game/food/regular_book.gd").new()
+		overlay.closed.connect(close_modal)
+	elif which=="protection":
 		if not Game.s.world.has("continent"):return
 		overlay=preload("res://game/screen/outfit_shop.gd").new()
 		overlay.closed.connect(close_modal)
@@ -269,6 +273,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					_primary()
 				else:
 					_skip_prompt()
+			KEY_J: open_device("guestbook")
 			KEY_U: open_device("protection")
 			KEY_C: open_device("chef")
 			KEY_B: open_device("pack")

@@ -7,6 +7,8 @@ signal departing(kind: String)
 # Fired once per paid order, after updating the report and earned yeast.
 signal served(guest: Dictionary, fresh: bool, garnish: String)
 
+const Style = preload("res://game/food/service_style.gd")
+const Regulars=preload("res://game/food/regulars.gd")
 const Forage=preload("res://game/food/forage_menu.gd")
 const DISHES := ["soup", "grill", "skewer", "rice", "feast", "bread"]
 # Optional deep ingredients improve the matching main course, independently
@@ -210,14 +212,54 @@ func _order(kind: String) -> String:
 	return favorite if servings(favorite, true) > 0 else best_dish(true)
 
 
-func begin(docking_delay: float = 0.0) -> void:
-	if d.stage != "prep":
-		return
+func style_id() -> String:
+	var id: String = d.get("style","normal")
+	return id if id in Style.IDS and Game.s.world.has("continent") else "normal"
+
+
+func select_style(id: String) -> bool:
+	if d.stage != "prep" or id not in Style.IDS or not Game.s.world.has("continent"):return false
+	d.style = id
+	return true
+
+
+func style_issue(id := "") -> String:
+	if id.is_empty():id = style_id()
+	if id == "normal":return ""
+	if id not in Style.IDS or not Game.s.world.has("continent"):return "此处仅常规营业"
+	if id == "rush" and d.weather != Weather.CLEAR:return "请先安装防护"
+	if id == "chef" and (d.special == "bread" or servings(d.special) == 0):return "请改选招牌主菜"
+	var missing := int(Style.COST[id]) - Game.count("yeast")
+	return "还缺 %d 星酵" % missing if missing > 0 else ""
+
+
+func style_tip(id: String) -> String:
+	if id not in Style.IDS:return ""
+	var title: String = Style.LABEL[id]
+	if id != "normal":title += "  ·  开张消耗 %d 星酵" % Style.COST[id]
+	var detail := title + "\n" + Style.description(id,level("cook"),level("guard"))
+	var issue := style_issue(id) if d.stage=="prep" else ""
+	return detail if issue.is_empty() else detail+"\n"+issue
+
+
+func guest_total() -> int:
+	if d.stage == "prep" and style_id() == "rush" and d.weather == Weather.CLEAR:
+		return d.queue.size() + Style.EXTRA_GUESTS
+	return d.report.total
+
+
+func begin(docking_delay: float = 0.0) -> bool:
+	if d.stage != "prep" or not is_same(d,Game.s.dinner) or not style_issue().is_empty():return false
+	var id := style_id()
+	if id != "normal" and not Game.pay({"yeast":Style.COST[id]}):return false
+	Regulars.seat(d)
+	Style.prepare(d,id,REGULARS,level("guard"))
 	d.shuttle = Shuttle.manifest(d)
 	d.stage = "service"
 	d.next = maxf(0.0, docking_delay)
 	_arrival()
 	cue.emit("open", -1, "")
+	return true
 
 
 func _arrival() -> void:
@@ -238,6 +280,7 @@ func _arrival() -> void:
 	d.slots[seat] = guest
 	d.index += 1
 	d.next = 3.0 if d.weather==Weather.RAIN else ARRIVAL_GAP
+	if style_id() == "rush":d.next = Style.RUSH_GAP
 	if guest.kind == "merchant" and not Game.s.world.has("continent"):
 		d.report.market = true
 		Game.s.market = true
@@ -311,14 +354,18 @@ func _cook(index: int, lane: String) -> void:
 	# Capture the origin before consuming the ingredients. This travels
 	# with the order through cooking, flight and a possible mid-shift save.
 	var fresh:=false
+	guest.harvest=[]
 	for item in cost:
-		if Game.local_food_count(item)>0:fresh=true
+		if Game.local_food_count(item)>0:
+			fresh=true
+			guest.harvest.append(item)
 	var deep:=SPECIALTIES.has(guest.dish) and not ingredient.is_empty() and Game.local_food_count(ingredient)>0
 	# Starter ships supply one broth when the pantry lacks mushrooms.
 	# A regional addition is still a real resource and must be charged.
 	var broth:bool=guest.dish=="soup" and Game.s.get("backup_meal",false) and Game.count("cap")==0
 	if broth:cost.erase("cap")
 	if not Game.pay(cost):
+		guest.harvest.clear()
 		fresh=false
 		deep=false
 		ingredient = ""
@@ -331,6 +378,7 @@ func _cook(index: int, lane: String) -> void:
 	guest.duration = COOK_TIME[guest.dish] * (1.0 - 0.08 * level("stove"))
 	if lane == "cook":
 		guest.duration *= 1.45 if level("cook") == 1 else 1.15
+	guest.duration *= Style.cook_factor(style_id(),level("cook"))
 	guest.duration = Weather.cook_time(d,guest.duration)
 	guest.lane = lane
 	guest.time = 0.0
@@ -430,9 +478,11 @@ func _deliver(i: int) -> void:
 		Game.inc("aliens")
 		Game.achieve("alien")
 	bonus += Weather.tip(Game.s,d,guest.dish)
+	bonus += Style.signature_tip(d,guest,base,garnish)
 	if Game.local_haul():
 		bonus+=Forage.settle(Game.s.world.landing_catch,report,local)
 	guest.paid = base + bonus
+	Style.receipt(report,guest)
 	guest.bonus = bonus
 	guest.time = 0.0
 	guest.state = "eat"
@@ -469,7 +519,8 @@ func _deliver(i: int) -> void:
 		reply="这顿吃得好。"
 	if brew>0:
 		reply = "送你一份星酵！" if brew==1 else "送你两份星酵！"
-	cue.emit("cash", i, reply)
+	var thanks:=Regulars.paid(d,guest)
+	cue.emit("cash", i, thanks if not thanks.is_empty() else reply)
 	# Last clue comes from a visitor. They may already have eaten and left.
 	if alien and report.clue == 0:
 		d.informant = guest.kind
@@ -499,7 +550,7 @@ func _tick(i: int, dt: float) -> void:
 					greeting="今天有带货啊！" if Game.local_haul() else "今天就来吃饭。"
 				if guest.impatient:
 					greeting = "要热饼！" if wants_hot(guest) else "今天赶路！"
-				cue.emit("sit", i, greeting)
+				cue.emit("sit", i, Regulars.greeting(guest.kind,greeting))
 		"wait":
 			guest.wait -= dt
 			if time_left(guest) <= 0:

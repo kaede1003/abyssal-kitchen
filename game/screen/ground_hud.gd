@@ -43,6 +43,7 @@ static func render(camp)->void:
 		Ink.link(hud,Rect2([758,945,1073][i],20,[177,114,170][i],53),tab[0],tab[1],camp.open_book.bind(tab[3]),tab[2],Ink.White,25)
 	Dial.key(hud,"book",Rect2(1252,16,68,62),camp._manual,"随船手册    F1")
 	Dial.key(hud,"pause",Rect2(1340,16,68,62),camp._pause,"暂停    Esc")
+	preload("res://game/food/regular_book.gd").tag(hud,Rect2(475,17,248,67),camp.open_device.bind("guestbook"))
 	var next:Array=camp._goal()
 	var show_job:bool=not s.quest.is_empty() and Game.count(s.quest.item)>=s.quest.qty
 	var width:=maxf(215.0,UI.FONT.get_string_size(next[1],0,-1,21).x+76)
