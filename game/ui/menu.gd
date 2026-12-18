@@ -56,7 +56,11 @@ func _exit_dialog() -> void:
 
 func _options() -> void:
 	var p := Ink.backplate(self,Rect2(320,66,800,678),.93)
-	UI.label(p,"游戏设置",Rect2(49,27,530,55),32)
+	UI.label(p,"游戏设置",Rect2(49,27,242,55),32)
+	var large:bool=Game.settings.get("large_text",false)
+	var reading:=UI.button(p,"读数与提示  ·  大字" if large else "读数与提示  ·  标准",Rect2(337,30,266,48),_toggle.bind("large_text"),"selected" if large else "quiet",20)
+	reading.name="ReadingSize"
+	UI.tip(reading,"调整井下耐久、氧气、深度、危险提醒和悬停提示的字号。")
 	UI.button(p,"返回",Rect2(637,30,116,48),back,"quiet")
 	for i in 3:
 		var id: String = ["master","music","fx"][i]
@@ -129,6 +133,10 @@ func _toggle(id: String) -> void:
 		Game.set_fullscreen(not Game.settings.fullscreen)
 	else:
 		Game.settings[id] = not Game.settings[id]
+		if id=="large_text":
+			owner_game.theme=UI.make_theme()
+			if is_instance_valid(owner_game.screen):
+				owner_game.screen.queue_redraw()
 		if id=="hints":
 			UI.refresh_hints(owner_game.screen)
 		Game.save_settings()
@@ -143,6 +151,7 @@ func _guide() -> void:
 	var manual := preload("res://game/ui/manual.gd").new()
 	manual.name = "Manual"
 	manual.chapter = help_index
+	manual.gamepad = "pad" in owner_game and owner_game.pad.active
 	manual.resume_pause = previous=="pause"
 	manual.closed.connect(back)
 	manual.turned.connect(func(index: int): help_index = index)

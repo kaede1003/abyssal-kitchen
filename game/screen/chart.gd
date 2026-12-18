@@ -6,6 +6,7 @@ const Light=preload("res://game/ui/chart_light.gd")
 const Instruments=preload("res://game/ui/instruments.gd")
 const UI = preload("res://game/ui/ui.gd")
 const Nav = preload("res://game/core/navigation.gd")
+const Receiver=preload("res://game/screen/route_signal.gd")
 const Sector = preload("res://game/space/sector.gd")
 const Vista = preload("res://game/art/vista.gd")
 const ORIGIN:=Vector2(715,384)
@@ -28,6 +29,7 @@ var action:Button
 var gate:Button
 var home:Button
 var selected_ship
+var radio: Receiver
 var t:=0.0
 var labels: Array[Rect2]=[]
 var last_hover:=-1
@@ -38,6 +40,9 @@ class Overlay extends Control:
 	var chart
 	var front:=false
 	func _draw() -> void:
+		# A same-frame landing can clear the flight before the last
+		# queued chart redraw, while the curtain is still fading in.
+		if Game.s.flight.is_empty():return
 		if front:chart._instruments(self)
 		else:chart.paint(self)
 
@@ -80,6 +85,9 @@ func _ready() -> void:
 	UI.place(self,overlay,UI.RECT)
 	hud=UI.layer(self)
 	hud.z_index=8
+	radio=Receiver.new()
+	radio.z_index=9
+	UI.place(self,radio,Receiver.RECT,Control.MOUSE_FILTER_STOP)
 	var f:Dictionary=Game.s.flight
 	selected = f.target if Nav.busy(Game.s) and f.target!=Nav.GATE else (f.at if f.legs>0 else _nearest())
 	_build()
@@ -137,6 +145,7 @@ func _refresh() -> void:
 	action.visible=docked
 	if docked:
 		UI.tip(action,"降落    L    ·    转让旧店 +%d 星币"%Game.sale_value())
+	radio.refresh()
 	last_hover=-2
 
 
@@ -165,6 +174,7 @@ func _instruments(c:CanvasItem) -> void:
 	var over:bool=hover>=0 and hover<labels.size() and labels[hover].has_area() and Game.settings.hints
 	if over or using_keys:
 		Light.destination(c,s,hover if over else selected,over)
+		if not radio.visible:Receiver.preview(c,s,hover if over else selected)
 	elif f.legs>0:
 		Light.arrival(c,s)
 
@@ -484,6 +494,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				var id:=_hit(e.position)
 				if id>=0:_travel(id)
 	elif e is InputEventKey and e.pressed and not e.echo:
+		if radio.on_key(e):
+			get_viewport().set_input_as_handled()
+			return
 		match e.keycode:
 			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5:
 				_travel(e.keycode-KEY_1)

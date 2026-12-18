@@ -19,13 +19,13 @@ run_test() {
     grep -F "$marker" "$logfile" | tail -1
 }
 run_test import "Godot Engine" --import
-for scene in compile regulars_test service_style_test style_ui_test regular_comic_test planet_routes_test planet_fauna_test planet_salvo_test planet_sites_test kit_test regional_meals_test medal_rules local_meals_test weather_service_test hound_test flight_test wyrm_orbit plant_decay_test motion_test volley_test difficulty_test air_test bazaar_test collapse_test gem_test ruin_finish grove_test rockfall_test jet_test ammo_test drill_test impact_test breach_test cascade_test hud_test immersion_test progression_test deep_run protection_test rare_meal_test \
+for scene in compile voyage_options route_event_test freight_test pad_test regulars_test service_style_test style_ui_test regular_comic_test planet_routes_test planet_fauna_test planet_salvo_test planet_sites_test kit_test regional_meals_test medal_rules local_meals_test weather_service_test hound_test flight_test wyrm_orbit plant_decay_test motion_test volley_test difficulty_test air_test bazaar_test collapse_test gem_test ruin_finish grove_test rockfall_test jet_test ammo_test drill_test impact_test breach_test cascade_test hud_test immersion_test progression_test deep_run protection_test rare_meal_test \
         shuttle_test arsenal_test combat_lab_test elite_test hunt_contract flora_test continent_art \
         continental_encounters core_test expedition_test dinner_test audio_test orbit_test \
         notebook_test robot_test equipment_test banner_test satchel_test hangar_test \
         climate_test hulls_test service_ui_test terrain_beast_test tether_test \
         life_test sites_walk physics_dive map_ui opening_test chart_ui \
-        wyrm_test warden_patterns warden_test warden_routes voyage_test endless_campaign story_campaign; do
+        wyrm_test warden_patterns warden_test warden_routes voyage_test endless_campaign long_voyage_test story_campaign; do
     marker="0 failed"
     case "$scene" in
         combat_lab_test) marker="failed=0";;

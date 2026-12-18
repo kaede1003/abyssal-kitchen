@@ -36,6 +36,32 @@ const LESSONS := [
 		["飞向群星", "通关后进入无尽模式。星门通往新星系。", "点选行星，抵达轨道按 @L@ 降落。"]
 	]
 ]
+# Reuse the same six illustrations and physical page turns for both inputs.
+const PAD_LESSONS := [
+	[
+		["移动与喷气","@左摇杆@ 移动，上推收绳，下推钻地。","@A@ 跳跃，按住 @LB@ 喷气，落地充能。"],
+		["凿开岩层","@右摇杆@ 瞄准，按住 @LT@ 钻岩。","液体中下推 @左摇杆@ 潜水。"],
+		["主手与副手","@RT@ 射击，松开右摇杆自动瞄准。","@Y@ 换枪，@RB@ 装填，@按右杆@ 切换射法。"],
+		["随身补给","十字键 @左@ 医疗包　@右@ 氧气罐","十字键 @下@ 爆破弹　@上@ 降光"],
+		["勘察与拾取","@X@ 采收、开箱、拉杆或交易。","@Back@ 地图，@按左杆@ 人物，@X@ 进入武装。"],
+		["返回地表","@B@ 申请返航，@A@ 确认，@B@ 取消。","阵亡后再下井，按 @X@ 捡回遗失包。"]
+	],[
+		["选定招牌菜","十字键 @左 / 右@ 选菜，@A@ 开张。","@LB / RB@ 换经营方式，@X@ 切换备选。"],
+		["接单上菜","@A@ 接最急的一单，烹好后自动上菜。","@左摇杆@ 指向客单，@A@ 指定座位。"],
+		["送茶与加速","@X@ 敬茶，延长耐心，每晚一次。","@Y@ 切换常速和双倍速。"],
+		["星酵与情报","三位食客、一份当日鲜味，换一份星酵。","首条情报只需招待三位食客。"],
+		["迎接星际客人","地表按 @RB@，向右翻到餐厅设施。","安装机库，请星际客人带来末条情报。"],
+		["常客与货单","开张前按 @Y@ 看常客簿，@A@ 留座。","无尽航行中，日志内按 @Y@ 查星港货单。"]
+	],[
+		["地表整备","@左摇杆@ 移光标，@A@ 点选，@B@ 返回。","@十字键@ 收起光标，@A@ 下井或营业。"],
+		["找到古门","地表 @RB@ 强化绳索，@LB@ 升级钻头。","地表 @X@ 背包，@Y@ 人物，@Start@ 暂停。"],
+		["修复飞船","地表按 @RB@，翻到维修船坞。","甲核可修船或造钻头，次日可再战。"],
+		["提炼燃料","船坞内用 1 份星酵提炼 2 格燃料。","故事模式启航预扣 3 格燃料。"],
+		["转让旧店","换星着陆时，店面和设施一起转让。","装备、库存和星币随船带走。"],
+		["飞向群星","十字键 @左 / 右@ 选星，@A@ 飞往目标。","@LB / RB@ 回应来讯，入轨后 @X@ 降落。"]
+	]
+]
+var gamepad:=false
 var chapter := 0
 var resume_pause := false
 var _paper: Control
@@ -70,6 +96,9 @@ func _ready() -> void:
 	UI.place(self,_fold,UI.RECT)
 	Ink.key(self,Rect2(1095,62,60,58),_step.bind(-1),"上一章    ←",_arrow.bind(-1)).name="Prev"
 	Ink.key(self,Rect2(1254,62,60,58),_step.bind(1),"下一章    →",_arrow.bind(1)).name="Next"
+	var controls:=UI.button(self,"",Rect2(219,65,157,54),_toggle_device,"bare")
+	controls.name="Controls"
+	UI.tip(controls,"切换手柄与键鼠说明    X")
 	var hint := "返回暂停菜单" if resume_pause else "收起手册"
 	Ink.key(self,Rect2(1343,55,54,54),closed.emit,hint+"    Esc / F1",_close).name="Close"
 	_refresh(false)
@@ -96,9 +125,15 @@ func _close(b: Button) -> void:
 		b.draw_line(p-v,p+v,Pen.PAPER,3.5,true)
 
 
+func _toggle_device()->void:
+	gamepad=not gamepad
+	_refresh(false)
+
+
 func _input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	match e.keycode:
+		KEY_X: _toggle_device()
 		KEY_LEFT,KEY_A: _step(-1)
 		KEY_RIGHT,KEY_D: _step(1)
 		KEY_TAB: _step(-1 if e.shift_pressed else 1)
@@ -122,15 +157,24 @@ func _turn(to: int, direction := 0) -> void:
 
 
 func _lessons()->Array:
-	if chapter!=1 or Game.s.get("world",{}).has("continent"):return LESSONS[chapter]
-	var legacy:Array=LESSONS[chapter].duplicate(true)
-	legacy[3]=["星酵与情报","每 3 位满意食客带来 1 份星酵。","当晚达标还能打听 1 条情报。"]
-	legacy[5][2]="商人来过后，按 @3@ 去补给站买燃料。"
-	return legacy
+	var notes:Array=(PAD_LESSONS if gamepad else LESSONS)[chapter]
+	if chapter!=1:return notes
+	var copy:Array=notes.duplicate(true)
+	if Game.s.get("world",{}).has("continent"):
+		if not gamepad:
+			copy[0][2]="@Q / E@ 换经营方式，@J@ 打开常客簿。"
+			copy[5][2]="无尽航行中，日志内按 @F@ 查星港货单。"
+	else:
+		copy[3]=["星酵与情报","每 3 位满意食客带来 1 份星酵。","当晚达标还能打听 1 条情报。"]
+		if gamepad:
+			copy[0][2]="@X@ 切换备选菜单。"
+			copy[5]=["交货与交易","地表航行日志中可交货领赏。","商人来过后，去补给站买燃料。"]
+		else:copy[5][2]="商人来过后，按 @3@ 去补给站买燃料。"
+	return copy
 
 
 func _refresh(animate: bool) -> void:
-	_paper.accessibility_name = "随船手册  "+NAMES[chapter]
+	_paper.accessibility_name = ("手柄手册  " if gamepad else "随船手册  ")+NAMES[chapter]
 	var content := PackedStringArray()
 	for note in _lessons():
 		content.append("　".join(note).replace("@",""))
@@ -163,7 +207,7 @@ func _draw_sketches(c: Control, fine: bool) -> void:
 func _draw_ink() -> void:
 	var c := _paper
 	var color := Color(Pen.TABS[chapter])
-	Pen.text(c,Vector2(230,103),"随船手册",200,33,Pen.TEAL)
+	Pen.text(c,Vector2(230,103),"手柄手册" if gamepad else "随船手册",200,33,Pen.TEAL)
 	Pen.line(c,Vector2(229,111),Vector2(371,107),Color(color,.64),2.2)
 	Pen.text(c,Vector2(783,103),TITLES[chapter],302,30,Pen.TEAL)
 	Pen.text(c,Vector2(1154,100),"%d / %d" % [chapter+1,TABS.size()],100,23,Pen.BODY,UI.CENTER)
@@ -173,8 +217,9 @@ func _draw_ink() -> void:
 	c.draw_set_transform(Vector2.ZERO)
 	for x in [163,784]:
 		Pen.line(c,Vector2(x,132),Vector2(x+524,130),Color(Pen.FADED,.43),1.6)
+	var lessons:=_lessons()
 	for i in 6:
-		var note: Array = _lessons()[i]
+		var note: Array = lessons[i]
 		var p := _origin(i)
 		var length := UI.FONT.get_string_size(note[0],0,-1,26).x
 		Pen.brush(c,Rect2(p.x-5,p.y-12,length+15,19),Color(Pen.AMBER,.37))

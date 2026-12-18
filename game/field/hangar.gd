@@ -39,6 +39,8 @@ class Switch extends Button:
 var selected:=0
 var climate:=0
 var at_title:=false
+var choose_origin:=false
+var departure_seed:=0
 var deployed:=true
 var phase:=1.0
 var preview:=-1
@@ -54,7 +56,19 @@ var _buttons:Dictionary={}
 var _labels:Dictionary={}
 
 
-func setup(first_departure:bool) -> void:
+# Draw from the actual 36-seed climate cycle. Both tide and thunder
+# can belong to more than one biome. No override is written into the map.
+static func starting_seed(weather:int)->int:
+	if weather not in range(8):return 0
+	var start:=randi_range(10000,99999963)
+	var options:Array[int]=[]
+	for key in range(start,start+36):
+		if Data.travel_climate(key,key%3)==weather:options.append(key)
+	return options.pick_random() if not options.is_empty() else 0
+
+
+func setup(first_departure:bool,allow_origin:=false) -> void:
+	choose_origin=first_departure and allow_origin
 	at_title=first_departure
 	_ships=Data.db().ships
 	_skies=Data.db().skies
@@ -177,9 +191,11 @@ func _refresh() -> void:
 		_hint("stat%d"%j,STAT_TIPS[j])
 	for j in 8:
 		var item:Dictionary=_skies[j]
-		_hint("climate%d"%j,"%s  ·  %s\n%s    %s"%[item.name,item.planet,item.preview,Weather.caption(j,_fitted(j),Game.s.get("world",{}).has("continent"))])
+		_hint("climate%d"%j,("首站大气   ·   Q / E\n" if choose_origin else "")+"%s  ·  %s\n%s    %s"%[item.name,item.planet,item.preview,Weather.caption(j,_fitted(j),Game.s.get("world",{}).has("continent"))])
 	_labels.fleet.text="可用 %d / 5"%owned
 	_labels.coins.text="" if at_title else "%d 星币"%int(Game.s.credits)
+	if choose_origin:
+		_labels.coins.text="随机首站" if departure_seed==0 else Game.Catalog.BIOMES[departure_seed%3]
 	_labels.name.text=spec.name
 	_labels.role.text=spec.title
 	_labels.skill.text=spec.skill
@@ -200,7 +216,7 @@ func _refresh() -> void:
 	_hint("book","打开图鉴查看收集进度")
 	_buttons.book.visible=not at_title and not permit
 	_hint("fold",("收起餐厅" if deployed else "展开餐厅")+"    空格")
-	_hint("home","当前行星" if _local() else "回到本地气候")
+	_hint("home",("选择上方大气可指定首站" if departure_seed==0 else "恢复随机首站   ·   R") if choose_origin else ("当前行星" if _local() else "回到本地气候"))
 	_buttons.home.mouse_default_cursor_shape=Control.CURSOR_ARROW if _local() else Control.CURSOR_POINTING_HAND
 	_buttons.trial.visible=climate>0
 	var buy_here:=_assigned() and _local() and not _fitted()
@@ -241,6 +257,7 @@ func _select(which:int) -> void:
 
 func _weather(which:int) -> void:
 	_manual_weather=true
+	if choose_origin:departure_seed=starting_seed(which)
 	climate=which
 	preview=-1
 	_clock=1.20
@@ -252,6 +269,9 @@ func _home() -> void:
 	_manual_weather=false
 	_weather(int(_ships[selected].guard) if at_title else int(Game.s.get("climate",0)))
 	_manual_weather=false
+	if choose_origin:
+		departure_seed=0
+		_refresh()
 
 
 func _fold() -> void:
@@ -316,6 +336,9 @@ func _input(event:InputEvent) -> void:
 	match event.keycode:
 		KEY_LEFT,KEY_A:_select(posmod(selected-1,5))
 		KEY_RIGHT,KEY_D:_select(posmod(selected+1,5))
+		KEY_R:
+			if not choose_origin:return
+			_home()
 		KEY_Q:_weather(posmod(climate-1,8))
 		KEY_E:_weather(posmod(climate+1,8))
 		KEY_SPACE:_fold()
@@ -494,11 +517,15 @@ func _button_art(b:Button,key:String) -> void:
 	match key:
 		"home":
 			var text:=str(sky.name)
+			if choose_origin and departure_seed!=0:text="首站·"+text
 			if not at_title and not _local():text+="  预览"
-			var w:=minf(227.0,Dial.TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x+48)
+			var font_px:=24
+			while font_px>18 and Dial.TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px).x>190:
+				font_px-=1
+			var w:=minf(227.0,Dial.TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px).x+48)
 			Dial.badge(b,Rect2(0,delta,w,47),Color("0b162ccf" if not hot else "213958ee"),7)
 			b.draw_rect(Rect2(12,19+delta,8,8),LEAF if _local() else GOLD)
-			Dial.print_at(b,Vector2(30,32+delta),text,24,IVORY,191,HORIZONTAL_ALIGNMENT_LEFT,0)
+			Dial.print_at(b,Vector2(30,32+delta),text,font_px,IVORY,191,HORIZONTAL_ALIGNMENT_LEFT,0)
 		"fold","trial":
 			Dial.badge(b,rect,Color("1d3145ed") if hot else Color("09192bd9"),7)
 			var text:=("收舱" if deployed else "展开") if key=="fold" else ("模拟关闭" if _safe() else "模拟通电")

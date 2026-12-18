@@ -4,6 +4,7 @@ extends RefCounted
 const VERSION := 1
 const PHASES := ["intro","base","dive","dinner","credits","space","ending","landing"]
 const Catalog = preload("res://game/core/catalog.gd")
+const Freight = preload("res://game/core/freight.gd")
 const Arsenal = preload("res://game/world/arsenal.gd")
 var folder: String = "user://"
 var previous: String = ""
@@ -21,6 +22,30 @@ func _as_ints(value: Variant) -> Variant:
 		for k in (value.keys() if value is Dictionary else range(value.size())):
 			value[k] = _as_ints(value[k])
 	return value
+
+# A checksum alone cannot tell if an incomplete transaction is playable.
+# Validate only fields that have shipped. Older saves can omit them.
+func _ledger_valid(value: Dictionary) -> bool:
+	if not Freight.valid(value):return false
+	var guests:Variant=value.get("regulars",{})
+	if not guests is Dictionary or value.get("invited","") not in ["","moss","mole","slug"]:return false
+	for guest in guests:
+		var row:Variant=guests[guest]
+		if guest not in ["moss","mole","slug"] or not row is Dictionary:return false
+		if not row.get("visits") is int or row.visits<1 or row.get("last_dish") not in Catalog.RECIPES:return false
+		if not row.get("chapter",0) is int or row.get("chapter",0) not in range(4):return false
+	var catch:Variant=value.world.get("landing_catch",{})
+	if not catch is Dictionary:return false
+	if not catch.is_empty():
+		if not catch.get("day") is int or not catch.get("food") is Dictionary:return false
+		for id in catch.food:
+			if not id is String or not catch.food[id] is int or catch.food[id]<0:return false
+	var solar:Variant=value.get("solar",{})
+	if not solar is Dictionary or not solar.get("contacts",{}) is Dictionary:return false
+	for code in solar.get("contacts",{}):
+		if not code is String or solar.contacts[code] not in [0,1,2]:return false
+	return true
+
 
 func _valid(value: Variant) -> bool:
 	if not value is Dictionary or value.get("schema") != VERSION:
@@ -67,7 +92,7 @@ func _valid(value: Variant) -> bool:
 		for id in value[k]:
 			if not value[k][id] is int or value[k][id]<0:
 				return false
-	return value.get("planet") is String and value.get("log") is Array and Arsenal.valid(value)
+	return value.get("planet") is String and value.get("log") is Array and Arsenal.valid(value) and _ledger_valid(value)
 
 func _read_file(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):

@@ -167,14 +167,14 @@ func _look_ok(chosen:int)->void:
 	pending_look=chosen
 	_discard_modal()
 	modal=load("res://game/field/hangar.gd").new()
-	modal.setup(true)
+	modal.setup(true,requested_mode=="endless")
 	modal.closed.connect(_outfit)
 	modal.chosen.connect(_embark)
 	UI.place(self,modal,UI.RECT,Control.MOUSE_FILTER_STOP)
 
 func _embark(hull:int)->void:
 	if not Game.owned(hull):return
-	Game.new_game(requested_mode,0,pending_slot,pending_look,hull)
+	Game.new_game(requested_mode,modal.departure_seed if requested_mode=="endless" else 0,pending_slot,pending_look,hull)
 
 func _settings() -> void:
 	Game.menu_requested.emit("settings")

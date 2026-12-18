@@ -14,6 +14,7 @@ const SCENES := {
 	"landing":"res://game/screen/comic.gd",
 }
 
+var pad:=preload("res://game/ui/controller.gd").new()
 var screen: Control
 var phase := "title"
 var menu: Control
@@ -42,6 +43,7 @@ func _ready() -> void:
 	curtain = UI.swatch(self,UI.RECT,Color("0b1121"))
 	curtain.z_index = 90
 	curtain.visible = false
+	add_child(pad)
 	_mount("title")
 	running = true
 
@@ -50,10 +52,13 @@ func _mount(to: String) -> void:
 		remove_child(screen)
 		screen.queue_free()
 	phase = to
+	if is_instance_valid(displayed_toast):
+		displayed_toast.position.y = _toast_y()
 	var source: Script = load(SCENES[phase])
 	screen = source.new()
 	screen.process_mode = Node.PROCESS_MODE_PAUSABLE
 	screen.name = "PlayScreen"
+	if to=="dive":screen.pad=pad
 	UI.place(self,screen,UI.RECT)
 	move_child(screen,0)
 	last_save = 0.0
@@ -63,6 +68,7 @@ func transition(to: String) -> void:
 	if changing:
 		return
 	changing = true
+	pad.clear()
 	if is_instance_valid(menu):
 		close_menu()
 	if is_instance_valid(screen):
@@ -91,10 +97,16 @@ func _queue_toast(message: String) -> void:
 		queue.pop_front()
 	queue.push_back(message)
 
+func _toast_y() -> int:
+	# Keep notices clear of the chalkboard and orbital radio, including
+	# an achievement still fading out as the player switches scenes.
+	if phase=="dinner":return 118
+	return 84 if phase in ["base","dive","space"] else 28
+
 func _show_toast() -> void:
 	var message: String = queue.pop_front()
 	var w := clampf(UI.FONT.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+70,218,1070)
-	var y := 84 if phase in ["base","dive","dinner"] else 28
+	var y := _toast_y()
 	displayed_toast = UI.panel(self,Rect2(720-w/2,y,w,44),Color("122a38fb"),Color("508c90"),6)
 	displayed_toast.z_index = 65
 	UI.label(displayed_toast,message,Rect2(8,0,w-16,44),19,UI.MINT,UI.CENTER)

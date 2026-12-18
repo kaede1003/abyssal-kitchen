@@ -5,6 +5,7 @@ signal phase_changed(phase: String)
 signal toast(message: String)
 signal menu_requested(id: String)
 
+const RouteEvent = preload("res://game/core/route_event.gd")
 const Routes = preload("res://game/world/planet_routes.gd")
 const Kit = preload("res://game/core/descent_kit.gd")
 const Nav = preload("res://game/core/navigation.gd")
@@ -17,7 +18,7 @@ var fleet:Dictionary={"F01":true}
 const PHASE_NAMES := {"intro":"序章","base":"地表营地","dive":"井下探索","dinner":"夜间营业","credits":"制作名单","space":"星际航图","ending":"引擎点火","landing":"降落"}
 const SETTINGS_PATH := "user://settings.cfg"
 var s: Dictionary
-var settings := {"master":0.9,"music":0.8,"fx":1.0,"fullscreen":false,"window_width":0,"motion":true,"hints":true,"autopause":true}
+var settings := {"master":0.9,"music":0.8,"fx":1.0,"fullscreen":false,"window_width":0,"motion":true,"hints":true,"large_text":false,"autopause":true}
 var slot: int = 0
 var test_mode: bool = false
 var playing: bool = false
@@ -749,6 +750,7 @@ func finish_credits() -> void:
 func fly_to(index: int) -> bool:
 	if not Nav.start(s,index):
 		return false
+	RouteEvent.depart(s,index)
 	Sound.fx("launch" if index==Nav.GATE else "thruster")
 	save_game()
 	return true
@@ -756,6 +758,7 @@ func fly_to(index: int) -> bool:
 func advance_flight(dt: float) -> bool:
 	if not Nav.advance(s,dt,_planet_title):
 		return false
+	RouteEvent.arrive(s)
 	inc("flights")
 	Sound.fx("bell")
 	save_game()
@@ -778,6 +781,7 @@ func land(index: int) -> bool:
 		"from":s.planet,"sale":sale,"cost":s.flight.spent,
 		"gift":route.gift,"qty":route.qty if first else 0
 	}
+	RouteEvent.leave(s)
 	Nav.remember(s)
 	s.credits+=sale
 	log_line("转让本地餐厅，入账 %d 星币。降落在%s。" % [sale,route.planet])

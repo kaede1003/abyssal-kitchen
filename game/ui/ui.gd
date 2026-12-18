@@ -50,7 +50,7 @@ static func make_theme() -> Theme:
 	surface.content_margin_top=7.
 	surface.content_margin_bottom=7.
 	th.set_stylebox("panel","TooltipPanel",surface)
-	th.set_font_size("font_size","TooltipLabel",18)
+	th.set_font_size("font_size","TooltipLabel",Hover.font_px())
 	th.set_color("font_color","TooltipLabel",CREAM)
 	return th
 

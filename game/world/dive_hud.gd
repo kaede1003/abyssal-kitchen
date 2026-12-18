@@ -366,6 +366,10 @@ func _draw() -> void:
 	_status()
 
 
+static func figure_px(regular:int)->int:
+	return regular+5 if Game.settings.get("large_text",false) else regular
+
+
 func _vitals() -> void:
 	Dial.backing(self, VITALS)
 	Dial.portrait(self, FACE, int(Game.s.get("look", 0)), _active == "chef")
@@ -375,8 +379,8 @@ func _vitals() -> void:
 	Dial.oxygen(self, Vector2(140, 84))
 	Dial.glass(self, Vector2(159, 43), 148, dive.hp / dive.hp_max, Dial.CORAL, _active == "health")
 	Dial.glass(self, Vector2(159, 84), 148, dive.oxygen / dive.air_max, ALERT if low else Dial.CYAN, _active == "air_stat")
-	Dial.readout(self, Vector2(374, 43), str(ceili(dive.hp)), 28, ALERT if scarce else Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(374, 84), str(ceili(dive.oxygen)), 28, ALERT if low else Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(374, 43), str(ceili(dive.hp)), figure_px(28), ALERT if scarce else Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(374, 84), str(ceili(dive.oxygen)), figure_px(28), ALERT if low else Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
 	Dial.readout(self, Vector2(385, 88), "s", 18, Dial.CYAN)
 
 
@@ -389,7 +393,7 @@ func _bearing() -> void:
 	Dial.backing(self, NAVIGATOR)
 	Journal.minimap(self, dive, MINI)
 	Dial.readout(self, Vector2(1308, 44), title, 22, Color("ceebf5") if _active != "position" else Dial.CYAN, HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(1284, 79), str(dive.depth), 32, Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(1284, 79), str(dive.depth), figure_px(32), Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
 	Dial.readout(self, Vector2(1302, 82), "m", 20, Dial.FG)
 	if _active == "rope":
 		Dial.shadow(self, WINCH, Vector2(113, 113), Color("64e8ed36"))
@@ -560,7 +564,7 @@ func _status() -> void:
 		line = "牵引绳已绷紧"
 		tint = Dial.WARM
 	if not line.is_empty():
-		Dial.caption(self, Vector2(720, 141 if _in_battle else (619 if _regions.magazine.visible else 666)), line, 21, tint, 7)
+		Dial.caption(self, Vector2(720, 141 if _in_battle else (619 if _regions.magazine.visible else 666)), line, figure_px(21), tint, 7)
 
 
 func float_text(p: Vector2, text: String, color: Color, pickup: bool = false) -> void:

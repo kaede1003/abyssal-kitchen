@@ -25,6 +25,8 @@ const ORE_COLORS := {
 	"dense": "719ab5", "sand":"df9e55","spire":"ae98ec","icicle":"ade8ff",
 }
 
+const Pad=preload("res://game/ui/controller.gd")
+var pad:Pad
 var cave := Caverns.new()
 var rope := Tether.new()
 var debris:=preload("res://game/world/debris.gd").new()
@@ -244,6 +246,7 @@ func _notification(what: int) -> void:
 
 
 func _release_controls() -> void:
+	if pad:pad.clear()
 	jet_held = false
 	jet_burst = 0.0
 	_left_held = false
@@ -425,18 +428,27 @@ func _controls() -> Dictionary:
 	var right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
 	var up := Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
 	var down := Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	if pad:
+		left=left or pad.move.x < -.35
+		right=right or pad.move.x > .35
+		up=up or pad.move.y < -.65
+		down=down or pad.move.y > .65
 	var steer := int(right) - int(left)
 	var use_pointer := (pointer() - actor).normalized()
 	var mine := Vector2.ZERO
 	var shot := Vector2.ZERO
-	var assist := Input.is_key_pressed(KEY_K)
+	var assist := Input.is_key_pressed(KEY_K) or (pad and pad.shoot and pad.aim.is_zero_approx())
 	if _right_held:
 		shot = use_pointer
 	elif assist:
 		shot = fauna.assist(Vector2(facing, 0))
+	elif pad and pad.shoot:
+		shot = pad.aim.normalized()
 	elif _left_held:
 		mine = use_pointer
-	elif Input.is_key_pressed(KEY_J) or hud.drill_held():
+	elif pad and pad.drill and not pad.aim.is_zero_approx():
+		mine = pad.aim.normalized()
+	elif Input.is_key_pressed(KEY_J) or hud.drill_held() or (pad and pad.drill):
 		mine = Vector2(steer, int(down) - int(up)).normalized()
 		if mine.is_zero_approx():
 			mine = Vector2(facing, 0)
@@ -565,7 +577,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		suspended=false
 		return
 	rope.taut = false
-	var thrust:= (jet_held or jet_burst>0.0) and not (down or reel or _braked) and jet_fuel>0.0001
+	var thrust:= (jet_held or jet_burst>0.0 or (pad and pad.jet)) and not (down or reel or _braked) and jet_fuel>0.0001
 	jet_burst=maxf(0.0,jet_burst-dt)
 	if thrust and not suspended:
 		Sound.fx("hiss")

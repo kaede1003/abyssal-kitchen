@@ -10,6 +10,7 @@ const UI = preload("res://game/ui/ui.gd")
 const C = preload("res://game/core/catalog.gd")
 const Cave = preload("res://game/world/caverns.gd")
 const Cast = preload("res://game/art/cast.gd")
+const Freight=preload("res://game/core/freight.gd")
 const NAV := ["装备强化","餐厅设施","仓库补给","维修船坞","航行日志"]
 const SYMBOLS := ["drill","stove","pack","repair","journal"]
 const SUBPAGES := ["quest","log","trophies"]
@@ -65,6 +66,8 @@ func key_pressed(code: Key) -> void:
 		_swap()
 	elif code==KEY_X and page==0:
 		_armory()
+	elif code==KEY_F and page==4:
+		_freight()
 	elif code in [KEY_PAGEUP,KEY_PAGEDOWN] and page==4 and pick[4]=="log":
 		_page(-1 if code==KEY_PAGEUP else 1)
 	elif code in [KEY_UP,KEY_DOWN]:
@@ -473,6 +476,17 @@ func _leave() -> void:
 	L.action(confirm,"Launch",Rect2(300,692,287,73),"ship","收舱启航",Game.launch,"确认离开"+s.planet)
 
 
+func _freight()->void:
+	if is_instance_valid(confirm) or not Freight.accessible(Game.s):return
+	var board:=preload("res://game/screen/freight_board.gd").new()
+	frame.hide()
+	confirm=board
+	board.closed.connect(handle_back)
+	board.changed.connect(_refresh)
+	UI.place(self,board,UI.RECT,Control.MOUSE_FILTER_STOP)
+	L.appear(board,Vector2(0,12))
+
+
 func _journal(host: Control) -> void:
 	var active: String = pick[4]
 	var names := ["委托与情报","航行记录","成就    %d / %d" % [Game.s.achievements.size(),C.REWARDS.size()]]
@@ -480,6 +494,11 @@ func _journal(host: Control) -> void:
 		var key: String = SUBPAGES[i]
 		var button := L.tab(host,Rect2(EDGE+i*215,133,207,59),["signal","journal","achievement"][i],names[i],_pick.bind(key),names[i],active==key,21)
 		button.name = "Journal_"+key
+	if Freight.accessible(Game.s):
+		var label:="星港货单"
+		if Freight.ready(Game.s):label="货单待签收"
+		elif Freight.can_pack(Game):label="货单待封装"
+		L.link(host,"Freight",Rect2(734,133,218,59),"ship",label,_freight,"跨星送货与食谱收藏    F",Ink.Gold,21)
 	L.label(host,"星球种子    %08d" % Game.s.seed_id,RIGHT,135,WIDTH,54,20,Ink.Fog,UI.RIGHT)
 	match active:
 		"quest": _quest(host)
