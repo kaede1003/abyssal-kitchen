@@ -206,7 +206,7 @@ func gather(d, cam: Vector2) -> void:
 	# Reuse the terrain's visible-light list. No additional cave scan.
 	for block in art._lights:
 		if block.fluid and (not block.above or block.height<=2): continue
-		if not art.charted(d.sight.visible,block.cell): continue
+		if not art.charted(d.sight.visible,block.cell,d.cave.width): continue
 		var kind: String = block.kind
 		var power := .58 if kind=="lava" else .26 if block.fluid else .51
 		var origin: Vector2 = block.origin+Vector2(10,21-block.height if block.fluid else 10)
@@ -222,7 +222,7 @@ func gather(d, cam: Vector2) -> void:
 				_source(point,56.0,e.color,(1.0-e.age/e.ttl)*.84)
 				continue
 			if e.kind!="impact" or e.age>e.ttl*.65 or not FIELD.has_point(e.a-cam):continue
-			if not art.charted(d.sight.visible,d.tile_at(e.a)):continue
+			if not art.charted(d.sight.visible,d.tile_at(e.a),d.cave.width):continue
 			_source(e.a,clampf(62*e.force,43,135),e.color,(1.0-e.age/e.ttl)*.88)
 	# Temple torches are painted after the fauna. Sample their established
 	# seats here so the lit edge faces the torch, even when the body moves.

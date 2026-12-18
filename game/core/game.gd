@@ -166,6 +166,10 @@ func read_slot(save_slot: int) -> bool:
 	var fallback := storage.recovered
 	var defaults := _initial(loaded.mode,loaded.seed_id)
 	defaults.merge(loaded,true)
+	# Older completed saves predate the explicit ending flag. Fleet permits
+	# are account-wide, so only use this campaign’s own departure record.
+	if not loaded.has("story_complete") and loaded.achievements.has("departure") and loaded.repaired==3:
+		defaults.story_complete=true
 	s = defaults
 	_prepare_biomes()
 	s.sidearm = Arsenal.spare(s)
@@ -268,6 +272,15 @@ func give(id: String, n: int=1) -> void:
 		s.field_stock[id]=maxi(0,count(id)+n)
 		if n>0:Records.award(s,id)
 
+	# Selling, serving and handing in today's harvest spend its origin
+	# alongside the normal stock. Rebuying it cannot restore provenance.
+	if n<0 and id!="credits" and local_haul():
+		var supplies:Dictionary=s.world.landing_catch.food
+		if supplies.has(id):
+			supplies[id]=maxi(0,int(supplies[id])+n)
+			if not supplies[id]:supplies.erase(id)
+
+
 func has(cost: Dictionary) -> bool:
 	for id in cost:
 		if (id!="credits" and not id in Catalog.ITEMS and not Records.field_item(id)) or not cost[id] is int or cost[id]<0 or count(id)<cost[id]:
@@ -297,14 +310,19 @@ func unit_volume(id: String) -> int:
 	if Records.field_item(id):return int(Records.row(id).size)
 	return Catalog.ITEMS[id][2] if id in Catalog.ITEMS else 1
 
+func earned_repairs() -> int:
+	# Direct endless starts with an operational ship (repaired == 3) but
+	# never salvaged the upgrades. Small legacy caves keep their old stats.
+	if not s.world.has("continent"):return 0
+	return int(s.repaired) if s.mode=="story" or s.get("story_complete",false) else 0
+
 func attr(key: String) -> float:
 	if key=="rope":return rope_range(s.gear.rope)
 	if key in Arsenal.WEAPONS:return float(Arsenal.profile(s,key).power)
 	var group: String = {"weight":"pack","volume":"pack","hp":"armor"}.get(key,key)
 	var base:float=Catalog.ATTRS[key][s.gear[group]-1]
-	if s.world.has("continent") and s.mode=="story":
-		if key=="oxygen" and s.repaired>=1:base+=35
-		if key=="drill" and s.repaired>=2:base*=1.15
+	if key=="oxygen" and earned_repairs()>=1:base+=35
+	if key=="drill" and earned_repairs()>=2:base*=1.15
 	if key in ["weight","drill"] and s.get("hull",0)>0:
 		return snappedf(base*float(Records.gear_of(s.hull)[key]),0.01)
 	return base
@@ -339,9 +357,46 @@ func start_dive() -> bool:
 	go("dive")
 	return true
 
+# Provenance is local to one day on one planet. Keep it separate from
+# the debrief (dismissible), the bag (banked), and the ship's greenhouse.
+const FRESH_FOOD:=["cap","meat","spice","eel","pearls","cinder"]
+
+
+func local_haul()->bool:
+	var landing:Dictionary=s.get("world",{}).get("landing_catch",{})
+	return int(landing.get("day",-1))==int(s.get("day",0))
+
+
+func local_food_count(id: String="")->int:
+	if not local_haul():return 0
+	var supplies:Dictionary=s.world.landing_catch.food
+	if not id.is_empty():return mini(count(id),int(supplies.get(id,0)))
+	var total:=0
+	for key:String in supplies:
+		if not key.begins_with("D"):
+			total+=mini(count(key),int(supplies[key]))
+	return total
+
+
+func _mark_landing(dead:bool)->void:
+	if not s.world.has("continent"):return
+	s.world.erase("landing_catch")
+	if dead:return
+	var food:={}
+	var cargo:=false
+	for id:String in s.bag:
+		var amount:=int(s.bag[id])
+		if amount<=0:continue
+		cargo=true
+		if id in FRESH_FOOD or (id.begins_with("D") and Records.row(id).get("kind")=="食材"):
+			food[id]=amount
+	if cargo:s.world.landing_catch={"day":s.day,"food":food}
+
+
 func finish_dive(dead: bool, depth: int) -> void:
 	if s.phase!="dive":
 		return
+	_mark_landing(dead)
 	s.stats.deepest = maxi(int(s.stats.get("deepest",0)),depth)
 	s.debrief = {"dead":dead, "depth":depth, "haul":{} if dead else s.bag.duplicate()}
 	s.evening = true
@@ -403,6 +458,7 @@ func finish_dinner(report: Dictionary) -> void:
 	if s.protected_sky and report.get("served",0)>0:
 		Records.award(s,"W%02d"%(1+int(s.climate)))
 	s.market_left = 2 if s.market else 0
+	s.world.erase("landing_catch")
 	log_line("打烊。招待 %d 位食客，收入 %d 星币。" % [report.get("served",0),report.get("earned",0)])
 	s.day += 1
 	s.total_days += 1
@@ -425,21 +481,43 @@ func clue_text(step: int) -> String:
 func add_clue() -> bool:
 	if s.clues>=3:
 		return false
+	if s.world.has("continent"):
+		var nightly:Dictionary=s.dinner.get("report",{})
+		if s.phase!="dinner" or nightly.get("served",0)<3 or nightly.get("clue",0)>0:return false
+		if s.clues>=1 and nightly.get("local_meals",0)==0:return false
+		if s.clues>=2 and nightly.get("aliens",0)==0:return false
 	s.clues+=1
 	log_line("情报 %d  ·  %s" % [s.clues,clue_text(s.clues)])
 	return true
 
-func offer_quest() -> bool:
-	if not s.quest.is_empty():
-		return false
-	var pool := [
+func _customer_orders()->Array:
+	return [
 		{"client":"矿工露露","item":"stone","qty":3,"reward":38},
 		{"client":"巡线员","item":"cap","qty":2,"reward":40},
 		{"client":"运货船长","item":"meat","qty":2,"reward":56},
 		{"client":"街角厨师","item":"spice","qty":2,"reward":68},
 		{"client":"电工阿诺","item":"crystal","qty":1,"reward":52}
-	] + dlc.contracts
-	var i: int = (int(s.seed_id)+s.day*5+int(s.stats.get("quests",0)))%pool.size()
+	] + dlc.contracts + [
+		{"client":"冷库管理员","item":"eel","qty":2,"reward":64},
+		{"client":"铸锅匠","item":"ore","qty":2,"reward":57},
+		{"client":"电台修理师","item":"chip","qty":1,"reward":88}
+	]
+
+func offer_quest() -> bool:
+	if not s.quest.is_empty():
+		return false
+	var pool:=_customer_orders()
+	var done:=Records.deliveries(s)
+	# Keep the original opening order before requesting deeper supplies.
+	var completed:=int(s.stats.get("quests",0))
+	var size:=5+dlc.contracts.size() if completed==0 else pool.size()
+	var i:int=posmod(int(s.seed_id)+s.day*5+completed,size)
+	# Exhaust available first deliveries before repeating paid work.
+	for offset in pool.size():
+		var order:Dictionary=pool[(i+offset)%pool.size()]
+		if done.has(Records.order_key(order)):continue
+		i=(i+offset)%pool.size()
+		break
 	s.quest = pool[i].duplicate()
 	s.new_quest = true
 	log_line("收到委托 · "+quest_text())
@@ -457,10 +535,14 @@ func deliver() -> bool:
 	s.credits+=fee
 	s.rep = mini(100,s.rep+3)
 	log_line("完成%s的委托，收到 %d 星币。" % [s.quest.client,fee])
+	var done:=Records.deliveries(s)
+	var key:=Records.order_key(s.quest)
+	if not done.has(key):done[key]=s.total_days
 	s.quest = {}
 	s.new_quest = false
 	inc("quests")
 	achieve("quest")
+	refresh_collection()
 	return _done("委托已交付   +%d 星币   +3 口碑" % fee,"cash")
 
 func _done(text: String, sound: String="buy") -> bool:
@@ -725,8 +807,27 @@ func install_guard()->bool:
 	refresh_collection()
 	return _done(sky.module+"  ·  通电","upgrade")
 
+func _migrate_medals()->void:
+	Records.migrate_surveys(s)
+	var done:=Records.deliveries(s)
+	# Older saves only have a running count and a short, human-readable
+	# history. Recover unambiguous receipts, never infer a set from a sum.
+	if s.stats.get("quests",0)>0:
+		var receipts:={}
+		for order in _customer_orders():
+			var line:="完成%s的委托，收到 %d 星币。"%[order.client,order.reward]
+			if receipts.has(line):receipts[line]=""
+			else:receipts[line]=Records.order_key(order)
+		for entry in s.log:
+			if not entry is Dictionary:continue
+			var key:String=receipts.get(entry.get("text",""),"")
+			if not key.is_empty() and not done.has(key):done[key]=entry.get("day",1)
+	s.book.verified_medals=true
+
 func refresh_collection()->void:
 	if not s.has("book"):return
+	var migrating:bool=not s.book.has("verified_medals")
+	if migrating:_migrate_medals()
 	var ok:=Records.unlocks(s)
 	for i in ok.size():
 		var id:="F%02d"%(i+1)
@@ -738,6 +839,13 @@ func refresh_collection()->void:
 		if fleet.has(id):s.book.fleet[id]=true
 	var results:=Records.profiles(s)
 	for m in Records.db().medals:
+		if migrating and m.id in ["M095","M096"] and s.book.earned.has(m.id) and results[m.id]<m.count:
+			if not s.book.has("legacy_medals"):s.book.legacy_medals={}
+			s.book.legacy_medals[m.id]=s.book.earned[m.id]
+			s.book.earned.erase(m.id)
+			var message:="旧勋章「%s」留作纪念，按%s重新计数。"%[m.name,"实际采样" if m.id=="M095" else "不同交付"]
+			log_line(message)
+			notice(message)
 		if results[m.id]>=m.count and not s.book.earned.has(m.id):
 			s.book.earned[m.id]=s.total_days
 			log_line("点亮勋章「%s」"%m.name)
@@ -769,7 +877,6 @@ func record_beast(kind:String)->void:
 
 func observe(id:String)->void:
 	if id.begins_with("C") and Records.award(s,id):
-		Records.award(s,Records.row(id).terrain.node)
 		log_line("记录了%s。"%item_name_or_species(id))
 		refresh_collection()
 
@@ -782,10 +889,14 @@ func process_sample(id:String)->bool:
 		return false
 	if c.type!="料理" and count(c.outId)>0:
 		return false
+	var local:bool=c.type=="料理" and local_food_count(c.rawId)>0
 	if not pay({c.rawId:1,"credits":int(c.cost)}):
 		return false
 	if count(c.rawId)==0:s.harvest.erase(c.rawId)
 	give(c.outId)
+	if local:
+		var supplies:Dictionary=s.world.landing_catch.food
+		supplies[c.outId]=int(supplies.get(c.outId,0))+1
 	log_line("%s制成%s。"%[c.item,c.use])
 	refresh_collection()
 	return _done(c.use+"  × 1","cash")
@@ -806,13 +917,17 @@ func claim_job(id:String)->bool:
 	return _done("委托完成  ·  +%d 星币"%task.credit,"cash")
 
 func field_offer()->Dictionary:
-	# One garnish per customer. Choose by value so meal service keeps one input.
+	# Pick fresh garnishes first, then price within the same harvest.
 	var winner:Dictionary={}
+	var best:=-1
 	for k in s.field_stock:
 		if k.begins_with("P") and s.field_stock[k]>0:
 			var dish:=Records.row(k)
-			if dish.get("kind","")=="料理" and float(dish.sell)>float(winner.get("sell",0)):
+			if dish.get("kind","")!="料理":continue
+			var priority:=int(local_food_count(k)>0)
+			if priority>best or (priority==best and float(dish.sell)>float(winner.get("sell",0))):
 				winner=dish
+				best=priority
 	return winner
 
 func display_item(id:String)->bool:

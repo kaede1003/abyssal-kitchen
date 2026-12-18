@@ -5,6 +5,7 @@ extends RefCounted
 const Elites = preload("res://game/world/dive_elites.gd")
 const Borer = preload("res://game/world/dive_borer.gd")
 const Chain = preload("res://game/art/wyrm_chain.gd")
+const Hound=preload("res://game/world/shadow_hound.gd")
 const Hunt = preload("res://game/world/dive_hunting.gd")
 const Shell = preload("res://game/world/dive_resonance.gd")
 const Remnants = preload("res://game/world/dive_requiem.gd")
@@ -19,9 +20,10 @@ const STATS := {
 	"bat":   ["晶翼蝠", 18, 9, 49.0, 34.0, 104.0, 0.44],
 	"slime": ["沼团", 36, 13, 27.0, 30.0, 74.0, 0.65],
 	"golem": ["熔岩傀儡", 58, 16, 15.0, 126.0, 132.0, 0.98],
+	"hound": ["咬影犬", 181, 18, 38.0, 78.0, 129.0, .94],
 	"boss":  ["断层吞掘者", 410, 24, 0.0, 318.0, 318.0, 1.30],
 }
-const LOOT := {"mole": "chip", "crab": "meat", "bat": "meat", "slime": "spice", "golem": "crystal", "boss": "core"}
+const LOOT := {"hound":"D108", "mole": "chip", "crab": "meat", "bat": "meat", "slime": "spice", "golem": "crystal", "boss": "core"}
 const BLADE_REACH := 36.0
 const PULSE_REACH := 197.0
 const QUAKES := [-52.0, 0.0, 52.0]
@@ -67,6 +69,9 @@ func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: S
 		if boss_active and m.state == "charge":
 			for cell in _supports(m):
 				BeastArt.mark(canvas, dive.center_of(cell) - dive.view.cam, wyrm.fraction, Color("ff6247"))
+		return
+	if m.kind=="hound":
+		Hound.draw(self,canvas,m,feet,t)
 		return
 	BeastArt.paint(self, canvas, feet, t, m, action)
 
@@ -179,11 +184,17 @@ func _visible(origin: Vector2, target: Vector2) -> bool:
 	return dive.rope.clear(origin, target, SENSOR)
 
 
-func _target_visible(m: Dictionary, center: Vector2) -> bool:
+# Curved flight traces, detonation rays and whip links have their own
+# physical origin. All of them still require a known, visible target.
+func _target_visible(m: Dictionary, center: Vector2, origin := Vector2.INF) -> bool:
+	return _target_exposed(m,center) and _visible(origin if origin.is_finite() else dive.actor,center)
+
+
+func _target_exposed(m: Dictionary, center: Vector2) -> bool:
 	if not center.is_finite() or m.hp<=0:
 		return false
 	var cell:Vector2i=dive.tile_at(center)
-	if dive.cave.solid(cell.x,cell.y) or not _visible(dive.actor,center):
+	if dive.cave.solid(cell.x,cell.y):
 		return false
 	if m.kind=="boss" and not _inside(): return false
 	if "cam" in dive.view and not Rect2(dive.view.cam,Vector2(480,270)).has_point(center):
@@ -196,14 +207,16 @@ func _target_visible(m: Dictionary, center: Vector2) -> bool:
 	return true
 
 
-func _targets(m: Dictionary, ranged: bool) -> Array[Vector3]:
+func _targets(m: Dictionary, ranged: bool, direct:=true) -> Array[Vector3]:
 	var valid: Array[Vector3]=[]
+	if m.kind=="hound" and m.state=="tunnel":return valid
 	if m.kind != "boss":
 		valid.append(Vector3(m.p.x,m.p.y-4.0,12.0) if m.get("elite",0) else Vector3(m.p.x,m.p.y,8.0))
 		return valid
 	if not _inside(): return valid
 	for circle in wyrm.targets(m,dive.actor,ranged):
-		if _target_visible(m,Vector2(circle.x,circle.y)):
+		var at:=Vector2(circle.x,circle.y)
+		if _target_exposed(m,at) and (not direct or _visible(dive.actor,at)):
 			valid.append(circle)
 	return valid
 
@@ -334,8 +347,9 @@ func rock_hit(cell: Vector2i, kind: String, speed: float) -> void:
 
 
 func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := false,
-		contact: Vector2 = Vector2.INF) -> void:
+		contact: Vector2 = Vector2.INF, contact_origin := Vector2.INF) -> void:
 	if int(m.hp)<=0 or amount<=0:return
+	if m.kind=="hound" and m.state=="tunnel" and not impact:return
 	var boss: bool = m.kind == "boss"
 	if boss and not _inside():
 		dive.hint("结界阻挡了攻击", 1.4)
@@ -344,7 +358,7 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 	var regional := boss and wyrm is Wardens
 	var section:=Chain.OFF
 	if boss and not regional:
-		if not contact.is_finite() or not _target_visible(m,contact): return
+		if not contact.is_finite() or not _target_visible(m,contact,contact_origin): return
 		section=wyrm.section(contact)
 		if section==Chain.OFF or (section>=0 and m.plates[section]<=0):return
 		if section==Chain.SKULL and m.plates.count(0)<Chain.COUNT:
@@ -424,6 +438,10 @@ func _defeat(m: Dictionary) -> void:
 	if not mobs.has(m):return
 	mobs.erase(m)
 	aftermath.begin(self,m)
+	if m.kind=="hound":
+		Game.s.world.life.taken[Hound.ID]=true
+		Game.observe(Hound.ID)
+		dive.view.ring(m.p,Color("ff8f84"),28,.38)
 	if m.elite:
 		Elites.reward(m)
 		dive.view.quake(2.8)
@@ -477,6 +495,9 @@ func tick(dt: float) -> void:
 			continue
 		m.hurt = maxf(0.0, m.hurt - dt)
 		m.cool = maxf(0.0, m.cool - dt)
+		if m.kind=="hound":
+			Hound.step(self,m,dt,in_vault)
+			continue
 		var stats: Array = STATS[m.kind]
 		var distance := to_player.length()
 		var notice:float=164.0 if m.elite else float(stats[5])

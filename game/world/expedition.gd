@@ -50,6 +50,7 @@ var exposure := "air"
 var immersion := 0.0
 var wake_delay := 0.0
 var submerged := false
+var intake := "air"
 var grounded := false
 var climbing := false
 # The old suspended flag is animation state only. No free-space brake.
@@ -172,6 +173,7 @@ func _ready() -> void:
 	air_max = Game.attr("oxygen")
 	hp = saved.get("hp", hp_max)
 	oxygen = saved.get("air", air_max)
+	_oxygen_starved = clampf(saved.get("starved", 0.0), 0.0, .75) if oxygen <= 0.0 else 0.0
 	invincible = saved.get("safe", 0.0)
 	strike_cooldown = clampf(saved.get("reload",0.0),0.0,20.0)
 	strike_interval = maxf(strike_cooldown,float(saved.get("interval",0.0)))
@@ -225,7 +227,7 @@ func sync_save() -> void:
 	world.caches = caches
 	world.seen = Marshalls.raw_to_base64(seen)
 	Game.s.dive = {
-		"elapsed": elapsed, "hp": hp, "air": oxygen, "deepest": deepest,
+		"elapsed": elapsed, "hp": hp, "air": oxygen, "starved": _oxygen_starved, "deepest": deepest,
 		"vx": vel.x, "vy": vel.y, "facing": facing, "safe": invincible,
 		"death": death_cause, "rope": rope.packed(), "braked": _braked,
 		"reload": strike_cooldown, "interval": strike_interval, "siphon": siphon_timer,
@@ -299,6 +301,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					KEY_SPACE: _jump_buffer = 0.14
 					KEY_Q: swap_weapon()
 					KEY_V: projectiles.toggle(self)
+					KEY_L: fauna.Hound.light(self)
 					KEY_T: reload_weapon()
 					KEY_F: jet_held=true
 					KEY_1: use_supply("med")
@@ -452,6 +455,11 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	elapsed += dt
 	_tick_timers(dt)
 	_step_terrain(dt)
+	if life and life.arm_lock()>0.0:
+		# The weapon/drill joint is jammed, but locomotion, winch and
+		# previously fired projectiles must all continue independently.
+		mine=Vector2.ZERO
+		shot=Vector2.ZERO
 	if hp <= 0.0:
 		_die()
 		return
@@ -489,7 +497,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	_breathe(dt)
 	if field_kit:
 		field_kit.tick(self,dt)
-		if field_kit.exposure=="mask" and not climbing and combat_tuning.is_empty():
+		if field_kit.exposure=="mask" and intake!="swamp" and not climbing and combat_tuning.is_empty():
 			ambience.rate+=field_kit.intensity
 	ambience.tick(self,dt)
 	if hp > 0.0:
@@ -686,8 +694,13 @@ func _breathe(dt: float) -> void:
 		if cave.continental:
 			drain = air_rate(depth,Game.s.gear.oxygen)
 		if submerged:
-			drain *= 2.0 if exposure == "water" else 1.55
-			if exposure == "water" and Game.s.get("hull",0) == 1:
+			# Only the fluid at the intake governs breathing. Boots can be
+			# immersed in a different liquid, and molten contact still burns.
+			var toxin := intake == "swamp" and cave.continental
+			drain *= 2.0 if intake == "water" or toxin else 1.55
+			if toxin:
+				drain += Outfit.exposure_value(Game.s,"mask")
+			elif intake == "water" and Game.s.get("hull",0) == 1:
 				drain *= 0.70
 			if _bubble_time <= 0.0:
 				_bubble_time = 1.5
@@ -715,7 +728,8 @@ func _update_position() -> void:
 	var old := exposure
 	# Sample the actual fluid height on both sides of the hull, even
 	# across two neighbouring cells. A single molten contact is hazardous.
-	submerged = cave.fluid_at(actor - Vector2(0, 3)) != "air"
+	intake = cave.fluid_at(actor - Vector2(0, 3))
+	submerged = intake != "air"
 	exposure = "air"
 	var volume := 0.0
 	for dx in [-4,0,4]:
@@ -940,8 +954,9 @@ func _survey_seam(cell:Vector2i,kind:String)->void:
 	if sampled.get(r.id,0)==Game.s.day:return
 	sampled[r.id]=Game.s.day
 	Game.s.world["samples"]=sampled
-	Game.Records.award(Game.s,r.id)
+	var discovered:=Game.Records.award(Game.s,r.id)
 	award(r.oreId,1,center_of(cell))
+	if discovered:Game.refresh_collection()
 
 func use_supply(id: String) -> void:
 	if finished or recovering or not card.is_empty() or _supply_cooldown > 0.0:

@@ -146,8 +146,8 @@ func _refresh(offset := Vector2.ZERO) -> void:
 
 func _attribute_text(id: String, level: int) -> String:
 	if id=="rope":return "%d 米"%Game.rope_range(level)
-	var restored:bool=Game.s.world.has("continent") and Game.s.mode=="story"
-	if id=="oxygen" and restored and Game.s.repaired>=1:return "%d 秒"%(C.ATTRS.oxygen[level-1]+35)
+	var restored:=Game.earned_repairs()
+	if id=="oxygen" and restored>=1:return "%d 秒"%(C.ATTRS.oxygen[level-1]+35)
 	if id=="pack":
 		var weight: float = snappedf(C.ATTRS.weight[level-1]*float(Game.Records.gear_of(Game.s.hull).weight),.01)
 		return "%s kg / %d 格" % [L.number(weight),C.ATTRS.volume[level-1]]
@@ -155,7 +155,7 @@ func _attribute_text(id: String, level: int) -> String:
 		return "%d 席" % (level+Game.s.base_seats)
 	if id=="drill":
 		var speed: float = snappedf(C.ATTRS.drill[level-1]*float(Game.Records.gear_of(Game.s.hull).drill),.01)
-		if restored and Game.s.repaired>=2:speed=snappedf(speed*1.15,.01)
+		if restored>=2:speed=snappedf(speed*1.15,.01)
 		return "×"+L.number(speed)
 	if id=="stove" and level==0:
 		return "基础"
@@ -439,7 +439,10 @@ func _dock(host: Control) -> void:
 		else:
 			status = "还缺 %d 格燃料" % (Game.minimum_fuel()-s.fuel)
 	L.label(host,status,RIGHT,574,WIDTH,50,22,Ink.Aqua if ready else Ink.Gold,UI.RIGHT)
-	var hint := "查看转让与航行费用" if ready else "每服务 3 位满意食客可得 1 份星酵，也能在黑市购入燃料。"
+	var source := "每服务 3 位满意食客可得 1 份星酵，也能在黑市购入燃料。"
+	if s.world.has("continent"):
+		source = "招待三人并端上一份当日鲜味，可得一份星酵。带货返航后也可以找灰帽商人。"
+	var hint := "查看转让与航行费用" if ready else source
 	L.action(host,"Leave",Rect2(1092,692,282,73),"ship","收舱启航" if s.mode=="story" else "打开星图",_leave,hint,ready)
 
 
@@ -496,6 +499,8 @@ func _quest(host: Control) -> void:
 		var y := 331+106*i
 		var found: bool = i<s.clues
 		var hint: String = Game.clue_text(i+1) if found else ["今晚服务 3 位食客。","再开一晚店，打听守卫的弱点。","安装机库后，服务至少 3 位食客，其中要有星际客人。"][i]
+		if not found and s.world.has("continent") and i>0:
+			hint="招待三人，上桌一份当日鲜味。" if i==1 else "用当日收获招待三人，其中至少一位是星际客人。"
 		L.label(host,"%02d" % [i+1],EDGE,y+10,68,48,24,Ink.Gold if found else L.BLUE)
 		L.para(host,hint,Rect2(EDGE+67,y-3,389,78),21,Ink.White if found else Ink.Fog)
 		if i<2: L.rule(host,EDGE+67,y+91,359)

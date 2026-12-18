@@ -45,13 +45,13 @@ func flight_end(count_volley:bool)->void:
 
 
 func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := false,
-		contact: Vector2 = Vector2.INF) -> void:
+		contact: Vector2 = Vector2.INF, contact_origin := Vector2.INF) -> void:
 	var hp_before := int(m.hp)
 	var plates: Array = m.get("plates", []).duplicate()
 	var section := -2
 	if _firing and contact.is_finite() and not plates.is_empty() and wyrm.has_method("section"):
 		section = int(wyrm.call("section", contact))
-	super._damage(m, amount, pulse, impact, blade, contact)
+	super._damage(m, amount, pulse, impact, blade, contact, contact_origin)
 	var loss := maxi(0, hp_before - int(m.hp))
 	if _firing:
 		contacts += 1

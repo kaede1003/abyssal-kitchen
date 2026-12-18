@@ -4,6 +4,7 @@ extends RefCounted
 const UI=preload("res://game/ui/ui.gd")
 const Ink=preload("res://game/ui/breeze.gd")
 const Dial=preload("res://game/ui/instruments.gd")
+const Weather=preload("res://game/food/service_weather.gd")
 const Data=preload("res://game/field/records.gd")
 const Portrait=preload("res://game/art/robot/wardrobe.png")
 const NAV:=[["rope","装备","主武器与装备升级    1"],["stove","餐厅","设施和雇员    2"],["pack","仓库","补货与交易    3"],["repair","船坞","维修与燃料    4"],["journal","日志","任务与情报    5"]]
@@ -30,8 +31,10 @@ static func render(camp)->void:
 	var day:=Ink.link(hud,Rect2(116,61,312,42),"moon" if s.evening else "sun",s.planet,camp.open_device.bind("hangar"),
 		("故事" if s.mode=="story" else "无尽")+"    ·    "+("黄昏" if s.evening else "白昼"), Ink.Fog,21)
 	day.name="Planet"
+	var terms:=Weather.caption(int(env.index),s.protected_sky,Game.s.get("world",{}).has("continent"))
+	if not s.protected_sky:terms+="\n机库停运 · 加装 %d 星币"%int(env.cost)
 	var forecast:=Ink.link(hud,Rect2(288,19,164,47),"guard" if s.protected_sky else "signal",env.name,
-		camp.open_device.bind("hangar"),env.module+"    ·    "+env.preview+"\n"+(env.open if s.protected_sky else env.closed)+"    V",
+		camp.open_device.bind("hangar"),env.module+"    V\n"+terms,
 		Ink.Aqua if s.protected_sky else Ink.Pink,21)
 	forecast.name="Atmosphere"
 	var top:=[["coin",str(s.credits),"星币",2],["star",str(s.rep),"口碑",1],["fuel","%d / %d"%[s.fuel,s.max_fuel],"星际燃料",3]]
@@ -70,5 +73,6 @@ static func render(camp)->void:
 		for k in sites.size():
 			var current:=k==here
 			UI.swatch(hud,Rect2(657+120.0*k/(sites.size()-1),769,8 if current else 4,4),Ink.Gold if current else Color("748999"))
-		Ink.link(hud,Rect2(1012,708,139,67),"dinner","营业",camp._skip_prompt,"跳过白天    N",Ink.White,24)
-	Ink.main(hud,Rect2(1168,701,230,74),"dinner" if s.evening else "drill","营业" if s.evening else "下井",camp._primary,"准备晚餐    Enter" if s.evening else "进入矿井    Enter")
+		Ink.link(hud,Rect2(1012,708,139,67),"dinner","营业",camp._skip_prompt,"跳过白天    N\n"+terms,Ink.White,24)
+	var action:="营业" if s.protected_sky else "舱内营业"
+	Ink.main(hud,Rect2(1168,701,230,74),"dinner" if s.evening else "drill",action if s.evening else "下井",camp._primary,"准备晚餐    Enter\n"+terms if s.evening else "进入矿井    Enter")

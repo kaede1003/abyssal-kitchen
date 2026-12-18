@@ -36,6 +36,7 @@ func _ready()->void:
 	else:
 		_lab()
 		_collisions()
+		_curved_cover()
 		_sustain()
 	if not failed:
 		for i in CASES.size():await _cut(i)
@@ -176,4 +177,74 @@ func _cut(i:int)->void:
 	verify(d.meter.landed>0 and d.meter.dealt>0,spec[1]+" actual contact")
 	print(spec[1]," damage ",d.meter.dealt," shots ",d.meter.shots," hits ",d.meter.hits)
 	overlay.free()
+	d.free()
+
+
+func _curved_cover()->void:
+	# Same arc and detonation on either side of a one-tile sill. The
+	# muzzle-to-target ray is blocked, but the pilot can see over the sill.
+	var control:=0
+	for scenario in ["open","sill","fog","unseen","offscreen"]:
+		_room({"weapon":"scatter","alternate":true,"level":3,"still":true,
+			"target":"golem","count":1,"distance":5.8,"health":600,"pilot":"manual"})
+		if scenario!="open":d.cave._put(0,28,"bedrock")
+		if scenario=="sill":
+			verify(not d.fauna._target_visible(d.foe,d.foe.p),"A straight gun is stopped by the sill")
+		if scenario=="fog":d.sight.visible.fill(0)
+		if scenario=="unseen":d.seen.fill(0)
+		if scenario=="offscreen":d.view.cam+=Vector2(900,0)
+		d.step({"shot":Vector2(1,-.19).normalized()})
+		for i in 70:
+			if not d.projectiles.bursts.is_empty():break
+			if scenario=="offscreen":d.view.cam=Vector2(900,0)
+			d.step({})
+		verify(not d.projectiles.bursts.is_empty(),"Grenade detonated")
+		if not d.projectiles.bursts.is_empty():
+			var p:Vector2=d.projectiles.bursts[0].p
+			verify(p.distance_to(d.foe.p)<36 and d.fauna._visible(p,d.foe.p),"Blast has a clear path")
+			if scenario=="open":control=d.meter.dealt
+			if scenario in ["open","sill"]:
+				verify(control>0 and d.meter.dealt==control,"Arc clears low cover without losing damage")
+			else:
+				verify(d.meter.dealt==0,scenario+" must not take damage")
+		d.free()
+	# Repeat with the campaign sight solver. Elevated eyes see over this
+	# lip while a straight muzzle ray cannot. A second course hides the foe.
+	for high in [false,true]:
+		_room({"weapon":"scatter","alternate":true,"level":3,"still":true,
+			"target":"golem","count":1,"distance":5.8,"health":600,"pilot":"manual"})
+		d.cave._put(-1,28,"bedrock")
+		if high:d.cave._put(-1,27,"bedrock")
+		d.sight.visible.fill(0)
+		d.seen.fill(0)
+		d.sight.scan(d.cave,d.tile_at(d.actor),d.seen,false,0.0)
+		verify(not d.fauna._target_visible(d.foe,d.foe.p),"Sill stops direct targeting")
+		verify(d.fauna._target_exposed(d.foe,d.foe.p)!=high,"Overhead view stops at high wall")
+		d.step({"shot":Vector2(1,-.32).normalized()})
+		for i in 50:d.step({})
+		verify((d.meter.dealt>0)!=high,"Only the lob over a low wall hits")
+		d.free()
+	# A visible enemy behind rock cannot be hit through that rock by
+	# area damage or split lasers even if an earlier sweep was clear.
+	for id in ["scatter","pulse"]:
+		_room({"weapon":id,"alternate":true,"level":3,"still":true,
+			"target":"golem","count":1,"distance":2.5,"health":600})
+		d.cave._put(0,28,"bedrock")
+		var gun:Dictionary=d.weapon_stats()
+		var ball:Dictionary=d.projectiles._ball(gun,Vector2(-4,571),Vector2.RIGHT,1,false)
+		d.projectiles._detonate(d,ball,{},id=="scatter")
+		verify(d.meter.dealt==0 and d.projectiles.bursts.back().ends.is_empty(),id+" wall stops explosion at source")
+		ball.p=Vector2(27,551)
+		d.projectiles._detonate(d,ball,{},id=="scatter")
+		verify(d.meter.dealt>0,id+" clear detonation reaches target beyond sill")
+		d.free()
+	# No hidden or offscreen target can be found by sweeping the whip.
+	_room({"weapon":"arc","alternate":true,"level":3,"still":true,
+		"target":"golem","count":1,"distance":3.5,"health":600})
+	d.sight.visible.fill(0)
+	for i in 20:d.step({"shot":Vector2.RIGHT})
+	verify(d.meter.dealt==0,"Whip cannot hit an unlit creature")
+	d.sight.visible.fill(1)
+	for i in 4:d.step({"shot":Vector2.RIGHT})
+	verify(d.meter.dealt>0,"Sweeping a visible creature registers")
 	d.free()

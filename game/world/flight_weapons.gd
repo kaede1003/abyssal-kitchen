@@ -91,10 +91,11 @@ static func _targets(d,p:Vector2,reach:float)->Array:
 		if m.hp<=0 or (f.boss_active and m.kind!="boss"):continue
 		if m.kind!="boss":
 			if p.distance_squared_to(m.p)>pow(reach+18,2):continue
-			if not f._target_visible(m,m.p):continue
-		for part in f._targets(m,true):
+		# The pilot can see over a low sill without having a straight
+		# firing lane. Sweep to contact first, then trace from that contact.
+		for part in f._targets(m,true,false):
 			var at:=Vector2(part.x,part.y)
-			if part.z>0 and at.distance_to(p)<=reach+part.z:
+			if part.z>0 and at.distance_to(p)<=reach+part.z and (m.kind=="boss" or f._target_exposed(m,at)):
 				targets.append({"m":m,"p":at,"r":part.z})
 	return targets
 

@@ -14,6 +14,7 @@ const SPECIALTIES := {
 }
 const COOK_TIME := {"bread": 1.6, "soup": 2.1, "grill": 2.45, "skewer": 2.7, "rice": 2.9, "feast": 3.2}
 const REGULARS := ["mole", "moss", "slug"]
+const Weather = preload("res://game/food/service_weather.gd")
 const Shuttle = preload("res://game/food/shuttle.gd")
 const TRAVELLERS := Shuttle.TRAVELLERS
 const GUESTS := {
@@ -42,6 +43,7 @@ func _init() -> void:
 	if Game.s.dinner.is_empty():
 		Game.s.dinner = _new_shift()
 	d = Game.s.dinner
+	Weather.prepare(Game.s,d,REGULARS)
 	if not d.has("shuttle"):
 		d.shuttle = Shuttle.manifest(d)
 	# Old saves only recorded the chosen dish. If other meals were available,
@@ -66,14 +68,15 @@ func _new_shift() -> Dictionary:
 	var line := []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(Game.s.seed_id) * 7477 + int(Game.s.total_days) * 3571 + int(Game.s.day)
-	var hangar := level("hangar")
+	var storm:=Weather.restricted(Game.s)
+	var hangar := level("hangar") if storm==Weather.CLEAR else 0
 	var local_offset := rng.randi_range(0, 2)
 	var visitor_offset := rng.randi_range(0, 3)
 	var local := 0
 	var visitor := 0
 	var arrivals := 2 * capacity + hangar + (1 if hull == 4 else 0)
-	if not Game.s.get("protected_sky", true):
-		arrivals = maxi(3, floori(arrivals * 0.63))
+	if storm!=Weather.CLEAR:
+		arrivals=Weather.EMERGENCY_GUESTS
 	for i in range(arrivals):
 		var kind: String
 		if i == 1 and int(Game.s.day) % 2 == 0:
@@ -89,9 +92,10 @@ func _new_shift() -> Dictionary:
 		var patience := rng.randf_range(11.0, 13.0) if impatient else rng.randf_range(17.0, 21.0)
 		if kind == "slug" and not impatient:
 			patience += 3.0
+		if storm==Weather.HEAT:patience-=2.0
 		line.append({"kind": kind, "impatient": impatient, "limit": snappedf(patience, 0.1)})
 	return {
-		"stage": "prep", "clock": 0.0, "speed": 1, "special": best_dish(),
+		"weather":storm,"stage": "prep", "clock": 0.0, "speed": 1, "special": best_dish(),
 		"reserve": false, "bread_only": false, "queue": line, "index": 0, "next": 0.0,
 		"slots": slots, "ticket": -1, "tea": 1, "tea_time": 0.0,
 		"assistant": 3.5, "rep_start": int(Game.s.rep),
@@ -146,14 +150,25 @@ func _ingredient(id: String) -> String:
 	return SPECIALTIES[id].item if specialty_count(id,true)>0 else ""
 
 
+func local_recipe(id:String)->bool:
+	if not Game.local_haul() or not recipes.has(id):return false
+	if SPECIALTIES.has(id) and Game.local_food_count(SPECIALTIES[id].item)>0:return true
+	for item in recipes[id].cost:
+		if Game.local_food_count(item)>0:return true
+	return false
+
+
 func best_dish(reserve_orders := false) -> String:
 	var winner := "bread"
 	var best := price(winner,false)
+	var fresh:=false
 	for id in DISHES:
 		var value := price(id,false,specialty_count(id,reserve_orders)>0)
-		if value > best and servings(id, reserve_orders) > 0:
-			winner = id
-			best = value
+		var local:=local_recipe(id)
+		if ((local and not fresh) or (local==fresh and value>best)) and servings(id,reserve_orders)>0:
+			winner=id
+			best=value
+			fresh=local
 	return winner
 
 
@@ -201,7 +216,7 @@ func _arrival() -> void:
 	if d.index >= d.queue.size() or d.next > 0.0:
 		return
 	var seat: int = d.slots.find({})
-	if seat == -1:
+	if seat == -1 or seat>=Weather.open_places(d):
 		return
 	var guest: Dictionary = d.queue[d.index].duplicate()
 	if guest.kind in TRAVELLERS and Shuttle.hatch_busy(d.shuttle):
@@ -214,8 +229,8 @@ func _arrival() -> void:
 	guest.ingredient = _ingredient(guest.dish)
 	d.slots[seat] = guest
 	d.index += 1
-	d.next = ARRIVAL_GAP
-	if guest.kind == "merchant":
+	d.next = 3.0 if d.weather==Weather.RAIN else ARRIVAL_GAP
+	if guest.kind == "merchant" and not Game.s.world.has("continent"):
 		d.report.market = true
 		Game.s.market = true
 	cue.emit("door", seat, "")
@@ -285,17 +300,28 @@ func _cook(index: int, lane: String) -> void:
 		cost[ingredient] = 1
 	else:
 		ingredient = ""
+	# Capture the origin before consuming the ingredients. This travels
+	# with the order through cooking, flight and a possible mid-shift save.
+	var fresh:=false
+	for item in cost:
+		if Game.local_food_count(item)>0:fresh=true
+	var deep:=not ingredient.is_empty() and Game.local_food_count(ingredient)>0
 	if not Game.pay(cost):
+		fresh=false
+		deep=false
 		ingredient = ""
 		if guest.dish=="soup" and Game.s.get("backup_meal",false):
 			Game.s.backup_meal=false
 		else:
 			guest.dish = "bread"
 	guest.ingredient = ingredient
+	guest.fresh=fresh
+	guest.deep=deep
 	guest.state = "cook"
 	guest.duration = COOK_TIME[guest.dish] * (1.0 - 0.08 * level("stove"))
 	if lane == "cook":
 		guest.duration *= 1.45 if level("cook") == 1 else 1.15
+	guest.duration = Weather.cook_time(d,guest.duration)
 	guest.lane = lane
 	guest.time = 0.0
 	cue.emit("cook", index, "")
@@ -370,7 +396,10 @@ func _deliver(i: int) -> void:
 	# while a faster bread order is already reaching another seat.
 	var keep: bool = guest.dish == "bread" and keep_snacks_on_bread()
 	var addon: Dictionary = {} if keep else Game.field_offer()
+	var local:bool=guest.get("fresh",false)
+	var fresh_snack:=not addon.is_empty() and Game.local_food_count(addon.id)>0
 	if not addon.is_empty() and Game.pay({addon.id:1}):
+		local=local or fresh_snack
 		var extra:=int(addon.sell)
 		if Game.s.get("hull",0)==1 and Game.Records.row("C"+str(addon.id).substr(1)).body=="水生":
 			extra=roundi(extra*1.12)
@@ -389,6 +418,7 @@ func _deliver(i: int) -> void:
 		report.aliens += 1
 		Game.inc("aliens")
 		Game.achieve("alien")
+	bonus += Weather.tip(Game.s,d,guest.dish)
 	guest.paid = base + bonus
 	guest.bonus = bonus
 	guest.time = 0.0
@@ -405,13 +435,26 @@ func _deliver(i: int) -> void:
 	report.dishes[guest.dish] = int(report.dishes.get(guest.dish, 0)) + 1
 	if report.served == 1 and Game.s.quest.is_empty():
 		report.quest = Game.offer_quest()
-	if int(report.served) % 3 == 0:
-		report.yeast += 1
-		Game.give("yeast")
+	# Settle after delivery, never at reservation. A local course and a
+	# local garnish on one plate still serve just one guest.
+	if local:report.local_meals=int(report.get("local_meals",0))+1
+	if guest.get("deep",false):report.deep_brew=1
+	if guest.kind=="merchant" and Game.local_haul():
+		report.market=true
+		Game.s.market=true
+	var entitlement:=int(report.served)/3
+	if Game.s.world.has("continent"):
+		entitlement=mini(entitlement,int(report.get("local_meals",0)))+int(report.get("deep_brew",0))
+	var brew:=maxi(0,entitlement-int(report.yeast))
+	if brew>0:
+		report.yeast+=brew
+		Game.give("yeast",brew)
 	var variation := posmod(int(Game.s.day) + int(report.served) + i, 2)
 	var reply: String = GUESTS[guest.kind][3 + variation]
-	if int(report.served) % 3 == 0:
-		reply = "送你一份星酵！"
+	if guest.kind=="merchant" and not report.market:
+		reply="这顿吃得好。"
+	if brew>0:
+		reply = "送你一份星酵！" if brew==1 else "送你两份星酵！"
 	cue.emit("cash", i, reply)
 	# Last clue comes from a visitor. They may already have eaten and left.
 	if alien and report.clue == 0:
@@ -438,6 +481,8 @@ func _tick(i: int, dt: float) -> void:
 				guest.time = 0.0
 				guest.state = "wait"
 				var greeting: String = GUESTS[guest.kind][2]
+				if guest.kind=="merchant" and Game.s.world.has("continent"):
+					greeting="今天有带货啊！" if Game.local_haul() else "今天就来吃饭。"
 				if guest.impatient:
 					greeting = "要热饼！" if wants_hot(guest) else "今天赶路！"
 				cue.emit("sit", i, greeting)

@@ -223,13 +223,16 @@ func tick(d,dt:float)->void:
 	var ambient:=false
 	if d.field_kit and not d.fauna.boss_active:
 		ambient=Kit.danger(Biomes.zone_at(cell_at.x,cell_at.y,d.cave.seed_id,Game.s.climate),cell_at.y)=="mask"
-	poisoned=not d.submerged and (gas.has(cell_at) or ambient)
+	# A legacy basin has no filter workshop, even for a submerged vault.
+	var toxin:bool=d.cave.continental and d.intake=="swamp"
+	poisoned=toxin or (not d.submerged and (gas.has(cell_at) or ambient))
 	filtering=poisoned and Kit.level(Game.s,"mask")>=1
 	if poisoned and not filtering:
 		_dose+=dt
 		if _dose>=1.0:
 			_dose-=1.0
-			d.hurt(9 if gas.has(cell_at) else 6,d.actor,"毒雾侵蚀")
+			if toxin:d.hurt(5,d.actor,"毒水侵蚀")
+			else:d.hurt(9 if gas.has(cell_at) else 6,d.actor,"毒雾侵蚀")
 	else:
 		_dose=maxf(0.0,_dose-dt*.45)
 	_state.dose=_dose

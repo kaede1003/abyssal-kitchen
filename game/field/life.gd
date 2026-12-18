@@ -12,7 +12,7 @@ var _world:Dictionary
 var _day:Dictionary
 var _climate:int
 var _next_note:=0.0
-const SPECIES:={"mole":"C015","crab":"C008","bat":"C013","slime":"C052","golem":"C149"}
+const SPECIES:={"hound":"C108","mole":"C015","crab":"C008","bat":"C013","slime":"C052","golem":"C149"}
 
 
 func setup(dive) -> void:
@@ -28,6 +28,9 @@ func setup(dive) -> void:
 	actors.clear()
 	for slot in _day.roster:
 		if _day.taken.has(slot.id) or _day.get("casualties",{}).has(slot.id):continue
+		if slot.id=="C108" and dive.cave.continental:
+			dive.fauna.Hound.install(dive,slot)
+			continue
 		var record:=Data.row(slot.id)
 		if record.is_empty():continue
 		var m:=Motion.actor(slot,record)
@@ -46,7 +49,18 @@ func poisoned(index:int)->void:
 	actors.remove_at(index)
 
 
+func arm_lock()->float:
+	return float(_day.get("arm_lock",0.0))
+
+
+func lock_arm(duration:float)->void:
+	_day.arm_lock=duration
+
+
 func tick(dive,_dt:float) -> void:
+	if _day.has("arm_lock"):
+		_day.arm_lock-=_dt
+		if _day.arm_lock<=0:_day.erase("arm_lock")
 	var time:float=dive.elapsed
 	if "flora" in dive and dive.flora:
 		# Test rooted specimens before the animal retreat solver. A plant
@@ -168,4 +182,4 @@ func tip(cell:Vector2i) -> String:
 	if m.kind==0:
 		var warning:String=dive.flora.grove.warning(m) if "flora" in dive and dive.flora else ""
 		return head+"\n"+warning+"近身采收或手动攻击  ·  "+str(m.spec.item)
-	return head+"\n"+str(m.spec.habit)+"\n靠近后按 E 或左键采收  ·  "+str(m.spec.item)
+	return head+"\n"+str(m.spec.look)+"\n靠近后按 E 或左键采收"

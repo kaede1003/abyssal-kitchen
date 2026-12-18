@@ -44,7 +44,7 @@ func _init(model: Shift) -> void:
 
 
 func docking_delay() -> float:
-	if shift.level("hangar") > 0 and Game.settings.motion:
+	if shift.d.shuttle.total > 0 and Game.settings.motion:
 		return maxf(0.0, DOCK_TIME - elapsed)
 	return 0.0
 

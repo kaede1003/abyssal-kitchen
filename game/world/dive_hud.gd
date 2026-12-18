@@ -101,6 +101,7 @@ class SurveyTip extends Control:
 				var action := "右键攻击     K 自动锁定"
 				match foe.kind:
 					"boss": action = dive.fauna.boss_hint()
+					"hound": action = dive.fauna.Hound.HINT
 					"mole": action = "听见钻声会掘开脆岩，致密岩能挡住它。"
 					"crab": action = "涨水时逃往高处，逃跑时受双倍伤害。"
 					"bat": action = "翅膀沾水会坠地，此时受双倍伤害。"
@@ -535,10 +536,12 @@ func _status() -> void:
 	if dive.recovering:
 		line = "返航中"
 		tint = Dial.SEA
+	elif dive.life and dive.life.arm_lock()>0.0:
+		line = "机械臂锁止  %.1f s"%dive.life.arm_lock()
 	elif dive.exposure == "lava":
 		line = "高温灼伤"
 	elif dive.ambience.poisoned and not dive.ambience.filtering:
-		line = "毒雾侵蚀"
+		line = "毒水侵蚀" if dive.intake=="swamp" else "毒雾侵蚀"
 	elif dive.ambience.filling:
 		line = "正在补氧"
 		tint = Dial.SEA

@@ -44,7 +44,7 @@ func _ready() -> void:
 			most_recent = i
 	layer = UI.layer(self)
 	_menu()
-	Instruments.label(self,"v0.1.1",Rect2(1284,751,126,40),18,UI.DIM,UI.RIGHT)
+	Instruments.label(self,"v"+str(ProjectSettings.get_setting("application/config/version")),Rect2(1284,751,126,40),18,UI.DIM,UI.RIGHT)
 
 func _menu() -> void:
 	UI.clear(layer)

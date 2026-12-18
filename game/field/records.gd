@@ -16,11 +16,36 @@ static func row(id:String)->Dictionary:
 		db()
 	return _index.get(id,{})
 
+# The price, quest rotation and DLC order can change between visits. None
+# should make an identical delivery into a new commission.
+static func order_key(order:Dictionary)->String:
+	return JSON.stringify([order.client,order.item,int(order.qty)])
+
+static func deliveries(s:Dictionary)->Dictionary:
+	if not s.book.get("deliveries") is Dictionary:s.book.deliveries={}
+	return s.book.deliveries
+
+static func migrate_surveys(s:Dictionary)->void:
+	# Previously every specimen also inked its local node. A sample in
+	# the field ledger or a mineral ever collected proves a real survey.
+	# Restore these even after selling the sample or losing the pack.
+	var known:Dictionary=s.book.seen
+	var samples:Dictionary=s.world.get("samples",{}).duplicate()
+	for prior in s.get("solar",{}).get("archive",{}).values():
+		samples.merge(prior.get("world",{}).get("samples",{}))
+	for site in db().places:
+		if samples.has(site.id) or known.has(site.oreId):
+			award(s,site.id)
+		elif known.erase(site.id):
+			# Old unlocked notes remain readable, without granting credit.
+			if not s.book.get("encounters") is Dictionary:s.book.encounters={}
+			s.book.encounters[site.id]=true
+
 static func profiles(s:Dictionary)->Dictionary:
 	var scores:Dictionary={}
 	var ledger:Dictionary=s.get("book",{})
 	var seen:Dictionary=ledger.get("seen",{})
-	var results:Dictionary={"seen":0,"recipes":0,"crafted":0,"items":0,"landmarks":0,"jobs":int(s.get("stats",{}).get("quests",0))}
+	var results:Dictionary={"seen":0,"recipes":0,"crafted":0,"items":0,"landmarks":0,"jobs":s.get("book",{}).get("deliveries",{}).size()}
 	for key in seen:
 		var item:=row(key)
 		if item.is_empty():
@@ -42,7 +67,9 @@ static func profiles(s:Dictionary)->Dictionary:
 			"T":
 				results.landmarks+=1
 			"Q":
-				results.jobs+=1
+				# Journal deliveries have stable IDs and are claimable once.
+				# Automatic callbacks on opening a chest are not deliveries.
+				if item.type!="访古":results.jobs+=1
 		if item.has("group") and item.has("sell"):
 			results.items+=1
 		if not prop.is_empty():

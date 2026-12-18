@@ -169,7 +169,9 @@ func _night()->void:
 	await frames(26)
 	key(KEY_1)
 	await frames(20)
-	key(KEY_2)
+	var menu: Array=scene.shift.DISHES
+	var best:int=menu.find(scene.shift.best_dish())
+	if best>=0:key(KEY_1+best)
 	await frames(22)
 	key(KEY_SPACE)
 	await frames(5)

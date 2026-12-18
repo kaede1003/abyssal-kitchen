@@ -58,6 +58,8 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 		row.label="黑市燃料"
 		row.cost=45
 		row.tip="灰帽商人在店时限购两格"
+		if s.world.has("continent"):
+			row.tip="偶数日带货返航并招待灰帽商人，次日限购两格。"
 		row.stock="%d 格"%s.fuel
 		row.tip+="\n油箱容量 %d 格"%s.max_fuel
 		if not s.market:row.reason="今日未到"

@@ -187,6 +187,8 @@ func tick(dive, dt: float) -> void:
 	if intensity <= 0:
 		return
 	if exposure == "mask":
+		# The submerged filter already pays this load at the intake.
+		if dive.intake=="swamp":return
 		dive.oxygen = maxf(0.0, float(dive.oxygen)-intensity*dt)
 		return
 	var was_charging := charging()

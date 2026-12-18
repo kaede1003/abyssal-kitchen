@@ -193,6 +193,9 @@ func _rank(number:int) -> int:
 	# Stagger the rare bloom across four layers. Only one species receives
 	# this daily nudge, so other plants still rotate through the same slots.
 	if _field.continental and number==[100,150,30,20][posmod(day-1,4)]:bonus-=110
+	# First arrival and then every third day favour a hound den. Other
+	# residents can still rotate into the six slots of the corruption layer.
+	if _field.continental and number==108 and (day-1)%3==0:bonus-=120
 	if number==31 and not known.has("P031"):bonus-=120
 	# Cycle through all ten inhabitants even if the player never gathers
 	# the first species. Seeing one moves its unobserved neighbours forward.
@@ -264,6 +267,13 @@ func _score(p:Vector2i,focus:Vector2i,num:int,role:int,relaxed:bool) -> float:
 	var score:=p.distance_to(focus)*(.99 if priority else .47)
 	score+=absi(hash(Vector3i(p.x,p.y,seed_id+num*931+day*53)))%1024*(.00058 if priority else .0037)
 	if p.x in _field.stops:score+=5.2
+	if num==108 and _field.continental:
+		for shaft in _field.stops:
+			if absi(p.x-shaft)<4:score+=13.0
+		for side in [-1,1]:
+			for step in [1,2]:
+				var x:int=p.x+side*step
+				if _field.solid(x,p.y) or not _field.solid(x,p.y+1):score+=6.0
 	if role==3 and not _field.solid(p.x-1,p.y) and not _field.solid(p.x+1,p.y):score+=1.9
 	if role==2 and _field.solid(p.x,p.y+1):score+=1.6
 	if role in [1,4,6] and _field.solid(p.x-1,p.y) and _field.solid(p.x+1,p.y):score+=2.9

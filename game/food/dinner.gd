@@ -116,19 +116,42 @@ static func _figure(label: Label, text: String, maximum: int) -> void:
 	label.add_theme_font_size_override("font_size", px)
 
 
+func _brew_note() -> String:
+	if not Game.s.world.has("continent"):return "每招待 3 位食客，可得一份星酵。"
+	var fresh:int=shift.d.report.get("local_meals",0)
+	var detail:="每 3 位满意食客配 1 单当日鲜味，可得 1 份星酵。"
+	if stage=="prep":
+		if Game.local_food_count()==0:
+			detail+="\n今晚没有当日鲜味。带回野生食材或试制当天采到的小吃。"
+		else:
+			detail+="\n今日带回的食材和小吃共 %d 份。"%Game.local_food_count()
+	else:
+		detail+="\n当日鲜味已上桌 %d 单。"%fresh
+	if shift.d.report.get("deep_brew",0)>0:
+		detail+="\n深层特餐额外获得 1 份星酵。"
+	return detail
+
+
 func _header() -> void:
 	var width := 353 if stage == "report" else 470
 	title_back = Breeze.backplate(layer, Rect2(16, 10, width, 62))
 	cash_back = Breeze.backplate(layer, Rect2(980, 10, 444, 62))
 	var ship := str(Game.s.get("ship_name","胡椒号"))
-	var night := _stat(30,"moon",162,Art.MILK,ship + "    ·    " + Game.s.planet)
+	var sky:=int(Game.s.get("climate",0))
+	var terms:=Shift.Weather.caption(sky,shift.d.weather==Shift.Weather.CLEAR,Game.s.get("world",{}).has("continent"))
+	var night := _stat(30,"moon",162,Art.MILK,ship + "    ·    " + Game.s.planet+"\n"+terms)
 	_figure(night,"第 %d 夜" % Game.s.day,26)
-	count = _stat(201,"dinner",156,Art.MILK,"满意食客 / 今晚预约\n每招待 3 位食客，可得一份星酵。")
+	count = _stat(201,"dinner",156,Art.MILK,"满意食客 / 今晚预约\n"+_brew_note())
 	if stage == "prep":
-		var clues := _stat(363,"signal",134,Art.GLASS,"地心情报\n最后一条来自星际旅客。")
+		var clue_note:="地心情报\n最后一条来自星际旅客。"
+		if Game.s.world.has("continent"):
+			clue_note="每晚招待 3 位满意食客。\n第二、三条情报还需上桌 1 单当日鲜味。\n最后一条来自星际旅客。"
+		if shift.d.weather!=Shift.Weather.CLEAR:
+			clue_note+="\n今晚机库停运。回船后可在舰队加装防护。"
+		var clues := _stat(363,"signal",134,Art.GLASS,clue_note)
 		clues.text = "%d / 3" % Game.s.clues
 	elif stage == "service":
-		yeast = _stat(363,"yeast",117,Art.GLASS,"今晚获得的星酵，可提炼为燃料。")
+		yeast = _stat(363,"yeast",117,Art.GLASS,"星酵可提炼为燃料。\n"+_brew_note())
 	prestige = _stat(997,"star",108,Art.MILK,"餐厅口碑")
 	credits = _stat(1115,"coin",183,Art.BRIGHT,"星币余额")
 	if stage == "service":
@@ -162,7 +185,12 @@ func _prep() -> void:
 		entry.setup(layer, id, i, shift.servings(id), shift.recipes[id].level > shift.level("stove"), _select.bind(i))
 		menu.append(entry)
 	reserve = Tool.new().make(layer, "policy", "", Rect2(1142, 609, 248, 56), _reserve)
-	open = Tool.new().make(layer, "open", "开张", Rect2(1141, 679, 250, 99), _begin, "敲铃营业   ·   Enter 或空格\n接单后自动烹饪、上菜、收款。")
+	var caption:="开张" if shift.d.weather==Shift.Weather.CLEAR else "舱内营业"
+	var help:="敲铃营业   ·   Enter 或空格\n接单后自动烹饪、上菜、收款。"
+	if shift.d.weather!=Shift.Weather.CLEAR:
+		help="机库停运   ·   Enter 或空格\n"+Shift.Weather.caption(shift.d.weather,false)
+	open = Tool.new().make(layer, "open", caption, Rect2(1141, 679, 250, 99), _begin, help)
+	if shift.d.weather!=Shift.Weather.CLEAR:open.caption.add_theme_font_size_override("font_size",24)
 	_show_selection()
 
 
@@ -182,6 +210,10 @@ func _description(id: String, index: int) -> String:
 				source += "   ·   %s %d 份，每份 %d 星币" % [recipe.name,regular,shift.price(id,selected)]
 	if recipe.level > shift.level("stove"):
 		return "%s   ·   炉灶 %d 级解锁" % [recipe.name, recipe.level] + source
+	if shift.local_recipe(id):
+		source+="\n当日鲜味 · 可换星酵和情报"
+		if Shift.SPECIALTIES.has(id) and Game.local_food_count(Shift.SPECIALTIES[id].item)>0:
+			source+="\n深层特餐另送 1 份星酵，每晚限一次。"
 	var needs := PackedStringArray()
 	for item in recipe.cost:
 		needs.append("%s ×%d（余 %d）" % [Game.item_name(item), recipe.cost[item], Game.count(item)])
@@ -214,6 +246,8 @@ func _show_selection() -> void:
 	if offer:
 		var caption := "供应"
 		var tip := "每位食客搭配一份小吃，优先供应售价最高的一款。"
+		if Game.s.world.has("continent"):
+			tip="优先供应今天采收并试制的小吃，同类按售价排序。"
 		if keep:
 			caption = "保留" if plain else "仅招牌"
 			tip = "今晚保留全部小吃。" if plain else "仅为招牌菜搭配小吃，改卖烤饼时保留剩余小吃。"
@@ -365,7 +399,7 @@ func _report() -> void:
 		if not sold.is_empty():
 			UI.tip(bonus_line,"\n".join(sold))
 	var numbers := ["%d / %d" % [r.served,r.total],"%+d" % r.rep_delta,"+%d" % r.yeast]
-	var notes := ["满意食客 %d 位，流失 %d 位。" % [r.served,r.lost],"口碑变化","星酵可在船坞提炼为燃料。"]
+	var notes := ["满意食客 %d 位，流失 %d 位。" % [r.served,r.lost],"口碑变化",_brew_note()]
 	for i in 3:
 		var group := UI.layer(layer, Rect2(418,617 + 49*i,168,46))
 		UI.icon(group,["heart","star","yeast"][i],Vector2(22,23),2.8)
@@ -482,7 +516,11 @@ func _refresh() -> void:
 	prestige.text = str(Game.s.rep)
 	var r: Dictionary = shift.d.report
 	_till(r)
-	count.text = "%d / %d" % [r.served, r.total]
+	var tally := "%d / %d" % [r.served, r.total]
+	if stage=="service" and count.text!=tally and Game.s.world.has("continent"):
+		UI.tip(count.get_parent(),"满意食客 / 今晚预约\n"+_brew_note())
+		UI.tip(yeast.get_parent(),"星酵可提炼为燃料。\n"+_brew_note())
+	count.text=tally
 	if stage == "service":
 		yeast.text = "+%d" % r.yeast
 		_orders()

@@ -55,7 +55,9 @@ func _ready()->void:
 	Game.s.gear.rope=4
 	Game.s.gear.drill=4
 	Game.s.gear.armor=4
-	Game.s.protection={"bit":7,"lamp":3,"rod":3,"shell":3}
+	# Reaching bit 7 through the normal workshop already requires a
+	# filter to harvest the amber used for bit 5. Wear it in the shaft.
+	Game.s.protection={"bit":7,"lamp":3,"rod":3,"shell":3,"mask":1}
 	Game.s.site_x=-20
 	Game.start_dive()
 	mount()
@@ -97,6 +99,7 @@ func _ready()->void:
 		d._update_position()
 		await shot(id)
 		if i==1:
+			Game.s.protection.erase("mask")
 			check(d.harvest.use(d,p) and Game.count(id,true)==0 and d.harvest.available(i),"No mask, no amber")
 			Game.s.protection.mask=1
 		Game.s.bag={"stone":16}

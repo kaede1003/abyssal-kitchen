@@ -43,6 +43,7 @@ func _run() -> void:
 	var before: Dictionary = d.cave.physics.falling.duplicate(true)
 	var mobs: Array = d.fauna.packed()
 	var rig: Array = d.rope.packed()
+	_source_rows()
 	_check(d.view._pilot.name=="Pilot","Native pilot layer")
 	_check(d.view._pilot.get_index()<d.view._overlay.get_index(),"Fluid veneer above pilot")
 	_check(d.view._wild.get_index()<d.view._cable_layer.get_index(),"Cable crosses wildlife")
@@ -117,3 +118,49 @@ func _benchmark() -> void:
 				actors+=1
 	d.elapsed=clock
 	print("Visible lighting pass · %d actors · %.2f µs per frame" % [actors,(Time.get_ticks_usec()-begin)/180.0])
+
+
+func _source_rows()->void:
+	# Probe the real generated ore and impact source lists without needing
+	# a GPU. A chart bit at the former 97-column index must do nothing.
+	var cave=d.cave
+	var old_art=cave._art
+	var old_visible:PackedByteArray=d.sight.visible
+	var old_events:Array=d.view._effects
+	var art=cave.Artwork.new()
+	cave._art=art
+	var field=d.view.Lighting.new()
+	var cam:=Vector2(68*20,50*20)
+	art._cache(cave,cam)
+	var cell:=Vector2i.ZERO
+	for candidate in art._lights:
+		if not candidate.fluid and candidate.cell.x>48:
+			cell=candidate.cell
+			break
+	_check(cell.x>48,"Seed 42 has a real deposit east of the old half-width")
+	var mineral:Vector2=d.center_of(cell)
+	var effect:Vector2=d.center_of(Vector2i(74,53))+Vector2(1,3)
+	var mark:Vector2i=d.tile_at(effect)
+	d.view._effects=[{"kind":"impact","a":effect,"age":.01,"ttl":.35,"force":1.0,"color":Color.RED}]
+	d.sight.visible=PackedByteArray()
+	d.sight.visible.resize(cave.width*(cave.depth+1))
+	for point in [cell,mark]:d.sight.visible[point.y*97+point.x+48]=1
+	field.gather(d,cam)
+	_check(not field._points.has(mineral) and not field._points.has(effect),"Legacy indices cannot reveal unlit effects")
+	d.sight.visible.fill(0)
+	for point in [cell,mark]:d.sight.visible[point.y*cave.width+point.x+cave.half_width]=1
+	field.gather(d,cam+Vector2.RIGHT*9)
+	_check(field._points.has(mineral),"Terrain light uses the active planet stride")
+	_check(field._points.has(effect),"Weapon flash uses the active planet stride")
+	# The centre 97 columns can still alias an entirely unrelated lit
+	# cell farther up the mine when the default stride is hard-coded.
+	var middle:=Vector2i(13,53)
+	effect=d.center_of(middle)+Vector2(1,3)
+	d.view._effects[0].a=effect
+	d.sight.visible.fill(0)
+	d.sight.visible[middle.y*97+middle.x+48]=1
+	field.gather(d,effect-Vector2(240,135))
+	_check(not field._points.has(effect),"False positive at the old chart index is rejected")
+	d.sight.visible=old_visible
+	d.view._effects=old_events
+	cave._art=old_art

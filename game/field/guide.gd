@@ -523,10 +523,10 @@ func _craft(id: String) -> void:
 	elif Game.s.phase=="dive":
 		tip+="\n带回地表后制作"
 	elif not can:
-		if count<1: tip+="\n"+Records.SAMPLE
+		if count<1: tip+="\n"+Records.hint(recipe)
 		elif not affordable: tip+="\n星币不足"
 	var base:=Pen.label(paper,"%s × %d" % [recipe.item,count],Rect2(786,545,182,61),19,Pen.BODY if count>0 else Pen.CORAL)
-	UI.tip(base,Records.SAMPLE)
+	UI.tip(base,Records.hint(recipe))
 	UI.icon(paper,"coin",Vector2(976,576),2.4)
 	var val:=Pen.label(paper,str(int(recipe.cost)),Rect2(1000,545,78,61),20,Pen.BODY if affordable else Pen.CORAL)
 	UI.tip(val,"制作花费    ·    持有 %d 星币" % Game.s.credits)

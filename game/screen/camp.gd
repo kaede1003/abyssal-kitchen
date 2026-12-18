@@ -62,23 +62,56 @@ func _goal() -> Array:
 	var s := Game.s
 	if Game.can_leave():
 		return ["compass","可以启航了","前往船坞查看航线。启航后，下一站的店面要重新布置。"]
+	var mainland:bool=s.world.has("continent")
+	if mainland and not s.protected_sky:
+		var sky:Dictionary=Game.Records.db().skies[s.climate]
+		return ["guard","风暴避险  ·  "+sky.module,"机库装好%s后恢复接驳。没有防护时仍可给当地人供应应急餐。"%sky.module]
+	if mainland and s.evening and s.clues<3:
+		var amount:=Game.local_food_count()
+		if amount>0:
+			var lead:="第三条情报还需要星际来客。" if s.clues==2 else "当晚可获一条情报。"
+			return ["dinner","今日鲜货  ·  %d 份"%amount,"上桌一份今日收获，招待三位客人可得一份星酵。"+lead]
+		if s.clues>0:
+			return ["dinner","晚市  ·  整备补给","今晚可以赚星币。明日带回灯菇或蟹肉做招牌，继续打听情报。"]
+	if mainland and s.mode=="endless" and s.clues==0:
+		return ["compass","第 %d 站  ·  巡回餐厅"%s.visited,"带回本星鲜货做晚餐，赚取星酵。也可留下挑战守卫。"]
 	if s.mode=="endless" and s.clues==0:
 		return ["compass","第 %d 站  ·  巡回餐厅"%s.visited,"经营换星酵，在船坞提炼燃料后换星。也可留下挑战守卫。"]
 	if s.evening and s.clues<2:
-		return ["dinner","听听食客的故事","今晚让至少 3 位客人满意，打听古门的线索，还能收到星酵。"]
+		return ["dinner","听听食客的故事","招待三位客人，打听古门的第一条线索。"]
 	if s.clues==0:
 		return ["drill","第一顿晚餐","按住 S 下凿，采集灯菇和铜矿。R 返航。"]
+	if s.clues==1 and mainland:
+		return ["signal","古门的传闻  ·  1 / 3","带回今日食材做一道菜，招待三位客人。机库需要岩板 2、铜矿 2 和 75 星币。"]
 	if s.clues==1:
 		return ["signal","古门的传闻  ·  1 / 3","服务 3 人。机库需岩板 2、铜矿 2 和 75 星币。"]
 	if s.clues==2 and s.shop.hangar==0:
 		return ["hangar","把机库修起来","到「餐厅」装机库，星际客人才会来。缺少材料可在仓库补货。"]
+	if s.clues==2 and mainland:
+		return ["signal","星际来客  ·  2 / 3","用今日收获做晚餐，招待至少三人，其中一位要来自太空。"]
 	if s.clues==2:
 		return ["signal","星际来客  ·  2 / 3","有机库了。今晚招待一位星际客人，并让至少 3 位食客满意。"]
 	if not s.boss_dead:
-		if s.world.has("continent"):
+		if mainland and s.mode=="story":
+			var next_hunt:=Game.gate_depth()
 			for depth in Game.PARTS:
 				if not s.world.get("elites",{}).has(str(depth)):
-					return ["repair",Game.item_name(Game.PARTS[depth]),Game.BOUNTIES[depth]]
+					next_hunt=depth
+					break
+			var kit=preload("res://game/core/outfit.gd")
+			var bit:=kit.level(s,"bit")
+			if kit.depth_limit(s)<next_hunt:
+				if bit==4 and Game.count("antitoxin")==0:
+					if kit.level(s,"mask")==0:
+						return ["repair","缺少防毒面具","在井下防护中制作面具，才能采集毒沼琥珀。"]
+					return ["signal","毒沼琥珀","东 80 井下潜至 72 米，向西找琥珀。"]
+				if kit.shortage("bit","carapace")>0:
+					return ["repair","再取一枚甲核","可重战已发现的地层首领。每位首领次日恢复。甲核可修船，也可升级钻头。"]
+				return ["drill","破层钻头  ·  %d 级"%(bit+1),"当前钻头只能抵达 %d 米。打开井下防护查看材料。"%kit.depth_limit(s)]
+			if Game.attr("rope")<next_hunt+4:
+				return ["rope","升级牵引绳","下一站在地下 %d 米。为绕过岩层留出余量。"%next_hunt]
+			if Game.PARTS.has(next_hunt):
+				return ["repair",Game.item_name(Game.PARTS[next_hunt]),Game.BOUNTIES[next_hunt]]
 		var gate := Cave.vault_column(s.seed_id,s.world.has("continent"))
 		var where := "%s %d 米" % ["西" if gate<0 else "东",absi(gate)]
 		if Game.attr("rope")<Game.gate_depth()+12:
@@ -88,6 +121,8 @@ func _goal() -> Array:
 		if Game.count("core")==0:
 			return ["pack","找回地心焰","沿原路下井，按 M 查找遗失包。靠近物资后按 E 拾取。"]
 		return ["repair","重燃引擎  ·  %d / 3" % s.repaired,"到船坞完成维修。缺少普通材料时，可前往仓库补货。"]
+	if mainland:
+		return ["fuel","下一站的燃料","用当天带回的食材招待客人。一份星酵可在船坞提炼两格燃料。"]
 	return ["fuel","下一站的燃料","每服务 3 位客人能获得一份星酵。在船坞用它提炼 2 格燃料。"]
 
 func _pause() -> void:

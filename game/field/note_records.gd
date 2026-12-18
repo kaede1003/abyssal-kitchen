@@ -69,6 +69,8 @@ static func _flora(zone: int, terrain: String) -> String:
 
 static func hint(e: Dictionary) -> String:
 	if not encountered(e.id):return HIDDEN
+	if e.id in ["C108","D108","P108"] and Game.s.world.has("continent"):
+		return "咬影犬亮齿时按 L 低照，收绳也能躲开。扑空后伤害翻倍。"
 	var kind: String = e.id[0]
 	if kind in ["C","D","P"]: return SAMPLE
 	if kind in ["O","T"]: return SEAM
@@ -173,8 +175,17 @@ static func build(e: Dictionary) -> Dictionary:
 	match e.id[0]:
 		"C":
 			v.kind=e.body+" · "+e.grade
-			v.note_title="反应"
-			v.note=e.terrain.reaction
+			# Other specimens keep their atlas appearance and real collection
+			# route, without promising planned combat or puzzle mechanics.
+			v.note_title="外观"
+			v.note=e.look
+			if e.id=="C108" and Game.s.world.has("continent"):
+				v.note_title="咬合锁臂"
+				v.note="亮齿时按 L 低照或收绳。扑空后伤害翻倍，击败可回收齿圈。"
+				for slot in Game.s.world.get("life",{}).get("roster",[]):
+					if slot.id=="C108":
+						v.location="%s %d 格 · 深 %d m"%["西" if slot.x<0 else "东",absi(slot.x),slot.y]
+						break
 			v.links=[[e.terrain.node,"地貌"],[e.rawId,"产物"],[e.outId,"成品"]]
 			v.recipe=e.id
 		"T":
@@ -206,4 +217,7 @@ static func build(e: Dictionary) -> Dictionary:
 			_job(v,e)
 		_:
 			_item(v,e)
+	if e.id=="P108" and Game.s.world.has("continent"):
+		v.note_title="关节保护"
+		v.note="制成后永久生效。咬影犬造成的锁臂时间缩短至 0.42 秒。"
 	return v

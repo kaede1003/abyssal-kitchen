@@ -61,7 +61,11 @@ static func resolve(f,gun:Dictionary,hits:Array,origin:Vector2,spent:=false)->bo
 		var m:Dictionary=hit.m
 		var before:=int(m.hp)
 		if before<=0:continue
-		f._damage(m,hit.power,ranged,false,not ranged,hit.at)
+		# Retain the last segment for the guardian's independent hit
+		# validation and for any gem resonance on that exact plate.
+		var source:Vector2=hit.flash if id=="arc" else origin
+		hit.contact_origin=source if gun.has("mode") else Vector2.INF
+		f._damage(m,hit.power,ranged,false,not ranged,hit.at,hit.contact_origin)
 		var loss:=before-int(m.hp)
 		if loss>0:
 			dealt=true

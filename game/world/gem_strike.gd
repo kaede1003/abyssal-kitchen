@@ -16,10 +16,10 @@ static func _eligible(hit:Dictionary,id:String,serial:int,d,melee:bool)->bool:
 		"rift":return hit.before<.45*hit.m.total
 	return false
 
-static func _proc(f,m:Dictionary,p:Vector2,damage:int)->int:
+static func _proc(f,m:Dictionary,p:Vector2,damage:int,contact_origin:=Vector2.INF)->int:
 	if m.hp<=0:return 0
 	var old:int=m.hp
-	f._damage(m,maxi(1,damage),false,false,false,p)
+	f._damage(m,maxi(1,damage),false,false,false,p,contact_origin)
 	return old-int(m.hp)
 
 static func resolve(f,gun:Dictionary,confirmed:Array)->void:
@@ -41,7 +41,7 @@ static func resolve(f,gun:Dictionary,confirmed:Array)->void:
 	if axis.is_zero_approx():axis=Vector2.RIGHT
 	var mob:Dictionary=origin.m
 	var old_hp:float=d.hp
-	var loss:=_proc(f,mob,source,roundi(scale*G.BONUS[id]))
+	var loss:=_proc(f,mob,source,roundi(scale*G.BONUS[id]),origin.get("contact_origin",Vector2.INF))
 	var touched:=[mob]
 	var rays:=PackedVector2Array()
 	match id:
@@ -68,7 +68,7 @@ static func resolve(f,gun:Dictionary,confirmed:Array)->void:
 					var gap:=delta.length()
 					if gap>best or gap>float({"ember":40,"storm":72,"rift":80}[id]):continue
 					if id=="rift" and (delta.dot(axis)<=0 or absf(delta.cross(axis))>8):continue
-					if not f._target_visible(other,target) or not f._visible(anchor,target):continue
+					if not f._target_visible(other,target,anchor):continue
 					next=other
 					best=gap
 				if next.is_empty():break

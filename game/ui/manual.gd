@@ -15,18 +15,18 @@ const TITLES := ["补给与回收","客人带来的消息","下一颗星球"]
 const LESSONS := [
 	[
 		["移动与喷气", "@A / D@ 左右移动，@空格@ 跳跃。", "@W@ 收绳，按住 @F@ 喷气，落地充能。"],
-		["凿开岩层", "@左键@ 朝光标钻，按住 @S@ 向下凿。", "水中松开上浮，摔在岩面会受伤。"],
+		["凿开岩层", "@左键@ 朝光标钻，按住 @S@ 向下凿。", "水中松开上浮，毒液须戴面具。"],
 		["主手与副手", "@右键@ 攻击，按住 @K@ 自动瞄准攻击。", "@C@ → @X@ 配装，@R@ 镶嵌。@Q@ 换枪，@T@ 装填。"],
-		["随身补给", "@1@ 医疗包　@2@ 氧气罐　@3@ 爆破弹", "靠近造氧口补氧，按 @B@ 查看背包。"],
+		["随身补给", "@1@ 医疗包　@2@ 氧气罐　@3@ 爆破弹", "咬影犬露齿时按 @L@ 降光或 @W@ 收绳。"],
 		["勘察与拾取", "@Tab / M@ 查看地图，@G@ 打开图鉴。", "按 @E@ 采收、拾取、开箱、拉杆或交易。"],
 		["返回地表", "按 @R@ 再按 @回车@，物资自动入仓。", "阵亡后再下井，按 @E@ 捡回遗失包。"]
 	],[
 		["选定招牌菜", "@A / D@ 选菜，@空格@ 开店。","食材不够时，免费烤饼能补位。"],
 		["接单上菜", "按 @空格@ 接最急的一单。", "按 @1 – 6@ 或点击客单，指定座位。"],
 		["送茶与加速", "@T@ 送茶，延长耐心，每晚一次。", "@X@ 切换常速和双倍速。"],
-		["星酵与情报", "每 3 位满意食客带来 1 份星酵。", "当晚达标还能打听 1 条情报。"],
+		["星酵与情报", "三位食客、一份当日鲜味，换一份星酵。", "首条情报只需招待三位食客。"],
 		["迎接星际客人", "在地表按 @2@，给餐厅装上机库。", "第 3 条情报来自星际客人。"],
-		["交货与交易", "白天按 @5@，在航行日志里交货领赏。", "商人来过后，按 @3@ 去补给站买燃料。"]
+		["交货与交易", "白天按 @5@，在航行日志里交货领赏。", "带货返航，接待商人后按 @3@ 买燃料。"]
 	],[
 		["地表整备", "@A / D@ 移泊，@V@ 换舰，@1@ 强化装备。", "@C@ 人物　@B@ 背包　@H@ 勋章　@G@ 图鉴"],
 		["找到古门", "集齐 3 条情报，下井按 @M@ 找古门。", "按 @1@ 延长绳索，@U@ 升级破层钻头。"],
@@ -121,10 +121,18 @@ func _turn(to: int, direction := 0) -> void:
 	turned.emit(chapter)
 
 
+func _lessons()->Array:
+	if chapter!=1 or Game.s.get("world",{}).has("continent"):return LESSONS[chapter]
+	var legacy:Array=LESSONS[chapter].duplicate(true)
+	legacy[3]=["星酵与情报","每 3 位满意食客带来 1 份星酵。","当晚达标还能打听 1 条情报。"]
+	legacy[5][2]="商人来过后，按 @3@ 去补给站买燃料。"
+	return legacy
+
+
 func _refresh(animate: bool) -> void:
 	_paper.accessibility_name = "随船手册  "+NAMES[chapter]
 	var content := PackedStringArray()
-	for note in LESSONS[chapter]:
+	for note in _lessons():
 		content.append("　".join(note).replace("@",""))
 	_paper.accessibility_description = "\n".join(content)
 	_paper.queue_redraw()
@@ -166,7 +174,7 @@ func _draw_ink() -> void:
 	for x in [163,784]:
 		Pen.line(c,Vector2(x,132),Vector2(x+524,130),Color(Pen.FADED,.43),1.6)
 	for i in 6:
-		var note: Array = LESSONS[chapter][i]
+		var note: Array = _lessons()[i]
 		var p := _origin(i)
 		var length := UI.FONT.get_string_size(note[0],0,-1,26).x
 		Pen.brush(c,Rect2(p.x-5,p.y-12,length+15,19),Color(Pen.AMBER,.37))

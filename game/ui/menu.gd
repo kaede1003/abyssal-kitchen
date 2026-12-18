@@ -86,7 +86,7 @@ func _options() -> void:
 		if id=="fullscreen": UI.tip(switch,"切换全屏    F11")
 	if not OS.has_feature("web"):
 		_window_size(p)
-	UI.label(p,"已加载 %d 个内容包  ·  潮汐与群星   v0.1.1" % Game.dlc.packs.size(),Rect2(52,621,680,33),16,UI.DIM)
+	UI.label(p,"已加载 %d 个内容包  ·  潮汐与群星   v%s" % [Game.dlc.packs.size(),ProjectSettings.get_setting("application/config/version")],Rect2(52,621,680,33),16,UI.DIM)
 
 func _window_size(p: Control) -> void:
 	var area := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())

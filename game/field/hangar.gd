@@ -10,6 +10,7 @@ const Dial=preload("res://game/ui/instruments.gd")
 const Data=preload("res://game/field/records.gd")
 const Art=preload("res://game/field/artwork.gd")
 const Cast=preload("res://game/art/cast.gd")
+const Weather=preload("res://game/food/service_weather.gd")
 const Climate=preload("res://game/art/climate.gd")
 const Hulls=preload("res://game/art/hulls.gd")
 const Interior=preload("res://game/food/interior.gd")
@@ -141,11 +142,11 @@ func _assigned() -> bool:
 	return not at_title and selected==int(Game.s.get("hull",0))
 
 
-func _fitted() -> bool:
-	if climate==0:return true
-	if _assigned() and _local():return bool(Game.s.get("protected_sky",true))
-	if int(_ships[selected].guard)==climate:return true
-	return not at_title and Game.s.get("guards",{}).has(str(climate))
+func _fitted(index:int=climate) -> bool:
+	if index==0:return true
+	if _assigned() and index==Game.s.climate:return bool(Game.s.get("protected_sky",true))
+	if int(_ships[selected].guard)==index:return true
+	return not at_title and Game.s.get("guards",{}).has(str(index))
 
 
 func _safe() -> bool:
@@ -176,7 +177,7 @@ func _refresh() -> void:
 		_hint("stat%d"%j,STAT_TIPS[j])
 	for j in 8:
 		var item:Dictionary=_skies[j]
-		_hint("climate%d"%j,"%s  ·  %s\n%s    %s"%[item.name,item.planet,item.preview,item.closed])
+		_hint("climate%d"%j,"%s  ·  %s\n%s    %s"%[item.name,item.planet,item.preview,Weather.caption(j,_fitted(j),Game.s.get("world",{}).has("continent"))])
 	_labels.fleet.text="可用 %d / 5"%owned
 	_labels.coins.text="" if at_title else "%d 星币"%int(Game.s.credits)
 	_labels.name.text=spec.name
@@ -222,10 +223,9 @@ func _refresh_climate() -> void:
 	if preview>=0 and _safe()!=_fitted():status="模拟通电" if _safe() else "模拟关闭"
 	_labels.weather.text="%s  ·  %s"%[sky.module,status]
 	_labels.weather.add_theme_color_override("font_color",LEAF if _safe() else Color("ffb474"))
-	_labels.effect.text=str(sky.open) if _safe() else "夜班缩短，保留舱内简餐"
+	_labels.effect.text=Weather.caption(climate,_safe(),Game.s.get("world",{}).has("continent"))
 	if climate==0:
 		_labels.weather.text="全天平稳  ·  原装舱封"
-		_labels.effect.text=sky.perk
 	_hint("trial","模拟关闭防护" if _safe() else "仅预览防护效果，不消耗星币")
 
 
