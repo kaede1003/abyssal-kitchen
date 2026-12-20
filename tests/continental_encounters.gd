@@ -82,7 +82,7 @@ func fight(goal:int,frame_hook:=Callable())->void:
 	var seen:=false
 	var fired:=false
 	var last:=0
-	for frame in 5200:
+	for frame in (Pilot.Gate.LIMIT if boss else 5200):
 		if d.hp<=0 or not d.card.is_empty() or Game.s.boss_dead:break
 		if not boss and Game.s.world.elites.has(str(goal)):break
 		farthest=maxf(farthest,absf(d.actor.x-start.x))
@@ -113,6 +113,7 @@ func fight(goal:int,frame_hook:=Callable())->void:
 					stared=true
 			if "--trace" in OS.get_cmdline_user_args() and frame%120==0:
 				print("F ",frame," actor ",d.actor," foe ",unit.p," hp ",unit.hp," ",unit.state," visible ",visible," delta ",delta," clear ",d.fauna._visible(d.actor,at)," floor ",d.cave.fluid_at(unit.p)," hold ",d.suspended," shots ",d.strike_cooldown)
+			if unit.has("snare"):dir=1 if delta.x>=0. else -1
 			var need_rise:bool=(unit.state=="charge" and unit.pattern=="breaker") or d.exposure=="lava"
 			var pull:bool=need_rise and d.actor.y>unit.p.y-51
 			var fire:Vector2=delta.normalized() if visible else Vector2.ZERO

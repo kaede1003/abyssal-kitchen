@@ -16,7 +16,7 @@ const HINTS:=[
 	"E 在青藻或棘藻架网，钻开螺巢。顺潮用 L 闪停，逆潮射壳入网。",
 	"钻开熔封，直射泉阀。E 扳闸或踩风箱至橙区，横钻压镜，上钻开腔，L 淬火。",
 	"西藻门、东瓷门择一。补齐配重，沿亮纹寻路。西棺救潮灵，东龛取王印，回井交付。",
-	"接潮灵送螯前，或按序击双钟。断螯避扫，让石头砸空后打胸甲。钻青锁放生，击红核取材。"]
+	"接潮灵送螯前，或按序击双钟。断螯避扫，诱导落空后攻胸甲。闪避与命中可补氧。钻青锁放生，击红核取材。"]
 const SALTS:=[2006,2011,2014,2019]
 const GIFTS:=[
 	[{"crystal":2,"chip":1,"eel":3},{"crystal":2,"chip":1,"spice":4}],
@@ -222,6 +222,11 @@ func on_blade(d,direction:Vector2,travel:float)->void:
 	for part in parts.values():
 		if not part.task.get("returning",false) and part.has_method("on_blade"):
 			part.on_blade(d,direction,travel)
+
+
+func performance():
+	if parts.has(3) and parts[3].cinema():return parts[3]
+	return null
 
 
 func meter()->Dictionary:

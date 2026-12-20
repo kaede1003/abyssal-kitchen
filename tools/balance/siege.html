@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>深渊厨房　·　深渊交锋</title>
+<style>
+:root{color-scheme:dark;--teal:#85ebcc;--pink:#ff9183;--gold:#ffce83;--quiet:#b2c1d0;--line:#263443}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1120px;padding:0 36px 56px;background:#091420;color:#fff4de;font:16px/1.72 "Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+nav,header,.row,.tabs{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{padding:22px 0}
+section{padding:36px 0;border-top:1px solid var(--line)}
+h1,h2,h3{margin:0 0 13px;line-height:1.34}h1{font-size:clamp(40px,5vw,62px)}h2{font-size:clamp(25px,3vw,32px)}
+p{margin:12px 0;color:var(--quiet)}
+small,.note{font-size:14px;color:#99adbe}strong,b{color:var(--gold)}b{font-weight:500;letter-spacing:.12em}
+a,summary{color:var(--teal);cursor:pointer;text-decoration:none}
+button,select{background:#101f31;color:inherit;border:1px solid #415368;padding:7px 16px;font:inherit;border-radius:25px;cursor:pointer}
+button:hover,select:hover{border-color:var(--teal)}
+button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#102030;font-weight:bold}
+.columns,.featured{display:grid;grid-template-columns:minmax(0,1.23fr) minmax(0,1fr);align-items:center;gap:34px}
+.featured{grid-template-columns:minmax(0,.78fr) minmax(0,1.5fr)}
+video,img{display:block;width:100%;border-radius:6px}
+video{background:#020914} .tabs{margin:17px 0;gap:10px}
+.scroll{overflow-x:auto;margin:18px 0}table{white-space:nowrap;border-collapse:collapse;width:100%;text-align:right}td,th{padding:10px 14px;border-bottom:1px solid var(--line)}th{font-size:14px;color:var(--quiet);font-weight:normal}td:first-child,th:first-child{text-align:left;padding-left:0}td:last-child,th:last-child{padding-right:0}
+.aside{margin:14px 0;padding-left:16px;border-left:3px solid var(--gold)}
+.label{font-size:14px;letter-spacing:.15em;color:var(--gold);display:block;margin:0 0 8px}
+.good{color:var(--teal)}.warn{color:var(--pink)}#probe{width:100%;accent-color:var(--teal)}svg{width:100%;display:block}
+#inspect{margin:10px 0 20px;font-size:15px}
+select{max-width:100%;margin:4px 0}#clip:empty{display:none}
+@media (max-width:760px){body{padding:0 18px 32px}.columns,.featured{grid-template-columns:1fr;gap:12px}section{padding:25px 0}nav{gap:14px}button{font-size:14px;padding:6px 12px}.tabs{gap:7px}.scroll{font-size:14px}}
+</style>
+<header><b>深渊厨房　·　M13</b><nav><a href="#fight">首领</a><a href="#gear">战备</a><a href="#risk">容错</a><a href="#time">时长</a><a id="download" download="M13.mp4">保存视频</a></nav></header>
+<section class="featured">
+<div><span class="label">鲸骨湾　／　古门</span><h1>深渊交锋</h1>
+<p>岩蟹倒地，晶翼蝠浮出水面。负城巨螯卸下塔楼后，切开青锁放生，或射击红核收下甲核。</p>
+<small>演出与实战剪辑。古门演出由测试脚本触发，巨螯两种结局从分歧点分别录制。音乐和音效用游戏音源另行混音。</small></div>
+<div id="clip"></div></section>
+<section id="fight"><span class="label">01　同档对战</span><h2>站在原地，能活多久？</h2>
+<div id="fights"></div>
+<p>时间均为游戏内秒数。巨螯从断螯阶段起计，结束于胸甲归零，扣除出场、引导、结局和返航。古门从进入战区起计。有效输出只累计实际命中造成伤害所占的武器冷却时间，排除追击、空枪和等待。</p>
+<div id="foe" class="tabs"></div>
+<div class="columns"><div><svg viewBox="0 0 610 202" id="plot" aria-label="首领剩余耐久曲线"></svg>
+<input type="range" min="0" value="0" id="probe" aria-label="选择战斗时刻">
+<div id="inspect" class="row"></div></div><div id="finding"></div></div>
+<small>曲线来自定时采样，拖动滑块查看记录。巨螯横轴从抵达计算，包含开场。长虫的断甲时刻另加采样。自动输入的反应和闪避稳定性高于普通玩家，不能由此推断真人通关率。</small>
+<details><summary>查看三处修船精英的 18 场短战</summary><div id="duels"></div></details>
+</section>
+<section id="gear"><span class="label">02　地表按 6　／　防护台进入战备</span><h2>一处插槽，三条成长路线</h2>
+<div id="kits" class="tabs"></div>
+<div class="columns"><img id="gearview" alt="战备工坊与状态"><div><h3 id="kitname"></h3><p id="way"></p><p id="effect"></p><div class="aside" id="bill"></div></div></div>
+<div id="routes"></div>
+<small>四组真实故事晨档独立续玩。战备支出包括补买缺料，余额还受当晚收入与其他采购影响。每种装置可升至二阶，三种装置只能同时带一件。已制成的装置随船保留，入井后不能切换。</small>
+<h3 style="margin-top:30px">同一首领，主动放过几次闪避机会</h3>
+<div id="errors"></div>
+<p>以上三战以 42 号星的同一进场存档为起点，在测试副本中指定三级氧气瓶、三级甲、三级脉冲枪和一种二阶战备。从第 90 秒起，每隔至少 165 秒放过一次投石，仍然用实际走位完成其余招式。制作成本与战斗性能分开验证。</p>
+</section>
+<section id="risk"><span class="label">03　资源压力测试</span><h2>如果躲不开投石，哪套能撑到最后？</h2>
+<div class="row"><select id="case" aria-label="受击和命中条件"></select><strong id="verdict"></strong></div>
+<div id="bench"></div><p id="benchnote"></p>
+<small>本表单独模拟 1,066.85 秒的资源消耗。按实战命中记录分段重建，均匀分配各段闪避机会，假定 153 米全程水下，四级机甲、四级缓冲甲片、三级脉冲枪，入场 145 耐久、187 秒氧气，另带两份医疗包和一瓶氧气。漏闪一轮会同时损失输出。生存到终点不代表已击杀。</small>
+<details><summary>霰星铳与贯星矛能维持多久？</summary><div id="ammo"></div>
+<p>从满仓开始，命中可以触发二阶回热涡轮。实际装填时间和射失都会影响结果。随时可换不耗实弹的脉冲枪或热能刃。</p></details></section>
+<section id="time"><span class="label">04　路线复算</span><h2>长战给一趟旅程增加了多少时间？</h2>
+<div id="sim"></div><p>每种情境各 10,000 次，沿用 M12 路线和随机序列。替换成功战的实测耗时，战斗段不再乘探索速度倍率，也不重复加入死亡、返程和补给。固定地图采用长虫与三级枪巨螯，无尽以 51 号星守卫和同一巨螯作代理。熟悉路线略过巨螯。</p>
+<p>这次只估算战斗的影响。未逐星跑通，也没有把额外筹备和真人首通时长算入。故事 10–20 小时和无尽每星至少 10 小时仍未达到。</p></section>
+<script>
+const data=@RESULTS@,rows=@SIM@,movie="@MOVIE@",art=@ART@;
+const $=id=>document.getElementById(id),fixed=s=>Number(s).toFixed(2),time=s=>Math.floor(s/60)+' 分 '+String(Math.floor(s%60)).padStart(2,'0')+' 秒';
+if(movie){const v=document.createElement('video');v.controls=true;v.preload='metadata';v.playsInline=true;v.src=movie;if(art.cover)v.poster=art.cover;$('clip').append(v);$('download').href=movie}
+else $('download').hidden=true;
+function tabs(id,names,render){
+ const all=names.map((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{all.forEach(x=>x.setAttribute('aria-pressed',x===b));render(i)};$(id).append(b);return b});
+ all[0].click();
+}
+function table(id,head,list){
+ const row=(v,t)=>'<tr>'+v.map(k=>'<'+t+'>'+k+'</'+t+'>').join('')+'</tr>';
+ $(id).innerHTML='<div class="scroll"><table><thead>'+row(head,'th')+'</thead><tbody>'+list.map(x=>row(x,'td')).join('')+'</tbody></table></div>';
+}
+const {worm,king,queen,stationary,boost,boost_idle}=data;
+const fights=[
+ ['负城巨螯 · 42','三级',stationary.combat,king.combat,king.output,king.fired,king.hits],
+ ['断层吞掘者 · 42','三级',data.worm_idle.elapsed,worm.elapsed,worm.effective,worm.shots,worm.hits],
+ ['旱潮沙后 · 51','四级疾速',data.queen_idle.time,queen.time,queen.effective,queen.shots,queen.hits]
+];
+table('fights',['对手','脉冲枪','站桩阵亡','走位击杀','有效输出','开火','命中'],fights.map(r=>[r[0],r[1],fixed(r[2])+' 秒',time(r[3]),'<strong>'+time(r[4])+'</strong>',r[5],r[6]]));
+tabs('foe',['巨螯攻势','长虫断甲'],i=>{
+ const source=i?worm.trace:king.trace.map(r=>[r[0],r[2]+r[3],r[7],0]).concat([[king.from_dock,0,king.output,0]]);
+ const end=source.at(-1)[0],max=source[0][1];
+ const px=p=>10+p[0]/end*590,py=p=>10+(1-p[1]/max)*181;
+ const line=source.map(p=>px(p)+','+py(p)).join(' ');
+ $('plot').innerHTML=[10,55,100,145,191].map(y=>'<path d="M10 '+y+' h590" stroke="#263947"/>').join('')+'<polygon points="10,191 '+line+' 600,191" fill="#193437"/><polyline points="'+line+'" stroke="#7bdfc2" stroke-width="3" fill="none"/><line id="marker" y1="5" y2="196" stroke="#ffce83"/><circle id="dot" r="6" fill="#ffce83"/>';
+ $('probe').max=source.length-1;$('probe').value=Math.floor(source.length*.6);
+ $('probe').oninput=()=>{const p=source[+$('probe').value];for(const k of ['x1','x2'])$('marker').setAttribute(k,px(p));$('dot').setAttribute('cx',px(p));$('dot').setAttribute('cy',py(p));
+ $('inspect').innerHTML='<span>'+time(p[0])+'</span><strong>剩余 '+p[1]+'</strong><span>有效 '+time(p[2])+(i?'　断甲 '+p[3]:'')+'</span>'};$('probe').oninput();
+ $('finding').innerHTML=i?'<h3>最后两节最难追</h3><p>自动驾驶从第六节开始逐段击破。断甲后露出的目标变少，追击时间增加。有效输出只占总战斗时间的 '+Math.round(100*worm.effective/worm.elapsed)+'%。返航后会保留已打断的甲节。</p>':'<h3>从开港到沉没</h3><p>五段攻势、'+Object.keys(king.patterns).length+' 种招式。三级脉冲枪测试中，角色完成了 '+king.dodges+' 次成功闪避。另在 51 号星隔离场以四级疾速枪实测，有效输出 '+time(boost.output)+'，冻结了其他生态。</p>';
+});
+const names=['回热涡轮','星酵餐盒','猎潮甲'],paths={normal:'地层考察',kitchen:'私房菜',active:'主动探索',relic:'遗物工坊'};
+const enemies={26:'镜钳岩蟹',58:'逐金鼹王',92:'焚脉傀儡'};
+table('duels',['精英','配装','策略','结果','耗时秒','受到伤害'],data.duels.map(x=>[enemies[x.depth],{entry:'初始',standard:'同层',max:'高阶'}[x.set],x.move?'走位':'站桩',x.win?'获胜':'未获胜',x.seconds,x.lost]));
+tabs('kits',names,i=>{
+ $('gearview').hidden=!art['kit'+i];if(art['kit'+i])$('gearview').src=art['kit'+i];
+ $('kitname').textContent=names[i];
+ $('way').textContent=['23 米听潮古钟或 36 米琥珀鱼龙取得图纸。68 米熔心铸印或 118 米星镜残片解锁改装。','送出月港釜饭或琥珀熏串。二阶可选折光蟹排或火种宴。厨房路线实测采回 115 米焰心果，完成晚市后次日装配。','先战裂角牦王或镜钳岩蟹。二阶可击败双秒蝶后或焚脉傀儡，保留首领甲核。'][i];
+ $('effect').textContent=['二阶每累计命中 2 秒，补 16 秒氧、修复 4 点耐久，并补充主副手实弹。仍需装填。','二阶每潜五份。低于半血或三成氧气时，恢复一半耐久和六成氧气，间隔 18 秒。','二阶每三次有效换位，抵御下一次普通攻击的 65%。换位也会补氧并回充喷气。致命地压和重锤不能靠它硬扛。'][i];
+ $('bill').textContent=['两级共 505 星币，另用铜矿 3、蓝晶 2、模组 2、遗物 1。','两级共 370 星币，另用星酵 3、蟹肉 2、星椒 3。实档补货多花了 108 星币。','两级共 490 星币，另用岩板 5、铜矿 2、模组 2、蓝晶 3。'][i]
+});
+table('routes',['成长路线','测试日','各装置等级 · 涡轮／餐盒／甲','最终装备','战备支出','余款'],data.routes.map(r=>[paths[r.route],r.start===r.finish?r.start:r.start+' → '+r.finish,r.levels.join('　　'),names[r.slot],r.total_paid,r.credits]));
+table('errors',['二阶装备','漏闪次数','最低耐久','最低氧气秒','有效输出','结果'],data.stress.map((x,i)=>[names[i],x.stress.missed,fixed(x.low_hp),fixed(x.low_air),time(x.output),x.won?'击杀并返航':'未击杀']));
+const tests=data.resources.trials;
+for(let i=0;i<tests.length;i+=4){
+ const a=tests[i],event=a.form==='crush'?'沉城锤':'投石';
+ $('case').add(new Option(a.mistake_s?'每 '+a.mistake_s+' 秒失误 · '+event+' · 保留 '+a.retain_pct+'% 命中':'零失误基准',i));
+}
+$('case').onchange=()=>{
+ const i=+$('case').value,set=tests.slice(i,i+4);
+ $('verdict').textContent='存活至终点　'+set.filter(x=>x.survived).length+' 组';
+ table('bench',['战备','存活时间','命中贡献','最低耐久','剩余医疗包','结果'],set.map(x=>[x.name,time(x.wall_s),time(x.output_s),fixed(x.low_hp),x.med_left,x.survived?'<span class="good">存活</span>':'<span class="warn">阵亡</span>']));
+ $('benchnote').textContent='命中贡献达到十分钟的有 '+set.filter(x=>x.output_s>=600).length+' 组。';
+};
+$('case').value='12';$('case').onchange();
+table('ammo',['武器','回热涡轮','命中率','开火次数','装填次数','观察结果'],data.resources.magazines.map(x=>[x.id==='scatter'?'霰星铳':'贯星矛',x.slot===0?'二阶':'未装',x.aim_pct+'%',x.shots,x.reloads,x.dry?fixed(x.elapsed)+' 秒耗尽':'观察期内有弹']));
+table('sim',['策略','M12 中位分','M13 中位分','M13 第 5–95 百分位，分','未完成'],rows.map(r=>[r.label,fixed(r.m12.p50),fixed(r.m13.p50),fixed(r.m13.p05)+' – '+fixed(r.m13.p95),r.m13.stops]));
+</script>
+</html>

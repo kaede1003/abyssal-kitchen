@@ -105,7 +105,7 @@ func _flight(star:int,shaft:int)->void:
 	if not _check(Tales._marks(Game.s).get(str(id),0)&2!=0,"Crucible"):return
 	clue=Tales.entries(Game.s)[2]
 	if not _visit(clue.port,clue.x):return
-	for i in 7200:
+	for i in Pilot.Gate.LIMIT:
 		if dive.hp<=0 or Game.s.boss_dead:break
 		if dive.hp<dive.hp_max*.48:dive.use_supply("med")
 		if dive.oxygen<20:dive.use_supply("air")

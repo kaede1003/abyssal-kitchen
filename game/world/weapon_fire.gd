@@ -66,6 +66,16 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 ## Ordinary hitscan and delayed contacts share damage, defensive reactions,
 ## module healing and gem triggers. One continuous charge can only proc once.
 static func resolve(f,gun:Dictionary,hits:Array,origin:Vector2,spent:=false)->bool:
+	# A projectile keeps its launch interval, even after swapping hands.
+	# The same volley applies to gem procs; rocks and bombs have none.
+	var previous:float=f.volley_period
+	f.volley_period=gun.cooldown
+	var result:=_apply(f,gun,hits,origin,spent)
+	f.volley_period=previous
+	return result
+
+
+static func _apply(f,gun:Dictionary,hits:Array,origin:Vector2,spent:bool)->bool:
 	var d=f.dive
 	var id:String=gun.id
 	var ranged:bool=gun.ranged

@@ -176,11 +176,24 @@ const Pace = (() => {
 
         const familiar=row.goal===0 ? .46 : 1;
         const targetSpeed=pace*(harsh?1.15:1+.15*tri());
-        const travel=row.dive*Math.max(1,targetSpeed);
-        T[0]+=travel;
+        // A live endurance bout already includes movement, dodges and
+        // misses. Substitute it once, without multiplying it by search
+        // pace, clone trips or a second attempt at a persistent guardian.
+        const samples=data.combatTrial;
+        let replaced=0,bout=0;
+        if(samples&&row.goal===144) {
+          replaced=Math.min(row.dive,samples.previousGate);
+          bout=local?samples.planetGate:samples.storyGate;
+        } else if(samples&&row.goal===223&&row.reef) {
+          replaced=row.reef.at(-1).active;
+          bout=samples.reef;
+        }
+        const travel=(row.dive-replaced)*Math.max(1,targetSpeed);
+        T[0]+=travel+bout;
         const search=way()*familiar*(.72+depth/170);
         T[1]+=search;
         if(detail&&row.goal!==0){
+          if(bout)target[band(depth)]+=bout;
           const parts=row.legs||row.reef;
           if(parts){
             // Only one journey, one menu and one evening. Split objective

@@ -40,7 +40,14 @@ func open_record(section:int)->void:
 			break
 
 
+func _combat_return(id:String)->void:
+	open_device("protection")
+	if modal_id=="protection":overlay._select(id)
+
+
 func open_device(which:String)->void:
+	var from_bench:=which=="life_support" and modal_id=="protection"
+	var part:String=overlay.selected if from_bench else "bit"
 	if is_instance_valid(overlay):close_modal()
 	if which=="gear":
 		open_book(0)
@@ -100,10 +107,17 @@ func open_device(which:String)->void:
 		if not Game.s.world.has("continent"):return
 		overlay=preload("res://game/food/regular_book.gd").new()
 		overlay.closed.connect(close_modal)
+	elif which=="life_support":
+		if not Game.s.world.get("journey",false):return
+		overlay=preload("res://game/screen/life_support.gd").new()
+		overlay.from_bench=from_bench
+		overlay.protection.connect(_combat_return.bind(part))
+		overlay.closed.connect(close_modal)
 	elif which=="protection":
 		if not Game.s.world.has("continent"):return
 		overlay=preload("res://game/screen/outfit_shop.gd").new()
 		overlay.source_requested.connect(_parts_source)
+		overlay.combat_requested.connect(open_device.bind("life_support"))
 		overlay.closed.connect(close_modal)
 	elif which=="outfit":
 		overlay=preload("res://game/screen/outfit.gd").new()
@@ -411,7 +425,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if is_instance_valid(overlay):
 		if modal_id in ["haul","skip"] and e.keycode==KEY_ENTER:
 			Game.start_dinner()
-		elif modal_id in ["workshop","protection"]:
+		elif modal_id in ["workshop","protection","life_support"]:
 			overlay.key_pressed(e.keycode)
 	elif e.keycode>=KEY_1 and e.keycode<=KEY_5:
 		open_book(e.keycode-KEY_1)
@@ -433,6 +447,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_M: open_device("district")
 			KEY_Z: open_device("field_build")
 			KEY_F: open_device("chapters")
+			KEY_6: open_device("life_support")
 			KEY_7: open_device("reef")
 			KEY_8: open_device("wilds")
 			KEY_9: open_device("convoy")

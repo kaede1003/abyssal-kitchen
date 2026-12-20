@@ -3,6 +3,7 @@ extends RefCounted
 ## interaction in the last part of a telegraph. The guardian's call sign
 ## is kept with the shield so a second attack can never borrow a parry.
 const Art=preload("res://game/world/gate_reflector_art.gd")
+const Endurance=preload("res://game/world/gate_endurance.gd")
 const LIGHT:=Color("71ffec")
 const GOLD:=Color("ffbf54")
 const COOL:=6.8
@@ -85,7 +86,7 @@ func tip(d,p:Vector2)->String:
 		if shield>0:return "偏转护弧  ·  可挡本轮一次直击"
 		if cooldown>0:return "棱镜回充  ·  %.1f 秒"%cooldown
 		if charging(d)==side and not near(d,side):return "移到发光棱镜四米内"
-		return "偏转棱镜  ·  亮青时按 E\n抵消一次直击。共鸣震爆仍需躲开。"
+		return "偏转棱镜  ·  亮青时按 E\n抵消一次直击，趁地压前偏转可换气修复。\n击中后换位也能续航。躲开共鸣和致命地压。"
 	return ""
 
 
@@ -120,6 +121,7 @@ func block(d,amount:float,source:Vector2,cause:String)->bool:
 	# Leave resonance, terrain, projectiles from other mobs and fire alone.
 	if cause!="吞掘突袭" and cause!="遭遇"+d.fauna.boss_name():return false
 	shield=0.
+	Endurance.reflect(d)
 	burst=.38
 	impact=d.actor.direction_to(source)
 	if impact.is_zero_approx():impact=Vector2(arm,0)
@@ -139,3 +141,4 @@ func tick(d,dt:float)->void:
 
 func paint(d,c:CanvasItem,cam:Vector2,t:float)->void:
 	if present(d):Art.paint(self,d,c,cam,t)
+	if d.fauna.boss_active:Endurance.draw(d,c,cam,t)

@@ -1,5 +1,38 @@
 # 里程碑技术验收
 
+## M13 深渊交锋
+
+[战斗条件与验收口径](M13深渊交锋.md)列出实机与台架的区别。归档复算使用 Python 3、Node.js 和仓库内 M12、M13 的 JSON。录像与截图均可省略。游戏驱动使用 Godot 4.7.2。
+
+~~~sh
+python3 tools/balance/siege.py artifacts/m13
+export XDG_DATA_HOME="$PWD/artifacts/profiles-m13"
+godot --headless --audio-driver Dummy --import
+for scene in remains gate_ceremony gate_pressure reef_stage support_dive life_support_ui elite_curve; do
+    godot --headless --audio-driver Dummy --fixed-fps 60 "res://tests/$scene.tscn"
+done
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/support_trials.tscn -- --out="$PWD/artifacts/m13/support.json"
+~~~
+
+巨螯首次由 `reef_king` 创建实际下潜至开战前的档案。后续读取同一档。下列 `--kit` 指定三组比较装备，使用真实物理和攻击。全量测试要比静态验收耗时长。增加 `--range` 只适合在冻结其他生态的隔离场调试。另有 `--max` 和 `--skip` 用于比较高阶枪和跳过出场。
+
+~~~sh
+checkpoint="$PWD/artifacts/m13/dock.bin"
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/reef_king.tscn -- --stand --dock="$checkpoint"
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/reef_endurance.tscn -- --dock="$checkpoint" --stand
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/reef_endurance.tscn -- --dock="$checkpoint" --snapshots="$PWD/artifacts/m13/bouts"
+for kit in 0 1 2; do
+    godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/reef_endurance.tscn -- --dock="$checkpoint" --kit="$kit"
+done
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/gate_endurance.tscn -- --seed=51 --resume
+~~~
+
+古门长虫用 `gate_battle.tscn` 的 `--checkpoints=绝对路径 --from=7 --export-door=绝对路径` 从同路线 M12 晨档取得门前档，再用 `--door=绝对路径` 对照。加 `--stand` 为站桩，`--sample=12 --reenter` 验证返航和隔日续战。战备经济用 `supply_mornings.tscn -- --supply-root=绝对路径` 读取四条实际存档目录，目录约定见测试脚本。旧晨档仅供复测，用户存档不进入仓库。
+
+`tools/balance/siege.py --logs` 从原始 Godot 日志整理归档。验收目录的“数据”子目录已按所需文件名收集。用 `--record` 指定另一份 JSON 可避免覆盖基准。默认复算完全离线。前后时长沿用 73017 随机序列，每个情境一万次，比较时不对实测长战再乘探索倍率。
+
+`tools/review/siegefilm.py` 用 Python、NumPy、FFmpeg 与 Noto Sans CJK 剪辑。CUTS 定义素材名、帧范围与来源。普通遗体用 `remains_watch` 实速实验室录制，古门 `gate_stage` 是脚本触发的美术检查，巨螯 `reef_stage` 分别调用开场和两种结局，`reef_king_reel` 读入实战中保存的四个片段。声音用游戏音乐及效果库离线混合。录像帧与战斗有效输出分别核验。
+
 ## M12 活礁沉城
 
 [流程、材料与对照](M12活礁沉城.md)列出每种测试的条件。以 Godot 4.7.2 运行，测试场景应使用隔离的用户目录。Python 3 和 Node.js 可以直接复算归档结果。

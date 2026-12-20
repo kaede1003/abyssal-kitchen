@@ -102,6 +102,7 @@ var convoy:=preload("res://game/world/convoy.gd").new()
 var express:=preload("res://game/world/express_winch.gd").new()
 var saga:=preload("res://game/world/chapters.gd").new()
 var partner:=preload("res://game/world/symbiont.gd").new()
+var support:=preload("res://game/core/life_support.gd").new()
 var reef:=preload("res://game/world/reef.gd").new()
 var wilds:=preload("res://game/world/biosphere.gd").new()
 var trek:=preload("res://game/world/hidden_cache.gd").new()
@@ -190,6 +191,7 @@ func _ready() -> void:
 		seen.resize(cave.width * (cave.depth + 1))
 		seen.fill(0)
 	var saved: Dictionary = s.dive
+	support.setup(s,saved.get("support",{}))
 	projectiles.restore(saved.get("projectiles",{}))
 	if Outfit.enabled(s) and combat_tuning.is_empty():
 		field_kit = Outfit.new(s,saved.get("field_kit",{}))
@@ -285,6 +287,7 @@ func sync_save() -> void:
 	if not journey.is_empty():Game.s.dive.convoy=journey
 	var companion:=partner.packed()
 	if not companion.is_empty():Game.s.dive.symbiont=companion
+	if support.kit>=0:Game.s.dive.support=support.state.duplicate()
 	var harbor:=reef.packed()
 	if not harbor.is_empty():Game.s.dive.reef=harbor
 	var wild:=wilds.packed()
@@ -334,6 +337,15 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if finished or recovering or is_queued_for_deletion():
 		return
+	if card.is_empty() and reef.performance()!=null:
+		if not event is InputEventKey or not event.pressed or event.echo:return
+		if event.keycode in [KEY_SPACE,KEY_ENTER,KEY_KP_ENTER,KEY_R]:
+			reef.performance().skip()
+			hud.tick(0.)
+			if event.keycode!=KEY_R:
+				get_viewport().set_input_as_handled()
+				return
+		elif event.keycode!=KEY_ESCAPE:return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE:
@@ -558,6 +570,13 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	if not card.is_empty() or finished or recovering:
 		return
 	elapsed += dt
+	var stage=reef.performance()
+	if stage!=null:
+		stage.show(self,dt)
+		_update_music()
+		view.tick(dt)
+		hud.tick(dt)
+		return
 	_tick_timers(dt)
 	field_build.tick(self,dt)
 	_step_terrain(dt)
@@ -572,6 +591,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	if steer != 0 or down or _jump_buffer > 0.0 or not mine.is_zero_approx():
 		_braked = false
 	express.input(self,steer,down,reel,mine,shot)
+	fauna.gate_drive=steer!=0 or down or reel or jet_held or jet_burst>0. or _jump_buffer>0. or (pad and pad.jet)
 	_step_body(dt, steer, down, reel)
 	if hp<=0:
 		_die()
@@ -618,6 +638,13 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		_survey_pointer()
 	_update_position()
 	_breathe(dt)
+	if support.kit>=0:
+		var before:int=support.state.charges
+		support.tick(self,dt,major_combat())
+		if support.state.charges<before:
+			view.ring(actor,Color("fbc56c"),27.,.35)
+			hud.float_text(actor+Vector2.UP*16,"热餐",Color("ffe49f"))
+			Sound.fx("pickup")
 	if field_kit:
 		field_kit.tick(self,dt)
 		if field_kit.exposure=="mask" and intake!="swamp" and not climbing and combat_tuning.is_empty():
@@ -675,7 +702,7 @@ func _update_music() -> void:
 	var track := "depths" if depth >= 28 else "dive"
 	if _combat_time > 0.0:
 		track = "battle"
-	if fauna.boss_active:
+	if fauna.boss_active or (reef.parts.has(3) and (reef.parts[3].active() or reef.parts[3].finale())):
 		track = "boss"
 	if _music != track:
 		_music = track
@@ -773,6 +800,14 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 			jet_held=false
 			jet_burst=0.0
 		vel.y=move_toward(vel.y,-140.0,used*1280.0)
+	# A swimmer can rest just above a one-tile passage. Follow its lip
+	# through water, without skipping a solid corner or bypassing the tether.
+	if in_fluid and steer!=0 and vel.x*steer>0 and not rope.taut:
+		var next:=Vector2(vel.x*dt,0)
+		if not rope.fits(actor+next):
+			var lane:=Vector2(actor.x,center_of(tile_at(actor)).y)
+			if absf(lane.y-actor.y)<=3. and rope.fits(lane+next) and rope.clear(actor,lane) and rope.clear(lane,lane+next):
+				rope.move_axis(1,lane.y-actor.y)
 	if rope.move_axis(0, vel.x * dt):
 		vel.x = 0.0
 	var before := vel.y
@@ -949,11 +984,23 @@ func corrosion(amount:int,cause:String)->void:
 	Sound.fx("hiss")
 
 
+func major_combat()->bool:
+	if fauna.boss_active:return true
+	if not reef.parts.has(3):return false
+	var h=reef.parts[3]
+	return h.active() and h.task.phase in ["pin","charge","ebb","siege"]
+
+
 func hurt(amount: float, source: Vector2, cause: String) -> void:
 	if invincible > 0.0 or recovering or hp <= 0.0:
 		return
 	if reflector.block(self,amount,source,cause):return
 	invincible = 0.80
+	if support.state.shield and major_combat() and cause not in ["高处坠落","熔岩灼伤","氧气耗尽"]:
+		amount=support.reduce(amount)
+		if not support.state.shield:
+			view.ring(actor,Color("62f8d0"),32.,.35)
+			Sound.fx("seal")
 	var guard: float = weapon_stats().guard
 	if guard>0.0 and amount>0.0:
 		amount *= 1.0-guard

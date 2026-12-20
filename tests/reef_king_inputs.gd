@@ -6,7 +6,7 @@ const DT:=1./60.
 
 static func step(d,site:Dictionary)->void:
 	var h=d.reef.parts[3]
-	if not h.active():
+	if not h.active() or h.cinema():
 		d.advance(DT)
 		return
 	var m:Dictionary=h.task
@@ -35,19 +35,32 @@ static func step(d,site:Dictionary)->void:
 			elif blade:walk=m.span-43.
 			if not blade or d.actor.distance_to(h.beacon())<36:shoot=d.actor.direction_to(h.beacon())
 		"pin":
-			walk=maxf(3.,(h.weak().x-cx)*m.side-20.) if blade else 10.
-			if not blade or d.actor.distance_to(h.weak())<37:shoot=d.actor.direction_to(h.weak())
+			# Do not camp at the socket. Sweep the pilot across the claw
+			# between thrusts, then get back to the cable before the dash.
+			var lane:float=m.span-37. if blade else m.span*.33
+			var swing:=18. if int(m.clock/1.87)%2==0 else -18.
+			walk=clampf(lane+swing,5.,m.span-4.)
+			if not blade or d.actor.distance_to(h.weak())<39.:shoot=d.actor.direction_to(h.weak())
 		"charge":
 			# On a reverse tide, avoid floating so high that the submerged
 			# down-thruster cannot clear the follow-up wave in time.
-			lift=y>(-41. if site.variant==1 else -54.)
-			dive=site.variant==1 and y< -47.
+			lift=y> -41.
+			dive=y< -47.
 		"ebb":
 			walk=30.
 		"siege":
-			walk=m.span-11. if m.lock_x*m.side<m.span*.5 else 7.
-			if blade and h.exposed() and m.clock<.46:walk=clampf((h.weak().x-cx)*m.side+7.,3.,m.span)
-			if not blade or d.actor.distance_to(h.weak())<38.:shoot=d.actor.direction_to(h.weak())
+			var p:Dictionary=m.pattern
+			var weak:Vector2=h.weak()
+			# Read the announced safe area. While the tracking reticle is
+			# still following us, keep our current line of sight.
+			walk=p.slot if p.locked else x
+			if p.form=="surge":
+				walk=0.
+				lift=y> -41.
+				dive=y< -47.
+			elif blade and h.exposed() and y> -6. and m.duration-m.clock>.72+absf(walk-x)/40.:
+				walk=clampf((weak.x-cx)*m.side+6.,3.,m.span-4.)
+			if not blade or d.actor.distance_to(weak)<39.:shoot=d.actor.direction_to(weak)
 		"split":
 			var released:bool=site.get("pick",0)==0
 			var goal:Vector2=h.latch() if released else h.weak()

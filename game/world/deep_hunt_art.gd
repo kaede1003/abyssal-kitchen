@@ -128,9 +128,53 @@ static func _moth(d,c:CanvasItem,m:Dictionary,p:Vector2,cam:Vector2,t:float,k:fl
 			c.draw_polyline(PackedVector2Array([q+Vector2(-3,-9),q+Vector2(0,-12),q+Vector2(3,-9)]),WHITE,1.15)
 
 
+## The first half-second of the existing notice is physical stage dressing.
+## Do not replay it when a broken line of sight resets the notice timer.
+static func _omen(c:CanvasItem,p:Vector2,i:int,u:float,falling:bool)->void:
+	if not Game.settings.get("motion",true) or u>=1.0:return
+	var a:=smoothstep(0,.17,u)*(1-smoothstep(.54,.99,u))
+	if a<.01:return
+	var tone:=Color(COL[i],a)
+	var travel:=u if falling else 1-u
+	for side in [-1.0,1.0]:
+		match i:
+			0:
+				# Iron ram. A pair of ridged horns rises out of the gravel.
+				var prev:=p+Vector2(7*side,7)
+				for j in 12:
+					var v:=j/12.0
+					var tip:=p+Vector2(side*(7+sin(v*2.67)*(19+travel*13)),7-32*v)
+					tip.y+=14*travel*travel if falling else 19*travel
+					c.draw_line(prev,tip,Color(DARK,a),6-5*v)
+					c.draw_line(prev,tip,tone,3-2*v)
+					if j%2==0:c.draw_line(tip,tip+Vector2(3*side,-1),Color(WHITE,a),.95)
+					prev=tip
+			1:
+				# The bell throws an expanding pair of voiced sound waves.
+				for j in 3:
+					var r:=17+17*travel+j*6
+					var angle:=PI if side<0 else 0.0
+					c.draw_arc(p,r,angle-.84,angle+.84,14,Color(tone,a*.25),3.0)
+					c.draw_arc(p,r,angle-.84,angle+.84,14,tone,1)
+					var pos:=p+Vector2(side*r*cos(u*3+j),r*sin(u*3+j))
+					c.draw_circle(pos,1.8,Color(WHITE,a))
+			2:
+				# A fan of iridescent wing scales unfurls, then moults.
+				for j in 5:
+					var v:=Vector2.from_angle(-.91+.33*j+.58*travel)*Vector2(side,1)
+					var base:=p+v*(11+travel*32)
+					var tip:=base+v*(22-j*2)
+					var ridge:=base.lerp(tip,.61)
+					var edge:=v.orthogonal()*2.8
+					c.draw_colored_polygon(PackedVector2Array([base,ridge+edge,tip,ridge-edge]),Color(tone,a*.56))
+					c.draw_line(ridge+edge,tip,Color(WHITE,a),1.0)
+					c.draw_line(base,tip,tone,1.25)
+
+
 static func paint(d,m:Dictionary,c:CanvasItem,p:Vector2,t:float)->void:
 	var i:int=m.hunt_type
 	var src:Rect2=Shapes.AREAS[SOURCE[i]-1]
+	if m.elapsed<.54:_omen(c,p,i,m.elapsed/.54,false)
 	var size:Vector2=SIZE[i]
 	var angle:=0.
 	var bob:=.75*sin(t*5)
@@ -175,18 +219,40 @@ static func paint(d,m:Dictionary,c:CanvasItem,p:Vector2,t:float)->void:
 
 static func scatter(c:CanvasItem,event:Dictionary,cam:Vector2)->void:
 	var m:Dictionary=event.m
-	var source:Rect2=Shapes.AREAS[SOURCE[m.hunt_type]-1]
+	var i:int=m.hunt_type
+	var source:Rect2=Shapes.AREAS[SOURCE[i]-1]
 	var p:Vector2=m.p-cam
 	var age:=clampf(event.age/.72,0.,1.)
-	var tone:Color=COL[m.hunt_type]
-	Art.glow(c,p,42+age*15,tone,(1.-age)*.86)
-	var piece:Vector2=SIZE[m.hunt_type]/Vector2(5,4)
-	for i in 20:
-		var cell:=Vector2(i%5,i/5)
-		var fragment:=source.size/Vector2(5,4)
-		var clip:=Rect2(source.position+fragment*cell,fragment)
-		var v:=cell-Vector2(2.,1.5)
-		var drift:=Vector2(v.x*21.,v.y*18.-32.)*age+Vector2(0,72.*age*age)
-		var dest:=Rect2(p+piece*(v-Vector2(.5,.5))+drift,piece*(1-age*.55))
-		c.draw_texture_rect_region(Art.ATLAS,dest,clip,Color(1.,1.,1.,1.-age))
-		if i%3==0:_spark(c,dest.get_center(),1.8,tone)
+	var tone:Color=COL[i]
+	_omen(c,p,i,age,true)
+	Art.glow(c,p,42+age*15,tone,(1.-age)*.6)
+	var size:Vector2=SIZE[i]
+	var face:float=-m.facing if i==0 else 1.0
+	var sink:=clampf(m.floor_y-m.p.y+10.-size.y*.5,0,54)
+	var drop:=smoothstep(.05,.67,age)
+	var moving:bool=Game.settings.get("motion",true)
+	var pos:=p+Vector2(0,sink*drop)
+	if i==0:pos.y-=4
+	var angle:=float([-.96*face,.41,.83*sin(age*10)][i])*drop if moving else 0.0
+	var fade:=1.0-smoothstep(.3,.87,age)
+	var ink:=Color(Color.WHITE.lerp(Color("745d80"),drop),fade)
+	c.draw_set_transform(pos,angle,Vector2(face,1.0-.3*drop))
+	if i==2 and moving:
+		# Two forewings drift sideways while the thorax falls.
+		for j in 3:
+			var w:=source.size.x/3.0
+			var x:float=(j-1)*drop*13+(j-1.5)*size.x/3.0
+			var region:=Rect2(source.position+Vector2(j*w,0),Vector2(w,source.size.y))
+			c.draw_texture_rect_region(Art.ATLAS,Rect2(x,-size.y*.5,size.x/3.,size.y),region,ink)
+	else:
+		c.draw_texture_rect_region(Art.ATLAS,Rect2(-size*.5,size),source,ink)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+	if not moving:return
+	for j in 19:
+		var unit:=Vector2.from_angle(j*2.4)
+		var v:=smoothstep(.02*j,.84,age)
+		var at:=pos+unit*v*(13+j%7*4)
+		at.y+=v*(v*37-34) if i==0 else -v*25
+		if v>0 and v<1:
+			c.draw_rect(Rect2(at,Vector2.ONE*(2.4-v*1.6)),Color(tone,1-v))
+			if j%4==0:_spark(c,at,1.73,tone)

@@ -3,6 +3,7 @@ extends RefCounted
 ## and a lantern-lit city on its back. Coordinates are world pixels.
 const Life=preload("res://game/field/life_art.gd")
 const Atlas=preload("res://game/field/life_shapes.gd")
+const Patterns=preload("res://game/world/reef_king_patterns.gd")
 const Mark=preload("res://game/world/deep_hunt_art.gd")
 const D:=Color("100f28")
 const PLUM:=Color("39234c")
@@ -172,6 +173,17 @@ static func _beast(h,c:CanvasItem,p:Vector2,t:float)->void:
 	c.draw_texture_rect_region(Life.ATLAS,Rect2(-18.,-5.,44.,16.),reef,Color.WHITE)
 	c.draw_set_transform(p.round(),tilt,Vector2(m.side,1))
 	_citadel(c,t,m.phase=="siege")
+	if m.phase=="siege":
+		var lantern_hue:Color=Patterns.color(h)
+		var power:=sin(PI*clampf(h.progress(),0.,1.))
+		Life.glow(c,Vector2(10,-30),20.,lantern_hue,.24+.23*power)
+		for j in 3:
+			var pylon:=Vector2(-4+j*12,-30-6*int(j==1))
+			_joint(c,pylon,1.5+power*.54,lantern_hue)
+		for s:int in [-1,1]:
+			var bow:=Vector2(9+s*27,-25+sin(t*3.+s))
+			Life.glow(c,bow,10.,lantern_hue,.48)
+			Mark._spark(c,bow,2.6,lantern_hue)
 	c.draw_set_transform(p.round(),0.,Vector2(m.side,1))
 	# Flexible feelers on either side of the rostrum, clear of the eyes.
 	for j in 2:
@@ -263,11 +275,13 @@ static func _warnings(h,d,c:CanvasItem,cam:Vector2,t:float)->void:
 			var q:=bottom-Vector2(0,fposmod(j*23.+t*55.,92.))
 			c.draw_arc(q,12.,PI,TAU,20,SKY,1.54)
 		Mark._lane(c,upper,bottom,t,k,GOLD)
-	elif m.phase=="siege" or (m.phase in ["orb","bell","escort"] and m.clock>m.duration-1.24):
+	elif m.phase=="siege":
+		Patterns.paint(h,d,c,cam,t)
+	elif m.phase in ["orb","bell","escort"] and m.clock>m.duration-1.24:
 		if not h.clear(d,h.target()):return
 		var point:Vector2=h.target()-cam
-		if m.phase!="siege":k=1.-(m.duration-m.clock)/1.24
-		var radius:=27. if m.phase=="siege" else 19.
+		k=1.-(m.duration-m.clock)/1.24
+		var radius:=19.
 		c.draw_circle(point,radius,Color(RED,.12))
 		Mark._ring(c,point,radius,t,k,RED)
 		c.draw_arc(point,radius*(1.-.97*k),0.,TAU,48,Color(GOLD,.66),1.2)
@@ -313,6 +327,7 @@ static func draw(h,d,c:CanvasItem,cam:Vector2,t:float)->void:
 
 
 static func front(h,d,c:CanvasItem,cam:Vector2,t:float)->void:
+	if h.task.phase=="siege":Patterns.front(h,d,c,cam,t)
 	var m:Dictionary=h.task
 	if m.bubble or h.absorbed>0.:
 		var b:Vector2=d.actor-cam

@@ -100,7 +100,7 @@ static func play(pilot,d,trip:Dictionary)->bool:
 		pilot.film.mark("reef "+str(leg+1))
 		if not pilot._check(not part.task.is_empty(),"Start "+site.title+" from "+str(d.actor)):return false
 		await pilot.film.hold(.65)
-		for tick in 9000:
+		for tick in (200000 if leg==3 else 9000):
 			if part.task.get("returning",false) or part.task.is_empty() or d.hp<=0 or not d.card.is_empty():break
 			if d.hp<d.hp_max*.45 and Game.s.consumables.med>0:d.use_supply("med")
 			if d.oxygen<24 and Game.s.consumables.air>0:d.use_supply("air")

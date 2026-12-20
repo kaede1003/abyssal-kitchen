@@ -156,7 +156,7 @@ func frame(main)->void:
 	var held:=false
 	if kind=="dive":
 		var d=main.screen
-		if not d.card.is_empty() or d.finished or d.recovering:
+		if not d.card.is_empty() or d.finished or d.recovering or ("reef" in d and d.reef.performance()!=null):
 			suspend()
 			return
 		var job:=operation(d)

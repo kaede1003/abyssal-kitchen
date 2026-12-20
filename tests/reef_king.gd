@@ -9,6 +9,18 @@ var blade:=false
 var compare:=false
 var dock:=""
 var standing:=false
+var isolated:=false
+var limit:=360000
+
+
+func mount()->void:
+	if not isolated:
+		super.mount()
+		return
+	d=preload("res://tests/reef_range.gd").new()
+	d.size=Vector2(1440,810)
+	add_child(d)
+	d.set_physics_process(false)
 
 
 func _frame(label:String)->void:
@@ -30,14 +42,30 @@ func _hunt(site:Dictionary,branch:int)->void:
 	var hits:=0
 	var shots_count:=0
 	if blade:key(KEY_Q)
-	for tick in 3000:
+	var defeats:={}
+	var seen_band:=-1
+	var entered_siege:=-1.
+	var output_start:=0.
+	var damage_taken:=0.
+	for tick in limit:
 		if d.hp<=0 or not h.active():break
 		var m:Dictionary=h.task
 		if m.phase!=last:
 			last=m.phase
 			phases[last]=true
 			print("STAGE ",last," time ",snappedf(d.elapsed-start,.001)," xy ",d.actor-h.root_pos()," hp ",d.hp," enemy ",h.meter().get("hp",-1))
-		if trace and tick%30==0:print(tick," ",m.phase," xy ",d.actor-h.root_pos()," aim ",h.weak()-h.root_pos()," lock ",h.target()-h.root_pos()," hp ",d.hp," claw ",m.claw," wall ",m.wall," t ",m.clock," vel ",d.vel)
+		if h.cinema():
+			d.advance(DT)
+			continue
+		if m.phase=="siege":
+			if entered_siege<0.:
+				entered_siege=d.elapsed
+				output_start=m.output
+			if m.pattern.band!=seen_band:
+				seen_band=m.pattern.band
+				print("KING BAND ",seen_band," sim ",snappedf(d.elapsed-start,.01)," effective ",snappedf(m.output,.01)," HP ",d.hp," air ",d.oxygen)
+			defeats[m.pattern.form]=true
+		if trace and tick%30==0:print(tick," ",m.phase," ",m.get("pattern",{}).get("form","")," xy ",d.actor-h.root_pos()," aim ",h.weak()-h.root_pos()," lock ",h.target()-h.root_pos()," hp ",d.hp," claw ",m.claw," wall ",m.wall," t ",m.clock," vel ",d.vel)
 		var label:=last
 		if last=="siege" and h.exposed():label="open"
 		if last=="bell" and m.bell==1:label="second"
@@ -45,11 +73,15 @@ func _hunt(site:Dictionary,branch:int)->void:
 			if (m.clock>.35 and last!="split") or (last=="split" and m.clock>.54) or last in ["orb","bell"]:await _frame(label)
 		var health:int=m.claw+m.wall
 		var prior:float=d.strike_cooldown
+		var prior_hp:float=d.hp
 		if standing and m.phase in ["pin","charge","ebb","siege","split"]:
 			var shot:=Vector2.ZERO
 			if m.phase!="split" or (m.clock>.57 and d.strike_cooldown<=0.):shot=d.actor.direction_to(h.weak())
 			d.advance(DT,0,false,false,Vector2.ZERO,shot)
 		else:Driver.step(d,site)
+		if d.hp<prior_hp:
+			damage_taken+=prior_hp-d.hp
+			print("KING HURT ",tick," ",last," ",prior_hp-d.hp," now ",d.hp," at ",d.actor-h.root_pos()," pattern ",m.get("pattern",{}))
 		if m.claw+m.wall<health:hits+=1
 		if d.strike_cooldown>prior:shots_count+=1
 		if branch==pick and not resumed and m.phase=="pin" and m.claw<h.CLAW:
@@ -68,11 +100,19 @@ func _hunt(site:Dictionary,branch:int)->void:
 				var same:bool=is_equal_approx(h.task[field],before[field]) if before[field] is float else h.task[field]==before[field]
 				if not check(same,"Restore "+field):return
 	print("KING ",star," variant ",site.variant," city ",city," end ",branch," blade ",blade," battle ",snappedf(d.elapsed-start,.001)," dive ",snappedf(d.elapsed,.001)," lost ",hp-d.hp," shots ",shots_count," hits ",hits," task ",h.task)
+	if entered_siege>=0.:
+		var rate:float=(h.task.get("output",0.)-output_start)/maxf(.001,d.elapsed-entered_siege)
+		print("KING STATS damage_taken ",damage_taken," siege_ratio ",snappedf(rate,.001)," forms ",defeats.keys()," isolated ",isolated)
 	if standing:
 		check(d.hp<=0 and not h.task.get("returning",false),"Standing still with aimed shots loses")
 		return
 	if not check(h.task.get("returning",false) and h.task.choice==branch and d.hp>0,"Win with intended choice"):return
 	check(phases.has_all(["pin","charge","siege","split"]),"Real fight")
+	check(h.task.output>=600. and seen_band==4 and defeats.size()==12,"Ten effective minutes, five stages and every threat")
+	for frame in 420:
+		if not h.cinema():break
+		d.advance(DT)
+	check(not h.cinema(),"Complete the chosen finale")
 	if not shots.is_empty():
 		for frame in 13:d.advance(DT)
 		await _frame("after")
@@ -160,6 +200,7 @@ func _ready()->void:
 		if arg.begins_with("--seed="):star=arg.trim_prefix("--seed=").to_int()
 		if arg=="--trace":trace=true
 		if arg.begins_with("--dock="):dock=arg.trim_prefix("--dock=")
+		if arg=="--isolated":isolated=true
 		if arg=="--single":pair=false
 		if arg=="--city":city=1
 		if arg=="--blade":blade=true

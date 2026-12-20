@@ -4,8 +4,16 @@ extends "res://game/world/reef_base.gd"
 const Art=preload("res://game/world/reef_king_art.gd")
 const Fire=preload("res://game/world/weapon_fire.gd")
 const Impact=preload("res://game/art/impact_art.gd")
-const CLAW:=88
-const WALL:=198
+const Stage=preload("res://game/world/reef_king_stage.gd")
+const Patterns=preload("res://game/world/reef_king_patterns.gd")
+# One shared meter. Even an all-hit 135 DPS build needs 624 seconds
+# after the twin bells. No clock or minimum round count gates damage.
+const CLAW:=4320
+const WALL:=82080
+const SALVO:=2160
+const ARMOR_LIMIT:=135.
+const MARK_RADIUS:=24.
+const MARK_TIME:=6.6
 const HP:=CLAW+WALL+1
 const MINT:=Color("76ffce")
 const SKY:=Color("86ebff")
@@ -17,6 +25,51 @@ var flash:=0.
 var absorbed:=0.
 var clang:=0.
 var end_time:=-10.
+var ending:=false
+
+
+func setup(_d)->void:
+	if not task.is_empty() and not task.has("intro"):
+		# M12 saves used 88 claw + 198 shell. Preserve broken parts,
+		# spent bells and the fraction remaining within each part.
+		task.claw=ceili(CLAW*task.claw/88.)
+		task.wall=ceili(WALL*task.wall/198.)
+		_setup_clock()
+		if task.phase not in ["channel","bell","orb"]:task.intro=Stage.duration(-1)
+		if task.phase=="siege":Patterns.begin(self,_d)
+
+
+func _setup_clock()->void:
+	task.merge({"intro":0.,"hits":0,"output":0.,"dodges":0,
+		"pressure":0.,"anchor_x":0.,"anchor_y":0.,"air_bonus":0.})
+
+
+func entering()->bool:
+	return active() and task.phase in ["orb","bell"] and task.intro<Stage.duration(-1)
+
+
+func finale()->bool:
+	return ending
+
+
+func cinema()->bool:
+	return ending or entering()
+
+
+func skip()->void:
+	if ending:ending=false
+	elif entering():task.intro=Stage.duration(-1)
+
+
+func show(d,dt:float)->void:
+	var kind:int=task.choice if ending else -1
+	var age:float=(d.elapsed-end_time) if ending else (task.intro+dt)
+	var limit:=Stage.duration(kind)
+	var last:=age-dt
+	Stage.cue(self,d,kind,-.001 if last<.00001 else last,minf(age,limit))
+	if ending:
+		if age>=limit:ending=false
+	else:task.intro=minf(age,limit)
 
 
 func active()->bool:
@@ -43,11 +96,20 @@ func valid()->bool:
 	if task.phase=="bell" and task.bell not in [0,1]:return false
 	if site.city==1 and task.phase not in ["channel","bell"] and task.bell!=2:return false
 	if task.phase=="channel" and task.bell!=0:return false
-	if task.phase in ["orb","escort","bell","channel"] and (task.claw!=CLAW or task.wall!=WALL):return false
+	if task.phase in ["orb","escort","bell","channel"]:
+		if task.claw!=(CLAW if task.has("intro") else 88) or task.wall!=(WALL if task.has("intro") else 198):return false
 	if task.phase=="pin" and task.claw==0:return false
 	if task.phase=="ebb" and site.variant!=1:return false
 	if task.phase in ["siege","split"] and task.claw!=0:return false
 	if (task.phase=="split")!=(task.wall==0):return false
+	if task.has("intro"):
+		for key in ["intro","pressure","anchor_x","anchor_y","output","air_bonus"]:
+			if not (task.get(key) is float or task.get(key) is int) or not is_finite(task[key]):return false
+		for key in ["hits","dodges"]:
+			if not task.get(key) is int or task[key]<0:return false
+		if task.intro<0 or task.intro>Stage.duration(-1) or task.pressure<0 or task.pressure>MARK_TIME:return false
+		if task.output<0 or task.air_bonus<0 or not Patterns.valid(self):return false
+	elif task.claw>88 or task.wall>198:return false
 	if task.returning:return task.phase=="split" and task.get("choice") in [0,1] and (task.choice==0)==(task.cut>=.43)
 	return not task.has("choice")
 
@@ -88,6 +150,7 @@ func _wake(d)->void:
 	task={"returning":false,"phase":"channel","claw":CLAW,"wall":WALL,"bell":0,
 		"side":side,"span":span,"rise":rise,"age":0.,"clock":0.,"duration":1.,"cut":0.,
 		"march":0.,"x":span-19.,"lock_x":0.,"lock_y":0.,"bubble":false,"struck":false}
+	_setup_clock()
 	Sound.fx("roar")
 	d.view.ring(root_pos(),SKY,49,.62)
 	d.view.quake(2.)
@@ -150,10 +213,10 @@ func tip_line()->String:
 		"orb":return "收绳接住上方潮灵，再把它送到螯前。"
 		"escort":return "带潮灵入青环。潮灵替你抵挡一次攻击。"
 		"bell":return "击响井上金钟，调遣城弩。" if task.bell==0 else "击响背钟，令城弩反击。"
-		"pin":return "直射或挥刃，打断发亮的螯钳。"
+		"pin":return "移动射击或挥刃断螯，离开潮压圈。命中与闪避可补氧。"
 		"charge":return "收绳跃过横扫，再下落。"
 		"ebb":return "回潮扑向井壁，向下潜入横道。"
-		"siege":return "投石落空会震开胸甲，击中你则合拢。瞄准绿光。"
+		"siege":return Patterns.hint(self)
 	return "贴近钻青锁放生，或点射、挥刃击红核取材。"
 
 
@@ -167,9 +230,9 @@ func tip(d,p:Vector2)->String:
 
 
 func meter()->Dictionary:
-	if not active() or task.phase=="channel":return {}
+	if not active() or entering() or task.phase=="channel":return {}
 	return {"hp":task.claw+task.wall+1,"total":HP,"hunt_title":site.title,"hunt":"reef_king",
-		"trait_name":("胸甲震开" if exposed() else "引石落空") if task.phase=="siege" else STAGES[task.phase],"hunt_hint":tip_line()}
+		"trait_name":Patterns.title(self) if task.phase=="siege" else ("潮压将至" if task.pressure>=5. else STAGES[task.phase]),"hunt_hint":tip_line()}
 
 
 func _begin(stage:String,span:float)->void:
@@ -180,7 +243,7 @@ func _begin(stage:String,span:float)->void:
 
 
 func _pin(d)->void:
-	_begin("pin",3.2)
+	_begin("pin",7.1)
 	d.view.burst(weak(),SKY,16,78.)
 	d.view.ring(weak(),MINT,32,.4)
 	Sound.fx("seal")
@@ -210,11 +273,41 @@ func _hurt(d,p:Vector2,n:int)->void:
 
 
 func _mark(d)->void:
-	_begin("siege",1.17 if task.wall>=95 else .96)
-	var origin:=root_pos()
-	task.lock_x=d.actor.x-origin.x
-	task.lock_y=d.actor.y-origin.y
-	Sound.fx("charge")
+	task.pressure=0.
+	Patterns.begin(self,d)
+
+
+func dodge_reward(d)->void:
+	if d.hp<=0 or d.recovering:return
+	task.dodges+=1
+	task.air_bonus+=d.support.dodge(d,true,3. if task.phase=="siege" else 2.)
+	d.view.ring(d.actor,SKY,15.,.25)
+	if task.dodges%5==1:d.hud.float_text(d.actor+Vector2.UP*14,"潮息",SKY)
+
+
+func _pressure(d,dt:float)->void:
+	var origin:=Vector2(task.anchor_x,task.anchor_y)
+	if task.pressure<=0. or d.actor.distance_to(origin)>MARK_RADIUS:
+		task.anchor_x=d.actor.x
+		task.anchor_y=d.actor.y
+		task.pressure=0.
+	var last:float=task.pressure
+	task.pressure+=dt
+	if last<5. and task.pressure>=5.:
+		d.view.ring(origin,HOT,MARK_RADIUS,1.6)
+		d.hud.float_text(origin+Vector2.UP*22,"潮压",HOT)
+		Sound.fx("charge")
+	if task.pressure<MARK_TIME:return
+	task.pressure=0.
+	d.view.ring(origin,HOT,55.,.42)
+	d.view.burst(origin,HOT,36,109.)
+	d.view.quake(5.)
+	Sound.fx("blast")
+	if task.bubble:
+		task.bubble=false
+		absorbed=.42
+		d.view.ring(d.actor,MINT,38,.39)
+	else:d.hurt(400.,origin,"潮压震爆")
 
 
 func _impact(d,p:Vector2,r:float)->void:
@@ -222,7 +315,7 @@ func _impact(d,p:Vector2,r:float)->void:
 	d.view.ring(p,GOLD,r,.29)
 	d.view.quake(3.6)
 	Sound.fx("blast")
-	if d.actor.distance_to(p)<=r:_hurt(d,p,38)
+	if d.actor.distance_to(p)<=r:_hurt(d,p,115)
 
 
 func _advance(d)->void:
@@ -235,6 +328,7 @@ func _advance(d)->void:
 			task.struck=false
 		"pin":_charge(d)
 		"charge":
+			if not task.struck and d.actor.y<root_pos().y-21.:dodge_reward(d)
 			d.view.quake(4.)
 			d.view.burst(king(),GOLD,31,114.)
 			Sound.fx("blast")
@@ -245,33 +339,21 @@ func _advance(d)->void:
 			else:_mark(d)
 		"ebb":
 			if d.actor.y<root_pos().y-22 and absf(d.actor.x-root_pos().x)<27:
-				_hurt(d,pos(0,-20.),41)
+				_hurt(d,pos(0,-20.),126)
 			d.view.beam(root_pos(),pos(0,-116.),SKY,6.,.28)
 			d.view.burst(root_pos(),SKY,26,114.)
 			d.view.quake(3.)
 			Sound.fx("blast")
 			if task.claw>0:_pin(d)
 			else:_mark(d)
-		"siege":
-			var open_before:=exposed()
-			_impact(d,target(),27.)
-			# A missed stone yanks the winch open. Absorbing the hit
-			# with the escort shield still leaves the breastplate closed.
-			task.exposed=d.actor.distance_to(target())>27.
-			if exposed()!=open_before:
-				var tone:=MINT if exposed() else GOLD
-				d.view.burst(weak(),tone,19,82.)
-				d.view.ring(weak(),tone,27,.33)
-				d.hud.float_text(weak()+Vector2.UP*22,"破绽" if exposed() else "合甲",tone)
-				Sound.fx("break2" if exposed() else "servo")
-			_mark(d)
+		"siege":Patterns.resolve(self,d)
 
 
 func tick(d,dt:float)->void:
 	if task.is_empty():
 		if d.hp>0 and not d.recovering and not d.fauna.boss_active and not d.fauna.hunting() and near(d,anchor,30.):_wake(d)
 		return
-	if not active() or d.recovering:return
+	if not active() or entering() or d.recovering:return
 	if d.actor.distance_to(anchor)>222.:
 		task={}
 		return
@@ -283,6 +365,8 @@ func tick(d,dt:float)->void:
 		_ready_bay(d)
 		return
 	d.fauna.combat=true
+	if task.phase in ["pin","charge","ebb"]:_pressure(d,dt)
+	if d.hp<=0:return
 	task.clock=minf(task.duration,task.clock+dt)
 	if task.phase in ["orb","escort","bell"] and task.clock<task.duration-1.24:
 		task.lock_x=d.actor.x-root_pos().x
@@ -301,10 +385,9 @@ func tick(d,dt:float)->void:
 		"charge":
 			var k:=smoothstep(.55,.98,progress())
 			task.x=lerpf(task.lock_x,13.,k)
-			if k>.03 and near(d,king(),24.):_hurt(d,king(),44)
+			if k>.03 and near(d,king(),24.):_hurt(d,king(),132)
 		"siege":
-			task.march+=dt
-			task.x=lerpf(13.,task.span-18.,.5-.5*cos(task.march*2.25))
+			Patterns.tick(self,d,dt)
 		"split":
 			task.x=move_toward(task.x,task.span*.62,dt*135.)
 			return
@@ -323,12 +406,13 @@ func _contact(d,axis:Vector2,span:float,p:Vector2,r:float,blade:bool)->bool:
 
 
 func _attack(d,direction:Vector2,travel:float,blade:bool)->void:
-	if not active() or d.hp<=0 or d.recovering or task.phase not in ["bell","pin","siege","split"]:return
+	if not active() or entering() or d.hp<=0 or d.recovering or task.phase not in ["bell","pin","siege","split"]:return
 	if not direction.is_finite() or direction.is_zero_approx() or travel<=0 or not is_finite(travel):return
 	var gun:Dictionary=d.weapon_stats()
 	if gun.has("mode") or gun.ranged==blade:return
 	var p:=weak()
 	var axis:=direction.normalized()
+	if task.phase=="siege" and Patterns.intercept(self,d,axis,minf(travel,gun.reach),blade):return
 	if not _contact(d,axis,minf(travel,gun.reach),p,7.8 if task.phase=="bell" else 9.4,blade):return
 	if task.phase=="siege" and not exposed():
 		if clang<=0.:
@@ -343,9 +427,9 @@ func _attack(d,direction:Vector2,travel:float,blade:bool)->void:
 		d.view.ring(p,GOLD,29,.32)
 		Sound.fx("bell")
 		if task.bell==2:
-			task.wall-=44
+			task.wall-=SALVO
 			d.view.beam(p,king(),GOLD,3.5,.26)
-			d.hud.float_text(p+Vector2.UP*12,"反戈 44",GOLD)
+			d.hud.float_text(p+Vector2.UP*12,"反戈 %d"%SALVO,GOLD)
 			_pin(d)
 		return
 	if task.phase=="split":
@@ -353,8 +437,23 @@ func _attack(d,direction:Vector2,travel:float,blade:bool)->void:
 		_finish(d,1)
 		return
 	var pin:bool=task.phase=="pin"
-	var n:=mini(task.claw if pin else task.wall,gun.power)
+	# The centre pellet has already passed the wall and range checks.
+	# Only pellets whose own rays reach the socket contribute to this hit.
+	var power:=int(gun.power)
+	if gun.id=="scatter":
+		for pellet in int(gun.count):
+			if pellet==int(gun.count)/2:continue
+			var delta:=lerpf(-gun.spread,gun.spread,float(pellet)/(gun.count-1))
+			if _contact(d,axis.rotated(delta),gun.reach,p,9.4,false):power+=int(gun.power)
+	var limit:=floori(ARMOR_LIMIT*gun.cooldown)
+	var n:=mini(task.claw if pin else task.wall,mini(power,limit))
 	if n<=0:return
+	task.hits+=1
+	task.output+=float(gun.cooldown)
+	task.air_bonus+=d.support.hit(d,gun.cooldown)
+	if gun.heal>0 and d.siphon_timer<=0:
+		d.hp=minf(d.hp_max,d.hp+gun.heal)
+		d.siphon_timer=1.35
 	if pin:task.claw-=n
 	else:task.wall-=n
 	flash=.15
@@ -365,7 +464,7 @@ func _attack(d,direction:Vector2,travel:float,blade:bool)->void:
 	Impact.hit(d.view,p,axis,gun.id,n,true,false)
 	if pin and task.claw==0:
 		d.view.burst(p,GOLD,38,114.)
-		Sound.fx("break2")
+		Sound.fx("break")
 		_charge(d)
 	elif not pin and task.wall==0:
 		d.view.ring(king(),MINT,55,.42)
@@ -377,6 +476,7 @@ func _attack(d,direction:Vector2,travel:float,blade:bool)->void:
 
 func _finish(d,pick:int)->void:
 	end_time=d.elapsed
+	ending=true
 	var p:=king()
 	var shade:=MINT if pick==0 else HOT
 	d.view.burst(p,shade,41,127.)
@@ -415,10 +515,19 @@ func rail(d,drop:float)->float:
 
 
 func paint(d,c:CanvasItem,cam:Vector2,t:float)->void:
-	if active():Art.draw(self,d,c,cam,t)
-	elif task.get("returning",false) and d.elapsed-end_time<.86:
-		Art.after(c,king()-cam,task.side,(d.elapsed-end_time)/.86,task.choice==0)
+	if cinema():
+		Stage.draw(self,d,c,cam,task.choice if ending else -1,d.elapsed-end_time if ending else task.intro)
+	elif active():Art.draw(self,d,c,cam,t)
 
 
 func foreground(d,c:CanvasItem,cam:Vector2,t:float)->void:
-	if active():Art.front(self,d,c,cam,t)
+	if cinema():
+		if c!=d.hud:return
+		Stage.front(self,d,c,cam,task.choice if ending else -1,d.elapsed-end_time if ending else task.intro)
+	elif active():
+		Art.front(self,d,c,cam,t)
+		if task.pressure>=5.:
+			var p:=Vector2(task.anchor_x,task.anchor_y)-cam
+			c.draw_circle(p,MARK_RADIUS,Color(HOT,.14))
+			c.draw_arc(p,MARK_RADIUS,0,TAU,32,HOT,1.5)
+			c.draw_arc(p,MARK_RADIUS*(MARK_TIME-task.pressure)/(MARK_TIME-5.),0,TAU,32,GOLD,1.)

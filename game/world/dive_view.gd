@@ -26,6 +26,7 @@ var _bubble_clip:=preload("res://game/world/bubble_clip.gd").new()
 var _rng := RandomNumberGenerator.new()
 var _light := Lighting.new()
 var _wild := Node2D.new()
+var _fallen:=Node2D.new()
 var _hostiles := Node2D.new()
 var _cable_layer: Lighting.Pass
 var _airborne:=false
@@ -55,6 +56,8 @@ func setup(screen) -> void:
 	var glow := CanvasItemMaterial.new()
 	glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_radiance.material = glow
+	_fallen.name="Fallen"
+	add_child(_fallen)
 	_wild.name = "Wildlife"
 	add_child(_wild)
 	_cable_layer = _light.pass_layer(self, "Tether", _draw_cable)
@@ -231,6 +234,7 @@ func _draw() -> void:
 	# The immense upper coil must never hide the pilot's escape route.
 	_guardian.queue_redraw()
 	dive.fauna.aftermath.paint(self,cam,t)
+	dive.fauna.aftermath.remains.display(_fallen,cam)
 	dive.fauna.paint_hunts(self,cam,t)
 	# Shock fronts are in the scene behind the player. Weapon contacts
 	# stay over enemies in the foreground pass.

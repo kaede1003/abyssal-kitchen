@@ -2,6 +2,7 @@ extends Control
 ## A survey workbench in the live surface scene. The drill head determines
 ## which layer can be crossed, independently of the powered drill's speed.
 signal closed
+signal combat_requested
 signal source_requested(index:int,choice:int)
 const Outfit = preload("res://game/core/outfit.gd")
 const Cave = preload("res://game/world/caverns.gd")
@@ -130,7 +131,9 @@ func _process(dt: float) -> void:
 
 
 func key_pressed(code: Key) -> void:
-	if code==KEY_F and not lead.is_empty():
+	if code==KEY_6 and Game.s.world.get("journey",false):
+		combat_requested.emit()
+	elif code==KEY_F and not lead.is_empty():
 		source_requested.emit(lead.index,lead.choice)
 	elif code==KEY_X and _can_switch():
 		_switch_recipe()
@@ -208,7 +211,11 @@ func _refresh() -> void:
 	UI.tip(plate,DETAIL[selected]+("\n按住 F 喷气。" if selected=="jet" else ""))
 	_ruler()
 	UI.icon(frame,"coin",Vector2(985,75),3.4)
-	L.label(frame,str(Game.s.credits),1017,45,280,59,28,Ink.Gold)
+	var funds:=str(Game.s.credits)
+	L.label(frame,funds,1017,45,157,59,26 if funds.length()<9 else 20,Ink.Gold)
+	if Game.s.world.get("journey",false):
+		L.action(frame,"BattleKit",Rect2(1167,39,161,72),"blade","战备",combat_requested.emit,
+			"长战整备    6  ·  手柄 Y\n探索图纸、制作与切换战备。")
 	Dial.key(frame,"close",Rect2(1337,45,56,58),handle_back,"返回营地    Esc","","plain",1.22)
 	_order()
 

@@ -88,7 +88,7 @@ func _breach()->void:
 	var previous:=""
 	var terrain:int=d.cave._holes.size()
 	var track:=0
-	for k in 2310:
+	for k in Pilot.Gate.LIMIT:
 		if ending>=0:
 			if k-ending>=87:break
 			d.advance(STEP)

@@ -10,6 +10,7 @@ const Native=preload("res://game/world/planet_fauna.gd")
 const Hound=preload("res://game/world/shadow_hound.gd")
 const Hunt = preload("res://game/world/dive_hunting.gd")
 const Shell = preload("res://game/world/dive_resonance.gd")
+const Endurance = preload("res://game/world/gate_endurance.gd")
 const Remnants = preload("res://game/world/dive_requiem.gd")
 const Wyrm = preload("res://game/art/wyrm.gd")
 const Wardens = preload("res://game/world/dive_wardens.gd")
@@ -40,6 +41,8 @@ var dive
 var mobs: Array = []
 var combat := false
 var boss_active := false
+var gate_drive:=false
+var volley_period:=0.
 var guardian: Dictionary = {}
 var wyrm = Wyrm.new()
 var _difficulty := 1.0
@@ -65,6 +68,8 @@ func paint_hunts(c:CanvasItem,cam:Vector2,t:float)->void:
 
 func clear_aftermath() -> void:
 	aftermath.events.clear()
+	aftermath.gates.cues.clear()
+	aftermath.remains.bodies.clear()
 	aftermath.focus=0.0
 
 
@@ -73,13 +78,20 @@ func boss_name() -> String:
 
 
 func boss_hint() -> String:
+	if not guardian.is_empty() and guardian.get("press_age",0.)>2.3:
+		return "地压将至，离开红环。命中后主动换位可补氧、修复机体。"
 	if not guardian.is_empty() and guardian.get("ward",0)==1:
 		return "共鸣护甲 · 震爆前横移或收绳，离开红圈。光圈变青时反震会击碎护甲。"
+	if guardian.has("gate_pool"):
+		var note:="打断发光节甲后击头。横冲前上喷或收绳。"
+		if wyrm is Wardens:note=Wardens.ADVICE[wyrm.no]+Wardens.District.advice()
+		return note+"\n蓄力时追击。击中后换位能补氧修复。\n共鸣时离圈破盾。地压红圈闭合会致命。"
+	var pressure:="\n命中后换位补氧，久留原地会引发致命地压。" if guardian.has("gate_pool") else ""
 	if wyrm is Wardens:
-		return wyrm.advice()+"\n半血共鸣时离开红圈，反震破甲。"
+		return wyrm.advice()+pressure+"\n半血共鸣时离开红圈，反震破甲。"
 	var amount:=0
 	if not guardian.is_empty(): amount=guardian.get("plates",[]).count(0)
-	return "已击破 %d 节护甲  ·  瞄准发光铆钉，断甲后击头。\n横向突袭时上喷或收绳，避开共鸣红圈破盾。"%amount
+	return "已击破 %d 节护甲  ·  瞄准发光铆钉，断甲后击头。\n横向突袭时上喷或收绳，避开共鸣红圈破盾。"%amount+pressure
 
 
 func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: String) -> void:
@@ -128,6 +140,7 @@ func setup(screen, saved: Array, restoring: bool) -> void:
 				else:
 					Chain.setup(m)
 				Shell.initialize(m)
+				Endurance.install(dive,m,true)
 				wyrm.pose(dive, m, 0.0)
 				guardian = m
 				boss_active = _inside()
@@ -149,6 +162,7 @@ func setup(screen, saved: Array, restoring: bool) -> void:
 			Chain.setup(guardian,Game.s.world.get("guardian_body",{}))
 		guardian.ward=int(Game.s.world.get("guardian_ward",2 if guardian.hp*2<=guardian.total and not Game.s.world.has("guardian_body") else 0))
 		guardian.ward_flip=guardian.ward==2
+		Endurance.install(dive,guardian,false)
 		wyrm.pose(dive,guardian,0.0)
 
 
@@ -415,7 +429,11 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 	if pulse and not boss and not impact:
 		value=Elites.Hunt.guard(self,m,value,at,contact_origin)
 		if m.elite:value=Elites.Forms.guard(self,m,value,at,contact_origin)
+	if not boss and m.elite and not impact:
+		value=Elites.Anchor.guard(dive,m,value)
+		if value<=0:return
 	if weak and m.pattern=="bore":value=roundi(amount*1.35)
+	if boss:value=Endurance.temper(m,value,pulse or blade,impact,volley_period)
 	if boss and regional:
 		value=Shell.constrain(self,m,value,at)
 		if value<=0:return
@@ -446,10 +464,14 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		m.hp = int(m.skull_hp)
 		for amount_left in m.plates: m.hp+=int(amount_left)
 	if boss:
+		Endurance.contact(m,value,not impact and (pulse or blade))
+		if m.has("gate_pool") and value>0 and not impact and (pulse or blade) and dive.support.kit==0:
+			dive.support.hit(dive,volley_period,false)
 		Game.s.world.guardian_hp = int(m.hp)
 	m.hurt = 0.15
 	if not boss:
 		Elites.hit(m)
+		if m.elite and not m.wake and m.hp>0:aftermath.gates.arrive(m)
 		m.wake = true
 		if not impact:
 			m.vel += (m.p - dive.actor).normalized() * (24.0 if pulse else 82.0)
@@ -467,16 +489,18 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		Color("8effec") if weak or exposed or riposte else Color("fff1d5"))
 	Sound.fx("hit", clampf((m.p.x - dive.actor.x) / 225.0, -1.0, 1.0))
 	if int(m.hp) <= 0:
-		_defeat(m)
+		_defeat(m,contact_origin,impact)
 
 
-func _defeat(m: Dictionary) -> void:
+func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 	if not mobs.has(m):return
 	mobs.erase(m)
 	if m.has("hunt"):
 		dens.defeat(self,m)
 		return
 	Elites.disperse(self,m)
+	if m.kind!="boss":
+		aftermath.remains.spawn(dive,m,source if source.is_finite() else dive.actor,crush)
 	aftermath.begin(self,m)
 	if m.kind=="hound":
 		Game.s.world.life.taken[Hound.ID]=true
@@ -488,7 +512,8 @@ func _defeat(m: Dictionary) -> void:
 		dive.view.ring(m.p,Color("ffce61"),46,0.58)
 		dive.view.burst(m.p,Color("9afeff"),19,106)
 		Sound.fx("win")
-	dive.view.burst(m.p, Color("ffc576"), 21, 79)
+	if m.kind=="boss":dive.view.burst(m.p,Color("ffc576"),21,79)
+	elif Game.settings.motion:dive.view.burst(m.p,Color("ffc576"),5,47)
 	Game.inc("kills")
 	if m.has("hearth"):
 		dive.hearth.fallen(m)
@@ -543,6 +568,9 @@ func tick(dt: float) -> void:
 		var to_player: Vector2 = dive.actor - m.p
 		if not boss and (absf(to_player.x) >= 289.0 or absf(to_player.y) >= 186.0):
 			continue
+		if m.elite and m.has("snare"):
+			Elites.Anchor.tick(self,m,dt)
+			if dive.hp<=0.:return
 		m.hurt = maxf(0.0, m.hurt - dt)
 		m.cool = maxf(0.0, m.cool - dt)
 		if m.kind=="hound":
@@ -579,7 +607,10 @@ func tick(dt: float) -> void:
 					m.counter = 0.0
 					m.brace = false
 				continue
+			Endurance.tick(dive,m,dt)
+			if dive.hp<=0.:return
 			if not m.wake:
+				aftermath.gates.arrive(m)
 				Sound.fx("roar")
 				dive.view.quake(2.6)
 				m.cool = 2.20 if wyrm is Wardens else 1.1
@@ -612,6 +643,7 @@ func tick(dt: float) -> void:
 				continue
 		if visible:
 			if not m.wake and m.elite:
+				aftermath.gates.arrive(m)
 				dive.hud.float_text(m.p+Vector2.UP*34,Elites.HOMES[m.elite][2],Elites.HONEY)
 				Sound.fx("roar")
 			m.wake = true

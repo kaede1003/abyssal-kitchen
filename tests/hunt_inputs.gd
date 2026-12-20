@@ -1,12 +1,18 @@
 extends RefCounted
 ## A reproducible, input-only combat pilot. The tests and the movie use
 ## the same steering. No teleport, artificial protection or damage edits.
+const Gate=preload("res://tests/gate_inputs.gd")
+
+
 static func run(d, dt: float, supplies := true) -> void:
 	if supplies and d.hp<=d.hp_max*0.49 and Game.s.consumables.med>0:
 		d.use_supply("med")
 	if supplies and d.oxygen<21 and Game.s.consumables.air>0:
 		d.use_supply("air")
 	var m: Dictionary = d.fauna.guardian
+	if supplies and m.has("press_age") and Game.s.weapon=="pulse":
+		Gate.run(d,dt,m)
+		return
 	var steer := 0
 	var wind := false
 	var sink := false

@@ -40,7 +40,7 @@ func _ready()->void:
 			var active:=await _fight(depth,loadout,true)
 			if measure:continue
 			check(active.win,"Mobile strategy wins at %d"%depth)
-			check(idle.lost>active.lost or not idle.win,"Moving avoids injury at %d"%depth)
+			check(not idle.win,"Even peak armour cannot win while rooted at %d"%depth)
 			check(idle.casts>0,"Stationary shots cannot skip every attack at %d"%depth)
 			check(not idle.win or active.seconds<idle.seconds,"Dodge and exploit the opening at %d"%depth)
 			check(active.seconds<=last,"Equipment is useful at %d"%depth)

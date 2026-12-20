@@ -44,6 +44,7 @@ const Dive = preload("res://game/world/expedition.gd")
 const Shift = preload("res://game/food/shift.gd")
 const Kit = preload("res://game/core/outfit.gd")
 const Pilot = preload("res://tests/hunt_inputs.gd")
+const GateTiming=preload("res://tests/gate_timing.gd")
 const DT := 1.0/60
 const WELLS := [0,10,-10,20,60,-40,100,-100,120,-120,-80]
 # The field and restaurant routes have already visited both 10 m shafts
@@ -481,6 +482,7 @@ func _elite_step(d,unit:Dictionary)->void:
 	var delta:Vector2=at-d.actor
 	var visible:bool=d.fauna._target_visible(unit,at)
 	var dir:=int(signf(delta.x)) if absf(delta.x)>(74 if visible else 8) else 0
+	if unit.has("snare"):dir=1 if delta.x>=0. else -1
 	var need_rise:bool=(unit.state=="charge" and unit.pattern=="breaker") or d.exposure=="lava"
 	var pull:bool=need_rise and d.actor.y>unit.p.y-51
 	var fire:Vector2=delta.normalized() if visible else Vector2.ZERO
@@ -692,6 +694,18 @@ func _operate(d,site:Dictionary)->bool:
 	return _check(ready and d.hp>0,"Finish "+site.id+" and return alive")
 
 
+func _make_room(d)->bool:
+	d.show_card("pack")
+	if not _check(d.card=="pack","Open pack before making room"):return false
+	if _unique:await film.hold(.76)
+	for id in Game.s.bag.keys():
+		for n in Game.count(id,true):
+			if Game.volume()<=18 and Game.weight()<=25:break
+			d.drop_one(id,false)
+	d.handle_back()
+	return true
+
+
 func _sortie(goal:int,station:Dictionary={})->bool:
 	if not film.error.is_empty():return false
 	_unique=not _shown.has(goal) or Game.s.mode=="endless" or Game.s.day<=3
@@ -738,12 +752,13 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 			if m.elite==goal:unit=m
 		if not _check(not unit.is_empty(),"Find regional hunt at "+str(goal)):return false
 	var boss:=goal==144
+	var fight:GateTiming
 	var sorted:=false
 	var depth_limit:=mini(Kit.depth_limit(Game.s)-1,16+9*mini(3,(days_mined-1)/WELLS.size()))
 	var blasted:=false
 	var stuck:=0
 	var best:=0
-	for i in 5400:
+	for i in (Pilot.Gate.LIMIT if boss else 5400):
 		if not event.is_empty() or not station.is_empty():break
 		if film.enabled and film.due(DT,1. if d.fauna.boss_active else (1.35 if _unique else 3.6)):
 			await film.sample(1,d.fauna.boss_active)
@@ -765,14 +780,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 		if d.hp<d.hp_max*.48 and Game.s.consumables.med>0:d.use_supply("med")
 		if d.oxygen<24 and Game.s.consumables.air>0:d.use_supply("air")
 		if not foraging and not sorted and d.depth>=goal-15:
-			d.show_card("pack")
-			if not _check(d.card=="pack","Open pack before making room"):return false
-			if _unique:await film.hold(.76)
-			for id in Game.s.bag.keys():
-				for n in Game.count(id,true):
-					if Game.volume()<=18 and Game.weight()<=25:break
-					d.drop_one(id,false)
-			d.handle_back()
+			if not await _make_room(d):return false
 			sorted=true
 		if goal in BEDS:
 			var bed:Vector2i=d.harvest.beds[BEDS[goal]]
@@ -785,12 +793,21 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 				d.advance(DT,dx,false,offset.y < -20,Vector2(dx,0))
 			continue
 		if d.fauna.boss_active:
+			if boss and not fight:fight=GateTiming.new(d)
+			if fight:fight.before(d)
 			Pilot.run(d,DT)
+			if fight:
+				fight.after(d)
+				if i%3600==0:print("Gate progress ",fight.boss.hp," · hp ",roundi(d.hp)," · effective ",snappedf(fight.effective,.01))
 		elif not foraging and not boss and d.depth>=goal-3:
 			_elite_step(d,unit)
 		else:
 			_shaft_step(d)
 
+	if fight:
+		print("Gate battle · day ",Game.s.day," · ",JSON.stringify(fight.report(d)))
+		if not _check(fight.hits>0 and fight.damage==fight.initial-fight.boss.hp,"Real gate hits match health"):return false
+		if fight.boss.has("gate_pool") and fight.initial==fight.boss.total and not _check(fight.effective>=600.,"Ten minutes of confirmed gate output"):return false
 	depth_time+=d.elapsed
 	if not _check(d.hp>0 and d.card.is_empty(),"Survive "+str(goal)+" at "+str(d.actor)+" "+d.death_cause):return false
 	var earned:bool=goal in [26,58,92]

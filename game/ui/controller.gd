@@ -139,6 +139,8 @@ func _key(button:int)->int:
 		return FIELD.get(button,KEY_NONE)
 	if _zone=="prep" and button==JOY_BUTTON_RIGHT_STICK:return KEY_B
 	if _zone=="camp-protection" and button==JOY_BUTTON_LEFT_STICK:return KEY_F
+	if _zone=="camp-protection" and button==JOY_BUTTON_Y:return KEY_6
+	if _zone=="camp-life_support" and button==JOY_BUTTON_Y:return KEY_U
 	if _zone=="camp-chapters" and button==JOY_BUTTON_RIGHT_STICK:return KEY_0
 	if _zone=="camp-wilds" and button==JOY_BUTTON_LEFT_STICK:return KEY_7
 	if _zone=="camp-reef" and button==JOY_BUTTON_LEFT_STICK:return KEY_8

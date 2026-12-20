@@ -31,7 +31,35 @@ static func dial(c:CanvasItem,p:Vector2,t:float)->void:
 	Sigil._spark(c,p+Vector2(6,-8),2.2+sin(4*t),GOLD)
 
 
+## The two forged halves swing apart behind the live rail telegraph.
+## Reversing the escapement after the heart ruptures pulls them back in.
+static func _escapement(c:CanvasItem,p:Vector2,k:float,tint:Color,falling:bool)->void:
+	if k>=1 or not Game.settings.get("motion",true):return
+	var a:=smoothstep(0,.17,k)*(1-smoothstep(.58,1.,k))
+	if a<.01:return
+	var v:=smoothstep(0,.83,k)
+	var gap:=1.-v if falling else v
+	for side:float in [-1.,1.]:
+		var base:=p+Vector2(0,side*(5+gap*11))
+		for j in 10:
+			var axis:Vector2=Vector2.from_angle(PI*j/10+.16+side*k*.36)*side
+			var at:=base+axis*23
+			c.draw_line(at,at+axis*6.,Color(PATINA,a),4.)
+			c.draw_line(at,at+axis*6.,Color(tint,a),1.5)
+			c.draw_line(at,at+axis.orthogonal()*4.,Color(GOLD,a),.95)
+		if not falling:continue
+		var hinge:=p+Vector2(side*28*v,side*(4+16*v)-v*19+v*v*31)
+		c.draw_set_transform(hinge,side*(v*2.3+.22),Vector2(1,side))
+		var lip:=PackedVector2Array([Vector2(-15,0),Vector2(-6,-6),Vector2(7,-7),Vector2(17,-1),Vector2(7,1)])
+		c.draw_colored_polygon(lip,Color(BRASS,a))
+		c.draw_polyline(lip,Color(GOLD,a),1)
+		for j in 4:
+			c.draw_line(Vector2(-5+3*j,-6),Vector2(-4+3*j,-3),Color(INK,a),1.5)
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
 static func danger(f,c:CanvasItem,m:Dictionary,cam:Vector2,t:float)->void:
+	if m.elapsed<.53:_escapement(c,m.p-cam,m.elapsed/.53,COPPER,false)
 	var k:=clampf(1.-m.timer/m.duration,0.,1.)
 	var at:Vector2=m.target-cam
 	var tone:=HOT.lerp(GOLD,.26+.19*sin(t*20.))
@@ -203,6 +231,12 @@ static func paint(f,c:CanvasItem,m:Dictionary,t:float)->void:
 static func shatter(c:CanvasItem,p:Vector2,age:float,tint:Color)->void:
 	var k:=clampf(age/.91,0.,1.)
 	Glow.glow(c,p,56.+k*32.,tint,.68*(1.-k))
+	if not Game.settings.get("motion",true):return
+	_escapement(c,p,k,tint,true)
+	if k<.57:
+		var seed:=p+Vector2(0,20*k*k)
+		Sigil._diamond(c,seed,tint,8.-k*8)
+		Sigil._spark(c,seed,6.-k*8,LIGHT)
 	for i in 16:
 		var axis:=Vector2.from_angle(TAU*i/16.+sin(i*13)*.3)
 		var at:=p+axis*(8.+(k*2.-k*k)*(43.+23.*sin(i*71.)))+Vector2.DOWN*k*k*39.

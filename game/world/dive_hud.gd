@@ -149,6 +149,7 @@ class SurveyTip extends Control:
 					58: action="地刺会锁住三处落点，撤向空隙或攀高。"
 					92: action="炉心喷出三束射线。避开标线，引水冷却。"
 				if foe.get("elite",0)>0:
+					if foe.has("snare"):action+="\n"+dive.fauna.Elites.Anchor.NOTE
 					if dive.fauna.Elites.Forms.applies(foe):action+="\n绕开金甲，趁青环亮起反击。"
 					var zone:int=dive.fauna.Elites.Salvo.biome()
 					if zone>=0:action+="\n"+dive.fauna.Elites.Salvo.HINTS[zone]
@@ -209,6 +210,7 @@ func setup(screen) -> void:
 	UI.place(_rail, survey, UI.RECT, Control.MOUSE_FILTER_PASS)
 	_last_weapon = Game.s.weapon
 	_target("health", Rect2(119, 19, 284, 44))
+	if "support" in dive and dive.support.kit>=0:_target("aux",Rect2(22,122,233,39))
 	_target("air_stat", Rect2(119, 63, 284, 45))
 	_round("chef", FACE, 50, dive.toggle_card.bind("chef"))
 	_target("position", Rect2(1183, 18, 140, 90), dive.toggle_card.bind("map"))
@@ -303,6 +305,9 @@ func _tooltips() -> void:
 	_regions.chef.tooltip_text = "主厨机器人    ·    C 人物装备"
 	_regions.medals.tooltip_text = "星港勋章    ·    H 成就"
 	_regions.drill.tooltip_text = "冲击钻    ·    按住朝前钻\n鼠标左键凿岩，J 加方向键定向开凿。"
+	if _regions.has("aux"):
+		var unit=dive.support
+		_regions.aux.tooltip_text=unit.NAMES[unit.kit]+"　"+unit.summary()+"\n"+unit.tip(unit.kit,unit.level)
 	_regions.health.tooltip_text = "耐久    %d / %d\nA / D 移动    空格跳跃    S 下钻" % [ceili(dive.hp), int(dive.hp_max)]
 	_regions.air_stat.tooltip_text = "氧气    %d / %d    ·    消耗 ×%.2f\n2 使用氧气罐   ·   靠近造氧口补给" % [ceili(dive.oxygen), int(dive.air_max),dive.ambience.rate]
 	var sector_prefix:=""
@@ -342,6 +347,7 @@ func _tooltips() -> void:
 		_regions.boss.tooltip_text=_title()+"\n"+_opponent.hunt_hint
 		return
 	_regions.boss.tooltip_text = _title() if _opponent.get("elite",0)>0 else _title()+"\n"+dive.fauna.boss_hint()
+	if _opponent.has("snare"):_regions.boss.tooltip_text+="\n"+dive.fauna.Elites.Anchor.NOTE
 
 
 func _title()->String:
@@ -386,6 +392,7 @@ func _fraction() -> float:
 
 
 func tick(dt: float) -> void:
+	if "reef" in dive:_rail.visible=dive.card.is_empty() and dive.reef.performance()==null
 	var previous := _hand
 	if drill_held() or dive.drill_cell != dive.NONE:
 		_hand = "drill"
@@ -393,6 +400,9 @@ func tick(dt: float) -> void:
 		_hand = "weapon"
 	_last_weapon = Game.s.weapon
 	_regions.magazine.visible=Game.Arsenal.Magazines.FEEDS.has(Game.s.weapon)
+	if _regions.has("aux"):
+		var busy:bool=dive.ambience.corrosion>0 or dive.fauna.rhythm.left>0.
+		_regions.aux.position.y=162. if busy else 122.
 	_opponent=_encounter()
 	var switch_layout:=_has_boss()!=_in_battle
 	if switch_layout:
@@ -421,15 +431,44 @@ func tick(dt: float) -> void:
 func _draw() -> void:
 	if not dive or not dive.card.is_empty():
 		return
+	if "reef" in dive and dive.reef.performance()!=null:
+		dive.reef.performance().foreground(dive,self,dive.view.cam,dive.elapsed)
+		return
 	_floaters()
 	_vitals()
 	_rhythm()
+	if _regions.has("aux"):_support()
 	_bearing()
 	_equipment()
 	if _has_boss():
 		_guardian()
 	elif "hearth" in dive:dive.hearth.meter(self)
 	_status()
+
+
+func _support()->void:
+	var unit=dive.support
+	var s:Dictionary=unit.state
+	var pos:Vector2=_regions.aux.position
+	var hue:Color=[Dial.CYAN,Dial.WARM,Dial.SEA][unit.kit]
+	Dial.backing(self,Rect2(pos,Vector2(233,39)),12.)
+	Cast.item(self,pos+Vector2(25,20),unit.ICONS[unit.kit],1.9)
+	Dial.readout(self,pos+Vector2(97,20),unit.summary(),figure_px(17),hue)
+	var origin:=pos+Vector2(162,20)
+	if unit.kit==0:
+		var w:float=57.*clampf(s.heat/(3. if unit.level==1 else 2.),0.,1.)
+		Dial.capsule(self,origin+Vector2(28.5,0),57.,7.,Dial.CHROME)
+		Dial.capsule(self,origin+Vector2(w*.5,0),w,7.,hue)
+	else:
+		var n:int=[0,3 if unit.level==1 else 5,4 if unit.level==1 else 3][unit.kit]
+		for i in int(n):
+			var lit:bool=s.shield or (i<s.charges if unit.kit==1 else i<s.count)
+			var at:=origin+Vector2(4.+i*48./(n-1.),0.)
+			draw_circle(at,4.4,hue if lit else Dial.CHROME)
+			if lit:draw_circle(at-Vector2(1,1),1.7,Dial.WHITE)
+		if s.cool>0:draw_line(origin+Vector2.DOWN*10,origin+Vector2(57.*s.cool/18.,10),hue,2.)
+	if unit.flash>0 and Game.settings.motion:
+		draw_arc(pos+Vector2(25,20),15.,0.,TAU,28,Color(hue,minf(unit.flash*2.,1.)),2.)
 
 
 func _rhythm() -> void:

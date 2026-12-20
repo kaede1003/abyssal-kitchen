@@ -7,6 +7,7 @@ const HOMES := {
 	58: [Vector2i(36,58),"mole","逐金鼹王","ffc765",197],
 	92: [Vector2i(-52,92),"golem","焚脉傀儡","ff7a47",258]
 }
+const Anchor=preload("res://game/world/elite_anchor.gd")
 const Forms=preload("res://game/world/elite_forms.gd")
 const Salvo=preload("res://game/world/planet_salvo.gd")
 const Hunt=preload("res://game/world/district_hunters.gd")
@@ -211,6 +212,7 @@ static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
 
 
 static func crest(c:CanvasItem, p:Vector2, t:float, m:Dictionary)->void:
+	Anchor.draw(c,p,m)
 	Forms.crest(c,p,t,m)
 	var at:=p-Vector2(0,25)
 	var tone:=Color(HOMES[m.elite][3])

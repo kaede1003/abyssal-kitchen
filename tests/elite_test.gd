@@ -121,6 +121,21 @@ func _duel(depth:int,rematch:bool)->bool:
 		check(not m.is_empty() and m.hp==wounded,"Wounds survive a real JSON round trip")
 		if m.is_empty():return false
 		_aim(home+Vector2i(-4,0))
+	if not fixture:
+		# Keep the test on its ledge. A surface winch here would cross closed rock.
+		d.rope.setup(d.cave,d.actor,Game.attr("rope"),[])
+		check(m.has("snare"),"The opening mark survives the reload")
+		# Step along the actual landing ledge before emptying the weapon.
+		for i in 20:
+			if not m.has("snare"):break
+			d.fauna.gate_drive=true
+			d.rope.move_axis(0,1.)
+			d.fauna.tick(DT)
+		d.fauna.gate_drive=false
+		d._update_position()
+		d._reveal(d.tile_at(d.actor))
+		d.view.cam=(d.actor-Vector2(240,133)).round()
+		check(m.get("released",false),"Leaving the marked point breaks the shield")
 	for i in 48:
 		if m.hp<=0:break
 		var ray:Vector2=(m.p-Vector2(0,4)-d.actor).normalized()
