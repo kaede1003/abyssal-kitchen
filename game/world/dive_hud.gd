@@ -80,6 +80,9 @@ class SurveyTip extends Control:
 		if "convoy" in dive:
 			var signal_tip:=str(dive.convoy.tip(dive,p))
 			if not signal_tip.is_empty():return signal_tip
+		if "wilds" in dive:
+			var life_tip:=str(dive.wilds.tip(dive,p))
+			if not life_tip.is_empty():return life_tip
 		if "saga" in dive:
 			var chapter_tip:=str(dive.saga.tip(dive,p))
 			if not chapter_tip.is_empty():return chapter_tip
@@ -304,7 +307,7 @@ func _tooltips() -> void:
 		sector_prefix=Game.Districts.NAMES[int(Game.s.world.district)]+"  ·  "
 	_regions.position.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x
 	_regions.minimap.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图"
-	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    按住 F 喷气 · 落地补充" % [dive.rope.length / 20.0, int(Game.attr("rope"))]
+	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    按住 F 喷气 · 落地补充\n喷气 %d 级    剩余 %.2f 秒    满载 %.2f 秒" % [dive.rope.length / 20.0, int(Game.attr("rope")),dive.jet_grade,dive.jet_fuel,dive.JET_CAPACITY]
 	var gun:Dictionary=dive.weapon_stats()
 	var values:="%d × %d"%[gun.power,gun.count] if gun.id=="scatter" and not gun.has("mode") else str(gun.power)
 	var extras:=PackedStringArray()
@@ -344,6 +347,9 @@ func _title()->String:
 
 
 func _encounter()->Dictionary:
+	if "wilds" in dive:
+		var hunter:Dictionary=dive.wilds.meter()
+		if not hunter.is_empty():return hunter
 	if "convoy" in dive:
 		var raider:Dictionary=dive.convoy.meter()
 		if not raider.is_empty():return raider
@@ -485,6 +491,15 @@ func _bearing() -> void:
 	var tint:=Dial.CYAN if fuel>.23 else ALERT
 	draw_arc(WINCH,24,PI*.18,PI*.82,32,Color("081021"),6,true)
 	if fuel>0:draw_arc(WINCH,24,PI*.82-PI*.64*fuel,PI*.82,32,tint,3.5,true)
+	if fuel<.999 or _active=="rope":
+		var label:="喷气   %.2f s"%dive.jet_fuel
+		var r:=Rect2(1187,257,226,37)
+		Dial.backing(self,r,11.)
+		Dial.readout(self,Vector2(1257,275),label,figure_px(17),tint)
+		var x:=1334.
+		draw_rect(Rect2(x,272,67,7),Color("365167"))
+		draw_rect(Rect2(x,272,67*fuel,7),tint)
+		if dive.jet_delay>0. and dive.grounded:draw_rect(Rect2(x,272,2,7),Dial.WARM)
 
 
 func _tool(id: String, icon: String, at: Vector2, size: float, selected := false) -> void:
@@ -618,6 +633,11 @@ func _guardian() -> void:
 func _status() -> void:
 	var line := ""
 	var tint := ALERT
+	if dive.ambience.corrosion>0 and not dive.recovering:
+		var burn:="毒水" if dive.ambience.liquid_contact else "毒雾"
+		var hue:=Color("d8ef81")
+		Dial.backing(self,Rect2(208,120,196,36),12.)
+		Dial.readout(self,Vector2(306,137),burn+"  −%d / 秒"%dive.ambience.corrosion,figure_px(19),hue)
 	if dive.recovering:
 		line = "返航中"
 		tint = Dial.SEA
@@ -625,8 +645,6 @@ func _status() -> void:
 		line = "机械臂锁止  %.1f s"%dive.life.arm_lock()
 	elif dive.exposure == "lava":
 		line = "高温灼伤"
-	elif dive.ambience.poisoned and not dive.ambience.filtering:
-		line = "毒水侵蚀" if dive.intake=="swamp" else "毒雾侵蚀"
 	elif dive.ambience.filling:
 		line = "正在补氧"
 		tint = Dial.SEA

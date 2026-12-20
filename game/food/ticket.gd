@@ -18,6 +18,7 @@ var alien := false
 var courier := false
 var bento := false
 var whale := false
+var tasting := -1
 var ink := Art.BROWN
 var focused := false
 var fill := 0
@@ -52,12 +53,15 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 	courier = guest.get("courier",false)
 	bento = guest.has("bento")
 	whale = bento and guest.ingredient=="pearls"
+	tasting=guest.get("tasting",-1)
 	var heading := Shift.GUESTS[guest.kind][0] as String if not guest.is_empty() else "空座"
 	var description := "%02d 桌   %s" % [index + 1, heading]
 	if alien:
 		description += "   ·   星际旅客"
 	if courier:
 		description += "\n夜航专列  ·  捎来泊位的消息"
+	if tasting>=0:
+		description+="\n%s　·　小碟另付 %d 星币"%[Shift.Tasting.TITLE[tasting],Shift.Tasting.EXTRA[tasting]]
 	var note := ""
 	var mark := ""
 	var ratio := 0.0
@@ -129,7 +133,7 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 	condition.text = note
 	fill = roundi((size.x - 48) * clampf(ratio, 0, 1))
 	display.visible = not state.is_empty() and state != "leave"
-	var stamp := hash([state, dish, garnish, mark, alien, courier, bento, whale, fill, focused, ink, queued_now])
+	var stamp := hash([state, dish, garnish, mark, alien, courier, bento, whale, tasting, fill, focused, ink, queued_now])
 	if stamp != last_stamp:
 		last_stamp = stamp
 		queue_redraw()
@@ -151,6 +155,7 @@ func _draw() -> void:
 			draw_texture_rect(icon,Rect2(x+10,63+lift,31,31),false)
 		if alien and badge.text.is_empty():
 			Cast.item(self,Vector2(w-25,55+lift),"shuttle",2.3)
+		if tasting>=0:preload("res://game/food/wild_tray.gd").dish(self,Vector2(w-24,85+lift),tasting,2)
 		var bar_tint := Color("48bda6")
 		if state == "arrive":
 			bar_tint = Color("bc997c")

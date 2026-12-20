@@ -23,7 +23,7 @@ func prepare(seed_id:int,place:int)->void:
 	Game.new_game("endless" if seed_id else "story",seed_id)
 	Game.go("base")
 	Game.s.repaired=3
-	Game.s.protection={"bit":8,"mask":3,"rod":3,"lamp":3,"shell":3}
+	Game.s.protection={"bit":8,"mask":3,"rod":3,"lamp":3,"shell":3,"jet":3}
 	for part in Game.s.gear:Game.s.gear[part]=4
 	if place:check(Game.move_district(place),"Unlocked mineral field")
 

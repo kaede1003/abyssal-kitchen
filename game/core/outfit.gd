@@ -3,8 +3,8 @@ extends RefCounted
 ## to the dive, and equipment purchases never alter ship or combat gear.
 const Habitats = preload("res://game/world/habitats.gd")
 const Catalog = preload("res://game/core/catalog.gd")
-const IDS := ["bit","mask","rod","lamp","shell"]
-const LABEL := {"bit":"破层钻头","mask":"防毒面具","rod":"避雷针","lamp":"探照头灯","shell":"隔热甲"}
+const IDS := ["bit","mask","rod","lamp","shell","jet"]
+const LABEL := {"bit":"破层钻头","mask":"防毒面具","rod":"避雷针","lamp":"探照头灯","shell":"隔热甲","jet":"喷气背包"}
 const LIMIT := [19,31,43,63,84,108,132,160,192]
 const FIELD_ONLY := ["carapace","antitoxin"]
 const SOURCES := {
@@ -13,6 +13,11 @@ const SOURCES := {
 	5:["东 76 · 72 m","毒沼琥珀"],
 	6:["西 52 · 92 m","焚脉傀儡"]
 }
+const JET:=[.64,.88,1.16,1.50]
+const CHARGE:=[.36,.46,.59,.76]
+const SETTLE:=[.38,.30,.23,.15]
+const POISON:=[9,5,2,0]
+const FUME:=[9,4,0,0]
 const FILTER := [.90,.54,.23,0.0]
 const SHOCK := [14,9,4,0]
 const HEAT := [8,5,2,0]
@@ -30,9 +35,13 @@ const PRICES := {
 		{"credits":590,"ore":5,"crystal":4,"chip":2},
 		{"credits":735,"ore":6,"crystal":5,"chip":3}],
 	"mask":[
-		{"credits":35,"stone":1,"ore":1},
-		{"credits":85,"ore":2,"crystal":1},
-		{"credits":145,"crystal":2,"chip":1}],
+		{"credits":75,"stone":1,"ore":2},
+		{"credits":120,"ore":1,"crystal":2},
+		{"credits":195,"crystal":2,"chip":1}],
+	"jet":[
+		{"credits":60,"ore":2},
+		{"credits":135,"chip":1,"crystal":2},
+		{"credits":235,"relic":1,"chip":2}],
 	"rod":[
 		{"credits":55,"ore":2},
 		{"credits":115,"ore":2,"crystal":2},
@@ -83,10 +92,33 @@ static func cost(state: Dictionary, id: String, core:=false) -> Dictionary:
 	return bill
 
 
+# Blueprints come from field evidence. No second core, repeated gathering,
+# or unspent quest item is required. Older small caves lack these encounters.
+static func requirement(state:Dictionary,id:String)->String:
+	if id not in ["mask","jet"] or not state.world.get("journey",false):return ""
+	var facts:Dictionary=state.get("discoveries",{})
+	var native:Dictionary=state.world.atlas.get("wilds",{})
+	var rank:=level(state,id)
+	if rank>=3:return ""
+	if rank==1:
+		if facts.has("harvest/pearls") or native.has("1"):return ""
+		return "38 米护送飞鳍或 48 米采月白蚌"
+	if id=="jet":
+		if rank==0:
+			if facts.has("event/rescue") or facts.has("event/tune") or native.has("0"):return ""
+			return "12 米救灯雀或 16 米培育菇伞"
+		if facts.has("elite/92") or facts.has("hunt/moth") or native.has("3"):return ""
+		return "92 米击败傀儡或 104 米猎刃枭"
+	if rank==0:
+		if facts.has("elite/26") or facts.has("hunt/ram") or state.world.get("elites",{}).has("26"):return ""
+		return "26 米击败岩蟹或 36 米猎牦王"
+	return "" if facts.has("harvest/antitoxin") else "72 米采回毒沼琥珀"
+
+
 static func purchase(id: String,core:=false) -> bool:
 	var state := Game.s
 	var bill := cost(state,id,core)
-	if state.phase != "base" or bill.is_empty() or not Game.pay(bill):
+	if state.phase != "base" or bill.is_empty() or not requirement(state,id).is_empty() or not Game.pay(bill):
 		return false
 	if not state.has("protection"):
 		state.protection = {}

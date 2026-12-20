@@ -21,10 +21,14 @@ static func _walk(d,target:Vector2,spot:Vector2)->void:
 	elif absf(delta.x)<11 and absf(delta.y)>12:
 		drill=Vector2(0,signf(delta.y))
 	if delta.y< -9:
-		if d.grounded and d.jet_fuel<.26:
+		# Swim against the current below the return prism. Reeling at
+		# this point pulls back to the last lateral bend in the hose.
+		if d.wet() and d.jet_fuel<.26:
+			if d.vel.y> -50.:_press(d,KEY_SPACE)
+		elif d.grounded and d.jet_fuel<.26:
 			_press(d,KEY_SPACE)
 		elif d.jet_fuel>.15 and d.vel.y> -minf(140.,sqrt(absf(delta.y)*480.)):d.jet_held=true
-		elif absf(delta.x)<8 and d.jet_fuel<=.15 and d.vel.y>=0:
+		elif absf(delta.x)<8 and d.jet_fuel<=.15 and d.vel.y>=0 and d.rope.bends.size()==1:
 			d.advance(DT,0,false,true,drill)
 			return
 	if dir and absf(delta.y)<19 and d.find_tile(drill)==d.NONE:
@@ -70,4 +74,10 @@ static func step(d,site:Dictionary,choice:=0)->void:
 		return
 	if stop.is_finite() and delta.length()<28. and d.actor.distance_to(stop)>35.:
 		point=stop
+	if site.index==3 and t.stage==4:
+		# A down input would drop through the calyx opened by the beetle.
+		# Let the feet land and walk back over the already cleared gallery.
+		var steer:=signi(roundi(delta.x)) if absf(delta.x)>5. else 0
+		d.advance(DT,steer,false,delta.y < -18.)
+		return
 	_walk(d,point,stop)

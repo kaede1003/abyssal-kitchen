@@ -32,7 +32,7 @@ func _campaign()->bool:
 	else:
 		Game.new_game("endless",star if star else 51)
 		Game.go("base")
-		Game.s.protection={"bit":7,"mask":3,"rod":3,"lamp":3,"shell":3}
+		Game.s.protection={"bit":7,"mask":3,"rod":3,"lamp":3,"shell":3,"jet":3}
 		for k in Game.s.gear:Game.s.gear[k]=4
 		Game.Arsenal.fit(Game.s,"pulse",[],3)
 	var trip:Dictionary=Game.Convoy.manifest(Game.s)[0]

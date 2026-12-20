@@ -16,6 +16,8 @@ var fish:Array[Dictionary]=[]
 var shoals:Dictionary={}
 var active:=false
 var poisoned:=false
+var corrosion:=0
+var liquid_contact:=false
 var filtering:=false
 var filling:=false
 var rate:=1.0
@@ -242,16 +244,22 @@ func tick(d,dt:float)->void:
 	var ambient:=false
 	if d.field_kit and not d.fauna.boss_active:
 		ambient=Kit.danger(Biomes.zone_at(cell_at.x,cell_at.y,d.cave.seed_id,Game.s.climate),cell_at.y)=="mask"
-	# A legacy basin has no filter workshop, even for a submerged vault.
-	var toxin:bool=d.cave.continental and d.intake=="swamp"
-	poisoned=toxin or (not d.submerged and (gas.has(cell_at) or ambient))
-	filtering=poisoned and Kit.level(Game.s,"mask")>=1
-	if poisoned and not filtering:
+	liquid_contact=d.cave.continental and (d.intake=="swamp" or d.exposure=="swamp")
+	var cloud:bool=not d.submerged and gas.has(cell_at)
+	poisoned=liquid_contact or (not d.submerged and (cloud or ambient))
+	var rank:=Kit.level(Game.s,"mask")
+	filtering=poisoned and rank>0
+	corrosion=0
+	if liquid_contact:
+		corrosion=Kit.POISON[rank]
+		if d.intake!="swamp":corrosion=ceili(.5*corrosion)
+	if cloud:corrosion=maxi(corrosion,Kit.FUME[rank])
+	elif ambient and not d.submerged and rank==0:corrosion=maxi(corrosion,6)
+	if corrosion>0:
 		_dose+=dt
 		if _dose>=1.0:
 			_dose-=1.0
-			if toxin:d.hurt(5,d.actor,"毒水侵蚀")
-			else:d.hurt(9 if gas.has(cell_at) else 6,d.actor,"毒雾侵蚀")
+			d.corrosion(corrosion,"毒水侵蚀" if liquid_contact else "毒雾侵蚀")
 	else:
 		_dose=maxf(0.0,_dose-dt*.45)
 	_state.dose=_dose

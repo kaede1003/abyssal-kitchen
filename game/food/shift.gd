@@ -14,6 +14,7 @@ const Research = preload("res://game/core/research.gd")
 const Regulars=preload("res://game/food/regulars.gd")
 const Letter=preload("res://game/food/convoy_letter.gd")
 const Bento=preload("res://game/food/convoy_bento.gd")
+const Tasting=preload("res://game/food/wild_tasting.gd")
 const Forage=preload("res://game/food/forage_menu.gd")
 const DISHES := ["soup", "grill", "skewer", "rice", "feast", "bread"]
 # Optional deep ingredients improve the matching main course, independently
@@ -274,6 +275,10 @@ func reserve_course(id:String,sample:="")->bool:
 	return Chef.reserve(self,id,sample)
 
 
+func taste(index:int)->bool:
+	return Tasting.toggle(d,index)
+
+
 func begin(docking_delay: float = 0.0) -> bool:
 	if d.stage != "prep" or not is_same(d,Game.s.dinner) or not style_issue().is_empty():return false
 	if not Chef.valid_booking(self):return false
@@ -284,6 +289,7 @@ func begin(docking_delay: float = 0.0) -> bool:
 	Regulars.seat(d)
 	Style.prepare(d,id,REGULARS,level("guard"))
 	Chef.seat(d)
+	Tasting.begin(d)
 	d.shuttle = Shuttle.manifest(d)
 	d.stage = "service"
 	d.next = maxf(0.0, docking_delay)
@@ -308,6 +314,7 @@ func _arrival() -> void:
 	})
 	guest.ingredient = Chef.ingredient(guest) if guest.has("chef_order") else _ingredient(guest.dish)
 	Bento.assign(d,guest)
+	Tasting.assign(d,guest)
 	Letter.assign(Game.s,d,guest)
 	d.slots[seat] = guest
 	d.index += 1
@@ -420,6 +427,7 @@ func _cook(index: int, lane: String) -> void:
 	guest.duration *= Style.cook_factor(style_id(),level("cook"))
 	guest.duration = Weather.cook_time(d,guest.duration)
 	guest.lane = lane
+	Tasting.plate(d,guest)
 	guest.time = 0.0
 	cue.emit("cook", index, "")
 
@@ -431,7 +439,7 @@ func tea() -> bool:
 	d.tea_time = 1.5
 	for guest in d.slots:
 		if guest.get("state") == "wait":
-			guest.wait += TEA_SECONDS
+			guest.wait += TEA_SECONDS+(3. if d.report.get("tasting_style")==0 else 0.)
 	cue.emit("tea", -1, "")
 	return true
 
@@ -540,6 +548,8 @@ func _deliver(i: int) -> void:
 	# Charge the single fixed course after computing tips. A pearl boat
 	# cannot also earn a second pearl-rice surcharge.
 	if guest.has("bento"):base+=Bento.deliver(d,guest)
+	if guest.has("tasting"):base+=Tasting.deliver(d,guest)
+	bonus+=Tasting.tip(d,guest)
 	guest.paid = base + bonus
 	Style.receipt(report,guest)
 	guest.bonus = bonus

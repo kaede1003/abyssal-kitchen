@@ -49,6 +49,7 @@ var _ensemble: AudioStreamSynchronized
 var _fade_left := 0.0
 
 var _voices: Array[AudioStreamPlayer] = []
+var _breath_voice: AudioStreamPlayer
 var _one_shots := {}
 var _last_time := {}
 var _last_variant := {}
@@ -232,7 +233,20 @@ func fx(id: String, pan: float = 0.0) -> void:
 	_play(id, pan)
 
 
-func _play(id: String, pan: float) -> void:
+# Bubble cues are also used by wildlife, plants and collectibles. Only
+# the diver's own breath should be cut short on surfacing or recall.
+func exhale() -> void:
+	if _breath_voice and _breath_voice.playing:return
+	if _shutdown_at<0 and _master>0 and _fx_level>0:_play("bubble",0.,true)
+
+
+func stop_breath() -> void:
+	if _breath_voice:
+		_breath_voice.stop()
+		_breath_voice=null
+
+
+func _play(id: String, pan: float, breath:=false) -> void:
 	var now := Time.get_ticks_msec()
 	var elapsed := now - int(_last_time.get(id,-10000))
 	if elapsed < int(COOLDOWN_MS.get(id,36)):
@@ -246,6 +260,8 @@ func _play(id: String, pan: float) -> void:
 		return
 	_last_time[id] = now
 	var variation := float(PITCH_JITTER.get(id,0.0))
+	if voice==_breath_voice:_breath_voice=null
+	if breath:_breath_voice=voice
 	voice.stream = stream
 	voice.pitch_scale = 1.0 + _rng.randf_range(-variation,variation)
 	voice.volume_db = -2.7 if elapsed < 260 and not important else 0.0

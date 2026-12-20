@@ -83,23 +83,28 @@ func _filter()->void:
 	pool("swamp",54)
 	check(d.exposure=="swamp" and not d.submerged,"Boots in poison, intake above water")
 	_breaths(70)
-	check(d.hp==d.hp_max and not d.ambience.poisoned,"Shallow contact keeps intake clean")
+	check(d.hp==d.hp_max-5 and d.ambience.poisoned,"Boots corrode even with a dry intake")
+	check(not d.submerged and d.ambience.corrosion==5,"Skin contact uses half dose")
+	d.ambience._dose=0.
+	d.invincible=99.
 	for level in 4:
 		Game.s.protection.mask=level
 		d.oxygen=150.0
+		d.hp=d.hp_max
 		var hp:float=d.hp
 		pool("swamp",125)
 		_breaths(300)
 		var rate:float=2.0+d.Outfit.FILTER[level]
 		check(is_equal_approx(d.oxygen,150.0-5.0*rate),"Toxic oxygen rate at mask "+str(level))
 		check(d.ambience.poisoned and d.ambience.filtering==(level>0),"Filter detects liquid")
-		check(d.hp==hp-(25 if level==0 else 0),"Mask stops liquid damage")
+		check(d.hp==hp-[45,25,10,0][level],"Graded liquid protection during combat immunity")
+		check(d.invincible>0,"Poison cannot reset combat immunity")
 		print("Toxin L",level," · HP ",d.hp," O2 ",snappedf(d.oxygen,.01))
 	pool("water",125)
 	_breaths(70)
 	check(not d.ambience.poisoned and not d.ambience.filtering,"Clear water purges toxin")
 	Game.s.protection.mask=0
-	d.hp=5
+	d.hp=9
 	pool("swamp",125)
 	_breaths(61)
 	check(d.hp==0 and d.death_cause=="毒水侵蚀","Toxin is lethal under sustained exposure")

@@ -1,5 +1,22 @@
 # 里程碑技术验收
 
+## M11 逐潮纪
+
+[逐潮纪装备与栖地](M11逐潮纪.md)列出采样条件、图纸与实测指标。Godot 4.7.2，模拟输入按每秒 60 个物理步进。默认复算只需要 Python 3、Node.js 与归档 JSON。全新驾驶会生成独立的临时存档。
+
+~~~sh
+python3 tools/balance/night.py artifacts/m11 --wilds
+godot --headless --import
+python3 tools/balance/night.py artifacts/replay --wilds --run --logs artifacts/replay/logs --current artifacts/replay/ledger.json
+godot --headless --fixed-fps 60 --audio-driver Dummy res://tests/story_campaign.tscn -- --chapters --convoy --crossroads --wilds --checkpoints="$PWD/artifacts/mornings"
+godot --resolution 1280x720 --disable-vsync --fixed-fps 24 --audio-driver Dummy res://tests/wild_watch.tscn -- --wild-slots="$PWD/artifacts/mornings/wilds" --wild-start=2 --pick=0 --action-only --hd --movie="$PWD/artifacts/e2.mp4"
+~~~
+
+- 标准回归添加 biosphere、wild_root、wild_shoal、wild_drift、wild_crown、wild_tasting 和 bubble_boundaries。jet_test 在同一 15 米竖井对比四级背包，immersion_test 覆盖足部接触、满浸、出水、持续致死和战斗无敌。air_test 覆盖混合反应与透墙检查，protection_test 加 --amber 检查 72 米采集及后续破层。高级解谜样例显式使用相应的中高级背包。低配长虫和螳虾战保留原输入。
+- 四条主策略分别经过四、四、二、二个栖地。两个经典时钟独立运行。快速时钟另跑 --early-jet 作为购买时点对照。地方样本沿用 35 个种子，逐个从游戏内生成变体索引。m11-ecology.json 还归档了试验场的喷气、毒液数据与野外回放时间。运行 --run 会重新驾驶故事路线、购买时点对照与无尽 51 号专列，其他独立夹具用归档值。
+- 录像复核可用 --wild-start=0 至 3。--pick=0 留种，1 采鲜。--action-only 略过赶路，--dive-only 略过地表和晚市。影片的第 4 站取主动委托路线，前 3 站取地层考察。四段均检查恢复时的游戏日与存档摘要。毒池对照在降低连续毒伤的红闪强度之前录制，鲸骨探索段展示减弱后的红闪。每段均保留录像对应的情节与物资。
+- tests/toxin_watch.tscn 使用 --mask=0 或 3、--tempo=1.6、--hd 和 --movie=绝对路径。tests/jet_test.tscn 使用 --flight=绝对目录导出 12 fps 的两段轨迹。tools/review/tidefilm.py 需要 ffmpeg，设置 CJK_FONT 可指定中文字库。源目录包含 toxin0.mp4、toxin3.mp4、flight/、e0.mp4 至 e3.mp4、pics/ 下的 mask.jpg、jet.jpg、tray.jpg。图中明确区分对照池、回放和备餐测试画面。--photos 和 --clip 可把截图与视频嵌进单文件对比报告。
+
 ## M10 回声栈道
 
 [同档对照和模型解释](M10回声栈道.md)记录了三种末站走法、古门偏转、九组螳虾输入和失败恢复。Godot 4.7.2 物理步长 60 Hz。以下命令在工程根运行。Python 3、Node.js 用于复算，录制另需图形环境与 ffmpeg。

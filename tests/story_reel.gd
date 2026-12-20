@@ -306,7 +306,10 @@ func _hunt(goal:int)->void:
 		Game.give("carapace")
 		if goal==92:Game.give("antitoxin")
 		_outfit("bit",3 if stage==1 else 5)
-	for item in ["rod","lamp","mask","shell"]:_outfit(item,level)
+	for item in ["rod","lamp","shell"]:_outfit(item,level)
+	# This highlights reel skips the pearl and amber expeditions. It
+	# cannot use their blueprints. The full campaign exercises all tiers.
+	if stage>0:_outfit("mask",1)
 	for item in ["rope","armor","oxygen"]:_gear(item,tier)
 	for item in ["drill","pulse"]:_gear(item,level)
 	Game.s.weapon="pulse"

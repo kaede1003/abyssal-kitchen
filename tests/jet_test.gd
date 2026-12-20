@@ -14,10 +14,11 @@ func check(ok:bool, why:String)->void:
 		errors+=1
 		push_error(why)
 
-func shaft(water:bool)->void:
+func shaft(water:bool,grade:=3)->void:
 	if is_instance_valid(d):d.free()
 	Game.new_game("story")
 	Game.go("base")
+	Game.s.protection.jet=grade
 	Game.start_dive()
 	d=Dive.new()
 	d.size=Vector2(1440,810)
@@ -51,8 +52,34 @@ func record(tick:int)->void:
 	img.save_png(OS.get_environment("SHOTS").path_join("jet%04d.png"%frames))
 	frames+=1
 
+# Paired visual check. Camera, start position, rope and input schedule
+# stay identical. Export every fifth physics step, then play at 12 fps.
+func _comparison(folder:String)->void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	for grade in [0,3]:
+		shaft(false,grade)
+		for k in 150:step()
+		d.jet_held=true
+		var n:=0
+		for k in 246:
+			step()
+			if k%5!=0:continue
+			await RenderingServer.frame_post_draw
+			var frame:=get_viewport().get_texture().get_image()
+			check(frame.save_jpg(folder.path_join("jet%d-%02d.jpg"%[grade,n]),.96)==OK,"Flight view")
+			n+=1
+	d.free()
+	await Sound.shutdown()
+	print("JET PAIR · ",checks," frames | ",errors," failed")
+	get_tree().quit(int(errors>0))
+
+
 func _ready()->void:
 	Game.test_mode=true
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--flight=") and DisplayServer.get_name()!="headless":
+			await _comparison(arg.trim_prefix("--flight="))
+			return
 	shaft(false)
 	for i in 130:
 		step()
@@ -90,6 +117,34 @@ func _ready()->void:
 	d.rope.max_length=130
 	for i in 80:step()
 	check(d.hp==d.hp_max and not d.grounded,"Taut cable is not a solid landing")
+	var previous:=0.
+	for level in 4:
+		shaft(false,level)
+		for tick in 125:step()
+		var capacity:float=d.jet_fuel
+		var start:float=d.actor.y
+		d.jet_held=true
+		var burn:=0
+		while d.jet_fuel>.0001 and burn<121:
+			step()
+			burn+=1
+		var climb:float=(start-d.actor.y)/20.
+		check(absf(burn*DT-capacity)<=DT and absf([.64,.88,1.16,1.50][level]-capacity)<.001,"Rated thrust "+str(level))
+		check(climb>previous+1. and climb<=capacity*7.1,"Useful thrust increases with rank")
+		previous=climb
+		for tick in 180:
+			if d.grounded:break
+			step()
+		check(d.grounded and d.jet_fuel==0.,"A head bump or a skim cannot charge the tank")
+		d.sync_save()
+		check(is_equal_approx(d.jet_delay,Game.s.dive.jet_delay),"Save landing delay")
+		var refill:=0
+		while d.jet_fuel<capacity and refill<200:
+			step()
+			refill+=1
+		var seconds:float=d.Outfit.SETTLE[level]+capacity/d.Outfit.CHARGE[level]
+		check(absf(refill*DT-seconds)<DT*2,"Grounded recovery with delay")
+		print("FLIGHT ",JSON.stringify({"level":level,"tank":capacity,"metres":snappedf(climb,.01),"refill":snappedf(refill*DT,.01)}))
 	d.free()
 	await Sound.shutdown()
 	print("JET · %d checks | %d failed"%[checks,errors])

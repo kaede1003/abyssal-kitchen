@@ -282,6 +282,17 @@ func _rush(d,dt:float)->void:
 		if not task.struck:d.hint("让花苞夹在你和虫巢之间，再引一次。")
 
 
+# The flower unrolls a load-bearing frond along the cleared charge path.
+# Its position derives from the existing impact receipt, including reloads.
+func rail(d,drop:float)->float:
+	if site.index!=3 or drop<=0. or not task.get("struck",false):return drop
+	var pod:=corner(3)
+	var from:=corner(1)
+	if d.actor.x<minf(from.x,pod.x)-10. or d.actor.x>maxf(from.x,pod.x)+10.:return drop
+	var gap:float=pod.y+10.-d.actor.y-d.FOOT.y
+	return maxf(0.,gap) if gap>=-.01 and gap<drop else drop
+
+
 func tick(d,dt:float)->void:
 	if not active() or d.recovering or d.hp<=0:return
 	task.age+=dt

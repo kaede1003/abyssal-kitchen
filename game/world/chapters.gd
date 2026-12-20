@@ -1,4 +1,4 @@
-extends RefCounted
+extends "res://game/world/field_group.gd"
 ## Eight physical encounters, local to the planet. Register by immutable
 ## index, never by array position in a filtered UI or by quest name.
 const Tide=preload("res://game/world/tide_chapter.gd")
@@ -20,7 +20,6 @@ const GIFTS:=[
 	[{"relic":2,"chip":1},{"chip":3,"crystal":2}],
 	[{"cinder":1,"chip":3},{"cinder":1,"relic":2}],
 	[{"yeast":3},{"yeast":3}]]
-var parts:Dictionary={}
 
 
 static func manifest(s:Dictionary)->Array:
@@ -97,13 +96,6 @@ func setup(d,saved:Dictionary)->void:
 		part.setup(d)
 
 
-func packed()->Dictionary:
-	var data:={}
-	for i in parts:
-		if not parts[i].task.is_empty():data[str(i)]=parts[i].task.duplicate(true)
-	return data
-
-
 func land(game,dead:bool)->void:
 	var s:Dictionary=game.s
 	if s.phase=="dive" and parts.has(6):Rail.land(s,parts[6],dead)
@@ -120,50 +112,3 @@ func land(game,dead:bool)->void:
 		for item in goods:game.give(item,goods[item])
 		game.log_line(part.site.title+" · "+part.site.choices[choice]+" · "+game.Keepsakes.NAMES[i])
 		game.notice(part.site.title+" · "+game.cost_text(goods))
-
-
-func use(d,pointer:=Vector2.INF)->bool:
-	for part in parts.values():
-		if not part.task.get("returning",false) and part.use(d,pointer):return true
-	return false
-
-
-func tip(d,p:Vector2)->String:
-	for part in parts.values():
-		if part.task.get("returning",false):continue
-		var text:String=part.tip(d,p)
-		if not text.is_empty():return text
-	return ""
-
-
-func paint(d,c:CanvasItem,cam:Vector2,t:float)->void:
-	for part in parts.values():part.paint(d,c,cam,t)
-
-
-func foreground(d,c:CanvasItem,cam:Vector2,t:float)->void:
-	for part in parts.values():part.foreground(d,c,cam,t)
-
-
-func tick(d,dt:float)->void:
-	for part in parts.values():
-		if d.hp>0 and not part.task.get("returning",false):part.tick(d,dt)
-
-
-func lamp(d)->void:
-	for part in parts.values():
-		if not part.task.get("returning",false):part.lamp(d)
-
-
-func on_shot(d,direction:Vector2,travel:=0.)->void:
-	for part in parts.values():
-		if not part.task.get("returning",false):part.on_shot(d,direction,travel)
-
-
-func on_drill(d,aim:Vector2,dt:float)->void:
-	for part in parts.values():
-		if not part.task.get("returning",false):part.on_drill(d,aim,dt)
-
-
-func rail(d,drop:float)->float:
-	for part in parts.values():drop=part.rail(d,drop)
-	return drop

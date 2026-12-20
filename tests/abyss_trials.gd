@@ -103,7 +103,7 @@ func route(i:int,seed_id:int)->void:
 	Game.go("base")
 	Game.s.repaired=[1,1,2,3][i]
 	var kit:int=[2,2,3,3][i] if tiered else 3
-	Game.s.protection={"bit":[3,4,6,8][i] if tiered else 8,"lamp":kit,"rod":kit,"shell":kit,"mask":kit}
+	Game.s.protection={"bit":[3,4,6,8][i] if tiered else 8,"lamp":kit,"rod":kit,"shell":kit,"mask":kit,"jet":kit}
 	for k in Game.s.gear:Game.s.gear[k]=[3,3,4,4][i] if tiered else 4
 	var rank:int=[2,2,3,4][i] if tiered else 4
 	Game.s.gear.drill=rank

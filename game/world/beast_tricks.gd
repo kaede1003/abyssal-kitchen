@@ -104,7 +104,7 @@ static func step(f,m:Dictionary,dt:float)->void:
 			blocked=true
 			break
 		if m.pattern=="slag" and d.cave.fluid_at(spot) in ["water","swamp"]:
-			d.view.bubbles(spot,"water")
+			d.view.bubbles(spot,d.cave.fluid_at(spot))
 			Sound.fx("hiss")
 			blocked=true
 			break

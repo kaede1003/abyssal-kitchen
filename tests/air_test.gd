@@ -148,7 +148,7 @@ func _basin()->void:
 	check(c.tile(2,18)=="obsidian" and d.ambience.poisoned and d.hp<d.hp_max,"Toxic quench injures the nearby pilot")
 	check(not d.ambience.gas.has(Vector2i(7,17)),"Solid wall blocks gas")
 	var hp:float=d.hp
-	Game.s.protection.mask=1
+	Game.s.protection.mask=2
 	for i in 180:
 		d._tick_timers(DT)
 		d.ambience.tick(d,DT)

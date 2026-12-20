@@ -56,7 +56,10 @@ var intake := "air"
 var grounded := false
 var climbing := false
 # The old suspended flag is animation state only. No free-space brake.
-const JET_CAPACITY := 1.5
+# Other field effects fill a fraction of the equipped tank.
+var JET_CAPACITY:=1.5
+var jet_grade:=3
+var jet_delay:=0.0
 const REPAIR_WAIT:=4.5
 var repair_wait:=0.0
 var jet_fuel := JET_CAPACITY
@@ -98,6 +101,8 @@ var reflector:=preload("res://game/world/gate_reflector.gd").new()
 var convoy:=preload("res://game/world/convoy.gd").new()
 var express:=preload("res://game/world/express_winch.gd").new()
 var saga:=preload("res://game/world/chapters.gd").new()
+var partner:=preload("res://game/world/symbiont.gd").new()
+var wilds:=preload("res://game/world/biosphere.gd").new()
 var trek:=preload("res://game/world/hidden_cache.gd").new()
 var trials:=preload("res://game/world/abyss_trials.gd").new()
 var lifeboat:=preload("res://game/world/lifeboats.gd").new()
@@ -120,7 +125,10 @@ var _coyote := 0.0
 var _walk_time := 0.0
 var impact:=preload("res://game/world/drill_impact.gd").new()
 var _drill_material:=""
+const INTAKE_OFFSET:=Vector2(0,-3)
 var _bubble_time := 0.0
+var _vent_wet:=false
+var _wake_pending:=false
 var _alarm_time := 0.0
 var _combat_time := 0.0
 var _recall_time := 0.0
@@ -200,6 +208,9 @@ func _ready() -> void:
 	death_cause = saved.get("death", "")
 	_braked = saved.get("braked", not cave.solid(int(s.site_x), 0))
 	repair_wait=clampf(saved.get("repair_wait",0.0),0.0,REPAIR_WAIT)
+	if field_kit:jet_grade=Outfit.level(s,"jet")
+	JET_CAPACITY=Outfit.JET[jet_grade]
+	jet_delay=clampf(saved.get("jet_delay",0.),0.,Outfit.SETTLE[jet_grade])
 	jet_fuel = clampf(saved.get("jet", JET_CAPACITY),0.0,JET_CAPACITY)
 	fall_distance = maxf(0.0,saved.get("fall",0.0))
 	rope.setup(cave, Vector2((int(s.site_x) + 0.5) * TILE, -FOOT.y),
@@ -232,6 +243,8 @@ func _ready() -> void:
 	convoy.setup(self,saved.get("convoy",{}))
 	express.setup(self)
 	saga.setup(self,saved.get("chapters",{}))
+	partner.setup(Game.Biosphere.slot(Game.s) if combat_tuning.is_empty() else -1,saved.get("symbiont",{}))
+	wilds.setup(self,saved.get("wilds",{}))
 	trek.setup(self,saved.get("hidden",{}))
 	trials.setup(self,saved.get("trials",{}))
 	lifeboat.setup(self,saved.get("lifeboat",{}))
@@ -261,13 +274,17 @@ func sync_save() -> void:
 		"death": death_cause, "rope": rope.packed(), "braked": _braked,
 		"reload": strike_cooldown, "interval": strike_interval, "siphon": siphon_timer,
 		"projectiles":projectiles.packed(),"rhythm":fauna.rhythm.packed(),
-		"foes": fauna.packed(), "jet": jet_fuel, "fall": fall_distance, "repair_wait":repair_wait,
+		"foes": fauna.packed(), "jet": jet_fuel, "jet_delay": jet_delay, "fall": fall_distance, "repair_wait":repair_wait,
 	}
 	if lunch_used:Game.s.dive.lunch_used=true
 	var deflector:=reflector.packed()
 	if not deflector.is_empty():Game.s.dive.reflector=deflector
 	var journey:=convoy.packed()
 	if not journey.is_empty():Game.s.dive.convoy=journey
+	var companion:=partner.packed()
+	if not companion.is_empty():Game.s.dive.symbiont=companion
+	var wild:=wilds.packed()
+	if not wild.is_empty():Game.s.dive.wilds=wild
 	var chapters:=saga.packed()
 	if not chapters.is_empty():Game.s.dive.chapters=chapters
 	if not trek.task.is_empty():Game.s.dive.hidden=trek.packed()
@@ -351,6 +368,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						fauna.Hound.light(self)
 						trials.lamp(self)
 						saga.lamp(self)
+						wilds.lamp(self)
+						partner.lamp(self)
 						convoy.lamp(self)
 					KEY_T: reload_weapon()
 					KEY_F: jet_held=true
@@ -369,7 +388,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					collect_cache()
 					get_viewport().set_input_as_handled()
 					return
-				if reflector.use(self,pointer()) or field_build.click(self,pointer()) or convoy.use(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
+				if reflector.use(self,pointer()) or field_build.click(self,pointer()) or convoy.use(self,pointer()) or wilds.use(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
 					get_viewport().set_input_as_handled()
 					return
 				if life and life.use(self, tile_at(pointer())):
@@ -386,7 +405,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # Overflow from drilling can land directly on a station. A full bag must
 # not intercept the interaction key forever. Direct clicks stay explicit.
 func _interact()->void:
-	if reflector.use(self) or convoy.use(self) or saga.use(self) or lifeboat.use(self) or trials.use(self) or trek.use(self) or depth_events.use(self):return
+	if reflector.use(self) or convoy.use(self) or wilds.use(self) or saga.use(self) or lifeboat.use(self) or trials.use(self) or trek.use(self) or depth_events.use(self):return
 	if _closest_cache()>=0:
 		collect_cache()
 		return
@@ -424,11 +443,16 @@ func show_card(id: String) -> void:
 		Sound.fx("back" if id.is_empty() else "open")
 
 
+func _exit_tree()->void:
+	if _vent_wet:Sound.stop_breath()
+
+
 func start_recall() -> void:
 	if card != "return" or finished or recovering:
 		return
 	show_card("")
 	recovering = true
+	Sound.stop_breath()
 	suspended = false
 	_recall_time = 0.65
 	convoy.before_recall(self)
@@ -448,6 +472,7 @@ func _finish(dead: bool) -> void:
 	trials.land(Game,dead)
 	trek.land(Game,dead)
 	saga.land(Game,dead)
+	wilds.land(Game,dead)
 	convoy.land(Game,dead)
 	Game.finish_dive(dead, deepest)
 
@@ -570,6 +595,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 				# Alternate projectiles get aim feedback only. Hitscan is resolved in weapon_fire.
 				if stats.has("mode"):
 					saga.on_shot(self,aim)
+					wilds.on_shot(self,aim)
 					convoy.on_shot(self,aim)
 	projectiles.tick(self,dt,shot)
 	_cancel_drill_if_idle(mine)
@@ -578,6 +604,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		_drill(dt)
 		trials.on_drill(self,aim,dt)
 		saga.on_drill(self,aim,dt)
+		wilds.on_drill(self,aim,dt)
 		convoy.on_drill(self,aim,dt)
 	elif _pointer_time > 0.0 and firing <= 0.0:
 		_survey_pointer()
@@ -597,6 +624,8 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		if hp>0:trials.tick(self,dt)
 		if hp>0:trek.tick(self,dt)
 		if hp>0:saga.tick(self,dt)
+		if hp>0:wilds.tick(self,dt)
+		if hp>0:partner.tick(self,dt)
 		if hp>0:convoy.tick(self,dt)
 		if life:life.tick(self,dt)
 		if flora:
@@ -674,9 +703,11 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		fall_distance=0.0
 		vel=Vector2.ZERO
 		climbing=false
+		jet_delay=0.
 		jet_fuel=minf(JET_CAPACITY,jet_fuel+dt)
 		return
 	if reel:
+		jet_delay=Outfit.SETTLE[jet_grade]
 		fall_distance=0.0
 		if not climbing and rope.length > 0.3:
 			Sound.fx("rope")
@@ -718,7 +749,9 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		if wake_delay<=0 and absf(vel.x)+absf(vel.y)>24.0:
 			wake_delay = .17
 			if submerged:
-				view.bubbles(actor + FOOT, exposure)
+				# The movement step still has the previous intake sample.
+				# Emit only after sweeping the body to its new position.
+				_wake_pending=true
 			else:
 				view.burst(actor + Vector2(0, 9.0-18.0*immersion), Color("a1edff") if exposure=="water" else Color("fac787") if exposure=="lava" else Color("acd36c"), 3, 19)
 	else:
@@ -727,6 +760,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		var used:=minf(dt,jet_fuel)
 		jet_fuel=maxf(0.0,jet_fuel-used)
 		if jet_fuel<0.0001:
+			jet_fuel=0.
 			jet_held=false
 			jet_burst=0.0
 		vel.y=move_toward(vel.y,-140.0,used*1280.0)
@@ -738,6 +772,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 	var floor_step:=step
 	if not down and step>0:
 		step=clampf(saga.rail(self,step),0.0,step)
+		step=clampf(wilds.rail(self,step),0.0,step)
 		step=clampf(convoy.rail(self,step),0.0,step)
 	var on_rail:=step<floor_step
 	var old_y:=actor.y
@@ -750,6 +785,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		fall_distance=0.0
 	else:
 		fall_distance+=maxf(0.0,actor.y-old_y)
+	if thrust or not grounded:jet_delay=Outfit.SETTLE[jet_grade]
 	if grounded:
 		if fall_distance>5.0*TILE and before>150.0 and _dry_landing():
 			var harm:=roundf(clampf((fall_distance/TILE-5.0)*4.0,4.0,75.0))
@@ -757,10 +793,12 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 			hurt(harm,actor,"高处坠落")
 			view.burst(actor+FOOT,Color("f7c99b"),11,64)
 		fall_distance=0.0
-		if not thrust:
+		if not thrust and jet_delay>0.:
+			jet_delay=maxf(0.,jet_delay-dt)
+		elif not thrust:
 			var boost:=1.0
 			if keepsake==1:boost=1.75 if tuned else 1.4
-			jet_fuel=minf(JET_CAPACITY,jet_fuel+dt*.82*boost)
+			jet_fuel=minf(JET_CAPACITY,jet_fuel+dt*Outfit.CHARGE[jet_grade]*boost)
 	elif hit or rope.taut:
 		fall_distance=0.0
 	if hit:
@@ -814,11 +852,12 @@ func _breathe(dt: float) -> void:
 				if keepsake==3 and Outfit.level(Game.s,"mask")>=1:drain*=.60 if tuned else .75
 			elif intake=="water":drain*=water_rate()
 			else:drain*=1.55
-			if _bubble_time <= 0.0:
-				_bubble_time = 1.5
-				Sound.fx("hiss" if exposure == "lava" else "bubble")
-			if int(elapsed * 60.0) % 9 == 0:
-				view.bubbles(actor, exposure)
+			if _vent_wet:
+				if _bubble_time <= 0.0:
+					_bubble_time=1.5
+					if intake=="lava":Sound.fx("hiss")
+					else:Sound.exhale()
+				if int(elapsed*60.)%9==0:view.bubbles(actor+INTAKE_OFFSET,intake)
 		ambience.rate+=drain
 		oxygen = maxf(0.0, oxygen - drain * dt)
 	if exposure == "lava":
@@ -840,8 +879,18 @@ func _update_position() -> void:
 	var old := exposure
 	# Sample the actual fluid height on both sides of the hull, even
 	# across two neighbouring cells. A single molten contact is hazardous.
-	intake = cave.fluid_at(actor - Vector2(0, 3))
+	intake = cave.fluid_at(actor + INTAKE_OFFSET)
 	submerged = intake != "air"
+	# The mouth can be clear while the boots are still swimming. The
+	# extra margin applies to the sprite and cue only, never air usage.
+	var was_wet:=_vent_wet
+	_vent_wet=submerged and view!=null and view.bubble_fits(actor+INTAKE_OFFSET,intake)
+	if was_wet and (not _vent_wet or intake=="lava"):
+		Sound.stop_breath()
+	if not _vent_wet:_bubble_time=0.
+	if _wake_pending:
+		_wake_pending=false
+		if _vent_wet:view.bubbles(actor+FOOT,cave.fluid_at(actor+FOOT))
 	exposure = "air"
 	var volume := 0.0
 	for dx in [-4,0,4]:
@@ -876,6 +925,20 @@ func _reveal(cell: Vector2i) -> void:
 		field_kit.lamp if field_kit and combat_tuning.is_empty() else 0)
 
 
+# Exposure is neither a melee strike nor a projectile. Never let it
+# consume or refresh combat immunity, grant fuel, or interrupt movement.
+func corrosion(amount:int,cause:String)->void:
+	if amount<=0 or recovering or hp<=0:return
+	hp=maxf(0.,hp-amount)
+	if hp<=0:death_cause=cause
+	# A prolonged swim should not flash as strongly as a heavy landing.
+	_damage_flash(.10+.01*amount)
+	var hue:=Color("c9ef69")
+	view.burst(actor+FOOT,hue,5,24.)
+	hud.float_text(actor+Vector2.UP*12,"-%d"%amount,hue)
+	Sound.fx("hiss")
+
+
 func hurt(amount: float, source: Vector2, cause: String) -> void:
 	if invincible > 0.0 or recovering or hp <= 0.0:
 		return
@@ -904,7 +967,7 @@ func hurt(amount: float, source: Vector2, cause: String) -> void:
 	Sound.fx("hurt")
 
 
-func _damage_flash()->void:
+func _damage_flash(strength:=.28)->void:
 	if not is_inside_tree():return
 	if not is_instance_valid(flash):
 		flash=ColorRect.new()
@@ -915,12 +978,13 @@ func _damage_flash()->void:
 		flash.size=Vector2(1440,810)
 		add_child(flash)
 	if _flash_tween and _flash_tween.is_valid():_flash_tween.kill()
-	flash.modulate.a=.28 if Game.settings.motion else .09
+	flash.modulate.a=strength if Game.settings.motion else strength*.32
 	_flash_tween=create_tween()
 	_flash_tween.tween_property(flash,"modulate:a",0.0,.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _die() -> void:
+	Sound.stop_breath()
 	var cargo: Dictionary = Game.s.bag.duplicate()
 	if not cargo.is_empty():
 		_store(actor, "lost", cargo)

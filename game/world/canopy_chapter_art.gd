@@ -86,6 +86,20 @@ static func _pearl(rig,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	var hue:Color=rig.color()
 	var stage:int=rig.task.get("stage",0)
 	if stage in [2,3,4]:_light(rig,d,c,cam,t)
+	if rig.task.get("struck",false):
+		var root:Vector2=rig.corner(3)
+		var tip:Vector2=rig.corner(1)
+		var span:=root.distance_to(tip)+20.
+		var side:=root.direction_to(tip)
+		for i in range(0,ceili(span),6):
+			var a:=root+side*(i-10)
+			if not rig.seen(d,a):continue
+			var p:Vector2=(a-cam+Vector2(0,10)).round()
+			var v:=1.+roundf(sin(i*.91+t*2.))
+			c.draw_line(p+Vector2(0,2),p+side*6.+Vector2(0,2),Color("204342"),4)
+			c.draw_line(p,p+side*6.,Color("a7ce68") if i%12 else NECTAR,2)
+			c.draw_line(p+Vector2(0,2),p+side*5.+Vector2(0,5.+v),Color("518556"),2)
+			if i%18==0:Ink._dot(c,p+Vector2(0,v+4),Vector2(2,2),SUN)
 	for i in (4 if stage in [1,2,3,4] else 1):
 		var point:Vector2=rig.corner(i)
 		var tint:Color=(SUN if rig.task.warm else ICE) if i==2 else hue

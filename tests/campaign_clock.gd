@@ -4,11 +4,11 @@ extends "res://tests/story_diversity.gd"
 ## The simulation counts 60 Hz diving, recall, service at the chosen
 ## player-facing speed, and scene transitions separately from CPU time.
 const SETS:={
-	"dash":{"oxygen":2,"armor":3,"mask":2,"lamp":1,"rod":1,"shell":2,"pack":3,"pulse":3},
-	"cargo":{"oxygen":2,"armor":3,"mask":2,"lamp":1,"rod":1,"shell":2,"pack":3,"pulse":3},
-	"light":{"oxygen":2,"armor":3,"mask":1,"lamp":1,"rod":1,"shell":1,"pack":2,"pulse":3},
-	"bare":{"oxygen":1,"armor":2,"mask":1,"lamp":0,"rod":0,"shell":1,"pack":1,"pulse":2},
-	"guard":{"oxygen":3,"armor":4,"mask":3,"lamp":2,"rod":2,"shell":3,"pack":3,"pulse":3},
+	"dash":{"jet":1,"oxygen":2,"armor":3,"mask":2,"lamp":1,"rod":1,"shell":2,"pack":3,"pulse":3},
+	"cargo":{"jet":2,"oxygen":2,"armor":3,"mask":2,"lamp":1,"rod":1,"shell":2,"pack":3,"pulse":3},
+	"light":{"jet":1,"oxygen":2,"armor":3,"mask":1,"lamp":1,"rod":1,"shell":1,"pack":2,"pulse":3},
+	"bare":{"jet":0,"oxygen":1,"armor":2,"mask":1,"lamp":0,"rod":0,"shell":1,"pack":1,"pulse":2},
+	"guard":{"jet":3,"oxygen":3,"armor":4,"mask":3,"lamp":2,"rod":2,"shell":3,"pack":3,"pulse":3},
 	"full":{}
 }
 var profile:="cargo"
@@ -23,6 +23,9 @@ var sales_actions:=0
 var chart_hops:=0
 var purchases:=0
 var has_skip:=true
+# --early-jet buys at the first rescue. The dash default leaves enough
+# cash for the first crossing, then buys the same paid thruster.
+var early_jet:=false
 
 
 func _clock_keys()->Array:
@@ -37,6 +40,7 @@ func _campaign()->bool:
 		if arg=="--no-pair":pairs=false
 		if arg=="--no-claims":routine=true
 		if arg=="--watch":has_skip=false
+		if arg=="--early-jet":early_jet=true
 	if not _check(SETS.has(profile) and not film.enabled,"Headless timing profile"):return false
 	Game.settings.motion=true
 	return await super._campaign()
@@ -58,6 +62,7 @@ func _landing()->bool:
 func _rescue()->bool:
 	if profile!="dash":return await super._rescue()
 	if not await _hunt(12):return false
+	if early_jet and not await _upgrade("jet",1):return false
 	for id in ["hangar","stove","rope","bit"]:
 		if not await _upgrade(id,2 if id=="rope" else 1):return false
 	return await _chapter(1) and await _hunt(26) and await _fix()
@@ -65,13 +70,15 @@ func _rescue()->bool:
 
 func _water()->bool:
 	if profile!="dash":return await super._water()
-	for pair in [["bit",2],["drill",2],["armor",2],["pack",2]]:
+	for pair in [["mask",1],["bit",2],["drill",2],["armor",2],["pack",2]]:
 		if not await _upgrade(pair[0],pair[1]):return false
 	if not await _crossing(0):return false
+	if not early_jet and not await _upgrade("jet",1):return false
 	for pair in [["seats",1],["bit",3],["rope",3],["pulse",2],["lamp",1]]:
 		if not await _upgrade(pair[0],pair[1]):return false
-	if not await _chapter(2) or not await _hunt(48) or not await _hunt(58) or not await _fix():return false
-	for id in ["stove","seats","mask","oxygen"]:
+	if not await _chapter(2) or not await _hunt(48) or not await _wet_kit():return false
+	if not await _hunt(58) or not await _fix():return false
+	for id in ["stove","seats","oxygen"]:
 		if not await _upgrade(id,2):return false
 	for id in ["armor","pack"]:
 		if not await _upgrade(id,3):return false

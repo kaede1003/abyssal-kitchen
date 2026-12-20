@@ -5,6 +5,7 @@ extends RefCounted
 ## loads the exact morning and checks both outgoing saves against that run.
 ## With --append, a new boundary can be recorded in the same pass. Existing
 ## boundaries are still checked. A mismatch retains both files and fails.
+var log_prefix:=""
 var end:=6
 const METRICS:=["days_mined","shift_time","depth_time","cores","spent","sales","dishes",
 	"bought","harvested","saves","initial","local_meals","deep_brew","local_days",
@@ -62,11 +63,11 @@ func resume(pilot)->bool:
 	if not Game.read_slot(1) or Game.storage.recovered or _identity()!=run.id:return false
 	if Game.s.seed_id!=42 or Game.s.mode!="story" or Game.s.phase!="base" or Game.s.evening:return false
 	for key in _keys(pilot):pilot.set(key,run.pilot[key])
-	print("RESUME ",first," · day ",Game.s.day," · ",run.id)
+	print(log_prefix+"RESUME ",first," · day ",Game.s.day," · ",run.id)
 	return true
 
 func boundary(pilot,at:int)->bool:
-	print("MORNING ",at," · day ",Game.s.day," · ",pilot.film.frames," frames · ",pilot.film.renders," renders")
+	print(log_prefix+"MORNING ",at," · day ",Game.s.day," · ",pilot.film.frames," frames · ",pilot.film.renders," renders")
 	if folder.is_empty():return true
 	# The timing runner stops at orbit, before the next landing.
 	if not (at==end and pilot.has_method("_clock_keys") and Game.s.phase=="space"):
@@ -93,7 +94,7 @@ func boundary(pilot,at:int)->bool:
 				_diff("pilot",run.pilot,values)
 			push_error("Replay differs on morning %d, got %s"%[at,id])
 			return false
-		print("MATCH ",at," · ",id)
+		print(log_prefix+"MATCH ",at," · ",id)
 		return true
 	var data:=FileAccess.get_file_as_bytes(Game.storage._path(1))
 	if data.is_empty():return false
@@ -101,7 +102,7 @@ func boundary(pilot,at:int)->bool:
 	if not snap:return false
 	var ok:=snap.store_var({"stage":at,"id":id,"save":data,"pilot":values})
 	snap.close()
-	if ok:print("CHECKPOINT ",at," · ",id)
+	if ok:print(log_prefix+"CHECKPOINT ",at," · ",id)
 	return ok
 
 

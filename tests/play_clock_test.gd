@@ -80,6 +80,12 @@ func _ready()->void:
 	check(Clock.operation(fake)=="echo","Record bypass time outside of boss combat")
 	fake.convoy.detour=false
 	check(Clock.operation(fake)=="intercept","Direct encounter time")
+	fake.convoy.part=null
+	fake.saga={"parts":{}}
+	fake.wilds={"parts":{3:{"task":{"returning":false}}}}
+	check(Clock.operation(fake)=="crown","Active hunting recorded once")
+	fake.wilds.parts[3].task.returning=true
+	check(Clock.operation(fake)=="","Returning to port is not field work")
 	var total_before:=clock.total(clock.visit(Game.s))
 	clock.tick(Game.s,.25,"explore",true,109,"reentry")
 	clock.tick(Game.s,.5,"explore",true,110,"beacon")

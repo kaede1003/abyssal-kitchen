@@ -22,6 +22,7 @@ var _impulse := Vector2.ZERO
 var _kick := Vector2.ZERO
 var _effects: Array = []
 var _pieces: Array = []
+var _bubble_clip:=preload("res://game/world/bubble_clip.gd").new()
 var _rng := RandomNumberGenerator.new()
 var _light := Lighting.new()
 var _wild := Node2D.new()
@@ -120,6 +121,7 @@ func tick(dt: float) -> void:
 		else:
 			bit.v.y += dt * bit.g
 			bit.p += bit.v * dt
+			if bit.has("fluid") and not bubble_fits(bit.p,bit.fluid):_pieces.remove_at(i)
 	for i in range(_effects.size() - 1, -1, -1):
 		var e: Dictionary = _effects[i]
 		e.age += dt
@@ -168,13 +170,22 @@ func burst(p: Vector2, color: Color, count: int, force: float) -> void:
 			"size": _rng.randi_range(1, 3), "tint": tint, "g": 151.0})
 
 
+func bubble_fits(p:Vector2,fluid:String)->bool:
+	return _bubble_clip.fits(dive.cave,p,fluid)
+
+
 func bubbles(p: Vector2, fluid: String) -> void:
+	# Check the source before jitter so a dry mouth beside a pool cannot
+	# emit across its edge. A narrow channel may still fit a central bead.
+	if not bubble_fits(p,fluid):return
+	var at:=p+Vector2(_rng.randf_range(-5.,5.),0)
+	if not bubble_fits(at,fluid):at=p
 	var tint := Color("88ebff")
 	if fluid == "swamp":
 		tint = Color("cef087")
 	elif fluid == "lava":
 		tint = Color("ffba5e")
-	_pieces.append({"p": p + Vector2(_rng.randf_range(-9, 9), 0), "life": 0.7,
+	_pieces.append({"p":at,"fluid":fluid,"life":0.7,
 		"v": Vector2(_rng.randf_range(-9, 9), -16), "size": 2, "tint": tint, "g": -28.0})
 
 
@@ -200,6 +211,7 @@ func _draw() -> void:
 	if "harvest" in dive:dive.harvest.paint(self,dive,cam,t)
 	if "saga" in dive:dive.saga.paint(dive,self,cam,t)
 	if "convoy" in dive:dive.convoy.paint(dive,self,cam,t)
+	if "wilds" in dive:dive.wilds.paint(dive,self,cam,t)
 	if "trek" in dive:dive.trek.paint(dive,self,cam,t)
 	if "trials" in dive:dive.trials.paint(dive,self,cam,t)
 	if "lifeboat" in dive:dive.lifeboat.paint(dive,self,cam,t)
@@ -323,6 +335,8 @@ func _draw_surface_fx(c: CanvasItem) -> void:
 	if "saga" in dive:dive.saga.foreground(dive,c,cam,dive.elapsed)
 	if "reflector" in dive:dive.reflector.paint(dive,c,cam,dive.elapsed)
 	if "convoy" in dive:dive.convoy.foreground(dive,c,cam,dive.elapsed)
+	if "partner" in dive:dive.partner.paint(dive,c,cam,dive.elapsed)
+	if "wilds" in dive:dive.wilds.foreground(dive,c,cam,dive.elapsed)
 	if "trek" in dive:dive.trek.foreground(dive,c,cam,dive.elapsed)
 	if "trials" in dive:dive.trials.foreground(dive,c,cam,dive.elapsed)
 	if "depth_events" in dive:dive.depth_events.foreground(dive,c,cam,dive.elapsed)
@@ -657,7 +671,9 @@ func _combat_fx(c: CanvasItem) -> void:
 	for bit in _pieces:
 		var p: Vector2 = (bit.p - cam).round()
 		var side := maxi(1, ceili(bit.size * minf(1.0, bit.life * 7.0)))
-		if bit.g < 0.0:
+		if bit.has("fluid"):
+			# An excavation can drain a pool between physics and redraw.
+			if not bubble_fits(p+cam,bit.fluid):continue
 			# Buoyant fluid bubble with glossy highlight
 			c.draw_arc(p, float(side) * 0.75 + 0.6, 0.0, TAU, 10, Color(bit.tint, minf(0.85, bit.life * 2.4)), 0.8, true)
 			c.draw_rect(Rect2(p - Vector2(0.5, 0.5), Vector2(0.8, 0.8)), Color("ffffff", minf(0.8, bit.life * 2.2)))

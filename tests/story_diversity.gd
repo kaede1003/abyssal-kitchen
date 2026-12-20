@@ -14,6 +14,10 @@ func _spread_upgrades()->bool:
 	return false
 
 
+func _wild_plan()->Dictionary:
+	return {2:1,3:0} if wilds else {}
+
+
 func _plan()->Array:
 	return range(8) if chapters else []
 

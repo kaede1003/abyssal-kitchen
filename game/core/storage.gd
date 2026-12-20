@@ -82,7 +82,9 @@ func _ledger_valid(value: Dictionary) -> bool:
 	if not Freight.valid(value):return false
 	if not preload("res://game/core/keepsakes.gd").valid(value):return false
 	if not preload("res://game/world/chapters.gd").valid(value):return false
+	if not preload("res://game/world/biosphere.gd").valid(value):return false
 	if not preload("res://game/world/convoy.gd").valid(value):return false
+	if not preload("res://game/food/wild_tasting.gd").valid(value):return false
 	if not preload("res://game/food/convoy_bento.gd").valid(value):return false
 	if not preload("res://game/world/gate_reflector.gd").valid(value):return false
 	if not preload("res://game/world/hidden_cache.gd").valid(value):return false
@@ -130,6 +132,10 @@ func _valid(value: Variant) -> bool:
 		return false
 	if value.fuel<0 or value.fuel>int([12,12,14,11,14][value.get("hull",0)]):
 		return false
+	for field in ["jet","jet_delay"]:
+		var reading:Variant=value.dive.get(field,0.)
+		if not (reading is float or reading is int) or not is_finite(reading):return false
+		if reading<0. or reading>(1.5 if field=="jet" else .38):return false
 	if not value.get("protection",{}) is Dictionary:return false
 	for part in value.get("protection",{}):
 		var tier:Variant=value.protection[part]

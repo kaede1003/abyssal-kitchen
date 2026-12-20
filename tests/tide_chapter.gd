@@ -48,6 +48,8 @@ func route(i:int,pick:int,star:int)->void:
 	if i:
 		Game.s.gear.rope=2
 		Game.s.protection.bit=1
+		# All story routes have bought the first jet by the kiln.
+		Game.s.protection.jet=1
 	var item:Dictionary=Chapters.manifest(Game.s)[i]
 	item.pick=pick
 	Game.s.site_x=item.x
@@ -101,6 +103,10 @@ func route(i:int,pick:int,star:int)->void:
 					d.advance(DT,0,true,false,Vector2.DOWN)
 				check(m.task.phase==0 and m.task.cargo<0 and m.valid(),"Missed pollen resets in the same shaft")
 		prior=tag
+		# After missing the pollen, the return path crosses a flooded
+		# lip. Swim-jump out instead of spending the starter tank there.
+		if exercise and not i and m.task.cargo==0 and d.wet() and d.actor.y>=m.anchor.y and d.vel.y>=0.:
+			key(KEY_SPACE)
 		Drive.step(d,item)
 		peak=maxf(peak,d.rope.length/20.)
 	if check(m.task.get("returning",false) and m.task.choice==pick,"Completed at "+str(d.actor)+" hp "+str(d.hp)+" "+str(m.task)):

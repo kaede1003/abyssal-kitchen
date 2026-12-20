@@ -14,7 +14,7 @@ func equip(i:int)->Dictionary:
 	Game.new_game("endless" if planet else "story",planet)
 	Game.go("base")
 	Game.s.repaired=1 if not planet else 3
-	Game.s.protection={"bit":3+i if tier else 8,"mask":1 if tier else 3,"rod":2,"lamp":2,"shell":2}
+	Game.s.protection={"bit":3+i if tier else 8,"mask":1 if tier else 3,"jet":2 if tier else 3,"rod":2,"lamp":2,"shell":2}
 	for k in Game.s.gear:Game.s.gear[k]=3 if tier else 4
 	var rank:=2+i if tier else 4
 	Game.s.gear.drill=rank

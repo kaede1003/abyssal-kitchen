@@ -9,6 +9,7 @@ const Shift = preload("res://game/food/shift.gd")
 const Shuttle = preload("res://game/food/shuttle.gd")
 const Post = preload("res://game/food/convoy_post.gd")
 const BentoArt = preload("res://game/food/bento_art.gd")
+const WildTray = preload("res://game/food/wild_tray.gd")
 const CRAFT = preload("res://game/art/vista/spacecraft.png")
 const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
 const GOLD := Color("ffb04d")
@@ -248,6 +249,8 @@ func _plates() -> void:
 				_cup(x + 6, decor.deck)
 		elif state == "eat":
 			_plate(x + 4, decor.deck, guest.dish,false,guest.ingredient if guest.has("bento") else "")
+			if guest.has("tasting"):
+				WildTray.dish(self,Vector2(x-9,decor.deck-2),guest.tasting)
 		elif state == "fly":
 			var u := clampf(float(guest.time) / Shift.FLIGHT, 0.0, 1.0)
 			var h := 30.0 * sin(u * PI)
@@ -260,6 +263,10 @@ func _plates() -> void:
 					var curl:float=sin(u*9.+j*2.)*1.5
 					draw_arc(Vector2(draw_x-6+j*6,y+6+curl),3.2,0,PI,10,MINT,1.)
 			_plate(roundi(draw_x), roundi(y), guest.dish, true,guest.ingredient if guest.has("bento") else "")
+			if guest.has("tasting"):
+				var side:=Vector2(draw_x-12.-sin(u*PI)*7,y-2.-sin(u*PI)*4)
+				_light(side.x,side.y,13,10,WildTray.TINT[guest.tasting],.65)
+				WildTray.dish(self,side,guest.tasting)
 			for j in range(3):
 				_spark(draw_x + signf(decor.chef_x - x) * (11 + 4 * j), y + sin(t * 12 + j) * 4, GOLD, 1)
 		elif state in ["wait", "cook"]:

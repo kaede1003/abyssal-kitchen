@@ -40,7 +40,7 @@ func flight()->void:
 	Game.new_game("endless" if planet else "story",planet if planet else 42)
 	Game.go("base")
 	Game.s.repaired=2
-	Game.s.protection={"bit":7,"mask":3,"lamp":3,"rod":3,"shell":3}
+	Game.s.protection={"bit":7,"mask":3,"lamp":3,"rod":3,"shell":3,"jet":3}
 	for k in Game.s.gear:Game.s.gear[k]=4
 	if recovery:Game.s.gear.oxygen=1
 	Game.Arsenal.fit(Game.s,"pulse",[],3)

@@ -43,6 +43,16 @@ const Pace = (() => {
       const proxy=source.reduce((a,b)=>Math.abs(a.depth-site.depth)<Math.abs(b.depth-site.depth)?a:b);
       rows.push({...proxy,depth:site.depth,goal:201+site.index,dive:site.approach+site.active});
     }
+    if(data.ecology){
+      // Variant assignment comes from the game. Time only the selected
+      // behaviour once. Each timing is a proxy from an input replay.
+      const forms=data.ecology.planets.find(x=>x.seed===m.seed).forms;
+      for(const [index,form] of forms.entries()){
+        const site=data.ecology.trials[index][form];
+        const proxy=source.reduce((a,b)=>Math.abs(a.depth-site.depth)<Math.abs(b.depth-site.depth)?a:b);
+        rows.push({...proxy,depth:site.depth,goal:211+index,dive:site.approach+site.active});
+      }
+    }
     if(data.localTrain){
       const trip=data.localTrain;
       const proxy=source.reduce((a,b)=>Math.abs(a.depth-trip.depth)<Math.abs(b.depth-trip.depth)?a:b);
@@ -70,7 +80,7 @@ const Pace = (() => {
   function risks(row,p,skill){
     // Both paths keep depth pressure. Only the detour avoids predator combat.
     const bypass=row.goal===209 && row.picks?.[2]===2;
-    const combat=[26,58,92,144,205,209].includes(row.goal)&&(!bypass||p.keepCombat);
+    const combat=[26,58,92,144,205,209,214].includes(row.goal)&&(!bypass||p.keepCombat);
     const risk=Math.min(1.45,.44+row.depth/165+(combat ? .18 : 0));
     const pd=Math.min(.66,p.risk/100*risk*skill);
     const pr=Math.min(.85-pd,p.quit/100*risk*skill);

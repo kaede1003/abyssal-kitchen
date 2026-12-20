@@ -15,6 +15,7 @@ const Art = preload("res://game/food/counter.gd")
 const Marks = preload("res://game/food/marks.gd")
 const Post = preload("res://game/food/convoy_post.gd")
 const BentoArt = preload("res://game/food/bento_art.gd")
+const WildTray = preload("res://game/food/wild_tray.gd")
 const Platter = preload("res://game/food/platter.gd")
 const Tool = preload("res://game/food/utensil.gd")
 const Sign = preload("res://game/food/style_sign.gd")
@@ -45,6 +46,7 @@ var offer_state: Label
 var bonus_line: Label
 var signboard: Sign
 var boat_slip: Button
+var tray: WildTray
 var style_warning: Label
 var open_help := ""
 var count: Label
@@ -97,6 +99,7 @@ func _build() -> void:
 	bonus_line = null
 	signboard = null
 	boat_slip = null
+	tray = null
 	style_warning = null
 	# Single surfaces per group keep distant climate effects clear of the HUD.
 	Breeze.tint(layer, Rect2(0, 508, 1440, 302), Color("100f23cb"), true)
@@ -116,7 +119,23 @@ func _build() -> void:
 	if stage!="service":PrivateMenu.tag(layer,shift,_private_menu)
 	if stage!="service":Guestbook.tag(layer,Rect2(1167,83,250,68),_book,shift.d.report.get("letters",[]))
 	if stage!="service":boat_slip=BentoArt.tag(layer,shift,_toggle_boat)
+	if stage!="service" and Shift.Tasting.available(Game.s):
+		var y:=132
+		if stage=="report":y=260 if layer.has_node("ConvoyPost") else 96
+		if is_instance_valid(boat_slip):y=int(boat_slip.position.y)+113
+		tray=WildTray.new()
+		tray.attach(layer,shift,y,_taste)
 	_refresh()
+
+
+func _taste(i:int)->void:
+	if not shift.taste(i):
+		Sound.fx("deny")
+		return
+	tray.refresh()
+	room.queue_redraw()
+	Game.save_game()
+	Sound.fx("select")
 
 
 func _toggle_boat()->void:
@@ -442,7 +461,8 @@ func _begin() -> void:
 
 func _service() -> void:
 	serve = Tool.new().make(layer, "serve", "接单", Rect2(1141, 679, 250, 99), _choose, "优先招待最着急的客人   ·   空格\n正在烹饪时可预排下一份。")
-	tea = Tool.new().make(layer, "tea", "", Rect2(1143, 611, 118, 57), _tea, "敬茶   ·   T\n等餐的客人耐心增加 8 秒，每晚一次。")
+	var seconds:=11 if shift.d.report.get("tasting_style")==0 else 8
+	tea = Tool.new().make(layer, "tea", "", Rect2(1143, 611, 118, 57), _tea, "敬茶   ·   T\n等餐的客人耐心增加 %d 秒，每晚一次。"%seconds)
 	speed = Tool.new().make(layer, "speed", "", Rect2(1273, 611, 118, 57), _speed, "切换营业速度   ·   X    1 / 2 / 3 倍")
 	for i in range(shift.d.slots.size()):
 		var card := Ticket.new()
@@ -809,6 +829,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if key==KEY_J and stage!="service":
 		_book()
+		get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(tray) and key in Shift.Tasting.KEYS:
+		var taste:=Shift.Tasting.KEYS.find(key)
+		if not tray.menu.has(taste):return
+		_taste(taste)
 		get_viewport().set_input_as_handled()
 		return
 	var num := NUMBERS.find(key)

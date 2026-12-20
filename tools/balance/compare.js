@@ -78,7 +78,7 @@ for (let i=0;i<bands.length;i++){
   tables["深度对照"].push([title,goal,round(goal*.6),a.targets,b.targets,a.supply,b.supply,round(a.seconds),round(b.seconds),
     round(v),round(w),round(goal*.6-w),place,act,level,gear]);
 }
-const localControl=P.run({...after,localSites:before.localSites||[],localTrain:before.localTrain},P.presets[3],10000,73017,true);
+const localControl=P.run({...after,ecology:before.ecology,localSites:before.localSites||[],localTrain:before.localTrain},P.presets[3],10000,73017,true);
 assert.deepEqual(localControl,pair[from].cases["深入一颗星"]);
 if(after.localTrain){
   tables["专列分段"]=[["策略","阶段","米","到场秒","现场秒","剩余耐久","剩余氧气秒","分支"]];
@@ -102,6 +102,32 @@ if(after.localTrain){
     assert.ok(x.mean>=y.mean&&y.mean>=z.mean);
     tables["返程成本"].push([p.label,z.censored,...outcomes.map(o=>round(o.mean)),round(x.mean-z.mean)]);
   }
+}
+if(after.version==="M11"){
+  const e=after.ecology;
+  const coverage=tables["深度对照"];
+  coverage[0].splice(12,1,"原有航记");
+  coverage[0].push("新增栖地","新的探索取舍");
+  const choices=["嫁接育菇 · 孢灯或花茶","汇流护鱼 · 浪鳍或快切","鲸骨锁珠 · 鲸笛或镇席","诱枭破冠 · 猎羽或封火"];
+  for(let i=0;i<bands.length;i++){
+    const k=e.trials.findIndex(a=>P.band(a[0].depth)===i);
+    coverage[i+1].push(k<0?"":e.names[k],k<0?"":choices[k]);
+  }
+  const history=[["路线","游戏日","目标","分支","到达秒","操作秒","返航耐久","上菜收入"]];
+  const shop=[["路线","游戏日","升级","等级","剩余星币"]];
+  for (const id of [...routes,"dash","slow"]){
+    const route=after.routes[id];
+    for(const [day,row] of route.rows.entries()){
+      if(row.goal>=211)history.push([names[id],day+1,row.site,row.choice?"采鲜":"留种",row.approach,row.active,row.hp,row.taste||0]);
+    }
+    for(const g of route.gear)shop.push([names[id],g.day,g.id==="mask"?"防毒面具":"喷气背包",g.rank,g.balance]);
+  }
+  tables["喷气购买对照"]=[["首次装配日","总潜数","普通补给","井下秒","实际营业秒","至字幕秒","总开销","余额"],
+    ...after.jetTiming.map(t=>[t.day,t.days,t.supply,round(t.dive),round(t.service),round(t.total),t.paid,t.bank])];
+  tables["生态收获"]=history;
+  tables["探索装备"]=shop;
+  tables["星球生态"]=[["种子",...e.names],...e.planets.map(p=>[p.seed,...p.forms.map((n,i)=>e.forms[i][n])])];
+  tables["防毒与喷气"]=[["等级","毒水5秒失血","喷气容量秒","连喷上升米","空到满含落地等待秒"],...e.jet.map(x=>[x.level,e.loss[x.level],x.tank,x.metres,x.refill])];
 }
 if(after.version==="M10"){
   const trials=after.trials;

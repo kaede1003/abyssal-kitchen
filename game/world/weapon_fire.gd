@@ -41,6 +41,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 			_chain(f,gun,targets,hits,lines,assisted)
 	resolve(f,gun,hits,origin)
 	if not ranged and "convoy" in d:d.convoy.on_blade(d,direction,gun.reach)
+	if not ranged and "wilds" in d:d.wilds.on_blade(d,direction,gun.reach)
 	# Signals listen to the resolved primary ray. A non-piercing hit
 	# shortens it even when that hit killed the blocker. Side pellets
 	# and secondary lightning arcs must not switch a different track.
@@ -50,6 +51,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 		if not ray.is_zero_approx():
 			d.saga.on_shot(d,ray.normalized(),ray.length())
 			if "convoy" in d:d.convoy.on_shot(d,ray.normalized(),ray.length())
+			if "wilds" in d:d.wilds.on_shot(d,ray.normalized(),ray.length())
 	Sound.fx({"blade":"swing","pulse":"shoot","scatter":"blast","lance":"charge","arc":"seal"}[id])
 	if d.view.has_method("weapon_fx"):
 		d.view.weapon_fx(gun,direction,lines)
@@ -66,6 +68,7 @@ static func resolve(f,gun:Dictionary,hits:Array,origin:Vector2,spent:=false)->bo
 	var id:String=gun.id
 	var ranged:bool=gun.ranged
 	var dealt:=false
+	var plume:bool=not spent and "partner" in d and d.partner.combo(ranged)
 	var confirmed:=[]
 	for hit in hits:
 		var m:Dictionary=hit.m
@@ -79,6 +82,7 @@ static func resolve(f,gun:Dictionary,hits:Array,origin:Vector2,spent:=false)->bo
 		# spend only one button edge and never scales the socket's base power.
 		var perfect:bool=not ranged and f.rhythm.claim(m)
 		var damage:int=hit.power
+		if plume:damage+=maxi(1,roundi(damage*.25))
 		if perfect and m.exposed<=0.0 and not m.get("cracked",false):
 			damage+=maxi(1,roundi(damage*.40))
 		f._damage(m,damage,ranged,false,not ranged,hit.at,hit.contact_origin)
@@ -97,6 +101,7 @@ static func resolve(f,gun:Dictionary,hits:Array,origin:Vector2,spent:=false)->bo
 		var contact:Vector2=confirmed[0].flash
 		Sound.fx("lash_crack",clampf((contact.x-d.actor.x)/180,-1,1))
 	if spent:return dealt
+	if dealt and "partner" in d:d.partner.strike(d,ranged,confirmed[0].flash)
 	preload("res://game/world/gem_strike.gd").resolve(f,gun,confirmed)
 	if dealt and gun.heal>0.0 and d.siphon_timer<=0.0 and d.hp>0.0 and d.hp<d.hp_max:
 		var amount:=minf(d.hp_max-d.hp,gun.heal)

@@ -78,7 +78,8 @@ func _camp() -> void:
 		camp.free()
 		return
 	var shop:=camp.overlay as Shop
-	check(shop.entries.size()==5 and shop.purchase_button.disabled,"Five modules and correct affordability")
+	check(shop.entries.size()==6 and shop.purchase_button.disabled,"Six modules and correct affordability")
+	check(shop.entries.jet.get_global_rect().end.y<=697,"All six rows clear the depth bar")
 	await _photo("02-start")
 	var cash:int=Game.s.credits
 	check(not Outfit.purchase("bit") and Game.s.credits==cash,"Insufficient stock costs nothing")
@@ -109,6 +110,7 @@ func _camp() -> void:
 	shop._refresh()
 	check(_fits(shop) and shop.purchase_button.disabled,"Completed drill")
 	await _photo("06-full")
+	await _research(shop)
 	_key(KEY_U)
 	check(not is_instance_valid(camp.overlay) and camp.hud.visible,"Close normally")
 	camp.free()
@@ -122,8 +124,42 @@ func _camp() -> void:
 	legacy.free()
 
 
+func _research(shop:Shop)->void:
+	Game.s.credits=5000
+	for part in ["stone","crystal","ore","chip","relic"]:Game.give(part,20)
+	for id in ["mask","jet"]:
+		shop.entries[id].pressed.emit()
+		for rank in 3:
+			Game.s.discoveries={}
+			shop._refresh()
+			var target:=Outfit.requirement(Game.s,id)
+			var source:Label=shop.frame.get_node_or_null("Blueprint")
+			check(not target.is_empty() and is_instance_valid(source) and source.text==target,"Visible blueprint source "+id+str(rank))
+			check(_fits(shop) and Game.has(Outfit.cost(Game.s,id)) and shop.purchase_button.disabled,"Money alone cannot unlock "+id+str(rank))
+			var cash:int=Game.s.credits
+			var stock:Dictionary=Game.s.stock.duplicate()
+			_key(KEY_ENTER)
+			check(not Outfit.purchase(id) and cash==Game.s.credits and stock==Game.s.stock,"Blocked without charge")
+			if id=="jet":
+				check(shop.frame.get_node("Current0").text=="%.2f 秒"%Outfit.JET[rank] and shop.frame.get_node("Next0").text=="%.2f 秒"%Outfit.JET[rank+1],"Jet burst")
+				check(shop.frame.get_node("Next1").text=="%.2f 秒"%Outfit.SETTLE[rank+1] and shop.frame.get_node("Next2").text=="%.2f 秒"%Outfit.CHARGE[rank+1],"Ground recharge")
+			else:
+				check(shop.frame.get_node("Next1").text==str(Outfit.POISON[rank+1]) and shop.frame.get_node("Next2").text==str(Outfit.FUME[rank+1]),"Distinct water and reaction damage")
+			if rank==1:await _photo("09-"+id+"-source")
+			var clue:String=["event/rescue" if id=="jet" else "elite/26","harvest/pearls","elite/92" if id=="jet" else "harvest/antitoxin"][rank]
+			Game.s.discoveries[clue]=42
+			shop._refresh()
+			check(not shop.frame.has_node("Blueprint") and not shop.purchase_button.disabled,"Proof makes purchase available")
+			if rank==2:await _photo("10-"+id+"-ready")
+			_key(KEY_ENTER)
+			check(Outfit.level(Game.s,id)==rank+1,"Upgrade through actual control")
+		check(_fits(shop) and shop.purchase_button.disabled,"Max rank remains legible")
+		await _photo("11-"+id+"-max")
+
+
 func _buy_all() -> void:
 	_new()
+	Game.s.discoveries={"event/rescue":42,"elite/26":42,"harvest/pearls":42,"harvest/antitoxin":42,"elite/92":42}
 	Game.s.credits=12000
 	var original:Dictionary=Game.s.gear.duplicate(true)
 	for id in Outfit.IDS:
@@ -361,6 +397,7 @@ func _amber_run() -> void:
 	# The deep route starts with supplied funds, common stock and the two
 	# earlier elite drops. Do not move the actor, edit terrain or clear foes.
 	_new()
+	Game.s.discoveries={"elite/26":42}
 	Game.s.site_x=80
 	Game.s.credits=5000
 	for id in ["stone","ore","crystal","chip"]:

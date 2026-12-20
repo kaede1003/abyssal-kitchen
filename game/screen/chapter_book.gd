@@ -3,6 +3,7 @@ extends Control
 ## relocates the surface ship to a legal winch; excavation remains manual.
 signal closed
 signal convoy
+signal wilds
 signal berth(x:int)
 signal supply(id:String)
 const Ink=preload("res://game/ui/breeze.gd")
@@ -75,6 +76,7 @@ func _ready()->void:
 		buttons.append(b)
 	Ink.key(self,Rect2(1270,67,58,52),closed.emit,"收起航记    F / Esc",func(b):
 		Ink.text(b,Vector2(10,38),"×",36,Ink.Gold if b.is_hovered() else Ink.Fog,40,UI.CENTER))
+	Ink.link(self,Rect2(335,70,149,57),"cap","逐潮纪",wilds.emit,"野外共生与晚市手艺    0",Ink.Aqua,23)
 	var ticket:=Ink.link(self,Rect2(491,70,222,57),"shuttle","夜航专列",convoy.emit,
 		"连续护送，三站一趟    9\n从双月星盘或余烬列车接通信号。",Ink.Aqua,24)
 	ticket.mark=Game.Convoy.opened(Game.s) and not Game.Convoy.logbook(Game.s).get("paid",false)
@@ -137,7 +139,7 @@ func _draw()->void:
 	draw_polyline(edge,Color("679599"),2)
 	var tone:Color=TONES[selected]
 	Ink.text(self,Vector2(128,113),"深井航记",32,Ink.Gold,221)
-	Ink.text(self,Vector2(352,108),Game.s.planet,22,Ink.Fog,133)
+
 	Ink.text(self,Vector2(759,108),"随船挂件",21,Ink.Fog,130)
 	var worn:=Parts.slot(Game.s)
 	Ink.text(self,Vector2(891,108),"空置" if worn<0 else Parts.NAMES[worn],22,Ink.Aqua,212)
@@ -281,6 +283,7 @@ func _unhandled_input(e:InputEvent)->void:
 		KEY_UP,KEY_W:_select(selected-1)
 		KEY_DOWN,KEY_S:_select(selected+1)
 		KEY_Q,KEY_E,KEY_RIGHT,KEY_LEFT:_toggle()
+		KEY_0:wilds.emit()
 		KEY_9:convoy.emit()
 		KEY_T:_supply()
 		KEY_X:_mount()

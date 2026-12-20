@@ -10,7 +10,8 @@ var _path:=""
 # Diagnostics are subsets of the existing timer, never additional time.
 # b0..b7 use real-time depth. Action keys separate on-site work from travel.
 const BUCKETS:=["b0","b1","b2","b3","b4","b5","b6","b7"]
-const ACTIONS:=["beacon","tow","intercept","reentry","chapter","echo"]
+const WILDS:=["root","shoal","drift","crown"]
+const ACTIONS:=["beacon","tow","intercept","reentry","chapter","echo"]+WILDS
 const EDGES:=[20,40,65,90,110,130,160]
 var _visits:Dictionary={}
 var _field:Dictionary={}
@@ -108,6 +109,10 @@ static func operation(d)->String:
 		if not d.convoy.part.task.is_empty():return "echo" if d.convoy.detour else ACTIONS[d.convoy.stage]
 		if d.express.limit>0. and d.vel.y>0 and d.rope.length<d.express.limit and absf(d.actor.x-d.rope.anchor.x)<10.:
 			return "reentry"
+	if "wilds" in d:
+		for i in d.wilds.parts:
+			var active:Dictionary=d.wilds.parts[i].task
+			if not active.is_empty() and not active.get("returning",false):return WILDS[i]
 	for i in d.saga.parts:
 		var state:Dictionary=d.saga.parts[i].task
 		if not state.is_empty() and not state.get("returning",false):return "chapter"
@@ -150,7 +155,7 @@ func frame(main)->void:
 			suspend()
 			return
 		var job:=operation(d)
-		kind="combat" if job=="intercept" or d.fauna.combat or d.fauna.boss_active or not d.hearth.task.is_empty() or d.firing>0 else "explore"
+		kind="combat" if job=="intercept" or (job=="crown" and d.wilds.parts[3].combat()) or d.fauna.combat or d.fauna.boss_active or not d.hearth.task.is_empty() or d.firing>0 else "explore"
 		# Holding a drill, movement key or trigger need not emit repeat events.
 		held=d.firing>0 or d.drill_cell!=d.NONE or d.jet_held or main.pad.move.length()>.35
 		if not held:
@@ -198,6 +203,9 @@ func details(s:Dictionary)->String:
 	var train:=0.
 	for code in ["beacon","tow","intercept","echo"]:train+=field.get(code,0.)
 	if train>0:text+="\n专列现场    "+duration(train)
+	var ecology:=0.
+	for code in WILDS:ecology+=field.get(code,0.)
+	if ecology>0:text+="\n逐潮现场    "+duration(ecology)
 	if field.has("reentry"):text+="\n沿旧井下行    "+duration(field.reentry)
 	text+="\n暂停、失焦、闲置超过 20 秒时停计。"
 	if problem:text+="\n本地计时文件读写异常。"

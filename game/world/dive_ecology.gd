@@ -229,7 +229,7 @@ static func _crab(squad, m: Dictionary, dt: float, wet: bool) -> bool:
 			m.vel = Vector2.ZERO
 			m.target = m.p
 			m.probe = 0.0
-			d.view.bubbles(m.p, "water")
+			d.view.bubbles(m.p, d.cave.fluid_at(m.p))
 			d.hud.float_text(m.p + Vector2.UP * 9, "避水", WET)
 	if m.state != "flee":
 		return false
@@ -251,7 +251,7 @@ static func _crab(squad, m: Dictionary, dt: float, wet: bool) -> bool:
 			if step.x != current.x:
 				m.facing = signi(step.x - current.x)
 			m.target = d.center_of(step) + Vector2(0, 3)
-			d.view.bubbles(m.p, "water")
+			d.view.bubbles(m.p, d.cave.fluid_at(m.p))
 	return true
 
 
