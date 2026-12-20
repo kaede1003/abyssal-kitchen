@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>深渊厨房 · 活礁沉城　M12 试玩记录</title>
+<style>
+@STYLE@
+#parts b{color:var(--quiet);width:54px}#parts button{min-width:83px}
+#fight{border-top:solid 1px var(--rule);margin-top:18px;padding-top:17px}
+#gun strong{font-size:24px}.note{border-left:2px solid var(--sand);padding-left:14px;margin-top:16px}
+#hit{display:flex;gap:21px;flex-wrap:wrap}#hit strong{display:block;color:var(--jade);font-size:26px}
+#state{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;margin:10px 0 18px}
+#state strong{display:block;font-size:23px;font-weight:500}
+</style>
+<main>
+<header><b>深渊厨房　·　M12</b><nav><a href="#wild">潜点</a><a href="#gear">配装</a><a href="#route">路线</a><a href="#time">时长</a></nav></header>
+<section id="film" class="cols">
+<div><span class="tag">鲸骨湾　/　实机验收</span><h1>活礁沉城</h1>
+<p>在西井放牧盐螺，在东井烧制瓷环。带一种材料入城，或备齐两件开启两座门。再往下，背着古城的巨螯在等你。</p>
+<small id="cut">镜头来自故事存档和战斗实验室。静音剪辑，各段标注播放速度。</small></div>
+<div id="media"></div></section>
+<section id="wild"><span class="tag">01　同一片海底</span><h2>两条支路汇入一座城</h2>
+<div class="tools" id="places"></div>
+<div class="cols"><img id="site" class="photo" alt="鲸骨湾实机画面">
+<div><h3 id="siteName"></h3><p id="verb"></p><strong id="choice"></strong><p id="reward"></p><small id="variance"></small></div></div>
+<div id="fight"><h3>能不能靠站桩打赢巨螯？</h3>
+<p>同一份进场存档，145 点耐久，三级脉冲枪。先将潮灵护送到螯前，再分别尝试定点射击和避开投石。石头落空后的反冲会短暂打开胸甲。</p>
+<div id="duel"></div>
+<small>仅测试取材结局。存档有预置防护，固定输入的结果不能当作玩家通关率。</small></div>
+<details><summary>查看 35 个种子里的栖地组合</summary>
+<div class="head"><select id="seed" aria-label="星球种子"></select><strong id="variety"></strong></div>
+<div id="mutation"></div><p class="fine">配置来自实际生成器。表中深度为鲸骨湾所在矿区的局部深度，最浅的地图会把城市和首领一同上移，仍相距 14 米。</p></details>
+</section>
+<section id="gear"><span class="tag">02　潮铳工坊</span><h2>同一把脉冲枪，试试不同组合</h2>
+<div class="cols split">
+<div><img class="photo" id="bench" alt="游戏内潮铳工坊">
+<p class="fine note">装配藻芯需两颗蓝晶，瓷环需一个模组。两种部件都可单独使用。只在脉冲枪普通直射造成伤害后触发，附击不跳过掩体，不触发机关。</p></div>
+<div id="parts">
+<div class="tools" id="core"><b>藻芯</b></div>
+<div class="tools" id="circuit"><b>瓷环</b></div>
+<div class="tools" id="level"><b>枪级</b></div>
+<div id="gun"></div><div id="hit"></div><p class="fine" id="mobile"></p>
+</div></div>
+<details><summary>查阅移动目标与全部阵形</summary>
+<div id="swarm"></div><p class="fine">固定阵形以五只各 900 点耐久的晶翼蝠测量一秒四发，记录主目标和邻敌分别受伤多少。移动测试用五只各 54 点耐久的晶翼蝠，三级脉冲枪、四级甲、自动瞄准，无宝石与配件。实验室视频为便于观察特效，使用 44 点耐久的另一组目标。</p></details></section>
+<section id="route"><span class="tag">03　四条故事路线</span><h2>哪一段是赶路，哪一段在解谜和战斗？</h2>
+<div id="state"></div><div class="tools" id="paths"></div><div id="trips"></div>
+<div id="timeline"></div><strong id="recipe"></strong>
+<p class="fine">同一趟进入沉城与首领区，只算一次下潜、一次经营。四条路线按真实游戏日记录，表中井下与晚市都是自动输入时间。中途停下围猎晶翼巢的可选内容未计入四条路线。</p>
+<details><summary>检查每天的物资与收入</summary><div id="days"></div></details></section>
+<section id="time"><span class="tag">04　时长与内容缺口</span><h2>同一套假设下的时长变化</h2>
+<div class="head"><select aria-label="模拟情境" id="case"></select><label><input type="checkbox" id="safe"> 排除阵亡、撤退</label></div>
+<div id="run"><h3 id="headline"></h3><div id="clock"></div><p class="fine" id="diff"></p></div>
+<h3>各深度的目标探索均值</h3><p class="fine">单位为分钟。只计目标潜的下潜、战斗和搜寻，排除营业、补给、额外支线与重复尝试。</p><div id="bands"></div>
+<p>故事目标 10–20 小时，无尽每星至少 10 小时。当前内容仍有缺口。模型尚未以真人首通样本校准，分位数仅覆盖完成样本。自由游玩的最慢时间无有限上界。</p>
+<details><summary>模型如何计算</summary><p>每种策略一万次模拟，固定随机种子 73017。故事固定地图 42。初探的基础操作耗时取输入回放的 2.2 倍，每趟另有观察与菜单时间，基准分别是 54 和 42 秒。保留原来的风险、晚市和补给假设，新首领按战斗潜估算。熟悉路线仍可跳过这片海域。</p>
+<p>无尽用 35 个实际生成样本，假定探索两翼后连续进城与挑战首领。每个地点只计一次。地形变体计时使用 42 和 51 号星的样本，均只计一次下层接力的赶路。未逐星打通，也未用实验场击杀提速直接折算玩家的死亡率。</p></details>
+</section>
+</main>
+<script>
+@MODEL@
+const comp=@PAIR@,rep=@SUMMARY@,art=@PHOTOS@,clip=@CLIP@;
+const el=id=>document.getElementById(id),fmt=n=>Number(n).toFixed(1),e=comp.after.harbor;
+@HELPERS@
+const acts=[
+ ['搬动围网，钻开螺巢。在合适的时机收网。','活藻适合牵制，刺种能打到目标身后的敌人。','逆潮时用射击给螺壳加速，借反弹入网。'],
+ ['打通冷热管路，掌握温度。横钻压成镜片，向上钻出中空的鸣腔。','釉镜折射向侧翼，鸣腔能震开敌人。','风箱型窑炉要亲自踏上活塞蓄热。'],
+ ['藻门在西，瓷门在东。只有一件材料时，需要从另一侧找回配重。读懂壁画，循纹章找出真龛。','西棺的潮灵能抵挡一击，东龛的王印可以调动城弩。','悬门靠喷气顶开，沉门要朝下凿。'],
+ ['打断大螯，避开横扫。让投石落空，抓住反冲露出的弱点。','钻开青锁放生可得焰心果与星酵。击中红核取材可得甲核与模组。','回潮型在第一轮横扫后反向追击。'],
+ ['东 80 井主动惊巢。打退首群后上行 4 米，横钻孵化囊，从上下夹击中脱身，再回巢钻断晶丝取翅。','安全带回的晶翅能和甲核一起复刻一件本星错过的部件。','每颗星仅一次。直接经过不会惊动巢穴。第 29 天的同档自动操作用时 2.42 秒，中途撤离存读再战用时 7.67 秒，两次各结算五只晶翼蝠。']];
+tabs('places',[...e.names,'晶翼巢'],i=>{
+ img('site','s'+i);el('siteName').textContent=[112,125,139,153,96][i]+' m　'+(e.names[i]||'晶翼巢');
+ el('verb').textContent=acts[i][0];el('choice').textContent=i===4?'复刻机会':e.choices[i].join('　或　');
+ el('reward').textContent=acts[i][1];el('variance').textContent=acts[i][2];
+});
+grid('duel',['操作','耗时秒','发射','命中','剩余胸甲','剩余耐久','结果'],e.fight.map((x,i)=>[i?'走位引石':'定点射击',x.seconds,x.shots,x.hits,x.wall,145-x.lost,x.wall?'阵亡':'取材']));
+const which=el('seed');for(const p of e.planets)which.add(new Option('种子 '+p.seed,p.seed));
+which.onchange=()=>{const p=e.planets[which.selectedIndex];
+ el('variety').textContent=new Set(e.planets.map(r=>r.forms.join(''))).size+' 种机制组合';
+ grid('mutation',['局部深度',...e.names],[[p.bed+' m',...p.forms.map((f,i)=>e.forms[i][f]+' · '+[112,125,p.city,p.king][i]+' m')]]);
+};which.onchange();
+img('bench','bench');
+let core=-1,circuit=-1,level=3;
+const text={'缠足':'缓住目标，拖慢进攻','补刺':'向前刺穿密集的敌群','侧折':'向侧翼折射一次','震退':'推离目标与邻敌','镜藻网':'牵制并拉拢侧翼敌人','潮汐环':'缠绕身旁的两个敌人','棱刺叉':'打向左右两个敌人','连爆刺':'向前补刺后跳向邻敌','普通脉冲':'未装配部件的基准枪'};
+function fit(){
+ const f=e.fixed.find(x=>x.core===core&&x.circuit===circuit&&x.level===level);
+ const m=e.mobile.find(x=>x.method===f.method);
+ el('gun').innerHTML='<strong>'+f.method+'</strong><p>'+text[f.method]+'</p>';
+ el('hit').innerHTML=['主伤','邻敌附伤','命中次数'].map((k,i)=>'<span>'+k+'<strong>'+[f.primary,f.extra,f.contacts][i]+'</strong></span>').join('');
+ el('mobile').textContent='上方为一秒四发固定靶。另以三级枪清除五只移动晶翼蝠，用时 '+(m.frames/60).toFixed(2)+' 秒，开火 '+m.shots+' 次。';
+}
+tabs('core',['无','软藻','刺种'],i=>{core=i-1;fit()});
+tabs('circuit',['无','釉镜','鸣腔'],i=>{circuit=i-1;fit()});
+tabs('level',['一级','三级','四级'],i=>{level=[1,3,4][i];fit()});
+for(const k of ['core','circuit','level'])el(k).querySelectorAll('button')[1].click();
+const swarm=rep.tables["潮铳移动靶"];grid('swarm',swarm[0],swarm.slice(1));
+const sum=(id,k)=>comp.routes.reduce((acc,r)=>acc+rep.pair[id].trips[r][k],0);
+const metrics=[['目标潜总数','goals'],['补给潜总数','supply']];
+const waves=comp.routes.flatMap(id=>comp.after.routes[id].rows.filter(r=>r.reef));
+const total=k=>waves.reduce((s,r)=>s+r[k],0);
+el('state').innerHTML=metrics.map(([a,k])=>'<span>'+a+'<strong>'+sum(comp.from,k)+' → '+sum(comp.to,k)+'</strong></span>').join('')+
+ '<span>新区域到场<strong>'+fmt(total('approach'))+' 秒</strong></span><span>新区域操作<strong>'+fmt(total('active'))+' 秒</strong></span>';
+tabs('paths',comp.routes.map(id=>Pace.names[id]),i=>{
+ const id=comp.routes[i],a=comp.after.routes[id];
+ grid('trips',['版本','总潜数','目标潜','补给潜','井下分','晚市分','支出'],['before','after'].map(k=>{
+ const v=comp[k].version,r=rep.pair[v].trips[id];return [v,r.days,r.goals,r.supply,fmt(r.dive/60),fmt(r.service/60),comp[k].routes[id].info.paid]}));
+ const leg=rep.tables["沉城分段"];grid('timeline',leg[0].slice(1),leg.filter(r=>r[0]===Pace.names[id]).map(r=>r.slice(1)));
+ const kit=a.reefKit,part=e.fixed.find(g=>g.core===kit.pair[0]&&g.circuit===kit.pair[1]);
+ el('recipe').textContent='第 '+kit.day+' 天装配 '+part.method+'　·　'+[kit.cost.crystal?'蓝晶 ×2':'',kit.cost.chip?'模组 ×1':''].filter(Boolean).join('、');
+ grid("days",["日","目标","深度 m","井下秒","晚市秒","返航耐久","收入","结余"],a.rows.map((r,j)=>[j+1,r.site||(r.goal?r.goal+' m 目标':'补给'),r.depth,r.dive,r.shift,r.hp,r.earned,r.cash]));
+});
+@TIMELINE@
+</script></html>

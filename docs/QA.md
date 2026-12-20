@@ -1,5 +1,39 @@
 # 里程碑技术验收
 
+## M12 活礁沉城
+
+[流程、材料与对照](M12活礁沉城.md)列出每种测试的条件。以 Godot 4.7.2 运行，测试场景应使用隔离的用户目录。Python 3 和 Node.js 可以直接复算归档结果。
+
+~~~sh
+python3 tools/balance/night.py artifacts/m12 --reef
+export XDG_DATA_HOME="$PWD/artifacts/test-profile"
+godot --headless --audio-driver Dummy --import
+for test in reef_book reef_gun reef_kelp reef_kiln reef_city reef_king reef_nest play_clock_test; do
+    godot --headless --fixed-fps 60 --audio-driver Dummy "res://tests/$test.tscn"
+done
+godot --headless --fixed-fps 60 --audio-driver Dummy res://tests/reef_nest.tscn -- --retreat
+godot --headless --fixed-fps 60 --audio-driver Dummy res://tests/reef_king.tscn -- --stand --dock="$PWD/artifacts/m12/king.bin"
+godot --headless --fixed-fps 60 --audio-driver Dummy res://tests/reef_king.tscn -- --single --fresh --dock="$PWD/artifacts/m12/king.bin"
+python3 tools/balance/night.py artifacts/fresh --reef --run --logs artifacts/fresh/logs --current artifacts/fresh/ledger.json
+~~~
+
+最后一行从新档重跑四条故事路线和对照组，耗时较长。保留 `--logs` 但去掉 `--run` 可从已有日志重建。默认模型读取 `docs/balance/m11.json` 和 `m12.json`。35 个生成样本、变体实测、固定及移动靶和首领压力数据由 `m12-reef.json` 提供，重新运行故事驾驶不会改写这些独立试验。
+
+保留一组地层考察晨档后，可复查一路连潜、插入围猎或提前返航。录制需要图形显示和 FFmpeg，`--fixed-fps 24` 仅给录像场景使用。去掉 `--action-only` 可保留赶路。用 `--overnight` 替代它可检查先结算沉城、再于次日下潜。
+
+~~~sh
+godot --headless --fixed-fps 60 --audio-driver Dummy res://tests/story_campaign.tscn -- --chapters --convoy --crossroads --wilds --reef --checkpoints="$PWD/artifacts/mornings"
+godot --headless --fixed-fps 60 --audio-driver Dummy res://tests/reef_nest.tscn -- --reef-slots="$PWD/artifacts/mornings/reef" --retreat
+godot --resolution 1280x720 --disable-vsync --fixed-fps 24 --audio-driver Dummy res://tests/reef_watch.tscn -- --reef-slots="$PWD/artifacts/mornings/reef" --reef-start=2 --pick=0 --king-pick=0 --action-only --hd --movie="$PWD/artifacts/city.mp4"
+~~~
+
+`tools/review/reeffilm.py` 的 SHOTS 按顺序列出剪辑素材、实测路线和倍速。工坊截图由 `reef_book` 的 `--shots` 输出，晶翼巢用 `reef_nest` 的同名参数。四种潮铳效果来自 `reef_gun_watch` 的连续 216 帧，依次每 54 帧剪成一段。将现场录制的材料按表放置后执行以下命令。离线页面的照片目录接受 `s0.jpg` 至 `s4.jpg`、`bench.jpg` 和 `cover.jpg`。
+
+~~~sh
+python3 tools/review/reeffilm.py artifacts/footage artifacts/m12/review.mp4
+python3 tools/balance/night.py artifacts/m12 --reef --photos artifacts/footage/pics --clip artifacts/m12/review.mp4
+~~~
+
 ## M11 逐潮纪
 
 [逐潮纪装备与栖地](M11逐潮纪.md)列出采样条件、图纸与实测指标。Godot 4.7.2，模拟输入按每秒 60 个物理步进。默认复算只需要 Python 3、Node.js 与归档 JSON。全新驾驶会生成独立的临时存档。

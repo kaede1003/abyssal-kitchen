@@ -47,7 +47,7 @@ static func _landing(d,mine:Vector2,dt:float)->Vector2:
 		if d.express.held and d.express.limit>feet.y and d.express.limit<=surface:return Vector2.INF
 		# Query one-way decks without advancing them. Include the edge case
 		# where the deck and rock face share a height.
-		if d.saga.rail(d,gap+.01)<=gap or d.wilds.rail(d,gap+.01)<=gap or d.convoy.rail(d,gap+.01)<=gap:return Vector2.INF
+		if d.saga.rail(d,gap+.01)<=gap or d.reef.rail(d,gap+.01)<=gap or d.wilds.rail(d,gap+.01)<=gap or d.convoy.rail(d,gap+.01)<=gap:return Vector2.INF
 		# Give an easy cut the benefit of the doubt, except after a long
 		# unbroken drop. Then even a brief jam can cost 40 HP or more.
 		# Never look behind the first exposed face to predict a blockage.

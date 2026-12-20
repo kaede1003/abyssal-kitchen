@@ -80,6 +80,9 @@ class SurveyTip extends Control:
 		if "convoy" in dive:
 			var signal_tip:=str(dive.convoy.tip(dive,p))
 			if not signal_tip.is_empty():return signal_tip
+		if "reef" in dive:
+			var sea_tip:=str(dive.reef.tip(dive,p))
+			if not sea_tip.is_empty():return sea_tip
 		if "wilds" in dive:
 			var life_tip:=str(dive.wilds.tip(dive,p))
 			if not life_tip.is_empty():return life_tip
@@ -314,6 +317,7 @@ func _tooltips() -> void:
 	for part in Game.s.modules:extras.append(Game.item_name(part))
 	_regions.weapon.tooltip_text = "%s    攻击 %s    间隔 %.2f 秒\nQ 换用%s    C 查看配件\n右键攻击    K 自动锁定" % [
 		gun.get("mode",Game.item_name(Game.s.weapon)),values,gun.cooldown,Game.item_name(Game.Arsenal.spare(Game.s))]
+	if not gun.has("mode"):_regions.weapon.tooltip_text+=preload("res://game/world/reef_gun.gd").suffix(Game.s,gun.id)
 	if gun.id=="blade":_regions.weapon.tooltip_text+="\n瞄准蓄力将满的敌人，金光亮时点按反击。"
 	_regions.weapon.tooltip_text+="\n连续击破三个敌人可补充喷气燃料。"
 	if dive.has_method("mode_tip") and not dive.mode_tip().is_empty():
@@ -347,6 +351,9 @@ func _title()->String:
 
 
 func _encounter()->Dictionary:
+	if "reef" in dive:
+		var crab:Dictionary=dive.reef.meter()
+		if not crab.is_empty():return crab
 	if "wilds" in dive:
 		var hunter:Dictionary=dive.wilds.meter()
 		if not hunter.is_empty():return hunter

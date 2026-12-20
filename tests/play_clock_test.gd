@@ -86,6 +86,12 @@ func _ready()->void:
 	check(Clock.operation(fake)=="crown","Active hunting recorded once")
 	fake.wilds.parts[3].task.returning=true
 	check(Clock.operation(fake)=="","Returning to port is not field work")
+	fake.reef={"parts":{2:{"task":{"returning":true}},3:{"task":{"phase":"siege"}},4:{"task":{}}}}
+	check(Clock.operation(fake)=="king","A delivered city stays quiet during the following siege")
+	fake.reef.parts[3].task.returning=true
+	check(Clock.operation(fake)=="","Passing an unopened nest is transit")
+	fake.reef.parts[4].task={"live":7}
+	check(Clock.operation(fake)=="nest","Engaged brood gets its own counter")
 	var total_before:=clock.total(clock.visit(Game.s))
 	clock.tick(Game.s,.25,"explore",true,109,"reentry")
 	clock.tick(Game.s,.5,"explore",true,110,"beacon")
@@ -101,6 +107,13 @@ func _ready()->void:
 	check(clock.total(clock.visit(Game.s))==total_before+2.50,"Activity overlap never inflates duration")
 	check(clock.diagnostics(second).is_empty(),"No cross-planet playback")
 	check(clock.details(Game.s).contains("专列现场"),"Local inspection")
+	clock.tick(Game.s,.5,"explore",true,139,"city")
+	clock.tick(Game.s,.5,"combat",true,153,"king")
+	clock.tick(Game.s,1.,"combat",true,96,"nest")
+	clock.flush()
+	clock.begin(1,false)
+	check(clock.details(Game.s).contains("沉城现场    0 分 02 秒"),"One reef subtotal across exploration and combat")
+	check(clock.total(clock.visit(Game.s))==total_before+4.5,"Reef actions are subsets of time, never added twice")
 	clock.begin(1,true)
 	clock.begin(1,false)
 	check(clock.diagnostics(Game.s).is_empty(),"New flight resets field counters")

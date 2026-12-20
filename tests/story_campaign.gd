@@ -24,6 +24,10 @@ extends Node
 ## Add --crossroads to --chapters --convoy to exercise the M10 branches.
 ## Add --wilds to those three flags for M11. The individual departures
 ## are saved under CHECKPOINT_FOLDER/wilds for wild_watch.tscn.
+## Add --reef for the M12 routes at boundary 7. The three reef
+## departures are saved under CHECKPOINT_FOLDER/reef for reef_watch.tscn.
+## --from=7 --from-reef-city uses the paid lower-shaft morning for the
+## selected M12 route. Continue with the normal story boundaries 8..10.
 ## Compare the standard route at boundary 7 with and without --crossroads.
 ## The relic route starts its paid loadout change at boundary 6. Resume it
 ## there if switching from an older run, or keep its own boundary 7.
@@ -67,12 +71,15 @@ const ChapterInputs:=[
 	preload("res://tests/vault_chapter_inputs.gd"),
 	preload("res://tests/trench_chapter_inputs.gd")]
 const CHAPTER_DRIVERS:=[0,0,1,1,2,3,3,4]
+const ReefInputs=preload("res://tests/reef_campaign.gd")
 const WildInputs=preload("res://tests/wild_campaign.gd")
 const ConvoyInputs=preload("res://tests/convoy_campaign.gd")
 var chapters:=false
 var convoy:=false
 var crossroads:=false
 var wilds:=false
+var reef:=false
+var reef_resume:=false
 var _tasting:=-1
 var all_hands:=false
 var all_trials:=false
@@ -102,6 +109,11 @@ var _unique:=false
 var _first:=true
 var _travelled:=false
 var _shown:Dictionary={}
+
+func _reef_plan()->Array:
+	if kitchen_route:return [1,-1,0,1]
+	return [1,1,1,1] if relic_route else [0,0,0,0]
+
 
 func _wild_plan()->Dictionary:
 	if not wilds:return {}
@@ -224,7 +236,7 @@ func _save()->bool:
 	var before:=Game.s.duplicate(true)
 	if not _check(Game.storage.write(Game.slot,Game.s,saves==0) and Game.read_slot(Game.slot) and not Game.storage.recovered,"Disk round-trip"):return false
 	saves+=1
-	for id in ["discoveries","commissions","field_builds","crew","souvenirs"]:
+	for id in ["discoveries","commissions","field_builds","crew","souvenirs","reef_arm"]:
 		if not _check(before.get(id,{})==Game.s.get(id,{}),"Preserve evidence "+id):return false
 	for id in ["phase","mode","day","seed_id","visited","credits","stock","gear","protection","shop","repaired","clues","fuel","boss_dead","stats"]:
 		if not _check(Game.s[id]==before[id],"Preserve "+id):return false
@@ -507,6 +519,8 @@ func _reach(d,item:Dictionary,station:bool)->bool:
 		if d.hp<=0 or not d.card.is_empty():break
 		if d.hp<d.hp_max*.45 and Game.s.consumables.med>0:d.use_supply("med")
 		if d.oxygen<24 and Game.s.consumables.air>0:d.use_supply("air")
+		if item.get("reef",false) and not d.reef.parts[item.index].task.is_empty():
+			return _check(d.actor.distance_to(p)<=42.,"Approach the reef before activation")
 		if item.get("wild",false) and not d.wilds.parts[item.index].task.is_empty():
 			return _check(d.actor.distance_to(p)<=42.,"Approach the habitat before activation")
 		if not d.cave.solid(item.x,item.y) and d.actor.distance_to(p)<15.0:break
@@ -517,7 +531,9 @@ func _reach(d,item:Dictionary,station:bool)->bool:
 				if foe.p.distance_to(d.actor)<(40 if station else 36) and d.fauna._target_visible(foe,foe.p):
 					shot=d.actor.direction_to(foe.p)
 					break
-		d.advance(DT,0,true,false,Vector2.DOWN if shot.is_zero_approx() else Vector2.ZERO,shot)
+		var steer:=0
+		if item.get("reef",false) and absf(d.actor.x-p.x)>5.:steer=signi(roundi(p.x-d.actor.x))
+		d.advance(DT,steer,true,false,Vector2.DOWN if shot.is_zero_approx() else Vector2.ZERO,shot)
 		if wedge and d.depth>=10 and d.drill_cell!=d.NONE and d.field_build.cells==3:
 			_press(d,KEY_Z)
 			if d.field_build.cells==2:
@@ -706,7 +722,9 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 	if not await _enter(shaft):return false
 	film.mark("dive "+str(goal))
 	var d=dive
-	if goal>=WildInputs.FIRST:
+	if goal>=ReefInputs.FIRST:
+		if not await ReefInputs.play(self,d,station):return false
+	elif goal>=WildInputs.FIRST:
 		if not await WildInputs.play(self,d,station):return false
 	elif goal==ConvoyInputs.GOAL:
 		if not await ConvoyInputs.play(self,d,station):return false
@@ -808,7 +826,10 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 	if not _check(Game.s.phase=="base" and Game.s.evening and Game.s.debrief.haul==haul,"Bank this trip"):return false
 	if goal>=201:
 		var goods:Dictionary
-		if goal>=WildInputs.FIRST:
+		if goal>=ReefInputs.FIRST:
+			goods=ReefInputs.receipt(self,station)
+			if goods.is_empty():return false
+		elif goal>=WildInputs.FIRST:
 			goods=WildInputs.receipt(self,station)
 			if goods.is_empty():return false
 		elif goal==ConvoyInputs.GOAL:
@@ -861,13 +882,14 @@ func _commission_income()->int:
 	return 0
 
 func _check_bearings()->bool:
-	if not WildInputs.verify(self):return false
+	if not ReefInputs.verify(self) or not WildInputs.verify(self):return false
 	if not _check(Game.Convoy.logbook(Game.s).get("paid",false)==ConvoyInputs.enabled(self),"Only the chosen voyage is paid"):return false
 	var receipts:Dictionary=Game.s.world.atlas.get("chapters",{})
 	if not _check(receipts.size()==_plan().size(),"No skipped or repeated chapters"):return false
 	for index in _plan():
 		if not _check(receipts.has(str(index)),"Missing station "+str(index+1)):return false
 	var bonus:=int(receipts.has("4"))
+	if reef:bonus+=int(Game.Reef.GIFTS[3][_reef_plan()[3]].get("carapace",0))
 	var invested:=int(crossroads and relic_route)
 	if invested and not _check(Game.s.modules.has("ward") and Game.Arsenal.level(Game.s,"ward")==4 and Game.Keepsakes.slot(Game.s)==5,"Both protective items still equipped"):return false
 	return _check(cores==3 and Game.s.world.elites.size()==3 and Game.count("carapace")==bonus-invested and Game.s.repaired==3,"Balance three repairs and any spare ray core")
@@ -883,6 +905,7 @@ func _jump()->bool:
 		if site.port:ports[str(site.port)]=true
 	for site in Game.Chapters.manifest(Game.s):
 		if site.done and site.port:ports[str(site.port)]=true
+	if reef:ports[str(Game.Reef.PORT)]=true
 	if ConvoyInputs.enabled(self):ports[str(Game.Convoy.PORT)]=true
 	for site in Game.Biosphere.manifest(Game.s):
 		if site.done and site.port:ports[str(site.port)]=true
@@ -960,6 +983,9 @@ func _jump()->bool:
 	if not _check(Game.s.shop.hangar==0 and Game.s.shop.stove==0 and Game.s.gear.rope==4,"Local shop sold, crew equipment retained"):return false
 	if not _check(Game.s.world.atlas.get("chapters",{}).is_empty() and Game.Convoy.logbook(Game.s).is_empty() and Game.s.get("souvenirs",{})==keepsakes,"Keep equipment, reset local chapter receipts"):return false
 	if not _check(Game.s.world.atlas.get("wilds",{}).is_empty() and Game.Biosphere.slot(Game.s)==-1 and Shift.Tasting.pages(Game.s).is_empty(),"Habitat records stay on their planet"):return false
+	if reef:
+		var build:=_reef_plan()
+		if not _check(Game.s.world.atlas.get("reef",{}).is_empty() and Game.Reef.loadout(Game.s)==Vector2i(build[0],build[1]),"Keep the gun but leave local reef receipts behind"):return false
 	if not _save() or not await _hunt(0) or not _save():return false
 	if film.enabled:
 		film.mark("new morning")
@@ -1142,7 +1168,9 @@ func _epilogue()->bool:
 	return _save()
 
 func _campaign()->bool:
-	if sections.first and not _check(sections.resume(self),"Load the recorded morning"):return false
+	if reef_resume:
+		if not _check(reef and sections.first==7 and not sections.folder.is_empty(),"Start from the lower reef departure at boundary 7"):return false
+	elif sections.first and not _check(sections.resume(self),"Load the recorded morning"):return false
 	for stage in range(sections.first,sections.last):
 		match stage:
 			0:
@@ -1167,6 +1195,7 @@ func _campaign()->bool:
 					if stage==5 and convoy and relic_route and not await _outfit_crossing():return false
 				elif not await _jump():return false
 			7:
+				if not await ReefInputs.voyage(self):return false
 				if not await ConvoyInputs.voyage(self) or not await _guardian():return false
 			8:
 				if not await _epilogue():return false
@@ -1181,6 +1210,8 @@ func _ready()->void:
 	convoy="--convoy" in OS.get_cmdline_user_args()
 	crossroads="--crossroads" in OS.get_cmdline_user_args()
 	wilds="--wilds" in OS.get_cmdline_user_args()
+	reef="--reef" in OS.get_cmdline_user_args()
+	reef_resume="--from-reef-city" in OS.get_cmdline_user_args()
 	all_hands="--all-hands" in OS.get_cmdline_user_args()
 	all_trials="--all-trials" in OS.get_cmdline_user_args()
 	kitchen_route="--kitchen-route" in OS.get_cmdline_user_args()
@@ -1192,7 +1223,7 @@ func _ready()->void:
 	Game.storage.previous=""
 	Game.storage.folder="user://story-campaign-%d-%d"%[OS.get_process_id(),Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(Game.storage.folder)
-	var options:=(not wilds or crossroads) and (not crossroads or convoy) and (not convoy or chapters) and not (chapters and "--classic" in OS.get_cmdline_user_args())
+	var options:=(not reef or wilds) and (not wilds or crossroads) and (not crossroads or convoy) and (not convoy or chapters) and not (chapters and "--classic" in OS.get_cmdline_user_args())
 	var passed:=_check(options and not (relic_route and kitchen_route) and not (all_hands and all_trials),"Choose one compatible route") and film.open(self) and sections.configure(film.recording,chapters)
 	if passed:passed=await _campaign()
 	if not await film.close():_check(false,film.error)

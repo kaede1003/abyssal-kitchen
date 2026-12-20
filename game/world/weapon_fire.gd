@@ -42,6 +42,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 	resolve(f,gun,hits,origin)
 	if not ranged and "convoy" in d:d.convoy.on_blade(d,direction,gun.reach)
 	if not ranged and "wilds" in d:d.wilds.on_blade(d,direction,gun.reach)
+	if not ranged and "reef" in d:d.reef.on_blade(d,direction,gun.reach)
 	# Signals listen to the resolved primary ray. A non-piercing hit
 	# shortens it even when that hit killed the blocker. Side pellets
 	# and secondary lightning arcs must not switch a different track.
@@ -52,6 +53,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 			d.saga.on_shot(d,ray.normalized(),ray.length())
 			if "convoy" in d:d.convoy.on_shot(d,ray.normalized(),ray.length())
 			if "wilds" in d:d.wilds.on_shot(d,ray.normalized(),ray.length())
+			if "reef" in d:d.reef.on_shot(d,ray.normalized(),ray.length())
 	Sound.fx({"blade":"swing","pulse":"shoot","scatter":"blast","lance":"charge","arc":"seal"}[id])
 	if d.view.has_method("weapon_fx"):
 		d.view.weapon_fx(gun,direction,lines)
@@ -103,6 +105,8 @@ static func resolve(f,gun:Dictionary,hits:Array,origin:Vector2,spent:=false)->bo
 	if spent:return dealt
 	if dealt and "partner" in d:d.partner.strike(d,ranged,confirmed[0].flash)
 	preload("res://game/world/gem_strike.gd").resolve(f,gun,confirmed)
+	if dealt and id=="pulse" and Game.s.weapon=="pulse" and not gun.has("mode") and "reef" in d:
+		d.reef.gun.strike(f,gun,confirmed,Game.Reef.loadout(Game.s))
 	if dealt and gun.heal>0.0 and d.siphon_timer<=0.0 and d.hp>0.0 and d.hp<d.hp_max:
 		var amount:=minf(d.hp_max-d.hp,gun.heal)
 		d.hp+=amount

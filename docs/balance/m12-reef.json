@@ -1,0 +1,897 @@
+{
+ "planets": [
+  {
+   "bed": 144,
+   "city": 123,
+   "forms": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "king": 137,
+   "seed": 132
+  },
+  {
+   "bed": 184,
+   "city": 139,
+   "forms": [
+    1,
+    1,
+    1,
+    0
+   ],
+   "king": 153,
+   "seed": 252
+  },
+  {
+   "bed": 184,
+   "city": 139,
+   "forms": [
+    0,
+    1,
+    1,
+    0
+   ],
+   "king": 153,
+   "seed": 117
+  },
+  {
+   "bed": 152,
+   "city": 131,
+   "forms": [
+    1,
+    0,
+    1,
+    0
+   ],
+   "king": 145,
+   "seed": 146
+  },
+  {
+   "bed": 144,
+   "city": 123,
+   "forms": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "king": 137,
+   "seed": 182
+  },
+  {
+   "bed": 160,
+   "city": 139,
+   "forms": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "king": 153,
+   "seed": 101
+  },
+  {
+   "bed": 184,
+   "city": 139,
+   "forms": [
+    0,
+    1,
+    1,
+    1
+   ],
+   "king": 153,
+   "seed": 102
+  },
+  {
+   "bed": 168,
+   "city": 139,
+   "forms": [
+    0,
+    1,
+    1,
+    0
+   ],
+   "king": 153,
+   "seed": 110
+  },
+  {
+   "bed": 144,
+   "city": 123,
+   "forms": [
+    0,
+    1,
+    0,
+    1
+   ],
+   "king": 137,
+   "seed": 150
+  },
+  {
+   "bed": 176,
+   "city": 139,
+   "forms": [
+    0,
+    1,
+    1,
+    0
+   ],
+   "king": 153,
+   "seed": 105
+  },
+  {
+   "bed": 176,
+   "city": 139,
+   "forms": [
+    0,
+    1,
+    1,
+    1
+   ],
+   "king": 153,
+   "seed": 107
+  },
+  {
+   "bed": 192,
+   "city": 139,
+   "forms": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "king": 153,
+   "seed": 116
+  },
+  {
+   "bed": 192,
+   "city": 139,
+   "forms": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "king": 153,
+   "seed": 138
+  },
+  {
+   "bed": 184,
+   "city": 139,
+   "forms": [
+    0,
+    1,
+    0,
+    1
+   ],
+   "king": 153,
+   "seed": 114
+  },
+  {
+   "bed": 152,
+   "city": 131,
+   "forms": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "king": 145,
+   "seed": 126
+  },
+  {
+   "bed": 184,
+   "city": 139,
+   "forms": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "king": 153,
+   "seed": 188
+  },
+  {
+   "bed": 144,
+   "city": 123,
+   "forms": [
+    1,
+    1,
+    0,
+    1
+   ],
+   "king": 137,
+   "seed": 128
+  },
+  {
+   "bed": 184,
+   "city": 139,
+   "forms": [
+    1,
+    0,
+    1,
+    1
+   ],
+   "king": 153,
+   "seed": 121
+  },
+  {
+   "bed": 176,
+   "city": 139,
+   "forms": [
+    1,
+    0,
+    0,
+    1
+   ],
+   "king": 153,
+   "seed": 148
+  },
+  {
+   "bed": 144,
+   "city": 123,
+   "forms": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "king": 137,
+   "seed": 145
+  },
+  {
+   "bed": 168,
+   "city": 139,
+   "forms": [
+    1,
+    1,
+    1,
+    0
+   ],
+   "king": 153,
+   "seed": 103
+  },
+  {
+   "bed": 176,
+   "city": 139,
+   "forms": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "king": 153,
+   "seed": 206
+  },
+  {
+   "bed": 144,
+   "city": 123,
+   "forms": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "king": 137,
+   "seed": 111
+  },
+  {
+   "bed": 152,
+   "city": 131,
+   "forms": [
+    1,
+    0,
+    1,
+    0
+   ],
+   "king": 145,
+   "seed": 123
+  },
+  {
+   "bed": 152,
+   "city": 131,
+   "forms": [
+    0,
+    1,
+    1,
+    1
+   ],
+   "king": 145,
+   "seed": 109
+  },
+  {
+   "bed": 144,
+   "city": 123,
+   "forms": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "king": 137,
+   "seed": 185
+  },
+  {
+   "bed": 152,
+   "city": 131,
+   "forms": [
+    1,
+    1,
+    0,
+    1
+   ],
+   "king": 145,
+   "seed": 217
+  },
+  {
+   "bed": 184,
+   "city": 139,
+   "forms": [
+    1,
+    0,
+    1,
+    0
+   ],
+   "king": 153,
+   "seed": 127
+  },
+  {
+   "bed": 176,
+   "city": 139,
+   "forms": [
+    1,
+    1,
+    0,
+    1
+   ],
+   "king": 153,
+   "seed": 163
+  },
+  {
+   "bed": 144,
+   "city": 123,
+   "forms": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "king": 137,
+   "seed": 140
+  },
+  {
+   "bed": 152,
+   "city": 131,
+   "forms": [
+    0,
+    1,
+    1,
+    0
+   ],
+   "king": 145,
+   "seed": 113
+  },
+  {
+   "bed": 184,
+   "city": 139,
+   "forms": [
+    0,
+    1,
+    1,
+    1
+   ],
+   "king": 153,
+   "seed": 122
+  },
+  {
+   "bed": 184,
+   "city": 139,
+   "forms": [
+    1,
+    0,
+    1,
+    0
+   ],
+   "king": 153,
+   "seed": 131
+  },
+  {
+   "bed": 168,
+   "city": 139,
+   "forms": [
+    0,
+    1,
+    0,
+    0
+   ],
+   "king": 153,
+   "seed": 106
+  },
+  {
+   "bed": 160,
+   "city": 139,
+   "forms": [
+    0,
+    1,
+    1,
+    1
+   ],
+   "king": 153,
+   "seed": 196
+  }
+ ],
+ "forms": [
+  [
+   "顺潮",
+   "逆潮"
+  ],
+  [
+   "火闸",
+   "风箱"
+  ],
+  [
+   "悬门",
+   "沉门"
+  ],
+  [
+   "横扫",
+   "回潮"
+  ]
+ ],
+ "alt": [
+  {
+   "seed": 51,
+   "active": 5.967,
+   "approach": 32.117
+  },
+  {
+   "seed": 51,
+   "approach": 38.983,
+   "active": 17.0
+  },
+  {
+   "seed": 51,
+   "approach": 37.917,
+   "active": 9.667
+  },
+  {
+   "seed": 51,
+   "active": 7.867
+  }
+ ],
+ "fixed": [
+  {
+   "level": 1,
+   "core": -1,
+   "circuit": -1,
+   "method": "普通脉冲",
+   "shots": 4,
+   "primary": 36,
+   "extra": 0,
+   "contacts": 4,
+   "damage_total": 36
+  },
+  {
+   "level": 1,
+   "core": 0,
+   "circuit": -1,
+   "method": "缠足",
+   "shots": 4,
+   "primary": 36,
+   "extra": 0,
+   "contacts": 4,
+   "damage_total": 36
+  },
+  {
+   "level": 1,
+   "core": 1,
+   "circuit": -1,
+   "method": "补刺",
+   "shots": 4,
+   "primary": 36,
+   "extra": 12,
+   "contacts": 8,
+   "damage_total": 48
+  },
+  {
+   "level": 1,
+   "core": -1,
+   "circuit": 0,
+   "method": "侧折",
+   "shots": 4,
+   "primary": 36,
+   "extra": 8,
+   "contacts": 8,
+   "damage_total": 44
+  },
+  {
+   "level": 1,
+   "core": -1,
+   "circuit": 1,
+   "method": "震退",
+   "shots": 4,
+   "primary": 36,
+   "extra": 8,
+   "contacts": 8,
+   "damage_total": 44
+  },
+  {
+   "level": 1,
+   "core": 0,
+   "circuit": 0,
+   "method": "镜藻网",
+   "shots": 4,
+   "primary": 36,
+   "extra": 8,
+   "contacts": 8,
+   "damage_total": 44
+  },
+  {
+   "level": 1,
+   "core": 0,
+   "circuit": 1,
+   "method": "潮汐环",
+   "shots": 4,
+   "primary": 36,
+   "extra": 8,
+   "contacts": 12,
+   "damage_total": 44
+  },
+  {
+   "level": 1,
+   "core": 1,
+   "circuit": 0,
+   "method": "棱刺叉",
+   "shots": 4,
+   "primary": 36,
+   "extra": 16,
+   "contacts": 12,
+   "damage_total": 52
+  },
+  {
+   "level": 1,
+   "core": 1,
+   "circuit": 1,
+   "method": "连爆刺",
+   "shots": 4,
+   "primary": 36,
+   "extra": 16,
+   "contacts": 12,
+   "damage_total": 52
+  },
+  {
+   "level": 3,
+   "core": -1,
+   "circuit": -1,
+   "method": "普通脉冲",
+   "shots": 4,
+   "primary": 88,
+   "extra": 0,
+   "contacts": 4,
+   "damage_total": 88
+  },
+  {
+   "level": 3,
+   "core": 0,
+   "circuit": -1,
+   "method": "缠足",
+   "shots": 4,
+   "primary": 88,
+   "extra": 0,
+   "contacts": 4,
+   "damage_total": 88
+  },
+  {
+   "level": 3,
+   "core": 1,
+   "circuit": -1,
+   "method": "补刺",
+   "shots": 4,
+   "primary": 88,
+   "extra": 24,
+   "contacts": 8,
+   "damage_total": 112
+  },
+  {
+   "level": 3,
+   "core": -1,
+   "circuit": 0,
+   "method": "侧折",
+   "shots": 4,
+   "primary": 88,
+   "extra": 20,
+   "contacts": 8,
+   "damage_total": 108
+  },
+  {
+   "level": 3,
+   "core": -1,
+   "circuit": 1,
+   "method": "震退",
+   "shots": 4,
+   "primary": 88,
+   "extra": 16,
+   "contacts": 8,
+   "damage_total": 104
+  },
+  {
+   "level": 3,
+   "core": 0,
+   "circuit": 0,
+   "method": "镜藻网",
+   "shots": 4,
+   "primary": 88,
+   "extra": 20,
+   "contacts": 8,
+   "damage_total": 108
+  },
+  {
+   "level": 3,
+   "core": 0,
+   "circuit": 1,
+   "method": "潮汐环",
+   "shots": 4,
+   "primary": 88,
+   "extra": 24,
+   "contacts": 12,
+   "damage_total": 112
+  },
+  {
+   "level": 3,
+   "core": 1,
+   "circuit": 0,
+   "method": "棱刺叉",
+   "shots": 4,
+   "primary": 88,
+   "extra": 40,
+   "contacts": 12,
+   "damage_total": 128
+  },
+  {
+   "level": 3,
+   "core": 1,
+   "circuit": 1,
+   "method": "连爆刺",
+   "shots": 4,
+   "primary": 88,
+   "extra": 40,
+   "contacts": 12,
+   "damage_total": 128
+  },
+  {
+   "level": 4,
+   "core": -1,
+   "circuit": -1,
+   "method": "普通脉冲",
+   "shots": 4,
+   "primary": 120,
+   "extra": 0,
+   "contacts": 4,
+   "damage_total": 120
+  },
+  {
+   "level": 4,
+   "core": 0,
+   "circuit": -1,
+   "method": "缠足",
+   "shots": 4,
+   "primary": 120,
+   "extra": 0,
+   "contacts": 4,
+   "damage_total": 120
+  },
+  {
+   "level": 4,
+   "core": 1,
+   "circuit": -1,
+   "method": "补刺",
+   "shots": 4,
+   "primary": 120,
+   "extra": 32,
+   "contacts": 8,
+   "damage_total": 152
+  },
+  {
+   "level": 4,
+   "core": -1,
+   "circuit": 0,
+   "method": "侧折",
+   "shots": 4,
+   "primary": 120,
+   "extra": 28,
+   "contacts": 8,
+   "damage_total": 148
+  },
+  {
+   "level": 4,
+   "core": -1,
+   "circuit": 1,
+   "method": "震退",
+   "shots": 4,
+   "primary": 120,
+   "extra": 20,
+   "contacts": 8,
+   "damage_total": 140
+  },
+  {
+   "level": 4,
+   "core": 0,
+   "circuit": 0,
+   "method": "镜藻网",
+   "shots": 4,
+   "primary": 120,
+   "extra": 28,
+   "contacts": 8,
+   "damage_total": 148
+  },
+  {
+   "level": 4,
+   "core": 0,
+   "circuit": 1,
+   "method": "潮汐环",
+   "shots": 4,
+   "primary": 120,
+   "extra": 32,
+   "contacts": 12,
+   "damage_total": 152
+  },
+  {
+   "level": 4,
+   "core": 1,
+   "circuit": 0,
+   "method": "棱刺叉",
+   "shots": 4,
+   "primary": 120,
+   "extra": 48,
+   "contacts": 12,
+   "damage_total": 168
+  },
+  {
+   "level": 4,
+   "core": 1,
+   "circuit": 1,
+   "method": "连爆刺",
+   "shots": 4,
+   "primary": 120,
+   "extra": 48,
+   "contacts": 12,
+   "damage_total": 168
+  }
+ ],
+ "mobile": [
+  {
+   "seed": 42,
+   "level": 3,
+   "method": "普通脉冲",
+   "frames": 211,
+   "shots": 15,
+   "landed": 15,
+   "hp_removed": 270,
+   "kills": 5,
+   "hp_taken": 10,
+   "seconds": 3.517,
+   "faster_pct": 0.0
+  },
+  {
+   "seed": 42,
+   "level": 3,
+   "method": "缠足",
+   "frames": 211,
+   "shots": 15,
+   "landed": 15,
+   "hp_removed": 270,
+   "kills": 5,
+   "hp_taken": 10,
+   "seconds": 3.517,
+   "faster_pct": 0.0
+  },
+  {
+   "seed": 42,
+   "level": 3,
+   "method": "补刺",
+   "frames": 196,
+   "shots": 14,
+   "landed": 14,
+   "hp_removed": 270,
+   "kills": 5,
+   "hp_taken": 10,
+   "seconds": 3.267,
+   "faster_pct": 7.1
+  },
+  {
+   "seed": 42,
+   "level": 3,
+   "method": "侧折",
+   "frames": 181,
+   "shots": 13,
+   "landed": 13,
+   "hp_removed": 270,
+   "kills": 5,
+   "hp_taken": 10,
+   "seconds": 3.017,
+   "faster_pct": 14.2
+  },
+  {
+   "seed": 42,
+   "level": 3,
+   "method": "震退",
+   "frames": 181,
+   "shots": 13,
+   "landed": 13,
+   "hp_removed": 270,
+   "kills": 5,
+   "hp_taken": 10,
+   "seconds": 3.017,
+   "faster_pct": 14.2
+  },
+  {
+   "seed": 42,
+   "level": 3,
+   "method": "镜藻网",
+   "frames": 166,
+   "shots": 12,
+   "landed": 12,
+   "hp_removed": 270,
+   "kills": 5,
+   "hp_taken": 10,
+   "seconds": 2.767,
+   "faster_pct": 21.3
+  },
+  {
+   "seed": 42,
+   "level": 3,
+   "method": "潮汐环",
+   "frames": 181,
+   "shots": 13,
+   "landed": 13,
+   "hp_removed": 270,
+   "kills": 5,
+   "hp_taken": 10,
+   "seconds": 3.017,
+   "faster_pct": 14.2
+  },
+  {
+   "seed": 42,
+   "level": 3,
+   "method": "棱刺叉",
+   "frames": 166,
+   "shots": 12,
+   "landed": 12,
+   "hp_removed": 270,
+   "kills": 5,
+   "hp_taken": 10,
+   "seconds": 2.767,
+   "faster_pct": 21.3
+  },
+  {
+   "seed": 42,
+   "level": 3,
+   "method": "连爆刺",
+   "frames": 181,
+   "shots": 13,
+   "landed": 13,
+   "hp_removed": 270,
+   "kills": 5,
+   "hp_taken": 10,
+   "seconds": 3.017,
+   "faster_pct": 14.2
+  }
+ ],
+ "fight": [
+  {
+   "seconds": 9.033,
+   "lost": 145,
+   "shots": 30,
+   "hits": 4,
+   "wall": 198
+  },
+  {
+   "seconds": 8.267,
+   "lost": 0,
+   "shots": 19,
+   "hits": 13,
+   "wall": 0
+  }
+ ]
+}

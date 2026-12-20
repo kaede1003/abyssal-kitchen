@@ -2,32 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>深渊厨房 · 逐潮纪　M11 试玩记录</title>
-<style>
-:root{color-scheme:dark;--jade:#77e7cc;--sand:#ffcf7e;--quiet:#adc3d2;--rule:#243b4c;--ink:#091724}
-*{box-sizing:border-box}
-body{margin:0;background:#07121e;color:#fff5e2;font:16px/1.65 "Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1176px;padding:0 34px 64px;margin:auto}header,nav,.tools,.head{display:flex;align-items:center;gap:15px;flex-wrap:wrap}header{padding:23px 0;justify-content:space-between}nav{gap:22px}
-a{color:var(--jade);text-decoration:none}
-a:hover{color:var(--sand)}header b{letter-spacing:.09em}
-section{border-top:1px solid var(--rule);padding:34px 0 41px;scroll-margin-top:12px}
-h1,h2,h3,p{margin:0 0 14px}h1{font-size:clamp(37px,5vw,65px);line-height:1.35;letter-spacing:.025em}h2{font-size:29px}h3{font-size:22px}
-p,.fine,small{color:var(--quiet)}.fine,small{font-size:14px}
-strong,.tag{color:var(--sand)}
-.tag{display:block;font-size:14px;letter-spacing:.16em;font-weight:700;margin-bottom:9px}
-.photo{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#122738}
-.cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:31px;align-items:center}
-.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-button,select,.save{background:#132739;border:1px solid #345165;padding:8px 15px;color:#e1f2ff;border-radius:22px;font:inherit;cursor:pointer}
-button:hover,.save:hover{border-color:var(--jade)}button[aria-pressed=true],.save{background:var(--jade);color:var(--ink);font-weight:bold}.save:hover{background:var(--sand);color:var(--ink)}
-.tools{gap:9px;margin:0 0 20px}.tools select{max-width:100%}
-video{width:100%;border-radius:6px;display:block;background:#000}
-.row{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:12px}.row b{font-size:23px}.bar{height:10px;border-radius:6px;background:#1a3142;overflow:hidden;margin:4px 0 12px}.bar i{display:block;height:100%;background:var(--jade);transition:width .2s}
-table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}th,td{padding:10px 12px;border-bottom:1px solid var(--rule)}th{font-weight:normal;color:var(--quiet);font-size:14px}td:first-child,th:first-child{text-align:left;padding-left:0}tbody tr:hover{background:#163647}td:last-child{color:var(--jade)}
-.scroll{overflow-x:auto;margin:12px 0 16px}summary{cursor:pointer;color:var(--jade)}details{padding:12px 0}
-#run{background:linear-gradient(110deg,#13334577,transparent);padding:21px;border-left:2px solid var(--jade);margin:20px 0}
-.head{justify-content:space-between;margin-bottom:15px}.head h2{margin:0}
-.nofx{display:none!important}
-@media(max-width:790px){.cols{grid-template-columns:1fr;gap:18px}main{padding:0 18px 36px}nav{gap:14px}h2{font-size:24px}button{font-size:14px;padding:7px 11px}section{padding:27px 0}}
+<style>@STYLE@
 </style>
 <main>
 <header><b>深渊厨房　·　M11</b><nav><a href="#gear">生存</a><a href="#wild">生态</a><a href="#route">养成</a><a href="#time">时长</a></nav></header>
@@ -79,19 +54,7 @@ table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}th
 @MODEL@
 const comp=@PAIR@, rep=@SUMMARY@, art=@PHOTOS@, clip=@CLIP@;
 const el=id=>document.getElementById(id),fmt=n=>Number(n).toFixed(1),e=comp.after.ecology;
-function tabs(id,items,render){
- const list=items.map((s,i)=>{let b=document.createElement('button');b.textContent=s;el(id).append(b);b.onclick=()=>{list.forEach(x=>x.setAttribute("aria-pressed",x===b));render(i)};return b});
- list[0].click();
-}
-function grid(id,header,rows){
- const cells=(a,k)=>'<tr>'+a.map(x=>'<'+k+'>'+x+'</'+k+'>').join('')+'</tr>';
- el(id).innerHTML='<div class="scroll"><table><thead>'+cells(header,'th')+'</thead><tbody>'+rows.map(a=>cells(a,'td')).join('')+'</tbody></table></div>';
-}
-function img(id,k){const b=el(id);b.classList.toggle('nofx',!art[k]);if(art[k])b.src=art[k]}
-if(clip){
- const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.src=clip;if(art.cover)v.poster=art.cover;el('media').append(v);
- const link=document.createElement('a');link.textContent="保存视频";link.download="M11.mp4";link.className="save";link.href=clip;document.querySelector('nav').append(link);
-}else{el('cut').hidden=true;el('film').classList.remove("cols")}
+@HELPERS@
 const mask=["26 米岩蟹或 36 米牦王","38 米飞鳍或 48 米月白蚌","72 米毒沼琥珀"];
 const jet=["12 米灯雀、16 米菇伞或 23 米古钟","38 米飞鳍或 48 米月白蚌","92 米傀儡、104 米刃枭或蝶后"];
 tabs('workshop',['防毒面具','喷气背包'],i=>img('blueprint',i?'jet':'mask'));
@@ -134,16 +97,5 @@ tabs('paths',comp.routes.map(r=>Pace.names[r]),i=>{
 });
 const trial=rep.tables["喷气购买对照"];
 grid("jetTrial",trial[0],trial.slice(1));
-const scenario=el("case");
-for(const c of rep.scenarios)scenario.add(new Option(c.label));
-scenario.selectedIndex=1;
-function update(){
- const base=rep.scenarios[scenario.selectedIndex];
- const runs=[comp.before,comp.after].map(d=>el('safe').checked?Pace.run(d,{...base,risk:0,quit:0},10000,73017,true):rep.pair[d.version].cases[base.label]);
- el('headline').textContent='中位时间　'+runs.map(r=>fmt(r.p50/60)+' 分').join('　→　');
- grid('clock',['版本','P05 分','中位分','P95 分','未完成','目标井下均值分'],runs.map((r,i)=>[i?comp.to:comp.from,fmt(r.p05/60),fmt(r.p50/60),fmt(r.p95/60),r.censored,fmt(r.field.reduce((a,b)=>a+b)/60)]));
- el('diff').textContent='每版 10,000 次模拟。熟悉路线可绕过可选内容。初探策略排除阵亡、撤退后的中位数为 '+rep.clean.map(r=>fmt(r.p50/60)+' 分').join(' → ')+'。';
- grid('bands',['深度 m',comp.from,comp.to,'变化分'],comp.bands.map((b,i)=>[b[0],...runs.map(r=>fmt(r.field[i]/60)),fmt((runs[1].field[i]-runs[0].field[i])/60)]));
-}
-scenario.onchange=el("safe").onchange=update;update();
+@TIMELINE@
 </script></html>

@@ -53,9 +53,17 @@ func open_device(which:String)->void:
 		overlay.closed.connect(close_modal)
 		overlay.berth.connect(_berth)
 		overlay.supply.connect(_outfit_for_site)
+	elif which=="reef":
+		if not Game.s.world.get("journey",false):return
+		overlay=preload("res://game/screen/reef_book.gd").new()
+		overlay.tides.connect(open_device.bind("wilds"))
+		overlay.closed.connect(close_modal)
+		overlay.berth.connect(_berth)
+		overlay.supply.connect(_outfit_for_site)
 	elif which=="wilds":
 		if not Game.s.world.get("journey",false):return
 		overlay=preload("res://game/screen/tidebook.gd").new()
+		overlay.reef.connect(open_device.bind("reef"))
 		overlay.journal.connect(open_device.bind("chapters"))
 		overlay.closed.connect(close_modal)
 		overlay.berth.connect(_berth)
@@ -425,6 +433,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_M: open_device("district")
 			KEY_Z: open_device("field_build")
 			KEY_F: open_device("chapters")
+			KEY_7: open_device("reef")
 			KEY_8: open_device("wilds")
 			KEY_9: open_device("convoy")
 			KEY_P: open_device("journey")

@@ -3,6 +3,7 @@ extends Control
 ## the ship and compares outcomes. The physical choice happens underground.
 signal closed
 signal journal
+signal reef
 signal berth(x:int)
 signal supply(id:String)
 const Wild=preload("res://game/world/biosphere.gd")
@@ -39,6 +40,7 @@ func _ready()->void:
 	crisp.shader=preload("res://game/art/pixel_crisp.gdshader")
 	material=crisp
 	L.link(self,"Journal",Rect2(131,70,178,58),"journal","深井航记",journal.emit,"回到航记    F",Ink.Fog)
+	L.link(self,"Reef",Rect2(336,70,196,58),"carapace","活礁沉城",reef.emit,"鲸骨湾　·　潮铳工坊    7",Ink.Gold)
 	Ink.key(self,Rect2(1264,69,58,57),closed.emit,"合上    Esc",func(b):
 		Ink.text(b,Vector2(0,38),"×",37,Ink.Gold if b.is_hovered() else Ink.White,50,UI.CENTER))
 	var first:=-1
@@ -194,6 +196,7 @@ func _unhandled_input(e:InputEvent)->void:
 	match e.keycode:
 		KEY_ESCAPE,KEY_8:closed.emit()
 		KEY_F:journal.emit()
+		KEY_7:reef.emit()
 		KEY_UP,KEY_W,KEY_LEFT,KEY_Q:_select(selected-1)
 		KEY_DOWN,KEY_S,KEY_RIGHT,KEY_E:_select(selected+1)
 		KEY_T:_supply()

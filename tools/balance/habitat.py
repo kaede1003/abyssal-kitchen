@@ -18,7 +18,7 @@ def reconcile(name, log, times, route):
     expected = PICKS.get(name, {})
     assert [int(t[0])-10 for t in fields] == list(expected)
     assert [(int(m[0]),int(m[3])) for m in receipts] == list(expected.items())
-    assert [r["goal"]-210 for r in rows if r["goal"]>=211] == list(expected)
+    assert [r["goal"]-210 for r in rows if 211<=r["goal"]<=214] == list(expected)
     delivered = []
     for (_, day, approach, active), (n, title, landed, choice) in zip(fields, receipts):
         i, day = int(n)-1, int(day)

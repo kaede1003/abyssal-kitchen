@@ -52,8 +52,10 @@ static func render(camp)->void:
 			"地层故事与随船挂件    F\n前往一处井口，寻找岩层中的信号。",Ink.Gold,22)
 		chapter.name="Chapters"
 		Ink.backplate(hud,Rect2(1166,609,246,66))
-		Ink.link(hud,Rect2(1192,616,203,50),"cap","逐潮纪",camp.open_device.bind("wilds"),
+		Ink.link(hud,Rect2(1175,616,118,50),"cap","逐潮纪",camp.open_device.bind("wilds"),
 			"逐潮纪    8\n循迹而下，留种共生或采鲜入菜。",Ink.Aqua,22).name="Wilds"
+		Ink.link(hud,Rect2(1298,616,111,50),"carapace","沉城",camp.open_device.bind("reef"),
+			"活礁沉城    7\n探索鲸骨湾的两条支路，装配脉冲枪的藻芯与瓷环。",Ink.Gold,22).name="Reef"
 		var local:bool=s.world.has("law_seed")
 		var tip:="返航线索、考察与巢穴    P"
 		if local:tip=preload("res://game/world/planet_laws.gd").hint(s.seed_id)+"    P"

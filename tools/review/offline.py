@@ -6,7 +6,7 @@ from pathlib import Path
 
 PAGE = """<!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>深渊厨房 · 逐潮纪</title>
+<title>深渊厨房 · 活礁沉城</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b101b;color:#f9ead3;font:16px/1.65 "Microsoft YaHei",system-ui,sans-serif}
 main{max-width:1440px;margin:0 auto;padding:clamp(14px,3vw,60px)}
@@ -25,7 +25,7 @@ time{color:#83bcb4;font:14px monospace}p{font-size:14px;color:#a7b4c7;margin:10p
 .foot{margin-top:22px;flex-wrap:wrap}.foot strong{margin-right:auto}.foot button{border:1px solid #314054;border-radius:5px;padding:4px 9px}
 @media(max-width:870px){section{display:block}aside{margin-top:22px}nav{position:static;max-height:280px}header img{width:40px}a{padding:6px;font-size:14px}header span{letter-spacing:.03em}header{gap:8px}.foot{gap:6px}}
 </style>
-<main><header><img src="data:image/svg+xml;base64,@LOGO@" alt=""><div><span>深渊厨房　·　M11</span><h1>逐潮纪</h1></div><a id="save" download="AbyssalKitchen-M11.mp4">保存 MP4</a></header>
+<main><header><img src="data:image/svg+xml;base64,@LOGO@" alt=""><div><span>深渊厨房　·　M12</span><h1>活礁沉城</h1></div><a id="save" download="AbyssalKitchen-M12.mp4">保存 MP4</a></header>
 <section><div><video controls playsinline preload="metadata" id="screen" src="data:video/mp4;base64,@MEDIA@"></video>
 <div class="foot"><strong id="now">迫降与主厨设定</strong><button data-rate=".5">0.5×</button><button data-rate=".75">0.75×</button><button data-rate="1" aria-current="true">1×</button><button data-rate="1.5">1.5×</button></div>
 <p>新档实机快放　·　@DIVES@ 次故事下潜　·　无尽新店</p>

@@ -1,4 +1,4 @@
-"""Rebuild M9, M10 or M11 from live Godot runs or a pair of archived milestone ledgers."""
+"""Rebuild M9 through M12 from live Godot runs or a pair of archived milestone ledgers."""
 from pathlib import Path
 import argparse
 import json
@@ -49,7 +49,7 @@ def train(log, row=None, letter=True):
 def gather(folder, base, reentry, version="M9"):
     data = {k: base[k] for k in ("shifts", "maps", "treks", "referenceRows", "localSites")}
     data["version"] = version
-    crossed = version in ("M10", "M11")
+    crossed = version in ("M10", "M11", "M12")
     data["routes"] = {}
     for name in M9_RUNS:
         path = folder / f"{name}.log"
@@ -58,7 +58,7 @@ def gather(folder, base, reentry, version="M9"):
             data["localTrain"] = train(text, letter=False)[1]
             assert (data["localTrain"]["picks"][2] == 2) == crossed
             continue
-        route = ledger(path, convoy=True, wilds=version=="M11")
+        route = ledger(path, convoy=True, wilds=version in ("M11","M12"), reef=version=="M12")
         data["routes"][name] = route
         ids = [n for n, row in enumerate(route["rows"]) if row["goal"] == 209]
         if name in ("normal", "active", "relic"):
@@ -76,7 +76,7 @@ def gather(folder, base, reentry, version="M9"):
     assert [r["stage"] for r in reentry] == [1, 2]
     assert all(r["seed"] == 42 and 0 < r["express"] <= r["base"] for r in reentry)
     data["reentry"] = reentry
-    if version == "M11":
+    if version in ("M11","M12"):
         from habitat import attach_samples
         attach_samples(data, load(DATA/"m11-ecology.json"))
         earliest = ledger(folder/"dash-early.log", convoy=True, wilds=True)
@@ -89,6 +89,9 @@ def gather(folder, base, reentry, version="M9"):
             assert any(r["goal"]==12 for r in option["rows"][:day-1])
             data["jetTiming"].append({"day":day,**option["info"]})
         assert data["jetTiming"][0]["day"] < data["jetTiming"][1]["day"]
+    if version=="M12":
+        from reef import samples
+        samples(data, load(DATA/"m12-reef.json"))
     return data
 
 
@@ -96,6 +99,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("out", type=Path)
     group = cli.add_mutually_exclusive_group()
+    group.add_argument("--reef", action="store_true", help="M11/M12 reef, chamber and weapon experiments")
     group.add_argument("--wilds", action="store_true", help="M10/M11 ecology, suits and propulsion")
     group.add_argument("--crossroads", action="store_true", help="Rebuild the M9/M10 pair and collect the new path")
     cli.add_argument("--base", type=Path)
@@ -106,8 +110,8 @@ def main():
     cli.add_argument("--photos", type=Path)
     cli.add_argument("--clip", type=Path)
     args = cli.parse_args()
-    version = "M11" if args.wilds else "M10" if args.crossroads else "M9"
-    args.base = args.base or DATA/("m10.json" if args.wilds else "m9.json" if args.crossroads else "m8.json")
+    version = "M12" if args.reef else "M11" if args.wilds else "M10" if args.crossroads else "M9"
+    args.base = args.base or DATA/f"m{int(version[1:])-1}.json"
     args.current = args.current or DATA/(version.lower()+".json")
     if args.current.resolve() == args.base.resolve():
         cli.error("Keep the previous archive intact")
@@ -115,11 +119,11 @@ def main():
         cli.error("--run requires --logs")
     if args.run:
         runs = M9_RUNS.copy()
-        if args.crossroads or args.wilds:
+        if args.crossroads or args.wilds or args.reef:
             for key in STANDARD:
-                runs[key] = runs[key]+["--crossroads"]+(["--wilds"] if args.wilds else [])
+                runs[key] = runs[key]+["--crossroads"]+(["--wilds"] if args.wilds or args.reef else [])+(["--reef"] if args.reef else [])
             runs["local51"] = ["convoy_watch","--planet=51","--chapters","--convoy","--crossroads"]
-        if args.wilds:
+        if args.wilds or args.reef:
             runs["dash-early"] = runs["dash"]+["--early-jet"]
         play(args.logs, runs)
     base = load(args.base)

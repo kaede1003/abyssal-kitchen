@@ -140,6 +140,9 @@ func _key(button:int)->int:
 	if _zone=="prep" and button==JOY_BUTTON_RIGHT_STICK:return KEY_B
 	if _zone=="camp-protection" and button==JOY_BUTTON_LEFT_STICK:return KEY_F
 	if _zone=="camp-chapters" and button==JOY_BUTTON_RIGHT_STICK:return KEY_0
+	if _zone=="camp-wilds" and button==JOY_BUTTON_LEFT_STICK:return KEY_7
+	if _zone=="camp-reef" and button==JOY_BUTTON_LEFT_STICK:return KEY_8
+	if _zone=="camp-reef" and button==JOY_BUTTON_BACK:return KEY_T
 	if _zone=="camp-wilds" and button==JOY_BUTTON_RIGHT_STICK:return KEY_F
 	if _zone in ["camp-chapters","camp-convoy"] and button==JOY_BUTTON_BACK:return KEY_T
 	if _zone in ["camp-chapters","camp-convoy"] and button==JOY_BUTTON_LEFT_STICK:return KEY_9

@@ -51,7 +51,7 @@ def play(folder, runs=RUNS):
                            stdout=file, stderr=subprocess.STDOUT, check=True)
 
 
-def ledger(path, convoy=False, wilds=False):
+def ledger(path, convoy=False, wilds=False, reef=False):
     log = read(path)
     route = campaign(path)
     rows = route["rows"]
@@ -61,6 +61,9 @@ def ledger(path, convoy=False, wilds=False):
     assert sum(r["goal"] == 0 for r in rows) == route["info"]["supply"]
     times = re.findall(r"^Field time (\d+) · day (\d+) · approach ([\d.]+) · active ([\d.]+)", log, re.M)
     receipts = re.findall(r"^Chapter (\d+) · (.+?) · day (\d+) · choice ([01]) ·", log, re.M)
+    if reef:
+        from reef import verify
+        times = verify(path.stem, log, times, route)
     if wilds:
         from habitat import reconcile
         times = reconcile(path.stem, log, times, route)
@@ -121,11 +124,15 @@ def build(before, after, args):
     movie = ""
     if args.clip:
         movie = "data:video/mp4;base64," + base64.b64encode(args.clip.read_bytes()).decode()
-    html = (HERE/("habitat.html" if after["version"]=="M11" else "compare.html")).read_text(encoding="utf-8")
+    template = {"M11":"habitat.html","M12":"reef.html"}.get(after["version"],"compare.html")
+    html = (HERE/template).read_text(encoding="utf-8")
+    for marker, suffix in [("STYLE","style.css"), ("HELPERS","ui.js"), ("TIMELINE","time.js")]:
+        if "@"+marker+"@" in html:
+            html = html.replace("@"+marker+"@", (HERE/("field_"+suffix)).read_text(encoding="utf-8"))
     for field, data in {"PAIR": payload, "SUMMARY": result.stdout, "MODEL": (HERE/"model.js").read_text(encoding="utf-8"),
                         "PHOTOS": json.dumps(photos), "CLIP": json.dumps(movie)}.items():
         html = html.replace("@"+field+"@", data.replace("</script>", r"<\/script>"))
-    report_name = {"M11":"逐潮纪对比.html", "M10": "回声栈道对比.html", "M9": "夜航专列对比.html"}.get(after["version"],"深井航记对比.html")
+    report_name = {"M12":"活礁沉城对比.html", "M11":"逐潮纪对比.html", "M10": "回声栈道对比.html", "M9": "夜航专列对比.html"}.get(after["version"],"深井航记对比.html")
     (out/report_name).write_text(html, encoding="utf-8")
     print(*comparison["tables"]["模拟分位数"], sep="\n")
 

@@ -41,9 +41,10 @@ for (const [version,data] of [[from,before],[to,after]]) {
         if(r.goal===0)b.supply++;
         else {
           b.targets++;
-          if(r.legs){
-            const seconds=sum(r.legs,"active")+sum(r.legs,"approach");
-            for(const leg of r.legs)depth[P.band(leg.depth)].seconds+=r.dive*(leg.approach+leg.active)/seconds;
+          const pieces=r.legs||r.reef;
+          if(pieces){
+            const seconds=sum(pieces,"active")+sum(pieces,"approach");
+            for(const leg of pieces)depth[P.band(leg.depth)].seconds+=r.dive*(leg.approach+leg.active)/seconds;
           }else b.seconds+=r.dive;
         }
       }
@@ -78,7 +79,7 @@ for (let i=0;i<bands.length;i++){
   tables["深度对照"].push([title,goal,round(goal*.6),a.targets,b.targets,a.supply,b.supply,round(a.seconds),round(b.seconds),
     round(v),round(w),round(goal*.6-w),place,act,level,gear]);
 }
-const localControl=P.run({...after,ecology:before.ecology,localSites:before.localSites||[],localTrain:before.localTrain},P.presets[3],10000,73017,true);
+const localControl=P.run({...after,harbor:before.harbor,ecology:before.ecology,localSites:before.localSites||[],localTrain:before.localTrain},P.presets[3],10000,73017,true);
 assert.deepEqual(localControl,pair[from].cases["深入一颗星"]);
 if(after.localTrain){
   tables["专列分段"]=[["策略","阶段","米","到场秒","现场秒","剩余耐久","剩余氧气秒","分支"]];
@@ -102,6 +103,30 @@ if(after.localTrain){
     assert.ok(x.mean>=y.mean&&y.mean>=z.mean);
     tables["返程成本"].push([p.label,z.censored,...outcomes.map(o=>round(o.mean)),round(x.mean-z.mean)]);
   }
+}
+if(after.version==="M12"){
+  const h=after.harbor;
+  const segments=[["路线","日","目标","深度","选择","到达秒","现场秒","余耐久","余氧秒"]];
+  const receipts=[["路线","选择","付费日","蓝晶","模组","下潜次数","到达秒","现场秒","晚市秒"]];
+  for(const id of routes){
+    const route=after.routes[id], rows=route.rows.filter(r=>r.reef);
+    for(const [i,row] of route.rows.entries()){
+      for(const x of row.reef||[]){
+        segments.push([names[id],i+1,x.site,x.depth,h.choices[x.index][x.choice],x.approach,x.active,x.hp,x.air]);
+      }
+    }
+    const k=route.reefKit, gun=h.fixed.find(r=>r.core===k.pair[0]&&r.circuit===k.pair[1]).method;
+    receipts.push([names[id],gun,k.day,k.cost.crystal||0,k.cost.chip||0,rows.length,round(sum(rows,"approach")),round(sum(rows,"active")),round(sum(rows,"shift"))]);
+  }
+  tables["沉城分段"]=segments;
+  tables["潮铳与路线"]=receipts;
+  tables["潮铳移动靶"]=[["三级脉冲枪","击杀数","耗时秒","射击次数","命中次数","受伤"],...h.mobile.map(x=>[x.method,x.kills,round(x.frames/60),x.shots,x.landed,x.hp_taken])];
+  tables["潮铳固定靶"]=[["枪级","阵形","四发主伤","四发附伤","命中数"],...h.fixed.map(x=>[x.level,x.method,x.primary,x.extra,x.contacts])];
+  tables["鲸骨湾规则"]=[["星球编号","区深","沉城","巨螯",...h.names],...h.planets.map(p=>[p.seed,p.bed,p.city,p.king,...p.forms.map((v,i)=>h.forms[i][v])])];
+  const levels=tables["深度对照"];
+  levels[0][12]="原有航记";
+  levels[0].push("新增地点");
+  for(let i=1;i<levels.length;i++)levels[i].push(i===6?h.names.slice(0,2).join("、"):i===7?h.names.slice(2).join("、"):"");
 }
 if(after.version==="M11"){
   const e=after.ecology;

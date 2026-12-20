@@ -14,6 +14,10 @@ func _spread_upgrades()->bool:
 	return false
 
 
+func _reef_plan()->Array:
+	return [-1,1,1,0]
+
+
 func _wild_plan()->Dictionary:
 	return {2:1,3:0} if wilds else {}
 

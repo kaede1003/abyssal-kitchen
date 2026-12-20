@@ -106,7 +106,7 @@ func _refresh() -> void:
 		var level:=Gear.level(Game.s,id)
 		var caption:="图纸" if level==0 else "%d 级"%level
 		var ammo:=Gear.Magazines.tip(Game.s,id)
-		_hint(id,"%s    ·    %s\n%s"%[Gear.LABELS[id],caption,Gear.DESCRIPTIONS[id]]+("\n"+ammo if not ammo.is_empty() else ""))
+		_hint(id,"%s    ·    %s\n%s"%[Gear.LABELS[id],caption,Gear.DESCRIPTIONS[id]+preload("res://game/world/reef_gun.gd").suffix(Game.s,id)]+("\n"+ammo if not ammo.is_empty() else ""))
 	buttons.Use.visible=_level>0
 	buttons.Spare.visible=_level>0 and not part
 	buttons.Use.size.x=294 if part else 141

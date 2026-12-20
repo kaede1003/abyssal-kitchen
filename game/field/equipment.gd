@@ -154,7 +154,7 @@ func refresh() -> void:
 		if i == 5:
 			description = "容积 %d 格" % int(Game.attr("volume"))
 		elif i == WEAPON:
-			description += "\n"+change
+			description += preload("res://game/world/reef_gun.gd").suffix(Game.s,id)+"\n"+change
 		var head := "%s  ·  %d 级" % [Game.item_name(id),Game.s.gear[id]]
 		var hint := "%s\n%s %s  ·  %s" % [head,TITLES[i],_value(i),description]
 		buttons[IDS[i]].accessibility_name = head

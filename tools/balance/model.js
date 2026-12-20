@@ -53,6 +53,18 @@ const Pace = (() => {
         rows.push({...proxy,depth:site.depth,goal:211+index,dive:site.approach+site.active});
       }
     }
+    if(data.harbor){
+      // Use a completionist who visits both workshops. Only one trip
+      // to the lower wing, including one kitchen service and one recall.
+      const h=data.harbor, planet=h.planets.find(s=>s.seed===m.seed);
+      const depths=[112,125,planet.city,planet.king];
+      const legs=planet.forms.map((v,i)=>({...h.trials[i][v],depth:depths[i]}));
+      for(let i=0;i<3;i++){
+        const reef=i<2?[legs[i]]:legs.slice(2), depth=reef.at(-1).depth;
+        const proxy=source.reduce((a,b)=>Math.abs(a.depth-depth)<Math.abs(b.depth-depth)?a:b);
+        rows.push({...proxy,reef,depth,goal:221+i,dive:sum(reef.map(r=>r.approach+r.active))});
+      }
+    }
     if(data.localTrain){
       const trip=data.localTrain;
       const proxy=source.reduce((a,b)=>Math.abs(a.depth-trip.depth)<Math.abs(b.depth-trip.depth)?a:b);
@@ -80,7 +92,7 @@ const Pace = (() => {
   function risks(row,p,skill){
     // Both paths keep depth pressure. Only the detour avoids predator combat.
     const bypass=row.goal===209 && row.picks?.[2]===2;
-    const combat=[26,58,92,144,205,209,214].includes(row.goal)&&(!bypass||p.keepCombat);
+    const combat=[26,58,92,144,205,209,214,223].includes(row.goal)&&(!bypass||p.keepCombat);
     const risk=Math.min(1.45,.44+row.depth/165+(combat ? .18 : 0));
     const pd=Math.min(.66,p.risk/100*risk*skill);
     const pr=Math.min(.85-pd,p.quit/100*risk*skill);
@@ -169,11 +181,12 @@ const Pace = (() => {
         const search=way()*familiar*(.72+depth/170);
         T[1]+=search;
         if(detail&&row.goal!==0){
-          if(row.legs){
+          const parts=row.legs||row.reef;
+          if(parts){
             // Only one journey, one menu and one evening. Split objective
             // time by leg, without adding two fictitious search stops.
-            const fieldSum=sum(row.legs.map(s=>s.active+s.approach));
-            for(const leg of row.legs)target[band(leg.depth)]+=(travel+search)*(leg.active+leg.approach)/fieldSum;
+            const fieldSum=sum(parts.map(s=>s.active+s.approach));
+            for(const leg of parts)target[band(leg.depth)]+=(travel+search)*(leg.active+leg.approach)/fieldSum;
           }else target[band(depth)]+=travel+search;
         }
         T[2]+=menu();

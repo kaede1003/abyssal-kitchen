@@ -83,6 +83,7 @@ func _ledger_valid(value: Dictionary) -> bool:
 	if not preload("res://game/core/keepsakes.gd").valid(value):return false
 	if not preload("res://game/world/chapters.gd").valid(value):return false
 	if not preload("res://game/world/biosphere.gd").valid(value):return false
+	if not preload("res://game/world/reef.gd").valid(value):return false
 	if not preload("res://game/world/convoy.gd").valid(value):return false
 	if not preload("res://game/food/wild_tasting.gd").valid(value):return false
 	if not preload("res://game/food/convoy_bento.gd").valid(value):return false

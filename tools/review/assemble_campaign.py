@@ -256,7 +256,7 @@ def assemble(out,files):
         cuts=Path(tmp)/"shots.ffconcat"
         cuts.write_text("".join("file '"+str(f.resolve()).replace("'", "'\\''")+"'\n" for f in files))
         meta=Path(tmp)/"titles.ffmeta"
-        content=";FFMETADATA1\ntitle=深渊厨房 · 地心美食　M11 · 逐潮纪\n"
+        content=";FFMETADATA1\ntitle=深渊厨房 · 地心美食　M12 · 活礁沉城\n"
         for start,end in zip(chapters,list(chapters)[1:]+[frames]):
             content+=f"[CHAPTER]\nTIMEBASE=1/{FPS}\nSTART={start}\nEND={end}\ntitle={chapters[start]}\n"
         meta.write_text(content)
