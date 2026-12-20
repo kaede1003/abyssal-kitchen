@@ -4,11 +4,14 @@ extends "res://game/world/chapter_base.gd"
 const Art=preload("res://game/world/wild_crown_art.gd")
 const Fire=preload("res://game/world/weapon_fire.gd")
 const Impact=preload("res://game/art/impact_art.gd")
+const Voice=preload("res://game/audio/side_audio.gd")
 const NAME:="花背刃枭"
 const CROWN:=74
 const SAC:=154
 const SCENT:=21.
 const RADIUS:=23.
+const HIVE_RADIUS:=15.
+const HIVE_STUN:=2.86
 const GREEN:=Color("78ffbc")
 const GOLD:=Color("ffca6c")
 const RED:=Color("ff5658")
@@ -42,6 +45,7 @@ func valid()->bool:
 	if task.crown<0 or task.crown>CROWN or task.sac<0 or task.sac>SAC or task.bugs<0 or task.bugs>3:return false
 	if (phase in ["trail","beetles"])!=(task.bugs>0):return false
 	if phase in ["quill","sac","feed"] and task.crown>0:return false
+	if task.has("rescued") and (not task.rescued is bool or not task.rescued or phase!="sac"):return false
 	if phase!="carry" and task.cut!=0:return false
 	if phase in ["trail","beetles","moth"] and (task.sac!=SAC or task.crown!=CROWN):return false
 	if phase=="moth" and site.variant!=1:return false
@@ -143,6 +147,10 @@ func hunter()->Vector2:
 				# back across the branch instead of snapping to the nest.
 				return at(lerpf(0.,task.span-8.+sin(task.age*2.5)*4.,smoothstep(0.,.39,task.clock)),bob)
 		"feed":return at(lerpf(task.span-8.,1.,k*k),bob)
+		"sac":
+			if task.get("rescued",false):
+				var perch:float=task.span-8.+sin(task.age*2.5)*4.
+				return at(lerpf(task.aim,perch,smoothstep(0.,.46,task.clock)),bob)
 	return at(task.span-8.+sin(task.age*2.5)*4.,bob)
 
 
@@ -161,22 +169,27 @@ func hint()->String:
 		"pounce","return":return "避开扑击和回旋，再瞄准发光部位。" if site.variant==2 else "闪开红圈，引刃枭扑向蜂群。"
 		"quill":return "离开落羽标记，再击胸前花囊。"
 		"break":return "瞄准发光头冠，破坏护羽。"
-		"sac":return "趁它翻身，击破花囊。"
-		"feed":return "追击花囊，阻止刃枭吞蜂疗伤。"
+		"sac":return "蜂群困住了刃枭，瞄准花囊。" if task.get("rescued",false) else "趁它翻身，击破花囊。"
+		"feed":return "赶回藤根绿圈，护蜂打断疗伤。也可以追击花囊。"
 		"pod":return "接住花藤上飘落的种荚。"
 	return "送种荚回藤根留种，或在花旁朝外钻取采鲜。"
 
 
 func meter()->Dictionary:
 	if not combat():return {}
-	return {"hunt":"crown","hunt_title":NAME,"hp":task.crown+task.sac,"total":CROWN+SAC,
-		"trait_name":ATTACKS[task.phase],"hunt_hint":hint()}
+	var label:String=ATTACKS[task.phase]
+	if task.phase=="feed":label="回藤根护蜂"
+	if task.get("rescued",false):label="蜂群反扑"
+	return {"hunt":"crown","hunt_title":NAME,"plumage":site.variant,"crest":task.crown>0,
+		"cue":1. - task.clock / task.duration, "vulnerable":task.phase in ["break","sac","feed"],"hp":task.crown+task.sac,"total":CROWN+SAC,
+		"trait_name":label,"hunt_hint":hint()}
 
 
 func tip(d,p:Vector2)->String:
 	if task.is_empty():
 		return site.title+" · "+hint() if p.distance_to(anchor)<18 and visible(d,anchor) else ""
 	if not active():return ""
+	if combat():return NAME if p.distance_to(hunter())<21 and visible(d,hunter()) else ""
 	for point in [base(),nest(),hunter(),pod()]:
 		if point.distance_to(p)<21 and visible(d,point):
 			var ending:="" if task.phase=="carry" else "\n带回种荚留种，或在花旁钻开采鲜。"
@@ -185,6 +198,7 @@ func tip(d,p:Vector2)->String:
 
 
 func _begin(phase:String,span:=1.)->void:
+	task.erase("rescued")
 	task.phase=phase
 	task.clock=0.
 	task.duration=span
@@ -193,22 +207,21 @@ func _begin(phase:String,span:=1.)->void:
 func _pounce(d)->void:
 	task.aim=task.span
 	_begin("pounce",1.15)
-	d.view.ring(target(),RED,RADIUS,.25)
-	Sound.fx("whoosh")
+	Voice.play(Voice.OWL,"dash",hunter(),d.actor)
 
 
 func _stun(d)->void:
 	_begin("break" if task.crown>0 else "sac",2.16)
 	d.view.burst(hunter(),GOLD,18,70.)
 	d.view.ring(hunter(),GREEN,34,.35)
-	Sound.fx("seal")
+	Voice.play(Voice.OWL,"impact",hunter(),d.actor,-3.)
 
 
 func _hurt(d,at_point:Vector2,power:int,rad:=RADIUS)->bool:
 	d.view.ring(at_point,RED,rad,.26)
 	d.view.burst(at_point,GOLD,19,93.)
 	d.view.quake(3.1)
-	Sound.fx("blast")
+	Voice.play(Voice.OWL,"slash" if task.phase in ["pounce","return"] else "attack",at_point,d.actor,-1. if power>30 else -5.)
 	if not close(d,at_point,rad):return false
 	d.hurt(power,at_point,NAME)
 	return true
@@ -217,7 +230,19 @@ func _hurt(d,at_point:Vector2,power:int,rad:=RADIUS)->bool:
 func _quill(d)->void:
 	task.aim=clampf((d.actor.x-base().x)*task.side,0.,task.span)
 	_begin("quill",1.12)
-	Sound.fx("charge")
+	Voice.play(Voice.OWL,"windup",hunter(),d.actor,-2.)
+
+
+func _guard_hive(d)->void:
+	# The root is at the entrance to the excavated side gallery. A bee
+	# swarm can drive the predator back only along an open route.
+	task.aim=clampf((hunter().x-base().x)*task.side,0.,task.span)
+	_begin("sac",HIVE_STUN)
+	task.rescued=true
+	d.view.ring(base(),GREEN,HIVE_RADIUS,.27)
+	d.view.ring(weak(),GOLD,26.,.35)
+	d.hud.float_text(base()+Vector2.UP*13,"护蜂",GREEN)
+	Sound.fx("bell")
 
 
 func _transition(d)->void:
@@ -240,7 +265,7 @@ func _transition(d)->void:
 			elif site.variant==2 and task.phase=="pounce":
 				task.aim=0.
 				_begin("return",1.)
-				Sound.fx("whoosh")
+				Voice.play(Voice.OWL,"dash",hunter(),d.actor)
 			else:_stun(d)
 		"break","sac":_begin("lure",2.5)
 		"quill":
@@ -268,7 +293,7 @@ func tick(d,dt:float)->void:
 		if close(d,nest(),22.) and _path(d,base(),nest()) and not d.fauna.hunting() and not d.fauna.boss_active:
 			_begin("beetles",2.1)
 			d.view.burst(nest(),GREEN,14,48.)
-			Sound.fx("hiss")
+			Voice.play(Voice.OWL,"windup",nest(),d.actor,-4.)
 		return
 	if task.phase=="pod":
 		if close(d,pod(),12.):
@@ -286,6 +311,9 @@ func tick(d,dt:float)->void:
 	d.fauna.combat=true
 	if task.phase=="lure" and close(d,nest(),SCENT):
 		_pounce(d)
+		return
+	if task.phase=="feed" and close(d,base(),HIVE_RADIUS) and _path(d,base(),hunter()):
+		_guard_hive(d)
 		return
 	task.clock=minf(task.duration,task.clock+dt)
 	if task.clock>=task.duration:_transition(d)
@@ -354,25 +382,25 @@ func _attack(d,direction:Vector2,travel:float,blade:bool)->void:
 	if insect or lightning:
 		d.view.burst(strike,PURPLE if lightning else GREEN,13,72.)
 		d.view.quake(1.4)
-		Sound.fx("break")
+		Voice.play(Voice.OWL,"break",strike,d.actor,-4.)
 		if insect:task.bugs&=~(1<<marker)
 		if task.bugs==0:
 			_begin("moth" if insect and site.variant==1 else "lure",2.15)
-			Sound.fx("roar")
+			Voice.play(Voice.OWL,"windup",hunter(),d.actor,-1.)
 		return
 	var crown:bool=task.crown>0
 	var loss:=mini(task.crown if crown else task.sac,gun.power)
 	if crown:task.crown-=loss
 	else:task.sac-=loss
 	flash=.13
-	d.view.burst(strike,GOLD if crown else GREEN,11,73.)
+	d.view.burst(strike,GOLD if crown else GREEN,3,59.)
 	d.view.quake(1.2)
 	d.hud.float_text(strike+Vector2.UP*11,str(loss),GREEN)
-	Sound.fx("hit")
+	if task.sac>0:Voice.play(Voice.OWL,"impact",strike,d.actor,-8.,"armor")
 	if crown and task.crown==0:
 		d.view.ring(hunter(),GOLD,42,.29)
 		d.view.quake(3.8)
-		Sound.fx("break2")
+		Voice.play(Voice.OWL,"break",hunter(),d.actor)
 		_quill(d)
 	elif task.sac==0:
 		var center:=hunter()
@@ -380,12 +408,12 @@ func _attack(d,direction:Vector2,travel:float,blade:bool)->void:
 		d.view.ring(center,GOLD,38,.31)
 		d.view.quake(5.2)
 		d.view.burst(center,RED,40,130.)
-		Sound.fx("break2")
+		Voice.play(Voice.OWL,"death",center,d.actor)
 		Game.inc("kills")
 		_begin("pod")
-	elif task.phase=="sac" and task.sac<=66:
+	elif task.phase=="sac" and task.sac<=66 and not task.get("rescued",false):
 		_begin("feed",1.82)
-		Sound.fx("roar")
+		Voice.play(Voice.OWL,"windup",hunter(),d.actor,-1.)
 
 
 func on_shot(d,direction:Vector2,travel:=0.)->void:

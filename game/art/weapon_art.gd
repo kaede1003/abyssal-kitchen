@@ -49,3 +49,33 @@ static func hand(c:CanvasItem, id:String, phase:float) -> void:
 					Vector2(36,-6+s*6),Vector2(29+pulse,-6+s*3),Vector2(33,-6)])
 				c.draw_polyline(path,Color("b882ff"),2.7)
 				c.draw_polyline(path,Color("ffefff"),1.1)
+
+
+## Mechanical cues in the wrist socket, indexed by the actual recharge
+## fraction. They still work when motion is reduced or gameplay is paused.
+static func cycle(c:CanvasItem,id:String,progress:float)->void:
+	var light:Color=FLASH[id]
+	var ink:=Color("241832")
+	match id:
+		"scatter":
+			# The brass drum catches the lock at the end of each sixth turn.
+			for i in 6:
+				var point:=(Vector2(10,-6)+Vector2.from_angle(i*TAU/6-PI*.5)*6).round()
+				c.draw_rect(Rect2(point-Vector2.ONE*2,Vector2(4,4)),ink)
+				if (i+.5)/6<=progress:c.draw_rect(Rect2(point-Vector2.ONE,Vector2(2,2)),light)
+		"lance":
+			# Three bright nail heads advance beneath the top rail.
+			for i in 3:
+				var x:=19+i*7
+				c.draw_rect(Rect2(x,-12,6,5),ink)
+				if (i+.5)/3<=progress:
+					c.draw_rect(Rect2(x+1,-11,4,2),light)
+					c.draw_rect(Rect2(x+1,-11,1,3),Color.WHITE)
+		"arc":
+			# Capacitor windings fill towards the forks.
+			for i in 4:
+				var x:=5+i*4
+				c.draw_rect(Rect2(x,-11,3,10),ink)
+				if (i+.5)/4<=progress:
+					c.draw_rect(Rect2(x,-10,2,8),Color("cf83ff"))
+					c.draw_rect(Rect2(x,-10,2,3),light)

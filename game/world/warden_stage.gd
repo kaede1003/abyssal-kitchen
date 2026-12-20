@@ -2,7 +2,7 @@ extends RefCounted
 ## Everything on this stage is in the same twenty-pixel tile space as
 ## terrain and collision. The player's silhouette is drawn over this pass.
 const Rig = preload("res://game/world/warden_rig.gd")
-const Lanes = preload("res://game/world/warden_lanes.gd")
+const Carapace = preload("res://game/world/warden_shell.gd")
 const INK := Color("100e26")
 const LIGHT := Color("fff4ca")
 const ICE := Color("9cffff")
@@ -11,7 +11,6 @@ const EMBER := Color("ff6940")
 const TONES := ["ffffff","e2ff72","ff9866","ffc675","fc8871","77eaff","64ffdf","ec9aff",
 	"9adfff","4ebdff","cd9aff","f086d8","7af6b7","70d8ff","ffb056","ff772d","ffba61"]
 static var _glare: GradientTexture2D
-var _lanes = Lanes.new()
 
 
 static func tint(no: int) -> Color:
@@ -71,206 +70,84 @@ static func spark(c: CanvasItem, a: Vector2, b: Vector2, t: float, shade: Color)
 	c.draw_polyline(points,LIGHT,0.52)
 
 
-func _haze(c: CanvasItem, body: Vector2, floor_y: float, t: float, color: Color, heat: float, no: int) -> void:
-	# Particles do not reveal the other side of the gate. The fog layer
-	# and the player's tether are drawn after the guardian.
-	var center := Vector2(body.x,floor_y-2)
-	c.draw_set_transform_matrix(Transform2D(0,Vector2(1,0.12),0,center))
-	c.draw_circle(Vector2.ZERO,57,Color("0a061b99"))
-	c.draw_circle(Vector2.ZERO,42,Color("06051998"))
-	c.draw_set_transform_matrix(Transform2D.IDENTITY)
-	halo(c,body,92,color,0.14+0.16*heat)
-	for i in 12:
-		var k := fposmod(t*0.35+i*0.381,1.0)
-		var p := body + Vector2(sin(i*2.4+t*0.92)*(65+9*cos(i*4.6)), 42-105*k)
-		var strength := sin(k*PI)
-		dot(c,p,0.6+0.8*strength,Color(color,strength*0.75))
-		if i % 4 == 1 and no in [1,4,8,10,11,16]:
-			glint(c,p,1.5+2*strength,Color(color,strength))
+func _haze(c: CanvasItem, body: Vector2, floor_y: float, _t: float, color: Color, heat: float, no: int, s := {}) -> void:
+	var r := Rig.skeleton(no,s)
+	var k: float = s.gait.scale if s.has("gait") else 1.
+	var foot := (r.size.y-r.center.y*r.unit)
+	var altitude := maxf(0., floor_y-body.y-foot*k)
+	var strength := 1.-smoothstep(0., 102., altitude)
+	if strength > .005:
+		var at := Vector2(body.x, floor_y-1.)
+		c.draw_set_transform_matrix(Transform2D(0,Vector2(1,.12),0,at))
+		halo(c,Vector2.ZERO,r.width*.55*k,Color("050320"),.78*strength)
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
+	halo(c,body,r.width*.72*k,color,.13+.21*heat)
 
 
-func _orbits(c: CanvasItem, p: Vector2, time: float, heat: float, front: bool) -> void:
-	for k in 3:
-		var speed := 0.18 + k*0.047
-		var axis := Vector2.from_angle(k*1.23 + time*speed + heat*0.17)
-		var across := axis.orthogonal()
-		var r := 46.0+5.9*k
-		var color := Color("ffc662") if k%2 else Color("c997ff")
-		var pts := PackedVector2Array()
-		for i in 37:
-			var ang := i*PI/36 + (0.0 if front else PI)
-			pts.append((p+axis*cos(ang)*r+across*sin(ang)*r*0.42).round())
-		c.draw_polyline(pts, Color(INK,0.45),2)
-		c.draw_polyline(pts, Color(color,0.33+0.37*heat),0.8)
-		var s := time*(0.4+k*0.19)+k*2.9
-		if (sin(s)>0) == front:
-			var tick := p+axis*cos(s)*r+across*sin(s)*r*0.42
-			halo(c,tick,9,color,0.64)
-			gem(c,tick,2.8,color,s)
-
-
-func _back(c: CanvasItem, b, m: Dictionary, p: Vector2, t: float, q: float, floor_y: float) -> void:
+# Light and material cues use bone space. Front feet kick up grains only
+# near the ground. Rain starts at the bowed horn, not the boss centre.
+func _detail(c: CanvasItem, b, m: Dictionary, p: Vector2, t: float, floor_y: float,
+		s: Dictionary, bones: Array[Transform2D]) -> void:
 	var no: int = b.no
-	var band := tint(no)
-	var face: float = b.face
-	match no:
-		1:
-			for j in [-1,1]:
-				var root := p+Vector2(j*41,21)
-				for k in 3:
-					var bulb := root+Vector2(j*(14+k*6),-22-k*14+5*sin(t*2+k))
-					c.draw_line(root,bulb,Color("459056"),2)
-					halo(c,bulb,10,band,0.47)
-					c.draw_circle(bulb,3.6,Color("749b41"))
-					c.draw_circle(bulb+Vector2.UP,2.4,band)
-		2:
-			var shades := ["f27d47","59e5e0","a199ff"]
-			for j in 3:
-				var a := p+Vector2(-42,-17-j*9-q*(j+1)*3)
-				var u := Vector2(28+6*j,-16)
-				var v := Vector2(33+4*j,-16)
-				var poly := PackedVector2Array([a,a+u,a+v+Vector2(29,0),a+Vector2(78,4)])
-				c.draw_polyline(poly,Color("1f2345"),6)
-				c.draw_polyline(poly,Color(shades[j]),2.5)
-				c.draw_polyline(poly,Color("ffeea3ce"),0.7)
-		3:
-			for i in 32:
-				var s := fposmod(i*0.325+t*0.59,1)
-				var angle := i*0.88 + t*2.1
-				var grain := p+Vector2(sin(angle)*(42+s*27),45-76*s+cos(angle)*8)
-				dot(c,grain,1+fposmod(i*0.29,1),Color(band,1-s*0.66))
-		4:
-			for side in [-1,1]:
-				var top := p+Vector2(side*38,-30)
-				var fruit := top+Vector2(side*(16+9*sin(t*3)),51-22*q)
-				var points := PackedVector2Array()
-				for i in 10:
-					var s := i/9.0
-					points.append(top.lerp(fruit,s)+Vector2(sin(s*PI)*side*10,0))
-				c.draw_polyline(points,INK,4)
-				c.draw_polyline(points,Color("6fa842"),2)
-				c.draw_circle(fruit,8.5,INK)
-				c.draw_circle(fruit,7,Color("b83c64"))
-				c.draw_circle(fruit-Vector2(2,2),4.5,band)
-				dot(c,fruit-Vector2(3,3),1.5,LIGHT)
-		5:
-			for j in 9:
-				var u := Vector2.from_angle(-2.53+j*0.248)
-				var a := p+u*(45+7*sin(j*2.33))
-				gem(c,a,3.3+(j%3),Color("81dadd"),u.angle()+PI/2)
-				dot(c,a+Vector2(0,fposmod(t*42+j*3.7,18)),1.0,SEA)
-		6:
-			for i in 7:
-				var ray := Vector2.from_angle(-2.91+i*0.42+sin(t*1.8)*0.12)
-				var fin := p+ray*(53+q*14)
-				var shell := PackedVector2Array([p,fin-ray.orthogonal()*7,fin+ray*9,fin+ray.orthogonal()*7])
-				c.draw_colored_polygon(shell,Color("267f9299"))
-				c.draw_polyline(shell,Color("8ef6dcaa"),1.6)
-				c.draw_line(p,fin,Color("7ef1e5aa"),1.1)
-		7:
-			for i in 5:
-				var at := p+Vector2((i-2)*29,32+sin(i+t*2.1)*7)
-				c.draw_line(at-Vector2(0,34),at,Color("8976c7"),0.7)
-				c.draw_colored_polygon(PackedVector2Array([at-Vector2(7,0),at+Vector2(7,0),at+Vector2(0,9)]),Color("674b90"))
-				c.draw_line(at-Vector2(7,0),at+Vector2(7,0),Color("91f9ee"),2)
-			if q>0:
-				var crest := fposmod(q*3,1)
-				c.draw_arc(p,53+13*crest,PI*1.03,PI*1.97,28,Color(band,1-crest),2.3)
-		8:
-			for j in 8:
-				var u := j*(TAU/8)+t*0.22
-				var at := p+Vector2(cos(u)*66,sin(u)*51)
-				halo(c,at,17,ICE,0.3)
-				gem(c,at,5,band,0.24*sin(u*2+t))
-		9:
-			for k in 6:
-				var s := fposmod(t*0.46+k*0.325,1)
-				var at := p+Vector2(sin(t*2+k)*63,41-101*s)
-				c.draw_arc(at,1.7+k%4,0,TAU,10,Color("94e8ff8f"),0.65)
-				dot(c,at+Vector2(-1,-1),0.65,LIGHT)
-		10:
-			for j in 6:
-				var s := -PI + j*PI/5
-				var axis := Vector2.from_angle(s+sin(t)*0.054)
-				var at: Vector2 = p+axis*(57+(q*13 if j<int(q*6+1) else 0))
-				gem(c,at,4+2*(j%2),ICE if j%2 else band,s+PI/2)
-		11:
-			var shadow := p+Vector2(face*103,-12+8*sin(t*2.2))
-			halo(c,shadow,46,Color("a578ff"),0.27)
-			c.draw_set_transform_matrix(Transform2D(-0.1,Vector2(face,1),0,shadow))
-			c.draw_texture(Rig.Art.texture(b.id),-Rig.CENTER,Color("ac92ff6a"))
-			c.draw_set_transform_matrix(Transform2D.IDENTITY)
-			c.draw_circle(p+Vector2(0,-14),49,Color("230d38"))
-			c.draw_arc(p+Vector2(0,-14),50,-2.9,0.24,47,Color("ff9db7"),1.4)
-			c.draw_arc(p+Vector2(0,-14),52,-3.1,0.44,48,Color("ed88ff76"),1.1)
-		12:
-			for i in 9:
-				var loc := p + Vector2(16*(i-4),-38+sin(i*1.7+t*1.9)*7)
-				var bright := i<=q*9 or q<=0
-				c.draw_line(loc,loc+Vector2((4-i)*6,23),Color("c2ac7a"),1.2)
-				halo(c,loc,10,band,0.44 if bright else 0.06)
-				gem(c,loc,2.1,band if bright else Color("627078"))
-		13:
-			for j in [-1,1]:
-				var end := p+Vector2(j*64,12+12*cos(t*1.8))
-				var bolt := EMBER if j==m.flow else SEA
-				spark(c,p+Vector2(26*j,-25),end,t,bolt)
-				c.draw_arc(end,8,0.4,TAU-0.52,17,bolt,3)
-				halo(c,end,13,bolt,0.44)
-		15:
-			for i in 13:
-				var chim := (i%3-1)*23
-				var age := fposmod(t*(0.65+0.48*q)+i*0.287,1)
-				var smoke := p+Vector2(chim+sin(i*4+t)*6,-29-age*39)
-				dot(c,smoke,2+age*4,Color("ffe5be",0.62*(1-age)))
-				dot(c,smoke-Vector2(0,7),1.4,Color(EMBER,1-age))
-		16: _orbits(c,p,t,q,false)
+	var r := Rig.skeleton(no,s)
+	if no == 1:
+		var lantern:=Rig.Actions.socket(1,"crown",r,bones,s,t)
+		var lit: bool = m.get("opening", 0.) <= 0.
+		if lit: halo(c, lantern, 22.+4.*sin(t*4.), Color("ffcd37"), .36+.38*s.q)
+	elif no == 5:
+		for name in ["horn", "drop"]:
+			var id := r.bones.find(name)
+			var from := bones[id]*r.tip[id]
+			var k := fposmod(t*1.34+id*.367,1.)
+			var drip := from + Vector2(0.,4.+k*k*32.)
+			halo(c, drip, 4., ICE, .42*(1.-k))
+			dot(c, drip, 1.+k*.7, Color(SEA, .85*(1.-k)))
+			dot(c, drip-Vector2(.3,.9), .78, Color(LIGHT, 1.-k))
+	elif no == 7:
+		halo(c,Rig.Actions.socket(7,"canopy",r,bones,s,t), 22., ICE, .19+.08*cos(t*4.13)+.28*s.q)
+	elif no == 8:
+		var id := r.bones.find("face")
+		var nose := bones[id]*r.tip[id]
+		for j in 4:
+			var a := fposmod(t*.84+j*.091,1.)
+			var mist := nose + Vector2(b.face*(2.+19.*a),-9.*a*a+sin(7.*a+j)*a)
+			halo(c,mist,2.+a*6.,ICE,.49*sin(a*PI))
+	if s.has("gait") and not r.feet.is_empty():
+		if not s.gait.grounded or absf(s.spin)>.01 or not Game.settings.get("motion",true): return
+		var stride: Dictionary = s.gait
+		for id in Rig.group(no):
+			var skeleton := Rig.skeleton(id,s)
+			var contacts := bones if id==Rig.group(no).back() else Rig.solve(id,s,t,p,b.face)
+			for limb in skeleton.feet:
+				var leg: Array = skeleton.feet[limb]
+				var at := contacts[leg[1]]*skeleton.tip[leg[1]]
+				var u := Rig.Stride.cycle(id,stride,leg[3])
+				if u>.21 or stride.speed<15. or absf(at.y-floor_y)>23.: continue
+				var color := Color("e3b477") if no!=8 else ICE
+				for j in 3:
+					var dust := at+Vector2(-b.face*u*(18.+18.*j),-(3.+j)*sin(u*14.))
+					dot(c,dust,.53+.34*j,Color(color,.82*(1.-u/.21)))
+		return
+	if no not in [2,3,4,8,15] or absf(s.spin) > .01: return
+	var speed: float = maxf(s.walk, s.hit)
+	if speed < .12: return
+	for i in range(1,r.bones.size()):
+		if r.bones[i].get_slice("_",0) not in ["foot","paw","knee","shin","heel","spur"]: continue
+		var at := bones[i]*r.tip[i]
+		if absf(floor_y-at.y) > 8.: continue
+		for j in 3:
+			var u := fposmod(t*2.11+j*.29+i*.52,1.)
+			var dust := Vector2(at.x-b.face*u*(4.+j*4.),floor_y-1.-(4.+j)*sin(PI*u))
+			dot(c,dust,.56+.79*(1.-u),Color("d9b8a3",.84*speed*(1.-u)))
 
 
-func _front(c: CanvasItem, b, m: Dictionary, p: Vector2, time: float, q: float, hit: float) -> void:
-	var no: int = b.no
-	var band := tint(no)
-	var tone := LIGHT.lerp(EMBER, q)
-	match no:
-		1:
-			for i in 5:
-				var lit := absf(i-2.0) <= (1.05-q)*2.7
-				var lamp := p+Vector2((i-2)*11.8,-40+absf(i-2)*3.7)
-				if lit:
-					halo(c,lamp,11.0+q*2.4,band,0.65)
-					glint(c,lamp,3,LIGHT)
-				else:
-					c.draw_circle(lamp,3.4,Color("422538"))
-		4:
-			for j in 5:
-				var loc := p+Vector2((j-2)*19,-33+cos(j*3)*5)
-				for k in 4:
-					c.draw_circle(loc+Vector2.from_angle(k*PI/2+time)*2.8,1.7,tone)
-				dot(c,loc,1.15,Color("ffff90"))
-		8:
-			for j in 4:
-				var trail := fposmod(time*1.1+j*0.21,1)
-				dot(c,p+Vector2(b.face*28*trail,24-9*trail),1.3+2*trail,Color(ICE,1.0-trail))
-		9:
-			for j in 5:
-				var lit := j/5.0 > q or q == 0
-				dot(c,p+Vector2(b.face*(9+j*3),10),1,Color("ffcd6c") if lit else Color("162437"))
-		10:
-			for j in 3:
-				if q * 3.0 < j: continue
-				for i in [-1,1]: glint(c,p+Vector2(i*(21+j*9),7-j*9),4.8,ICE)
-		15:
-			halo(c,p+Vector2(0,21),23+11*q,EMBER,0.47)
-			c.draw_arc(p+Vector2(0,21),13,time*4,time*4+4.3,18,LIGHT,1.1)
-		16: _orbits(c,p,time,q,true)
-	if m.state == "charge" or m.counter > 0.0:
-		var phase := maxf(q,0.35) if m.state=="charge" else 1.0
-		var mark := p+Vector2(b.face*14,3)
-		halo(c,mark,17+10*phase,ICE,0.42*phase)
+func _front(c: CanvasItem, b, m: Dictionary, p: Vector2, time: float, _q: float) -> void:
+	if m.get("opening",0.)>0. or m.get("counter",0.)>.15:
+		# A stagger remains a physical reaction, with cold sparks leaving
+		# the struck armour rather than a prompt on top of the target.
 		for i in 4:
-			var angle := i*PI/2+time*1.6
-			c.draw_arc(mark,11,angle,angle+0.62,6,ICE,1.3)
-		glint(c,mark,3.5,ICE)
+			var u:=fposmod(time*1.67+.25*i,1.)
+			dot(c,p+Vector2(b.face*(10.+i*4.),9.-u*22.),1.2-u,Color(ICE,1.-u))
 
 
 func draw(b, f, c: CanvasItem, t: float, m: Dictionary) -> void:
@@ -278,27 +155,36 @@ func draw(b, f, c: CanvasItem, t: float, m: Dictionary) -> void:
 	var p: Vector2 = ((m.p - cam)*3.0).round()/3.0
 	var y: float = b.origin.y-cam.y
 	var q: float = b.fraction if m.state=="charge" else 0.0
-	var hit: float = clampf(1.0-(m.window-m.timer)/0.30,0.0,1.0) if m.state=="strike" else 0.0
-	var shade := tint(b.no)
-	_haze(c,p,y,t,shade,q,b.no)
-	_back(c,b,m,p,t,q,y)
+	var s := Rig.cues(b,m)
 	var ink := Color.WHITE
-	if m.hurt > 0: ink = Color(1.35,1.16,1.25,1)
-	if m.counter > 0: ink = Color(0.87,1.08,1.15,1)
-	var spin := 0.0
-	if b.no == 2 and m.state == "strike":
-		spin = b.face * TAU * sin(PI * clampf(1.0-m.timer/maxf(m.window,0.01),0,1))
-	Rig.Anatomy.back(c,b.no,p,y,t,q,hit,spin)
-	Rig.paint(c,b,p,t,q,hit,ink,spin)
-	_front(c,b,m,p,t,q,hit)
-	if m.state == "charge" or m.state == "strike":
+	if m.counter > 0.: ink = Color(.87,1.08,1.15)
+	if m.hurt > 0.: ink = ink.lerp(Color(1.68,1.33,1.28), smoothstep(0.,.115,m.hurt))
+	var center := p
+	if s.has("gait"): y = s.gait.floor-cam.y
+	else: center += Vector2.DOWN*Rig.ground_offset(b.no,b.origin.y-m.p.y)
+	if b.no==2 and Carapace.active(m):
+		Carapace.draw(c,b,m,center,t,s,ink)
+		return
+	_haze(c,center,y,t,tint(b.no),q,b.no,s)
+	var bones := Rig.paint(c,b,center,t,s,ink)
+	_detail(c,b,m,center,t,y,s,bones)
+	var detail := Rig.skeleton(111 if b.no == 11 else b.no,s)
+	preload("res://game/world/warden_element.gd").draw(self,c,b.no,detail,bones,t,s)
+	if m.state=="strike" and not m.has("combo"):
 		_lashing(c,b,cam,m,t)
-		_lanes.paint(self,b,f,c,m,cam,t)
+	_front(c,b,m,p,t,q)
 
 
 func _lashing(c: CanvasItem, b, cam: Vector2, m: Dictionary, time: float) -> void:
 	# Render the exact same articulated chain used by weapon intersection.
 	var ink := tint(b.no)
+	if b.lash.size()<2:return
+	var body:=PackedVector2Array()
+	for joint in b.lash:body.append(joint-cam)
+	var skin:=Color("ff8669") if b.no==1 else Color("83cc58")
+	c.draw_polyline(body,INK,7.)
+	c.draw_polyline(body,skin,4.4)
+	c.draw_polyline(body,skin.lightened(.47),1.25)
 	for i in range(b.lash.size()-1,-1,-1):
 		var joint:Vector2=b.lash[i]-cam
 		if i==5:

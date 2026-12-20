@@ -1,17 +1,13 @@
 extends RefCounted
-## Native atlas contact rectangles use the same joint pivots and cave-lighting
-## pass as the small field animals. All extra effects are in world pixels.
+## Den effects and weak spots use the same coordinates as the combat simulation.
 const Art=preload("res://game/field/life_art.gd")
-const Shapes=preload("res://game/field/life_shapes.gd")
+const Frames=preload("res://game/world/den_frames.gd")
 const Fight=preload("res://game/world/deep_hunt_combat.gd")
 const COL:=[Color("ff9550"),Color("76efff"),Color("df90ff")]
 const GOLD:=Color("ffd789")
 const MINT:=Color("84ffce")
 const WHITE:=Color("fff8dc")
-const RED:=Color("ff5a5a")
 const DARK:=Color("150e29")
-const SOURCE:=[79,68,152]
-const SIZE:=[Vector2(37,29),Vector2(33,33),Vector2(38,27)]
 
 
 static func _spark(c:CanvasItem,p:Vector2,r:float,tint:Color)->void:
@@ -43,19 +39,6 @@ static func seal(c:CanvasItem,p:Vector2,t:float,i:int)->void:
 	_diamond(c,p,tint,3.7)
 
 
-static func _lane(c:CanvasItem,p:Vector2,to:Vector2,t:float,k:float,tone:Color)->void:
-	var axis:=p.direction_to(to)
-	var span:=p.distance_to(to)
-	c.draw_line(p,to,Color(tone,.10+.13*k),5.8)
-	c.draw_dashed_line(p,to,Color(tone,.91),1.1,3.4)
-	for j in ceili(span/16.):
-		var s:=j*16+fposmod(t*40.,16.)
-		if s>span-3.:break
-		var at:=p+axis*s
-		c.draw_line(at,at-axis*3.2+axis.orthogonal()*1.9,Color(WHITE,.86),.85)
-		c.draw_line(at,at-axis*3.2-axis.orthogonal()*1.9,Color(WHITE,.86),.85)
-
-
 static func _ring(c:CanvasItem,p:Vector2,r:float,t:float,k:float,base:Color)->void:
 	c.draw_arc(p,r,0,TAU,96,Color(base,.18),4.3)
 	c.draw_arc(p,r,0,TAU,96,Color(base,.56),1.)
@@ -65,10 +48,13 @@ static func _ring(c:CanvasItem,p:Vector2,r:float,t:float,k:float,base:Color)->vo
 		c.draw_line(p+ray*(r-1.8),p+ray*(r+1.8),WHITE if j%6==0 else base,.91)
 
 
-static func _ram(c:CanvasItem,m:Dictionary,p:Vector2,cam:Vector2,t:float,k:float)->void:
-	if m.phase=="wind":
-		_lane(c,p,m.target-cam,t,k,RED)
-		c.draw_line(m.target-cam-Vector2(0,11),m.target-cam+Vector2(0,9),RED,2.2)
+static func _ram(c:CanvasItem,m:Dictionary,p:Vector2,t:float,k:float)->void:
+	if m.phase=="recoil":
+		var crown:=p+Vector2(m.facing*11.,-7.)
+		Art.glow(c,crown,12.+k*9.,GOLD,.34+k*.47)
+		for i in 4:
+			var tip:=crown+Vector2(m.facing*(3.+i),5.-fposmod(13.*t+i*4.,11.))
+			_spark(c,tip,1.7*k,GOLD)
 	elif m.phase=="rush":
 		for i in 8:
 			var q:=p+Vector2((-5-i%3)*m.facing,(i-3.5)*2.5)
@@ -86,37 +72,19 @@ static func _ram(c:CanvasItem,m:Dictionary,p:Vector2,cam:Vector2,t:float,k:float
 static func _bell(c:CanvasItem,m:Dictionary,p:Vector2,t:float,k:float)->void:
 	var inside:bool=m.phase=="flow"
 	if inside or m.phase=="ebb":
-		var r:=Fight.OUTER if inside else Fight.INNER
-		var base:=MINT if inside and m.weak else RED
-		_ring(c,p,r,t,k,base)
-		for j in 16:
-			var axis:=Vector2.from_angle(TAU*j/16.)
-			var end:=r+(17.*(1.-k) if inside else -17.*(1.-k))
-			var a:=p+axis*end
-			c.draw_line(a,a+axis*(4 if inside else -4),Color(WHITE,.84),1.)
-			var bubble:=p+axis*(r+fposmod(t*29+j*7,20.)*(1 if inside else -1))
-			c.draw_circle(bubble,1.7,Color(COL[1],.78),false,.8)
-		if inside:
-			c.draw_arc(p,r+14,0,TAU,88,Color(RED,.18),17.)
-		else:
-			c.draw_circle(p,r,Color(RED,.07))
-	for i in 9:
-		var a:=p+Vector2((i-4)*2.8,1)
-		for j in 6:
-			var b:=a+Vector2(sin(i*2+j*.6+t*5)*1.4,2.9)
-			c.draw_line(a,b,Color(COL[1],1.-j*.13),1.5-j*.1)
-			a=b
+		# The bell itself swells on the outgoing tide and curls inward
+		# on the return. No prospective landing point is rendered.
+		var tint:=MINT if inside and m.weak else COL[1]
+		Art.glow(c,p,24.+8.*k,tint,.22+.37*k)
+		for j in 12:
+			var v:=Vector2.from_angle(TAU*j/12.+t*.3)
+			var phase:=fposmod(t*1.64+j*.39,1.)
+			var radius:=8.+(phase if inside else 1.-phase)*12.
+			c.draw_circle(p+v*radius,1.+k,Color(tint,.79),false,.7)
 
 
-static func _moth(d,c:CanvasItem,m:Dictionary,p:Vector2,cam:Vector2,t:float,k:float)->void:
-	if m.phase=="cast":
-		for to in Fight.beams(d.fauna,m):
-			_lane(c,p,to-cam,t,k,RED)
-			if m.variant==2:_ring(c,to-cam,31,t,k,RED)
-	if m.weak:
-		var open:=Fight.can_hurt(d,m,-1)
-		_ring(c,p,20 if open else 23,t,k,MINT if open else GOLD)
-		return
+static func _moth(d,c:CanvasItem,m:Dictionary,p:Vector2,cam:Vector2)->void:
+	# Vulnerable plate positions are gameplay coordinates, not wing tips.
 	for i in 2:
 		if m.plates_den[i]<=0:continue
 		var q:=Fight.crystal(m,i)-cam
@@ -173,80 +141,41 @@ static func _omen(c:CanvasItem,p:Vector2,i:int,u:float,falling:bool)->void:
 
 static func paint(d,m:Dictionary,c:CanvasItem,p:Vector2,t:float)->void:
 	var i:int=m.hunt_type
-	var src:Rect2=Shapes.AREAS[SOURCE[i]-1]
 	if m.elapsed<.54:_omen(c,p,i,m.elapsed/.54,false)
-	var size:Vector2=SIZE[i]
-	var angle:=0.
-	var bob:=.75*sin(t*5)
-	var k:=clampf(1.-m.timer/maxf(.01,m.duration),0.,1.)
+	var k:=Frames.progress(m)
 	var weak:bool=m.weak and (i==0 or Fight.can_hurt(d,m,-1))
 	var tone:Color=MINT if weak else COL[i]
-	var face:float=-m.facing if not i else 1
 	Art.glow(c,p,36,tone,.38+.11*sin(t*6))
-	var cam:Vector2=m.p-p
 	match i:
-		0:
-			_ram(c,m,p,cam,t,k)
-			if m.phase=="wind":
-				angle=-face*.19*k
-				bob=1.6*k
-			elif m.phase=="rush":
-				bob=sin(t*38.)*1.5
-				angle=.05*sin(t*32.)
-			elif m.phase=="dazed":angle=face*.28
-		1:
-			_bell(c,m,p,t,k)
-			size.x*=1.+.07*sin(t*6)
-			size.y*=1.-.06*sin(t*6)
-			bob=sin(t*4)*2.4
+		0:_ram(c,m,p,t,k)
+		1:_bell(c,m,p,t,k)
 		2:
-			angle=.07*sin(t*9)
-	var base:=p+Vector2(0,bob+(10 if i==0 else size.y*.5))
-	var motion:={"no":SOURCE[i],"face":face,"src":src,"size":size,"step":t,"angle":angle,"clip":1.,"kind":2 if i==2 else 1}
-	Art._pose(c,motion,base,Color("ff9f87") if m.hurt>0 else Color.WHITE)
-	if i==0:
-		var horn:=p+Vector2(m.facing*10,-10+bob)
-		Art.glow(c,horn,13,tone,.63)
-		if m.phase=="wind":_spark(c,horn,2.+1.5*k,RED)
-	elif i==2:
-		_moth(d,c,m,p,cam,t,k)
-	for j in 7:
+			if m.phase=="cast":Art.glow(c,p,18.+k*12.,COL[2],.34+k*.42)
+			if m.weak:_ring(c,p,24 if weak else 27,t,k,MINT if weak else GOLD)
+	for j in 5:
 		var age:=fposmod(t*.63+.234*j,1.)
-		var drift:=Vector2(sin(4.7*j+t)*21.,9.-age*30.)
-		var q:=p+drift
+		var q:=p+Vector2(sin(4.7*j+t)*25.,9.-age*34.)
 		c.draw_rect(Rect2(q,Vector2(1.4,1.4)),Color(tone,1.-age))
+	Frames.draw(c,m,p,Color("ff9f87") if m.hurt>0 else Color.WHITE)
+	if i==2 and not m.weak:_moth(d,c,m,p,m.p-p)
 
 
 static func scatter(c:CanvasItem,event:Dictionary,cam:Vector2)->void:
 	var m:Dictionary=event.m
 	var i:int=m.hunt_type
-	var source:Rect2=Shapes.AREAS[SOURCE[i]-1]
 	var p:Vector2=m.p-cam
 	var age:=clampf(event.age/.72,0.,1.)
 	var tone:Color=COL[i]
 	_omen(c,p,i,age,true)
 	Art.glow(c,p,42+age*15,tone,(1.-age)*.6)
-	var size:Vector2=SIZE[i]
-	var face:float=-m.facing if i==0 else 1.0
-	var sink:=clampf(m.floor_y-m.p.y+10.-size.y*.5,0,54)
-	var drop:=smoothstep(.05,.67,age)
+	var foot:float=[10.,16.,19.][i]
+	var sink:=clampf(m.floor_y-m.p.y+10.-foot,0,54)
 	var moving:bool=Game.settings.get("motion",true)
+	var drop:=smoothstep(.05,.67,age) if moving else 0.
 	var pos:=p+Vector2(0,sink*drop)
-	if i==0:pos.y-=4
-	var angle:=float([-.96*face,.41,.83*sin(age*10)][i])*drop if moving else 0.0
-	var fade:=1.0-smoothstep(.3,.87,age)
+	var fade:=1.-smoothstep(.42,.94,age)
 	var ink:=Color(Color.WHITE.lerp(Color("745d80"),drop),fade)
-	c.draw_set_transform(pos,angle,Vector2(face,1.0-.3*drop))
-	if i==2 and moving:
-		# Two forewings drift sideways while the thorax falls.
-		for j in 3:
-			var w:=source.size.x/3.0
-			var x:float=(j-1)*drop*13+(j-1.5)*size.x/3.0
-			var region:=Rect2(source.position+Vector2(j*w,0),Vector2(w,source.size.y))
-			c.draw_texture_rect_region(Art.ATLAS,Rect2(x,-size.y*.5,size.x/3.,size.y),region,ink)
-	else:
-		c.draw_texture_rect_region(Art.ATLAS,Rect2(-size*.5,size),source,ink)
-	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+	Frames.draw(c,m,pos,ink,age/.69 if moving else -1.)
 	if not moving:return
 	for j in 19:
 		var unit:=Vector2.from_angle(j*2.4)

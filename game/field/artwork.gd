@@ -21,6 +21,20 @@ static func texture(id:String)->Texture2D:
 	var no:=int(id.substr(1))-1
 	if no<0 or no>=sub[5]:
 		return null
+	if id[0]=="B" and "B%03d"%(no+1)==id:
+		# Preserve the 128 × 112 inventory slot while fitting narrow, tall
+		# and horizontal bodies to it with their original proportions.
+		var sprite:Texture2D=load("res://game/art/keepers/"+id+".png")
+		var source:=sprite.get_image()
+		if source.is_compressed():source.decompress()
+		var image:=source.get_region(source.get_used_rect())
+		var factor:=minf(128./image.get_width(),112./image.get_height())
+		var extent:=Vector2i((Vector2(image.get_size())*factor).round())
+		image.resize(extent.x,extent.y,Image.INTERPOLATE_LANCZOS)
+		var tile:=Image.create(128,112,false,image.get_format())
+		tile.blit_rect(image,Rect2i(Vector2i.ZERO,extent),(tile.get_size()-extent)/2)
+		_cache[id]=ImageTexture.create_from_image(tile)
+		return _cache[id]
 	no+=int(sub[4])
 	var tex:=AtlasTexture.new()
 	tex.atlas=sub[0]

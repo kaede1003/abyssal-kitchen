@@ -16,6 +16,7 @@ func _ready() -> void:
 	_first_trip()
 	_shaft()
 	_jet()
+	_gravity()
 	_supplies()
 	_clone()
 	_vault()
@@ -215,6 +216,22 @@ func _jet() -> void:
 	_key(KEY_F)
 	d.advance(DT,0,false,true)
 	check(not d.suspended and d.climbing,"Winch takes priority")
+	d.free()
+
+
+func _gravity() -> void:
+	_start(42)
+	_down(76)
+	for i in 17: d.advance(DT, 0, false, true)
+	var y: float = d.actor.y
+	for i in 7: d.advance(DT)
+	var before: float = d.vel.y
+	var air: float = d.actor.y
+	check(air > y and before > 0. and not d.grounded, "Release pays out under gravity")
+	d.advance(DT, 0, false, true)
+	check(d.actor.y > air and d.vel.y > 0., "Tapping the reel cannot stop free fall")
+	for i in 18: d.advance(DT, 0, false, i % 3 == 0)
+	check(d.actor.y > air + 8. and not d.suspended, "Short reel pulses cannot hover")
 	d.free()
 
 

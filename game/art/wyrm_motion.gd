@@ -2,6 +2,8 @@ extends RefCounted
 ## The six organs keep the simulation's bone positions, even mid-breach.
 ## The large plates, paired running claws and tail blades are a second rig
 ## resting on those bones. Their sockets never become extra hit targets.
+const COLLAR = preload("res://game/art/keepers/B014b.png")
+const BARB = preload("res://game/art/keepers/B014c.png")
 const Sheet = preload("res://game/art/wyrm_sheet.gd")
 const INK:=Color("140f25")
 const METAL:=Color("3d4565")
@@ -11,7 +13,6 @@ const COPPER:=Color("e8793f")
 const PALETTES:=[Color("ffe0b2"),Color("f6a077"),Color("ffd0ae"),Color("a3bcff"),Color("bea7ec"),Color("a8ddea")]
 # Angular offset, crest height and side fin length change along the body.
 const MANTLE:=[1.06,1.0,.95,.91,.83,.71]
-const CREST:=[1.17,.72,.92,.45,.66,.34]
 
 
 static func joint(a:Vector2,b:Vector2,l1:float,l2:float,side:float)->Vector2:
@@ -83,16 +84,32 @@ static func _viable(w,j:int)->bool:
 
 
 static func _tail(c:CanvasItem,base:Transform2D,t:float,col:Color)->void:
-	# A forked tail opens behind the last remaining shield.
-	for side in [-1,1]:
-		var pivot:=base*Transform2D(PI+side*(.32+.13*sin(t*5.2)),Vector2(.36,.31*side),0,Vector2(-1,0))
-		_part(c,"fang",pivot,col)
-	_part(c,"cheekLow",base*Transform2D(-.16,Vector2(.16,.135),0,Vector2.ZERO),col)
+	# The barbed tail follows the last intact vertebra, including after a break.
+	var socket := base * Transform2D(.15*sin(t*4.3),Vector2(-1,1),0.,Vector2(-1,0))
+	c.draw_set_transform_matrix(socket)
+	c.draw_texture_rect(BARB,Rect2(-6,-10,32,21),false,col)
+
+
+## The pressure wave runs from the rear brace towards the drill. On
+## release the recoil travels back down the collars. Keep the gameplay
+## chain and weak points fixed and hinge the armour around each socket.
+static func stroke(m:Dictionary,plate:int)->Vector2:
+	var age:=0.
+	if m.has("crush"):
+		age=m.crush.clock-m.crush.hit
+	elif m.state=="charge":age=-float(m.timer)
+	elif m.state=="strike":age=.26-float(m.timer)
+	else:return Vector2.ZERO
+	var drag:=plate*.018
+	var load:=smoothstep(-.51-drag,-.146-drag,age)*(1.-smoothstep(-.105+drag,.018+drag,age))
+	var lift:=smoothstep(-.1+drag,.001+drag,age)*(1.-smoothstep(.028+drag,.169+drag,age))
+	return Vector2(load,lift)
 
 
 static func paint(w,c:CanvasItem,camera:Transform2D,t:float)->void:
 	var m:Dictionary=w._current
-	var thrust:=1.0 if m.state=="strike" else .48*float(w.heat)
+	var strokes:=PackedVector2Array()
+	for k in MANTLE.size():strokes.append(stroke(m,k))
 	var count:int=w.spine.size()
 	var pose:Array[Transform2D]=[]
 	var shades:Array[Color]=[]
@@ -103,9 +120,11 @@ static func paint(w,c:CanvasItem,camera:Transform2D,t:float)->void:
 		var wash:Color=PALETTES[owner]
 		var color:Color=w._ink*Color.WHITE.lerp(wash,.42).lerp(Color("ff704c"),.65*(1-condition))
 		if m.flares[owner]>.0:color=Color(1.66,1.38,1.21)
+		var beat:=strokes[owner]
 		if j%4!=1:
 			# Flexion only on the soft parts between targetable sockets.
-			frame.origin+=frame.y*(1.65*sin(t*4.8-j*.62)*(1.0-thrust*.7))
+			frame.origin+=frame.y*(1.65*sin(t*4.8-j*.62)*(1.-beat.y*.7)+1.6*beat.x-2.5*beat.y)
+		frame=frame.rotated_local(.095*beat.x-.116*beat.y)
 		pose.append(frame)
 		shades.append(color)
 	for j in range(count-1,-1,-1):
@@ -113,26 +132,8 @@ static func paint(w,c:CanvasItem,camera:Transform2D,t:float)->void:
 		var owner:int=w.owners[j]
 		var axis:=pose[j]
 		if j%2==0:
-			_claw(c,axis,owner,j%4,t,false,thrust,shades[j])
+			_claw(c,axis,owner,j%4,t,false,.27*strokes[owner].x+strokes[owner].y,shades[j])
 		if j==count-1:_tail(c,axis,t,shades[j])
-		if j%4==1 and owner in [0,2,5]:
-			# The shell starts with short crown spurs, opens into a fan of
-			# copper sail fins at the thorax and ends in a cool tail fin.
-			c.draw_set_transform_matrix(axis)
-			for f:int in [0,1,2]:
-				var length:float=[18.0,0.0,27.0,0.0,0.0,22.0][owner]
-				var fish:=Vector2(-7-f*4.0,-length+f*5).rotated(.13*sin(t*3.7-j*.26-f*.48)+.26*thrust)
-				var root:=Vector2(3.0-f*5,-4)
-				var base:=root+Vector2(-10,-2)
-				var peak:=root+fish
-				var edge:=root.lerp(peak,.58)+Vector2(-1.5,1)
-				var pigment:=COPPER if owner<5 else BLUE
-				c.draw_colored_polygon(PackedVector2Array([base,root,peak]),METAL)
-				c.draw_colored_polygon(PackedVector2Array([base,edge,peak]),pigment.darkened(.52))
-				var lines:=PackedVector2Array([root,peak,base])
-				c.draw_polyline(lines,INK,2.25)
-				c.draw_line(edge,peak,pigment,1.1)
-				c.draw_line(peak,peak.lerp(base,.24),SPARK,.7)
 		c.draw_set_transform_matrix(camera)
 		# The soft inner wall bends continuously through the sample points.
 		if j>0 and _viable(w,j-1):
@@ -153,7 +154,7 @@ static func paint(w,c:CanvasItem,camera:Transform2D,t:float)->void:
 		if j%4==3 or j%4==0:
 			_part(c,"heatrib",ring,Color(shades[j],.3+.5*w.heat+.16*ripple))
 		if j%2==0:
-			_claw(c,axis,k,j%4,t,true,thrust,shades[j])
+			_claw(c,axis,k,j%4,t,true,.34*strokes[k].x+.92*strokes[k].y,shades[j])
 	for j in range(count-1,-1,-1):
 		if not _viable(w,j):continue
 		var k:int=w.owners[j]
@@ -162,33 +163,17 @@ static func paint(w,c:CanvasItem,camera:Transform2D,t:float)->void:
 		var scale:=_plate_scale(k,j,count)
 		var phase:=t*5.7-k*1.66-slot*.42
 		var wave:=sin(phase)
-		var lift:float=w.heat*(.8+.2*cos(phase))
+		var flex:=.19*strokes[k].x-.24*strokes[k].y
+		var lift:float=w.heat*(.8+.2*cos(phase))+strokes[k].x+1.55*strokes[k].y
 		var tint:=shades[j]
-		match slot:
-			0:
-				# Large shoulder plates stagger with short abdominal scales.
-				var collar:=axis*Transform2D(.09*wave, Vector2(.29,.18*scale),0,Vector2(0,-1.5*lift))
-				_part(c,"cap2",collar,tint.darkened(.14))
-			1:
-				var angle:=.06*wave-.12*lift
-				var rise:float=.232*scale+.05*CREST[k]
-				var shield:=axis*Transform2D(angle,Vector2(.38,rise),0,Vector2(0,-3*lift))
-				_part(c,"cap1" if k in [0,2,4] else "cap0",shield,tint)
-				_part(c,"liner",shield,Color(tint,.32+.68*lift))
-				# This socket remains exactly on the collision joint.
-				_part(c,"pivot",Transform2D(.25*wave,Vector2(.31,.31),0,camera*w.vents[j/4]),tint)
-			2:
-				var fin:=axis*Transform2D(.04*wave+.13*lift,Vector2(.165,.155*scale),0,Vector2(1,-4*scale))
-				_part(c,"cheekLow",fin,tint)
-			3:
-				c.draw_set_transform_matrix(axis)
-				for n in 3:
-					var y:float=-6.0+n*3.6*scale+wave
-					var a:=Vector2(-4,y-1)
-					var b:=Vector2(3.5,y+1)
-					c.draw_line(a,b,INK,2.2)
-					c.draw_line(a,b,COPPER.lerp(BLUE,w.heat),1)
-				if k==0 or k==3:
-					var plume:=axis*Transform2D(-.4+.17*wave,Vector2(-.17,.16),0,Vector2(1,-8))
-					_part(c,"feeler",plume,tint)
+		if slot == 1 or slot == 3:
+			var size := (35. if slot == 1 else 25.) * scale
+			var pivot: Vector2 = camera*w.vents[j/4] if slot == 1 else axis.origin
+			var shield := Transform2D(axis.x.angle()+.05*wave+flex,Vector2(-1.,1.),0.,pivot)
+			c.draw_set_transform_matrix(shield)
+			c.draw_texture_rect(COLLAR,Rect2(-size*.50,-size*.34-1.5*lift,size,size*.87),false,
+				tint if slot == 1 else tint.darkened(.23))
+		else:
+			var collar:=axis*Transform2D(.065*wave,Vector2(.21,.14*scale),0,Vector2(0,-2.*lift))
+			_part(c,"cap2",collar,tint.darkened(.24))
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)

@@ -12,6 +12,7 @@ const SEGMENTS := 20
 const SPHERE := 3.0
 const BLAST_RADIUS := 36.0
 const LASER_REACH := 54.0
+const WHIP_TARGETS := 3
 var modes:Dictionary = {}
 var flights:Array[Dictionary] = []
 var cord:Dictionary = {}
@@ -88,7 +89,7 @@ static func _targets(d,p:Vector2,reach:float)->Array:
 	var targets:=[]
 	var f=d.fauna
 	for m in f.mobs:
-		if m.hp<=0 or (f.boss_active and m.kind!="boss"):continue
+		if m.hp<=0 or (f.boss_active and m.kind!="boss" and not m.has("familiar")):continue
 		# Wing crystals may be further than the ordinary body radius.
 		if m.kind!="boss" and not m.has("hunt"):
 			if p.distance_squared_to(m.p)>pow(reach+18,2):continue
@@ -171,11 +172,10 @@ func _detonate(d,ball:Dictionary,victim:Dictionary,lob:bool)->void:
 		d.view.quake(1.25)
 	var pan:=clampf((p.x-d.actor.x)/180,-1,1)
 	Sound.fx("fuse_pop" if lob else "ion_snap",pan)
-	d.view.burst(p,Paint.HOT if lob else Paint.COLD,9,46)
 	# A concave blast rim stops at the same solid cover as the explosion.
-	# Snapshot only at impact. No terrain scans are needed while drawing.
+	# Quiet mode needs the same geometry to show a still impact outline.
 	var rim:=PackedVector2Array()
-	if lob and Game.settings.motion:
+	if lob:
 		for i in 24:rim.append(d.fauna._trace(p,Vector2.from_angle(i*TAU/24),radius)-p)
 	bursts.append({"p":p,"lob":lob,"ends":ends,"rim":rim,"age":0.0,"ttl":.33 if lob else .26})
 	_resolve(d,gun,hits,p,false)
@@ -212,7 +212,7 @@ func _whip(d,axis:Vector2,dt:float)->void:
 		path.append(edge)
 		if d.flora:d.flora.strike(d,a,edge,true,cord.auto)
 		for target in targets:
-			if cord.hit.size()>=3:break
+			if cord.hit.size()>=WHIP_TARGETS:break
 			if cord.hit.any(func(m):return is_same(m,target.m)):continue
 			var at:=Geometry2D.get_closest_point_to_segment(target.p,a,edge)
 			if at.distance_to(target.p)>target.r+1.45 or not d.fauna._visible(at,target.p):continue
@@ -243,5 +243,6 @@ func tick(d,dt:float,shot:Vector2)->void:
 
 func paint(c:CanvasItem,cam:Vector2,t:float)->void:
 	for ball in flights:Paint.ball(c,ball,cam,t)
-	if not cord.is_empty():Paint.whip(c,cord.path,cam,t)
+	if not cord.is_empty():
+		Paint.whip(c,cord.path,cam,t,WHIP_TARGETS-cord.hit.size(),clampf(cord.left/cord.gun.cooldown,0,1))
 	for e in bursts:Paint.burst(c,e,cam)

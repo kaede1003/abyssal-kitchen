@@ -118,8 +118,17 @@ func _sequence(number: int, side: int) -> void:
 	for j in 65:
 		m.timer -= 0.0167
 		boss.resolve(f,m)
-	check(d.impacts==1 and m.grazed,"A stationary pilot is hit exactly once")
-	check(m.fired==(1<<m.lanes.size())-1,"Delayed lanes all resolve")
+		# The broad side of the turning shell reaches a bank earlier than
+		# its narrow end. Check the first pass at its actual boundary.
+		if number==2 and m.carapace.bounce>0:break
+	if number==2:
+		check(d.impacts==1 and m.grazed and m.carapace.hits==1,"First pass contacts exactly once")
+		m.timer=0.
+		boss.resolve(f,m)
+		check(d.impacts==3 and m.carapace.hits==7 and m.fired==7,"Each return can strike after separation")
+	else:
+		check(d.impacts==1 and m.grazed,"A stationary pilot is hit exactly once")
+		check(m.fired==(1<<m.lanes.size())-1,"Delayed lanes all resolve")
 	m.state = "idle"
 	boss.finish(f,m)
 	d.impacts = 0
@@ -130,12 +139,12 @@ func _sequence(number: int, side: int) -> void:
 	boss.pose(d,m,0)
 	f._prepare(m)
 	check(m.pattern==opening and m.phase2 and m.duration<boss.profile.warn,"Low health accelerates warning")
-	check(m.lanes!=marked,"Next cast acquires a fresh lock")
+	if number!=2:check(m.lanes!=marked,"Next cast acquires a fresh lock")
 	var lanes: Array = m.lanes
 	match number:
 		1: check(lanes.size()==3 and lanes[1].shape=="cap","Tongue releases two falling caps")
 		2:
-			check(lanes.size()==4 and lanes[3].shape=="rock","Shell rolls back")
+			check(lanes.is_empty() and m.carapace.limit==4 and not m.carapace.hits,"A new shell can hit on four passes")
 			check(not boss.reflect(f,m,true),"An active weak point bypasses the shield")
 			m.state = "idle"
 			check(boss.reflect(f,m,true) and not boss.reflect(f,m,true),"A shell shard reflects once")

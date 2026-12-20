@@ -335,17 +335,8 @@ static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
 	var cam:Vector2=f.dive.view.cam
 	var style:=SKILLS.find(m.pattern)
 	var tint:Color=COLORS[style]
-	var strike:bool=m.state=="strike"
-	var age:float=m.duration-m.timer if strike else -m.timer
-	var at:Vector2=m.p-cam
-	if m.has("pack_id") and not strike:
-		var ally:=_other(f,m)
-		if not ally.is_empty() and ally.state=="charge" and ally.timer>m.timer and f._visible(m.p,ally.p) and f._target_visible(ally,ally.p):
-			var dest:Vector2=ally.p-cam
-			for j in 19:
-				var u:=fposmod(t*.79+j/19.0,1)
-				var path:=at.lerp(dest,u)-Vector2(0,23*sin(PI*u))
-				Art.dot(c,path,.85 if j%3 else 1.27,Color(tint,.81))
+	if m.state!="strike":return
+	var age:float=m.duration-m.timer
 	for i in m.district_shots.size():
 		var span:=_span(f,m,i)
 		if span.is_empty():continue
@@ -353,18 +344,15 @@ static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
 		var b:Vector2=span[1]-cam
 		var radius:float=span[2]
 		var elapsed:float=age-m.district_shots[i][5]
-		var fired:bool=(m.released & (1<<i))!=0
-		var u:=clampf(1+elapsed/1.24,0,1)
+		if (m.released & (1<<i))==0:continue
 		var fade:=clampf(1-elapsed/.33,0,1)
 		if fade<=.02:continue
-		var ink:=Color(tint if fired else Color("ff7051"),fade)
+		var ink:=Color(tint,fade)
 		if style==1:
-			c.draw_circle(b,radius,Color(ink,fade*(.12+.14*u)))
-			c.draw_arc(b,radius,0,TAU,32,ink,1.25)
-			c.draw_arc(b,radius-3,-PI/2,-PI/2+TAU*maxf(.01,u),32,LIGHT,1.22)
+			c.draw_circle(b,radius,Color(ink,fade*.26))
 			for j in 7:
 				var dir:=Vector2.from_angle(t*1.67+j*TAU/7)
-				var tip:=b+dir*(radius*(1.6-fade) if fired else 12-7*u)
+				var tip:=b+dir*radius*(1.6-fade)
 				c.draw_circle(tip,3.2,Color(INK,fade))
 				c.draw_circle(tip,2.4,Color(tint,fade))
 				Art.dot(c,tip-Vector2.ONE,.75,Color(LIGHT,fade))
@@ -373,14 +361,7 @@ static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
 		if a.distance_to(b)<.5:continue
 		var axis:=a.direction_to(b)
 		c.draw_line(a,b,Color(ink,.16*fade),radius*2)
-		for i_sign in [-1,1]:
-			var side:Vector2=axis.orthogonal()*radius*i_sign
-			c.draw_line(a+side,b+side,ink,.81)
-		if fired:
-			Art.spark(c,a,b,t,ink)
-		else:
-			c.draw_dashed_line(a,b,ink,1.38,4)
-			c.draw_line(a,a.lerp(b,u),LIGHT,.82)
+		Art.spark(c,a,b,t,ink)
 		var count:=maxi(1,ceili(a.distance_to(b)/13))
 		for j in count:
 			var pos:=a.lerp(b,fposmod(j/float(count)+t*.69,1))
@@ -388,6 +369,6 @@ static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
 				var n:=axis.orthogonal()*(3.1+2.0*sin(t*9+j))
 				c.draw_polyline(PackedVector2Array([pos+n,pos+axis*3.8,pos-n]),INK,2.1)
 				c.draw_polyline(PackedVector2Array([pos+n,pos+axis*3.8,pos-n]),tint,1.3)
-			else:Art.gem(c,pos,1.5+u,Color(tint,fade),axis.angle())
+			else:Art.gem(c,pos,2.5,Color(tint,fade),axis.angle())
 		Art.halo(c,b,16,tint,.66*fade)
 		Art.glint(c,b,3.8*fade,LIGHT)

@@ -1,6 +1,5 @@
 extends RefCounted
-## Terrain-specific tells in the same art pixels as the expedition renderer.
-## Color, motion and the marked contact face remain visible with hints off.
+## Wildlife poses and reactions in the same art pixels as the expedition.
 
 const Cast = preload("res://game/art/cast.gd")
 const MOLE = preload("res://game/world/dive_mole.png")
@@ -13,26 +12,6 @@ const CREAM := Color("fff5ce")
 
 static func _pixel(c: CanvasItem, p: Vector2, color: Color, w := 1.0, h := 1.0) -> void:
 	c.draw_rect(Rect2(p.round(), Vector2(w, h)), color)
-
-
-static func mark(c: CanvasItem, center: Vector2, progress: float, tint: Color) -> void:
-	var lip := center.round() - Vector2(10, 10)
-	var color := tint.lerp(CREAM, 0.45 * progress)
-	c.draw_rect(Rect2(lip, Vector2(20, 20)), Color(tint, 0.07 + 0.21 * progress))
-	for i in [-1, 1]:
-		for j in [-1, 1]:
-			var corner := center.round() + Vector2(i, j) * 9.0
-			c.draw_line(corner, corner - Vector2(i * 5, 0), INK, 2)
-			c.draw_line(corner, corner - Vector2(0, j * 5), INK, 2)
-			c.draw_line(corner, corner - Vector2(i * 5, 0), color, 1)
-			c.draw_line(corner, corner - Vector2(0, j * 5), color, 1)
-	var crack := PackedVector2Array([lip + Vector2(13, 1), lip + Vector2(6, 8), lip + Vector2(12, 10),
-		lip + Vector2(6, 17)])
-	c.draw_polyline(crack, INK, 2)
-	for i in 3:
-		var u := clampf(progress * 3.0 - i, 0.0, 1.0)
-		if u > 0:
-			c.draw_line(crack[i], crack[i].lerp(crack[i + 1], u), color, 1)
 
 
 static func _mole(c: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: String) -> void:
@@ -124,9 +103,6 @@ static func paint(squad, c: CanvasItem, feet: Vector2, t: float, m: Dictionary, 
 		preload("res://game/world/deep_hunt_art.gd").paint(d,m,c,feet-Vector2(0,7),t)
 		return
 	if m.kind == "mole":
-		if m.state == "dig":
-			var point: Vector2 = d.center_of(d.tile_at(m.target)) - d.view.cam
-			mark(c, point, 1.0 - m.timer / m.duration, HOT)
 		_mole(c, feet, t, m, action)
 	else:
 		var time := t + fposmod(m.home.x, 1.37)

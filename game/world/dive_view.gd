@@ -5,6 +5,7 @@ extends Node2D
 const ImpactArt = preload("res://game/art/impact_art.gd")
 const Accent = preload("res://game/art/combat_accent.gd")
 const WeaponFX = preload("res://game/art/weapon_fx.gd")
+const Magazines = preload("res://game/world/magazines.gd")
 const Lighting = preload("res://game/world/dive_illumination.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Vista = preload("res://game/art/vista.gd")
@@ -34,7 +35,10 @@ var _landing_at:=-1.0
 var _pilot: Lighting.Figure
 const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
 var _guardian: Lighting.Pass
+var _cutout: ImageTexture
+var _last_cells:=PackedByteArray()
 var _radiance: Lighting.Pass
+var _weapons: Lighting.Pass
 var _overlay: Lighting.Pass
 
 
@@ -64,6 +68,11 @@ func setup(screen) -> void:
 	_cable_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_hostiles.name = "Hostiles"
 	add_child(_hostiles)
+	# A shot is legible against the target even at point-blank range.
+	# Keep the pilot, wrist and tether socket in front of every flash.
+	_weapons = _light.pass_layer(self, "Weapons", _draw_weapons)
+	_weapons.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_weapons.material = stage_mat
 	_pilot = _light.figure(self, self, Lighting.Role.PILOT)
 	_pilot.name = "Pilot"
 	_overlay = _light.pass_layer(self, "Foreground", _draw_surface_fx)
@@ -91,6 +100,19 @@ func _target() -> Vector2:
 	elif dive.fauna.boss_active:
 		var arena: Vector2 = dive.center_of(dive.cave.vault)
 		point = Vector2(arena.x - 240, arena.y - 197)
+	elif not dive.fauna.free_guard.active.is_empty():
+		var field: Dictionary = dive.fauna.free_guard.active
+		if field.has("crush") and field.p.distance_squared_to(dive.actor)<280.*280.:
+			# Keep the working shoulder in frame without losing the pilot.
+			var gap:Vector2=field.p-dive.actor
+			var lead:=Vector2(clampf(gap.x*.43,-88.,88.),clampf(gap.y*.48-16.,-61.,52.))
+			point=dive.actor-Vector2(240,132)+lead
+		elif not field.get("field_chasing",false):
+			# Give taller silhouettes room above the weapons and keep the
+			# pilot's boots above the meter on a steep chase.
+			var gap: Vector2 = field.p - dive.actor
+			var lead := Vector2(clampf(gap.x*.32,-67.,67.),clampf(gap.y*.48-7.,-65.,54.))
+			point = dive.actor - Vector2(240,132) + lead
 	elif not dive.fauna.aftermath.events.is_empty():
 		# Ease back to free movement as the embers fade. Pulling out of
 		# the chamber always releases the camera, even during a long finale.
@@ -99,7 +121,7 @@ func _target() -> Vector2:
 			var body:Vector2=dive.fauna.aftermath.GateBody.center(event,clampf(event.age/event.life,0.,1.))
 			var delta:Vector2=body-dive.actor
 			var weight:=smoothstep(.0,.36,event.life-event.age)
-			if Game.s.world.get("fractured_doors",false):
+			if event.get("field",false) or Game.s.world.get("fractured_doors",false):
 				var pair:=Vector2(clampf(delta.x*.61,-153,153),clampf(delta.y*.62,-79,85))
 				point=point.lerp(dive.actor-Vector2(240,131)+pair,weight)
 			else:
@@ -160,15 +182,19 @@ func impact_options()->Dictionary:
 
 
 func impact(at:Vector2,axis:Vector2,style:String,color:Color,force:float,life:float,
-		origin:=Vector2.INF)->void:
+		origin:=Vector2.INF,critical:=false)->void:
 	var fx:Dictionary=impact_options()
 	if axis.is_zero_approx():axis=Vector2.RIGHT
 	axis=axis.normalized()
 	_effects.append({"kind":"impact","a":at,"axis":axis,"origin":origin if origin.is_finite() else at,
 		"age":0.0,"ttl":life*float(fx.get("duration",1.0)),"style":style,"force":force,
-		"color":color,"sparks":float(fx.get("sparks",1.0))})
+		"color":color,"sparks":float(fx.get("sparks",1.0)),"critical":critical})
 	if not Game.settings.get("motion",true):return
 	var kick:float=force*float(fx.get("shake",1.0))
+	if ImpactArt.FORCE.has(style):
+		# A rapid burst or a row of pierced targets shouldn't throw the
+		# camera as far as the guardian's own ground slam.
+		kick*=.52 if critical else .30
 	_impulse=(_impulse+axis*98.0*kick).limit_length(512)
 
 
@@ -192,7 +218,7 @@ func burst(p: Vector2, color: Color, count: int, force: float) -> void:
 		var v := Vector2.from_angle(angle) * force * _rng.randf_range(0.38, 1.3)
 		var tint := color.lerp(CREAM, _rng.randf() * 0.45).darkened(_rng.randf() * 0.18)
 		_pieces.append({"p": p, "life": _rng.randf_range(0.18, 0.48), "v": v,
-			"size": _rng.randi_range(1, 3), "tint": tint, "g": 151.0})
+			"size": mini(count, _rng.randi_range(1, 3)), "tint": tint, "g": 151.0})
 
 
 func bubble_fits(p:Vector2,fluid:String)->bool:
@@ -258,8 +284,7 @@ func _draw() -> void:
 	dive.fauna.aftermath.paint(self,cam,t)
 	dive.fauna.aftermath.remains.display(_fallen,cam)
 	dive.fauna.paint_hunts(self,cam,t)
-	# Shock fronts are in the scene behind the player. Weapon contacts
-	# stay over enemies in the foreground pass.
+	# Ground shock fronts sit behind the enemies.
 	for event in _effects:
 		if event.kind=="impact" and not ImpactArt.FORCE.has(event.style):
 			ImpactArt.draw(self,cam,event)
@@ -282,6 +307,7 @@ func _draw() -> void:
 		_ground_shade(base,size.x,axis)
 		n += 1
 	_unused(_hostiles,n)
+	_weapons.queue_redraw()
 	_pilot.point = ((feet-cam)*3.0).round()/3.0
 	var direction := _light.prepare(_pilot,dive,cam,feet-Vector2(0,11.5),Vector2(8.0,11.5))
 	if feet.y>0:
@@ -319,7 +345,7 @@ func _ground_shade(feet: Vector2, radius: float, axis: Vector2) -> void:
 
 func _wildlife() -> void:
 	var n := 0
-	if dive.life and not dive.fauna.boss_active:
+	if dive.life and not dive.fauna.boss_active and dive.fauna.free_guard.active.is_empty():
 		for m in dive.life.actors:
 			if not m.awake or not SCREEN.has_point(m.p-cam):
 				continue
@@ -333,10 +359,64 @@ func _wildlife() -> void:
 	_unused(_wild,n)
 
 
+func _terrain_mask(c:CanvasItem,enabled:bool)->void:
+	var mat:ShaderMaterial=c.material
+	mat.set_shader_parameter("cave_masked",enabled)
+	if not enabled:return
+	# 480 × 270 viewport plus one tile on every exposed edge. Contents
+	# can change at a fixed camera location (drilling, falling rocks).
+	const COLS:=26
+	const ROWS:=16
+	var grid:Vector2i=dive.tile_at(cam)
+	var bytes:=PackedByteArray()
+	bytes.resize(COLS*ROWS)
+	for y in ROWS:
+		for x in COLS:
+			bytes[y*COLS+x]=0 if dive.cave.solid(grid.x+x,grid.y+y) else 255
+	if bytes!=_last_cells:
+		var img:=Image.create_from_data(COLS,ROWS,false,Image.FORMAT_R8,bytes)
+		if _cutout==null:
+			_cutout=ImageTexture.create_from_image(img)
+			mat.set_shader_parameter("cave_cells",_cutout)
+		else:_cutout.update(img)
+		_last_cells=bytes
+	var size:=Vector2(COLS,ROWS)*20.
+	var base:Vector2=cam-Vector2(grid)*20.-global_position/global_scale
+	var rate:=Vector2.ONE/(size*global_scale)
+	mat.set_shader_parameter("cave_mapping",Vector4(rate.x,rate.y,base.x/size.x,base.y/size.y))
+
+
+func guardian_light()->Vector3:
+	var f=dive.fauna
+	var boss:Dictionary=f.free_guard.active if not f.free_guard.active.is_empty() else f.guardian
+	if not boss.has("crush"):return Vector3.ZERO
+	var r:Dictionary=boss.crush
+	var u:=smoothstep(.0,.17,r.clock)*(1.-smoothstep(.08,.26,r.clock-r.hit-r.follow))
+	var center:Vector2=boss.p.lerp(Vector2(r.x,r.y),.34)-Vector2(0.,16.)
+	return Vector3(center.x,center.y,.89*u)
+
+
 func _draw_guardian(c: CanvasItem) -> void:
-	if dive.fauna.boss_active and not dive.fauna.guardian.is_empty():
-		var worm: Dictionary = dive.fauna.guardian
-		_beast((worm.p - cam).round(), dive.elapsed, worm, c)
+	var f = dive.fauna
+	_terrain_mask(c,not f.free_guard.active.is_empty())
+	if not f.free_guard.active.is_empty():
+		var field: Dictionary = f.free_guard.active
+		# The terrain shader occludes only covered pixels. A blocked ray to
+		# the trunk must not hide the antlers or feet in an open passage.
+		if not Rect2(cam-Vector2(120,100),Vector2(720,470)).has_point(field.p):return
+		c.self_modulate = Color.WHITE
+		_beast((field.p - cam).round(), dive.elapsed, field, c)
+		return
+	var guardian: Dictionary = f.guardian
+	if guardian.is_empty(): return
+	# A weapon can wake a guardian from the lip of the vault. Show the
+	# resting body only where a surveyed part can actually be targeted.
+	if not f.boss_active:
+		if not guardian.has("gate_pool") or not f._inside() or f._targets(guardian, true).is_empty(): return
+		c.self_modulate = Color(.69, .79, .92, .88)
+	else:
+		c.self_modulate = Color.WHITE
+	_beast((guardian.p - cam).round(), dive.elapsed if f.boss_active else 0.0, guardian, c)
 
 
 func _draw_radiance(c: CanvasItem) -> void:
@@ -351,13 +431,36 @@ func _draw_cable(c: CanvasItem) -> void:
 			_cache(c,p,dive.elapsed,cache)
 
 
+func _draw_weapons(c: CanvasItem) -> void:
+	preload("res://game/world/warden_skills.gd").draw(dive.fauna,c,cam,dive.elapsed)
+	if "projectiles" in dive:dive.projectiles.paint(c,cam,dive.elapsed)
+	for e in _effects:
+		match e.kind:
+			"gem": preload("res://game/world/gem_strike.gd").draw(c,cam,e)
+			"salvo": WeaponFX.draw(c,cam,e)
+			"accent": Accent.draw(c,cam,e)
+			"impact":
+				if ImpactArt.FORCE.has(e.style):ImpactArt.draw(c,cam,e)
+	# Chips from a close drill or slam can overlap the pilot for several
+	# frames. Keep those here and only float bubbles on top of the water.
+	for bit in _pieces:
+		if bit.has("fluid"):continue
+		var p:Vector2=(bit.p-cam).round()
+		var side:=maxi(1,ceili(bit.size*minf(1.0,bit.life*7.0)))
+		if side>=2:_pixel(c,p,-1,-1,side+2,side+2,Color(INK,.75))
+		_pixel(c,p,0,0,side,side,bit.tint)
+		if side>=2:
+			_pixel(c,p,0,side-1,side,1,bit.tint.darkened(.35))
+			_pixel(c,p,0,0,1,1,CREAM)
+
+
 func _draw_surface_fx(c: CanvasItem) -> void:
 	_socket(c)
 	dive.cave.foreground(c,cam,dive.actor+dive.FOOT,dive.elapsed)
-	if "projectiles" in dive:dive.projectiles.paint(c,cam,dive.elapsed)
 	_combat_fx(c)
 	if "debris" in dive:dive.debris.paint(c,dive,cam)
 	if "impact" in dive:dive.impact.draw(c,dive,cam)
+	preload("res://game/world/warden_fracture_art.gd").draw(dive.fauna,c,cam,dive.elapsed)
 	preload("res://game/world/outfit_overlay.gd").draw(c,dive,cam)
 	if "saga" in dive:dive.saga.foreground(dive,c,cam,dive.elapsed)
 	if "reflector" in dive:dive.reflector.paint(dive,c,cam,dive.elapsed)
@@ -522,6 +625,15 @@ func _tether(c: CanvasItem, t: float) -> void:
 	var mount: Vector2 = hose.mount - cam
 	var tip := (line[-2] - line[-1]).normalized()
 	_coupler(c, mount + tip * 2.4, tip, lamp, true)
+	if dive.climbing and not dive.grounded and tip.length_squared() > .9:
+		# The blue ratchet moves toward the actual anchor, even round bends.
+		var normal := tip.orthogonal()
+		for i in 3:
+			var u := fposmod(i / 3.0 + (t * 1.7 if Game.settings.motion else 0.), 1.)
+			var mid := mount + tip * (7. + u * 29.)
+			var stripe := PackedVector2Array([mid - normal*3., mid + tip*2.6, mid + normal*3.])
+			c.draw_polyline(stripe, INK, 2.)
+			c.draw_polyline(stripe, Color("8bfcff", 1.-u*.58), 1.)
 	if dive.suspended:
 		_exhaust(c,(dive.actor-cam).round(),t)
 
@@ -559,10 +671,24 @@ func _socket(c: CanvasItem) -> void:
 
 
 func _diver(p: Vector2, t: float, c: CanvasItem) -> void:
+	var active:String=Game.s.get("weapon","")
+	var charging:float=Game.s.get("magazines",{}).get(active,{}).get("wait",0)
+	var free_hand:bool=dive.drill_cell==dive.NONE and dive.invincible<=.6
 	if dive.firing>0.0:
 		var phase:=1.0-clampf(dive.firing/dive.firing_duration,0.0,1.0)
 		var weapon:String=dive.firing_weapon if not dive.firing_weapon.is_empty() else Game.s.weapon
 		Cast.Robot.draw(c,p,t,dive.firing_side,"shoot",weapon,1.0,dive.firing_pitch,Cast.Robot.current_look(c),phase)
+	elif charging>0 and free_hand and dive.grounded and absf(dive.vel.x)<7.0:
+		# Reload time belongs to the chassis, including after a swap or
+		# a save. Never run a separate animation timer for the magazine.
+		var progress:float=1.-charging/Magazines.FEEDS[active].delay
+		var pitch:=.14-.42*sin(progress*PI) if Game.settings.motion else 0.
+		Cast.Robot.draw(c,p,t,dive.facing,"reload",active,1.0,pitch,Cast.Robot.current_look(c),progress)
+	elif dive.strike_cooldown>0 and dive.firing_weapon==active and free_hand:
+		# The arm stays braced between shots. Otherwise the mining drill
+		# flashes into the player's hand on every automatic burst.
+		var pitch:=atan2(dive.aim.y,absf(dive.aim.x))
+		Cast.Robot.draw(c,p,t,dive.facing,"aim",dive.firing_weapon,1.0,pitch,Cast.Robot.current_look(c))
 	else:
 		var action := "idle"
 		if dive.invincible > 0.6:
@@ -599,14 +725,8 @@ func _beast(p: Vector2, t: float, m: Dictionary, c: CanvasItem = null) -> void:
 		return
 	var feet := p + Vector2(0, 7)
 	var action: String = m.state
-	if m.pattern in dive.fauna.Elites.SKILLS and action in ["charge","strike"]:
-		dive.fauna.Elites.warning(dive.fauna,c,m,t)
-	if m.pattern in dive.fauna.Hunt.LEAPS and action in ["charge","strike"]:
-		dive.fauna.Hunt.warning(c,m,cam,t)
 	if action == "charge":
 		action = "windup"
-		if m.pattern not in dive.fauna.Hunt.LEAPS and m.pattern not in dive.fauna.Elites.SKILLS:
-			_warning(c, p, t, m)
 	elif m.hurt > 0:
 		action = "hurt"
 	if m.kind == "bat":
@@ -614,30 +734,16 @@ func _beast(p: Vector2, t: float, m: Dictionary, c: CanvasItem = null) -> void:
 	dive.fauna.paint(c, feet, t, m, action)
 	if m.elite:
 		dive.fauna.Elites.crest(c,p,t,m)
-	elif not m.has("hunt") and (m.hp < m.total or m.state == "charge"):
-		_pixel(c, p, -10, -16, 20, 4, INK)
-		_pixel(c, p, -9, -15, maxi(1, roundi(18.0 * m.hp / m.total)), 2, RED)
-	if m.state=="charge":Accent.warning(c,dive,m,p)
-
-
-func _warning(c: CanvasItem, p: Vector2, t: float, m: Dictionary) -> void:
-	var fraction: float = clampf(1.0 - m.timer / m.duration, 0.0, 1.0)
-	var target: Vector2 = (m.target - cam).round()
-	var alpha := 0.36 + 0.56 * fraction
-	var paint := Color("ff584c")
-	match m.pattern:
-		"laser":
-			c.draw_line(p, target, Color(paint, 0.14 + fraction * 0.14), 7, true)
-			c.draw_dashed_line(p, target, Color(paint, alpha), 2, 5)
-			c.draw_line(p, p.lerp(target, fraction), Color("ffe9b0"), 1.2, true)
-		_:
-			var reach: float = dive.fauna.STATS[m.kind][4]
-			c.draw_circle(p, reach, Color(paint, 0.11 + 0.04 * fraction))
-			c.draw_arc(p, reach, -PI / 2, -PI / 2 + TAU * fraction, 32, Color(INK, alpha * 0.7), 2.4, true)
-			c.draw_arc(p, reach, -PI / 2, -PI / 2 + TAU * fraction, 32, Color(paint, alpha), 1.3, true)
-			_pixel(c, p, -2, -26, 4, 9, INK)
-			_pixel(c, p, -1, -25, 2, 5, AMBER)
-			_pixel(c, p, -1, -19, 2, 1, CREAM)
+	elif not m.has("hunt") and m.hp < m.total:
+		var fraction := clampf(float(m.hp) / maxf(1, m.total), 0, 1)
+		var width := maxi(1, roundi(18 * fraction))
+		var hue := Color("7ee87a") if fraction > .55 else (AMBER if fraction > .25 else RED)
+		_pixel(c, p, -10, 10, 20, 4, INK)
+		_pixel(c, p, -9, 11, 18, 2, Color("442536"))
+		_pixel(c, p, -9, 11, width, 2, hue.darkened(.32))
+		_pixel(c, p, -9, 11, width, 1, hue)
+		if m.hurt > .09 and Game.settings.motion:
+			_pixel(c, p, width - 10, 11, 1, 2, CREAM)
 
 
 func _cache(c: CanvasItem, p: Vector2, t: float, entry: Dictionary) -> void:
@@ -667,15 +773,11 @@ func crystal(id:String,first:String,p:Vector2,axis:Vector2,rays:PackedVector2Arr
 func _combat_fx(c: CanvasItem) -> void:
 	var stage=preload("res://game/world/warden_stage.gd")
 	for e in _effects:
+		if e.kind not in ["beam","ring","slash"]:continue
 		var u: float = e.age / e.ttl
 		var tint := Color(e.color, 1.0 - u)
 		var from: Vector2 = (e.a - cam).round()
 		match e.kind:
-			"gem": preload("res://game/world/gem_strike.gd").draw(c,cam,e)
-			"salvo": WeaponFX.draw(c,cam,e)
-			"accent": Accent.draw(c,cam,e)
-			"impact":
-				if ImpactArt.FORCE.has(e.style):ImpactArt.draw(c,cam,e)
 			"beam":
 				var tip: Vector2 = (e.b - cam).round()
 				var weight := maxf(1.0, e.size * (1.0 - u))
@@ -697,21 +799,13 @@ func _combat_fx(c: CanvasItem) -> void:
 				var lead: Vector2 = from + Vector2.from_angle(middle + 0.65) * (float(e.size) - 1.0)
 				stage.halo(c, lead, 8.0, e.color, tint.a * 0.65)
 	for bit in _pieces:
+		if not bit.has("fluid"):continue
 		var p: Vector2 = (bit.p - cam).round()
 		var side := maxi(1, ceili(bit.size * minf(1.0, bit.life * 7.0)))
-		if bit.has("fluid"):
-			# An excavation can drain a pool between physics and redraw.
-			if not bubble_fits(p+cam,bit.fluid):continue
-			# Buoyant fluid bubble with glossy highlight
-			c.draw_arc(p, float(side) * 0.75 + 0.6, 0.0, TAU, 10, Color(bit.tint, minf(0.85, bit.life * 2.4)), 0.8, true)
-			c.draw_rect(Rect2(p - Vector2(0.5, 0.5), Vector2(0.8, 0.8)), Color("ffffff", minf(0.8, bit.life * 2.2)))
-		else:
-			if side >= 2:
-				_pixel(c, p, -1, -1, side + 2, side + 2, Color(INK, 0.75))
-			_pixel(c, p, 0, 0, side, side, bit.tint)
-			if side >= 2:
-				_pixel(c, p, 0, side - 1, side, 1, bit.tint.darkened(0.35))
-				_pixel(c, p, 0, 0, 1, 1, CREAM)
+		# An excavation can drain a pool between physics and redraw.
+		if not bubble_fits(p+cam,bit.fluid):continue
+		c.draw_arc(p, float(side) * 0.75 + 0.6, 0.0, TAU, 10, Color(bit.tint, minf(0.85, bit.life * 2.4)), 0.8, true)
+		c.draw_rect(Rect2(p - Vector2(0.5, 0.5), Vector2(0.8, 0.8)), Color("ffffff", minf(0.8, bit.life * 2.2)))
 
 
 func _reticle(c: CanvasItem, cell: Vector2i, t: float) -> void:

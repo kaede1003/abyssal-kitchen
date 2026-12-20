@@ -4,6 +4,7 @@ extends "res://game/world/chapter_base.gd"
 const Art=preload("res://game/world/intercept_run_art.gd")
 const Fire=preload("res://game/world/weapon_fire.gd")
 const Impact=preload("res://game/art/impact_art.gd")
+const Voice=preload("res://game/audio/side_audio.gd")
 const SUN:=Color("ffbc62")
 const SONG:=Color("79ffdd")
 const RED:=Color("ff535f")
@@ -16,6 +17,9 @@ const TAIL_RADIUS:=10.5
 const HEART_RADIUS:=9.
 const PARRY_EARLY:=.32
 const PARRY_LATE:=.072
+const COIL_HEIGHT:=36.
+const COIL_HALF:=7.
+const COIL_BONUS:=.82
 const PHASE:={"watch":"猎航","dive":"破舱钳","roll":"翻身"}
 var flash:=0.
 var warning:=0.
@@ -41,6 +45,7 @@ func valid()->bool:
 	for key in ["elapsed","clock","duration","target"]:
 		if not (task.get(key) is float or task.get(key) is int) or not is_finite(task[key]):return false
 	if not task.get("assist") is bool or not task.get("returning") is bool:return false
+	if task.has("grounded") and (not task.grounded is bool or not task.grounded or task.hp>HP/2):return false
 	if task.duration<=0 or task.duration>5 or task.clock<0 or task.clock>task.duration:return false
 	if task.elapsed<0 or absf(task.target)>124 or task.turn<0:return false
 	if task.plating<1 or task.plating>_shell() or task.left<0 or task.left>_count():return false
@@ -61,6 +66,10 @@ func _clear(d,p:Vector2)->bool:
 
 
 func hint()->String:
+	if active() and task.hp<=HP/2:
+		if task.get("grounded",false) and task.phase=="watch":return "雷帆已过载，记得拦截另一枚电刺。"
+		if task.get("grounded",false):return "引雷成功，翻身破绽延长。收绳避钳，上断尾、下击心。"
+		if task.phase=="watch":return "等电刺进入金色双钩再截断，修复一层护舱并延长翻身破绽。"
 	var aid:="舱前截刺可引雷增伤" if site.cargo==0 else "尽早截刺，鲸歌延长反击"
 	var count:="双刺" if site.rail==1 else "电刺"
 	return "直射或挥刃截"+count+"。"+aid+"。\n收放绳避扑，或金闪时迎钳点斩。翻身后上断尾、下击心。"
@@ -68,18 +77,23 @@ func hint()->String:
 
 func tip(d,p:Vector2)->String:
 	if not active():
-		return site.title+"  ·  E 护航\n"+hint() if p.distance_to(anchor)<17 and visible(d,anchor) else ""
-	if p.distance_to(head())<28 and visible(d,head()):return TITLE+"  ·  "+PHASE[task.phase]+"\n"+hint()
+		return site.title+"  ·  E 护航" if p.distance_to(anchor)<17 and visible(d,anchor) else ""
+	if p.distance_to(head())<28 and visible(d,head()):return TITLE
 	if task.phase=="watch" and p.distance_to(spike())<13 and visible(d,spike()):return "电刺  ·  直射或挥刃拦截"
 	if p.distance_to(anchor)<16 and visible(d,anchor):
-		return ("重舱  ·  近处引雷" if site.cargo==0 else "幼鲸  ·  远处鲸歌")+"\n"+hint()
+		return "重舱  ·  近处引雷" if site.cargo==0 else "幼鲸  ·  远处鲸歌"
 	return ""
 
 
 func meter()->Dictionary:
 	if not active():return {}
+	var label:String=PHASE[task.phase]
+	if coil_armed():label="双钩间截刺"
+	if task.get("grounded",false) and task.phase=="watch":label="拦第二刺"
+	if task.get("grounded",false) and task.phase=="roll":label="雷帆过载"
 	return {"hp":task.hp,"total":HP,"hunt":"intercept","hunt_title":TITLE,
-		"trait_name":PHASE[task.phase],"hunt_hint":hint()}
+		"cue":1. - fraction(), "vulnerable":parry_window() or coil_window() or (task.phase == "roll" and task.clock >= .30),
+		"trait_name":label,"hunt_hint":hint()}
 
 
 func use(d,pointer:=Vector2.INF)->bool:
@@ -95,7 +109,6 @@ func use(d,pointer:=Vector2.INF)->bool:
 	task={"phase":"watch","clock":0.,"duration":1.,"elapsed":0.,"turn":0,
 		"hp":HP,"target":0.,"assist":false,"left":0,"plating":_shell(),"returning":false}
 	_launch(d)
-	Sound.fx("roar")
 	if d.weapon_stats().has("mode"):_switch(d)
 	return true
 
@@ -114,10 +127,11 @@ func _begin(phase:String,span:float)->void:
 
 func _launch(d)->void:
 	task.assist=false
+	task.erase("grounded")
 	task.left=_count()
 	_begin("watch",1.62 if task.hp>HP/2 else 1.28)
 	d.view.ring(head(),VIOLET,29,.38)
-	Sound.fx("charge")
+	Voice.play(Voice.SHRIMP,"windup",head(),d.actor,-2.)
 
 
 func fraction()->float:
@@ -145,6 +159,14 @@ func target()->Vector2:
 
 func second()->bool:
 	return site.rail==1 and task.left==1
+
+
+func coil_armed()->bool:
+	return active() and task.phase=="watch" and task.hp<=HP/2 and not task.get("grounded",false)
+
+
+func coil_window()->bool:
+	return coil_armed() and absf(spike().y-(anchor.y-COIL_HEIGHT))<=COIL_HALF
 
 
 func parry_window()->bool:
@@ -248,26 +270,35 @@ func on_shot(d,direction:Vector2,travel:=0.)->void:
 
 
 func _return_spike(d,at:Vector2)->void:
-	var bonus:bool=at.y>=anchor.y-36 if site.cargo==0 else at.y<anchor.y-36
+	var bonus:bool=at.y>=anchor.y-COIL_HEIGHT if site.cargo==0 else at.y<anchor.y-COIL_HEIGHT
 	var tone:=SUN if site.cargo==0 else SONG
+	if coil_window():
+		# The two-spine route offers two chances but pays once per lunge.
+		# Do not consume the cargo's separate near/far interception bonus.
+		task.grounded=true
+		var repaired:bool=task.plating<_shell()
+		task.plating=mini(_shell(),task.plating+1)
+		d.hud.float_text(at+Vector2(16*facing(),-8),"护舱 +1" if repaired else "雷帆过载",SUN)
+		d.view.ring(at,SUN,22,.34)
+		Sound.fx("riposte")
 	if bonus and not task.assist:
 		task.assist=true
 		d.view.beam(anchor,at,tone,2.6,.25)
 		d.view.ring(anchor,tone,39,.41)
 		d.hud.float_text(anchor+Vector2(22,-8),"引雷" if site.cargo==0 else "鲸歌",tone)
-	d.view.burst(at,tone,15,81.)
+	d.view.burst(at,tone,6,66.)
 	d.view.beam(at,head(),tone,1.9,.18)
 	d.view.quake(1.6)
-	Sound.fx("seal")
+	Voice.play(Voice.SHRIMP,"slash",at,d.actor,-3.)
 	task.left-=1
 	if task.left>0:
 		_begin("watch",1.23 if task.hp>HP/2 else 1.10)
 		d.view.ring(spike(),VIOLET,17,.21)
-		Sound.fx("charge")
+		Voice.play(Voice.SHRIMP,"windup",spike(),d.actor,-3.)
 	else:
 		task.target=clampf(d.actor.y-anchor.y,-104.,0.)
 		_begin("dive",.96 if task.hp>HP/2 else (.93 if site.rail==1 else .81))
-		Sound.fx("whoosh")
+		Voice.play(Voice.SHRIMP,"dash",head(),d.actor)
 
 
 func _injure(d,gun:Dictionary,part:int,axis:Vector2,at:Vector2)->void:
@@ -279,10 +310,10 @@ func _injure(d,gun:Dictionary,part:int,axis:Vector2,at:Vector2)->void:
 	flash=.13
 	var tone:=SONG if part==0 else SUN
 	Impact.hit(d.view,at,axis,gun.id,n,true,task.hp<=0)
-	d.view.burst(at,tone,12,70.)
+	d.view.burst(at,tone,3,55.)
 	d.view.quake(1.4)
 	d.hud.float_text(at+Vector2(14*facing(),-4),str(n),tone)
-	Sound.fx("hit")
+	if task.hp>0:Voice.play(Voice.SHRIMP,"impact",at,d.actor,-8.,"armor")
 	if task.hp>0:return
 	var center:=head()
 	d.view.ring(center,tone,68,.65)
@@ -292,13 +323,13 @@ func _injure(d,gun:Dictionary,part:int,axis:Vector2,at:Vector2)->void:
 	if part==0:
 		d.view.beam(center,center+Vector2.UP*70,SONG,5.,.31)
 		d.hud.float_text(center+Vector2(0,-24),"断尾驱离",SONG)
-		Sound.fx("whoosh")
+		Voice.play(Voice.SHRIMP,"dash",center,d.actor)
 	else:
 		Game.inc("kills")
 		d.view.burst(center,RED,35,92.)
 		d.hud.float_text(center+Vector2(0,-24),"击穿心脏",SUN)
-		Sound.fx("break2")
-	complete(d,part)
+		Voice.play(Voice.SHRIMP,"death",center,d.actor)
+	complete(d,part,part==0)
 
 
 func _escape(d,text:String)->void:
@@ -314,7 +345,7 @@ func _breach(d)->void:
 	d.view.burst(anchor,SUN,22,96.)
 	d.view.quake(3.)
 	d.hurt(22,anchor,"护送缆过载")
-	Sound.fx("blast")
+	Voice.play(Voice.SHRIMP,"attack" if task.plating>0 else "break",anchor,d.actor)
 	if task.plating<=0:
 		_escape(d,"护送缆断裂")
 		return
@@ -327,7 +358,7 @@ func _slam(d)->void:
 	d.view.burst(at,SUN,24,104.)
 	d.view.ring(at,RED,RANGE,.3)
 	d.view.quake(3.8)
-	Sound.fx("blast")
+	Voice.play(Voice.SHRIMP,"impact",at,d.actor)
 	if at.distance_to(d.actor)<=RANGE and d.fauna._visible(at,d.actor):
 		d.hurt(37,at,TITLE)
 		task.turn+=1
@@ -340,9 +371,10 @@ func _open(d)->void:
 	var at:=target()
 	var whale:bool=task.assist and site.cargo==1
 	var respite:=.24 if site.rail==1 and task.hp<=HP/2 else 0.
+	if task.get("grounded",false):respite+=COIL_BONUS
 	_begin("roll",(3.05 if whale else 2.14)+respite)
 	d.view.ring(at,SONG,36,.36)
-	Sound.fx("seal")
+	Voice.play(Voice.SHRIMP,"break",at,d.actor,-5.)
 
 
 func tick(d,dt:float)->void:

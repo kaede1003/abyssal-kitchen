@@ -2,6 +2,7 @@ extends RefCounted
 ## Continental guardians spend the old local toughness curve on a much
 ## larger shell. Neither the loadout nor elapsed time changes its health.
 const Chain=preload("res://game/art/wyrm_chain.gd")
+const Voice=preload("res://game/world/warden_sound.gd")
 const BASE:=126000
 const MAIN_RATE:=168.
 const CONDUIT_RATE:=30.
@@ -106,6 +107,7 @@ static func reflect(d)->void:
 
 static func _anchor(m:Dictionary,p:Vector2)->void:
 	m.press_age=0.
+	m.press_crack=false
 	m.press_x=p.x
 	m.press_y=p.y
 
@@ -135,33 +137,27 @@ static func tick(d,m:Dictionary,dt:float)->void:
 	m.press_age=age+dt
 	if m.press_age<WARNING:return
 	if age<WARNING:
-		d.hud.float_text(center+Vector2.UP*25,"地压",FIRE)
-		Sound.fx("charge")
+		Voice.play(Voice.number(m),"windup",center,d.actor,-3.)
 	if m.press_age>=CRUSH:
 		d.view.quake(4.)
 		d.view.burst(center,FIRE,18,115)
-		Sound.fx("blast")
-		# Pressure is an environmental hazard. A shield for the boss's
-		# current strike cannot cancel a separately telegraphed cave-in.
-		d.corrosion(ceili(d.hp_max),"古门地压")
+		Voice.play(Voice.number(m),"impact",center,d.actor,1.)
+		# The first collapse gives a healthy pilot a chance to escape.
+		# Only deliberate movement clears the fractured ground.
+		var repeated:bool=m.get("press_crack",false)
+		m.press_crack=true
+		m.press_age=0.
+		d.corrosion(ceili(d.hp_max*(1. if repeated else .35)),"古门地压")
 
 
 static func draw(d,c:CanvasItem,cam:Vector2,t:float)->void:
 	var m:Dictionary=d.fauna.guardian
 	if m.get("press_age",0.)<WARNING:return
-	var center:=Vector2(m.press_x,m.press_y)-cam
 	var progress:=clampf((m.press_age-WARNING)/(CRUSH-WARNING),0.,1.)
-	var ink:=Color("301328")
-	var white:=Color("fff5ce")
-	c.draw_circle(center,RANGE,Color(FIRE,.07+.08*progress))
-	c.draw_arc(center,RANGE,0,TAU,48,ink,3.3)
-	c.draw_arc(center,RANGE,0,TAU,48,FIRE,1.9)
-	c.draw_arc(center,RANGE,-PI*.5,TAU*progress-PI*.5,48,white,1.3)
-	for i in 8:
-		var radial:=Vector2.from_angle(TAU*i/8.)
-		var tip:=center+radial*(RANGE+2.+2.*sin(8.*t))
-		var edge:=radial.orthogonal()*3.
-		var outside:=tip+radial*(8.-5.*progress)
-		var mark:=PackedVector2Array([outside+edge,tip,outside-edge])
-		c.draw_polyline(mark,ink,3.)
-		c.draw_polyline(mark,FIRE,1.4)
+	# Grit raining from the vault is an environmental effect. It doesn't
+	# show an attack footprint, a countdown, or the pilot's tracked location.
+	var roof:Vector2=d.center_of(d.cave.vault)-cam-Vector2.DOWN*164.
+	for i in 32:
+		var u:=fposmod(t*(1.12+i%4*.16)+.618*i,1.)
+		var at:=roof+Vector2(sin(i*42.)*169.+2.*sin(t*6.+i),165.*u*u)
+		c.draw_line(at,at+Vector2(1.,2.+5.*u),Color("ffbe73",(.24+.72*progress)*sin(PI*u)),1.+i%3*.46)

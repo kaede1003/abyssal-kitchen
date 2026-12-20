@@ -1,0 +1,19 @@
+{
+  "躲开弹跳灯果": ["躲開彈跳燈果","Dodge bouncing bulbs","跳ねる灯果を避ける","튀어 오르는 열매 회피","Évitez les bulbes bondissants","Hüpfenden Knollen ausweichen","Esquiva los bulbos que rebotan","Desvie dos bulbos saltitantes","Уклоняйтесь от прыгающих плодов"],
+  "跃过龟甲震波": ["躍過龜甲震波","Jump the shell shockwave","甲羅の衝撃波を跳び越す","등껍질 충격파 넘기","Sautez par-dessus l’onde","Über die Panzerwelle springen","Salta la onda del caparazón","Salte a onda do casco","Перепрыгните ударную волну"],
+  "避开连环沙刺": ["避開連環沙刺","Dodge the sand spikes","連続する砂のトゲを避ける","연속 모래 가시 회피","Évitez les pics de sable","Sandstacheln ausweichen","Esquiva los pinchos de arena","Desvie dos espinhos de areia","Обойдите песчаные шипы"],
+  "切断吊藤支点": ["切斷吊藤支點","Break the vine anchor","ツルの支点を壊す","덩굴 지지점 파괴","Brisez l’attache de la liane","Rankenanker zerstören","Rompe el anclaje de la liana","Quebre o apoio do cipó","Разбейте крепление лианы"],
+  "躲开藤蔓果锤": ["躲開藤蔓果錘","Dodge the swinging fruit","振り子の実を避ける","흔들리는 열매 회피","Évitez le fruit suspendu","Pendelfrucht ausweichen","Esquiva la fruta colgante","Desvie da fruta pendurada","Увернитесь от плода на лиане"],
+  "避开石钟乳": ["避開石鐘乳","Dodge falling stalactites","落ちる鍾乳石を避ける","떨어지는 종유석 회피","Évitez les stalactites","Stalaktiten ausweichen","Esquiva las estalactitas","Desvie das estalactites","Берегитесь сталактитов"],
+  "跃过涌浪和回螺": ["躍過湧浪和回螺","Jump the swell and shell","波と戻る貝を跳び越す","파도와 돌아오는 조개 넘기","Sautez la vague et la coquille","Über Welle und Muschel springen","Salta la ola y la concha","Pule a onda e a concha","Перепрыгните волну и раковину"],
+  "钻过孢子间隙": ["鑽過孢子間隙","Slip between spores","胞子の間を抜ける","포자 사이로 통과","Passez entre les spores","Zwischen die Sporen schlüpfen","Pasa entre las esporas","Passe entre os esporos","Пройдите между спорами"],
+  "避开镜面回弹": ["避開鏡面回彈","Dodge the reflected shot","反射弾を避ける","반사탄 회피","Évitez le ricochet","Reflexschuss ausweichen","Esquiva el rebote","Desvie do ricochete","Уклонитесь от рикошета"],
+  "远离鲸喷水柱": ["遠離鯨噴水柱","Avoid the whale’s jet","クジラの潮吹きから離れる","고래 물기둥 피하기","Évitez le jet de la baleine","Dem Walstrahl ausweichen","Evita el chorro de la ballena","Evite o jato da baleia","Уйдите от фонтана кита"],
+  "穿过晶翼空隙": ["穿過晶翼空隙","Slip between crystal beams","結晶の光線の間を抜ける","수정 광선 사이로 통과","Passez entre les rayons","Zwischen den Strahlen durch","Pasa entre los rayos","Passe entre os raios","Проскочите между лучами"],
+  "跃过双狼夹击": ["躍過雙狼夾擊","Leap over both wolves","双狼の挟み撃ちを跳び越す","두 늑대의 협공 넘기","Sautez par-dessus les loups","Über beide Wölfe springen","Salta sobre los dos lobos","Salte sobre os dois lobos","Перепрыгните обоих волков"],
+  "跟紧骨筏": ["跟緊骨筏","Follow the bone raft","骨のいかだを追う","뼈 뗏목 따라가기","Suivez le radeau d’os","Dem Knochenfloß folgen","Sigue la balsa de huesos","Siga a jangada de ossos","Следуйте за костяным плотом"],
+  "离水避雷": ["離水避雷","Get out of the water","水から出て雷を避ける","물 밖으로 나가 번개 피하기","Sortez de l’eau","Raus aus dem Wasser","Sal del agua","Saia da água","Выбирайтесь из воды"],
+  "离开雷击落点": ["離開雷擊落點","Move clear of the bolt","落雷地点を離れる","낙뢰 지점 벗어나기","Évitez le point d’impact","Vom Einschlag wegbewegen","Aléjate del rayo","Afaste-se do raio","Уйдите от удара молнии"],
+  "跳过地火": ["跳過地火","Jump over the flames","地を走る炎を跳び越す","바닥 불길 넘기","Sautez les flammes","Über die Flammen springen","Salta las llamas","Salte as chamas","Перепрыгните огонь"],
+  "避开回摆钟锤": ["避開回擺鐘錘","Dodge the pendulum","振り子を避ける","시계추 회피","Évitez le balancier","Dem Pendel ausweichen","Esquiva el péndulo","Desvie do pêndulo","Увернитесь от маятника"]
+}

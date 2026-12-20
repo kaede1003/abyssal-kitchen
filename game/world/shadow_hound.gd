@@ -173,15 +173,9 @@ static func draw(f,c:CanvasItem,m:Dictionary,feet:Vector2,t:float)->void:
 		jaw=1.0 if m.state=="tunnel" else 1.0-clampf(m.timer/WINDUP,0,1)
 		var at:Vector2=m.target-cam+Vector2.DOWN*8
 		var tint:=CYAN if m.lured else RUST
-		LifeArt.glow(c,at,19,tint,.45)
-		c.draw_dashed_line(feet,at,Color(tint,.66),1,3)
-		c.draw_line(at-Vector2(13,0),at+Vector2(13,0),tint,1.4)
-		for side in [-1,1]:
-			var tip:Vector2=at+Vector2(side*(15-7*jaw),-1)
-			c.draw_line(tip,tip+Vector2(side*2,-5),tint,1.8)
+		LifeArt.glow(c,feet+Vector2(6*m.facing,-8),9,tint,.6*jaw)
 		if m.lured:
 			var spot:=Vector2(m.cast_x,m.cast_y)-cam
-			c.draw_colored_polygon(PackedVector2Array([at,spot+Vector2(-9,0),spot+Vector2(9,0)]),Color(CYAN,.33))
 			LifeArt.glow(c,spot,18,CYAN,.38)
 			var ink:=Color("26223a")
 			# An elbow and a split claw silhouette at the lamp's focus.

@@ -6,7 +6,7 @@ const GLOW := {"blade":Color("ff541f"),"pulse":Color("197aff"),"scatter":Color("
 	"lance":Color("12e891"),"arc":Color("9d38fd")}
 static var _strip:GradientTexture2D
 
-static func ribbon(c:CanvasItem,a:Vector2,b:Vector2,w:float,tint:Color)->void:
+static func ribbon(c:CanvasItem,a:Vector2,b:Vector2,w:float,tint:Color,taper:=false)->void:
 	if a.distance_squared_to(b)<1.0:return
 	if _strip==null:
 		var gradient:=Gradient.new()
@@ -19,7 +19,11 @@ static func ribbon(c:CanvasItem,a:Vector2,b:Vector2,w:float,tint:Color)->void:
 		_strip.gradient=gradient
 		_strip.fill_to=Vector2.DOWN
 	var side:=a.direction_to(b).orthogonal()*w
-	c.draw_polygon(PackedVector2Array([a+side,b+side,b-side,a-side]),PackedColorArray([tint]),
+	var colors:=PackedColorArray([tint])
+	if taper:
+		var clear:=Color(tint,0)
+		colors=PackedColorArray([clear,tint,tint,clear])
+	c.draw_polygon(PackedVector2Array([a+side,b+side,b-side,a-side]),colors,
 		PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]),_strip)
 
 ## Probe only at discharge, once per crossed column. Stop at the first
@@ -57,27 +61,32 @@ static func draw(c:CanvasItem,cam:Vector2,events:Array)->void:
 		var u:float=e.age/e.ttl
 		var fade:float=(1-u)*(1-u)*strength
 		if e.kind in ["gem","impact"]:
-			Stage.halo(c,e.a-cam,54 if e.kind=="gem" else 42,e.color,fade*.38)
+			var contact:bool=e.kind=="impact" and GLOW.has(e.style)
+			var radius:=21 if contact else 40
+			Stage.halo(c,e.a-cam,radius,e.color,fade*(.24 if contact else .34))
 			continue
 		if e.kind!="salvo":continue
 		var tone:Color=GLOW[e.id]
 		if e.id=="blade":
 			var slash:Vector2=e.fan[roundi((1-(1-u)*(1-u))*(e.fan.size()-1))]
-			Stage.halo(c,(e.a as Vector2).lerp(slash,.72)-cam,46,tone,fade*.68)
+			Stage.halo(c,(e.a as Vector2).lerp(slash,.85)-cam,26,tone,fade*.48)
 		else:
 			var rays:PackedVector2Array=e.rays
 			var wide:bool=e.id=="lance"
 			var pellet:bool=e.id=="scatter"
-			var muzzle:Vector2=e.a+e.direction*minf(13,rays[0].distance_to(rays[1])*.56)-cam
-			Stage.halo(c,muzzle,49 if wide or pellet else 37,e.color,.40*fade)
+			var middle:=rays.size()/4*2 if pellet else 0
+			var muzzle:Vector2=e.a+e.direction*minf(14,rays[middle].distance_to(rays[middle+1])*.56)-cam
+			Stage.halo(c,muzzle,24 if wide or pellet else 17,e.color,.29*fade)
 			for j in range(0,rays.size(),2):
 				var a:=rays[j]-cam
 				var b:=rays[j+1]-cam
-				ribbon(c,a,b,13 if pellet else 33 if wide else 21,Color(tone,fade*(.46 if pellet else .92)))
-				Stage.halo(c,b,20 if pellet else 43,tone,fade*.55)
+				if j==0 or pellet:
+					a+=a.direction_to(b)*minf(12,a.distance_to(b)*.53)
+				ribbon(c,a,b,7 if pellet else 15 if wide else 10,Color(tone,fade*(.24 if pellet else .55)))
+				Stage.halo(c,b,11 if pellet else 22,tone,fade*.35)
 		for s in e.banks:
 			var at:Vector2=s[0]-cam
-			var glint:float=fade*(1.0-s[2]/60)
+			var glint:float=.64*fade*(1.0-s[2]/60)
 			if s[1]:
 				for j in 5:
 					var dx:=sin(28*u+j*1.71+at.x)*4
@@ -85,5 +94,7 @@ static func draw(c:CanvasItem,cam:Vector2,events:Array)->void:
 					var p:=(at+Vector2(dx,j*1.5)).round()
 					c.draw_line(p-extent,p+extent,Color(e.color,glint*(.9-.15*j)),1)
 			else:
-				ribbon(c,at-Vector2(10,0),at+Vector2(10,0),6.5,Color(tone,glint*.49))
-				c.draw_line(at-Vector2(10,0),at+Vector2(10,0),Color(e.color,glint*.48),1)
+				# A bank is one horizontal tile. Paint a stepped reflection
+				# directly on its lip, with no long polygon over the shaft.
+				c.draw_rect(Rect2(at-Vector2(10,2),Vector2(20,4)),Color(tone,glint*.23))
+				c.draw_rect(Rect2(at-Vector2(10,0),Vector2(20,1)),Color(e.color,glint*.48))

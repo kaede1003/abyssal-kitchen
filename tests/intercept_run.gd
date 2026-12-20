@@ -79,6 +79,7 @@ func _flight()->void:
 	var resumed:=false
 	var meter:=true
 	var aid:=false
+	var grounded:=false
 	for tick in 1800:
 		if d.hp<=0 or d.convoy.stage!=2 or not d.convoy.part.active():break
 		var leg=d.convoy.part
@@ -87,6 +88,13 @@ func _flight()->void:
 		if tick>0 and (not d.hud._has_boss() or d.hud._opponent.get("hunt")!="intercept"):meter=false
 		if m.assist:aid=true
 		if not shots.is_empty() and m.clock>.23 and not taken.has(m.phase):await _record(m.phase)
+		if not shots.is_empty() and leg.coil_window():await _record("coil")
+		if m.get("grounded",false) and m.phase=="roll" and not grounded:
+			grounded=true
+			check(leg.valid() and m.duration>=2.14+leg.COIL_BONUS,"Grounded sail extends the opening")
+			d.sync_save()
+			check(Game.storage.write(2,Game.s,true),"Save grounded sail")
+		if not shots.is_empty() and grounded and m.phase=="roll" and m.clock>.30:await _record("grounded")
 		var before:int=m.hp
 		var darts:int=m.left
 		var prior:float=d.strike_cooldown
@@ -112,6 +120,7 @@ func _flight()->void:
 		check(d.hp<hp and d.convoy.stage==2,"Stationary auto-fire cannot solve chase")
 		return
 	if not check(d.convoy.stage==3 and d.hp>0,"Survive"):return
+	if plan==0 and seed_id==0:check(grounded,"Intercept in the golden coil on the second lunge")
 	check(d.convoy.part.task.choice==branch,"Final target selected the branch")
 	check(aid and pings>=1+route and hits>0,"Correct escort bonus, intercept and actual shots")
 	d.convoy.land(Game,true)

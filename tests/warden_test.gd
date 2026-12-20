@@ -98,7 +98,9 @@ func _fight(number: int) -> void:
 	var record := Records.row(ident)
 	check(rig.id == ident and d.fauna.boss_name() == record.name, "Identity and HUD agree")
 	check(d.hud._regions.boss.tooltip_text.contains(record.name), "Hover identifies current encounter")
-	check(m.lanes.size() >= 1 and m.duration > 1.0, "Warning geometry is armed")
+	if number==2:
+		check(m.lanes.is_empty() and m.has("carapace") and m.duration>1., "Only the shell movement winds up")
+	else:check(m.lanes.size() >= 1 and m.duration > 1.0, "Warning geometry is armed")
 	check(not Game.s.book.seen.has(record.relicId) and not Game.s.book.seen.has(record.decorId), "No rewards at discovery")
 	patterns[m.pattern] = true
 	var aim: Vector2 = m.target
@@ -125,15 +127,23 @@ func _fight(number: int) -> void:
 	check((m.fired & bits) == bits, "Applied impacts stay consumed")
 	check(d.hp < before, "Standing still in the marked attack takes damage. Aim %s actor %s" % [aim,d.actor])
 	check(once == before or d.hp == once, "A committed attack cannot damage twice across reload")
-	if not _charge(): return
+	if number==2:
+		# Recover from the first launch before the next roll reaches us.
+		# Holding down until the next commitment leaves the pilot pinned
+		# against the bank with a full horizontal rope to take up.
+		for frame in 360:
+			if m.state=="charge" and m.timer<=.84:break
+			d.advance(DT,0,false,d.actor.y>d.fauna.wyrm.origin.y-108.)
+		check(m.state=="charge","Recovered for the second folding sequence")
+	elif not _charge(): return
 	m = d.fauna.guardian
 	before = d.hp
-	for frame in 38: d.advance(DT, 0, false, true)
+	for frame in 38: d.advance(DT, 0, false, number!=2 or d.actor.y>d.fauna.wyrm.origin.y-110.)
 	d.jet_held=true
 	for frame in 17:d.advance(DT)
 	check(d.suspended, "Operator thrust works during an armed attack")
 	d.jet_held=false
-	for frame in 63:d.advance(DT,0,false,d.vel.y>18.0)
+	for frame in 63:d.advance(DT,0,false,d.actor.y>d.fauna.wyrm.origin.y-112. if number==2 else d.vel.y>18.0)
 	if number not in [5, 8, 10, 13]:
 		check(d.hp == before, "Winch escapes the active floor band or locked target %s actor %s" % [m.target, d.actor])
 	var escaped := false

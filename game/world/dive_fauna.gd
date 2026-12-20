@@ -11,9 +11,14 @@ const Hound=preload("res://game/world/shadow_hound.gd")
 const Hunt = preload("res://game/world/dive_hunting.gd")
 const Shell = preload("res://game/world/dive_resonance.gd")
 const Endurance = preload("res://game/world/gate_endurance.gd")
+const Counter = preload("res://game/world/gate_counter.gd")
+const Awakening = preload("res://game/world/gate_awakening.gd")
 const Remnants = preload("res://game/world/dive_requiem.gd")
 const Wyrm = preload("res://game/art/wyrm.gd")
 const Wardens = preload("res://game/world/dive_wardens.gd")
+const Skills = preload("res://game/world/warden_skills.gd")
+const Voice = preload("res://game/world/warden_sound.gd")
+const FreeGuard = preload("res://game/world/free_guard.gd")
 const BeastArt = preload("res://game/world/dive_beast_art.gd")
 const Ecology = preload("res://game/world/dive_ecology.gd")
 const STATS := {
@@ -51,10 +56,12 @@ var _map_depth := 80
 var _edge := 48
 var aftermath = Remnants.new()
 var dens:=Dens.new()
+var free_guard := FreeGuard.new()
 var rhythm = preload("res://game/world/combat_rhythm.gd").new()
 
 
 func call_hunt(point:=Vector2.INF)->bool:
+	if not free_guard.active.is_empty():return false
 	return dens.summon(self,point)
 
 
@@ -77,8 +84,16 @@ func boss_name() -> String:
 	return wyrm.title() if wyrm is Wardens else STATS.boss[0]
 
 
+func gate_hint() -> String:
+	if not guardian.has("gate_pool"): return "古门开启"
+	var no := int(str(guardian.get("warden", "B014")).substr(1))
+	return L10n.t(Awakening.SENSE[no]) + " · " + L10n.t("深入或击中守卫开战")
+
+
 func boss_hint() -> String:
-	if not guardian.is_empty() and guardian.get("press_age",0.)>2.3:
+	if guardian.get("press_age",0.) >= Endurance.WARNING:
+		if guardian.get("press_crack", false):
+			return "地压加剧，第二次坍塌会致命。主动移出红环可解除。"
 		return "地压将至，离开红环。命中后主动换位可补氧、修复机体。"
 	if not guardian.is_empty() and guardian.get("ward",0)==1:
 		return "共鸣护甲 · 震爆前横移或收绳，离开红圈。光圈变青时反震会击碎护甲。"
@@ -89,7 +104,7 @@ func boss_hint() -> String:
 		if wyrm is Wardens:
 			note=Wardens.Pursuit.hint(guardian)
 			if note.is_empty():note=Wardens.ADVICE[wyrm.no]+Wardens.District.advice()
-		return note+"\n蓄力时追击。击中后换位能补氧修复。\n共鸣时离圈破盾。地压红圈闭合会致命。"
+		return note+"\n蓄力时完成反制可制造破绽。击中后换位能补氧修复。\n共鸣时离圈破盾。连续两次地压会致命。"
 	if wyrm is Wardens:
 		return wyrm.advice()+"\n半血共鸣时离开红圈，反震破甲。"
 	var amount:=0
@@ -98,15 +113,18 @@ func boss_hint() -> String:
 
 
 func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: String) -> void:
+	if m.has("familiar"):
+		Skills.paint(self,canvas,m,t)
+		return
+	if m.has("field_boss"):
+		if free_guard.body and m.field_lost==0.:free_guard.body.draw(self,canvas,t,m)
+		return
 	if m.get("hunt")=="forge":
 		Dens.BellArt.paint(self,canvas,m,t)
 		return
 	if m.kind == "boss":
 		wyrm.draw(self, canvas, t, m)
 		Shell.paint(self,canvas,m,t)
-		if boss_active and m.state == "charge":
-			for cell in _supports(m):
-				BeastArt.mark(canvas, dive.center_of(cell) - dive.view.cam, wyrm.fraction, Color("ff6247"))
 		return
 	if m.kind=="hound":
 		Hound.draw(self,canvas,m,feet,t)
@@ -119,6 +137,7 @@ func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: S
 
 func setup(screen, saved: Array, restoring: bool) -> void:
 	dive = screen
+	free_guard.setup(self)
 	rhythm.restore(Game.s.get("dive",{}).get("rhythm",{}))
 	_continental = dive.cave.continental
 	_map_depth = dive.cave.depth
@@ -135,6 +154,9 @@ func setup(screen, saved: Array, restoring: bool) -> void:
 			Ecology.initialize(m)
 			Hunt.initialize(m,_map_depth,_edge)
 			if Elites.cleared(Game.s.world,m.elite): continue
+			if m.has("field_boss"):
+				if free_guard.restore(self,m):mobs.append(m)
+				continue
 			mobs.append(m)
 			if m.kind == "boss":
 				Wyrm.initialize(m)
@@ -146,7 +168,7 @@ func setup(screen, saved: Array, restoring: bool) -> void:
 				Endurance.install(dive,m,true)
 				wyrm.pose(dive, m, 0.0)
 				guardian = m
-				boss_active = _inside()
+				boss_active = _engaged()
 		Elites.populate(self)
 		dens.setup(self)
 		return
@@ -172,6 +194,7 @@ func setup(screen, saved: Array, restoring: bool) -> void:
 func packed() -> Array:
 	var result := []
 	for m in mobs:
+		if m.has("familiar") and m.hp<=0:continue
 		var data: Dictionary = m.duplicate(true)
 		for field in ["p", "vel", "target", "home"]:
 			data[field] = [m[field].x, m[field].y]
@@ -242,7 +265,9 @@ func _target_exposed(m: Dictionary, center: Vector2) -> bool:
 	var cell:Vector2i=dive.tile_at(center)
 	if dive.cave.solid(cell.x,cell.y):
 		return false
-	if m.kind=="boss" and not _inside(): return false
+	if m.has("field_boss"):
+		if not m.wake:return false
+	elif m.kind=="boss" and not _inside(): return false
 	if "cam" in dive.view and not Rect2(dive.view.cam,Vector2(480,270)).has_point(center):
 		return false
 	if dive.has_method("surveyed") and not dive.surveyed(cell): return false
@@ -260,8 +285,9 @@ func _targets(m: Dictionary, ranged: bool, direct:=true) -> Array[Vector3]:
 	if m.kind != "boss":
 		valid.append(Vector3(m.p.x,m.p.y-4.0,12.0) if m.get("elite",0) else Vector3(m.p.x,m.p.y,8.0))
 		return valid
-	if not _inside(): return valid
-	for circle in wyrm.targets(m,dive.actor,ranged):
+	if not m.has("field_boss") and not _inside(): return valid
+	var driver = free_guard.body if m.has("field_boss") else wyrm
+	for circle in driver.targets(m,dive.actor,ranged):
 		var at:=Vector2(circle.x,circle.y)
 		if _target_exposed(m,at) and (not direct or _visible(dive.actor,at)):
 			valid.append(circle)
@@ -275,8 +301,9 @@ func _preferred_targets(m: Dictionary, ranged: bool) -> Array[Vector3]:
 	var exposed:Array[Vector3]=[]
 	var helmet:Array[Vector3]=[]
 	var plates:Array[Vector3]=[]
+	var driver = free_guard.body if m.has("field_boss") else wyrm
 	for part in targets:
-		if wyrm.section(Vector2(part.x,part.y))<0:helmet.append(part)
+		if driver.section(Vector2(part.x,part.y))<0:helmet.append(part)
 		else:plates.append(part)
 	for part in plates:
 		var tip:=Vector2(part.x,part.y)
@@ -288,6 +315,9 @@ func _preferred_targets(m: Dictionary, ranged: bool) -> Array[Vector3]:
 				blocked=true
 				break
 		if not blocked: exposed.append(part)
+	# A wild drill can surface head-first in a narrow shaft. Its muzzle
+	# transmits a reduced hit to the foremost ring.
+	if exposed.is_empty() and m.has("field_boss"):return helmet
 	return exposed
 
 
@@ -313,7 +343,7 @@ func assist(fallback: Vector2) -> Vector2:
 	var reach: float = stats.reach
 	var best := reach + BOSS_RADIUS
 	for m in mobs:
-		if boss_active and m.kind != "boss":
+		if boss_active and m.kind != "boss" and not m.has("familiar"):
 			continue
 		var broad:float=reach+(32.0 if m.has("hunt") else 16.0 if m.get("elite",0) else 8.0)
 		if m.kind != "boss" and dive.actor.distance_squared_to(m.p) > broad*broad:
@@ -362,6 +392,16 @@ func _inside() -> bool:
 	return cell.y > gate.y and cell.y <= dive.cave.vault.y and absi(cell.x - gate.x) < 9
 
 
+# A pilot can stop just through the broken seal and scout. The first
+# hostile contact wakes the room from there, otherwise descent does.
+# Returning to the lip cannot disarm an attack already in progress.
+func _engaged() -> bool:
+	if guardian.is_empty() or not _inside(): return false
+	if not guardian.has("gate_pool") or guardian.wake or guardian.get("provoked", false):
+		return true
+	return Awakening.sensed(dive, guardian)
+
+
 func rock_hit(cell: Vector2i, kind: String, speed: float) -> void:
 	# The grid reports a moving block once per crossed tile. A short guard
 	# keeps a single falling column from charging for the same hit twice.
@@ -397,35 +437,50 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		contact: Vector2 = Vector2.INF, contact_origin := Vector2.INF) -> void:
 	if int(m.hp)<=0 or amount<=0:return
 	if m.has("hunt"):
+		if blade and not impact and m.hunt == "forge" and dens.parry_echo(self, m, contact):
+			return
 		dens.damage(self,m,amount,contact,contact_origin)
 		return
 	if m.kind=="hound" and m.state=="tunnel" and not impact:return
 	var boss: bool = m.kind == "boss"
-	if boss and not _inside():
+	var field := m.has("field_boss")
+	if field and (not m.wake or not is_same(m,free_guard.active)):return
+	if boss and not field and not _inside():
 		dive.hint("结界阻挡了攻击", 1.4)
 		return
 	var at:Vector2=contact if contact.is_finite() else m.p
-	var regional := boss and wyrm is Wardens
+	var driver = free_guard.body if field else wyrm
+	var regional := boss and driver is Wardens
 	var section:=Chain.OFF
 	if boss and not regional:
 		if not contact.is_finite() or not _target_visible(m,contact,contact_origin): return
-		section=wyrm.section(contact)
+		section=driver.section(contact)
 		if section==Chain.OFF or (section>=0 and m.plates[section]<=0):return
+		if m.has("gate_pool") and not m.wake: m.provoked = true
+		if field and section==Chain.SKULL and m.plates.count(0)<Chain.COUNT:
+			for i in Chain.COUNT:
+				if m.plates[i]>0:
+					section=i
+					amount=maxi(1,roundi(amount*.48))
+					break
 		if section==Chain.SKULL and m.plates.count(0)<Chain.COUNT:
 			if m.ward_flash<=0:
 				m.ward_flash=0.33
 				dive.view.burst(at,Color("ffbc5e"),6,40)
 				dive.hud.float_text(at+Vector2(0,-12),"颅甲格挡",Color("ffc06a"))
-				Sound.fx("hit")
+				Voice.play(14,"impact",at,dive.actor,-7.,"armor")
 			return
-	if regional and wyrm.reflect(self, m, pulse):
-		return
-	var riposte: bool = regional and m.counter > 0.0 and (blade or pulse)
-	var weak: bool = boss and pulse and m.state == "charge"
+	if regional:
+		if m.has("gate_pool") and not m.wake: m.provoked = true
+		if driver.reflect(self, m, pulse): return
+	var opening: bool = boss and m.get("opening", 0.) > 0.
+	var riposte: bool = (opening or (regional and m.counter > 0.0)) and (blade or pulse)
+	var weak: bool = boss and pulse and (m.state == "charge" or opening)
 	var exposed: bool = not boss and not impact and (m.exposed > 0.0 or m.get("cracked", false))
 	var parry: bool = boss and blade and m.state == "charge"
 	if parry and m.timer <= 0.46 and not m.brace:
 		m.brace = true
+		Sound.fx("riposte")
 		dive.view.ring(dive.actor, Color("83ffef"), 24, 0.41)
 		dive.hud.float_text(dive.actor - Vector2(0, 12), "格挡", Color("83ffef"))
 	var value := amount * (3 if weak else (2 if exposed or parry or riposte else 1))
@@ -435,8 +490,8 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 	if not boss and m.elite and not impact:
 		value=Elites.Anchor.guard(dive,m,value)
 		if value<=0:return
-	if weak and m.pattern=="bore":value=roundi(amount*1.35)
-	if boss:value=Endurance.temper(m,value,pulse or blade,impact,volley_period)
+	if weak and m.pattern=="bore" and not opening:value=roundi(amount*1.35)
+	if boss and not field:value=Endurance.temper(m,value,pulse or blade,impact,volley_period)
 	if boss and regional:
 		value=Shell.constrain(self,m,value,at)
 		if value<=0:return
@@ -447,7 +502,7 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 			m.flares[section]=0.19
 			if m.plates[section]<=0:
 				m.shed[section]=Chain.SPLIT_TIME
-				aftermath.begin(self,m,section)
+				if not field:aftermath.begin(self,m,section)
 				var count:int=m.plates.count(0)
 				dive.hud.float_text(at+Vector2.UP*18,"断甲" if count<6 else "颅甲暴露",Color("ffedaf"))
 				if count==Chain.COUNT and m.ward==0:
@@ -461,16 +516,18 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 				return
 			value=mini(value,int(m.skull_hp))
 			m.skull_hp-=value
-		Game.s.world.guardian_body=Chain.world_state(m)
+		if not field:Game.s.world.guardian_body=Chain.world_state(m)
 	m.hp = maxi(0,int(m.hp)-value)
 	if boss and m.has("plates"):
 		m.hp = int(m.skull_hp)
 		for amount_left in m.plates: m.hp+=int(amount_left)
 	if boss:
-		Endurance.contact(m,value,not impact and (pulse or blade))
+		if not field:Endurance.contact(m,value,not impact and (pulse or blade))
+		if m.hp > 0 and value > 0 and not impact and (pulse or blade):
+			Counter.hit(self, m)
 		if m.has("gate_pool") and value>0 and not impact and (pulse or blade) and dive.support.kit==0:
 			dive.support.hit(dive,volley_period,false)
-		Game.s.world.guardian_hp = int(m.hp)
+		if not field:Game.s.world.guardian_hp = int(m.hp)
 	m.hurt = 0.15
 	if not boss:
 		Elites.hit(m)
@@ -482,7 +539,12 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 				m.stun = 0.68
 				m.echo = 0.0
 				m.state = "stun"
-	dive.view.burst(at, Color("6beeff") if pulse else Color("ffd098"), 5, 38)
+	# The weapon leaves its own contact mark at the surface of the hit.
+	# Keep the large generic debris for environmental impacts.
+	if impact or (not pulse and not blade):
+		dive.view.burst(at, Color("ffd098"), 5, 38)
+	elif Game.settings.motion:
+		dive.view.burst(at, Color("ffdb9d"), 1, 38)
 	dive.view.quake(1.5 if weak else 0.65)
 	var label_offset:=Vector2.UP*8
 	if m.elite:
@@ -493,7 +555,9 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		dive.hud.guardian_hit(at,value,prefix,text_ink)
 	else:
 		dive.hud.float_text(at+label_offset,prefix+str(value),text_ink)
-	Sound.fx("hit", clampf((m.p.x - dive.actor.x) / 225.0, -1.0, 1.0))
+	if boss:
+		if m.hp>0:Voice.play(Voice.number(m),"impact",at,dive.actor,-5. if weak or riposte else -10.,"armor")
+	else:Sound.fx("hit", clampf((m.p.x - dive.actor.x) / 225.0, -1.0, 1.0))
 	if int(m.hp) <= 0:
 		_defeat(m,contact_origin,impact)
 
@@ -501,6 +565,13 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 	if not mobs.has(m):return
 	mobs.erase(m)
+	if m.has("familiar"):
+		Skills.fallen(self,m)
+		return
+	if m.kind=="boss":Skills.retire(self,m)
+	if m.has("field_boss"):
+		free_guard.defeat(self,m)
+		return
 	if m.has("hunt"):
 		dens.defeat(self,m)
 		return
@@ -514,6 +585,7 @@ func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 		dive.view.ring(m.p,Color("ff8f84"),28,.38)
 	if m.elite:
 		Elites.reward(m)
+		free_guard.grant(dive)
 		dive.view.quake(2.8)
 		dive.view.ring(m.p,Color("ffce61"),46,0.58)
 		dive.view.burst(m.p,Color("9afeff"),19,106)
@@ -530,7 +602,7 @@ func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 		Game.s.boss_dead = true
 		guardian = {}
 		boss_active = false
-		Sound.fx("win")
+		Voice.play(Voice.number(m),"death",m.p,dive.actor)
 		Game.achieve("boss")
 		dive.hint("获得地心焰", 2.8)
 	# A full pack leaves the drop on the cleared tile. This includes the
@@ -557,10 +629,12 @@ func tick(dt: float) -> void:
 	aftermath.advance(self,dt)
 	combat = false
 	boss_active = false
-	var in_vault := _inside()
+	var in_vault := _engaged()
 	dens.tick(self,dt,in_vault)
+	free_guard.tick(self,dt,in_vault)
+	Skills.tick(self,dt,in_vault)
 	for m in mobs:
-		if m.has("hunt"):continue
+		if m.has("hunt") or m.has("field_boss") or m.has("familiar"):continue
 		# Terrain continues off camera, so the impact guard must expire there too.
 		m.rock_guard = maxf(0.0, m.rock_guard - dt)
 		if m.has("sand_air"):continue
@@ -593,6 +667,7 @@ func tick(dt: float) -> void:
 		if boss:
 			boss_active = in_vault
 			if not boss_active:
+				if m.wake:Skills.retire(self,m)
 				if m.get("roving",false):
 					m.roving=false
 					m.erase("track")
@@ -601,6 +676,10 @@ func tick(dt: float) -> void:
 					wyrm.pose(dive,m,0.0)
 				m.state = "idle"
 				m.wake = false
+				m.erase("crush")
+				m.erase("provoked")
+				m.erase("opening")
+				m.erase("tell")
 				m.after = 0.0
 				if wyrm is Wardens:
 					m.lanes = []
@@ -609,16 +688,28 @@ func tick(dt: float) -> void:
 				continue
 			Endurance.tick(dive,m,dt)
 			if dive.hp<=0.:return
+			if m.get("opening", 0.) > 0.:
+				m.opening = maxf(0., m.opening - dt)
+			if m.ward == 1:
+				m.erase("tell")
+				m.erase("opening")
 			if not m.wake:
 				aftermath.gates.arrive(m)
 				Sound.fx("roar")
 				dive.view.quake(2.6)
 				m.cool = 2.20 if wyrm is Wardens else 1.1
+				if m.has("gate_pool") and wyrm is Wardens:
+					m.track_span = m.cool
 				dive.view.burst(m.home, Color("e6964d"), 18, 67)
 				dive.view.ring(m.home, Color("75edfc"), 46, 0.53)
 			visible = true
 			if Shell.tick(self,m,dt):
+				m.erase("crush")
 				m.wake=true
+				combat=true
+				wyrm.pose(dive,m,dt)
+				continue
+			if m.wake and m.has("gate_pool") and wyrm is Wardens and Wardens.Traversal.breach(dive,m,wyrm.no,dt):
 				combat=true
 				wyrm.pose(dive,m,dt)
 				continue
@@ -704,7 +795,8 @@ func _prepare(m: Dictionary) -> void:
 		if direction.length_squared() < 0.001:
 			direction = Vector2.LEFT
 		m.target = _trace(m.p, direction, STATS[m.kind][4])
-	if m.pattern != "bite":
+	if m.kind=="boss":Voice.play(14,"windup",m.p,dive.actor,-2.)
+	elif m.pattern != "bite":
 		Sound.fx("charge")
 	m.timer = m.duration
 
@@ -783,7 +875,8 @@ func _strike(m: Dictionary) -> void:
 			else:
 				dive.view.beam(m.p, m.target, danger, 2.0, 0.28)
 			dive.view.burst(m.target, danger, 10, 54)
-			Sound.fx("blast")
+			if m.kind=="boss":Voice.play(14,"attack",m.p,dive.actor)
+			else:Sound.fx("blast")
 		"quake":
 			m.after = 0.56
 			for offset in QUAKES:
@@ -794,7 +887,7 @@ func _strike(m: Dictionary) -> void:
 				if absf(floor_pos.x - dive.actor.x) <= 12.0 and dive.actor.y >= floor_pos.y - 57.0:
 					hit = true
 			dive.view.quake(2.8)
-			Sound.fx("blast")
+			Voice.play(14,"impact",m.target,dive.actor)
 		_:
 			hit = dive.actor.distance_to(m.p) <= float(stats[4])
 			dive.view.ring(m.p, danger, stats[4], 0.18)

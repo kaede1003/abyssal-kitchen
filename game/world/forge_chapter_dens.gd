@@ -119,7 +119,6 @@ func start(f,origin:Vector2,site:Dictionary)->bool:
 	d.view.ring(m.p,HEAT,43,.43)
 	d.view.burst(m.p,GLOW,22,61.)
 	d.view.quake(2.4)
-	Sound.fx("roar")
 	return true
 
 
@@ -169,7 +168,22 @@ func _begin(m:Dictionary,state:String,seconds:float)->void:
 func _aim(m:Dictionary,d,state:String)->void:
 	m.target=d.actor
 	_begin(m,state,1.03 if state=="wind" else (.83 if state=="blast" else .74))
-	Sound.fx("charge")
+	Voice.play(Voice.FORGE,"windup",m.p,d.actor,-2.)
+
+
+# The first beat still requires a dodge. On the return beat a fresh
+# close-range swing can catch the bronze shell before its hammer falls.
+func parry_echo(f, m: Dictionary, contact: Vector2) -> bool:
+	if not is_same(active, m) or not ringing() or not BellArt.can_parry(m): return false
+	if not contact.is_finite() or contact.distance_to(m.p) > 1.0: return false
+	if not f._target_visible(m, contact) or not f.rhythm.spend_edge(): return false
+	var d = f.dive
+	_begin(m, "heart", 2.02)
+	d.view.accent("counter", contact, d.actor.direction_to(contact), GLOW, .36)
+	d.view.ring(m.p, SAFE, 38, .32)
+	d.hud.float_text(contact + Vector2.UP * 21, "反击", GLOW)
+	Sound.fx("riposte")
+	return true
 
 
 func damage(f,m:Dictionary,amount:int,at:Vector2,source:Vector2)->void:
@@ -187,7 +201,7 @@ func damage(f,m:Dictionary,amount:int,at:Vector2,source:Vector2)->void:
 			m.guard_time=.73
 			d.view.burst(at,GLOW,7,43.)
 			d.hud.float_text(at+Vector2.UP*16,"躲过钟摆" if m.fins!=[0,0] else "避开回响",GLOW)
-			Sound.fx("hit")
+			Voice.play(Voice.FORGE,"impact",at,d.actor,-4.,"armor")
 		return
 	var n:=mini(amount,m.fins[m.lock] if fin else m.hp)
 	if n<=0:return
@@ -196,14 +210,14 @@ func damage(f,m:Dictionary,amount:int,at:Vector2,source:Vector2)->void:
 	d.hud.float_text(at+Vector2.UP*10,str(n),SAFE)
 	d.view.burst(at,SAFE,10,68.)
 	d.view.quake(1.2)
-	Sound.fx("hit")
+	if m.hp>0:Voice.play(Voice.FORGE,"impact",at,d.actor,-8.,"armor")
 	if fin:
 		m.fins[m.lock]-=n
 		if m.fins[m.lock]==0:
 			d.view.quake(3.9)
 			d.view.burst(at,GLOW,26,103.)
 			d.view.ring(at,SAFE,46,.31)
-			Sound.fx("break2")
+			Voice.play(Voice.FORGE,"break",at,d.actor)
 			if m.fins[1-m.lock]>0:
 				m.lock=1-m.lock
 				_sweep(m,d)
@@ -219,7 +233,7 @@ func _sweep(m:Dictionary,d)->void:
 	m.side=-m.side
 	_begin(m,"cross",.62)
 	d.view.ring(m.p,HEAT,26,.26)
-	Sound.fx("whoosh")
+	Voice.play(Voice.FORGE,"dash",m.p,d.actor,-2.)
 
 
 func _chisel(d,at:Vector2,end:Vector2,dir:int)->void:
@@ -248,7 +262,7 @@ func _flash(f,m:Dictionary,d)->void:
 		d.view.ring(at,HEAT,WIDE,.27)
 		d.view.burst(at,HEAT,21,98.)
 	d.view.quake(2.8 if stroke else 4.1)
-	Sound.fx("blast")
+	Voice.play(Voice.FORGE,"slash" if stroke else "attack",at,d.actor)
 	if not missed:
 		d.hurt(m.force if stroke else m.force+6,m.p,m.hunt_title)
 		_begin(m,"recover",.44)
@@ -259,7 +273,7 @@ func _flash(f,m:Dictionary,d)->void:
 	else:
 		_begin(m,"stagger" if stroke else "heart",1.56 if stroke else 1.32)
 		d.view.ring(m.p,SAFE,30,.38)
-		Sound.fx("seal")
+		Voice.play(Voice.FORGE,"impact",m.p,d.actor,-5.)
 
 
 func tick(f,dt:float,in_vault:bool)->void:
@@ -310,7 +324,7 @@ func defeat(f,m:Dictionary)->void:
 	Game.inc("kills")
 	d.issue_ammo("elite",d.actor)
 	d.hud.float_text(m.p+Vector2.UP*22,"冷锻" if result==0 else "回火",result_color())
-	Sound.fx("break2")
+	Voice.play(Voice.FORGE,"death",m.p,d.actor)
 
 
 func result_color()->Color:

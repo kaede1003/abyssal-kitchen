@@ -36,6 +36,8 @@ func _count(style:String)->int:
 func _weapons()->void:
 	for id in Art.FORCE:
 		_room("golem",id,1.2 if id=="blade" else 3.25 if id=="scatter" else 5.6)
+		var layer:int=d.view._weapons.get_index()
+		check(d.view._hostiles.get_index()<layer and layer<d.view._pilot.get_index(),id+" hit behind pilot, over targets")
 		var hp:int=d.foe.hp
 		d.fauna.attack(Vector2.LEFT,id!="blade",false)
 		check(_count(id)==0 and d.foe.hp==hp,id+" miss remains silent")
@@ -43,11 +45,17 @@ func _weapons()->void:
 		d.step({"shot":d.actor.direction_to(d.foe.p)})
 		check(_count(id)==1 and d.foe.hp<hp,id+" real contact produces one impulse")
 		check(d.view._impulse.x>0,id+" transfer direction")
+		var hits:Array=d.view._effects.filter(func(e):return e.kind=="impact")
+		check(hits.size()==1 and not hits[0].critical,id+" ordinary contact")
 		d.view.tick(DT)
 		d.view.tick(DT)
 		await _capture("hit-"+id)
 		for i in 50:d.view.tick(DT)
 		check(d.view._effects.is_empty() and d.view._kick.length()<.08,id+" settles")
+		d.foe.exposed=.4
+		d.fauna.attack(d.actor.direction_to(d.foe.p),id!="blade",false)
+		hits=d.view._effects.filter(func(e):return e.kind=="impact")
+		check(hits.size()==1 and hits[0].critical,id+" actual vulnerability amplifies the hit mark")
 	Game.settings.motion=false
 	d.fauna.attack(Vector2.RIGHT,true,false)
 	d.view.tick(DT)
@@ -125,8 +133,13 @@ func _guardians()->void:
 		check(m.fired==(1<<segments)-1,"No duplicate "+style)
 		for i in 90:d.view.tick(DT)
 		check(d.view._effects.is_empty(),style+" fades")
+		# Whole guardians have their own timed finale. Only broken shell
+		# plates still use a generic impact on death.
 		d.fauna._defeat(m)
-		check(_count(style)==1,style+" final signature")
+		var events:Array=d.fauna.aftermath.events
+		check(events.size()==1 and events[0].kind=="boss" and events[0].code==number and not events[0].shell,
+			style+" unique guardian finale")
+		check(_count(style)==0,style+" no duplicate impact under the finale")
 
 func _ready()->void:
 	Game.test_mode=true

@@ -1,6 +1,5 @@
 extends RefCounted
-## Final poses of the sixteen vault residents. Distances use cave pixels,
-## except for joint offsets which use the same 128×112 atlas as WardenRig.
+## Final poses of the sixteen vault residents, in cave pixels.
 const Rig=preload("res://game/world/warden_rig.gd")
 
 
@@ -28,7 +27,7 @@ static func path(e:Dictionary,u:float)->Vector2:
 			var breach:=arc(.11,.58,u)
 			offset=Vector2(36*breach-12*after,drop*land*land-31*breach+38*after)
 		10:offset=Vector2(15*sin(11*u)*arc(.01,.75,u),-19*arc(.03,.54,u)+drop*after)
-		11:offset=Vector2(2*recoil,-11*arc(.13,.59,u)-6*after)
+		11:offset=Vector2(2*recoil,-33*smoothstep(.10,.54,u)-6*after)
 		12:offset=Vector2(23*smoothstep(.05,.73,u),drop*land-7*arc(.12,.49,u)+24*after)
 		13:offset=Vector2(-20*arc(.07,.47,u)+27*land,drop*land-32*arc(.06,.48,u)-7*arc(.48,.61,u))
 		14:
@@ -74,40 +73,75 @@ static func body(e:Dictionary,p:Vector2,u:float)->Transform2D:
 		16:
 			a=.56*arc(.05,.23,u)-TAU*smoothstep(.2,.58,u)+.52*late
 			v*=1.-.23*arc(.29,.60,u)
-	var initial:float=(.017*sin(e.clock*2.9+e.code)-e.power*.036+e.hit*.065)*e.face
-	var angle:float=e.face*a+initial*(1.-smoothstep(.0,.11,u))
+	var angle:float=e.face*a
 	if e.code==2:
 		# Continue rolling from the real impact pose, including a hit
 		# midway through the live curled-shell attack.
 		angle+=e.roll+(wrapf(-e.roll,-PI,PI))*settle
-	var scale:=1.19 if e.code in [7,8,10,13,16] else 1.12
-	return Transform2D(angle,Vector2(-e.face*scale,scale)*v,0.,p)
+	if e.has("cues") and e.cues.has("gait"): v*=float(e.cues.gait.scale)
+	return Transform2D(angle,Vector2(-e.face,1.)*v,0.,p+Vector2.DOWN*e.lift)
 
 
-static func joint(e:Dictionary,key:String,anchor:Vector2,u:float)->Transform2D:
+## Bake the solved IK hierarchy once at impact. Re-express each child in
+## its parent's local coordinates so the fall can release joints in order.
+static func capture(no:int,e:Dictionary)->Dictionary:
+	var r:=Rig.skeleton(no,e.cues)
+	var base:=body(e,Vector2.ZERO,0.)
+	var bones:=Rig.solve(no,e.cues,e.clock,Vector2.ZERO,e.face)
+	var out:={}
+	for i in r.bones.size():
+		var parent:=bones[r.parent[i]] if i else base
+		var delta:=parent.affine_inverse()*bones[i]
+		var at:=r.pivot[i]
+		out[r.bones[i]]=delta.translated(-at).translated_local(at)
+	return out
+
+
+static func terminal(no:int,e:Dictionary,u:float)->Dictionary:
+	var s:Dictionary=e.cues
+	var rig:=Rig.skeleton(no,s)
+	var start:Dictionary=e.last_pose[no] if e.has("last_pose") else Rig.sample(no,e.clock,s.q,s.hit,s.open,s.walk)
+	var relax:=smoothstep(0.,.24,u)
+	# Both foxes retain their own orbit centre throughout the collapse.
+	var rest:=Rig.sample(no,e.clock,0.,0.,s.open,0.) if e.code==11 else {}
+	if e.code==11 and s.has("gait"):
+		var delta:=Rig.twin_offsets(s.gait,e.face)[0 if no==11 else 1]
+		rest={"body":Transform2D(0.,delta*Vector2(-e.face,1.)/float(s.gait.scale))}
+	var final:={}
+	for i in rig.bones.size():
+		var key:String=rig.bones[i]
+		var begin:=Rig.offset(start.get(key,0.))
+		var end:=Rig.offset(rest.get(key,0.))
+		var kind:=key.get_slice("_",0)
+		if no==111 and key=="body":kind="twin"
+		var loose:=false
+		for skin in rig.skins:
+			if skin.root==i:loose=true
+		var moving:=joint(e,kind,rig.pivot[i],u,loose)
+		final[key]=moving*begin.interpolate_with(end,relax)
+		if e.code==11 and key=="body":
+			# The two real bodies leave their individual last positions,
+			# curve over one another and disappear inside the same eclipse.
+			var sign_x:=1. if no==11 else -1.
+			var gather:=smoothstep(.02,.30,u)
+			var orbit:=Vector2.from_angle(-PI*smoothstep(.18,.56,u))*Vector2(67,30)
+			orbit*=sign_x*(1.-smoothstep(.40,.59,u))
+			var curl:=smoothstep(.46,.64,u)
+			var arc_pose:=Transform2D(-sign_x*.27,Vector2.ONE*(1.-.87*curl),0.,orbit)
+			final[key]=begin.interpolate_with(arc_pose,gather)
+	return final
+
+
+static func joint(e:Dictionary,key:String,anchor:Vector2,u:float,loose:bool)->Transform2D:
 	var side:=1. if anchor.x>=0. else -1.
 	var ready:=arc(.075,e.burst,u)
 	var beat:=smoothstep(.025,e.burst,u)
 	var pop:=smoothstep(e.burst-.03,e.burst+.13,u)
 	var fall:=smoothstep(e.burst,.89,u)
 	var air:=arc(e.burst-.02,.86,u)
-	var carry:=1.-smoothstep(.0,.15,u)
-	var q:float=e.power*carry
-	var hit:float=e.hit*carry
-	var a:=Rig._angle(key,side,e.clock,e.power,e.hit)*carry
+	var a:=0.
 	var v:=Vector2.ONE
 	var j:=Vector2.ZERO
-	# Preserve the exact wind-up offsets of the live cutout on frame zero.
-	match key:
-		"jaw":j.y=3*q+4*hit
-		"crown","furnace":j.y=-3*q+2*hit
-		"canopy":j.y=-3*q+1.5*sin(e.clock*4.3)*carry
-		"antler":j.y=-2.5*q
-		"wing","fin":
-			if key=="wing":j.y=-2.5*q
-			v.x+=(.13*sin(7.2*e.clock-(1.25 if key=="fin" else 0.))-.13)*carry+.08*q
-		"paw","claw","sickle":j.x=side*(q*2.2+hit*4.4)
-		"twin":j.x=-q*4.5
 	match e.code:
 		1:
 			if key=="crown":
@@ -155,9 +189,14 @@ static func joint(e:Dictionary,key:String,anchor:Vector2,u:float)->Transform2D:
 				a+=side*(-.14*ready+1.9*delayed)
 				j+=Vector2(side*64*delayed,-32*sin(PI*delayed)+31*delayed)
 		9:
-			if key=="tail":a+=.7*sin(16*u)*arc(.05,.68,u)
-			if key=="fin":a-=.69*arc(.16,.59,u)
-			if key=="jaw":
+			if key in ["tail","fluke"]:a+=.24*sin(16*u)*arc(.05,.68,u)
+			if key=="town":
+				j.y+=5*pop-4*ready
+				a=.12*ready-.22*pop
+			if key=="fin":
+				a-=.79*arc(.16,.59,u)
+				j+=Vector2(31*fall,-23*air+15*fall)
+			if key=="chin":
 				j.y+=6*ready
 				a+=.36*ready-.17*pop
 		10:
@@ -168,11 +207,9 @@ static func joint(e:Dictionary,key:String,anchor:Vector2,u:float)->Transform2D:
 				a+=side*(.26*flex+(.51 if upper else -.35)*pop)
 				j+=Vector2(side*(61 if upper else 44),-57 if upper else 29)*fall
 		11:
-			var twin:=key=="twin"
-			var orbit:=Vector2.from_angle(TAU*.64*fall)*Vector2(51,33)*arc(.28,.9,u)
-			j+=orbit*(-1 if twin else 1)
-			a+=(-1. if twin else 1.)*(.28*ready+.85*fall)
-			if key=="antler":j+=Vector2(17*pop,-22*pop)
+			if key=="mane":a=.23*ready
+			if key=="arm" or key=="hip":a=-side*.24*ready
+			if key=="flow":a=sin(u*35.)*.21*ready
 		12:
 			if key=="raft":
 				a-=.56*fall
@@ -185,16 +222,23 @@ static func joint(e:Dictionary,key:String,anchor:Vector2,u:float)->Transform2D:
 				j+=Vector2(side*51*fall,-21*air)
 			if key=="tail":a-=side*(.58*ready-.49*pop)
 		15:
-			if key=="claw":
-				j+=Vector2(side*37*fall,-15*air)
-				a+=side*(-.6*ready+.72*pop)
-			if key=="furnace":
-				var blow:=smoothstep(.52,.85,u)
-				a+=.48*blow
-				j+=Vector2(-19*blow,9*ready-79*sin(blow*PI*.72)-15*blow)
+			if key=="arm":
+				var release:=smoothstep(.46,.83,u)
+				j+=Vector2(87*release,-54*sin(PI*release)+35*release)
+				a=-.6*ready+3.4*release
+			if key=="kettle":
+				v=Vector2.ONE*(1.+.14*ready)
+				j.y-=4*ready
+			if key=="piston":a=.19*sin(71*u)*ready
 		16:
-			if key=="iris":
-				a+=TAU*smoothstep(.15,.58,u)
-				v*=1.+.27*pop-.82*fall
-				j.y-=42*fall
-	return Transform2D(a,v,0.,anchor+j)
+			if key=="swing":
+				a=.64*sin(25*u)*ready+TAU*smoothstep(.3,.57,u)
+				v*=1.+.27*ready-.6*pop
+				j.y-=32*pop
+			if key in ["sun","moon"]:a=side*.24*ready
+	# Loose armour may fly free. Keep attached tendons inside their
+	# original range so the mesh never pulls a whole flank inside out.
+	if not loose:
+		j=j.limit_length(5.)
+		a=clampf(a,-.24,.24)
+	return Transform2D(a,v,0.,j)

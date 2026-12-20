@@ -16,7 +16,6 @@ static func guard(d,m:Dictionary,value:int)->int:
 		m.step_left=0.
 		m.snare_x=d.actor.x
 		m.snare_y=d.actor.y
-		d.view.ring(d.actor,WARN,RADIUS,.42)
 	# The remaining plates absorb fire from the marked position.
 	return mini(value,maxi(0,m.hp-ceili(.25*m.total)))
 
@@ -37,7 +36,6 @@ static func tick(f,m:Dictionary,dt:float)->void:
 	var was:float=m.snare
 	m.snare+=dt
 	if was<WINDUP-.9 and m.snare>=WINDUP-.9:
-		d.hud.float_text(pin+Vector2.UP*18,"锁足",WARN)
 		Sound.fx("charge")
 	if m.snare<WINDUP:return
 	m.snare=0.
@@ -49,14 +47,9 @@ static func tick(f,m:Dictionary,dt:float)->void:
 
 static func draw(c:CanvasItem,p:Vector2,m:Dictionary)->void:
 	if not m.has("snare"):return
-	var point:Vector2=p+Vector2(m.snare_x,m.snare_y)-m.p
 	var k:=clampf(m.snare/WINDUP,0,1)
 	var tone:=WARN.lerp(Color("ff4058"),k)
-	c.draw_circle(point,RADIUS,Color(tone,.09))
-	for i in 4:
-		var angle:=PI*.5*i+.42
-		c.draw_arc(point,RADIUS,angle-.47,angle+.47,9,Color("281630"),2.8)
-		c.draw_arc(point,RADIUS,angle-.47,angle+.47,9,tone,1.2)
-		var axis:=Vector2.from_angle(angle)
-		var aim:Vector2=point+axis*(RADIUS+6.-k*10.)
-		c.draw_polyline(PackedVector2Array([aim+axis.rotated(.74)*4.,aim,aim+axis.rotated(-.74)*4.]),tone,1.25)
+	for side:float in [-1.,1.]:
+		var eye:=p+Vector2(side*5.,-4.)
+		c.draw_circle(eye,2.+k*2.,Color(tone,.32))
+		c.draw_rect(Rect2(eye-Vector2(1,1),Vector2(2,2)),tone)

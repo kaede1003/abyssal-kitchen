@@ -5,7 +5,7 @@ const Light=preload("res://game/art/salvo_light.gd")
 const Stage=preload("res://game/world/warden_stage.gd")
 const Arsenal=preload("res://game/world/arsenal.gd")
 const Fire=preload("res://game/world/weapon_fire.gd")
-const LIFE:={"blade":.20,"pulse":.205,"scatter":.21,"lance":.29,"arc":.32}
+const LIFE:={"blade":.20,"pulse":.17,"scatter":.22,"lance":.26,"arc":.24}
 const IVORY:=Color("fffae4")
 
 
@@ -28,24 +28,24 @@ static func fire(view, gun:Dictionary, direction:Vector2, rays:PackedVector2Arra
 			var wall:Vector2i=d.tile_at(probe)
 			if d.cave.solid(wall.x,wall.y):
 				fx.walls.append(i)
-				view.burst(rays[i],tone,2 if id=="scatter" else 4,28.0)
-		if id=="lance":view.quake(1.15)
+		if id=="lance":view.quake(.70)
 	fx.banks=Light.reflectors(d,fx)
 	view._effects.append(fx)
 
 
 static func draw(c:CanvasItem, cam:Vector2, e:Dictionary) -> void:
-	var u:float=e.age/e.ttl
+	var u:float=clampf(e.age/e.ttl,0,1)
 	var width:=clampf(float(e.get("width",1.0)),.15,8.0)
 	var color:=Color(e.color,1.0-smoothstep(.21,1.0,u))
+	var quiet:bool=not Game.settings.motion
 	if e.id=="blade":
-		_edge(c,cam,e,u,color,width)
+		_edge(c,cam,e,u,color,width,quiet)
 		return
 	var rays:PackedVector2Array=e.rays
-	if not rays.is_empty():
+	if not quiet and not rays.is_empty():
 		var middle:=rays.size()/4*2 if e.id=="scatter" else 0
 		var reach:=rays[middle].distance_to(rays[middle+1])
-		var tip:Vector2=e.a+e.direction*minf(12.0,reach*.53)-cam
+		var tip:Vector2=e.a+e.direction*minf(16.0 if e.id=="lance" else 12.0,reach*.53)-cam
 		_muzzle(c,tip,e.direction,e.id,color,u,reach,width)
 	for i in range(0,rays.size(),2):
 		var a:Vector2=rays[i]-cam
@@ -55,23 +55,27 @@ static func draw(c:CanvasItem, cam:Vector2, e:Dictionary) -> void:
 		var direction:=a.direction_to(b)
 		if i==0 or e.id=="scatter":
 			a+=direction*minf(12.0,length*.53)
+		if quiet:
+			c.draw_line(a,b,Color(color,color.a*.72),1.1*width)
+			Stage.dot(c,b,1.0*width,Color(IVORY,color.a))
+			continue
 		match e.id:
 			"pulse":_pulse(c,a,b,color,u,width)
 			"scatter":_pellet(c,a,b,color,u,i,width)
 			"lance":_rail(c,a,b,color,u,width)
 			"arc":_bolt(c,a,b,color,u,i,width)
-		if e.walls.has(i+1) and Game.settings.motion:
+		if e.walls.has(i+1):
 			_wall(c,b,direction,color,u,e.id=="scatter")
 
 
 static func _muzzle(c:CanvasItem,p:Vector2,d:Vector2,id:String,tint:Color,u:float,reach:float,width:float)->void:
 	var heat:=1.0-smoothstep(.02,.59,u)
 	if heat<=0.01:return
-	var span:=minf(reach*.4,(17 if id=="scatter" else 20 if id=="lance" else 11)*heat)
+	var span:=minf(reach*.4,(12 if id=="scatter" else 15 if id=="lance" else 9)*heat)
 	if span<.5:return
 	var normal:=d.orthogonal()
 	var outer:=Color(tint,heat*.58)
-	Stage.halo(c,p,span*1.72,tint,.56*heat)
+	Stage.halo(c,p,span*1.28,tint,.44*heat)
 	var r:=clampf(span*.26*width,.33,9)
 	var tip:=p+d*span
 	for k in [-1,1]:
@@ -93,132 +97,146 @@ static func _muzzle(c:CanvasItem,p:Vector2,d:Vector2,id:String,tint:Color,u:floa
 
 
 static func _stroke(c:CanvasItem, line:PackedVector2Array, color:Color, r:float) -> void:
-	c.draw_polyline(line,Color(color,color.a*.17),r*5.2)
-	c.draw_polyline(line,Color(color,color.a*.49),r*2.6)
-	c.draw_polyline(line,Color(color,color.a*.99),r*1.6)
-	c.draw_polyline(line,Color(IVORY,color.a),r*.75)
+	c.draw_polyline(line,Color(color,color.a*.22),r*3.0)
+	c.draw_polyline(line,color,r*1.50)
+	c.draw_polyline(line,Color(IVORY,color.a),r*.63)
 
 
-static func _point(c:CanvasItem,p:Vector2,color:Color,s:float) -> void:
-	var v:=p.round()
-	Stage.halo(c,v,s*2.35,color,color.a*.52)
-	c.draw_line(v-Vector2(s*1.15,0),v+Vector2(s*1.15,0),color,1.4)
-	c.draw_line(v-Vector2(0,s*1.15),v+Vector2(0,s*1.15),color,1.4)
-	c.draw_line(v-Vector2(s*0.65,s*0.65),v+Vector2(s*0.65,s*0.65),Color(IVORY,color.a*.68),0.9)
-	c.draw_line(v-Vector2(s*0.65,-s*0.65),v+Vector2(s*0.65,-s*0.65),Color(IVORY,color.a*.68),0.9)
-	c.draw_circle(v,maxf(1.1,s*0.36),Color(IVORY,color.a))
-
-
-static func _edge(c:CanvasItem,cam:Vector2,e:Dictionary,u:float,color:Color,width:float) -> void:
+## The fan is the sampled cutting sector, including every corner stopped
+## by the cave. A narrow heated lip follows the wrist, then sheds embers.
+static func _edge(c:CanvasItem,cam:Vector2,e:Dictionary,u:float,color:Color,width:float,quiet:bool) -> void:
 	var fan:PackedVector2Array=e.fan
 	var origin:Vector2=e.a-cam
-	var front:=1-pow(1-u,2)
-	var hot:=PackedVector2Array()
+	var front:=1.0-(1.0-u)*(1.0-u)
+	var ember:=Color("ff502d",color.a)
+	var lemon:=Color("ffdf69",color.a)
 	for i in fan.size()-1:
 		var a:=fan[i]-cam
 		var b:=fan[i+1]-cam
 		var q:float=(i+.5)/(fan.size()-1)
-		var glow:=maxf(0.0,1.0-absf(front-q)*2.9)
-		var weight:float=color.a*(.1+.6*glow)
-		if absf((a-origin).cross(b-origin))>.1:
-			c.draw_colored_polygon(PackedVector2Array([origin.lerp(a,.35),a,b,origin.lerp(b,.35)]),Color(color,weight*.33))
-			c.draw_colored_polygon(PackedVector2Array([origin.lerp(a,.83-.14*glow),a,b,origin.lerp(b,.83-.14*glow)]),Color(color,weight))
-		c.draw_line(a,b,Color(color,weight+.13*color.a),1.7)
-		if glow>.47:
-			hot.append(a)
-			if i==fan.size()-2:hot.append(b)
-	if hot.size()>1:
-		_stroke(c,hot,color,1.48*width)
-		# Curved inner striations share the same occluded endpoints as the
-		# cutting edge, including irregular tunnel corners.
-		for scale in [.57,.74]:
-			var band:=PackedVector2Array()
-			for tip in hot:
-				band.append(origin.lerp(tip,scale))
-			c.draw_polyline(band,Color(color,color.a*.74),1.08*width)
-		Stage.halo(c,origin.lerp(hot[hot.size()/2],.69),21,color,color.a*.32)
-		for j in range(1,hot.size()):
-			var taper:=sin(PI*(j-.5)/(hot.size()-1))
-			var a:=origin.lerp(hot[j-1],.96)
-			var b:=origin.lerp(hot[j],.96)
-			c.draw_line(a,b,Color("fffad6",color.a),.7+2.1*taper)
-			if j%3==0:
-				Stage.dot(c,origin.lerp(a,.63-.14*taper),1,Color("ffdf64",color.a))
-	_point(c,fan[roundi(front*(fan.size()-1))]-cam,color,3.5)
+		# Always show the outer reach, even on a paused or quiet frame.
+		c.draw_line(a,b,Color(color,color.a*(.83 if quiet else .33)),1.02*width)
+		if quiet:continue
+		var weight:=clampf(1-(front-q)*1.82,0,1)*(1-smoothstep(.01,.13,q-front))
+		if weight<.01 or absf((a-origin).cross(b-origin))<.1:continue
+		var inner:=1.0-.26*weight
+		c.draw_colored_polygon(PackedVector2Array([origin.lerp(a,inner),a,b,origin.lerp(b,inner)]),
+			Color(ember,color.a*.48*weight))
+		c.draw_line(a,b,lemon,(.68+weight*2.0)*width)
+		c.draw_line(origin.lerp(a,.965),origin.lerp(b,.965),Color(IVORY,color.a*weight),width)
+		if i%6<4:
+			var t:=inner-.09
+			c.draw_line(origin.lerp(a,t),origin.lerp(b,t),Color(color,color.a*weight),width*.87)
+		if i%4==1:
+			Stage.dot(c,origin.lerp(a,inner*.81),.81*weight,lemon)
+	if quiet:return
+	var tip:=fan[roundi(front*(fan.size()-1))]-cam
+	Stage.halo(c,tip,12,ember,color.a*.42)
+	Stage.glint(c,tip,2.8*color.a,lemon)
 
 
+## A discharge always leaves the resolved path on the first frame. The
+## moving packet rides this path for a few frames without delaying damage.
 static func _pulse(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,factor:float) -> void:
 	var d:=a.direction_to(b)
 	var n:=d.orthogonal()
-	var head:=a.lerp(b,minf(1.0,u*5.9))
-	var fade:=1.0-u
-	var tail:=a.lerp(head,u*u)
-	Light.ribbon(c,tail,head,10.0*factor,Color("387bff",color.a*.75))
-	_stroke(c,PackedVector2Array([tail,head]),color,(.65+1.66*fade)*factor)
-	# A pair of tapered fins trails the main discharge. Their tips
-	# cannot reach beyond the recorded contact.
-	for signum in [-1,1]:
-		var span:=minf(24.0,tail.distance_to(head))
-		var wing:Vector2=n*signum*minf(3.8,span*.24)*fade
-		c.draw_line(head-d*span+wing,head,Color("baffff",color.a*.86),1.0)
-	_point(c,head,color,4.2*(1-u*.5))
+	var length:=a.distance_to(b)
+	var q:=minf(1.0,.08+u*1.95)
+	var head:=a.lerp(b,q)
+	var fade:=color.a*(1-smoothstep(.43,.74,u))
+	var tail:=a.lerp(head,clampf(2.05*u-.29,0,1))
+	c.draw_line(a,b,Color(color,color.a*.34),.74*factor)
+	var span:=minf(17.0,tail.distance_to(head))
+	if span<.5 or fade<=.01:return
+	var shaft:=n*minf(1.85,span*.154)*factor
+	var base:=head-d*span
+	Light.ribbon(c,tail,head,5.3*factor,Color("248bff",fade*.65),true)
+	c.draw_colored_polygon(PackedVector2Array([tail,head+n*factor,head-n*factor]),Color(color,fade*.86))
+	c.draw_line(tail.lerp(head,.46),head,Color(IVORY,fade),.65*factor)
+	Stage.halo(c,head-d*span*.39,9,color,.52*fade)
+	for side in [-1,1]:
+		var wing:=base+shaft*float(side)
+		c.draw_colored_polygon(PackedVector2Array([wing,head,base+d*span*.22]),Color(color,fade))
+		c.draw_line(wing,head,Color(IVORY,fade),.61*factor)
+		if length>50 and span>14:
+			var fin:=wing-d*3.6
+			c.draw_line(fin,fin-d*3.3,Color(color,fade*.8),.93*factor)
+	Stage.dot(c,head-d*span*.32,.93*factor,Color(IVORY,fade))
 
 
 static func _pellet(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,idx:int,factor:float) -> void:
-	var q:=minf(1,u*5.9+.06*(idx%3))
+	# Slightly staggered copper flechettes retain their own clipped ray.
+	var q:=minf(1.0,u*(2.62+.27*(idx%3)))
 	var tip:=a.lerp(b,q)
-	var trail:=a.lerp(b,maxf(0.0,q-.37*(1-u)))
-	c.draw_line(a,b,Color(color,color.a*.36),factor)
+	var trail:=a.lerp(b,maxf(0.0,q-.34*(1-u)))
 	var d:=a.direction_to(b)
-	var flank:=d.orthogonal()*minf(1.8,trail.distance_to(tip)*.17)*(1-u)
-	if flank.length()>.12:
-		c.draw_colored_polygon(PackedVector2Array([trail,tip-d*2+flank,tip,tip-d*2-flank]),Color("ffb243",color.a))
-	_stroke(c,PackedVector2Array([trail,tip]),color,1.18*factor)
-	_point(c,tip,Color("ffce59",color.a),2.55)
+	var fade:=color.a*(1-smoothstep(.42,.68,u))
+	c.draw_line(a,b,Color(color,color.a*.25),.66*factor)
+	var span:=minf(5.,trail.distance_to(tip))
+	if span<.5 or fade<=.01:return
+	var flank:=d.orthogonal()*minf(1.15,span*.22)*factor
+	var mid:=tip-d*span*.43
+	Light.ribbon(c,trail,tip,3.0*factor,Color("ff523b",fade*.58))
+	c.draw_line(trail,mid,Color(color,.85*fade),factor)
+	c.draw_colored_polygon(PackedVector2Array([tip,mid+flank,tip-d*span,mid-flank]),Color("ffbd50",fade))
+	c.draw_line(mid,tip,Color(IVORY,fade),.86*factor)
 
 
 static func _rail(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,factor:float) -> void:
-	var normal:=a.direction_to(b).orthogonal()
-	var width:=(3.65*(1-u)*(1-u)+.80)*factor
-	var steps:=maxi(4,ceili(a.distance_to(b)/3.2))
-	for signum in [-1,1]:
-		var strand:=PackedVector2Array([a])
-		for j in range(1,steps):
-			var q:=float(j)/steps
-			var wave:=sin(q*PI*4.0-u*7.8)*sin(q*PI)
-			strand.append(a.lerp(b,q)+normal*wave*signum*(3.8+u*7))
-		strand.append(b)
-		c.draw_polyline(strand,Color("33ffbe",color.a*.52),2.8)
-		c.draw_polyline(strand,Color(IVORY,color.a*.85),1.0)
+	# A pierced shaft stays straight, with paired bow waves peeling
+	# backwards as the distant end cools. Short stops have no extra rings.
+	var d:=a.direction_to(b)
+	var normal:=d.orthogonal()
+	var width:=(1.04*(1-u)*(1-u)+.54)*factor
+	var length:=a.distance_to(b)
 	_stroke(c,PackedVector2Array([a,b]),color,width)
-	for s in [-1,1]:
-		var side:Vector2=normal*(2.3+u*5.0)*s
-		c.draw_line(a+side,b+side,Color(color,color.a*(1-u)*.78),.68)
-	for i in 4:
-		var at:=a.lerp(b,(i+.15+u*.65)*.25)
-		var p:=PackedVector2Array()
-		for k in 17:
-			var phi:=k*TAU/16
-			p.append(at+normal*(sin(phi)*(4.4+u*6))+normal.orthogonal()*cos(phi)*1.9)
-		c.draw_polyline(p,Color(color,color.a*(1-u)*.87),.88)
-	_point(c,b,color,6.1)
+	var n:=mini(5,floori(length/27.0))
+	for i in n:
+		var q:=(i+.19+u*.47)/n
+		var at:=a.lerp(b,q)
+		var r:=(2.9+u*6.0)*factor
+		var fade:=color.a*(1-u)
+		for side in [-1,1]:
+			var v:=normal*float(side)*r
+			var wake:=PackedVector2Array([at+v*.30+d*1.4,at+v*.77,at+v-d*3.6])
+			c.draw_polyline(wake,Color("54ffdb",fade),1.22*factor)
+			c.draw_line(wake[0],wake[1],Color(IVORY,fade),.66*factor)
+			Stage.dot(c,wake[2],.60*factor,Color(color,fade))
+	var head:=a.lerp(b,minf(1.,u*3.3))
+	var span:=minf(22.,head.distance_to(a))
+	if span<1.0:return
+	var tip:=head-d*span
+	var vane:=normal*minf(2.4,span*.12)*factor
+	for side in [-1,1]:
+		var wing:=tip+vane*float(side)
+		c.draw_line(head,wing,Color(IVORY,color.a),factor)
+		c.draw_line(wing,tip+d*span*.51,color,1.18*factor)
 
 
 static func _bolt(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,idx:int,factor:float) -> void:
+	# A short blue return stroke moves along each violet branch. Its
+	# start and end stay anchored to the actual chain contacts.
 	var normal:=a.direction_to(b).orthogonal()
-	var span:=maxi(2,roundi(a.distance_to(b)/5.0))
+	var length:=a.distance_to(b)
+	var span:=maxi(2,roundi(length/4.5))
+	var phase:=floorf(u*4.0)
 	var path:=PackedVector2Array([a])
 	for i in range(1,span):
-		var phase:=floorf(u*4.0) if Game.settings.motion else 0.0
-		var jitter:=sin(i*15.7+idx+phase*.93)*2.7+sin(i*8.33+phase*2)*1.8
-		var p:=a.lerp(b,float(i)/span)+normal*jitter
+		var q:=float(i)/span
+		var jitter:=sin(i*11.53+idx+phase*.93)*2.8+sin(i*8.33+phase*2)*1.67
+		var p:=a.lerp(b,q)+normal*jitter*sin(PI*q)*minf(1,length*.08)
 		path.append(p.round())
-		if i%6==2:
-			var spur:=p+normal*signf(jitter)*4
-			c.draw_polyline(PackedVector2Array([p,spur,spur+normal.rotated(.6)*jitter]),color,.67)
+		if i%7==2 and length>22:
+			var spur:=p+normal*signf(jitter)*3.3
+			c.draw_polyline(PackedVector2Array([p,spur,spur+normal.rotated(.6)*jitter]),Color(color,color.a*.74),.69)
 	path.append(b)
-	_stroke(c,path,color,1.83*factor)
-	_point(c,b,color,4.1)
+	_stroke(c,path,color,(1.22 if idx==0 else .83)*factor)
+	var q:=clampf(u*1.86-idx*.05,0,1)
+	var start:=roundi((1-q)*(path.size()-1))
+	var end:=mini(start+2,path.size()-1)
+	if end>start:
+		c.draw_polyline(path.slice(start,end+1),Color("80faff",color.a),1.15*factor)
+		Stage.dot(c,path[start],.93*factor,Color(IVORY,color.a))
 
 
 static func _wall(c:CanvasItem,p:Vector2,d:Vector2,tone:Color,u:float,small:bool)->void:

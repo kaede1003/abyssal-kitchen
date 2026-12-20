@@ -6,7 +6,7 @@ const Stage=preload("res://game/world/warden_stage.gd")
 
 static func _velocity(m:Dictionary)->Vector2:
 	if m.state=="idle":return Vector2(m.hunt_vx,m.hunt_vy)
-	if m.state!="strike" or m.hunt_move=="":return Vector2.ZERO
+	if m.state!="strike" or m.hunt_move=="" or m.hunt_path.is_empty():return Vector2.ZERO
 	var clock:=float(m.window)-float(m.timer)
 	var previous:Array=m.hunt_path[0]
 	for i in range(1,m.hunt_path.size()):

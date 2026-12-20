@@ -3,7 +3,7 @@ extends RefCounted
 ## world space. The attack phase, anchor and guard live in the normal enemy
 ## save. This cache can be completely reconstructed after a checkpoint.
 
-const Sheet = preload("res://game/art/wyrm_sheet.gd")
+const Rig = preload("res://game/world/warden_rig.gd")
 const Borer = preload("res://game/world/dive_borer.gd")
 const Motion=preload("res://game/art/wyrm_motion.gd")
 const Chain = preload("res://game/art/wyrm_chain.gd")
@@ -49,10 +49,6 @@ static func _smooth(a: float, b: float, v: float) -> float:
 	return q * q * (3.0 - 2.0 * q)
 
 
-static func _local(x: float, y: float, angle := 0.0, sx := 1.0, sy := 1.0) -> Transform2D:
-	return Transform2D(angle, Vector2(sx, sy), 0, Vector2(x, y))
-
-
 func floor_y(d) -> float:
 	return d.center_of(d.cave.vault).y + 10.0
 
@@ -69,6 +65,11 @@ func pose(d, m: Dictionary, dt: float) -> void:
 	heat = _smooth(0.02,0.76,fraction) if not firing else 0.37 + 0.63 * blow
 	if not charging and not firing:
 		heat = 0.37 * _smooth(0.91,1.36,m.cool)
+	if m.has("crush"):
+		var load:=smoothstep(0.,m.crush.hit,m.crush.clock)
+		heat=.23+.77*load
+		fraction=load
+		blow=load*(1.-smoothstep(m.crush.hit,m.crush.hit+.29,m.crush.clock))
 	if not m.has("plates"):
 		Chain.setup(m)
 	Chain.advance(m,dt)
@@ -101,14 +102,6 @@ func targets(m: Dictionary, _attacker: Vector2, _ranged: bool) -> Array[Vector3]
 	return visible
 
 
-func _part(c: CanvasItem, key: String, pose_xf: Transform2D, amount := 1.0) -> void:
-	if amount < 0.005:
-		return
-	var entry: Array = Sheet.PARTS[key]
-	c.draw_set_transform_matrix(pose_xf)
-	c.draw_texture_rect_region(Sheet.TEXTURE, entry[1], entry[0], Color(_ink, amount))
-
-
 static func _flare(c: CanvasItem, p: Vector2, radius: float, color: Color) -> void:
 	c.draw_circle(p, radius, Color(color, 0.09))
 	c.draw_circle(p, radius * 0.62, Color(color, 0.17))
@@ -120,75 +113,63 @@ func _plates(c: CanvasItem, camera: Transform2D, t: float) -> void:
 
 
 func _skull(c: CanvasItem, camera: Transform2D, t: float) -> void:
-	var at := camera * head
-	var tilt := -0.17 + 0.118 * sin(t * 3.1 + 0.91) - 0.15 * heat
-	var antenna := 0.105 + 0.135 * sin(t * 3.1 - 0.33) - 0.15 * heat
-	_part(c, "feelerFar", at * _local(-27, -68, tilt, 0.82, 0.82))
-	_part(c, "crags", at)
-	_part(c, "jaw", at * _local(1, 42, jaw+.041*sin(t*6.4)))
-	_part(c, "skull", at)
-	_part(c, "vents", at)
-	_part(c, "heat", at, 0.16 + 0.84 * heat)
-	_part(c, "cheek", at * _local(-3 - 5 * heat, 2 - 12 * heat, 0.012 + 0.109 * heat))
-	_part(c, "cheekLow", at * _local(-2 - 3 * heat, -1 + 14 * heat, -0.01 - 0.078 * heat))
-	_part(c, "barrel", at * _local(112, -18, 0.01))
-	_part(c, "bit" + str(spin), at * _local(135, -18, 0.013))
-	_part(c, "feeler", at * _local(8, -74, antenna+blow*.12))
+	draw_cranium(c, camera * head, t, jaw, heat, spin, _ink)
+
+
+## Match the tip of the screw to the final inscribed collision circle.
+## The mandible, hydraulic hinge and heat vents ride the skull independently.
+static func cranium_bones(at: Transform2D, gap: float, pressure: float, turn: float) -> Array[Transform2D]:
+	var r := Rig.rig(14)
+	var rotor := turn * TAU / 16.
+	var root := at.scaled_local(Vector2(-1, 1) / Chain.HEAD)
+	return Rig.transforms(r, {
+		"drill":[.004*sin(rotor),.34*cos(rotor),0.,1.,1.+.04*cos(rotor)],
+		"hinge":-.52*gap, "jaw":-.56*gap, "brow":.063*pressure,
+		"vent":[0.,1.5*pressure,.74*pressure], "cowl":[-.03*pressure,0.,-2.3*pressure]
+	}, root)
+
+
+static func draw_cranium(c: CanvasItem, at: Transform2D, t: float, gap: float,
+		pressure: float, turn: float, ink: Color) -> void:
+	var r := Rig.rig(14)
+	var rotor := turn * TAU / 16.
+	var bones := cranium_bones(at, gap, pressure, turn)
 	c.draw_set_transform(Vector2.ZERO)
-	_flare(c, at * Vector2(51, -14), 11.0 + 6 * heat, ICE)
-	_flare(c, at * Vector2(-27, 12), 15.0 + 6 * heat, TEMPER)
+	Rig.paint_layers(c,14,r,bones,{"turn":turn},t,ink)
+	_flare(c, at * Vector2(86,-53), 5. + 3.*pressure, ICE)
+	_flare(c, at * Vector2(101,-3), 8. + 8.*pressure, FLAME)
+	# Speculars follow each helix. Only the front half-turn is visible.
+	for k in 5:
+		var phi := rotor + 1.32*k
+		if cos(phi) <= 0.: continue
+		var x := 163. + 29.*k
+		var y := -19. + (32. - 6.*k)*sin(phi)
+		var p := at * Vector2(x,y)
+		c.draw_line(p, at * Vector2(x+9.,y+4.), Color(LIGHT,cos(phi)),1.)
+	if pressure > .14:
+		for k in 5:
+			var u := fposmod(t*2.8 + k*.2,1.)
+			var off := Vector2(-26.-10.*k, -59.-u*76.)
+			var p := at * (off + Vector2(sin(k+t*6.)*9.,0))
+			c.draw_rect(Rect2(p,Vector2(1.2,1.7)),Color(TEMPER,pressure*(1.-u)))
 
 
-func _signal(c: CanvasItem, where: Vector2, radius: float, t: float, tint: Color) -> void:
-	for i in 4:
-		var start := i * PI * 0.5 + t * 1.6
-		c.draw_arc(where, radius, start, start + 0.83, 6, Color(INK, 0.78), 2.6)
-		c.draw_arc(where, radius, start, start + 0.83, 6, tint, 1.25)
-
-
-func _warning(squad, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> void:
-	var target: Vector2 = (m.target - cam).round()
-	var alpha := 0.52 + 0.47 * fraction
-	var warning := ICE if m.brace else DANGER
-	if m.pattern in ["bore","fault"]:
-		pass
-	elif m.pattern == "laser":
-		target = (squad.beam_end(m) - cam).round()
-		var start: Vector2 = m.p - cam
-		start = start.move_toward(target, minf(26.0, start.distance_to(target) * 0.33))
-		c.draw_line(start, target, Color(INK, 0.48), 4.0)
-		c.draw_line(start, target, Color(warning, 0.09 + fraction * 0.08), 17.5)
-		c.draw_dashed_line(start, target, Color(warning, alpha), 2.5, 5.5)
-		c.draw_line(start, start.lerp(target, fraction), LIGHT, 0.8)
-		_signal(c, target, 6.0, -t, warning)
-	else:
-		var ground := origin.y - cam.y - 1
-		for offset in squad.QUAKES:
-			if absf(m.target.x + offset - origin.x) > 168:
-				continue
-			var base := Vector2(target.x + offset, ground)
-			c.draw_rect(Rect2(base + Vector2(-12, -57), Vector2(24, 57)), Color(warning, 0.12 + 0.25 * fraction))
-			c.draw_rect(Rect2(base + Vector2(-12, -3), Vector2(24, 3)), warning)
-			c.draw_rect(Rect2(base + Vector2(-12, -4), Vector2(24 * fraction, 1.0)), LIGHT)
-			for i in 3:
-				var y := -fposmod(t * 48 + 17 * i, 52)
-				var peak := base + Vector2(0, y - 5)
-				c.draw_polyline(PackedVector2Array([peak + Vector2(-4, 3), peak, peak + Vector2(4, 3)]),
-					Color(LIGHT, alpha), 1.25)
-	# The bright pinion in each marked plate is a real attackable point.
-	for point in vents:
-		if section(point)<0 or not squad._target_visible(m,point): continue
-		var p := point - cam
-		_flare(c, p, 8.2 + sin(t * 7), ICE)
-		_signal(c, p, 5.6, t, ICE)
-		c.draw_rect(Rect2(p.round() - Vector2.ONE, Vector2(2, 2)), Color.WHITE)
-	_signal(c, head * Vector2(-26, 12) - cam, 8.0, t, ICE)
-	if m.brace:
-		_signal(c, squad.dive.actor - cam, 17, -t * 2.0, ICE)
+func _rev(c: CanvasItem, cam: Vector2, t: float) -> void:
+	var axis:=head.x.normalized()
+	var q:=smoothstep(.06,.94,fraction)
+	_flare(c,tip-cam,7.+q*11.,FLAME)
+	for j in 16:
+		var age:=fposmod(t*3.7+.618*j,1.)
+		var side:=1. if j%2==0 else -1.
+		var p:=tip-cam-axis*(21.+age*26.)+axis.orthogonal()*side*(8.+age*(j%4+1.)*4.)
+		var fume:=axis*age*9.-axis.orthogonal()*side*3.
+		c.draw_line(p,p+fume,Color(FLAME,(1.-age)*q),2.)
+	for vent in vents:
+		if section(vent)>=0:_flare(c,vent-cam,4.5+q*(2.+sin(t*19.)),ICE)
 
 
 func draw(squad, c: CanvasItem, t: float, m: Dictionary) -> void:
-	if not squad.boss_active:
+	if not squad.boss_active and not m.has("field_boss"):
 		return
 	if spine.is_empty():
 		pose(squad.dive, m, 0.0)
@@ -205,7 +186,7 @@ func draw(squad, c: CanvasItem, t: float, m: Dictionary) -> void:
 	if m.after > 0:
 		_impact(squad, c, m, cam)
 	if m.state == "charge":
-		_warning(squad, c, m, cam, t)
+		_rev(c, cam, t)
 	if m.get("roving",false):
 		if m.pattern=="fault":Borer.Fault.draw(squad,c,self,m,cam,t)
 		else:Borer.draw(c,self,m,cam,t)

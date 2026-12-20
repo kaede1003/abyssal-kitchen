@@ -46,12 +46,12 @@ func foreground(_d,_c:CanvasItem,_cam:Vector2,_t:float)->void:
 	pass
 
 
-func complete(d,choice:=0)->void:
+func complete(d,choice:=0,fanfare:=true)->void:
 	if task.get("returning",false) or d.hp<=0 or d.recovering:return
 	task.returning=true
 	task.choice=choice
 	d.hint(site.title+"  ·  安全返航",2.2)
-	Sound.fx("win")
+	if fanfare:Sound.fx("win")
 
 
 func rail(_d,drop:float)->float:

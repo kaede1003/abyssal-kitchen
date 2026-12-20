@@ -5,6 +5,7 @@ const DANGER := Color("ff7755")
 const LIGHT := Color("fff6bb")
 const INK := Color("160d27")
 const SAFE := Color("86ffeb")
+const Plumes = preload("res://game/world/warden_plumes.gd")
 const FLOOD := ["poison","magma","surf","spore","sand","roll"]
 const DROP := ["drip","cap","rock","shard","bone","cinder"]
 
@@ -22,6 +23,12 @@ func _band(c: CanvasItem, a: Vector2, b: Vector2, width: float, color: Color, ed
 	for i in 2:
 		var p := a if i==1 else b
 		var start := axis + PI*i - PI/2
+		# Hurt tests include both round caps. A player beyond the flat end
+		# of the rectangle should still see that their feet are in danger.
+		var cap := PackedVector2Array()
+		for j in 15:
+			cap.append(p + Vector2.from_angle(start + PI*j/14.)*width)
+		c.draw_colored_polygon(cap, color)
 		c.draw_arc(p,width,start,start+PI,15,edge,0.9)
 
 
@@ -30,6 +37,13 @@ func _arrow(c: CanvasItem, p: Vector2, heading: Vector2, scale: float, tone: Col
 	var turn := PackedVector2Array([p-(heading+n)*scale,p,p-(heading-n)*scale])
 	c.draw_polyline(turn,INK,2.7)
 	c.draw_polyline(turn,tone,1.15)
+
+
+func _prop(c: CanvasItem, no: int, p: Vector2, angle: float, scale: float, alpha: float) -> void:
+	var sprite := Plumes.texture(no)
+	c.draw_set_transform(p, angle, Vector2.ONE * scale)
+	c.draw_texture(sprite, -sprite.get_size()*.5, Color(Color.WHITE, alpha))
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _clock(art, c: CanvasItem, p: Vector2, r: float, t: float, q: float, shade: Color, clock: bool) -> void:
@@ -47,6 +61,7 @@ func _clock(art, c: CanvasItem, p: Vector2, r: float, t: float, q: float, shade:
 			art.halo(c,orb,17,shade,0.54)
 			c.draw_circle(orb,r*0.39,INK)
 			c.draw_arc(orb,r*0.39,0,TAU,21,shade,1.2)
+			_prop(c,11,orb,PI if side > 0 else 0.,.95,shade.a)
 	c.draw_arc(p,r*0.73,-PI/2,-PI/2+TAU*maxf(0.01,q),36,LIGHT,1.1)
 
 
@@ -65,7 +80,7 @@ func _flow(art, c: CanvasItem, a: Vector2, b: Vector2, r: float, t: float, color
 	if sand and absf(a.y-b.y)>4:
 		var clock := maxf(0.01,1.0-fade)
 		for j in 4:
-			var point := a.lerp(b,clock+j*0.18 if casting else j*0.23)
+			var point := a.lerp(b,minf(1., clock+j*0.18) if casting else j*0.23)
 			art.gem(c,point,3.6,Color(color,fade),0.2*sin(t*9+j))
 		return
 	for i in range(span+1):
@@ -119,19 +134,26 @@ func _glyph(art, c: CanvasItem, a: Vector2, b: Vector2, key: String, q: float, i
 	var ray := a.direction_to(b)
 	if key in DROP or key=="bolt":
 		var head := a.lerp(b,1.0 if active else 0.04+q*0.22)
-		art.gem(c,head,5.0,tint,0.22*sin(3*t))
-		c.draw_line(b-Vector2(8,0),b+Vector2(8,0),LIGHT,1.2)
-		if key=="cap":
-			c.draw_arc(head,8,PI,TAU,10,Color("ffa55c"),3.2)
-		if key=="bolt": art.spark(c,a,b,t,tint)
+		match key:
+			"cap": _prop(c,1,head,.23*sin(t*5),.84,tint.a)
+			"drip": _prop(c,5,head,ray.angle()+PI*.5,.91,tint.a)
+			"bone": _prop(c,12,head,.27*sin(t*4),.94,tint.a)
+			"cinder": _prop(c,15,head,.31*sin(t*4),.73,tint.a)
+			"bolt":
+				if active: art.spark(c,a,b,t,tint)
+				else: _prop(c,13,head,-.12,.94,tint.a)
+			_: art.gem(c,head,5.0,tint,0.22*sin(3*t))
+		var ledge := ray.orthogonal()*8.
+		c.draw_line(b-ledge,b+ledge,Color(LIGHT,tint.a),1.2)
 	elif key in ["chord","frost","shell"]:
 		art.gem(c,a,5.3,tint,0.18*sin(t*4+index))
 		art.gem(c,b,3.5,LIGHT,t)
 	elif key=="vine":
 		var bulge := a.lerp(b,0.25+q*0.65)
-		c.draw_circle(bulge,5.2,INK)
-		c.draw_circle(bulge,4.2,Color("ee4d68"))
-		art.dot(c,bulge-Vector2.ONE,1.2,LIGHT)
+		if active:
+			c.draw_line(a,b,Color("22533f",tint.a),4.1)
+			c.draw_line(a,b,Color("c5db5f",tint.a),1.4)
+		_prop(c,4,bulge,ray.angle()-PI*.5,.83,tint.a)
 	elif key=="tongue":
 		var end := a.lerp(b,1.0 if active else q*0.4)
 		c.draw_line(a,end,Color("922950"),5.1)
@@ -146,16 +168,23 @@ func _glyph(art, c: CanvasItem, a: Vector2, b: Vector2, key: String, q: float, i
 
 func paint(art, beast, f, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> void:
 	var is_cast: bool = m.state == "strike"
-	var time := float(m.window) - float(m.timer) if is_cast else 0.0
-	var q: float = beast.fraction
-	var tone := Color(art.tint(beast.no))
+	var time := float(m.window) - float(m.timer) if is_cast else -float(m.timer)
+	var hue := Color(art.tint(beast.no))
 	var warn := SAFE if m.brace else DANGER
-	if beast.no==13: tone = Color("fd635e") if m.flow<0 else Color("6fdcff")
+	if beast.no==13: hue = Color("fd635e") if m.flow<0 else Color("6fdcff")
+	if m.brace: hue = SAFE
 	for i in m.lanes.size():
 		var lane: Dictionary = m.lanes[i]
+		if lane.has("cut") or lane.has("sweep"): continue
 		var issued: bool = (m.fired & (1 << i)) != 0
+		# Each line owns its countdown, including reverse-order clock
+		# strikes. The last half-second always looks the same to the player.
+		var remaining := maxf(0., float(lane.delay) - time)
+		var q := clampf(1. - remaining / maxf(.01, m.duration), 0., 1.)
+		var soon := 1. - smoothstep(0., .52, remaining)
 		var fade := 1.0-clampf((time-lane.delay)/0.32,0.0,1.0) if issued else 1.0
 		if fade<0.01: continue
+		var tone := Color(hue, fade if issued else .58 + .42*q)
 		var points: Array[Vector2] = beast.capsule(f,lane)
 		var a := points[0]-cam
 		var b := points[1]-cam
@@ -166,10 +195,10 @@ func paint(art, beast, f, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) 
 			var swap := a
 			a = b
 			b = swap
-		var light := tone if issued else warn
+		var light := tone if issued else warn.lerp(LIGHT, .36*soon if not m.brace else 0.)
 		var axis := a.direction_to(b)
-		var amount := (0.06 if key in FLOOD else 0.20)*fade if issued else (0.034+0.053*q)
-		var border: float = (0.17 if key in FLOOD else 0.74)*fade if issued else (0.26+0.45*q)/(1+lane.delay)
+		var amount := (0.06 if key in FLOOD else 0.20)*fade if issued else (.025 + .046*q + .06*soon)
+		var border: float = (0.17 if key in FLOOD else 0.74)*fade if issued else .29 + .24*q + .44*soon
 		_band(c,a,b,r,Color(light,amount),Color(light,border))
 		if key == "berry":
 			for j in 7:
@@ -201,17 +230,29 @@ func paint(art, beast, f, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) 
 			art.glint(c,b,10*fade,LIGHT)
 		else:
 			if not axis.is_zero_approx():
-				c.draw_dashed_line(a,b,Color(INK,0.84),2.4,5.0)
-				c.draw_dashed_line(a,b,Color(light,0.9),1.05,5.0)
-				var count := maxi(1,floori(a.distance_to(b)/38))
+				c.draw_dashed_line(a,b,Color(INK,.65 + .25*q),2.4,5.0)
+				c.draw_dashed_line(a,b,Color(light,.58 + .4*q),1.05,5.0)
+				var count := maxi(1,floori(a.distance_to(b)/47))
 				for j in count:
-					var along := (j+fposmod(t*1.6,1.0))/count
-					_arrow(c,a.lerp(b,along),axis,3.5,light)
-			c.draw_arc(b,6,-PI/2,-PI/2+TAU*maxf(q,0.01),15,LIGHT,1.1)
+					var along := (j+fposmod(t*1.24,1.0))/count
+					_arrow(c,a.lerp(b,along),axis,2.6 + 1.2*soon,light)
+			if key not in ["clock", "eclipse"]:
+				var end := -PI/2 + TAU*maxf(q, .01)
+				c.draw_arc(b,6,-PI/2,end,20,INK,2.5)
+				c.draw_arc(b,6,-PI/2,end,20,LIGHT,1.2)
+			if soon > 0. and not m.brace:
+				# The closing ring touches the true danger radius on impact.
+				c.draw_arc(b,r + 7.*(1. - soon),0,TAU,28,Color(light,.74*soon),1.2)
 		if key not in ["clock","eclipse","berry"]:
 			_glyph(art,c,a,b,key,q,i,tone,issued,t)
-	if beast.no == 12 and not m.has("fury") and m.get("hunt_move","")=="":
+	if beast.no == 12 and not m.has("fury") and not m.has("tactic") and m.get("hunt_move","")=="":
 		var p := Vector2(m.safe_x, beast.origin.y-5)-cam
+		if m.get("tell","") != "":
+			c.draw_rect(Rect2(p - Vector2(23,47),Vector2(46,47)),Color(SAFE,.08))
+			for side in [-1,1]:
+				var lip := p + Vector2(23*side,-47)
+				c.draw_line(lip,lip + Vector2(-6*side,0),SAFE,1.6)
+				c.draw_line(lip,lip + Vector2(0,7),SAFE,1.6)
 		c.draw_line(p-Vector2(22,0),p+Vector2(22,0),INK,6.3)
 		for j in 7:
 			var bone := p+Vector2((j-3)*5.6,0)

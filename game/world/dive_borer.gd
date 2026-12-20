@@ -3,6 +3,9 @@ extends RefCounted
 ## doors and tunnels in the surrounding natural formation. The dash is
 ## committed before launch. Its hit, dust and warning use one curve.
 const Fault=preload("res://game/world/bore_fault.gd")
+const Voice=preload("res://game/world/warden_sound.gd")
+const Cascade=preload("res://game/world/bore_cascade.gd")
+const Counter=preload("res://game/world/gate_counter.gd")
 const FIRE := Color("fe652b")
 const CORE := Color("ffe9ab")
 const ICE := Color("69fff7")
@@ -129,7 +132,12 @@ static func _charge(f,m:Dictionary)->void:
 	var sign_x:int=m.heading
 	var roof:float=(d.cave.gate.y+1)*d.TILE
 	var floor_y:float=f.wyrm.floor_y(d)
-	var aim_y:=clampf(p.y,30.0,d.cave.depth*20.0-38.0)
+	# The damaged head alternates a direct bite with a lead on the pilot's
+	# ascent or descent. Reversing after the lock defeats the prediction.
+	var lead:=0.
+	if m.has("gate_pool") and m.hp*2<=m.total and m.round%2:
+		lead=clampf(d.vel.y*.26,-33.,33.)
+	var aim_y:=clampf(p.y+lead,30.0,d.cave.depth*20.0-38.0)
 	if absi(d.tile_at(p).x-d.cave.gate.x)<19 and m.p.y>=roof and m.p.y<floor_y:
 		aim_y=clampf(aim_y,roof+14.0,floor_y-14.0)
 	var gap:float=(p.x-m.p.x)*sign_x
@@ -179,10 +187,13 @@ static func _charge(f,m:Dictionary)->void:
 				m.blend_end=minf(1.0,m.blend_end/shorter)
 			break
 	m.duration=clampf(1.24-0.054*m.plates.count(0),0.89,1.24)
+	if absf(lead)>12.:m.duration=maxf(1.12,m.duration)
 	m.timer=m.duration
+	Counter.begin(m,14)
+	Cascade.book(f,m)
 	m.bore_impact=0.0
 	m.bore_sparks=0.0
-	Sound.fx("charge")
+	Voice.play(14,"windup",m.p,d.actor,-2.)
 	d.view.quake(1.6)
 
 
@@ -213,6 +224,71 @@ static func _feed(m:Dictionary,q:Vector2)->void:
 		if m.track.size()>HISTORY:m.track.pop_front()
 
 
+# Away from the vault the drill swims in existing tunnels. The head and
+# beam both stop at intact terrain. Neither can open doors or mine ore.
+static func field_lock(f,m:Dictionary)->void:
+	var d=f.dive
+	m.round+=1
+	m.bore_hit=false
+	m.pattern="laser" if m.round%2==0 else "bore"
+	m.duration=1.12 if m.hp*2<=m.total else 1.42
+	m.timer=m.duration
+	var goal:Vector2=d.actor
+	if m.hp*2<=m.total:goal+=d.vel.limit_length(118.)*.17
+	var dir:Vector2=m.p.direction_to(goal)
+	if dir.is_zero_approx():dir=Vector2(m.facing,0)
+	m.tilt=dir.angle()
+	m.roll_sign=1 if dir.x>=0 else -1
+	m.target=f._trace(m.p,dir,181.)
+	if m.pattern=="bore":
+		m.target=m.p
+		for i in range(3,176,3):
+			var q:Vector2=m.p+dir*i
+			if not f._free(q) or not d.rope.clear(m.target,q,Vector2(6,7)):break
+			m.target=q
+			if i>=m.p.distance_to(goal)+52.:break
+		Counter.begin(m,14)
+		Cascade.book(f,m)
+	Voice.play(14,"windup",m.p,d.actor,-2.)
+
+
+static func field_step(f,m:Dictionary,dt:float)->void:
+	var d=f.dive
+	Cascade.update(f,m,dt)
+	m.timer=maxf(0.,m.timer-dt)
+	if m.state=="charge":
+		if m.timer>0.:return
+		m.state="strike"
+		m.tell=""
+		Voice.play(14,"attack" if m.pattern=="laser" else "dash",m.p,d.actor)
+		if m.pattern=="laser":
+			m.target=f.beam_end(m)
+			m.timer=.3
+			m.after=.3
+			var near:=Geometry2D.get_closest_point_to_segment(d.actor,m.p,m.target)
+			if not m.brace and d.actor.distance_to(near)<=11 and f._visible(near,d.actor):
+				d.hurt(roundf(24*f._difficulty*m.damage_scale),m.p,"吞掘炽光")
+		else:
+			m.duration=maxf(.31,m.p.distance_to(m.target)/(297. if m.brace else 354.))
+			m.timer=m.duration
+		return
+	if m.pattern=="bore":
+		var before:Vector2=m.p
+		var q:=route(m,1.-m.timer/m.duration)
+		if not f._free(q) or not d.rope.clear(before,q,Vector2(6,7)):
+			m.timer=0.
+		else:
+			m.p=q
+			_feed(m,q)
+			var near:=before if q==before else Geometry2D.get_closest_point_to_segment(d.actor,before,q)
+			if not m.brace and not m.bore_hit and d.actor.distance_to(near)<22 and f._visible(near,d.actor):
+				m.bore_hit=true
+				d.hurt(roundf(28*f._difficulty*m.damage_scale),q,"吞掘突袭")
+	if m.timer<=0.:
+		m.state="idle"
+		m.cool=maxf(m.opening,1.13 if m.hp*2<=m.total else 1.53)
+
+
 static func _quarry(f,m:Dictionary,position:Vector2)->bool:
 	var d=f.dive
 	var world=d.cave
@@ -231,7 +307,7 @@ static func _quarry(f,m:Dictionary,position:Vector2)->bool:
 				d.view.burst(p,CORE,3,66.0)
 				if m.bore_sparks<=0:
 					m.bore_sparks=0.11
-					Sound.fx("break",clampf((p.x-d.actor.x)/194,-1,1))
+					Voice.rock(14,p,d.actor)
 					d.view.quake(1.6)
 					d.view.ring(p,FIRE,21,.18)
 					m.bore_impact=.13
@@ -283,11 +359,12 @@ static func _attack(f,m:Dictionary,dt:float)->void:
 		m.after=.19
 		d.view.quake(2.8)
 		d.view.ring(end,FIRE,43,.29)
-		Sound.fx("blast",clampf((end.x-d.actor.x)/227,-1,1))
+		Voice.play(14,"impact",end,d.actor,-1.)
 
 
 static func tick(f,m:Dictionary,dt:float)->void:
 	var d=f.dive
+	Cascade.update(f,m,dt)
 	if not m.has("heading"):
 		# Upgrade an active pre-orbit save at the current head, preserving
 		# an in-flight strike and the original armour and trail.
@@ -321,11 +398,14 @@ static func tick(f,m:Dictionary,dt:float)->void:
 			m.anchor_y=m.p.y
 			m.state="strike"
 			m.duration=maxf(.26,m.p.distance_to(m.target)/(413+17*m.plates.count(0)))
+			if m.has("gate_pool"):
+				m.tell=""
+				if m.get("opening",0.)>0. and m.brace:m.duration*=1.48
 			m.timer=m.duration
 			d.view.quake(4.4)
 			d.view.ring(m.p,FIRE,59,.28)
 			d.view.burst(m.p,CORE,24,117)
-			Sound.fx("roar")
+			Voice.play(14,"dash",m.p,d.actor)
 	elif m.state=="strike":
 		_attack(f,m,dt)
 	elif m.state=="turn":
@@ -335,6 +415,7 @@ static func tick(f,m:Dictionary,dt:float)->void:
 		_advance(f,m,pos,tangent.angle(),dt)
 		if m.timer<=0:
 			m.heading=-m.heading
+			m.erase("opening")
 			var aim:Vector2=m.p.direction_to(d.actor)
 			if m.round>0 and m.round%2==0 and aim.x*m.heading>.64 and m.p.distance_to(d.actor)<315 and f._visible(m.p,d.actor):
 				m.state="charge"
@@ -345,7 +426,7 @@ static func tick(f,m:Dictionary,dt:float)->void:
 				m.anchor_x=m.p.x
 				m.anchor_y=m.p.y
 				m.target=f._trace(m.p,d.actor-m.p,316)
-				Sound.fx("charge")
+				Voice.play(14,"windup",m.p,d.actor,-2.)
 			elif not Fault.prepare(f,m):_charge(f,m)
 	elif m.get("loop_phase",1.0)<1.0:
 		# The shield interrupts a turn. Finish that same bend on rebound.
@@ -358,37 +439,12 @@ static func tick(f,m:Dictionary,dt:float)->void:
 
 static func draw(c:CanvasItem,w,m:Dictionary,cam:Vector2,t:float)->void:
 	if m.pattern!="bore":return
+	Cascade.paint(c,m,cam,t)
 	var head:Vector2=m.p-cam
 	var axis:=Vector2.from_angle(m.tilt)
 	var tip:Vector2=w.tip-cam
 	var normal:=axis.orthogonal()
-	var v:=float(w.fraction)
-	if m.state=="charge":
-		var hot:=ICE if m.brace else FIRE
-		var path:=PackedVector2Array()
-		for j in 47:path.append(route(m,j/46.0)-cam)
-		c.draw_polyline(path,Color(hot,.08+v*.08),34.0)
-		for side in [-1,1]:
-			for j in range(0,45,2):
-				var delta:=path[j].direction_to(path[j+1]).orthogonal()*(20.0+4.0*(1.0-v))*float(side)
-				c.draw_line(path[j]+delta,path[j+1]+delta,Color(hot,.45+v*.52),1.0)
-		var reach:=maxf(1,path[0].distance_to(path[-1]))
-		for i in range(ceili(reach/34)):
-			var u:=fposmod((i*34.0+t*74.0)/reach,1)
-			var p:=route(m,u)-cam
-			var dir:=route(m,u-.002).direction_to(route(m,u))
-			var n:=dir.orthogonal()
-			var color:=Color(CORE if u<v else hot,.37+.56*v)
-			c.draw_polyline(PackedVector2Array([p-dir*5-n*5,p,p-dir*5+n*5]),color,1.5)
-		for j in 3:
-			var radius:=9.0+fposmod(28*(1.0-v)*2+j*9,28)
-			c.draw_arc(tip,radius,-t*4.0+j,TAU*.59-t*4.0+j,20,Color(hot,.78),1.35)
-		for j in 17:
-			var angle:=TAU*j/17.0+t*3.6
-			var dist:=6.0+fmod((1.0-v)*102+j*13,28)
-			var p:=tip+Vector2.from_angle(angle)*dist
-			c.draw_rect(Rect2(p.round(),Vector2(2,2)),Color(CORE,.88))
-	elif m.state=="strike":
+	if m.state=="strike":
 		var impact:=clampf(float(m.bore_impact)/.13,0.0,1.0)
 		for j in 19:
 			var side:int=1 if j%2 else -1

@@ -7,22 +7,20 @@ const Cast = preload("res://game/art/cast.gd")
 const Dial = preload("res://game/world/dive_instruments.gd")
 const Journal = preload("res://game/world/dive_journal.gd")
 const Overlay = preload("res://game/field/overlay.gd")
-const WINCH := Vector2(1366, 62)
-const MINI := Rect2(1193, 119, 213, 117)
-const VITALS := Rect2(18, 14, 389, 99)
-const NAVIGATOR := Rect2(1178, 14, 244, 236)
-const BELT := Rect2(515, 700, 414, 93)
-const MAGAZINE := Rect2(561, 652, 160, 43)
-const NAV_KEYS := Rect2(18, 706, 181, 87)
-const CARGO := Rect2(1178, 706, 244, 87)
-const BOSS := Rect2(231, 713, 920, 78)
-const RAID_BELT := Rect2(515,14,414,93)
-const RAID_MAGAZINE := Rect2(945,38,160,43)
-const FACE := Vector2(70, 60)
-const MEDALS := Vector2(1230, 754)
-const BAG := Vector2(1310, 754)
-const MAP := Vector2(68, 751)
-const HOME := Vector2(150, 751)
+const Enamel = preload("res://game/world/dive_enamel.gd")
+const ShellDock = preload("res://game/world/shell_dock.gd")
+const BossDial = preload("res://game/world/encounter_meter.gd")
+const WINCH := Vector2(1171, 163)
+const MINI := Rect2(1224, 111, 191, 106)
+const HEALTH := Rect2(1032, 12, 306, 39)
+const AIR := Rect2(1032, 51, 306, 40)
+const MAGAZINE := Rect2(20, 109, 160, 39)
+const BOSS := Rect2(394, 709, 652, 84)
+const FACE := Vector2(1384, 52)
+const MEDALS := Vector2(1237, 758)
+const BAG := Vector2(1305, 758)
+const MAP := Vector2(52, 758)
+const HOME := Vector2(120, 758)
 const TOOLS := ["drill", "weapon", "med", "air", "bomb"]
 const SUPPLY := ["med", "air", "bomb"]
 const ALERT := Color("ff817e")
@@ -39,6 +37,10 @@ var _last_weapon := ""
 var _in_battle := false
 var _opponent:Dictionary={}
 var _trailing := 0.0
+var _health_tail := 0.0
+var _battle_key := ""
+var _weapon_label := ""
+var _volley_index := 0
 
 
 # Round controls use their drawn footprint. Their corners remain interactive
@@ -115,7 +117,15 @@ class SurveyTip extends Control:
 			return "A / D 移动     空格跳跃\nS 下钻     W 收绳     按住 F 喷气"
 		for foe in dive.fauna.mobs:
 			var boss: bool = foe.kind == "boss"
-			if boss and not dive.fauna.boss_active: continue
+			if foe.has("field_boss"):
+				if foe.field_lost > 0.: continue
+				for part in dive.fauna._targets(foe, false):
+					if p.distance_to(Vector2(part.x,part.y)) <= part.z:
+						return "%s    %d / %d" % [foe.field_title, foe.hp, foe.total]
+				continue
+			if foe.has("familiar") and p.distance_to(foe.p) < 10.:
+				return dive.fauna.Skills.NAMES[foe.familiar]
+			if boss and not dive.fauna.boss_active and not foe.has("gate_pool"): continue
 			if not boss and not foe.has("hunt") and p.distance_squared_to(foe.p)>324: continue
 			var near:=false
 			var section:=-2
@@ -127,36 +137,14 @@ class SurveyTip extends Control:
 				if foe.has("plates"):section=dive.fauna.wyrm.section(point)
 				break
 			if near:
-				if foe.has("hunt"):return foe.hunt_title+" · "+foe.trait_name+"\n"+foe.hunt_hint
+				if boss and not dive.fauna.boss_active: return dive.fauna.gate_hint()
+				if foe.has("hunt"):return foe.hunt_title
 				var name_text: String = dive.fauna.boss_name() if boss else dive.fauna.STATS[foe.kind][0]
 				if foe.get("elite",0)>0:
 					name_text=dive.fauna.Elites.HOMES[foe.elite][2]
-				if section>=0:
-					return "%s · 节甲\n%s"%[name_text,dive.fauna.boss_hint()]
-				if section==-1:
-					name_text+=" · 颅甲" if foe.plates.count(0)<6 else " · 头部"
-				var action := "右键攻击     K 自动锁定"
-				match foe.kind:
-					"boss": action = dive.fauna.boss_hint()
-					"hound": action = dive.fauna.Hound.HINT
-					"sun_tail","fruit_ape","skater": action = dive.fauna.Native.INFO[foe.kind]
-					"mole": action = "听见钻声会掘开脆岩，致密岩能挡住它。"
-					"crab": action = "涨水时逃往高处，逃跑时受双倍伤害。"
-					"bat": action = "翅膀沾水会坠地，此时受双倍伤害。"
-					"golem": action = "引水冷却或排空熔岩，破甲后受双倍伤害。"
-				match int(foe.get("elite",0)):
-					26: action="钳击向两边扫过地面，收绳越过波峰。"
-					58: action="地刺会锁住三处落点，撤向空隙或攀高。"
-					92: action="炉心喷出三束射线。避开标线，引水冷却。"
-				if foe.get("elite",0)>0:
-					if foe.has("snare"):action+="\n"+dive.fauna.Elites.Anchor.NOTE
-					if dive.fauna.Elites.Forms.applies(foe):action+="\n绕开金甲，趁青环亮起反击。"
-					var zone:int=dive.fauna.Elites.Salvo.biome()
-					if zone>=0:action+="\n"+dive.fauna.Elites.Salvo.HINTS[zone]
-				var tactics:=preload("res://game/world/district_hunters.gd").hint(foe)
-				if not tactics.is_empty():action+="\n"+tactics
-				if boss or foe.get("elite",0)>0:return name_text+"\n"+action
-				return "%s    %d / %d\n%s" % [name_text, foe.hp, foe.total, action]
+				if section>=0:name_text+=" · 节甲"
+				if section==-1:name_text+=" · 颅甲" if foe.plates.count(0)<6 else " · 头部"
+				return "%s    %d / %d" % [name_text,foe.hp,foe.total]
 		var tile: Vector2i = dive.tile_at(p)
 		if "ambience" in dive:
 			var vent_tip:String=dive.ambience.tip(dive,tile)
@@ -209,17 +197,17 @@ func setup(screen) -> void:
 	survey.dive = dive
 	UI.place(_rail, survey, UI.RECT, Control.MOUSE_FILTER_PASS)
 	_last_weapon = Game.s.weapon
-	_target("health", Rect2(119, 19, 284, 44))
-	if "support" in dive and dive.support.kit>=0:_target("aux",Rect2(22,122,233,39))
-	_target("air_stat", Rect2(119, 63, 284, 45))
-	_round("chef", FACE, 50, dive.toggle_card.bind("chef"))
-	_target("position", Rect2(1183, 18, 140, 90), dive.toggle_card.bind("map"))
+	_target("health", HEALTH)
+	if "support" in dive and dive.support.kit>=0:_target("aux",Rect2(20,109,233,39))
+	_target("air_stat", AIR)
+	_round("chef", FACE, 42, dive.toggle_card.bind("chef"))
+	_target("position", Rect2(1218, 223, 203, 39), dive.toggle_card.bind("map"))
 	_target("minimap", MINI.grow(6), dive.toggle_card.bind("map"))
-	_round("rope", WINCH, 40, dive.jet_tap)
-	_round("map", MAP, 35, dive.toggle_card.bind("map"))
-	_round("return", HOME, 35, dive.toggle_card.bind("return"))
-	_round("medals", MEDALS, 36, dive.toggle_card.bind("medals"))
-	_round("pack", BAG, 38, dive.toggle_card.bind("pack"), true)
+	_round("rope", WINCH, 39, dive.jet_tap)
+	_round("map", MAP, 30, dive.toggle_card.bind("map"))
+	_round("return", HOME, 30, dive.toggle_card.bind("return"))
+	_round("medals", MEDALS, 30, dive.toggle_card.bind("medals"))
+	_round("pack", BAG, 33, dive.toggle_card.bind("pack"), true)
 	for i in TOOLS.size():
 		var id: String = TOOLS[i]
 		var activate: Callable
@@ -229,9 +217,12 @@ func setup(screen) -> void:
 			activate = _swap
 		else:
 			activate = dive.use_supply.bind(id)
-		_round(id, _tool_at(i), 37, activate)
+		_round(id, _tool_at(i), 32, activate)
 	_target("magazine", MAGAZINE, dive.reload_weapon)
 	_target("boss", BOSS)
+	if "free_guard" in dive.fauna and dive.fauna.free_guard.enabled:
+		_target("conch", Rect2(20, 110, 79, 46), dive.summon_guard)
+		_target("conch_target", Rect2(101, 110, 204, 46), dive.cycle_guard)
 	_dialogs = UI.layer(self, UI.RECT, true)
 	_dialogs.hide()
 	tick(0.0)
@@ -239,26 +230,19 @@ func setup(screen) -> void:
 
 func _select_drill() -> void:
 	_hand = "drill"
-	_align_tools()
+	queue_redraw()
 
 
 func _swap() -> void:
 	dive.swap_weapon()
 	_hand = "weapon"
-	_align_tools()
+	_sample = 0.0
+	_weapon_label = dive.weapon_stats().get("mode", Game.item_name(Game.s.weapon))
+	queue_redraw()
 
 
 func _tool_at(i: int) -> Vector2:
-	var belt:=RAID_BELT if _in_battle else BELT
-	return belt.position + Vector2(47 + 79 * i, 46 - (6 if TOOLS[i] == _hand else 0))
-
-
-func _align_tools() -> void:
-	for i in TOOLS.size():
-		var key: String = TOOLS[i]
-		var target: RoundTarget = _regions[key]
-		target.position = _tool_at(i) - Vector2.ONE * target.radius
-	queue_redraw()
+	return Vector2(51 + 68 * i, 68)
 
 
 func _register(id: String, target: Control) -> void:
@@ -302,6 +286,9 @@ func _tooltips() -> void:
 		for target in _regions.values():
 			target.tooltip_text = ""
 		return
+	if _regions.has("conch"):
+		_regions.conch.tooltip_text = "4  唤潮螺  ·  在地下召唤守卫\n手采晶矿或击败精英可补充唤潮螺"
+		_regions.conch_target.tooltip_text = "5  切换召唤目标"
 	_regions.chef.tooltip_text = "主厨机器人    ·    C 人物装备"
 	_regions.medals.tooltip_text = "星港勋章    ·    H 成就"
 	_regions.drill.tooltip_text = "冲击钻    ·    按住朝前钻\n鼠标左键凿岩，J 加方向键定向开凿。"
@@ -323,7 +310,7 @@ func _tooltips() -> void:
 	_regions.weapon.tooltip_text = "%s    攻击 %s    间隔 %.2f 秒\nQ 换用%s    C 查看配件\n右键攻击    K 自动锁定" % [
 		gun.get("mode",Game.item_name(Game.s.weapon)),values,gun.cooldown,Game.item_name(Game.Arsenal.spare(Game.s))]
 	if not gun.has("mode"):_regions.weapon.tooltip_text+=preload("res://game/world/reef_gun.gd").suffix(Game.s,gun.id)
-	if gun.id=="blade":_regions.weapon.tooltip_text+="\n瞄准蓄力将满的敌人，金光亮时点按反击。"
+	if gun.id=="blade":_regions.weapon.tooltip_text+="\n在敌人出手前点按反击。"
 	_regions.weapon.tooltip_text+="\n连续击破三个敌人可补充喷气燃料。"
 	if dive.has_method("mode_tip") and not dive.mode_tip().is_empty():
 		_regions.weapon.tooltip_text+="\n"+dive.mode_tip()
@@ -343,15 +330,12 @@ func _tooltips() -> void:
 		str(Game.weight()), int(Game.attr("weight")), Game.volume(), int(Game.attr("volume"))]
 	_regions.map.tooltip_text = "Tab / M  ·  洞穴图与回收信标"
 	_regions["return"].tooltip_text = "R 收绳返航    ·    结束当天探索"
-	if _opponent.has("hunt"):
-		_regions.boss.tooltip_text=_title()+"\n"+_opponent.hunt_hint
-		return
-	_regions.boss.tooltip_text = _title() if _opponent.get("elite",0)>0 else _title()+"\n"+dive.fauna.boss_hint()
-	if _opponent.has("snare"):_regions.boss.tooltip_text+="\n"+dive.fauna.Elites.Anchor.NOTE
+	_regions.boss.tooltip_text = _title()
 
 
 func _title()->String:
-	if _opponent.has("hunt"):return _opponent.hunt_title+" · "+_opponent.trait_name
+	if _opponent.has("field_boss"): return _opponent.field_title
+	if _opponent.has("hunt"):return _opponent.hunt_title
 	var rank:=int(_opponent.get("elite",0))
 	return dive.fauna.Elites.HOMES[rank][2] if rank>0 else dive.fauna.boss_name()
 
@@ -366,6 +350,8 @@ func _encounter()->Dictionary:
 	if "convoy" in dive:
 		var raider:Dictionary=dive.convoy.meter()
 		if not raider.is_empty():return raider
+	if "free_guard" in dive.fauna and not dive.fauna.free_guard.active.is_empty():
+		return dive.fauna.free_guard.active
 	if dive.fauna.boss_active and not dive.fauna.guardian.is_empty():
 		return dive.fauna.guardian
 	if "dens" in dive.fauna and dive.fauna.hunting():
@@ -394,36 +380,50 @@ func _fraction() -> float:
 func tick(dt: float) -> void:
 	if "reef" in dive:_rail.visible=dive.card.is_empty() and dive.reef.performance()==null
 	var previous := _hand
+	var switched: bool = Game.s.weapon != _last_weapon
 	if drill_held() or dive.drill_cell != dive.NONE:
 		_hand = "drill"
-	elif dive.firing > 0.0 or Game.s.weapon != _last_weapon:
+	elif dive.firing > 0.0 or switched:
 		_hand = "weapon"
 	_last_weapon = Game.s.weapon
 	_regions.magazine.visible=Game.Arsenal.Magazines.FEEDS.has(Game.s.weapon)
 	if _regions.has("aux"):
-		var busy:bool=dive.ambience.corrosion>0 or dive.fauna.rhythm.left>0.
-		_regions.aux.position.y=162. if busy else 122.
-	_opponent=_encounter()
-	var switch_layout:=_has_boss()!=_in_battle
-	if switch_layout:
-		_in_battle=not _in_battle
-		_regions.boss.visible=_in_battle
-		_regions.magazine.position=(RAID_MAGAZINE if _in_battle else MAGAZINE).position
-		_trailing=_fraction() if _in_battle else 0.0
-		_sample=0.0
+		var busy: bool = _regions.magazine.visible or dive.fauna.rhythm.left > 0.
+		_regions.aux.position.y = 155.0 if busy else 109.0
+	_opponent = _encounter()
+	_in_battle = _has_boss()
+	if _regions.has("conch"):
+		var shown: bool = dive.fauna.free_guard.unlocked() and not _in_battle and not dive.recovering
+		var y := 110.
+		if _regions.magazine.visible or dive.fauna.rhythm.left > 0.: y += 46.
+		if _regions.has("aux"): y += 46.
+		for id in ["conch","conch_target"]:
+			_regions[id].visible = shown
+			_regions[id].position.y = y
+	# Meter snapshots from the reef/convoy are new dictionaries every
+	# frame. Identity must survive a phase change, but never a new foe.
+	var key := BossDial.identity(_opponent) if _in_battle else ""
+	if key != _battle_key:
+		_battle_key = key
+		_regions.boss.visible = _in_battle
+		_trailing = _fraction() if _in_battle else 0.0
+		_sample = 0.0
 	if _in_battle:
-		var level:=_fraction()
-		_trailing=maxf(level,_trailing-dt*.29) if Game.settings.motion else level
-	if previous != _hand or switch_layout:
-		_align_tools()
+		var level := _fraction()
+		_trailing = maxf(level, _trailing - dt * .29) if Game.settings.motion else level
+	var hp := clampf(float(dive.hp) / dive.hp_max, 0, 1)
+	_health_tail = maxf(hp, _health_tail - dt * .48) if Game.settings.motion else hp
+	if previous != _hand or switched:
+		_sample = 0.0
 	for i in range(_notes.size() - 1, -1, -1):
 		_notes[i].age += dt
-		if _notes[i].age >= 1.04:
+		if _notes[i].age >= _notes[i].get("life", 1.04):
 			_notes.remove_at(i)
 	_sample -= dt
 	if _sample <= 0.0:
 		_sample = 0.16
 		_regions.boss.visible = _has_boss()
+		_weapon_label = dive.weapon_stats().get("mode", Game.item_name(Game.s.weapon))
 		_tooltips()
 	queue_redraw()
 
@@ -440,6 +440,8 @@ func _draw() -> void:
 	if _regions.has("aux"):_support()
 	_bearing()
 	_equipment()
+	if _regions.has("conch") and _regions.conch.visible:
+		ShellDock.paint(self, _regions.conch.position, dive.fauna.free_guard, _active)
 	if _has_boss():
 		_guardian()
 	elif "hearth" in dive:dive.hearth.meter(self)
@@ -453,7 +455,9 @@ func _support()->void:
 	var hue:Color=[Dial.CYAN,Dial.WARM,Dial.SEA][unit.kit]
 	Dial.backing(self,Rect2(pos,Vector2(233,39)),12.)
 	Cast.item(self,pos+Vector2(25,20),unit.ICONS[unit.kit],1.9)
-	Dial.readout(self,pos+Vector2(97,20),unit.summary(),figure_px(17),hue)
+	var label: String = unit.summary()
+	var px := L10n.fit(UI.FONT, L10n.t(label), 107, figure_px(17), 10)
+	Dial.readout(self, pos + Vector2(99, 20), label, px, hue)
 	var origin:=pos+Vector2(162,20)
 	if unit.kit==0:
 		var w:float=57.*clampf(s.heat/(3. if unit.level==1 else 2.),0.,1.)
@@ -479,20 +483,17 @@ func _rhythm() -> void:
 		return
 	var ratio := clampf(r.left / r.GRACE, 0.0, 1.0)
 	var tone: Color = r.FINISH if r.streak >= 2 else r.COUNTER
-	var box := Rect2(22, 121, 176, 30)
-	draw_style_box(UI.box(Color("081526e2"), Color(tone, 0.78), 10, 1), box)
-	Dial.caption(self, Vector2(52, 134), "连击", 14, Color("cde2ec"), 2)
+	var box := Rect2(188 if _regions.magazine.visible else 20, 110, 167, 36)
+	var at := box.position + Vector2(0, 18)
+	Dial.cut(self, box, Color("081526e2"), 7)
+	Dial.caption(self, at + Vector2(33, 0), "连击", 15, Color("cde2ec"), 2)
 	for k in 3:
-		var c := Vector2(88 + k * 21, 134)
+		var center := at + Vector2(70 + k * 19, 0)
 		var lit: bool = k < r.streak
-		var d := 5.5 if lit else 4.2
-		var pts := PackedVector2Array([c + Vector2(0, -d), c + Vector2(d, 0), c + Vector2(0, d), c + Vector2(-d, 0)])
-		draw_colored_polygon(pts, tone if lit else Color("33495e"))
-		if lit:
-			draw_circle(c, 1.7, Color("fff8de"))
-	var bar_bg := Rect2(146, 131, 42, 6)
-	draw_rect(bar_bg, Color("1c2c40"))
-	draw_rect(Rect2(bar_bg.position, Vector2(maxf(2.0, bar_bg.size.x * ratio), bar_bg.size.y)), tone)
+		var b := Rect2(center - Vector2.ONE * 6, Vector2.ONE * 12)
+		Dial.cut(self, b, tone if lit else Color("33495e"), 5)
+		if lit: draw_circle(center, 1.7, Color("fff8de"))
+	Dial.glass(self, at + Vector2(123, 0), 35, ratio, tone)
 
 
 static func figure_px(regular:int)->int:
@@ -500,17 +501,16 @@ static func figure_px(regular:int)->int:
 
 
 func _vitals() -> void:
-	Dial.backing(self, VITALS)
-	Dial.portrait(self, FACE, int(Game.s.get("look", 0)), _active == "chef")
-	var scarce: bool = dive.hp <= dive.hp_max * 0.2
+	var hp := clampf(float(dive.hp) / dive.hp_max, 0.0, 1.0)
+	var scarce := hp <= .2
 	var low: bool = dive.oxygen <= 25.0
-	Dial.heart(self, Vector2(140, 43))
-	Dial.oxygen(self, Vector2(140, 84))
-	Dial.glass(self, Vector2(159, 43), 148, dive.hp / dive.hp_max, Dial.CORAL, _active == "health")
-	Dial.glass(self, Vector2(159, 84), 148, dive.oxygen / dive.air_max, ALERT if low else Dial.CYAN, _active == "air_stat")
-	Dial.readout(self, Vector2(374, 43), str(ceili(dive.hp)), figure_px(28), ALERT if scarce else Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(374, 84), str(ceili(dive.oxygen)), figure_px(28), ALERT if low else Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(385, 88), "s", 18, Dial.CYAN)
+	Dial.shadow(self, Vector2(1228, 48), Vector2(594, 142), Color("071225e8"))
+	Enamel.hearts(self, Vector2(1035, 20), hp, _health_tail, scarce)
+	Enamel.oxygen(self, Vector2(1035, 62), dive.oxygen / dive.air_max, ALERT if low else Dial.CYAN)
+	Dial.readout(self, Vector2(1332, 31), str(ceili(dive.hp)), figure_px(25), ALERT if scarce else (Dial.CORAL if _active == "health" else Dial.WHITE), HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(1319, 68), str(ceili(dive.oxygen)), figure_px(23), ALERT if low else (Dial.CYAN if _active == "air_stat" else Dial.WHITE), HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(1327, 71), "s", 18, Dial.CYAN)
+	Dial.portrait(self, FACE, int(Game.s.get("look", 0)), _active == "chef")
 
 
 func _bearing() -> void:
@@ -519,12 +519,14 @@ func _bearing() -> void:
 	var title: String = regions.NAMES[regions.zone_at(cell.x,cell.y,Game.cave_seed(),Game.s.climate)] if dive.depth>0 else "地表井口"
 	var amount: float = clampf(dive.rope.length / maxf(dive.rope.max_length, 1.0), 0.0, 1.0)
 	var color := ALERT if amount >= 0.97 else (Dial.SEA if dive.suspended else Color("ffcb73"))
-	Dial.backing(self, NAVIGATOR)
+	Enamel.minimap(self, MINI, _active == "minimap")
 	Journal.minimap(self, dive, MINI)
-	var label_px:=L10n.fit(UI.FONT,L10n.t(title),120,22,10)
-	Dial.readout(self, Vector2(1308, 44), title, label_px, Color("ceebf5") if _active != "position" else Dial.CYAN, HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(1284, 79), str(dive.depth), figure_px(32), Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(1302, 82), "m", 20, Dial.FG)
+	Dial.shadow(self, Vector2(1320, 240), Vector2(304, 62), Color("071223e0"))
+	var label_px := L10n.fit(UI.FONT, L10n.t(title), 115, figure_px(18), 10)
+	Dial.readout(self, Vector2(1223, 242), title, label_px, Color("ceebf5") if _active != "position" else Dial.CYAN, HORIZONTAL_ALIGNMENT_LEFT)
+	Dial.readout(self, Vector2(1394, 240), str(dive.depth), figure_px(23), Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(1407, 242), "m", 17, Dial.FG)
+	draw_circle(WINCH, 35, Color("081428cf"))
 	if _active == "rope":
 		Dial.shadow(self, WINCH, Vector2(113, 113), Color("64e8ed36"))
 	var start := PI * 0.72
@@ -540,25 +542,19 @@ func _bearing() -> void:
 	if fuel>0:draw_arc(WINCH,24,PI*.82-PI*.64*fuel,PI*.82,32,tint,3.5,true)
 	if fuel<.999 or _active=="rope":
 		var label:="喷气   %.2f s"%dive.jet_fuel
-		var r:=Rect2(1187,257,226,37)
+		var r:=Rect2(1187,269,226,37)
 		Dial.backing(self,r,11.)
-		Dial.readout(self,Vector2(1257,275),label,L10n.fit(UI.FONT,L10n.t(label),130,figure_px(17)),tint)
+		Dial.readout(self,Vector2(1257,287),label,L10n.fit(UI.FONT,L10n.t(label),130,figure_px(17)),tint)
 		var x:=1334.
-		draw_rect(Rect2(x,272,67,7),Color("365167"))
-		draw_rect(Rect2(x,272,67*fuel,7),tint)
-		if dive.jet_delay>0. and dive.grounded:draw_rect(Rect2(x,272,2,7),Dial.WARM)
+		draw_rect(Rect2(x,284,67,7),Color("365167"))
+		draw_rect(Rect2(x,284,67*fuel,7),tint)
+		if dive.jet_delay>0. and dive.grounded:draw_rect(Rect2(x,284,2,7),Dial.WARM)
 
 
 func _tool(id: String, icon: String, at: Vector2, size: float, selected := false) -> void:
 	var hot := _active == id
-	var v := size + (3.0 if hot else 0.0)
-	if hot or selected:
-		var tint := Color("71e9e542") if hot else Color("ffbf6142")
-		Dial.shadow(self, at, Vector2(88, 84), tint)
-	Cast.item(self, at, icon, v / 12.0)
-	if selected or hot:
-		Dial.capsule(self, at + Vector2(0, v * 0.5 + 9), 48 if selected else 19, 4,
-			Dial.CYAN if hot else Color("ffe6ad"))
+	Enamel.tile(self, at, selected, hot, id not in TOOLS)
+	Cast.item(self, at, icon, (size + (2.0 if hot else 0.0)) / 12.0)
 
 
 func _magazine() -> void:
@@ -567,7 +563,7 @@ func _magazine() -> void:
 	var slot:Dictionary=Game.s.magazines[id]
 	var spec:Dictionary=Game.Arsenal.Magazines.FEEDS[id]
 	var tone:Color=Game.Arsenal.TINT[id]
-	var plate:=RAID_MAGAZINE if _in_battle else MAGAZINE
+	var plate:=MAGAZINE
 	var x:=int(plate.get_center().x)
 	var y:=int(plate.get_center().y)
 	Dial.backing(self,plate,14)
@@ -589,26 +585,26 @@ func _magazine() -> void:
 
 func _equipment() -> void:
 	_magazine()
-	Dial.backing(self, RAID_BELT if _in_battle else BELT, 21)
-	Dial.backing(self, NAV_KEYS)
-	Dial.backing(self, CARGO)
+	var label := _weapon_label if _hand == "weapon" else "冲击钻"
+	var px := L10n.fit(UI.FONT, L10n.t(label), 326, figure_px(18))
+	Dial.caption(self, Vector2(187, 17), label, px, Enamel.GOLD, 5)
 	for i in TOOLS.size():
 		var id: String = TOOLS[i]
 		var key: String = Game.s.weapon if id == "weapon" else id
 		var at := _tool_at(i)
-		_tool(id, key, at, 54 if _hand == id else 45, _hand == id)
+		_tool(id, key, at, 49 if _hand == id else 42, _hand == id)
 		if id in SUPPLY:
 			if id=="med" and dive.repair_wait>0.0:
 				draw_arc(at,29.0,-PI*.5,-PI*.5+TAU*dive.repair_wait/dive.REPAIR_WAIT,40,ALERT,3,true)
 			var count := int(Game.s.consumables.get(id, 0))
-			Dial.readout(self, at + Vector2(24, 20), str(count), 23, Dial.WHITE if count > 0 else Color("b5bdc4"))
+			Dial.readout(self, at + Vector2(17, 17), str(count), figure_px(18), Dial.WHITE if count > 0 else Color("b5bdc4"))
 		elif id == "weapon" and dive.strike_cooldown > 0:
 			var speed := maxf(.05,dive.strike_interval)
 			var fraction := clampf(dive.strike_cooldown / speed, 0.0, 1.0)
 			draw_arc(at, 31.0, -PI / 2.0, -PI / 2.0 + TAU * fraction, 48, Dial.CYAN, 2.5, true)
 	for i in Game.s.modules.size():
 		var part:String=Game.s.modules[i]
-		var point:=_tool_at(1)+Vector2(26-52*i,-24)
+		var point:=_tool_at(1)+Vector2(22-44*i,-22)
 		draw_circle(point,10.5,Dial.BLACK)
 		Cast.item(self,point,part,1.52)
 		if part=="siphon" and dive.siphon_timer>0:
@@ -628,54 +624,12 @@ func _equipment() -> void:
 	var full: bool = weight >= 1.0 or volume >= capacity
 	if weight >= 0.75:
 		draw_arc(BAG, 33, -0.98 * PI, -0.98 * PI + 0.96 * PI * weight, 32, ALERT if full else Dial.WARM, 3, true)
-	Dial.readout(self, Vector2(1374, 754), str(volume), 24, ALERT if full else Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(1376, 755), "/%d" % capacity, 19, Dial.FG, HORIZONTAL_ALIGNMENT_LEFT)
+	Dial.readout(self, Vector2(1374, 758), str(volume), 24, ALERT if full else Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(1376, 759), "/%d" % capacity, 19, Dial.FG, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _guardian() -> void:
-	# Single continuous pool, including every attached plate and the skull.
-	# A short amber afterimage communicates the size of the last hit.
-	var m:Dictionary=_opponent
-	var ward:bool=m.get("ward",0)==1
-	var gold:=Color("ffc471") if ward else Color("dea578")
-	var width:=BOSS.size.x-64
-	var mid:=BOSS.get_center()+Vector2(0,16)
-	var end:=Vector2(width*.5,0)
-	var hot:=_active=="boss"
-	var height:=18.0 if hot else 16.0
-	Dial.shadow(self,mid-Vector2(0,9),Vector2(BOSS.size.x+144,119),Color("050d1ad8"))
-	Dial.capsule(self,mid+Vector2.DOWN*2,width+12,height+15,Color("050b17"))
-	Dial.capsule(self,mid,width+8,height+8,gold)
-	Dial.capsule(self,mid,width+5,height+5,Dial.BLACK)
-	Dial.capsule(self,mid,width,height,Color("331e31"))
-	var tone:=Color("f8b949") if ward else Color("ec505e")
-	var filled:=width*_fraction()
-	var trail:=width*_trailing
-	if trail>filled+.4:
-		Dial.capsule(self,mid-end+Vector2(trail*.5,0),trail,height,Color("ffda91"))
-	if filled>.5:
-		var p:=mid-end+Vector2(filled*.5,0)
-		Dial.capsule(self,p,filled,height,tone.darkened(.26))
-		Dial.capsule(self,p-Vector2(0,1),filled,height-3,tone)
-		if filled>13:
-			Dial.capsule(self,p-Vector2(0,4),filled-9,3,tone.lightened(.42))
-			Dial.shadow(self,mid-end+Vector2(filled-6,0),Vector2(40,37),Color("ffdc9597"))
-	var label:=mid-Vector2(0,35)
-	var title:=_title()
-	Dial.readout(self,label,title,25,Dial.WHITE)
-	var inset:=UI.FONT.get_string_size(L10n.t(title),HORIZONTAL_ALIGNMENT_LEFT,-1,25).x*.5+21
-	for side in [-1,1]:
-		var dx:=Vector2(side,0)
-		var jewel:=mid+dx*(width*.5+4)
-		var corners:=PackedVector2Array([Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT])
-		draw_colored_polygon(Transform2D(0,Vector2(17,17),0,jewel)*corners,Dial.BLACK)
-		draw_colored_polygon(Transform2D(0,Vector2(14,14),0,jewel)*corners,gold)
-		draw_colored_polygon(Transform2D(0,Vector2(10,10),0,jewel)*corners,Color("652638"))
-		draw_colored_polygon(Transform2D(0,Vector2(6,7),0,jewel)*corners,Color("ffde9a") if ward else Color("ff786b"))
-		draw_line(jewel-Vector2(0,4),jewel+Vector2(0,1),Dial.WHITE,2)
-		var barb:=label+dx*inset
-		draw_colored_polygon(PackedVector2Array([barb-dx*6,barb+Vector2.UP*4,barb+dx*6,barb+Vector2.DOWN*4]),gold)
-		draw_line(barb+dx*9,barb+dx*58,Color(gold,.72),1.6)
+	BossDial.paint(self, _opponent, _title(), _fraction(), _trailing, _active == "boss")
 
 
 func _status() -> void:
@@ -684,9 +638,9 @@ func _status() -> void:
 	if dive.ambience.corrosion>0 and not dive.recovering:
 		var burn:="毒水" if dive.ambience.liquid_contact else "毒雾"
 		var hue:=Color("d8ef81")
-		Dial.backing(self,Rect2(208,120,196,36),12.)
+		Dial.backing(self,Rect2(386,35,196,36),12.)
 		var poison:=burn+"  −%d / 秒"%dive.ambience.corrosion
-		Dial.readout(self,Vector2(306,137),poison,L10n.fit(UI.FONT,L10n.t(poison),182,figure_px(19)),hue)
+		Dial.readout(self,Vector2(484,52),poison,L10n.fit(UI.FONT,L10n.t(poison),182,figure_px(19)),hue)
 	if dive.recovering:
 		line = "返航中"
 		tint = Dial.SEA
@@ -708,7 +662,8 @@ func _status() -> void:
 		line = "牵引绳已绷紧"
 		tint = Dial.WARM
 	if not line.is_empty():
-		Dial.caption(self, Vector2(720, 141 if _in_battle else (619 if _regions.magazine.visible else 666)), line, L10n.fit(UI.FONT,L10n.t(line),810,figure_px(21)), tint, 7)
+		var px := L10n.fit(UI.FONT, L10n.t(line), 670 if _in_battle else 810, figure_px(21))
+		Dial.caption(self, Vector2(720, 90 if _in_battle else 666), line, px, tint, 7)
 
 
 # Keep the face, the cable and telegraphs visible at automatic fire rates.
@@ -724,24 +679,39 @@ func guardian_hit(at:Vector2,value:int,prefix:String,ink:Color)->void:
 			total+=int(old.total)
 			count+=int(old.volley)
 		_notes.remove_at(i)
-	var sign_x:=1. if at.x>=dive.actor.x else -1.
-	var p:=at+Vector2(sign_x*39.,-12.)
-	var label:=prefix+str(total)
-	if count>1:label="连击 "+str(total)
-	if _notes.size()>=9:_notes.pop_front()
-	_notes.append({"p":p,"text":label,"age":0.,"color":ink,
-		"volley":count,"prefix":prefix,"total":total})
+	var side := 1.0 if at.x >= dive.actor.x else -1.0
+	var p := at + Vector2(side * 23, -9)
+	var label := prefix + str(total)
+	if count > 1: label = str(total)
+	_append_number(p, label, ink, false, not prefix.is_empty())
+	_notes.back().merge({"volley":count, "prefix":prefix, "total":total})
+
+
+func _append_number(p: Vector2, label: String, ink: Color, incoming: bool, strong: bool) -> void:
+	# Deterministic lanes. Presentation must never advance combat RNG or
+	# change the aim of the next projectile in a recording.
+	var side := -1.0 if p.x < dive.actor.x else 1.0
+	if incoming: side = -1.0 if dive.actor.x - dive.view.cam.x > 240.0 else 1.0
+	_volley_index = (_volley_index + 1) % 3
+	var color := Color("ff6b6b") if incoming else (Color("ffe96e") if strong else Color("ffb55e"))
+	if label.contains("+"): color = ink
+	var size := 28 if strong or incoming else 23
+	if _notes.size() >= 9: _notes.pop_front()
+	_notes.append({"p":p, "text":label, "age":0.0, "color":color, "size":size,
+		"life":.90 if incoming else .75, "drift":side * (24 + 14 * _volley_index)})
 
 
 func float_text(p: Vector2, text: String, color: Color, pickup: bool = false) -> void:
+	if not pickup:
+		var heal := text.begins_with("生命 +") or text.begins_with("氧气 +")
+		var special := text.begins_with("击穿 ") or text.begins_with("岩击 ") or text.begins_with("反戈 ")
+		if text.is_valid_int() or heal or special:
+			_append_number(p, text, color, text.begins_with("-"), special)
+			return
 	if pickup and absf(p.x - dive.actor.x) < 21.0:
 		p.x = dive.actor.x + (32.0 if dive.actor.x - dive.view.cam.x < 380.0 else -32.0)
-	for note in _notes:
-		if absf(note.p.x - p.x) < 41.0 and absf(note.p.y - p.y) < 35.0:
-			note.p.y -= 8
-	if _notes.size() >= 9:
-		_notes.pop_front()
-	_notes.append({"p": p, "text": text, "age": 0.0, "color": color})
+	if _notes.size() >= 9: _notes.pop_front()
+	_notes.append({"p":p, "text":text, "age":0.0, "color":color, "life":1.04})
 
 
 # One short caption on the pilot side of the fight. A piercing shot
@@ -755,20 +725,72 @@ func combo_notice(text:String,color:Color) -> void:
 	_notes.back().combo=true
 
 
+static func _place_note(rect: Rect2, occupied: Array[Rect2], top: float) -> Rect2:
+	# Stack toward the top first. At the ceiling, search below instead.
+	var down := false
+	for attempt in 2 * (occupied.size() + 1):
+		if rect.position.y < top:
+			rect.position.y = top
+			down = true
+		var free := true
+		for box in occupied:
+			if rect.intersects(box):
+				rect.position.y = box.end.y if down else box.position.y - rect.size.y
+				free = false
+				break
+		if free: break
+	return rect
+
+
 func _floaters() -> void:
-	for note in _notes:
-		var p: Vector2 = (note.p - dive.view.cam) * 3.0 - Vector2(0, 49.0 + 63.0 * note.age)
-		var alpha := clampf((1.04 - note.age) / 0.3, 0.0, 1.0)
-		if note.has("volley"):
-			if note.age>=.58:continue
-			p.x=clampf(p.x,85.,1355.)
-			p.y=clampf(p.y,165.,657.)
-			alpha=1.-smoothstep(.29,.58,note.age)
-		var translated:=L10n.t(note.text)
-		var width := UI.FONT.get_string_size(translated, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-		var start := (p + Vector2(-width * 0.5, 7)).round()
-		draw_string_outline(UI.FONT, start, translated, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, 6, Color(Dial.BLACK, alpha))
-		draw_string(UI.FONT, start, translated, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(note.color, alpha))
+	# New hits take priority at the impact point. Move older captions up
+	# only where the translated bounds would intersect.
+	var occupied: Array[Rect2] = []
+	var pilot: Vector2 = (dive.actor - dive.view.cam) * 3.0
+	occupied.append(Rect2(pilot - Vector2(33, 54), Vector2(66, 85)))
+	for i in range(_notes.size() - 1, -1, -1):
+		var note: Dictionary = _notes[i]
+		var point: Vector2 = (note.p - dive.view.cam) * 3.0
+		if not Rect2(-60, -48, 1560, 926).has_point(point): continue
+		var u: float = note.age / note.life
+		var alpha := 1.0 - smoothstep(.64, 1.0, u)
+		var px := figure_px(note.get("size", 19))
+		if note.has("size"):
+			if Game.settings.motion:
+				point.x += note.drift * (.23 + u)
+				point.y -= 35 + 79 * (1.0 - pow(1.0 - u, 2.5))
+				px += roundi(6.0 * (1.0 - smoothstep(.0, .24, u)))
+			else:
+				point.x += note.drift * .55
+				point.y -= 52
+		else:
+			point.y -= 44.0 + (53.0 * u if Game.settings.motion else 0.0)
+		var translated := L10n.t(note.text)
+		var width := UI.FONT.get_string_size(translated, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var half := Vector2(width * .5 + 5, px * .54 + 3)
+		point.x = clampf(point.x, half.x + 7, 1433 - half.x)
+		var top := 30.0
+		if point.x - half.x < 368: top = 201.0 if _regions.has("aux") else 162.0
+		if point.x - half.x < 310 and _regions.has("conch") and _regions.conch.visible:
+			top = maxf(top, _regions.conch.position.y + 52)
+		if point.x + half.x > 1020: top = 314.0 if dive.jet_fuel < dive.JET_CAPACITY else 266.0
+		var bottom := 692.0 if _in_battle else 780.0
+		if point.x - half.x < 161 or point.x + half.x > 1205: bottom = minf(716, bottom)
+		var rect := _place_note(Rect2(point - half, half * 2.0), occupied, top)
+		if rect.end.y > bottom: continue
+		occupied.append(rect)
+		if note.get("volley", 1) > 1:
+			# The displayed integer is already the burst total. Small
+			# tally marks show the contacts without implying multiplication.
+			var n: int = note.volley
+			for j in n:
+				var x := rect.get_center().x + (j - (n - 1) * .5) * 7
+				var y := rect.end.y - 4
+				draw_rect(Rect2(x - 3, y, 6, 5), Color(Dial.BLACK, alpha))
+				draw_rect(Rect2(x - 2, y + 1, 4, 3), Color(note.color, alpha))
+		var start := (rect.get_center() + Vector2(-width * .5, px * .35)).round()
+		draw_string_outline(UI.FONT, start, translated, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 6, Color(Dial.BLACK, alpha))
+		draw_string(UI.FONT, start, translated, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(note.color, alpha))
 
 
 func book_back()->bool:

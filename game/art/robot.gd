@@ -40,7 +40,7 @@ static func current_look(canvas: CanvasItem) -> int:
 
 static func _pose(action: String, gear: String) -> String:
 	match action:
-		"dig", "shoot", "aim":
+		"dig", "shoot", "aim", "reload":
 			return "aim"
 		"jump", "walk":
 			return action + "_free" if gear == "none" else action
@@ -239,7 +239,7 @@ static func _armed(canvas: CanvasItem, root: Transform2D, t: float, action: Stri
 		recoil=kick*maxf(0.0,1.0-u*2.3)
 		angle -= recoil*(.029 if gear=="scatter" else .012)
 		if gear=="arc":angle+=sin(u*16.0)*.046
-	elif action == "aim":
+	elif action in ["aim","reload"]:
 		# Display a tool following the pointer without attacking or flashing.
 		if gear == "drill":
 			tool = 0
@@ -274,6 +274,7 @@ static func _armed(canvas: CanvasItem, root: Transform2D, t: float, action: Stri
 	canvas.draw_set_transform_matrix(root*Transform2D(angle,hand))
 	if gear in Weapons.TOOLS:
 		Weapons.hand(canvas,gear,u if shooting else -1.0)
+		if action=="reload":Weapons.cycle(canvas,gear,u)
 	else:
 		_part(canvas,tools[tool])
 	if braced:

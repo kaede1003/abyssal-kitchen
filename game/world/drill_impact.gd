@@ -161,10 +161,11 @@ func contact(d,cell:Vector2i,kind:String,blocked:bool)->void:
 	Sound.fx("dig",pan)
 
 
-func shatter(d,cell:Vector2i,kind:String,blast:bool)->void:
+func shatter(d,cell:Vector2i,kind:String,blast:bool,eject:=Vector2.ZERO)->void:
 	var center:Vector2=d.center_of(cell)
 	var tint:=Color(d.ORE_COLORS.get(kind,"b9a183"))
 	var out:Vector2=-_inward if not blast and _cell==cell else center.direction_to(d.actor)
+	if not eject.is_zero_approx():out=eject
 	var origin:=center+out*7
 	if kind in ["icicle","spire","crystal"]:
 		_spray(origin,out,tint,FLAKE,5 if blast else 8,102)

@@ -272,6 +272,31 @@ func _play(id: String, pan: float, breath:=false) -> void:
 		_duck_hold = .87 if id in ["win","death","launch","roar"] else .35
 
 
+## Authored stereo effects use the same FX slider, voice budget, pause
+## policy, panners and limiter as other sounds. Preserve their pitch and
+## onset timing, including when a replay runs faster than wall time.
+func guardian(clip: AudioStream, cue: String, pan: float, gain_db: float) -> void:
+	if _shutdown_at >= 0 or _master <= 0.0 or _fx_level <= 0.0 or not clip:return
+	var important:=cue=="death" or (gain_db>=-6. and cue in ["attack","impact","dash","slash"])
+	var voice:=_choose_voice(important)
+	if not voice:return
+	if voice==_breath_voice:_breath_voice=null
+	voice.stream=clip
+	voice.pitch_scale=1.
+	voice.volume_db=clampf(gain_db,-48.,6.)
+	voice.bus=_pan_bus(roundi(clampf(pan,-1.,1.)*3.))
+	voice.play()
+	if cue=="death":
+		# The reward can arrive on this frame. Let the death transient
+		# take its place for one normal pickup cooldown.
+		var now:=Time.get_ticks_msec()
+		_last_time["pickup"]=now
+		_focus_until=now+1200
+		_duck_hold=maxf(_duck_hold,1.24)
+	elif cue in ["attack","dash","slash"]:
+		_duck_hold=maxf(_duck_hold,.22)
+
+
 func _process(delta: float) -> void:
 	if _pending_reward:
 		_pending_reward = false

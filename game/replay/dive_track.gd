@@ -3,7 +3,7 @@ extends RefCounted
 ## Keep Vector2 components as exact floats when serialising the tape.
 const DT:=1./60.
 const KEYS:=[KEY_SPACE,KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_B,KEY_C,KEY_H,KEY_G,
-	KEY_TAB,KEY_M,KEY_R,KEY_N,KEY_Z,KEY_Y,KEY_Q,KEY_V,KEY_L,KEY_T,KEY_F,KEY_1,KEY_2,KEY_3,KEY_E]
+	KEY_TAB,KEY_M,KEY_R,KEY_N,KEY_Z,KEY_Y,KEY_Q,KEY_V,KEY_L,KEY_T,KEY_F,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_E]
 
 
 static func _number(x:Variant,limit:float)->bool:

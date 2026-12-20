@@ -2,6 +2,7 @@ extends RefCounted
 ## B014 strikes the strata under the last footfall. Every vent is locked to
 ## an actual ledge. Digging away its support disarms it, even after a reload.
 const HEIGHT:=56.
+const Voice=preload("res://game/world/warden_sound.gd")
 const WIDTH:=12.
 const FIRE=Color("ff723b")
 const GOLD=Color("fff29e")
@@ -32,7 +33,7 @@ static func prepare(f,m:Dictionary)->bool:
 	m.brace=false
 	m.after=0.
 	d.view.quake(1.8)
-	Sound.fx("charge")
+	Voice.play(14,"windup",m.target,d.actor,-2.)
 	return true
 
 
@@ -61,25 +62,13 @@ static func fire(f,m:Dictionary)->void:
 	m.faults=live
 	if live.is_empty():return
 	d.view.quake(4.7)
-	Sound.fx("blast")
+	Voice.play(14,"attack",m.target,d.actor)
 	if hit and not m.brace:d.hurt(roundf(24*f._difficulty*m.damage_scale),m.target,"断层地刺")
 
 
-static func draw(f,c:CanvasItem,w,m:Dictionary,cam:Vector2,t:float)->void:
-	var ink:=COOL if m.brace else FIRE
+static func draw(_f,c:CanvasItem,w,m:Dictionary,cam:Vector2,_t:float)->void:
+	if m.state!="strike":return
 	for i in m.faults.size():
 		var cell:Array=m.faults[i]
 		var p:=Vector2(cell[0]*20+10,cell[1]*20)-cam
-		if m.state=="strike":
-			w._spike(c,p,clampf(1.-m.timer/m.duration,0,1),i)
-		elif m.state=="charge" and _intact(f.dive.cave,cell):
-			var a:float=w.fraction
-			c.draw_rect(Rect2(p-Vector2(WIDTH,HEIGHT),Vector2(WIDTH*2,HEIGHT)),Color(ink,.08+.14*a))
-			for side in [-1,1]:
-				var foot:=p+Vector2(side*WIDTH,-1)
-				c.draw_dashed_line(foot,foot+Vector2.UP*HEIGHT,Color(ink,.63),1.,3.)
-				c.draw_line(p,foot,ink,3.)
-				c.draw_line(p,p.lerp(foot,a),GOLD,1.)
-			for j in 3:
-				var q:=p+Vector2.UP*(5.+fposmod(t*52+16*j,48.))
-				c.draw_polyline(PackedVector2Array([q+Vector2(-4,4),q,q+Vector2(4,4)]),Color(GOLD,.48+.52*a),1.3)
+		w._spike(c,p,clampf(1.-m.timer/m.duration,0,1),i)

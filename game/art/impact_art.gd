@@ -9,11 +9,12 @@ const ELEMENT := ["", "pollen", "basalt", "dunes", "petals", "spray", "tide", "s
 	"ice", "maelstrom", "prism", "eclipse", "miasma", "thunder", "fault", "vent", "clock"]
 const RUMBLE := [0., 2., 4.2, 3.6, 1.9, 2.2, 3.2, 2., 2.8, 3.2, 2.5, 3.2, 2.45, 3.2, 4., 4., 3.1]
 
-static func hit(view, at:Vector2, axis:Vector2, weapon:String, damage:int, armored:bool, fatal:bool)->void:
+static func hit(view, at:Vector2, axis:Vector2, weapon:String, damage:int, armored:bool, fatal:bool, critical:=false)->void:
 	if damage<=0 or not view.has_method("impact"):return
 	var level:=clampf(float(damage)/52.0,.0,.62)
 	var power:float=FORCE[weapon]+level+(.25 if armored else 0.0)
-	view.impact(at,axis,weapon,Arsenal.TINT[weapon],power,.24 if not fatal else .33)
+	var life:=.28 if fatal else .24 if critical else .18
+	view.impact(at,axis,weapon,Arsenal.TINT[weapon],power,life,at,critical or fatal)
 	if weapon=="blade" and (damage>=24 or fatal):
 		Sound.fx("break",clampf((at.x-view.dive.actor.x)/200.0,-1,1))
 
@@ -65,61 +66,92 @@ static func draw(c:CanvasItem,cam:Vector2,e:Dictionary)->void:
 	var col:=Color(tint,fade)
 	var weapon:bool=FORCE.has(e.style)
 	var reduced:bool=not Game.settings.get("motion",true)
-	var radius:float=(12.0 if weapon else 15.0)*power
-	if not weapon:
-		_signature(c,e.style,e.origin-cam,p,col,axis,u,radius,reduced)
+	if weapon:
+		_contact(c,p,axis,e,u,fade,reduced)
+		return
+	var radius:float=15.0*power
+	_signature(c,e.style,e.origin-cam,p,col,axis,u,radius,reduced)
 	if reduced:
 		Stage.halo(c,p,radius,tint,.35*fade)
 		Stage.dot(c,p,2,light)
 		return
 	_flare(c,p,axis,tint,radius,u)
-	var count:=roundi((9 if weapon else 16)*e.sparks)
+	var count:=roundi(16*e.sparks)
 	for j in count:
 		var f:=fposmod(.25+j*.618,1)
-		var angle:=sin(j*107.4)*(.75 if weapon else 1.71)
+		var angle:=sin(j*107.4)*1.71
 		var speed:=radius*(.52+f*1.36)
-		var dir:=axis.rotated(angle)*(1 if weapon else -1)
+		var dir:=-axis.rotated(angle)
 		if j%4==1:dir=-dir
-		var tip:=p+dir*speed*travel+Vector2.DOWN*u*u*(15 if weapon else 42)
+		var tip:=p+dir*speed*travel+Vector2.DOWN*u*u*42
 		var trail:=dir*speed*(.02+.46*(1.0-u)*(1.0-u))
 		_spike(c,tip-trail,trail,(1.1+1.3*f)*fade,col)
 		Stage.dot(c,tip,(.5+f*.79)*fade,light if j%2 else col)
-	if not weapon:return
-	var radius_now:float=radius*(.3+.84*travel)
+
+
+## Contact marks point away from the surface. Leave the target's centre and
+## the line above its head open for its pose, tell and health readout.
+static func _contact(c:CanvasItem,p:Vector2,axis:Vector2,e:Dictionary,u:float,fade:float,quiet:bool)->void:
+	var strong:bool=e.critical
+	var radius:=clampf(float(e.force)*4.4,4.6,8.2)*(1.28 if strong else 1.0)
+	var col:=Color(e.color,fade)
+	var light:=Color(IVORY,fade)
+	var gold:=Color("ffca56",fade)
+	var normal:=axis.orthogonal()
+	Stage.halo(c,p,radius*1.85,col,.33*fade)
+	if quiet:
+		Stage.dot(c,p,1.85,gold if strong else col)
+		Stage.dot(c,p,.82,light)
+		return
+	var travel:=1.0-pow(1.0-u,3.0)
+	var r:=radius*(.44+.67*travel)
+	var core:=1-smoothstep(.0,.6,u)
+	if core>.01:
+		Stage.dot(c,p,1.92*core,col)
+		Stage.dot(c,p,1.1*core,light)
+	if strong:
+		# Four gold chips break away only on confirmed amplified damage,
+		# a timed parry or the killing blow.
+		for i in 4:
+			var ray:=axis.rotated(.68+PI*.5*i)
+			var edge:=p+ray*(r*1.45)
+			_spike(c,edge-ray*5*fade,ray*6.7*fade,1.3*fade,gold)
+			Stage.dot(c,edge,.8*fade,light)
 	match e.style:
 		"blade":
-			var edge:=axis.rotated(-.93)
-			for k in [-1,1]:
-				_spike(c,p,edge*radius_now*1.85*k,1.65*fade,col)
-				_spike(c,p,edge*radius_now*1.72*k,.79*fade,light)
+			var edge:=axis.rotated(1.07)*r
+			for side in [-1,1]:
+				var v:=edge*float(side)*1.9
+				_spike(c,p,v,1.44*fade,col)
+				_spike(c,p,v*.91,.64*fade,light)
+			_spike(c,p+normal*2,-axis*r*.83,.93*fade,gold)
 		"arc":
 			for j in 3:
-				var tip:=p+axis.rotated(TAU*j/3+u)*radius_now
-				Stage.spark(c,p,tip,u,col)
+				var v:=axis.rotated(TAU*j/3+.7+u)*r
+				var path:=PackedVector2Array([p+v*.14,p+v*.63-v.orthogonal()*.14,p+v*.59+v.orthogonal()*.13,p+v*1.39])
+				c.draw_polyline(path,col,1.3*fade)
+				c.draw_polyline(path,light,.53*fade)
 		"pulse":
-			# Blue plasma splays backwards on the face that stopped it.
 			for side in [-1,1]:
-				var normal:=axis.orthogonal()*float(side)
-				var tip:=p+normal*radius_now
-				c.draw_line(tip-axis*radius_now*.58,tip,col,.9)
-				_spike(c,p,(normal-axis*.38)*radius_now,1.6*fade,light)
+				var v:=(normal*float(side)-axis*.49)*r
+				_spike(c,p,v,1.27*fade,col)
+				_spike(c,p,v*.9,.52*fade,light)
+				Stage.dot(c,p+v*1.27,.61*fade,col)
 		"scatter":
-			for j in 6:
-				var dir:=axis.rotated(1.1*sin(j*4.4))
-				var tail:=p+dir*radius_now*.48
-				_spike(c,tail,dir*radius_now*(1.0+j*.08),1.6*fade,Color("ff8f33",fade))
-				Stage.dot(c,tail+dir*radius_now,.8*fade,light)
+			for j in 5:
+				var v:=-axis.rotated((j-2)*.68)*r*(.63+.29*(j%3))
+				_spike(c,p+v*.25,v,1.33*fade,col)
+				Stage.dot(c,p+v*1.25,.72*fade,gold)
 		"lance":
-			# Different inclinations keep a row of pierced armour from
-			# reading as three overlapping reticles on the same line.
 			var tilt:float=sin(e.a.x*.068+e.a.y*.142)*.45+.28
-			var normal:=axis.orthogonal().rotated(tilt)
 			for side in [-1,1]:
-				var shard:=normal*float(side)*radius_now
-				_spike(c,p+shard*.12,shard,1.6*fade,col)
-				_spike(c,p+shard*.12,shard*.75,.6*fade,light)
-				var at:=p+shard*.72
-				c.draw_line(at,at+axis*radius_now*.45,Color("7fffb6",fade),1.1)
+				var v:=normal.rotated(tilt)*r*float(side)
+				_spike(c,p+v*.20,v,1.15*fade,col)
+				_spike(c,p+v*.20,v*.77,.54*fade,light)
+	for j in roundi((5 if strong else 3)*e.sparks):
+		var dir:=-axis.rotated(1.43*sin(j*7.33+e.a.y))
+		var tip:=p+dir*travel*radius*(1.35+.19*j)+Vector2.DOWN*u*u*6
+		Stage.dot(c,tip,.69*fade,light if j%2 else col)
 
 
 ## Every family leaves a distinct residue at the actual stopped endpoint.

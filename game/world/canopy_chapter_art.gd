@@ -174,13 +174,8 @@ static func _hunt(rig,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	if not rush:at+=Vector2(sin(t*6.),-4.+sin(t*4.)*2)
 	Ink._halo(c,at,LILAC,20.)
 	if rig.task.phase==1:
-		var goal:Vector2=rig.aim_point()
 		var fill:float=1.-rig.task.wind/rig.TELL
-		for n in range(0,ceili(insect.distance_to(goal)),6):
-			var a:=insect+insect.direction_to(goal)*n
-			if rig.seen(d,a):c.draw_line(a-cam,a-cam+insect.direction_to(goal)*4,Color(LILAC,.56+fill*.42),1.+fill)
-		if rig.seen(d,goal):c.draw_arc(goal-cam,10.,-PI*.5,TAU*fill-PI*.5,24,LILAC,1.5)
-		c.draw_arc(at,15.,-PI*.5,TAU*fill-PI*.5,32,SUN,1.)
+		Ink._halo(c,at+axis*6.,SUN,6.+fill*9.)
 	for side:int in [-1,1]:
 		var normal:=axis.orthogonal()*side
 		var horn:=at+axis*7+normal*4

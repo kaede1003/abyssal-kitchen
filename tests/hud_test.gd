@@ -161,17 +161,32 @@ func _encounter()->void:
 	var g:Dictionary=d.fauna.guardian
 	var hud=d.hud
 	var original:int=g.hp
+	var slots := {}
+	for id in hud.TOOLS: slots[id] = _center(id)
 	d.fauna.boss_active=true
 	hud.tick(DT)
 	var area:Rect2=hud._regions.boss.get_rect()
-	check(area.position.y>705 and area.size.x>=900, "Long guardian meter below the camera")
+	check(area.position.y>705 and area.encloses(Rect2(399,715,636,78)) and area.get_center().x==720,
+		"Centered encounter meter includes portrait, health and breakable plates")
 	for id in hud._regions:
 		if id!="boss":check(not area.intersects(hud._regions[id].get_rect()),"Clear of "+id)
 	for id in hud.TOOLS:
-		check(_center(id).y<110 and _center(id)==hud._tool_at(hud.TOOLS.find(id)), "Belt moved with its active area")
+		check(_center(id).y<110 and _center(id)==hud._tool_at(hud.TOOLS.find(id)) and slots[id]==_center(id), "Tool and hit area stay fixed at encounter start")
+	check(hud._regions.health.position.x > 1000 and hud._regions.air_stat.position.x > 1000, "Life and oxygen share the right edge")
+	check(hud._regions.minimap.position.y > hud._regions.air_stat.get_rect().end.y, "Map below the vital signs")
 	g.hp-=g.plates[1]
 	check(is_equal_approx(hud._fraction(),float(g.hp)/original), "One full meter includes plate damage")
 	g.hp=original
 	d.fauna.boss_active=false
 	hud.tick(DT)
-	check(not hud._regions.boss.visible and _center("drill").y>700,"Clear the bar and return tools on retreat")
+	check(not hud._regions.boss.visible, "Clear the bar on retreat")
+	for id in hud.TOOLS:
+		check(slots[id] == _center(id), "Stable tool position on retreat: " + id)
+	hud.float_text(d.actor, "击穿 70", Color.WHITE)
+	hud.float_text(d.actor, "18", Color.WHITE)
+	hud.float_text(d.actor, "-25", Color.WHITE)
+	var count: int = hud._notes.size()
+	check(count >= 3 and hud._notes[-3].size > hud._notes[-2].size, "Weak hits stand out from regular hits")
+	check(hud._notes[-1].color != hud._notes[-2].color, "Incoming hits use a distinct color")
+	hud.tick(1.1)
+	check(hud._notes.is_empty(), "Expired hits release their space")

@@ -130,6 +130,11 @@ func _valid(value: Variant) -> bool:
 			return false
 	if value.day < 1 or value.biome not in range(3) or value.clues not in range(4) or value.repaired not in range(4):
 		return false
+	if value.get("tide_shell",0) not in range(4) or value.get("tide_target",1) not in range(1,17):return false
+	var trail:Variant=value.dive.get("guard_trail",{})
+	if not trail is Dictionary:return false
+	var rest:Variant=trail.get("rest",0.)
+	if not (rest is int or rest is float) or not is_finite(rest) or rest>86.:return false
 	if value.get("hull",0) not in range(5) or value.get("look",0) not in range(96) or value.get("climate",0) not in range(8):
 		return false
 	if value.fuel<0 or value.fuel>int([12,12,14,11,14][value.get("hull",0)]):

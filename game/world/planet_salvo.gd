@@ -158,48 +158,35 @@ static func _flame(c:CanvasItem,p:Vector2,axis:Vector2,j:int,t:float,u:float,bur
 
 static func paint(f,c:CanvasItem,m:Dictionary,t:float)->void:
 	var cam:Vector2=f.dive.view.cam
-	var burst:bool=m.state=="strike"
+	if m.state!="strike":return
 	var u:=clampf(1.0-m.timer/maxf(.01,m.duration),0,1)
 	var hue:Color=COLORS[SKILLS.find(m.pattern)]
-	var ink:=Color(hue,1-u) if burst else hue.lerp(GLOW,u*.52)
-	var hot:=Color(GLOW,1-u if burst else .8)
+	var ink:=Color(hue,1-u)
+	var hot:=Color(GLOW,1-u)
 	for segment in lanes(f,m):
 		var a:Vector2=segment[0]-cam
 		var b:Vector2=segment[1]-cam
 		var width:float=segment[2]
 		if m.pattern=="spore_bloom":
-			c.draw_circle(a,width,Color(hue,.12+.2*u if not burst else .46*(1-u)))
+			c.draw_circle(a,width,Color(hue,.46*(1-u)))
 			c.draw_arc(a,width,0,TAU,28,Color(OUTLINE,ink.a),2.4)
 			c.draw_arc(a,width,0,TAU,28,ink,1.2)
-			if not burst:c.draw_arc(a,width-3,-PI*.5,-PI*.5+maxf(.005,u)*TAU,28,hot,1.5)
 			for j in 6:
 				var v:=Vector2.from_angle(TAU*j/6+t*.92)
-				var p:=a+v*width*(u if burst else .69-.37*u)
+				var p:=a+v*width*u
 				Art.dot(c,p,1.4,ink)
 				Art.dot(c,p-Vector2(0,1),.55,hot)
-				if not burst:
-					var seed:=a+v*(width-1.5)
-					c.draw_line(seed-v*2.8,seed,hue,2.8)
-					Art.dot(c,seed,1.05,hot)
 			Art.halo(c,a,width,hue,.42*ink.a)
 			continue
 		if a.distance_squared_to(b)<1:continue
 		var axis:=a.direction_to(b)
-		var side:=axis.orthogonal()*width
-		c.draw_line(a,b,Color(hue,(.56 if burst else .22)*ink.a),width*2)
-		for sign_y in [-1,1]:
-			var offset:Vector2=side*sign_y
-			c.draw_line(a+offset,b+offset,Color(ink,.63*ink.a),.82)
-		if burst:
-			c.draw_line(a,b,hot,2.1)
-		else:
-			c.draw_dashed_line(a,b,INCANDESCENT,1.15,5.0)
-			c.draw_line(a,a.lerp(b,u),hot,1.35)
+		c.draw_line(a,b,Color(hue,.56*ink.a),width*2)
+		c.draw_line(a,b,hot,2.1)
 		var n:=maxi(1,ceili(a.distance_to(b)/13.0))
 		for j in n:
 			var p:=a.lerp(b,(j+.5)/n)
 			if m.pattern=="cinder_surge":
-				_flame(c,p,axis,j,t,u,burst)
+				_flame(c,p,axis,j,t,u,true)
 			else:
 				Art.gem(c,p,1.55+u*1.17,ink,axis.angle()+PI*.5)
 		Art.glint(c,b,3.2*ink.a,ink)

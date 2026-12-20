@@ -3,12 +3,13 @@ extends RefCounted
 ## starts combat. The planet's seed selects both the den and its behavior.
 const Art=preload("res://game/world/deep_hunt_art.gd")
 const Fight=preload("res://game/world/deep_hunt_combat.gd")
+const Voice=preload("res://game/audio/side_audio.gd")
 const IDS:=["ram","bell","moth"]
 const TITLES:=["裂角牦王","月潮伞母","双秒蝶后"]
 const TACTICS:=[
-	"跃过冲锋，引它撞上实墙，再攻击失衡的头角。",
-	"先避开近身潮爆，涨潮时进入伞下攻击。",
-	"跃起击碎双翼晶，避开瞄准线，趁护盾变绿反击。"]
+	"跃过冲锋，引它撞墙。半血后再跳过折返的地裂，追击失衡的头角。",
+	"先避开近身潮爆，涨潮时进入伞下攻击。半血后跟紧移动的潮伞。",
+	"跃起击碎双翼晶。避开瞄准线，趁护盾变绿反击。半血后残影会瞄准上次的落点。"]
 const TRAITS:=[
 	["疾冲","急折返","崩岩"],
 	["涨落","逆潮","离岸流"],
@@ -116,7 +117,7 @@ func tip(f,at:Vector2)->String:
 	if den.is_empty():return ""
 	var room:Dictionary=d.hearth.rooms[den.room]
 	if not _opened(room):return "巢穴封印  ·  解开机关，打开宝箱。"
-	return den.title+" · "+den.trait+"  ·  N 追猎\n"+den.hint+"\n"+den.reward
+	return den.title+" · "+den.trait+"  ·  N 追猎\n"+den.reward
 
 
 func summon(f,at:Vector2)->bool:
@@ -164,6 +165,7 @@ func summon(f,at:Vector2)->bool:
 	m.timer=.58
 	m.duration=.58
 	m.guard_time=0.0
+	m.feral=false
 	m.weak=false
 	m.path_len=0.
 	m.plates_den=[60,60] if k==2 else []
@@ -174,8 +176,8 @@ func summon(f,at:Vector2)->bool:
 	d.view.ring(point,Art.COL[k],48,.48)
 	d.view.burst(point,Art.COL[k],23,61)
 	d.view.quake(2.2)
-	Sound.fx("roar")
-	d.hint(den.title+"   ·   "+den.trait,2.0)
+	Voice.play(Voice.DENS[m.hunt],"dash",point,d.actor,-3.)
+	d.hint(den.title+"   ·   "+den.trait,1.3)
 	return true
 
 
@@ -210,15 +212,17 @@ func damage(f,m:Dictionary,amount:int,at:Vector2,source:Vector2)->void:
 	elif m.p.distance_to(at)>1.0:return
 	if not Fight.can_hurt(d,m,index):
 		if m.guard_time<=0:
+			# The boss meter already shows the required action. Let the
+			# impact flash show where the shot met the shield.
 			m.guard_time=.46
-			var text:String=["跃过赤角","先避开潮环","跃起击晶"][m.hunt_type]
-			if m.hunt=="bell" and m.weak:text="靠近伞下"
-			if m.hunt=="moth" and m.weak:text="闪避后反击"
-			d.hud.float_text(at+Vector2.UP*16,text,Art.GOLD)
 			d.view.burst(at,Art.GOLD,6,30)
-			Sound.fx("hit")
+			d.view.ring(at,Art.GOLD,11,.16)
+			Voice.play(Voice.DENS[m.hunt],"impact",at,d.actor,-5.,"armor")
 		return
 	var loss:=mini(m.hp,amount)
+	var half:=floori(m.total*.5)
+	var turning:bool=index==-1 and m.hp>half and m.hp-loss<=half
+	if turning:loss=m.hp-half
 	var broken:=false
 	if index!=-1:
 		loss=mini(loss,m.plates_den[index])
@@ -226,17 +230,20 @@ func damage(f,m:Dictionary,amount:int,at:Vector2,source:Vector2)->void:
 		broken=m.plates_den[index]<=0
 		if broken:
 			m.weak=m.plates_den.count(0)==2
-			d.hud.float_text(at+Vector2.UP*14,"双翼破封" if m.weak else "翼晶碎裂",Art.GOLD)
+			if m.weak:d.hud.float_text(m.p+Vector2.UP*28,"双翼破封",Art.GOLD)
 			d.view.ring(at,Art.GOLD,33,.35)
 			d.view.quake(2.3)
-			Sound.fx("break")
+			Voice.play(Voice.DENS[m.hunt],"break",at,d.actor,-1.)
 	m.hp-=loss
+	# On a shuffled star the butterfly may occupy a shallow den. Its two
+	# intact crystals can then account for slightly over half its health.
+	if turning or (broken and m.weak and m.hp<=half):Fight.awaken(f,m)
 	m.hurt=.14
 	var shade:Color=Art.COL[m.hunt_type]
 	d.view.burst(at,shade,16 if broken else 6,66)
-	d.hud.float_text(at+Vector2.RIGHT*11,str(loss),Color("f0ffe1"))
+	d.hud.guardian_hit(at,loss,"",Color("f0ffe1"))
 	d.view.quake(.86)
-	Sound.fx("hit")
+	if not broken and m.hp>0:Voice.play(Voice.DENS[m.hunt],"impact",at,d.actor,-8.,"armor")
 	if m.hp<=0:f._defeat(m)
 
 
@@ -249,7 +256,7 @@ func defeat(f,m:Dictionary)->void:
 	d.view.burst(m.p,tone,34,118)
 	d.view.ring(m.p,Art.GOLD,65,.55)
 	d.view.quake(3.8)
-	Sound.fx("win")
+	Voice.play(Voice.DENS[m.hunt],"death",m.p,d.actor)
 	var marks:Dictionary=Game.s.world.get_or_add("hunt_marks",{})
 	if marks.has(m.hunt):return
 	marks[m.hunt]=Game.s.day

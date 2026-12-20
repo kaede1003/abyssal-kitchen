@@ -3,6 +3,7 @@ extends RefCounted
 ## toward the open gallery even on a mirrored coast. A volley is completely
 ## determined at the tell, except for the explicitly tracking reticle.
 const Shot=preload("res://game/world/weapon_fire.gd")
+const Voice=preload("res://game/audio/side_audio.gd")
 const Marks=preload("res://game/world/deep_hunt_art.gd")
 const Light=preload("res://game/field/life_art.gd")
 const DARK:=Color("16152b")
@@ -47,6 +48,15 @@ static func title(h)->String:
 	if p.is_empty():return "开港"
 	var follow:String=" · 追击" if p.beat==1 else ""
 	return BANDS[p.band]+" · "+MOVES[p.form][0]+follow
+
+
+# A linked shot can be cut at any time. Waiting until the arrowhead
+# catches the gold light also snaps the line to the second launcher.
+static func riposte(h) -> bool:
+	var p: Dictionary = h.task.get("pattern", {})
+	if p.is_empty() or p.form not in ["lance", "storm"] or p.cut or p.link == "": return false
+	var t: float = h.progress()
+	return t >= .66 and t <= .93
 
 
 static func hint(h)->String:
@@ -172,8 +182,8 @@ static func begin(h,d)->void:
 	if old.is_empty() or b!=old.band:
 		d.view.ring(h.king(),color(h),54,.72)
 		d.view.quake(3.1)
-		Sound.fx("roar")
-	else:Sound.fx("whoosh" if second else "charge")
+		Voice.play(Voice.CITADEL,"windup",h.king(),d.actor,-1.)
+	else:Voice.play(Voice.CITADEL,"dash" if second else "windup",h.king(),d.actor,-4.)
 
 
 static func tick(h,d,dt:float)->void:
@@ -187,11 +197,10 @@ static func tick(h,d,dt:float)->void:
 		m.lock_y=d.actor.y-origin.y
 		if m.duration-m.clock<=1.92:
 			p.locked=true
-			d.view.ring(h.target(),RED,27,.21)
-			Sound.fx("seal")
+			Voice.play(Voice.CITADEL,"windup",h.king(),d.actor,-5.)
 	if not p.warned and m.duration-m.clock<.63:
 		p.warned=true
-		if not p.cut:Sound.fx("bell")
+		if not p.cut:Voice.play(Voice.CITADEL,"windup",h.target(),d.actor,-6.)
 	var pace:=smoothstep(.02,.96,k)
 	match p.form:
 		"march":pace=smoothstep(.24,.98,k)
@@ -251,7 +260,12 @@ static func resolve(h,d)->void:
 		d.view.quake(4.8 if p.form in ["crush","surge"] else 2.8)
 		d.view.ring(center,tint,36,.37)
 		d.view.burst(h.king(),tint,12,93.)
-		Sound.fx("blast")
+		var cue:="attack"
+		match p.form:
+			"clasp","fork","lance":cue="slash"
+			"crush","stone","march":cue="impact"
+			"surge","pursuit":cue="dash"
+		Voice.play(Voice.CITADEL,cue,center,d.actor,-1. if p.beat==0 else 1.)
 	# A guard bubble, standing outside the bay, or a bolt being cut while
 	# stationary never satisfies the motion requirement for a weak point.
 	var inside:bool=d.actor.distance_to(h.root_pos())<=m.span+61.
@@ -264,7 +278,7 @@ static func resolve(h,d)->void:
 		d.view.burst(h.weak(),signal_tint,15,82.)
 		d.view.ring(h.weak(),signal_tint,27,.33)
 		d.hud.float_text(h.weak()+Vector2.UP*22,"破绽" if m.exposed else "合甲",signal_tint)
-		Sound.fx("break2" if m.exposed else "servo")
+		Voice.play(Voice.CITADEL,"break" if m.exposed else "impact",h.weak(),d.actor,-6.)
 	begin(h,d)
 
 
@@ -287,172 +301,28 @@ static func intercept(h,d,axis:Vector2,travel:float,blade:bool)->bool:
 	if h.exposed() and h._contact(d,axis,travel,h.weak(),9.4,blade):
 		if blade and d.actor.distance_to(h.weak())<=d.actor.distance_to(tip):return false
 		if not blade and Shot.intersection(d.actor,axis,travel,h.weak(),9.4)<=Shot.intersection(d.actor,axis,travel,tip,6.3):return false
+	var snap := riposte(h)
 	p.cut=true
+	if snap:
+		p.link = ""
+		d.view.burst(h.king(), GOLD, 12, 63.)
+		d.view.ring(h.king(), GOLD, 31, .44)
+		Sound.fx("riposte")
 	d.view.ring(tip,MINT,36,.29)
 	d.view.burst(tip,MINT,16,97.)
 	d.view.beam(tip,h.king(),MINT,2.1,.22)
-	d.hud.float_text(tip+Vector2.UP*13,"断弩",MINT)
-	Sound.fx("break2")
+	d.hud.float_text(tip+Vector2.UP*13,"截断追击" if snap else "断弩", GOLD if snap else MINT)
+	Voice.play(Voice.CITADEL,"break",tip,d.actor,-3.)
 	return true
 
 
-# Everything is drawn in world pixels. Boundaries share timing and spatial
-# tests with the damaging pass; thick motion trails are cosmetic only.
-static func _edge(c:CanvasItem,a:Vector2,b:Vector2,tone:Color,k:float)->void:
-	if a.distance_squared_to(b)<.01:return
-	c.draw_line(a,b,Color(DARK,.84),2.9)
-	c.draw_line(a,b,tone,1.)
-	if k>.001:c.draw_line(a.lerp(b,maxf(0.,k-.12)),a.lerp(b,k),IVORY,1.36)
-
-
-static func _arrow(c:CanvasItem,p:Vector2,ray:Vector2,tone:Color)->void:
-	var n:=ray.orthogonal()*2.5
-	var edge:=PackedVector2Array([p-ray*3.5+n,p,p-ray*3.5-n])
-	c.draw_polyline(edge,DARK,2.8)
-	c.draw_polyline(edge,tone,1.24)
-
-
-static func _pocket(h,c:CanvasItem,cam:Vector2,lo:float,hi:float,bad:bool,k:float,t:float)->void:
-	if hi-lo<.01:return
-	var a:Vector2=h.pos(lo)-cam
-	var b:Vector2=h.pos(hi)-cam
-	var tint:=RED if bad else MINT
-	var bright:=smoothstep(.58,1.,k)
-	c.draw_line(a,b,Color(tint,.08+.14*bright),33.)
-	for side:float in [-1.,1.]:
-		var shift:=Vector2(0,side*15.)
-		_edge(c,a+shift,b+shift,tint,k)
-	if bad:
-		var width:=absf(a.x-b.x)
-		for i in ceili(width/9.):
-			var offset:=fposmod(i*9.-t*23.,width)
-			var mark:=a.lerp(b,offset/width)
-			var y:=12.-k*5.
-			c.draw_line(mark+Vector2(-1,y),mark+Vector2(1,y-2.5),Color(GOLD,.78),1.)
-	else:
-		for sign_x:float in [-1.,1.]:
-			var q:=a if sign_x<0 else b
-			_edge(c,q+Vector2.UP*15.,q+Vector2.DOWN*15.,MINT,k)
-			for i in 2:
-				var s:=fposmod(t*8.+i*7.,14.)
-				_arrow(c,q+Vector2(sign_x*s*h.task.side,-10.),Vector2(-sign_x*h.task.side,0),MINT)
-
-
-static func _gates(h,c:CanvasItem,cam:Vector2,t:float)->void:
-	var p:Dictionary=h.task.pattern
-	var width:float=h.task.span
-	var k:float=h.progress()
-	var lo:=0.
-	var hi:=width
-	var invert:=false
-	match p.form:
-		"fork":
-			var half:=width*(.24 if p.dir>0 else .19)
-			lo=width*.5-half
-			hi=width*.5+half
-			invert=p.dir>0
-		"march":
-			if p.dir>0:lo=width-35.
-			else:hi=35.
-		"ebb":lo=12.
-		_:
-			lo=clampf(p.slot-radius(h),0.,width)
-			hi=clampf(p.slot+radius(h),0.,width)
-	_pocket(h,c,cam,0.,lo,not invert,k,t)
-	_pocket(h,c,cam,lo,hi,invert,k,t)
-	_pocket(h,c,cam,hi,width,not invert,k,t)
-	var tint:=color(h)
-	if p.form=="march":
-		var end_x:=lo if p.dir>0 else hi
-		var x:=lerpf(0. if p.dir>0 else width,end_x,smoothstep(.08,1.,k))
-		var q:Vector2=h.pos(x)-cam
-		var face:=Vector2(h.task.side*p.dir,0)
-		for j in 5:
-			var a:=q-Vector2(0,10.-j*5.)-face*absf(2.-j)
-			_arrow(c,a,face,GOLD)
-			c.draw_line(a-face*6.,a-face*(10.+sin(t*14.+j)*3.),tint,1.3)
-	elif p.form in ["gate","fork"]:
-		for x:float in [lo,hi]:
-			var q:Vector2=h.pos(x)-cam
-			for side:float in [-1.,1.]:
-				var point:=q+Vector2(0,side*(11.+9.*(1.-k)))
-				var hinge:=point+Vector2(0,side*7.)
-				c.draw_line(point,hinge,DARK,6.3)
-				c.draw_line(point,hinge,tint,4.6)
-				c.draw_line(point+Vector2(-1.,0.),hinge+Vector2(-1.,0.),IVORY,.93)
-				_arrow(c,point,Vector2(0,-side),tint)
-	elif p.form in ["storm","clasp"]:
-		# Draw a canopy above the shadow in which the pilot can shelter.
-		var center:Vector2=h.pos(p.slot)-cam
-		c.draw_arc(center,18.,-PI*.93,-PI*.07,24,MINT,1.3)
-		for i in 16:
-			var x:=width*(i+.5)/16.
-			if x>=lo and x<=hi:continue
-			var age:=fposmod(t*1.85+i*.23,1.)
-			var q:Vector2=h.pos(x,lerpf(-34.,8.,age))-cam
-			if p.form=="storm":
-				var zig:=Vector2(2.*sin(i*4.+t*14.),-4.)
-				c.draw_polyline(PackedVector2Array([q,q+zig,q-zig+Vector2.UP*11.,q+Vector2.UP*11.]),tint,1.3)
-			else:
-				c.draw_line(q,q+Vector2(2,-7.),tint,1.28)
-				_arrow(c,q,Vector2.DOWN,tint)
-
-
-static func _surge(h,c:CanvasItem,cam:Vector2,t:float)->void:
-	var k:float=h.progress()
-	var origin:Vector2=h.root_pos()-cam
-	var up:bool=h.task.pattern.form=="surge"
-	var edge:=origin-Vector2(0,26. if up else 16.)
-	var tint:=color(h)
-	var way:=Vector2.UP if up else Vector2.DOWN
-	var start:=origin if up else origin+Vector2.UP*88.
-	var end:=origin+Vector2.UP*88. if up else origin
-	c.draw_line(start,edge,Color(RED,.21),28.)
-	c.draw_line(edge,end,Color(MINT,.15),27.)
-	for i in 4:
-		var pt:=start.lerp(end,fposmod(i*.25+t*.79,1.))
-		_arrow(c,pt,way,IVORY)
-	if up:
-		var west:Vector2=h.pos(0)-cam
-		var east:Vector2=h.pos(h.task.span)-cam
-		c.draw_line(west,east,Color(RED,.16+k*.08),30.)
-		for i in 22:
-			var v:=fposmod(i/22.+t*.24,1.)
-			var y:=sin(v*33.+t*6.)*2.2
-			var q:=east.lerp(west,v)+Vector2(0,-21.*k+y)
-			c.draw_arc(q,4.,PI,TAU,7,tint,1.26)
-			c.draw_rect(Rect2(q+Vector2(0,-8.+y),Vector2.ONE*1.3),IVORY)
-	else:_gates(h,c,cam,t)
-	_edge(c,edge-Vector2(12.,0.),edge+Vector2(12.,0.),GOLD,k)
-
-
-static func _boulder(h,c:CanvasItem,cam:Vector2,t:float)->void:
+# Keep the moving payload, mechanical blades and real projectile.
+# The prospective danger zones never become part of the scenery.
+static func _boulder(h,c:CanvasItem,cam:Vector2)->void:
 	var p:Dictionary=h.task.pattern
 	var at:Vector2=h.target()-cam
 	var k:float=h.progress()
-	var r:=radius(h)
 	var tint:=color(h)
-	var warning:=RED if p.locked else GOLD
-	if p.form=="coil":
-		c.draw_circle(at,22.,Color(RED,.17))
-		c.draw_arc(at,39.5,0.,TAU,88,Color(MINT,.12),35.)
-		c.draw_arc(at,67.,0.,TAU,88,Color(RED,.16),20.)
-		Marks._ring(c,at,22.,t,k,RED)
-		Marks._ring(c,at,57.,t,k,MINT)
-		for j in 10:
-			var ray:=Vector2.from_angle(j*TAU/10.+t*.55)
-			_arrow(c,at+ray*52.,-ray,MINT)
-			_arrow(c,at+ray*27.,ray,MINT)
-		return
-	c.draw_circle(at,r,Color(warning,.087+.105*k))
-	Marks._ring(c,at,r,t,k,warning)
-	c.draw_arc(at,r*(1.-k*.96),0.,TAU,64,Color(tint,.86),1.15)
-	if p.form=="pursuit":
-		for j in 4:
-			var v:=Vector2.from_angle(j*PI*.5+(t*1.83 if not p.locked else 0.))
-			var edge:=at+v*r
-			c.draw_line(edge-v*4.,edge+v*4.,IVORY,1.35)
-			if not p.locked:Marks._spark(c,edge+v*5.,2.5,GOLD)
 	if p.form=="stone":
 		var origin:Vector2=h.king()-cam+Vector2(14.,-26.)
 		var shot:=origin.lerp(at,k)+Vector2.UP*(sin(k*PI)*29.)
@@ -489,9 +359,6 @@ static func _hammer(c:CanvasItem,p:Vector2,k:float,t:float)->void:
 		c.draw_line(a+Vector2.UP*7.,a+Vector2.DOWN*5.,GOLD,1.)
 		c.draw_circle(a,2.26,DARK)
 		c.draw_circle(a,1.44,RED)
-		for j in 2:
-			var h:=q+Vector2((5.+j*4.)*side,0.)
-			_arrow(c,h+Vector2(0,2.+sin(t*9.)),Vector2.DOWN,RED)
 	Marks._diamond(c,q,RED,6.4)
 	for i in 15:
 		var age:=fposmod(.54*i+t*2.,1.)
@@ -544,10 +411,7 @@ static func _blades(h,c:CanvasItem,cam:Vector2,k:float)->void:
 static func paint(h,_d,c:CanvasItem,cam:Vector2,t:float)->void:
 	var p:Dictionary=h.task.get("pattern",{})
 	if p.is_empty() or p.cut:return
-	match p.form:
-		"surge","ebb":_surge(h,c,cam,t)
-		"gate","clasp","storm","march","fork":_gates(h,c,cam,t)
-		_:_boulder(h,c,cam,t)
+	if p.form=="stone":_boulder(h,c,cam)
 
 
 static func front(h,d,c:CanvasItem,cam:Vector2,t:float)->void:
@@ -560,7 +424,8 @@ static func front(h,d,c:CanvasItem,cam:Vector2,t:float)->void:
 		"gate","fork":_blades(h,c,cam,k)
 	if p.form in ["lance","storm"] and k>=.12 and k<=.93 and h.clear(d,spear(h)):
 		var bolt:=spear(h)-cam
-		var glow:=color(h)
+		var glow := GOLD if riposte(h) else color(h)
+		if riposte(h): Marks._spark(c, bolt, 10, IVORY)
 		var dir:Vector2=(h.target()-spear(h)).normalized()
 		for side:float in [-1.,1.]:
 			var offset:=dir.orthogonal()*side
@@ -569,16 +434,4 @@ static func front(h,d,c:CanvasItem,cam:Vector2,t:float)->void:
 			c.draw_line(q,bolt+dir*5.,glow,1.74)
 			c.draw_line(q,q-dir*(7.+sin(t*9.)*3.),Color(glow,.74),1.24)
 		Light.glow(c,bolt,19.,glow,.8)
-		Marks._ring(c,bolt,6.3,t,k,glow)
 		Marks._diamond(c,bolt,glow,5.3)
-	if k>.69:
-		# Four pips around the real projected contact show whether the
-		# current stance would survive, including in deep shadow.
-		var unsafe:=_danger(h,d.actor)
-		var point:Vector2=d.actor-cam
-		var tint:=RED if unsafe else MINT
-		for j in 4:
-			var ray:=Vector2.from_angle(PI*(.25+j*.5))
-			var q:=point+ray*(17.-k*4.)
-			c.draw_line(q,q+ray*2.,DARK,2.3)
-			c.draw_line(q,q+ray*2.,tint,1.2)

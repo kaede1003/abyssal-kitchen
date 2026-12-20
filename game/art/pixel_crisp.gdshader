@@ -6,9 +6,17 @@ render_mode unshaded;
 // while anti-aliasing only the single physical pixel straddling a texel edge,
 // eliminating both bilinear Vaseline blur and non-integer nearest-neighbor warp.
 varying vec4 pigment;
+// Only the travelling guardian pass supplies this small, cell-aligned
+// visibility mask. Foreground rock hides the far side of a moving limb.
+uniform bool cave_masked = false;
+uniform sampler2D cave_cells : filter_nearest, repeat_disable;
+uniform vec4 cave_mapping;
+varying vec2 cave_uv;
 
 void vertex() {
 	pigment = COLOR;
+	vec2 canvas = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	cave_uv = canvas * cave_mapping.xy + cave_mapping.zw;
 }
 
 void fragment() {
@@ -41,5 +49,8 @@ void fragment() {
 			}
 		}
 		COLOR = col * pigment;
+	}
+	if (cave_masked) {
+		COLOR.a *= texture(cave_cells,cave_uv).r;
 	}
 }

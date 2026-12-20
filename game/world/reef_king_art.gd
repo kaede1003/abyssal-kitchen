@@ -1,6 +1,7 @@
 extends RefCounted
 ## Native hermit crab chitin, articulated walking legs, an ammonite shell
 ## and a lantern-lit city on its back. Coordinates are world pixels.
+const Frames=preload("res://game/art/side/siege/siege_frames.gd")
 const Life=preload("res://game/field/life_art.gd")
 const Atlas=preload("res://game/field/life_shapes.gd")
 const Patterns=preload("res://game/world/reef_king_patterns.gd")
@@ -48,62 +49,41 @@ static func _arm(c:CanvasItem,a:Vector2,b:Vector2,r:float,col:Color)->void:
 	c.draw_line(a.lerp(b,.27)-offset,a.lerp(b,.49)-offset,GOLD,.78)
 
 
-static func _leg(c:CanvasItem,t:float,i:int,pace:float)->void:
-	var foot:=t*pace+i*1.84
-	var a:=Vector2(-9.+i*5,4.)
-	var knee:=a+Vector2((i-2.5)*3.5+3.*sin(foot),-1.8+cos(foot)*1.7)
-	var b:=a+Vector2((i-2.5)*5.2+4.5*sin(foot),8.-maxf(0.,cos(foot))*4.)
-	_arm(c,a,knee,3.8,EMBER)
-	_arm(c,knee,b,2.95,PRAWN)
+static func _leg(c:CanvasItem,root:Vector2,toe:Vector2,i:int)->void:
+	var way:=1. if i>=3 else -1.
+	var hip:=root+Vector2(-7.+i*4.6,2.1)
+	var reach:=hip.distance_to(toe)
+	var knee:=hip.lerp(toe,.47)+Vector2(way*maxf(5.,9.-reach*.18),-maxf(1.4,6.7-.26*reach))
+	var ankle:=toe+Vector2(way*2.4,-3.4)
+	var hot:=PRAWN if i%2==1 else RUST
+	_arm(c,hip,knee,3.8,EMBER)
+	_arm(c,knee,ankle,2.95,hot)
 	_joint(c,knee,1.78,BRASS)
-	_ivory(c,b,b+Vector2(-3,3),1.48,GOLD)
+	_ivory(c,knee,knee+Vector2(way*3.5,-2.6),1.45,hot)
+	_ivory(c,ankle,toe,1.82,GOLD)
 
 
-static func _claw(c:CanvasItem,q:Vector2,t:float,pinch:float,broken:bool)->void:
-	var base:=Vector2(-6.,4.)
-	var elbow:=base+Vector2(-7+sin(t*5.)*2.,4.)
-	_arm(c,base,elbow,5.,PRAWN)
-	_joint(c,elbow,3.5,EMBER)
+static func _claw(c:CanvasItem,base:Vector2,q:Vector2,t:float,wind:float,drive:float,broken:bool)->void:
+	var elbow:=base.lerp(q,.46)+Vector2(1.8+wind*4.,5.+sin(t*5.)+2.7*wind-drive*3.1)
+	_arm(c,base,elbow,5.4,PRAWN)
+	_joint(c,elbow,3.15,EMBER)
 	if broken:
 		for i in 3:
 			var v:=elbow+Vector2(-4.,-3.+i*3)
 			_ivory(c,elbow,v,1.5,BRASS)
 		return
 	_arm(c,elbow,q,5.,PRAWN)
-	var close:=3.*pinch+sin(6.*t)
+	var close:=3.*drive-3.5*wind+sin(6.*t)
+	var axis:=Vector2.LEFT.rotated(.6*wind-.21*drive)
+	var jaw:=axis.orthogonal()
 	_joint(c,q,7.,PRAWN)
 	for side:float in [-1.,1.]:
-		var first:=q+Vector2(-5.,side*4.)
-		var end:=q+Vector2(-12.,side*(6.-close*.65))
+		var first:=q+axis*5.+jaw*side*4.
+		var end:=q+axis*12.+jaw*side*(6.-close*.87)
 		_arm(c,first,end,5.,EMBER if side>0 else PRAWN)
-		_ivory(c,end,end+Vector2(-6.,side*(-2.5+close*.22)),2.8,IVORY)
-		_ivory(c,first,first+Vector2(-3.,4.*side),1.5,BRASS)
+		_ivory(c,end,end+axis*6.+jaw*side*(-2.5+close*.1),2.8,IVORY)
+		_ivory(c,first,first+axis*3.+jaw*side*4.,1.5,BRASS)
 	_joint(c,q,3.,GOLD)
-
-
-static func _shell(c:CanvasItem,p:Vector2,t:float,cracked:bool)->void:
-	c.draw_circle(p,18.,D)
-	c.draw_circle(p,16.8,PLUM)
-	c.draw_circle(p-Vector2(0,1.),15.5,WET)
-	for j in 17:
-		var a:=j*TAU/17.
-		var ray:=Vector2.from_angle(a)
-		var next:=Vector2.from_angle(a+TAU/17.)
-		var root:=p+ray*10.
-		var tip:=p+ray*(17.5+1.*sin(j*5.5))
-		c.draw_colored_polygon(PackedVector2Array([root,tip,p+next*15.]),TEAL if j%2 else WET)
-		c.draw_line(root,tip,D,.9)
-		c.draw_line(tip,p+next*15.,BRASS if j%3 else GOLD,1.27)
-	var spiral:=PackedVector2Array()
-	for i in 44:
-		spiral.append(p+Vector2.from_angle(i*.28)*(2.+i*.23))
-	c.draw_polyline(spiral,D,3.2)
-	c.draw_polyline(spiral,GOLD if cracked else BRASS,1.4)
-	_joint(c,p,2.3,MINT)
-	if cracked:
-		for i in 4:
-			var ray:=Vector2.from_angle(i*1.4+.8)
-			c.draw_polyline(PackedVector2Array([p+ray*3,p+ray*9+ray.orthogonal()*2,p+ray*13,p+ray*17]),RED,1.+sin(t*9.+i)*.44)
 
 
 static func _pagoda(c:CanvasItem,x:float,y:float,stairs:int,t:float,roof:Color)->void:
@@ -132,69 +112,187 @@ static func _pagoda(c:CanvasItem,x:float,y:float,stairs:int,t:float,roof:Color)-
 			rect(c,x+j,pole.y-7+sin(t*5.-j*.7),1.,3 if j<6 else 2,PRAWN if j%4 else GOLD)
 
 
-static func _citadel(c:CanvasItem,t:float,war:bool)->void:
+static func _wheel(c: CanvasItem, p: Vector2, t: float, broken: bool) -> void:
+	var angle := t*1.45 if not broken else -.64 + .09*sin(t*4.)
+	c.draw_circle(p, 8., D)
+	c.draw_arc(p, 6.8, angle, angle + (4.7 if broken else TAU), 16, BRASS, 1.35)
+	for i in (6 if broken else 8):
+		var v := Vector2.from_angle(angle + i*PI*.25)
+		var paddle := p + v*8.4
+		c.draw_line(p, paddle, RUST, 1.7)
+		c.draw_line(paddle - v.orthogonal()*2., paddle + v.orthogonal()*2., D, 3.)
+		c.draw_line(paddle - v.orthogonal()*2., paddle + v.orthogonal()*2., TEAL, 1.6)
+		c.draw_line(p + v*3., p + v*6., GOLD, .72)
+	_joint(c, p, 2.4, MINT if broken else SKY)
+
+
+static func _parapet(c: CanvasItem, x: float, t: float, sunk: bool) -> void:
+	rect(c, x-6, -26, 12, 6, D)
+	for i in 3:
+		var at := Vector2(x-5+i*4, -30.+(i%2)*4. + (3. if sunk else 0.))
+		rect(c, at.x, at.y, 3, -20.-at.y, D)
+		rect(c, at.x, at.y, 2, -21.-at.y, RUST if sunk else WET)
+		rect(c, at.x, at.y, 3, 1, BRASS)
+		if sunk:
+			var smoke := fposmod(t*1.5 + i*.45 + x*.27, 1.)
+			var ash := at + Vector2(2.*sin(5.*smoke+x), -9.*smoke)
+			rect(c, ash.x, ash.y, 1.7, 1.7, Color(GOLD, 1.-smoke))
+
+
+static func _ballista(c: CanvasItem, foot: Vector2, side: float, t: float,
+		fire: bool, cut: bool, hue: Color) -> void:
+	if cut:
+		# The bowstring is gone and the two limbs hang on the pivot for the
+		# rest of this volley. No firing glint survives the interception.
+		for i in 2:
+			var splinter := foot + Vector2(side*(4.+i*3.), 4.-i*5.+sin(t*5.+side)*.9)
+			_arm(c, foot, splinter, 1.6, RUST)
+			_ivory(c, splinter, splinter+Vector2(side*2.6, 1.5), 1.25, MINT)
+		_joint(c, foot, 2.2, MINT)
+		return
+	var ray := Vector2(side, -.48 + .1*sin(t*3.+side)).normalized()
+	var n := ray.orthogonal()
+	var bow := foot + ray*(10. if fire else 6.)
+	_arm(c, foot, bow, 2.2, BRASS)
+	if fire:
+		for dir: float in [-1., 1.]:
+			var hook := bow + n*dir*6. - ray*3.2
+			_arm(c, bow, hook, 1.6, TEAL)
+			c.draw_line(hook, foot, IVORY, .83)
+		_ivory(c, bow+ray, bow+ray*7., 2.6, hue)
+		Life.glow(c, bow+ray*6., 11., hue, .54)
+		Mark._spark(c, bow+ray*6., 2.25, hue)
+	_joint(c, foot, 2.16, GOLD)
+
+
+static func _citadel(c:CanvasItem,t:float,m:Dictionary,hue:Color)->void:
+	var war: bool = m.phase == "siege"
+	var pattern: Dictionary = m.get("pattern", {})
+	var band: int = 4 if m.phase == "split" else pattern.get("band", 0)
+	var cut: bool = pattern.get("cut", false)
+	var armed: bool = war and pattern.get("form", "") in ["lance", "storm"]
 	rect(c,-10,-21,39,5,D)
 	rect(c,-9,-20,37,2,BRASS)
 	for i in 8:
 		rect(c,-8+i*5,-18,3,2,WET)
 		if i%2==0:_joint(c,Vector2(-6+i*5,-16),1.16,GOLD if war else MINT)
-	Life.glow(c,Vector2(7,-26.),29.,GOLD,.24+.035*sin(t*2.))
-	_pagoda(c,-3,-20,1,t,TEAL)
-	_pagoda(c,20,-20,1,t+.8,TEAL)
-	_pagoda(c,8,-21,2,t+.4,EMBER if war else TEAL)
-	# Two copper ballistas hinged to the parapet.
+	Life.glow(c,Vector2(7,-26.),29.,MINT if cut else hue,.24+.035*sin(t*2.))
+	match band:
+		0: # Open port. Three intact roofs and the pennant of the high keep.
+			_pagoda(c,-3,-20,1,t,TEAL)
+			_pagoda(c,20,-20,1,t+.8,TEAL)
+			_pagoda(c,8,-21,3 if war else 2,t+.4,EMBER if war else TEAL)
+		1: # The forward mast has snapped. Its severed cable swings loose.
+			_parapet(c,-4,t,false)
+			_pagoda(c,20,-20,2,t+.8,TEAL)
+			_pagoda(c,8,-21,2,t+.4,EMBER)
+			var mast := Vector2(-14,-35)
+			_arm(c,Vector2(-2,-24),mast,2.,BRASS)
+			var hook := mast + Vector2(2.*sin(t*4.),9.)
+			c.draw_line(mast,hook,D,2.)
+			c.draw_line(mast,hook,GOLD,.85)
+			_joint(c,hook,1.6,PRAWN)
+		2: # The water wheel lifts above the shattered quay.
+			_pagoda(c,20,-20,1,t+.8,TEAL)
+			_pagoda(c,9,-21,2,t+.4,EMBER)
+			_wheel(c,Vector2(-4,-29),t,false)
+		3: # Siege towers extend paired iron stakes over the low centre roof.
+			_pagoda(c,8,-21,1,t+.4,EMBER)
+			for side: float in [-1.,1.]:
+				var x := 9.+side*13.
+				_parapet(c,x,t,false)
+				var base := Vector2(x,-28.)
+				var tip := base + Vector2(side*5.,-10.+1.4*sin(t*4.))
+				_arm(c,base,tip,4.,EMBER)
+				_ivory(c,tip,tip+Vector2(side*4.,-6.),3.,GOLD)
+				_joint(c,base,2.6,BRASS)
+		4: # Sinking. Only the split wheel and the smoking deck remain.
+			_wheel(c,Vector2(8,-25),t,true)
+			_parapet(c,-4,t,true)
+			_parapet(c,21,t+.4,true)
+			for side: float in [-1.,1.]:
+				_ivory(c,Vector2(8+side*7.,-22),Vector2(8+side*12.,-34),2.3,BRASS)
 	for side:float in [-1.,1.]:
 		var foot:=Vector2(9+20.*side,-21.)
-		var end:=foot+Vector2(side*7.,-4.+sin(t*3.+side))
-		if not war:
+		if not war and band==0:
 			var lantern:=foot+Vector2(2.2*side+sin(t*2.+side),7.8)
 			c.draw_line(foot,lantern,BRASS,.8)
 			_joint(c,lantern,1.72,PRAWN)
 			Life.glow(c,lantern,8.,GOLD,.6)
-		_arm(c,foot,end,2.,BRASS)
-		_joint(c,foot,2.16,GOLD)
-		if war:Mark._spark(c,end,2.+sin(t*17.),RED)
+		_ballista(c,foot,side,t,armed,cut or m.phase=="split",hue)
+
+
+static func _steps(m:Dictionary)->float:
+	if m.phase=="pin":return smoothstep(0.,6.,m.span-19.-m.x)
+	if m.phase=="split":return smoothstep(0.,8.,absf(m.span*.62-m.x))
+	var k:float=m.clock/m.duration
+	if m.phase=="charge":return smoothstep(.54,.62,k)*(1.-smoothstep(.92,.99,k))
+	if m.phase!="siege":return 0.
+	var start:=.02
+	var stop:=.96
+	match m.pattern.form:
+		"march":start=.24;stop=.98
+		"clasp":start=.07;stop=.72
+		"pursuit":start=.49;stop=.97
+		"surge":start=.55;stop=.98
+	var stride:=smoothstep(0.,18.,absf(m.pattern.start-m.pattern.end))
+	return stride*smoothstep(start,start+.09,k)*(1.-smoothstep(stop-.08,stop,k))
 
 
 static func _beast(h,c:CanvasItem,p:Vector2,t:float)->void:
 	var m:Dictionary=h.task
-	var fast:bool=m.phase in ["charge","siege"]
-	var pace:=12. if fast else 5.
-	var tilt:=.046*sin(t*pace*.5)
+	var index:=Frames.crab(h)
+	var sockets:Array=Frames.Sockets.CITADEL[index]
+	# Keep the heavy underside above the bridge while the leg motors
+	# absorb most of the vertical motion at the vulnerable breastplate.
+	var chassis:=Vector2(0.,-7.6-sin(m.age*3.))
+	var hip:=Vector2(sockets[0],sockets[1])+chassis
+	var shell:=Vector2(sockets[2],sockets[3])+chassis
+	var tilt:float=sockets[8]
+	var axis:=Vector2(m.side,1.)
+	var floor_y:float=8.-sin(m.age*3.)*2.
+	var steps:=_steps(m)
+	var profile:=floori(index/24.)
+	var beat:=index%24
+	var hue:Color=Patterns.color(h) if m.phase=="siege" else GOLD
 	Life.glow(c,p,42.,MINT if m.phase=="split" else PRAWN,.27)
-	c.draw_set_transform(p.round(),0.,Vector2(m.side,1))
-	for i in 6:_leg(c,t,i,pace)
-	_shell(c,Vector2(9,-6),t,m.wall<=66)
-	var reef:Rect2=Atlas.AREAS[7]
-	# The upper 27 atlas rows contain the juvenile's flat stone. Give
-	# this adult its own spiral shell while keeping the native face.
-	reef.position.y+=27.
-	reef.size.y-=27.
-	c.draw_texture_rect_region(Life.ATLAS,Rect2(-18.,-5.,44.,16.),reef,Color.WHITE)
-	c.draw_set_transform(p.round(),tilt,Vector2(m.side,1))
-	_citadel(c,t,m.phase=="siege")
-	if m.phase=="siege":
-		var lantern_hue:Color=Patterns.color(h)
+	c.draw_set_transform(p,0.,axis)
+	for i in [0,2,4]:_leg(c,hip,Frames.foot(m.x,i,floor_y,steps),i)
+	if Game.settings.motion and profile>0 and beat>=13 and beat<19:
+		var tip:=Vector2(sockets[6],sockets[7])+chassis
+		for j in range(1,4):
+			var before:Array=Frames.Sockets.CITADEL[index-j]
+			var last:=Vector2(before[6],before[7])+chassis
+			c.draw_line(last,tip,Color(hue,.66-.16*j),2.7-.54*j)
+			tip=last
+	Frames.draw(c,chassis,1,index)
+	if m.get("pattern",{}).get("band",0)>=3 or m.phase=="split":
+		for i in 4:
+			var ray:=Vector2.from_angle(i*1.4+.8+tilt)
+			c.draw_polyline(PackedVector2Array([shell+ray*3,shell+ray*9+ray.orthogonal()*2,shell+ray*13,shell+ray*17]),RED,1.+sin(t*9.+i)*.34)
+	for i in [1,3,5]:_leg(c,hip,Frames.foot(m.x,i,floor_y,steps),i)
+	# The dock is hinged to the shell. Its tower, flags and rigging retain
+	# their current district damage state and individual recoil.
+	var origin:=p+axis*(shell-Vector2(9,-6).rotated(tilt))
+	c.draw_set_transform(origin,tilt*m.side,axis)
+	_citadel(c,t,m,hue)
+	if m.phase=="siege" and not m.pattern.cut:
 		var power:=sin(PI*clampf(h.progress(),0.,1.))
-		Life.glow(c,Vector2(10,-30),20.,lantern_hue,.24+.23*power)
-		for j in 3:
-			var pylon:=Vector2(-4+j*12,-30-6*int(j==1))
-			_joint(c,pylon,1.5+power*.54,lantern_hue)
-		for s:int in [-1,1]:
-			var bow:=Vector2(9+s*27,-25+sin(t*3.+s))
-			Life.glow(c,bow,10.,lantern_hue,.48)
-			Mark._spark(c,bow,2.6,lantern_hue)
-	c.draw_set_transform(p.round(),0.,Vector2(m.side,1))
-	# Flexible feelers on either side of the rostrum, clear of the eyes.
-	for j in 2:
-		var last:=Vector2(-4.-2.*j,-1.)
-		for i in range(1,7):
-			var q:=Vector2(-4.-2.*j-2.1*i,-1.-(1.+j*.44)*i+sin(t*4.-i*.55)*i*.28)
-			c.draw_line(last,q,BRASS if i<5 else GOLD,1.14-i*.07)
-			last=q
-	var pivot:=Vector2(-18.,0.)
-	if m.phase=="pin":pivot=(h.weak()-h.king())*Vector2(m.side,1)
-	_claw(c,pivot,t,h.progress() if m.phase=="charge" else 0.,m.claw==0)
+		Life.glow(c,Vector2(10,-25),20.,hue,.18+.2*power)
+	c.draw_set_transform(p,0.,axis)
+	var wind:=0.
+	var drive:=0.
+	var pivot:=Vector2(-18.,-3.)
+	if m.phase=="pin":
+		# The shootable pivot remains over its true segment, even when
+		# the tower is pitching back after a lunge.
+		pivot=(h.weak()-h.king())*axis
+	elif m.phase=="charge":
+		var k:float=h.progress()
+		wind=smoothstep(.12,.54,k)*(1.-smoothstep(.54,.76,k))
+		drive=smoothstep(.56,.83,k)
+		pivot+=Vector2(6.*wind-12.*drive,-10.*wind+4.*drive)
+	_claw(c,hip+Vector2(-5.,2.),pivot,t,wind,drive,m.claw==0)
 	c.draw_set_transform(Vector2.ZERO)
 	if h.flash>0.:
 		Life.glow(c,p,27.,IVORY,h.flash*3.4)
@@ -254,41 +352,18 @@ static func _bell(c:CanvasItem,p:Vector2,t:float)->void:
 	Mark._diamond(c,p,RED,3.7)
 
 
-static func _warnings(h,d,c:CanvasItem,cam:Vector2,t:float)->void:
+static func _payload(h,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	var m:Dictionary=h.task
 	var k:float=h.progress()
-	if m.phase=="charge":
-		var a:Vector2=h.pos(m.span)-cam
-		var b:Vector2=h.root_pos()-cam
-		c.draw_line(a,b,Color(RED,.11+.13*k),26.)
-		for side:float in [-1.,1.]:
-			c.draw_line(a+Vector2(0,side*13.),b+Vector2(0,side*13.),Color(RED,.75),1.)
-		Mark._lane(c,a,b,t,k,RED)
-		for j in 3:
-			var q:=b+Vector2(0,-14.-fposmod(22.*t+j*9.,27.))
-			c.draw_polyline(PackedVector2Array([q+Vector2(-3.,3.),q,q+Vector2(3.,3.)]),SKY,1.4)
-	elif m.phase=="ebb":
-		var bottom:Vector2=h.root_pos()-cam-Vector2(0,19.)
-		var upper:=bottom-Vector2(0,92.)
-		c.draw_line(bottom,upper,Color(RED,.17),33.)
-		for j in 4:
-			var q:=bottom-Vector2(0,fposmod(j*23.+t*55.,92.))
-			c.draw_arc(q,12.,PI,TAU,20,SKY,1.54)
-		Mark._lane(c,upper,bottom,t,k,GOLD)
+	if m.phase in ["charge","ebb"]:
+		var claw:Vector2=h.king()-cam+Vector2(11.*m.side,-9.)
+		Life.glow(c,claw,18.+7.*k,RED if m.phase=="charge" else SKY,.25+.43*k)
 	elif m.phase=="siege":
 		Patterns.paint(h,d,c,cam,t)
 	elif m.phase in ["orb","bell","escort"] and m.clock>m.duration-1.24:
 		if not h.clear(d,h.target()):return
 		var point:Vector2=h.target()-cam
 		k=1.-(m.duration-m.clock)/1.24
-		var radius:=19.
-		c.draw_circle(point,radius,Color(RED,.12))
-		Mark._ring(c,point,radius,t,k,RED)
-		c.draw_arc(point,radius*(1.-.97*k),0.,TAU,48,Color(GOLD,.66),1.2)
-		for i in 4:
-			var ray:=Vector2.from_angle(TAU*i/4.)
-			c.draw_line(point+ray*(radius+3.),point+ray*(radius-3.),IVORY,1.12)
-		# A broad arc makes the flight legible even in a dark one-tile cut.
 		var origin:Vector2=h.king()-cam+Vector2(14.,-26.)
 		var stone:=origin.lerp(point,k)+Vector2.UP*(sin(k*PI)*32.)
 		Life.glow(c,stone,18.,RED,.57)
@@ -316,7 +391,7 @@ static func _shield(c:CanvasItem,p:Vector2,t:float,open:bool)->void:
 static func draw(h,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	var m:Dictionary=h.task
 	_bridge(h,d,c,cam,t)
-	_warnings(h,d,c,cam,t)
+	_payload(h,d,c,cam,t)
 	if h.clear(d,h.king()):
 		_beast(h,c,h.king()-cam,t)
 	if m.phase in ["orb","escort","bell"] and h.clear(d,h.beacon()):

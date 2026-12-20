@@ -15,6 +15,9 @@ uniform sampler2D chart : repeat_disable, filter_linear;
 uniform sampler2D smoke : repeat_disable, filter_nearest;
 uniform sampler2D slate : repeat_enable, filter_nearest;
 uniform vec2 camera;
+// A striking guard lights known rock only. This cannot mark a cell,
+// enable targeting through a wall, or sample unexplored pixels.
+uniform vec3 strike_light = vec3(0.0);
 uniform vec3 velvet=vec3(.025,.064,.104);
 void fragment() {
 	vec2 world = camera + UV * vec2(480.0, 270.0);
@@ -45,7 +48,8 @@ void fragment() {
 		float luminance = dot(source, vec3(0.2126, 0.7152, 0.0722));
 		vec3 memory = vec3(luminance * 0.58);
 		if (flags.r < 0.5) {
-			result = mix(vec3(0.027), memory, contour);
+			float glow = strike_light.z * (1.0 - smoothstep(24.0, 117.0, distance(world, strike_light.xy)));
+			result = mix(vec3(0.027), mix(memory, source, glow), contour);
 		} else {
 			float rim = smoothstep(0.5, 0.98, transition.r);
 			result = mix(dark, mix(memory, source, rim), contour);
@@ -118,6 +122,8 @@ func project(camera: Vector2) -> bool:
 	if _layer.get_index() != last:
 		stage.move_child(_capture, last)
 		stage.move_child(_layer, last)
+	var light:Vector3=stage.guardian_light() if stage.has_method("guardian_light") else Vector3.ZERO
+	_filter.set_shader_parameter("strike_light",light)
 	_filter.set_shader_parameter("camera", camera.round())
 	return true
 

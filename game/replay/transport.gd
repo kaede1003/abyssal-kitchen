@@ -12,6 +12,8 @@ const SPEEDS:=[.25,.5,1.,2.,4.,8.]
 const FRAME:=Rect2(305,695,830,99)
 const TAB:=Rect2(597,778,246,31)
 const RECORD:=Rect2(970,96,146,38)
+const DIVE_TAB:=Rect2(155,766,230,31)
+const DIVE_RAISE:=100.
 var host
 var bar:Control
 var tab:Button
@@ -86,7 +88,7 @@ func _layout()->void:
 func _process(dt:float)->void:
 	if not is_visible_in_tree() or not active:return
 	var point:=get_local_mouse_position()
-	if FRAME.grow(15.).has_point(point):delay=1.1
+	if bar.get_rect().grow(15.).has_point(point) and (bar.visible or tab.position==TAB.position):delay=1.1
 	else:delay=maxf(0.,delay-dt)
 	_layout()
 
@@ -109,9 +111,22 @@ func sync()->void:
 		last_state=flags
 		last_time=-1
 		status.text=host.error
-		_expand()
 		var segments:Array=host.info.get("parts",[])
 		var i:int=host.index
+		# The chapter can change while paused. Keep both the collapsed
+		# tab and the expanded controls clear of the guardian meter.
+		var diving:bool=i>=0 and i<segments.size() and segments[i].get("phase")=="dive"
+		var lift:=DIVE_RAISE if diving else 0.
+		bar.position.y=FRAME.position.y-lift
+		cuts.position.y=bar.position.y-cuts.size.y-8.
+		status.position.y=bar.position.y-62.
+		var dock:=DIVE_TAB if diving else TAB
+		tab.position=dock.position
+		tab.size=dock.size
+		if diving and not host.paused and not host.finished:
+			delay=0.
+			_layout()
+		else:_expand()
 		var headline:String=host.info.get("title","")
 		if i>=0 and i<segments.size():headline=segments[i].get("title",headline)
 		caption.text="放映结束" if host.finished else headline
@@ -186,7 +201,7 @@ func _paint_tab(b:Button)->void:
 	Dial.badge(b,Rect2(Vector2.ZERO,b.size),Color("091526ee"))
 	P.glyph(b,"play",Vector2(20,15),Ink.Aqua,.63)
 	Ink.text(b,Vector2(39,22),"回放   "+Shelf.duration(host.position_ticks),17,Ink.White,141)
-	Ink.text(b,Vector2(173,22),L.number(host.speed)+"×",17,Ink.Gold,62,UI.RIGHT)
+	Ink.text(b,Vector2(b.size.x-73,22),L.number(host.speed)+"×",17,Ink.Gold,62,UI.RIGHT)
 
 
 func _paint_key(b:Button,id:String)->void:

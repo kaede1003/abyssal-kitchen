@@ -182,7 +182,7 @@ static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
 		Salvo.paint(f,c,m,t)
 		return
 	var cam:Vector2=f.dive.view.cam
-	var flash:bool=m.state=="strike"
+	if m.state!="strike":return
 	var u:=clampf(1.0-m.timer/maxf(0.01,m.duration),0,1)
 	var tint:=Color(HOMES[m.elite][3]) if m.elite else HONEY
 	for line in lanes(f,m):
@@ -192,23 +192,12 @@ static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
 		var side:=dir.orthogonal()
 		var width:float=line[2]
 		if a.distance_to(b)<0.5:continue
-		if flash:
-			var fade:=1.0-u
-			c.draw_line(a,b,Color(tint,0.34*fade),width*2)
-			c.draw_line(a,b,Color(WHITE,fade),3.5)
-			for i in 9:
-				var p:=a.lerp(b,i/8.0)
-				Art.gem(c,p+side*(sin(i*2.3)*width*u),3.2*fade+0.1,tint,dir.angle())
-		else:
-			c.draw_line(a,b,Color(WARNING,0.11+0.16*u),width*2.0)
-			c.draw_dashed_line(a,b,Color(WARNING,0.82),1.3,4.6)
-			c.draw_line(a,a.lerp(b,u),WHITE,0.85)
-			for sign_y in [-1,1]:
-				var wing: Vector2=side*sign_y*width
-				c.draw_line(a+wing,b+wing,Color(WARNING,0.55),0.9)
-			for i in 3:
-				var v:=a.lerp(b,fposmod(t*1.6+i*0.333,1))
-				c.draw_polyline(PackedVector2Array([v-(dir+side)*3,v,v-(dir-side)*3]),HONEY,1.3)
+		var fade:=1.0-u
+		c.draw_line(a,b,Color(tint,0.34*fade),width*2)
+		c.draw_line(a,b,Color(WHITE,fade),3.5)
+		for i in 9:
+			var p:=a.lerp(b,i/8.0)
+			Art.gem(c,p+side*(sin(i*2.3)*width*u),3.2*fade+0.1,tint,dir.angle())
 
 
 static func crest(c:CanvasItem, p:Vector2, t:float, m:Dictionary)->void:

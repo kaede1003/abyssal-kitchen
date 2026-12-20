@@ -1,7 +1,7 @@
 extends RefCounted
 ## Short-lived visual remnants. The reward and kill ledger are committed
 ## immediately. No corpse is serialized, targeted or allowed to drop twice.
-const Sheet=preload("res://game/art/wyrm_sheet.gd")
+const Motion=preload("res://game/art/wyrm_motion.gd")
 const GateBody=preload("res://game/world/gate_remains.gd")
 const Stage=preload("res://game/world/warden_stage.gd")
 const PALETTE={"sun_tail":"f7b546","fruit_ape":"da67e9","skater":"69bde9","hound":"ec5466","crab":"ff7746","bat":"70eaff","slime":"b8f67b","golem":"ff9041","mole":"ffc448","boss":"ffb54a"}
@@ -14,6 +14,8 @@ var focus:=0.0
 
 func begin(f,m:Dictionary,plate: int=-1) -> void:
 	var boss:bool=m.kind=="boss"
+	var field:bool=boss and m.get("field_boss",false)
+	var body=f.free_guard.body if field else f.wyrm
 	var shell:=plate>=0
 	if not shell and (boss or m.get("elite",0)):gates.fallen(m)
 	var p:Vector2=m.p
@@ -22,27 +24,28 @@ func begin(f,m:Dictionary,plate: int=-1) -> void:
 	var tint:=Color(PALETTE[m.kind])
 	if boss and m.has("plates"):
 		if shell:
-			for j in f.wyrm.spine.size():
-				if f.wyrm.owners[j]==plate:
-					fragment.append(f.wyrm.spine[j])
+			for j in body.spine.size():
+				if body.owners[j]==plate:
+					fragment.append(body.spine[j])
 			if fragment.size()>1: p=fragment[1].origin
 		else:
-			fragment.append(f.wyrm.head)
+			fragment.append(body.head)
 	elif boss:
-		kind=int(f.wyrm.no)
+		kind=int(body.no)
 		tint=Stage.tint(kind)
 	var lifespan:=0.28 if not boss else 0.71 # Whole guardians choose their own lifespan in snapshot.
 	events.append({"p":p,"age":0.0,"phase":0,"life":lifespan,"tint":tint,"kind":m.kind,"variant":kind,
 		"shell":shell,"bits":fragment,"side":int(m.facing),"id":str(m.get("warden",""))})
 	if boss and not shell:
+		events[-1].field=field
 		GateBody.snapshot(f,m,events[-1])
 		# Never lengthen the vault camera lock as spectacle time grows.
-		focus=minf(1.24,events[-1].life)
+		if not field:focus=minf(1.24,events[-1].life)
 	elif shell:
 		preload("res://game/art/impact_art.gd").slam(f.dive.view,14,p-Vector2(13,0),p+Vector2(13,0),false,true)
 		f.dive.view.quake(1.6)
 		f.dive.view.ring(p,CREAM,24,0.28)
-		Sound.fx("break")
+		preload("res://game/world/warden_sound.gd").play(14,"break",p,f.dive.actor,-1.)
 	if events.size()>32:events.pop_front()
 
 
@@ -59,12 +62,6 @@ func advance(f,dt:float) -> void:
 		if event.kind=="boss" and not event.shell:GateBody.advance(f,event)
 
 
-func _part(c:CanvasItem, name:String, tr:Transform2D, ink:Color) -> void:
-	var region:Array=Sheet.PARTS[name]
-	c.draw_set_transform_matrix(tr)
-	c.draw_texture_rect_region(Sheet.TEXTURE,region[1],region[0],ink)
-
-
 func _scatter(c:CanvasItem, e:Dictionary, cam:Vector2, u:float) -> void:
 	var det:=smoothstep(0.05,0.69,u)
 	var alpha:=1.0-smoothstep(0.26,0.80,u)
@@ -76,9 +73,10 @@ func _scatter(c:CanvasItem, e:Dictionary, cam:Vector2, u:float) -> void:
 			xf.origin-=cam
 			xf.origin+=Vector2((j-1.5)*det*22,det*(19+j*7)-sin(PI*det)*22)
 			xf=xf.rotated_local((j-1.43)*det*1.63)
-			_part(c, "trunk", xf, ink)
-			_part(c, "cap"+str(j%3), xf, ink)
-			_part(c, "femur", xf, ink)
+			var size:=35. if j%2 else 22.
+			var frame:=Transform2D(xf.x.angle(),Vector2(-1.,1.),0.,xf.origin)
+			c.draw_set_transform_matrix(frame)
+			c.draw_texture_rect(Motion.COLLAR,Rect2(-size*.50,-size*.34,size,size*.87),false,ink)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

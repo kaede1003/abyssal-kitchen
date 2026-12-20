@@ -46,7 +46,27 @@ func _ready()->void:
 	for i in range(1,17):
 		if i==14:continue
 		var atlas:="B%03d"%i
-		check(Body.CUTS.has(i),"Articulated guardian "+atlas)
+		for id in Body.group(i):
+			var r := Body.rig(id)
+			check(r.bones.size()>=3,"Articulated guardian "+atlas)
+			var initial := Body.transforms(r, Body.sample(id,.7,0.,0.,0.,0.))
+			var windup := Body.transforms(r, Body.sample(id,.7,1.,0.,1.,0.))
+			var stroke := Body.transforms(r, Body.sample(id,.7,0.,1.,1.,1.))
+			var bends := 0
+			for j in range(1,r.bones.size()):
+				var parent:int = r.parent[j]
+				var relative := initial[parent].affine_inverse()*initial[j]
+				var ready := windup[parent].affine_inverse()*windup[j]
+				var hit := stroke[parent].affine_inverse()*stroke[j]
+				if not relative.is_equal_approx(ready) or not hit.is_equal_approx(ready): bends+=1
+				check(hit.is_finite() and hit.determinant()>.025,atlas+" joint "+r.bones[j])
+			check(bends>=2,"At least two independent articulated actions "+atlas)
+			for skin in r.skins:
+				var rest := Body.deform(skin,Body.transforms(r,{}))
+				var points := Body.deform(skin,stroke)
+				for j in rest.size():
+					check(rest[j].distance_to(skin.rest[j])<.001,atlas+" normalized weights")
+					check(points[j].is_finite() and points[j].length()<285.,atlas+" finite skin")
 		var w:=Warden.new(atlas)
 		w.face=1
 		wardens[i]=w
@@ -123,8 +143,8 @@ func _draw()->void:
 			beast.face=1 if slot==0 else -1
 			var m:={"flow":1,"state":"idle","counter":0.0}
 			stage._haze(self,pos,216,t,Stage.tint(id),clear,id)
-			stage._back(self,beast,m,pos,t,clear,216)
-			Body.Anatomy.back(self,id,pos,216,t,clear,0,0)
-			Body.paint(self,beast,pos,t,clear,0,Color.WHITE,0.0)
-			stage._front(self,beast,m,pos,t,clear,0)
+			var s:={"spin":0.,"walk":.42,"hit":0.,"open":1.,"q":clear}
+			var bones:=Body.paint(self,beast,pos,t,s,Color.WHITE)
+			stage._detail(self,beast,m,pos,t,216,s,bones)
+			stage._front(self,beast,m,pos,t,clear)
 	field.foreground(self,cam,light,t)

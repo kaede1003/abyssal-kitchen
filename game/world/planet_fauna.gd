@@ -270,23 +270,16 @@ static func draw(f,c:CanvasItem,m:Dictionary,feet:Vector2,t:float)->void:
 				c.draw_line(p,p+Vector2(3*m.facing,0),Color(tone,1-x/24),1)
 		elif warning:
 			tilt=-.22*m.facing*amount
-			c.draw_dashed_line(feet,Vector2(m.target.x-cam.x,feet.y),tone,.92,4)
 	elif m.kind=="fruit_ape":
 		tilt=-.31*m.facing*amount if warning else .14*m.facing if m.state=="throw" else tilt
-		if warning:
-			var tip:Vector2=m.target-cam
-			for j in 2:
-				c.draw_arc(tip,10-amount*4,j*PI+t,j*PI+t+2.3,12,tone,1)
+		if warning:_pod(c,feet+Vector2(-5.*m.facing,-11.-amount*7.))
 		for ball in m.fruit:_pod(c,Vector2(ball.x,ball.y)-cam)
 	body(c,feet+Vector2.DOWN*lift,m.kind,m.facing,tilt,1.0,Color(1.7,1.3,1.2) if m.hurt>0 else Color.WHITE)
 	if m.kind=="sun_tail" and (warning or m.state=="sear"):
 		var from:=_tail(m)-cam
 		var to:=_beam(f,m)-cam
 		Art.glow(c,from,14,tone,.56)
-		if warning:
-			c.draw_dashed_line(from,to,Color(SUN,.32+.51*amount),1,3)
-			Art.glow(c,m.target-cam,12,tone,amount*.55)
-		else:
+		if not warning:
 			c.draw_line(from,to,Color(tone,.35),6)
 			c.draw_line(from,to,tone,3)
 			c.draw_line(from,to,SUN,1.2)

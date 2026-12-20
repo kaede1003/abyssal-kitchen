@@ -23,6 +23,7 @@ func _hunt(site:Dictionary,branch:int)->void:
 	var phases:={}
 	var tested:=false
 	var hits:=0
+	var saved_hive:=false
 	for tick in 2100:
 		if d.hp<=0 or not h.active():break
 		var m:Dictionary=h.task
@@ -34,7 +35,21 @@ func _hunt(site:Dictionary,branch:int)->void:
 		if not shots.is_empty() and not saved_frames.has(last) and last in ["beetles","pounce","break","quill","sac","feed","carry"] and (m.clock>.27 or last=="carry"):
 			await _frame(last)
 		var was:int=m.crown+m.sac
-		Driver.step(d,site)
+		# First branch keeps the sustained-fire route. On the second,
+		# leave the nest and physically get between the hunter and bees.
+		if branch!=pick and m.phase=="feed" and not saved_hive:
+			d.advance(DT,-m.side)
+			if m.get("rescued",false):
+				saved_hive=true
+				check(h.valid() and m.phase=="sac" and m.sac==was,"Guarding the root cancels healing")
+				d.sync_save()
+				check(Game.storage.write(2,Game.s,true),"Save bee rescue")
+		elif m.get("rescued",false):
+			# Keep the pilot at the root until the seed pod actually drops.
+			d.advance(DT,0,false,false,Vector2.ZERO,d.actor.direction_to(h.weak()))
+		else:
+			Driver.step(d,site)
+		if not shots.is_empty() and m.get("rescued",false) and m.clock>.16:await _frame("rescue")
 		if m.crown+m.sac<was:hits+=1
 		if branch==pick and not tested and m.phase=="break" and hits>0:
 			tested=true
@@ -53,6 +68,7 @@ func _hunt(site:Dictionary,branch:int)->void:
 				if not check(equal,"Same stage field "+field+" "+str(h.task[field])+" / "+str(prior[field])):return
 	print("CROWN ",star," variant ",site.variant," pick ",branch," elapsed ",snappedf(d.elapsed-start,.001)," site ",snappedf(d.elapsed,.001)," lost ",hp-d.hp," hits ",hits," task ",h.task)
 	if not check(h.task.get("returning",false) and h.task.choice==branch and d.hp>0,"Resolved by player"):return
+	if branch!=pick:check(saved_hive,"Protect the bees by movement alone")
 	check(phases.has_all(["trail","beetles","pounce","break","quill","sac","feed","pod","carry"]),"All physical stages")
 	check((site.variant==1)==phases.has("moth") and (site.variant==2)==phases.has("return"),"Planet behavior")
 	d.wilds.land(Game,true)

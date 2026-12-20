@@ -85,8 +85,7 @@ func tip(d,p:Vector2)->String:
 		if not visible(d,side) or p.distance_to(point(d,side))>15.:continue
 		if shield>0:return "偏转护弧  ·  可挡本轮一次直击"
 		if cooldown>0:return "棱镜回充  ·  %.1f 秒"%cooldown
-		if charging(d)==side and not near(d,side):return "移到发光棱镜四米内"
-		return "偏转棱镜  ·  亮青时按 E\n抵消一次直击，趁地压前偏转可换气修复。\n击中后换位也能续航。躲开共鸣和致命地压。"
+		return "偏转棱镜  ·  亮青时按 E\n抵消一次直击，趁地压前偏转可换气修复。\n击中后换位也能续航。连续两次地压会致命。"
 	return ""
 
 

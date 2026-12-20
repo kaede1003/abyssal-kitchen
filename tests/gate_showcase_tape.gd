@@ -70,6 +70,7 @@ func _load()->bool:
 	last_center=resident.p
 	body_at=resident.p
 	source=Inputs.new()
+	d.set_meta("showcase_pilot",Driver.Gate.Showcase.new())
 	Game.replay_sink=source
 	return true
 
@@ -82,6 +83,10 @@ func _make_part(writer)->bool:
 	duration=0.
 	var ok:=_simulate()
 	Game.replay_sink=null
+	if is_instance_valid(d) and d.has_meta("showcase_pilot"):
+		var pilot = d.get_meta("showcase_pilot")
+		print("FOOTWORK ",expected," ticks ",pilot.steps," on floor ",pilot.on_floor," span ",roundi(pilot.farthest-pilot.closest),
+			" jumps ",pilot.jumping," jet ",pilot.jets," turns ",pilot.turns," wet ",pilot.swimmers," hatch ",pilot.escorts," hp ",d.hp)
 	if not ok:return false
 	if not check(source.ticks==track.size()-1,"One pilot input per 60 Hz tick"):return false
 	var row:={"title":"%s · %s · 短耐久"%[expected,d.fauna.boss_name()],

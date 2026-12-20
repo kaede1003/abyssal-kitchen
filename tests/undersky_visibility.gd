@@ -47,6 +47,10 @@ class Flash extends Node2D:
 
 class Stage extends Node2D:
 	var dive := Run.new()
+	var glow:=Vector3.ZERO
+
+	func guardian_light()->Vector3:
+		return glow
 
 	func _draw() -> void:
 		var feet := Vector2(10, 379)
@@ -148,6 +152,17 @@ func _pixels() -> void:
 		var size := Vector2i(20 * factor, 20 * factor)
 		var box := Rect2i(Vector2i((Vector2(HIDDEN) * 20 - CAM) * factor), size)
 		check(dark.get_region(box).get_data() == frame.get_region(box).get_data(), "Unseen pixels changed with late light")
+		# The strike light may illuminate a previously visited passage, but
+		# neither its glow nor the weapon can expose unknown terrain.
+		stage.glow=Vector3(MEMORY.x*20+10,MEMORY.y*20+10,.89)
+		stage.queue_redraw()
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var flare:=window.get_texture().get_image()
+		check(_sample(flare,MEMORY,factor).r>.8,"Mapped windup remains readable")
+		check(flare.get_region(box).get_data()==frame.get_region(box).get_data(),"Guard light exposed unexplored terrain")
+		check(not stage.dive.sight.visible[_index(MEMORY)],"Glow cannot enable shooting through walls")
+		stage.glow=Vector3.ZERO
 	window.free()
 
 

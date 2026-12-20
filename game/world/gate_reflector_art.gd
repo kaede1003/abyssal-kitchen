@@ -20,12 +20,11 @@ static func _gem(c:CanvasItem,p:Vector2,hue:Color,w:float)->void:
 
 
 static func _mirror(rig,d,c:CanvasItem,p:Vector2,t:float,side:int,light:int)->void:
-	var warning:=side==light
 	var held:bool=rig.shield>0 and rig.arm==side
-	var on:bool=warning and rig.ready(d)
-	var ink:=LIGHT if on or held else (GOLD if warning else DUCK)
+	var on:bool=side==light and rig.ready(d)
+	var ink:=LIGHT if on or held else DUCK
 	var pulse:=.5+.5*sin(t*9.)
-	if warning or held:Ink._halo(c,p,ink,15.+4.*pulse)
+	if on or held:Ink._halo(c,p,ink,15.+4.*pulse)
 	c.draw_circle(p,8.45,Color(EDGE,.88))
 	c.draw_arc(p,7.4,0,TAU,20,BRONZE,1.5)
 	c.draw_arc(p,7.3,3.4,5.3,9,ink,1.)
@@ -38,21 +37,7 @@ static func _mirror(rig,d,c:CanvasItem,p:Vector2,t:float,side:int,light:int)->vo
 		c.draw_line(toe,toe+Vector2(3*s,2),EDGE,2.2)
 		c.draw_line(toe,toe+Vector2(3*s,2),BRONZE,1.)
 	_gem(c,p,ink,3.4+pulse*.9)
-	if warning:
-		var m:Dictionary=d.fauna.guardian
-		var span:=TAU*clampf(float(m.timer)/m.duration,0.,1.)
-		c.draw_arc(p,10.,-PI*.5,span-PI*.5,32,EDGE,1.8)
-		c.draw_arc(p,10.,-PI*.5,span-PI*.5,32,ink,1.)
-		for j in 4:
-			var a:=Vector2.from_angle(j*PI*.5)
-			var tip:=p+a*(11.+(0. if on else 1.6+pulse))
-			c.draw_line(tip,tip+a*2.6,ink,1.4)
-		if on:
-			for j in 3:
-				var q:=p+Vector2.from_angle(j*TAU/3.+t*2.)*13.
-				Ink._spark(c,q,LIGHT)
-	elif rig.cooldown>0:
-		c.draw_arc(p,9.,-PI*.5,TAU*(1.-rig.cooldown/rig.COOL)-PI*.5,28,Color(LIGHT,.72),.75)
+	if held:Ink._spark(c,p+Vector2(1.,-2.),WHITE)
 
 
 static func _field(rig,c:CanvasItem,p:Vector2,t:float)->void:

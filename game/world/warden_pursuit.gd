@@ -4,6 +4,10 @@ extends RefCounted
 ## and every damaging beat still goes through DiveWardens.resolve.
 const FORM := ["", "perch", "rush", "burrow", "perch", "perch", "tide", "wing",
 	"rush", "tide", "wing", "rush", "tide", "wing", "", "burrow", "burrow"]
+# Time spent closing in between attacks. Heavy bodies have a longer
+# recovery, quick fliers get back into position sooner.
+const RECOVERY := [0., 1.41, 1.64, 1.25, 1.56, 1.22, 1.4, 1.61, 1.21,
+	1.73, 1.19, 1.32, 1.68, 1.11, 0., 1.65, 1.5]
 const HINT := {
 	"rush":"横移会引来截击。收绳越过冲锋，撞墙后追打露出的背甲。",
 	"perch":"吊索收紧时横移躲扑击。先看落点，再看两侧余震。",
@@ -52,60 +56,9 @@ static func _shore(d,x:float)->Dictionary:
 	return {}
 
 
-static func _steer(b,d,m:Dictionary,dt:float)->void:
-	var o:Vector2=b.origin
-	var p:Vector2=d.actor
-	var a:Vector2=m.p
-	var aim:Vector2=p+Vector2(clampf(d.vel.x*.25,-32,32),clampf(d.vel.y*.16,-20,20))
-	var later:bool=m.hp*2<=m.total
-	var flank:float=m.hunt_side
-	var advance:=clampf(1.-m.cool/1.36,0,1)
-	var target:=aim
-	var speed:=154.
-	match m.hunt_form:
-		"rush":
-			# Cross behind a retreating player, then lower for a run-up.
-			target.x+=flank*(52+39*advance)
-			target.y=lerpf(aim.y,o.y-35,advance*.68) if b.no==2 else aim.y-7
-			if b.no==11:target.y-=37*sin(advance*PI)
-			speed=186.
-		"perch":
-			target.x+=flank*lerpf(73,13,advance)
-			target.y=o.y-126+sin(advance*TAU)*9
-			if b.no==4:target.x-=flank*32*sin(advance*PI)
-			if b.no==5:target.y+=28*(1.-advance)
-		"wing":
-			target.x+=flank*(61+25*sin(advance*PI))
-			target.y=o.y-83+(44 if aim.y<o.y-76 else -44)*cos(advance*PI)
-			if b.no==7:target.y=lerpf(aim.y-39,o.y-103,advance)
-			if b.no==13:target.x+=flank*30*sin(advance*TAU)
-			speed=205.
-		"burrow":
-			target.x+=flank*(73.-52*advance)
-			target.y=o.y-37
-			if b.no==16:target.y-=49*(1.-advance)
-			if b.no==15:target.x+=flank*52
-		"tide":
-			target.x+=flank*(60+20*cos(advance*TAU))
-			var wet:=_shore(d,a.x)
-			var line:float=wet.get("y",o.y-37)
-			target.y=line-12+sin(advance*TAU)*(21 if b.no==9 else 7)
-			if b.no==12:target.x+=flank*16
-			speed=172.
-	target=_inside(o,target)
-	var motion:=a.direction_to(target)*minf(speed*(1.16 if later else 1.),a.distance_to(target)*8.)
-	# Round the end of obstacles instead of vibrating against a corner.
-	if not d.rope.clear(a,a+motion.limit_length(21),HALF):
-		var pivot:=o+Vector2(0,-91)
-		var bypass:=Vector2(a.x,pivot.y)
-		if absf(a.y-pivot.y)<6 or not d.rope.clear(a,bypass,HALF):bypass=pivot
-		motion=a.direction_to(bypass)*minf(speed,a.distance_to(bypass)*9.)
-	var v:=Vector2(m.hunt_vx,m.hunt_vy).move_toward(motion,dt*1120)
-	m.p=_travel(d,a,_inside(o,a+v*dt))
-	v=(m.p-a)/dt
-	m.hunt_vx=v.x
-	m.hunt_vy=v.y
-	if absf(m.p.x-p.x)>15:m.hunt_face=signf(p.x-m.p.x)
+# Both gate and field locomotion use live terrain. Gate boundaries only
+# apply to the historical attack lanes below.
+const Traversal = preload("res://game/world/warden_traversal.gd")
 
 
 static func idle(b,d,m:Dictionary,dt:float)->void:
@@ -122,7 +75,7 @@ static func idle(b,d,m:Dictionary,dt:float)->void:
 		m.hunt_phase=m.state
 	else:
 		m.hunt_phase="track"
-		if dt>0 and not (m.get("hunt_stun",false) and m.counter>.8):_steer(b,d,m,dt)
+		if dt>0 and not (m.get("hunt_stun",false) and m.counter>.8):Traversal.idle(b,d,m,dt,d.actor)
 	b.face=m.hunt_face
 
 
@@ -152,12 +105,17 @@ static func _rush(b,f,m:Dictionary,p:Vector2,alt:bool)->void:
 		# the impact breaks it, no return stroke was reserved beyond it.
 		m.hunt_stun=true
 		return
-	if alt or b.no==11:
+	if alt or b.no==11 or (b.no==8 and m.phase2):
 		var bend:=a+Vector2(0,-38 if p.y>b.origin.y-75 else 38)
-		var back:=_lane(b,f,m,tip,_inside(b.origin,bend),12,.56,"shadow" if b.no==11 else "frost")
+		var back:=_lane(b,f,m,tip,_inside(b.origin,bend),12,.56,"shadow" if b.no==11 else ("roll" if b.no==2 else "frost"))
 		_step(b,f,m,back,.75)
 	if m.phase2:
-		_lane(b,f,m,p,p,19,.83,"eclipse" if b.no==11 else "clock")
+		match b.no:
+			2: _lane(b,f,m,tip,tip+Vector2.UP*61,14,.71,"rock")
+			8:
+				var reflection:=Vector2(b.origin.x*2.-a.x,a.y)
+				_lane(b,f,m,reflection,p,9,.86,"frost")
+			11: _lane(b,f,m,p,p,23,.83,"eclipse")
 
 
 # A physical anchor is sought from the target towards the wall, never
@@ -171,16 +129,23 @@ static func _perch(b,f,m:Dictionary,p:Vector2,alt:bool)->void:
 	hook=hook.move_toward(a,1.)
 	m.hunt_ground="ceiling"
 	m.hunt_move="swoop" if not alt else "snare"
-	var bend:=p+Vector2(35*b.face if alt else 0.,28)
+	var bend:=p+(Vector2(35*b.face,28) if alt else a.direction_to(p)*28)
 	var tip:=_lane(b,f,m,a,bend,15,.23,"tongue" if b.no==1 else "vine")
 	_step(b,f,m,tip,.38)
 	if alt:
 		_lane(b,f,m,hook,p,10,.55,"drip" if b.no==5 else "vine")
 		_step(b,f,m,a,.72)
-	if m.phase2 or b.no==4:
+	if b.no==4:
 		for side:int in [-1,1]:
-			var edge:=tip+Vector2(side*58,-14 if b.no==1 else 0)
-			_lane(b,f,m,tip,edge,12,.65,"vine" if b.no==4 else "shell")
+			var edge:=_lane(b,f,m,tip,tip+Vector2(side*58,0),12,.65,"vine")
+			if m.phase2:_lane(b,f,m,edge,edge,18,.91,"berry")
+	elif m.phase2 and b.no==1:
+		_lane(b,f,m,tip,hook,10,.66,"tongue")
+		_step(b,f,m,hook,.82)
+	elif m.phase2 and b.no==5:
+		for side:int in [-1,1]:
+			var drop:=tip+Vector2(side*46,0)
+			_lane(b,f,m,Vector2(drop.x,b.origin.y-144.),drop,10,.62+.11*side,"drip")
 
 
 static func _wing(b,f,m:Dictionary,p:Vector2,alt:bool)->void:
@@ -196,8 +161,10 @@ static func _wing(b,f,m:Dictionary,p:Vector2,alt:bool)->void:
 	if b.no==7:
 		_lane(b,f,m,tip,tip,21,.66,"berry")
 	if m.phase2:
-		var deflect:=Vector2(-side*61,-47 if p.y>b.origin.y-78 else 47)
-		_lane(b,f,m,tip,tip+deflect,11,.73,"bolt" if b.no==13 else "chord")
+		match b.no:
+			7: _lane(b,f,m,tip,tip+Vector2(-side*75,0),13,.9,"spore")
+			10: _lane(b,f,m,tip,a,9,.74,"chord")
+			13: _lane(b,f,m,Vector2(point.x,b.origin.y-143.),Vector2(point.x,b.origin.y-9.),12,.73,"bolt")
 
 
 static func _burrow(b,f,m:Dictionary,p:Vector2,alt:bool)->void:
@@ -232,13 +199,18 @@ static func _burrow(b,f,m:Dictionary,p:Vector2,alt:bool)->void:
 	var peak:=Vector2(foot.x,minf(p.y-16,foot.y-50))
 	var tip:=_lane(b,f,m,foot,peak,15,.39,"sand" if b.no==3 else "bolt")
 	_step(b,f,m,tip,.58)
-	if alt or m.phase2:
+	if b.no==16:
+		_lane(b,f,m,a,a,19,.83,"clock")
+		if m.phase2:
+			for i in m.echoes.size():
+				var echo:Array=m.echoes[-1-i]
+				var spot:=Vector2(echo[0],echo[1])
+				_lane(b,f,m,spot,spot,17,.58+i*.26,"clock")
+	elif alt or m.phase2:
 		var offset:=Vector2(side*(45 if alt else -45),0)
 		var next:Vector2=f._trace(p,offset,offset.length())
 		var drill:Vector2=f._trace(next,Vector2.DOWN,155)
-		_lane(b,f,m,drill,drill+Vector2.UP*68,11,.72,"sand")
-	if b.no==16:
-		_lane(b,f,m,a,a,19,.83,"clock")
+		_lane(b,f,m,drill,drill+Vector2.UP*68,11,.72,"sand" if b.no==3 else "magma")
 
 
 static func _tide(b,f,m:Dictionary,p:Vector2,alt:bool)->void:
@@ -260,7 +232,12 @@ static func _tide(b,f,m:Dictionary,p:Vector2,alt:bool)->void:
 	var spray:=_lane(b,f,m,fall,p+Vector2(side*18 if alt else 0.,-37),12,.46,"bone" if b.no==12 else "spray")
 	if b.no==9 or alt:_step(b,f,m,spray,.61)
 	if m.phase2:
-		_lane(b,f,m,shore,near+Vector2(0,-30),10,.75,"shell")
+		match b.no:
+			6: _lane(b,f,m,shore,near+Vector2(0,-30),10,.75,"shell")
+			9:
+				var plunge:=_lane(b,f,m,spray,near,16,.86,"suction")
+				_step(b,f,m,plunge,1.0)
+			12: _lane(b,f,m,shore,shore+Vector2.UP*68,12,.72,"bone")
 
 
 static func lock(b,m:Dictionary)->void:
@@ -324,13 +301,21 @@ static func action(b,d,m:Dictionary)->void:
 
 static func finish(f,m:Dictionary)->void:
 	if not m.has("hunt_form"):return
+	var rest:float=RECOVERY[f.wyrm.no]
+	if m.phase2:rest*=.72 if m.grazed else .82
+	# A perfect counter always leaves room for a follow-up. No shortening
+	# of the next windup even if this charge caught its target.
+	m.counter=maxf(m.counter,m.get("opening",0.))
+	m.cool=maxf(rest,m.counter)
 	var dx:float=f.dive.actor.x-m.target.x
 	m.hunt_evade=signf(dx) if absf(dx)>10 else -m.hunt_side
 	if m.get("hunt_stun",false):
 		m.counter=1.32
+		m.cool=maxf(m.cool,m.counter)
 		f.dive.view.ring(m.p,Color("82ffe3"),36,.32)
 		f.dive.view.quake(2.7)
 	m.hunt_side=-m.hunt_side
+	m.track_span=m.cool
 	m.hunt_move=""
 	m.hunt_phase="track"
 	m.hunt_path=[]

@@ -176,6 +176,18 @@ func _motion()->void:
 		E.contact(m,10,true)
 		d.actor.x+=2. # simulated knockback, still no movement input
 		E.tick(d,m,DT)
+	check(d.warnings>0 and d.hp==d.hp_max-ceili(.35*d.hp_max) and m.press_crack,"First collapse damages the pilot and cracks the ground")
+	var saved:Dictionary=Game.storage._as_ints(JSON.parse_string(JSON.stringify(m,"",false,true)))
+	E.install(d,saved,true)
+	check(saved.press_crack and is_equal_approx(saved.press_age,m.press_age),"Fractured ground persists over a save")
+	d.fauna.gate_drive=true
+	d.actor.x+=27.
+	E.tick(d,saved,DT)
+	check(not saved.press_crack and saved.press_age==0.,"Active movement clears fractured ground")
+	d.fauna.gate_drive=false
+	for i in 220:
+		d.actor.x+=2.
+		E.tick(d,m,DT)
 		if d.hp<=0:break
 	check(d.warnings>0 and d.hp==0,"Pressure persists through purely passive displacement")
 	d=Probe.new()

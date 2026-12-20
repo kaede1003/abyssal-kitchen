@@ -84,7 +84,10 @@ func _exercise(n:int,side:int,later:bool)->void:
 			b.pose(d,m,DT)
 		any_travel=any_travel or start.distance_to(m.p)>42.
 		f._prepare(m)
-		if i%2==1:
+		if n==2:
+			check(m.hunt_move.is_empty() and m.has("carapace") and m.lanes.is_empty(),"Live shell roll replaces a booked dash")
+			check(m.carapace.limit==(4 if later else 3),"Extra ricochet at low health")
+		elif i%2==1:
 			check(m.hunt_move.is_empty() and m.pattern==Warden.PATTERNS[n],"Native volley retained")
 			polarity.append(int(m.flow))
 		else:
@@ -184,12 +187,12 @@ func _cover()->void:
 	m.hunt_turn=1
 	d.shell[d.vault+Vector2i(1,-2)]=true
 	f._prepare(m)
-	check(m.hunt_stun and m.hunt_ground=="cover","Solid post intercepts charge")
-	d.shell.clear()
+	check(m.has("carapace") and m.carapace.dir<0.,"Shell starts toward the player")
 	f._strike(m)
 	m.timer=0.
 	b.resolve(f,m)
 	b.pose(d,m,0.)
+	check(m.carapace.bounce>0 and m.carapace.fold==0.,"Post reverses the shell before recovery")
 	b.finish(f,m)
-	check(d.impacts==0 and m.p.x>o.x and m.counter>1.,"Cover removed during warning cannot extend dash")
+	check(d.impacts==0 and m.p.x>o.x and m.counter>1.,"A real post protects the pilot on every pass")
 	d.finish()

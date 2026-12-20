@@ -1,6 +1,7 @@
 extends "res://tests/wyrm_showcase.gd"
 ## Run the deterministic controls at 60 Hz. Pass -- --out=/absolute/dir
 ## to record only the eight close-ups in the fixed combat room at 24 Hz.
+## Use --shots=/absolute/dir at 1440 × 810 for a native contact sheet.
 const Trial=preload("res://tests/combat_lab/trial.gd")
 const Ink=preload("res://game/ui/breeze.gd")
 const CASES:=[
@@ -14,6 +15,11 @@ const CASES:=[
 	["arc","流光鞭","bat",4.0,4,61]]
 var checks:=0
 var errors:=0
+var stills:=""
+var sheet:Image
+const CROP:=Rect2i(308,252,824,320)
+const SHUTTER:=[12,11,11,11,12,25,28,28]
+const ORDER:=[0,2,4,1,6,5,3,7]
 
 
 func verify(flag:bool,why:String)->void:
@@ -28,7 +34,12 @@ func _ready()->void:
 	Sound.set_levels(0,0,0)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):output=arg.trim_prefix("--out=")
+		if arg.begins_with("--shots="):stills=arg.trim_prefix("--shots=")
 	recording=not output.is_empty() and DisplayServer.get_name()!="headless"
+	if not stills.is_empty() and not recording and DisplayServer.get_name()!="headless":
+		DirAccess.make_dir_recursive_absolute(stills)
+		sheet=Image.create(CROP.size.x*2+4,CROP.size.y*4+12,false,Image.FORMAT_RGBA8)
+		sheet.fill(Color("091222"))
 	if recording:
 		DirAccess.make_dir_recursive_absolute(output)
 		stem="weapons"
@@ -40,6 +51,8 @@ func _ready()->void:
 		_sustain()
 	if not failed:
 		for i in CASES.size():await _cut(i)
+	if sheet:
+		verify(sheet.save_png(stills.path_join("weapons.png"))==OK,"Save weapon contact sheet")
 	if recording and not failed:
 		movie.close()
 		while OS.is_process_running(encoder.pid):await get_tree().process_frame
@@ -167,6 +180,16 @@ func _cut(i:int)->void:
 		Ink.label(overlay,spec[1],Rect2(50,34,580,58),40,Ink.Gold)
 		Ink.label(overlay,("战斗试验场" if i<5 else d.Arsenal.LABELS[spec[0]]+"  ·  V 切换"),
 			Rect2(50,91,450,38),24,Ink.Aqua)
+	elif sheet:
+		var scale_factor:float=[1.51,1.17,1.33,1.09,.92,1.16,1.09,.77][i]
+		d.scale=Vector2.ONE*scale_factor
+		var pan:float=[0,26,0,40,0,36,48,0][i]
+		d.position=Vector2(720+pan,500 if i in [4,7] else 432)-Vector2(720,580)*scale_factor
+		overlay.size=Vector2(1440,810)
+		add_child(overlay)
+		Ink.label(overlay,spec[1],Rect2(332,266,280,46),29,d.Arsenal.TINT[spec[0]])
+		if i>=5:Ink.label(overlay,d.Arsenal.LABELS[spec[0]]+"  ·  V",Rect2(333,309,250,30),18,Ink.White)
+	var saved_discharge:=false
 	for k in 150:
 		var axis:Vector2=d.actor.direction_to(d.foe.p)
 		if i==5:axis=Vector2.RIGHT
@@ -174,6 +197,20 @@ func _cut(i:int)->void:
 		if d.outcome.is_empty():d.step({"shot":axis if k>=9 and k<134 else Vector2.ZERO})
 		else:d.advance(STEP)
 		if recording and floori((i*150+k)*FPS/60.0)>=frame_count:await _sample()
+		if sheet and k==SHUTTER[i]:
+			await RenderingServer.frame_post_draw
+			var image:=get_viewport().get_texture().get_image()
+			verify(image.get_size()==Vector2i(1440,810),"Capture at 1440 x 810")
+			image.convert(Image.FORMAT_RGBA8)
+			var point:=Vector2i(ORDER[i]%2,ORDER[i]/2)*(CROP.size+Vector2i(4,4))
+			sheet.blit_rect(image,CROP,point)
+			verify(image.save_png(stills.path_join("weapon-%02d.png"%i))==OK,"Save "+spec[1])
+		if sheet and not saved_discharge and i in [5,6] and not d.projectiles.bursts.is_empty() and d.projectiles.bursts[0].age>.07:
+			await RenderingServer.frame_post_draw
+			var shot:=get_viewport().get_texture().get_image()
+			verify(shot.save_png(stills.path_join("burst-%02d.png"%i))==OK,"Capture "+spec[1]+" discharge")
+			saved_discharge=true
+	if sheet and i in [5,6]:verify(saved_discharge,"Alternate discharge "+spec[1])
 	verify(d.meter.landed>0 and d.meter.dealt>0,spec[1]+" actual contact")
 	print(spec[1]," damage ",d.meter.dealt," shots ",d.meter.shots," hits ",d.meter.hits)
 	overlay.free()
@@ -201,6 +238,11 @@ func _curved_cover()->void:
 		verify(not d.projectiles.bursts.is_empty(),"Grenade detonated")
 		if not d.projectiles.bursts.is_empty():
 			var p:Vector2=d.projectiles.bursts[0].p
+			var rim:PackedVector2Array=d.projectiles.bursts[0].rim
+			verify(rim.size()==24,"Complete clipped blast rim")
+			for j in rim.size():
+				var end:Vector2=d.fauna._trace(p,Vector2.from_angle(j*TAU/rim.size()),d.projectiles.BLAST_RADIUS)
+				verify(end.is_equal_approx(p+rim[j]),"Blast art stops on the traced cover")
 			verify(p.distance_to(d.foe.p)<36 and d.fauna._visible(p,d.foe.p),"Blast has a clear path")
 			if scenario=="open":control=d.meter.dealt
 			if scenario in ["open","sill"]:

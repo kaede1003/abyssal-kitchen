@@ -40,15 +40,28 @@ func _ready()->void:
 			track.append(p-event.p)
 			if n==14:continue
 			var rig:=Film.Pose.body(event,p,u)
-			for piece in Film.Rig._bake(n,event.id):
-				var at:=rig*Film.Pose.joint(event,piece[2],piece[1],u)
-				check(at.is_finite() and absf(at.determinant())>.005,"Non-degenerate bone "+str(n))
+			for no in Film.Rig.group(n):
+				var r:=Film.Rig.skeleton(no,event.cues)
+				var bones:=Film.Rig.transforms(r,Film.Pose.terminal(no,event,u),rig)
+				for at in bones:
+					check(at.is_finite() and absf(at.determinant())>.005,"Non-degenerate bone "+str(n))
+				if i==0:
+					var s:Dictionary=event.cues
+					var before:=Film.Rig.solve(no,s,event.clock,p+Vector2.DOWN*event.lift,event.face)
+					for j in before.size():check(bones[j].is_equal_approx(before[j]),"No snap on defeat "+str(no))
 		check(not tracks.has(hash(track)),"Unique death path "+str(n))
 		tracks[hash(track)]=n
 		if not proof.is_empty():_stage(n,event)
 		_fall(n,false)
 	Game.settings.motion=true
 	if not proof.is_empty():
+		# Capture each actual living mesh at the lethal clock with its
+		# own registration point. Smaller residents occupy less of the
+		# centre window than the giant hull or furnace.
+		moment=-1.
+		for view in views:view.queue_redraw()
+		await RenderingServer.frame_post_draw
+		var before:=get_viewport().get_texture().get_image()
 		var markers:=[0,11,23,34,43,50,59,66,74,82,94]
 		var sweep:bool="--sweep" in OS.get_cmdline_user_args()
 		for step in (range(101) if sweep else markers):
@@ -57,7 +70,7 @@ func _ready()->void:
 			await RenderingServer.frame_post_draw
 			if step not in markers:continue
 			var image:=get_viewport().get_texture().get_image()
-			if step==0:_verify_centers(image)
+			if step==0:_verify_centers(image,before)
 			check(image.save_png(proof.path_join("%02d.png"%step))==OK,"Render phase "+str(step))
 	d.free()
 	await Sound.shutdown()
@@ -126,19 +139,45 @@ func _image(tile:Control,event:Dictionary)->void:
 	var at:=Vector2(180,110)
 	var cam:Vector2=event.p-at
 	tile.draw_rect(Rect2(0,event.floor-cam.y,360,55),Color("3c4c66"))
+	if moment<0.:
+		if event.code==14:
+			var head:Transform2D=event.bits[0]
+			head.origin=at
+			Film.Wyrm.draw_cranium(tile,head,event.clock,event.jaw,event.heat,event.spin,Color.WHITE)
+		else:
+			var body:={"face":event.face,"no":event.code}
+			Film.Rig.paint(tile,body,at+Vector2.DOWN*event.lift,event.clock,event.cues,Color.WHITE)
+		return
 	Film.paint(tile,event,cam,moment)
 
 
-func _verify_centers(image:Image)->void:
-	# Check texture coverage on the first frame before the particle layers
-	# arrive. An incorrect atlas origin leaves only a quarter of each limb.
+func _verify_centers(image:Image,before:Image)->void:
+	# The same 112x84 centre window, now sampled at every world pixel.
+	# Keep the previous absolute floor for broad silhouettes. Slender
+	# bodies must retain their measured shape as well as a minimum area.
 	var scale:=Vector2(image.get_size())/UI.RECT.size
+	var largest:=0
+	var smallest:=112*84
 	for i in 16:
 		var center:=Vector2((i%4)*360+180,(i/4)*202+100)
 		var occupied:=0
-		for x in range(-56,56,3):
-			for y in range(-42,43,3):
+		var live:=0
+		var shared:=0
+		for x in range(-56,56):
+			for y in range(-42,42):
 				var pixel:=Vector2i((center+Vector2(x,y))*scale)
 				var tone:=image.get_pixelv(pixel)
-				if maxf(tone.r,maxf(tone.g,tone.b))>.32:occupied+=1
-		check(occupied>(90 if i==13 else 330),"Visible first-frame atlas at B%03d"%(i+1))
+				var prior:=before.get_pixelv(pixel)
+				var visible:=maxf(tone.r,maxf(tone.g,tone.b))>.32
+				if visible:occupied+=1
+				if maxf(prior.r,maxf(prior.g,prior.b))>.32:
+					live+=1
+					if visible:shared+=1
+		var minimum:=810 if i==13 else (1450 if i in [10,11,15] else 2970)
+		check(occupied>minimum,"Visible first-frame atlas at B%03d"%(i+1))
+		check(live>minimum*.65 and shared>=.94*live,"Continuous silhouette at B%03d"%(i+1))
+		print("B%03d · visible %d · retained %d/%d"%[i+1,occupied,shared,live])
+		if i==13:continue
+		smallest=mini(smallest,occupied)
+		largest=maxi(largest,occupied)
+	check(largest>2*smallest,"Large and small bodies retain distinct projected areas")

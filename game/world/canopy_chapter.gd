@@ -146,7 +146,7 @@ func prompt()->String:
 		match task.stage:
 			1:return "收绳至雾花，E 沾上香粉"
 			2:return "横穿食茧花，E 给甲虫巢撒香粉"
-			3:return "退回雾花，直射甲虫后躲开紫线"
+			3:return "退回雾花，直射甲虫"
 			4:return "花壳已开  ·  L 切换，E "+site.choices[task.tint]
 	return ""
 
@@ -242,8 +242,6 @@ func on_shot(d,direction:Vector2,travel:=0.)->void:
 	var diff:Vector2=d.actor-anchor
 	task.ex=clampf(diff.x,-320.,320.)
 	task.ey=clampf(diff.y,-320.,320.)
-	d.view.beam(d.actor,corner(2),VIOLET,2.1,.19)
-	d.view.ring(corner(2),VIOLET,22,.34)
 	Sound.fx("charge")
 
 

@@ -30,7 +30,7 @@ func _visible(d)->bool:
 
 func tip(d,p:Vector2)->String:
 	if not task.is_empty() or p.distance_to(anchor)>14 or not _visible(d):return ""
-	return site.title+"  ·  E 敲钟\n"+site.hint
+	return site.title+"  ·  E 敲钟"
 
 
 func use(d,pointer:=Vector2.INF)->bool:
@@ -51,7 +51,7 @@ func tick(d,_dt:float)->void:
 	if task.is_empty() or task.get("returning",false):return
 	var den=d.fauna.dens
 	if den.result>=0:
-		complete(d,den.result)
+		complete(d,den.result,false)
 	elif not den.ringing():
 		task={}
 		d.hint("钟声消散  ·  可再次敲钟",1.6)

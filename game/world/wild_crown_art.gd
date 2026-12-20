@@ -1,7 +1,7 @@
 extends RefCounted
-## World-space rig. The local hawk's folded plumage comes from the same
-## native atlas as the fauna. Coverts, fan, primaries, claws and the live
-## seed capsule move separately, with sockets at the collision points.
+## The flying predator has its own full-body cels. The surrounding fauna
+## remain native to the biome, and the exposed flower uses the live hit socket.
+const SkyFrames=preload("res://game/world/sky_frames.gd")
 const Life=preload("res://game/field/life_art.gd")
 const Shape=preload("res://game/field/life_shapes.gd")
 const Mark=preload("res://game/world/deep_hunt_art.gd")
@@ -11,7 +11,6 @@ const SPICE:=Color("ea6641")
 const GOLD:=Color("ffcb6c")
 const PEARL:=Color("fff9d7")
 const MINT:=Color("83ffbb")
-const TEAL:=Color("299998")
 const MOSS:=Color("337458")
 const LEAF:=Color("879f44")
 const LIGHT:=Color("dcf685")
@@ -94,62 +93,26 @@ static func _runway(l,d,c:CanvasItem,cam:Vector2,t:float)->void:
 			if l.visible(d,where):_bee(c,where-cam,t+i,.86)
 
 
-static func _wing(c:CanvasItem,p:Vector2,face:float,t:float,bank:float,color:Color)->void:
-	# Five long primaries open to brake at the nest. A second row of
-	# shorter coverts fans out beneath the leading edge.
-	var hinge:=p+Vector2(2.*face,-2.)
-	var sweep:=sin(t*7.4)*.34+bank
-	for i in 6:
-		var reach:=28.-i*1.24
-		var angle:=-1.62+i*.226+sweep+.075*cos(t*6.+i*.5)
-		var end:=hinge+Vector2(cos(angle)*face,sin(angle))*reach
-		var root:=hinge+Vector2(i*.9*face,.3*i)
-		_feather(c,root,end,3.34,WINE if i%2==0 else Color("602f51"),color)
-		c.draw_line(end.lerp(root,.12),end.lerp(root,.27),GOLD,1.28)
-	for i in 4:
-		var ray:=Vector2.from_angle(-1.32+i*.33+sweep)*15.
-		_feather(c,hinge,hinge+Vector2(ray.x*face,ray.y),2.44,color,GOLD)
-
-
 static func _owl(l,c:CanvasItem,p:Vector2,t:float)->void:
 	var m:Dictionary=l.task
-	var face:float=-m.side if m.phase in ["pounce","lure","moth"] else m.side
-	var active:bool=m.phase in ["pounce","return","feed"]
 	var color:Color=PLUME[l.site.variant]
 	var blink:=clampf(l.flash/.13,0.,1.)
 	var tint:=Color.WHITE.lerp(Color("ffaf98"),blink)
-	var flap:float=t*(1.55 if active else .75)
-	var dive:float=sin(l.progress()*PI)*.52 if active else -.2
 	Life.glow(c,p,34.,color,.27+blink*.36)
-	# Tail ribbons follow the acceleration of the bird.
-	for j in 3:
-		var a:=p+Vector2(8.*face,2.+j*1.7)
-		for k in 5:
-			var b:=a+Vector2(5.*face,1.2*sin(t*6.+j*.42-k*.72)+(j-1)*1.1)
-			c.draw_line(a,b,INK,2.45)
-			c.draw_line(a,b,color if j!=1 else GOLD,1.27)
-			a=b
-		c.draw_circle(a,1.3,GOLD)
-	_wing(c,p,face,flap,dive,color)
-	_native(c,29,p+Vector2(0,11),Vector2(42.,28.),flap,face,.04*sin(t*5.)-face*dive*.15,tint)
-	for j in 3:
-		var root:=p+Vector2((2.+j*3.)*face,0.)
-		_feather(c,root,root+Vector2((10.+j*1.6)*face,-8.+sin(flap*6.+j)),2.25,WINE,color)
-	var eye:=p+Vector2(-12.*face,-5.)
-	if m.crown>0:
-		for i in 5:
-			var tip:=eye+Vector2((-6.+4.*i)*face,-10.+2.*absf(2.-i)+sin(t*5.+i*.4)*1.1)
-			_feather(c,eye,tip,2.16,color,GOLD)
-			c.draw_circle(tip,1.05,PEARL)
-	else:
-		for i in 4:
-			c.draw_line(eye+Vector2(face*i,-2.),eye+Vector2((i*2.-1.)*face,-5.+i%2),WINE,1.72)
+	SkyFrames.paint_owl(c,m,p,l.site.variant,tint)
 	if m.phase in ["break","sac","feed"]:
+		# Keep this overlay on the actual vulnerable point even while a
+		# primary feather or the bill crosses it in the recoil frames.
 		var spot:Vector2=p+l.weak()-l.hunter()
 		var tone:=GOLD if m.crown>0 else MINT
 		Life.glow(c,spot,16.,tone,.68)
 		Mark._diamond(c,spot,tone,5.1)
 		if blink>.3:Mark._spark(c,spot,7.5*blink,tone)
+	if Game.settings.get("motion",true) and m.phase=="sac" and not m.get("rescued",false) and m.clock<.23:
+		var lift:=smoothstep(0.,.23,m.clock)
+		for j in 3:
+			var tip:Vector2=p+(l.target()-l.hunter())+Vector2(-m.side*(5.+(9.+j*1.7)*lift),-6.+j*5.)
+			_feather(c,tip+Vector2(5.*m.side,-2.*sin(t*9.+j)),tip,1.2,color,GOLD)
 
 
 static func _cloud(l,d,c:CanvasItem,cam:Vector2,t:float)->void:
@@ -177,33 +140,27 @@ static func _cloud(l,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	var center:Vector2=l.base() if m.phase=="feed" else l.nest()
 	if m.phase in ["break","sac"]:center=l.hunter()
 	if not l.visible(d,center):return
+	if m.phase=="feed":
+		var at:=center-cam
+		Life.glow(c,at,17.,MINT,.35)
+		Mark._ring(c,at,l.HIVE_RADIUS,t,1.-l.progress(),MINT)
+		for side:float in [-1.,1.]:
+			var arrow:=at+Vector2(side*11.,-4.)
+			c.draw_polyline(PackedVector2Array([arrow+Vector2(side*3.,-3.),arrow,arrow+Vector2(side*3.,3.)]),PEARL,1.38)
 	for i in 6:
 		var phase:=t*4.5+i*1.1
 		var q:=center-cam+Vector2(cos(phase)*15.,sin(phase*1.8)*8.-4.)
+		if m.get("rescued",false):
+			var dir:=Vector2.from_angle(i*TAU/6.+t*4.)
+			q=center-cam+dir*Vector2(25.,15.)
+			var trail:=q+dir.orthogonal()*6.
+			c.draw_line(q,trail,Color(GOLD,.61),.85)
 		_bee(c,q,t+i,.76)
-
-
-static func _threat(l,c:CanvasItem,p:Vector2,t:float)->void:
-	var m:Dictionary=l.task
-	var k:float=l.progress()
-	c.draw_circle(p,l.RADIUS,Color(HIGH,.09+.11*k))
-	Mark._ring(c,p,l.RADIUS,t,k,HIGH)
-	if m.phase=="quill":
-		for i in 5:
-			var a:=p+Vector2((i-2)*9.,-(1.-k*k)*(38.+9.*(i%2)))
-			_feather(c,a-Vector2(1.,9.),a+Vector2(0,4.),2.55,SPICE,GOLD)
-	else:
-		for i in 3:
-			var axis:=Vector2.from_angle(i*TAU/3.+t*1.7)
-			var tip:=p+axis*(31.-k*13.)
-			c.draw_polyline(PackedVector2Array([tip+axis*4.+axis.orthogonal()*2.,tip,tip+axis*4.-axis.orthogonal()*2.]),GOLD,1.)
 
 
 static func draw(l,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	_runway(l,d,c,cam,t)
 	var m:Dictionary=l.task
-	if m.phase in ["pounce","return","quill"] and l.visible(d,l.target()):
-		_threat(l,c,l.target()-cam,t)
 	if l.combat() and l.visible(d,l.hunter()):
 		_owl(l,c,l.hunter()-cam,t)
 	_cloud(l,d,c,cam,t)
@@ -219,7 +176,10 @@ static func front(l,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	if m.phase in ["break","sac","feed"] and l.visible(d,l.weak()):
 		var p:Vector2=l.weak()-cam
 		var tone:=GOLD if m.crown else MINT
-		Mark._ring(c,p,9.2,t,1.-l.progress(),tone)
+		if d.actor.distance_squared_to(l.weak())<18.*18.:
+			for angle in [0.,PI]:
+				c.draw_arc(p,9.2,angle-.73,angle+.73,10,tone,1.33)
+		else:Mark._ring(c,p,9.2,t,1.-l.progress(),tone)
 	elif m.phase=="carry":
 		var p:Vector2=d.actor-cam+Vector2(-12.*d.facing,2.+sin(t*6.))
 		Life.glow(c,p,10.,GOLD,.28)

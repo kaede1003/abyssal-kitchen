@@ -5,6 +5,92 @@ extends RefCounted
 const LIMIT:=80*60*60
 
 
+## Short preview reels get a separate, input-only pilot. Its memory never
+## enters a save or a replay. The endurance run below stays independent.
+class Showcase:
+	var side := 0
+	var steps := 0
+	var on_floor := 0
+	var jumping := 0
+	var jets := 0
+	var closest := INF
+	var farthest := -INF
+	var wait := 0
+	var burn := 0
+	var blocked := 0
+	var turns := 0
+	var escorts := 0
+	var swimmers := 0
+	var cast := 0
+
+	func _key(d, code:int) -> void:
+		var press := InputEventKey.new()
+		press.keycode = code
+		press.pressed = true
+		d._unhandled_input(press)
+
+	func run(d, dt:float, m:Dictionary) -> void:
+		var floor_at: Vector2 = d.center_of(d.cave.vault)+Vector2(0.,10.)
+		var x: float = d.actor.x-floor_at.x
+		var height: float = floor_at.y-d.actor.y
+		var no := int(str(m.get("warden","B014")).substr(1))
+		if side == 0: side = -1 if m.p.x>d.actor.x else 1
+		steps += 1
+		if m.has("hatch"): escorts += 1
+		if d.wet(): swimmers += 1
+		closest = minf(closest,x)
+		farthest = maxf(farthest,x)
+		wait = maxi(0,wait-1)
+		if d.grounded: on_floor += 1
+		var charging: bool = m.state=="charge"
+		var low := no in [2,3,6,7,9,12,14,15]
+		var edge := 66.+float((no*11+turns*7)%31)
+		var jammed: bool = absf(d.vel.x)<6. and not d.rope.fits(d.actor+Vector2(side*4.,0))
+		blocked = blocked+1 if jammed else 0
+		if side*x>=edge or blocked>=32:
+			side *= -1
+			turns += 1
+			blocked = 0
+		# Cross the projected lane once it locks, preserving the direction
+		# of the leap through takeoff instead of correcting every tick.
+		if charging and cast!=m.round:
+			cast = m.round
+			if m.get("escape",0)!=0 and absf(x)<52.:
+				side = m.escape
+			elif absf(x)>46.:
+				side = -signi(roundi(x))
+			elif no in [4,6] and absf(m.p.x-d.actor.x)>25.:
+				side = signi(roundi(m.p.x-d.actor.x))
+		if m.state=="resonance" and absf(x)<16.:
+			side = 1 if m.mark_x<=floor_at.x else -1
+		var about: bool = charging and m.timer<(.64 if low else .48) and m.timer>.16
+		var hop: bool = blocked>=4 or about or (d.grounded and absf(x)>49. and turns%2==1)
+		var lift: bool = m.state=="resonance" or d.exposure=="lava" or about or blocked>=8
+		if hop and wait==0 and (d.grounded or d.wet()) and height<61.:
+			_key(d,KEY_SPACE)
+			jumping += 1
+			wait = 56
+		if lift and burn<=0 and height<(78. if d.wet() else 57.) and d.jet_fuel>.1:
+			burn = 19 if low else 13
+		if d.fall_distance>70 and d.vel.y>137. and height<59.: burn = 10
+		d.jet_held = burn>0 and height<86. and d.jet_fuel>.001
+		burn = maxi(0,burn-1)
+		if d.jet_held: jets += 1
+		if d.reflector.ready(d) and m.timer<=.41: _key(d,KEY_E)
+		# Cast a short salvo of ion orbs in open air against the fliers.
+		# Switch back before the first parry to commit the killing blow
+		# with a direct shot, not a projectile left over from another cast.
+		if no in [1,5,7,8,10,11,13,16] and steps in [22,107]: _key(d,KEY_V)
+		var shot := Vector2.ZERO
+		# Let the first signature wind-up read before attempting a counter.
+		var hold: bool = charging and m.round==1 and no in [1,4,6,8,10,15] and m.timer>.37
+		if not hold and m.state!="resonance" and d.strike_cooldown<=dt:
+			shot = d.fauna.assist(Vector2.ZERO)
+		var dive: bool = no in [6,9,12] and d.wet() and not lift and not d.jet_held and height>22. and m.state=="idle"
+		if dive and d.strike_cooldown>dt: shot = d.aim
+		d.advance(dt,side,dive,false,Vector2.ZERO,shot,not shot.is_zero_approx())
+
+
 static func _distance(p:Vector2,a:Vector2,b:Vector2)->float:
 	if a.distance_squared_to(b)<.01:return p.distance_to(a)
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b))
@@ -36,6 +122,9 @@ static func _lane(m:Dictionary,center:Vector2,at:Vector2)->Vector2:
 
 
 static func run(d,dt:float,m:Dictionary)->void:
+	if d.has_meta("showcase_pilot"):
+		d.get_meta("showcase_pilot").run(d,dt,m)
+		return
 	var center:Vector2=d.center_of(d.cave.vault)+Vector2(0,10)
 	var at:Vector2=d.actor
 	var height:=center.y-at.y

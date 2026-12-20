@@ -7,6 +7,12 @@ const Art=preload("res://game/world/reef_king_art.gd")
 const B=preload("res://game/world/reef_king_body_stage.gd")
 const Bay=preload("res://game/world/reef_king_bay_stage.gd")
 const L=preload("res://game/field/life_art.gd")
+const Voice=preload("res://game/audio/side_audio.gd")
+# Editorial marks stay on the same frames as the moving body. Only
+# physical actions spend a voice. The death sample already spans the
+# first two seconds of the collapse and its engraved plates ringing.
+const FOLEY:={"splash":"dash","landing":"impact","roar":"windup","swing":"slash",
+	"lash_crack":"attack","break":"break","blast":"attack","bell":"impact","whoosh":"dash"}
 const MARKS:=[
 	[[.04,"bubble"],[.28,"splash"],[.85,"step"],[1.11,"servo"],[1.35,"landing"],[1.82,"splash"],
 		[2.01,"bell"],[2.42,"rope"],[2.7,"roar"],[3.14,"swing"],[3.29,"lash_crack"],[3.33,"landing"],[3.94,"clue"],[4.36,"splash"]],
@@ -24,7 +30,8 @@ static func duration(kind:int)->float:
 static func cue(h,d,kind:int,previous:float,age:float)->void:
 	for beat:Array in MARKS[kind+1]:
 		if beat[0]<=previous or beat[0]>age:continue
-		Sound.fx(beat[1],.18*h.task.side)
+		if FOLEY.has(beat[1]) and (kind!=1 or beat[0]>=2.):
+			Voice.play(Voice.CITADEL,FOLEY[beat[1]],h.king(),d.actor,-4. if beat[1]=="landing" else -7.)
 		if beat[0]<.45 or beat[0]>duration(kind)-.55:
 			var p:Vector2=h.king()
 			if not h.clear(d,p):continue

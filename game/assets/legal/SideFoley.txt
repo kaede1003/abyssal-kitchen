@@ -1,0 +1,287 @@
+深渊厨房 · 地心美食   /   支线首领战斗拟音
+Side encounters   /   game/audio/side
+
+本清单适用于下列七位支线首领的 49 个专用音效。每位有独立的原始录音分组，组间没有相同录音。
+原素材来自此前用于本项目的 Freesound 录音库。下方列出作者、出处、音频文件与 SHA-256 校验值。
+声音制作使用平台提供的 MP3 预览文件。重新选择剪辑点，为每次动作单独编排音层与时序，通过变速、滤波、反向剪辑、声像、动态与双声道反射完成混音。
+
+These 49 effects use seven disjoint selections from the project’s Freesound library.
+All source recordings listed below were offered under CC0 1.0 Universal.
+The editors used the publicly available MP3 previews. The cues were cut, retimed, filtered, layered,
+panned and mixed with stereo reflections, then encoded as Ogg Vorbis.
+
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+录音分组   /   Recording groups
+
+S001  裂角牦王  /  双蹄错落、低吼与角断的脆响。
+00-00   05-06   12-03   19-07
+
+S002  月潮伞母  /  低沉水压下是上浮的气泡与水幕。
+07-05   08-03   08-04
+
+S003  双秒蝶后  /  翅膀从两侧交错掠过，晶响错开两拍。
+06-06   07-01   15-00   17-00
+
+S004  逆火铸钟鳐  /  先有锤击，再有炉火与铜钟延音。
+02-03   03-01   10-07   16-04   16-09
+
+S005  雷帆螳虾  /  短促的机械摩擦与火星在落雷前接连响起。
+10-02   13-08   14-06   18-01   18-04
+
+S006  花背刃枭  /  短促的翼拍与两道刀风过后，花冠碎片落地。
+01-02   06-00   11-08   15-01
+
+S007  负城巨螯  /  重链拖过石墙，巨锚砸落，海水灌入。
+00-01   00-02   04-04   09-01   13-09   20-02
+
+原始录音   /   Source recordings
+
+[00-00]  砂砾堆滚落
+Gravel Impacts and Falls.wav  —  lolamadeus  /  Freesound #179341  /  CC0 1.0
+https://freesound.org/people/lolamadeus/sounds/179341/
+https://cdn.freesound.org/previews/179/179341_544580-hq.mp3
+SHA-256  0b8c4a326713d2a4b2d1a4987c697f84614d0ece502fe3dad6ea5bdd254cade7
+
+[00-01]  石砖相撞
+Brick dropped on other bricks  —  jackthemurray  /  Freesound #429402  /  CC0 1.0
+https://freesound.org/people/jackthemurray/sounds/429402/
+https://cdn.freesound.org/previews/429/429402_5618682-hq.mp3
+SHA-256  f39ba105a53d67b92276faf22bfadb36aab0c451f1751cbaa4e12ed1b29c8a97
+
+[00-02]  瑞士湖畔的石块滑落和弹跳
+Stein Aufschlag mit langem Decay 09.wav  —  mbezzola  /  Freesound #105286  /  CC0 1.0
+https://freesound.org/people/mbezzola/sounds/105286/
+https://cdn.freesound.org/previews/105/105286_537412-hq.mp3
+SHA-256  8021b3c78da4774069d9457b029f58ac7ed95aea5e090a2390fca1a78ecc1427
+
+[01-02]  落石砸断干枝
+rock falls with cracking.mp3  —  SoundCollectah  /  Freesound #157804  /  CC0 1.0
+https://freesound.org/people/SoundCollectah/sounds/157804/
+https://cdn.freesound.org/previews/157/157804_1868848-hq.mp3
+https://openverse.org/audio/959ca29d-75b3-4aac-9a18-548448c834fe
+SHA-256  4a42da617414b6955bdb62073ed8c69099e444913c7ff680691ed1b9bc1d44d9
+
+[02-03]  床架金属敲击，经原作者调速、限幅与失真处理
+Heavy Metal Impact 2  —  magnuswaker  /  Freesound #614063  /  CC0 1.0
+https://freesound.org/people/magnuswaker/sounds/614063/
+https://cdn.freesound.org/previews/614/614063_11537497-hq.mp3
+https://openverse.org/audio/6c4f1624-0d6b-4640-9a09-09bf75e0347c
+SHA-256  79efb6e40bc5d64959a3619b6d1dd2295178777f652050b70b7ff023b4aa6df0
+
+[03-01]  双剑交击并擦过
+Swords Clash and Slide 2  —  Christopherderp  /  Freesound #342393  /  CC0 1.0
+https://freesound.org/people/Christopherderp/sounds/342393/
+https://cdn.freesound.org/previews/342/342393_3908740-hq.mp3
+https://openverse.org/audio/c50c73b2-c8b2-4753-a27a-264a81253548
+SHA-256  d5e9232195c898203735754b96423ee2d9f41a80a096d1e6bf80ea1ebc437f40
+
+[04-04]  金属刮过水泥
+metal scrape 2.wav  —  BehanSean  /  Freesound #422437  /  CC0 1.0
+https://freesound.org/people/BehanSean/sounds/422437/
+https://cdn.freesound.org/previews/422/422437_6613494-hq.mp3
+https://openverse.org/audio/c63a83dc-a38c-4eef-b134-63d061e23059
+SHA-256  374555e4262c17db580079fae846a85baf8a00467319077697dec1f45cf6eae1
+
+[05-06]  干枝断裂
+dry branches cracking.aiff  —  SoundCollectah  /  Freesound #109357  /  CC0 1.0
+https://freesound.org/people/SoundCollectah/sounds/109357/
+https://cdn.freesound.org/previews/109/109357_1868848-hq.mp3
+https://openverse.org/audio/3be8269f-cb60-40ec-849b-fc0fbfc5bab1
+SHA-256  b55b6c1036a81a8e325020a551e13e549284616fd41a0be04a0d7888528f4abb
+
+[06-00]  大玻璃瓶碎裂
+Glass Break 1.wav  —  mccormick_iain  /  Freesound #371094  /  CC0 1.0
+https://freesound.org/people/mccormick_iain/sounds/371094/
+https://cdn.freesound.org/previews/371/371094_6901532-hq.mp3
+https://openverse.org/audio/dda52f56-93f9-446f-8dd8-f89c3e8dc757
+SHA-256  974b68a7e0c93669088dcac8aefade7ca9c4d9cb6e6b57c8e136e8adb08cb284
+
+[06-06]  玻璃破碎
+ZXAudiocraft - Glass - Break 005.wav  —  zxaudiocraft  /  Freesound #521341  /  CC0 1.0
+https://freesound.org/people/zxaudiocraft/sounds/521341/
+https://cdn.freesound.org/previews/521/521341_11532980-hq.mp3
+https://openverse.org/audio/9d967b1a-9c92-4434-9832-c19b10b2c9b9
+SHA-256  f70137fc21664bcb053e66e5aafcdf6b817bf16f9ee2e47a8986e69cc9387fd1
+
+[07-01]  冰面碎裂拟音
+Ice Crack 5.wav  —  ecfike  /  Freesound #177217  /  CC0 1.0
+https://freesound.org/people/ecfike/sounds/177217/
+https://cdn.freesound.org/previews/177/177217_2337290-hq.mp3
+https://openverse.org/audio/d0d5da51-a072-45ae-9e30-4b85a4404bcb
+SHA-256  41eeb59634b26337649bba5564e8da7174e89d0b885e567a641e665c5b9c463d
+
+[07-05]  冰中压电拾音器记录的裂冰
+Ice Crack 1  —  j_p_higgins  /  Freesound #262635  /  CC0 1.0
+https://freesound.org/people/j_p_higgins/sounds/262635/
+https://cdn.freesound.org/previews/262/262635_3175560-hq.mp3
+https://openverse.org/audio/ea33aaae-0977-44bd-b455-ab73205da0c2
+SHA-256  274a0ca9872b0048abc2c373545f6c26c5061f677eb2c8a3e9905cde0059b391
+
+[08-03]  投石入水
+Rocks Thrown in Water  —  Kraftaggregat  /  Freesound #737644  /  CC0 1.0
+https://freesound.org/people/Kraftaggregat/sounds/737644/
+https://cdn.freesound.org/previews/737/737644_9268998-lq.mp3
+SHA-256  bf42b9a6252a67835adfb83e91073dbd4a21cdc82e271cb8d4d414efc3608d3f
+
+[08-04]  湖面水花
+Water Splash in Lake 05.wav  —  vero.marengere  /  Freesound #524524  /  CC0 1.0
+https://freesound.org/people/vero.marengere/sounds/524524/
+https://cdn.freesound.org/previews/524/524524_6605732-lq.mp3
+SHA-256  8a7f0f0167af180a85f644a74f223cf7a53e59e6df60e265081daa373c02bd90
+
+[09-01]  智利海岸的拍岸浪
+Ocean waves crushing on the chilean shore.  —  felix.blume  /  Freesound #155641  /  CC0 1.0
+https://freesound.org/people/felix.blume/sounds/155641/
+https://cdn.freesound.org/previews/155/155641_1661766-lq.mp3
+SHA-256  62db4ddda7a4ccc04dac16b17561960dd7afd8e280deb4c29b37266300775eb5
+
+[10-02]  火炉内木材与炉壁的噼啪声
+Fire_Burning_Stove_Closed_Door.wav  —  crowcountingman  /  Freesound #611001  /  CC0 1.0
+https://freesound.org/people/crowcountingman/sounds/611001/
+https://cdn.freesound.org/previews/611/611001_10727842-lq.mp3
+SHA-256  4936ec9571b0ae7ffd796d815c491202114cb619a6df601719c72cf0b8e1800c
+
+[10-07]  火焰与铁桶声，USC Cinema 转录，craigsmith 数字化保存
+R30-09-Fires Burns Wood and Metal Crackling.wav  —  craigsmith  /  Freesound #483323  /  CC0 1.0
+https://freesound.org/people/craigsmith/sounds/483323/
+https://cdn.freesound.org/previews/483/483323_2524442-lq.mp3
+SHA-256  f617d14235447eacd3258087b4ddf12736ad1077767df63cf85b5c119f7fc6f7
+
+[11-08]  练习剑挥空
+sword swoosh  —  Nalgotico  /  Freesound #737541  /  CC0 1.0
+https://freesound.org/people/Nalgotico/sounds/737541/
+https://cdn.freesound.org/previews/737/737541_14466598-lq.mp3
+SHA-256  7ab1b1974ce6c35a18808632b627367e403e63a63192c73f5b031e847d0e4a51
+
+[12-03]  狗面对镜子低吼
+dog_growling_mono_4824.wav  —  Mystikuum  /  Freesound #401820  /  CC0 1.0
+https://freesound.org/people/Mystikuum/sounds/401820/
+https://cdn.freesound.org/previews/401/401820_1643758-lq.mp3
+SHA-256  5fbbb3c95ae4123fdef8f07324b09a5bf2ade9a59c7f281f947d22ea3a9a27c1
+
+[13-08]  佐治亚州萨凡纳的近雷
+Closeup Thunder Strike 01  —  loganzsound  /  Freesound #840628  /  CC0 1.0
+https://freesound.org/people/loganzsound/sounds/840628/
+https://cdn.freesound.org/previews/840/840628_16682330-lq.mp3
+SHA-256  64ad7e4b1c1b8d00eaafc23ed9882ddb1cb2a7dce36199cf6da4122f52a1d6c9
+
+[13-09]  安大略省斯特拉特福的雷声
+230713 Thunder, close crack crash big, mixpre6 AT875r EM272s, Stratford ON 2am  —  TRP  /  Freesound #717907  /  CC0 1.0
+https://freesound.org/people/TRP/sounds/717907/
+https://cdn.freesound.org/previews/717/717907_97550-lq.mp3
+SHA-256  234bcd9f20f08181fc7b7d22eb0cb91e675ee45536cb8e7d9e83af5ca074d18b
+
+[14-06]  华沙跨年烟火
+FRWKRec_Single Firework With City Reverb_Jaku5.wav  —  jakubp.jp  /  Freesound #552699  /  CC0 1.0
+https://freesound.org/people/jakubp.jp/sounds/552699/
+https://cdn.freesound.org/previews/552/552699_3921235-lq.mp3
+SHA-256  a1063f57e6c4e786c27fa6a40128dac821bc62fbe9ff1a27374612c5b8c6ccef
+
+[15-00]  鸟翼近距离扑动
+bird wings flapping.wav  —  21100495  /  Freesound #655322  /  CC0 1.0
+https://freesound.org/people/21100495/sounds/655322/
+https://cdn.freesound.org/previews/655/655322_13723333-lq.mp3
+SHA-256  22b1672ccd5a776a46d4650c92903d7014e4ba04bf0737a0d297bececc9a18aa
+
+[15-01]  鸭子扑翅
+Duck Flapping Wings  —  OwennewO  /  Freesound #719107  /  CC0 1.0
+https://freesound.org/people/OwennewO/sounds/719107/
+https://cdn.freesound.org/previews/719/719107_11244040-lq.mp3
+SHA-256  0eec8b6c1c5fce95ff6bb3c05a4e5a995ece3477c193f152a41b2f74545e6bb7
+
+[16-04]  纽约州萨拉托加斯普林斯教堂的低钟
+bec low bell solo.wav  —  HMTSCCSound  /  Freesound #554655  /  CC0 1.0
+https://freesound.org/people/HMTSCCSound/sounds/554655/
+https://cdn.freesound.org/previews/554/554655_7990256-lq.mp3
+SHA-256  8bfd86d06a19b0a60f8d34181436102048502c995c81e2980ea43dc005760621
+
+[16-09]  热那亚街头教堂钟声
+church_bell.wav  —  suonidigenova  /  Freesound #55044  /  CC0 1.0
+https://freesound.org/people/suonidigenova/sounds/55044/
+https://cdn.freesound.org/previews/55/55044_680310-lq.mp3
+SHA-256  150350ac16e2ba5f76cf8429456bd8f4ecca67da007e723a99966a0123710393
+
+[17-00]  单根风铃
+wind chimes - single 04.wav  —  Anthousai  /  Freesound #398496  /  CC0 1.0
+https://freesound.org/people/Anthousai/sounds/398496/
+https://cdn.freesound.org/previews/398/398496_5923045-lq.mp3
+SHA-256  ef45d82d6799b9e27127197b33279feba816dc3ff3923d1999a9ec4426e895be
+
+[18-01]  电钻变速
+Electric Drill 210914-003.wav  —  JackRabbott  /  Freesound #700251  /  CC0 1.0
+https://freesound.org/people/JackRabbott/sounds/700251/
+https://cdn.freesound.org/previews/700/700251_13362003-lq.mp3
+SHA-256  7a1a6e887dc685dcd81ca33674c4a78db485f49c2e731662097ab20031835573
+
+[18-04]  电钻齿轮
+Electric Drill - gear sound  —  Enoon  /  Freesound #333080  /  CC0 1.0
+https://freesound.org/people/Enoon/sounds/333080/
+https://cdn.freesound.org/previews/333/333080_1404929-lq.mp3
+SHA-256  5306615734543df9a9dce51180fe2d9a9ccc0974522f4819bc90d07a6cf37529
+
+[19-07]  重门闭合
+Door slamming hard  —  NachtmahrTV  /  Freesound #571797  /  CC0 1.0
+https://freesound.org/people/NachtmahrTV/sounds/571797/
+https://cdn.freesound.org/previews/571/571797_5620304-lq.mp3
+SHA-256  bee6b091dd3f0c67d8f8cfddebca9974b6cb0a773b4788a866107ef94d0e844f
+
+[20-02]  重链拖曳与坠地
+heavy_chain_211112-152243.WAV  —  genel  /  Freesound #611673  /  CC0 1.0
+https://freesound.org/people/genel/sounds/611673/
+https://cdn.freesound.org/previews/611/611673_1032573-lq.mp3
+SHA-256  56df3babe503ebc9bd4c7199f1aba3ea97f402a7c8bd9c48a2361eef069aeb29
+
+混音索引   /   Source IDs per edited asset
+
+S001_attack.ogg    00-00   05-06   12-03   19-07
+S001_break.ogg    00-00   05-06   19-07
+S001_dash.ogg    00-00   12-03   19-07
+S001_death.ogg    00-00   05-06   12-03   19-07
+S001_impact.ogg    00-00   05-06   19-07
+S001_slash.ogg    00-00   05-06   19-07
+S001_windup.ogg    00-00   12-03   19-07
+S002_attack.ogg    07-05   08-03   08-04
+S002_break.ogg    07-05   08-03   08-04
+S002_dash.ogg    07-05   08-03   08-04
+S002_death.ogg    07-05   08-03   08-04
+S002_impact.ogg    07-05   08-03
+S002_slash.ogg    07-05   08-03   08-04
+S002_windup.ogg    07-05   08-03   08-04
+S003_attack.ogg    06-06   07-01   15-00   17-00
+S003_break.ogg    06-06   07-01   15-00   17-00
+S003_dash.ogg    07-01   15-00   17-00
+S003_death.ogg    06-06   07-01   15-00   17-00
+S003_impact.ogg    07-01   15-00   17-00
+S003_slash.ogg    06-06   07-01   15-00
+S003_windup.ogg    07-01   15-00   17-00
+S004_attack.ogg    02-03   03-01   10-07   16-04   16-09
+S004_break.ogg    02-03   03-01   10-07   16-09
+S004_dash.ogg    02-03   03-01   10-07   16-04
+S004_death.ogg    02-03   03-01   10-07   16-04   16-09
+S004_impact.ogg    02-03   03-01   16-04
+S004_slash.ogg    02-03   03-01   10-07   16-04
+S004_windup.ogg    02-03   03-01   10-07   16-04
+S005_attack.ogg    10-02   13-08   14-06   18-01   18-04
+S005_break.ogg    10-02   13-08   14-06   18-04
+S005_dash.ogg    10-02   13-08   14-06   18-01   18-04
+S005_death.ogg    10-02   13-08   14-06   18-01   18-04
+S005_impact.ogg    10-02   14-06   18-04
+S005_slash.ogg    10-02   14-06   18-01   18-04
+S005_windup.ogg    10-02   14-06   18-01   18-04
+S006_attack.ogg    01-02   06-00   11-08   15-01
+S006_break.ogg    01-02   06-00   11-08
+S006_dash.ogg    01-02   11-08   15-01
+S006_death.ogg    01-02   06-00   11-08   15-01
+S006_impact.ogg    01-02   06-00   15-01
+S006_slash.ogg    01-02   06-00   11-08   15-01
+S006_windup.ogg    01-02   06-00   11-08   15-01
+S007_attack.ogg    00-01   00-02   04-04   09-01   13-09   20-02
+S007_break.ogg    00-01   00-02   09-01   13-09   20-02
+S007_dash.ogg    00-02   04-04   09-01   20-02
+S007_death.ogg    00-01   00-02   04-04   09-01   13-09   20-02
+S007_impact.ogg    00-01   00-02   13-09   20-02
+S007_slash.ogg    00-01   04-04   09-01   20-02
+S007_windup.ogg    00-02   04-04   09-01   20-02

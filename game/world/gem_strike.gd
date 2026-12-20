@@ -63,7 +63,8 @@ static func resolve(f,gun:Dictionary,confirmed:Array)->void:
 				var next:Dictionary={}
 				var best:=INF
 				for other in f.mobs:
-					if other in touched or other.hp<=0 or other.kind=="boss" or f.boss_active:continue
+					if other in touched or other.hp<=0 or other.kind=="boss":continue
+					if f.boss_active and not other.has("familiar"):continue
 					var target:Vector2=other.p
 					var delta:=target-anchor
 					var gap:=delta.length()

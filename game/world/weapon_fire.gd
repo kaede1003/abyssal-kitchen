@@ -24,7 +24,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 	var lines:=PackedVector2Array()
 	var extent:float=gun.reach+(gun.chain_distance if id=="arc" else 0.0)*(gun.count-1)
 	for m in f.mobs:
-		if f.boss_active and m.kind!="boss":continue
+		if f.boss_active and m.kind!="boss" and not m.has("familiar"):continue
 		if m.kind!="boss" and not m.has("hunt") and origin.distance_squared_to(m.p)>pow(extent+16.0,2):continue
 		for part in f._targets(m,ranged):
 			var center:=Vector2(part.x,part.y)
@@ -108,7 +108,7 @@ static func _apply(f,gun:Dictionary,hits:Array,origin:Vector2,spent:bool)->bool:
 			var axis:Vector2=hit.get("axis",Vector2.ZERO)
 			if axis.is_zero_approx():axis=origin.direction_to(hit.at)
 			preload("res://game/art/impact_art.gd").hit(d.view,hit.flash,axis,
-				id,loss,m.kind=="boss" or m.get("elite",0)>0,m.hp<=0)
+				id,loss,m.kind=="boss" or m.get("elite",0)>0,m.hp<=0,perfect or loss>damage)
 	if dealt and gun.has("mode") and id=="arc":
 		var contact:Vector2=confirmed[0].flash
 		Sound.fx("lash_crack",clampf((contact.x-d.actor.x)/180,-1,1))

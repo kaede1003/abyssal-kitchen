@@ -3,6 +3,7 @@ extends RefCounted
 ## Break the circuit by leaving that spot. Timing and positions live in
 ## the enemy save, including the gap between the warning and the next cast.
 const Art = preload("res://game/world/warden_stage.gd")
+const Voice = preload("res://game/world/warden_sound.gd")
 const RADIUS := 25.0
 const INK := Color("190f2e")
 const IVORY := Color("fff3d4")
@@ -29,7 +30,7 @@ static func constrain(f, m: Dictionary, damage: int, point: Vector2) -> int:
 			m.ward_flash = 0.15
 			f.dive.view.ring(point, AMBER, 11, 0.16)
 			f.dive.view.burst(point, AMBER, 4, 37)
-			Sound.fx("hit")
+			Voice.play(Voice.number(m),"impact",point,f.dive.actor,-6.,"armor")
 		return 0
 	var half := floori(m.total*0.5)
 	if int(m.hp) - damage > half:
@@ -54,8 +55,7 @@ static func _warn(f, m: Dictionary) -> void:
 	m.timer = m.duration
 	m.after = 0.0
 	m.ward_wait = 0.0
-	d.view.ring(d.actor,DANGER,RADIUS,0.34)
-	Sound.fx("charge")
+	Voice.play(Voice.number(m),"windup",m.p,d.actor)
 
 
 static func _detonate(f, m: Dictionary) -> void:
@@ -67,7 +67,7 @@ static func _detonate(f, m: Dictionary) -> void:
 	d.view.burst(mark, tone, 17, 105)
 	d.view.ring(mark, tone, RADIUS+5, 0.25)
 	d.view.beam(mark, m.p, tone, 3.0, 0.28)
-	Sound.fx("blast")
+	Voice.play(Voice.number(m),"attack",mark,d.actor)
 	if not safe:
 		m.ward_miss += 1
 		m.state = "idle"
@@ -88,7 +88,7 @@ static func _detonate(f, m: Dictionary) -> void:
 	d.hud.float_text(m.p+Vector2.UP*23,"反震破甲",OPEN)
 	d.view.ring(m.p,OPEN,83,0.52)
 	d.view.burst(m.p,AMBER,22,115)
-	Sound.fx("break")
+	Voice.play(Voice.number(m),"break",m.p,d.actor,-2.)
 
 
 static func tick(f, m: Dictionary, dt: float) -> bool:
@@ -121,17 +121,14 @@ static func rebounding(m: Dictionary, origin: Vector2) -> Vector2:
 	return point
 
 
-static func _glyph(c: CanvasItem, p: Vector2, t: float, glow: Color, radius: float, heat: float) -> void:
+static func _armor(c:CanvasItem,p:Vector2,t:float,heat:float)->void:
 	for i in 7:
-		var phi := t*1.5+i*TAU/7.0
-		var axis := Vector2.from_angle(phi)
-		var side := axis.orthogonal()
-		var a := p+axis*radius
-		var points := PackedVector2Array([a-side*6,a+axis*7,a+side*6,a-axis*2,a-side*6])
-		c.draw_colored_polygon(points, Color(glow,0.19+0.45*heat))
-		c.draw_polyline(points, INK,2.5)
-		c.draw_polyline(points, glow,1.0)
-		c.draw_line(a,a+axis*4,IVORY,1.1)
+		var angle:=t*1.65+TAU*i/7.
+		var at:=p+Vector2(cos(angle)*35.,sin(angle*2.)*12.+sin(angle)*18.)
+		var depth:=.5+.5*cos(angle-.7)
+		Art.halo(c,at,10.+6.*depth,AMBER,.24+.53*heat)
+		Art.gem(c,at,2.4+depth*1.6,AMBER,angle+.47)
+		c.draw_line(at,at+Vector2(-3.*sin(angle),-4.),Color(IVORY,.35+depth*.46),.95)
 
 
 static func paint(f, c: CanvasItem, m: Dictionary, t: float) -> void:
@@ -148,35 +145,15 @@ static func paint(f, c: CanvasItem, m: Dictionary, t: float) -> void:
 		return
 	if m.ward != 1:
 		return
-	var pulse := 0.5+0.5*cos(8*t)
 	var flash := clampf(m.ward_flash/0.15,0,1)
 	Art.halo(c,p,65, AMBER, 0.12+0.25*flash)
-	_glyph(c,p,t,AMBER,39+2*pulse,flash)
-	for i in 7:
-		var a := i*TAU/7 + t*1.5
-		c.draw_arc(p,39+2*pulse,a+0.22,a+0.68,6,Color(AMBER,0.45+0.3*pulse),1.3)
+	_armor(c,p,t,flash)
 	if m.state != "resonance": return
-	var mark := Vector2(m.mark_x,m.mark_y)-cam
-	var escaped: bool = (f.dive.actor-cam).distance_squared_to(mark)>RADIUS*RADIUS
-	var tone := OPEN if escaped else DANGER
-	var u := clampf(1-m.timer/m.duration,0.0,1.0)
-	var span := p.direction_to(mark)
-	var line := PackedVector2Array([p])
-	for i in range(1,12):
-		line.append(p.lerp(mark,i/12.0)+span.orthogonal()*sin(31*t+i*1.7)*(1.7+2.2*u))
-	line.append(mark)
-	c.draw_polyline(line,Color(INK,0.65),2.8)
-	c.draw_polyline(line,Color(tone,0.87),1.2)
-	c.draw_circle(mark,RADIUS,Color(tone,0.10+0.18*u))
-	c.draw_arc(mark,RADIUS,0,TAU,48,INK,3.8)
-	c.draw_arc(mark,RADIUS,0,TAU,48,tone,1.7)
-	c.draw_arc(mark,RADIUS+3,-PI/2,-PI/2+TAU*maxf(0.001,u),44,IVORY,1.5)
-	var closing := maxf(0.25,(1.0-u)*RADIUS)
-	c.draw_arc(mark,closing,0,TAU,27,Color(tone,0.7),0.9)
-	for i in 8:
-		var axis := Vector2.from_angle(TAU*i/8.0)
-		var ray := mark + axis * (RADIUS+7+4*sin(12*t))
-		var points := PackedVector2Array([ray-axis*4+axis.orthogonal()*3,ray,ray-axis*4-axis.orthogonal()*3])
-		c.draw_polyline(points,INK,3)
-		c.draw_polyline(points,tone,1.5)
-	Art.glint(c,mark,4.0,tone)
+	var u := clampf(1-m.timer/m.duration,0.,1.)
+	for j in 26:
+		var phase:=fposmod(t*(.92+u)+j*.38197,1.)
+		var radius:=(48.-21.*u)*(1.-phase)
+		var dir:=Vector2.from_angle(j*2.4+t*3.+phase*1.9)
+		var at:=p+dir*radius
+		c.draw_line(at,at+(dir-dir.orthogonal())*(2.+u*3.),Color(AMBER,sin(phase*PI)),1.55)
+	Art.halo(c,p,26+8*u,IVORY,u*u*.72)

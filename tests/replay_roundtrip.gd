@@ -162,6 +162,11 @@ func _exercise()->void:
 		if host.phase=="base" and is_instance_valid(host.screen.overlay):opened_pack=true
 		if deck.finished:break
 	check(opened_pack,"Pack is visible in playback")
+	var transport=deck.panel.transport
+	var meter:Rect2=preload("res://game/world/dive_hud.gd").BOSS
+	check(not meter.intersects(transport.bar.get_rect()),"Expanded replay controls clear the boss")
+	check(not meter.intersects(transport.tab.get_rect()),"Collapsed player clears the boss")
+	check(transport.cuts.get_rect().end.y<transport.bar.position.y,"Chapter list clears playback controls")
 	if not check(deck.finished and deck.error.is_empty() and host.phase=="dive","End of replay "+deck.error):return
 	print("REPLAY END ",host.screen.actor," vs ",at," air ",host.screen.oxygen," vs ",air)
 	check(host.screen.actor.is_equal_approx(at) and absf(host.screen.oxygen-air)<.001,"Exact end position and oxygen")

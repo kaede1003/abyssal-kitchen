@@ -43,6 +43,7 @@ var actor: Vector2:
 	get:
 		return rope.center
 var vel := Vector2.ZERO
+var impact_lock := 0.
 var facing := 1
 var hp: float
 var oxygen: float
@@ -91,6 +92,7 @@ var firing_duration := .20
 var firing_pitch := 0.0
 var firing_side := 1
 var winch_speed := 0.0
+var _take_up := 0.0
 var elapsed := 0.0
 var caches: Array = []
 var seen := PackedByteArray()
@@ -204,6 +206,7 @@ func _ready() -> void:
 	oxygen = saved.get("air", air_max)
 	_oxygen_starved = clampf(saved.get("starved", 0.0), 0.0, .75) if oxygen <= 0.0 else 0.0
 	invincible = saved.get("safe", 0.0)
+	impact_lock = clampf(saved.get("impact_lock",0.),0.,.24)
 	strike_cooldown = clampf(saved.get("reload",0.0),0.0,20.0)
 	strike_interval = maxf(strike_cooldown,float(saved.get("interval",0.0)))
 	siphon_timer = clampf(saved.get("siphon",0.0),0.0,Arsenal.REPAIR_DELAY)
@@ -212,6 +215,7 @@ func _ready() -> void:
 	vel = Vector2(saved.get("vx", 0.0), saved.get("vy", 0.0))
 	death_cause = saved.get("death", "")
 	_braked = saved.get("braked", not cave.solid(int(s.site_x), 0))
+	_take_up = clampf(saved.get("take_up", 0.), 0., .067)
 	repair_wait=clampf(saved.get("repair_wait",0.0),0.0,REPAIR_WAIT)
 	if field_kit:jet_grade=Outfit.level(s,"jet")
 	JET_CAPACITY=Outfit.JET[jet_grade]
@@ -276,13 +280,14 @@ func sync_save() -> void:
 	world.seen = Marshalls.raw_to_base64(seen)
 	Game.s.dive = {
 		"elapsed": elapsed, "hp": hp, "air": oxygen, "starved": _oxygen_starved, "deepest": deepest,
-		"vx": vel.x, "vy": vel.y, "facing": facing, "safe": invincible,
-		"death": death_cause, "rope": rope.packed(), "braked": _braked,
+		"vx": vel.x, "vy": vel.y, "facing": facing, "safe": invincible, "impact_lock":impact_lock,
+		"death": death_cause, "rope": rope.packed(), "braked": _braked, "take_up": _take_up,
 		"reload": strike_cooldown, "interval": strike_interval, "siphon": siphon_timer,
 		"projectiles":projectiles.packed(),"rhythm":fauna.rhythm.packed(),
 		"foes": fauna.packed(), "jet": jet_fuel, "jet_delay": jet_delay, "fall": fall_distance, "repair_wait":repair_wait,
 	}
 	if lunch_used:Game.s.dive.lunch_used=true
+	if not fauna.free_guard.trail.is_empty():Game.s.dive.guard_trail=fauna.free_guard.trail.duplicate()
 	var deflector:=reflector.packed()
 	if not deflector.is_empty():Game.s.dive.reflector=deflector
 	var journey:=convoy.packed()
@@ -407,6 +412,8 @@ func _dispatch(event: InputEvent) -> void:
 					KEY_1: use_supply("med")
 					KEY_2: use_supply("air")
 					KEY_3: use_supply("bomb")
+					KEY_4: summon_guard()
+					KEY_5: cycle_guard()
 					KEY_E:_interact()
 					_: return
 		get_viewport().set_input_as_handled()
@@ -743,7 +750,7 @@ func _update_music() -> void:
 	var track := "depths" if depth >= 28 else "dive"
 	if _combat_time > 0.0:
 		track = "battle"
-	if fauna.boss_active or (reef.parts.has(3) and (reef.parts[3].active() or reef.parts[3].finale())):
+	if fauna.boss_active or not fauna.free_guard.active.is_empty() or (reef.parts.has(3) and (reef.parts[3].active() or reef.parts[3].finale())):
 		track = "boss"
 	if _music != track:
 		_music = track
@@ -761,6 +768,14 @@ func wet() -> bool:
 
 
 func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
+	# Preserve the first few frames of a heavy blow. Sweep the same
+	# tether, terrain and fluids as normal, then restore air control.
+	var launched:=impact_lock>0.
+	impact_lock=maxf(0.,impact_lock-dt)
+	if launched:
+		reel=false
+		down=false
+		_coyote=0.
 	if debris.buried>0.0:
 		vel=Vector2.ZERO
 		fall_distance=0.0
@@ -768,7 +783,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		suspended=false
 		return
 	rope.taut = false
-	var thrust:= (jet_held or jet_burst>0.0 or (pad and pad.jet)) and not (down or reel or _braked) and jet_fuel>0.0001
+	var thrust:= not launched and (jet_held or jet_burst>0.0 or (pad and pad.jet)) and not (down or reel or _braked) and jet_fuel>0.0001
 	jet_burst=maxf(0.0,jet_burst-dt)
 	if thrust and not suspended:
 		Sound.fx("hiss")
@@ -783,7 +798,12 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		jet_delay=0.
 		jet_fuel=minf(JET_CAPACITY,jet_fuel+dt)
 		return
-	if reel:
+	# Take up slack before pulling a falling body uphill. A single tap
+	# cannot zero vertical speed. The safety brake can still catch a
+	# dangerous fall, then pays out again as soon as W is released.
+	_take_up = minf(.067, _take_up + dt) if reel else 0.
+	var braking := reel and not grounded and vel.y > 0. and not wet() and _take_up < .065
+	if reel and not braking:
 		jet_delay=Outfit.SETTLE[jet_grade]
 		fall_distance=0.0
 		if not climbing and rope.length > 0.3:
@@ -795,7 +815,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		_braked = rope.length <= 0.01
 		grounded = not rope.fits(actor + Vector2.DOWN * 0.2)
 		return
-	climbing = false
+	climbing = braking
 	winch_speed = 0.0
 	if grounded:
 		_coyote = 0.11
@@ -806,8 +826,8 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		# Magnetise to the centre of the shaft underfoot. Hitting S while
 		# straddling a tile edge must never leave the avatar stuck on a lip.
 		desired = clampf((center_of(tile_at(actor)).x - actor.x) * 25.0, -80.0, 80.0)
-	vel.x = move_toward(vel.x, desired, (920.0 if grounded else 630.0) * dt)
-	if _jump_buffer > 0.0 and (_coyote > 0.0 or in_fluid):
+	if not launched:vel.x = move_toward(vel.x, desired, (920.0 if grounded else 630.0) * dt)
+	if not launched and _jump_buffer > 0.0 and (_coyote > 0.0 or in_fluid):
 		vel.y = -103.0 if in_fluid else -172.0
 		_jump_buffer = 0.0
 		_coyote = 0.0
@@ -833,6 +853,13 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 				view.burst(actor + Vector2(0, 9.0-18.0*immersion), Color("a1edff") if exposure=="water" else Color("fac787") if exposure=="lava" else Color("acd36c"), 3, 19)
 	else:
 		vel.y = express.descent(self,dt)
+		if braking:
+			var catch_fall := vel.y > 136. and fall_distance > 52.
+			vel.y *= exp(-dt * (94. if catch_fall else 10.))
+			if catch_fall:
+				fall_distance = 0.
+				view.burst(actor + Vector2.UP * 7., Color("91e2fd"), 4, 24)
+				Sound.fx("rope")
 	if thrust:
 		var used:=minf(dt,jet_fuel)
 		jet_fuel=maxf(0.0,jet_fuel-used)
@@ -1026,7 +1053,7 @@ func corrosion(amount:int,cause:String)->void:
 
 
 func major_combat()->bool:
-	if fauna.boss_active:return true
+	if fauna.boss_active or not fauna.free_guard.active.is_empty():return true
 	if not reef.parts.has(3):return false
 	var h=reef.parts[3]
 	return h.active() and h.task.phase in ["pin","charge","ebb","siege"]
@@ -1195,7 +1222,7 @@ func _excavate(cell: Vector2i, blast: bool) -> void:
 	var pos := center_of(cell)
 	if kind == "gate":
 		Sound.fx("seal")
-		hint("古门开启", 1.6)
+		hint(fauna.gate_hint(), 2.4)
 		cave.lift_pillars()
 		for x in range(cave.gate.x - 2, cave.gate.x + 3):
 			if cave.tile(x, cave.gate.y) == kind:
@@ -1209,6 +1236,7 @@ func _excavate(cell: Vector2i, blast: bool) -> void:
 			award(kind, 1, pos)
 			if not blast and kind in ["ore","stone","crystal","chip","relic"]:
 				_survey_seam(cell,kind)
+				if kind=="crystal":fauna.free_guard.grant(self)
 	Game.inc("mined")
 	impact.shatter(self,cell,kind,blast)
 	if not blast:
@@ -1238,6 +1266,16 @@ func _survey_seam(cell:Vector2i,kind:String)->void:
 	var discovered:=Game.Records.award(Game.s,r.id)
 	award(r.oreId,1,center_of(cell))
 	if discovered:Game.refresh_collection()
+
+func summon_guard() -> bool:
+	if Game.replay_sink:Track.emit(self,["key",KEY_4])
+	return fauna.free_guard.summon(fauna)
+
+
+func cycle_guard() -> void:
+	if Game.replay_sink:Track.emit(self,["key",KEY_5])
+	fauna.free_guard.cycle(self)
+
 
 func use_supply(id: String) -> void:
 	if Game.replay_sink:Track.emit(self,["supply",id])
@@ -1444,7 +1482,9 @@ func break_support(cell: Vector2i) -> bool:
 	var p := center_of(cell)
 	if actor.distance_squared_to(p) < 236.0 * 236.0:
 		view.burst(p, Color(ORE_COLORS[kind]), 9, 57)
-		Sound.fx("break", clampf((p.x - actor.x) / 225, -1.0, 1.0))
+		if fauna.dens.ringing():Fauna.Dens.Voice.play(Fauna.Dens.Voice.FORGE,"break",p,actor,-4.)
+		elif fauna.boss_active:Fauna.Voice.rock(Fauna.Voice.number(fauna.guardian),p,actor)
+		else:Sound.fx("break", clampf((p.x - actor.x) / 225, -1.0, 1.0))
 	rope.polish()
 	return true
 
@@ -1553,6 +1593,7 @@ func _secure_occupants() -> void:
 			entry.x = free.x
 			entry.y = free.y
 	for mob in fauna.mobs:
+		if mob.has("field_boss"):continue # Its chase reacquires open ground.
 		if debris.cover(cave,mob.p,Vector2(6,7))!=NONE:continue
 		var body := Vector2(25, 27) if mob.kind == "boss" else Vector2(6, 7)
 		var a := tile_at(mob.p - body + Vector2.ONE * 0.01)

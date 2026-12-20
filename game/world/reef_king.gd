@@ -6,6 +6,7 @@ const Fire=preload("res://game/world/weapon_fire.gd")
 const Impact=preload("res://game/art/impact_art.gd")
 const Stage=preload("res://game/world/reef_king_stage.gd")
 const Patterns=preload("res://game/world/reef_king_patterns.gd")
+const Voice=preload("res://game/audio/side_audio.gd")
 # One shared meter. Even an all-hit 135 DPS build needs 624 seconds
 # after the twin bells. No clock or minimum round count gates damage.
 const CLAW:=4320
@@ -21,6 +22,9 @@ const GOLD:=Color("ffcf79")
 const HOT:=Color("ff5851")
 const STAGES:={"channel":"潮道","orb":"寻潮","escort":"护送潮灵","bell":"王印双钟","pin":"碎螯",
 	"charge":"裂堤","ebb":"回潮","siege":"投石雨","split":"蜕壳"}
+# Transient recoil lives outside the validated task and never gates damage.
+var release_pose:=0
+var release_age:=-1.
 var flash:=0.
 var absorbed:=0.
 var clang:=0.
@@ -126,6 +130,7 @@ func near(d,p:Vector2,r:float)->bool:
 
 
 func _wake(d)->void:
+	release_pose=0
 	var score:=-INF
 	var side:=1
 	var rise:=0
@@ -151,7 +156,7 @@ func _wake(d)->void:
 		"side":side,"span":span,"rise":rise,"age":0.,"clock":0.,"duration":1.,"cut":0.,
 		"march":0.,"x":span-19.,"lock_x":0.,"lock_y":0.,"bubble":false,"struck":false}
 	_setup_clock()
-	Sound.fx("roar")
+	Voice.play(Voice.CITADEL,"windup",root_pos(),d.actor)
 	d.view.ring(root_pos(),SKY,49,.62)
 	d.view.quake(2.)
 	_ready_bay(d)
@@ -224,6 +229,7 @@ func tip(d,p:Vector2)->String:
 	if not active():return ""
 	for q in [root_pos(),king(),beacon(),weak(),latch()]:
 		if p.distance_to(q)<24 and clear(d,q):
+			if task.phase in ["pin","charge","ebb","siege"]:return site.title
 			var mode:="\nV 切回直射，或使用热能刃。" if d.weapon_stats().has("mode") else ""
 			return site.title+" · "+tip_line()+mode
 	return ""
@@ -232,6 +238,8 @@ func tip(d,p:Vector2)->String:
 func meter()->Dictionary:
 	if not active() or entering() or task.phase=="channel":return {}
 	return {"hp":task.claw+task.wall+1,"total":HP,"hunt_title":site.title,"hunt":"reef_king",
+		"cue":1. - progress(), "vulnerable":task.phase == "pin" or exposed(),
+		"riposte":task.phase == "siege" and Patterns.riposte(self),
 		"trait_name":Patterns.title(self) if task.phase=="siege" else ("潮压将至" if task.pressure>=5. else STAGES[task.phase]),"hunt_hint":tip_line()}
 
 
@@ -246,7 +254,7 @@ func _pin(d)->void:
 	_begin("pin",7.1)
 	d.view.burst(weak(),SKY,16,78.)
 	d.view.ring(weak(),MINT,32,.4)
-	Sound.fx("seal")
+	Voice.play(Voice.CITADEL,"impact",weak(),d.actor,-5.)
 
 
 func _charge(d)->void:
@@ -256,7 +264,7 @@ func _charge(d)->void:
 	_begin("charge",1.77)
 	d.view.ring(king(),HOT,35,.38)
 	d.view.quake(2.4)
-	Sound.fx("charge")
+	Voice.play(Voice.CITADEL,"dash",king(),d.actor)
 
 
 func _hurt(d,p:Vector2,n:int)->void:
@@ -294,15 +302,13 @@ func _pressure(d,dt:float)->void:
 	var last:float=task.pressure
 	task.pressure+=dt
 	if last<5. and task.pressure>=5.:
-		d.view.ring(origin,HOT,MARK_RADIUS,1.6)
-		d.hud.float_text(origin+Vector2.UP*22,"潮压",HOT)
-		Sound.fx("charge")
+		Voice.play(Voice.CITADEL,"windup",origin,d.actor,-2.)
 	if task.pressure<MARK_TIME:return
 	task.pressure=0.
 	d.view.ring(origin,HOT,55.,.42)
 	d.view.burst(origin,HOT,36,109.)
 	d.view.quake(5.)
-	Sound.fx("blast")
+	Voice.play(Voice.CITADEL,"attack",origin,d.actor)
 	if task.bubble:
 		task.bubble=false
 		absorbed=.42
@@ -314,11 +320,14 @@ func _impact(d,p:Vector2,r:float)->void:
 	d.view.burst(p,HOT,20,112.)
 	d.view.ring(p,GOLD,r,.29)
 	d.view.quake(3.6)
-	Sound.fx("blast")
+	Voice.play(Voice.CITADEL,"impact",p,d.actor)
 	if d.actor.distance_to(p)<=r:_hurt(d,p,115)
 
 
 func _advance(d)->void:
+	if task.phase in ["charge","ebb","siege"]:
+		release_pose=Art.Frames.cast(task)
+		release_age=task.age
 	match task.phase:
 		"orb","escort","bell":
 			# A sleeping giant never opens itself. Playing for time brings
@@ -331,10 +340,10 @@ func _advance(d)->void:
 			if not task.struck and d.actor.y<root_pos().y-21.:dodge_reward(d)
 			d.view.quake(4.)
 			d.view.burst(king(),GOLD,31,114.)
-			Sound.fx("blast")
+			Voice.play(Voice.CITADEL,"impact",king(),d.actor)
 			if site.variant==1:
 				_begin("ebb",1.06)
-				Sound.fx("charge")
+				Voice.play(Voice.CITADEL,"windup",king(),d.actor,-3.)
 			elif task.claw>0:_pin(d)
 			else:_mark(d)
 		"ebb":
@@ -343,7 +352,7 @@ func _advance(d)->void:
 			d.view.beam(root_pos(),pos(0,-116.),SKY,6.,.28)
 			d.view.burst(root_pos(),SKY,26,114.)
 			d.view.quake(3.)
-			Sound.fx("blast")
+			Voice.play(Voice.CITADEL,"attack",root_pos(),d.actor)
 			if task.claw>0:_pin(d)
 			else:_mark(d)
 		"siege":Patterns.resolve(self,d)
@@ -418,7 +427,7 @@ func _attack(d,direction:Vector2,travel:float,blade:bool)->void:
 		if clang<=0.:
 			clang=.53
 			d.view.burst(p,GOLD,8,49.)
-			Sound.fx("hit")
+			Voice.play(Voice.CITADEL,"impact",p,d.actor,-4.,"armor")
 			d.hud.float_text(p+Vector2.UP*13,"格挡",GOLD)
 		return
 	if task.phase=="bell":
@@ -460,18 +469,18 @@ func _attack(d,direction:Vector2,travel:float,blade:bool)->void:
 	d.hud.float_text(p+Vector2.UP*13,str(n),MINT)
 	d.view.burst(p,MINT,9,89.)
 	d.view.quake(1.3)
-	Sound.fx("hit")
+	Voice.play(Voice.CITADEL,"impact",p,d.actor,-8.,"armor")
 	Impact.hit(d.view,p,axis,gun.id,n,true,false)
 	if pin and task.claw==0:
 		d.view.burst(p,GOLD,38,114.)
-		Sound.fx("break")
+		Voice.play(Voice.CITADEL,"break",p,d.actor)
 		_charge(d)
 	elif not pin and task.wall==0:
 		d.view.ring(king(),MINT,55,.42)
 		d.view.burst(p,SKY,26,92.)
 		d.view.quake(4.)
 		_begin("split",1.)
-		Sound.fx("seal")
+		Voice.play(Voice.CITADEL,"break",king(),d.actor)
 
 
 func _finish(d,pick:int)->void:
@@ -486,9 +495,9 @@ func _finish(d,pick:int)->void:
 	if pick==1:
 		Game.inc("kills")
 		d.view.burst(p,GOLD,42,145.)
-		Sound.fx("blast")
+		Voice.play(Voice.CITADEL,"death",p,d.actor)
 	else:Sound.fx("bell")
-	complete(d,pick)
+	complete(d,pick,pick==0)
 
 
 func on_shot(d,direction:Vector2,travel:=0.)->void:
