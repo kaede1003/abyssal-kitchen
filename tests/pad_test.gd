@@ -73,6 +73,16 @@ func opening()->void:
 	if not await arrive("base"):return
 	await manual()
 	tap(JOY_BUTTON_LEFT_STICK)
+	tap(JOY_BUTTON_X)
+	check(app.screen.modal_id=="chapters","From local chart to deep journal")
+	if app.screen.modal_id=="chapters":
+		tap(JOY_BUTTON_DPAD_DOWN)
+		tap(JOY_BUTTON_RIGHT_SHOULDER)
+		check(app.screen.overlay.selected==1 and app.screen.overlay.preview==1,"Preview the other outcome")
+		tap(JOY_BUTTON_BACK)
+		check(app.screen.modal_id=="workshop","Jump to the recommended rope")
+		tap(JOY_BUTTON_B)
+	tap(JOY_BUTTON_LEFT_STICK)
 	tap(JOY_BUTTON_Y)
 	check(app.screen.modal_id=="journey","From local chart to recorder")
 	if app.screen.modal_id=="journey":

@@ -1,0 +1,58 @@
+[
+  {
+    "index": 0,
+    "seed": 51,
+    "depth": 13,
+    "approach": 3.32,
+    "active": 3.75
+  },
+  {
+    "index": 1,
+    "seed": 51,
+    "depth": 28,
+    "approach": 5.28,
+    "active": 5.6
+  },
+  {
+    "index": 2,
+    "seed": 51,
+    "depth": 50,
+    "approach": 7.183333,
+    "active": 6.666667
+  },
+  {
+    "index": 3,
+    "seed": 51,
+    "depth": 76,
+    "approach": 9.133333,
+    "active": 5.933333
+  },
+  {
+    "index": 4,
+    "seed": 51,
+    "depth": 95,
+    "approach": 26.366667,
+    "active": 11.95
+  },
+  {
+    "index": 5,
+    "seed": 51,
+    "depth": 121,
+    "approach": 41.716667,
+    "active": 5.8
+  },
+  {
+    "index": 6,
+    "seed": 51,
+    "depth": 134,
+    "approach": 38.483333,
+    "active": 9.7
+  },
+  {
+    "index": 7,
+    "seed": 51,
+    "depth": 154,
+    "approach": 41.85,
+    "active": 6.833333
+  }
+]

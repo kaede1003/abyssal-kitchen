@@ -90,6 +90,10 @@ var elapsed := 0.0
 var caches: Array = []
 var seen := PackedByteArray()
 var sight := Sight.new()
+var keepsake:=-1
+var tuned:=false
+var lunch_used:=false
+var saga:=preload("res://game/world/chapters.gd").new()
 var trek:=preload("res://game/world/hidden_cache.gd").new()
 var trials:=preload("res://game/world/abyss_trials.gd").new()
 var lifeboat:=preload("res://game/world/lifeboats.gd").new()
@@ -217,6 +221,10 @@ func _ready() -> void:
 	shops.setup(self)
 	ambience.setup(self)
 	hearth.setup(self,saved.get("hearth",{}))
+	keepsake=Game.Keepsakes.slot(Game.s)
+	tuned=Game.Keepsakes.tuned(Game.s,keepsake)
+	lunch_used=saved.get("lunch_used",false)
+	saga.setup(self,saved.get("chapters",{}))
 	trek.setup(self,saved.get("hidden",{}))
 	trials.setup(self,saved.get("trials",{}))
 	lifeboat.setup(self,saved.get("lifeboat",{}))
@@ -248,6 +256,9 @@ func sync_save() -> void:
 		"projectiles":projectiles.packed(),"rhythm":fauna.rhythm.packed(),
 		"foes": fauna.packed(), "jet": jet_fuel, "fall": fall_distance, "repair_wait":repair_wait,
 	}
+	if lunch_used:Game.s.dive.lunch_used=true
+	var chapters:=saga.packed()
+	if not chapters.is_empty():Game.s.dive.chapters=chapters
 	if not trek.task.is_empty():Game.s.dive.hidden=trek.packed()
 	if not trials.task.is_empty():Game.s.dive.trials=trials.packed()
 	if lifeboat.spent or lifeboat.phase:Game.s.dive.lifeboat=lifeboat.packed()
@@ -328,6 +339,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					KEY_L:
 						fauna.Hound.light(self)
 						trials.lamp(self)
+						saga.lamp(self)
 					KEY_T: reload_weapon()
 					KEY_F: jet_held=true
 					KEY_1: use_supply("med")
@@ -345,7 +357,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					collect_cache()
 					get_viewport().set_input_as_handled()
 					return
-				if field_build.click(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
+				if field_build.click(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
 					get_viewport().set_input_as_handled()
 					return
 				if life and life.use(self, tile_at(pointer())):
@@ -362,7 +374,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # Overflow from drilling can land directly on a station. A full bag must
 # not intercept the interaction key forever. Direct clicks stay explicit.
 func _interact()->void:
-	if lifeboat.use(self) or trials.use(self) or trek.use(self) or depth_events.use(self):return
+	if saga.use(self) or lifeboat.use(self) or trials.use(self) or trek.use(self) or depth_events.use(self):return
 	if _closest_cache()>=0:
 		collect_cache()
 		return
@@ -422,6 +434,7 @@ func _finish(dead: bool) -> void:
 	lifeboat.land(Game,dead)
 	trials.land(Game,dead)
 	trek.land(Game,dead)
+	saga.land(Game,dead)
 	Game.finish_dive(dead, deepest)
 
 
@@ -539,12 +552,15 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 			if stats.ranged:
 				lifeboat.on_shot(self,aim)
 				trials.on_shot(self,aim)
+				# Alternate projectiles get aim feedback only. Hitscan is resolved in weapon_fire.
+				if stats.has("mode"):saga.on_shot(self,aim)
 	projectiles.tick(self,dt,shot)
 	_cancel_drill_if_idle(mine)
 	if not mine.is_zero_approx() and firing <= 0.0:
 		_aim(mine)
 		_drill(dt)
 		trials.on_drill(self,aim,dt)
+		saga.on_drill(self,aim,dt)
 	elif _pointer_time > 0.0 and firing <= 0.0:
 		_survey_pointer()
 	_update_position()
@@ -561,6 +577,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		if hp>0:lifeboat.tick(self,dt)
 		if hp>0:trials.tick(self,dt)
 		if hp>0:trek.tick(self,dt)
+		if hp>0:saga.tick(self,dt)
 		if life:life.tick(self,dt)
 		if flora:
 			flora.tick(self, dt)
@@ -697,12 +714,15 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 	var before := vel.y
 	var drop := vel.y * dt
 	var step := field_kit.descent(self,drop) if field_kit else drop
+	var floor_step:=step
+	if not down and step>0:step=clampf(saga.rail(self,step),0.0,step)
+	var on_rail:=step<floor_step
 	var old_y:=actor.y
 	var contact := rope.move_axis(1,step)
 	var hit := contact or step < drop
 	# At a locked boundary the perforated safety deck carries the boots
 	# across gaps. A rope reaching its limit is never a landing surface.
-	grounded = hit and before >= 0.0 and (contact or is_equal_approx(actor.y+FOOT.y,field_kit.cap*TILE))
+	grounded = hit and before >= 0.0 and (contact or on_rail or (field_kit and is_equal_approx(actor.y+FOOT.y,field_kit.cap*TILE)))
 	if before<=0 or immersion>=0.25:
 		fall_distance=0.0
 	else:
@@ -710,10 +730,14 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 	if grounded:
 		if fall_distance>5.0*TILE and before>150.0 and _dry_landing():
 			var harm:=roundf(clampf((fall_distance/TILE-5.0)*4.0,4.0,75.0))
+			if keepsake==5:harm*=.40 if tuned else .65
 			hurt(harm,actor,"高处坠落")
 			view.burst(actor+FOOT,Color("f7c99b"),11,64)
 		fall_distance=0.0
-		if not thrust:jet_fuel=minf(JET_CAPACITY,jet_fuel+dt*.82)
+		if not thrust:
+			var boost:=1.0
+			if keepsake==1:boost=1.75 if tuned else 1.4
+			jet_fuel=minf(JET_CAPACITY,jet_fuel+dt*.82*boost)
 	elif hit or rope.taut:
 		fall_distance=0.0
 	if hit:
@@ -744,6 +768,12 @@ static func air_rate(metres:int,tank:int)->float:
 	return 1.0+pressure*(1.0-.095*clampi(tank-1,0,3))
 
 
+func water_rate()->float:
+	var factor:=1.40 if Game.s.get("hull",0)==1 else 2.
+	if keepsake==2:factor*=.50 if tuned else .70
+	return factor
+
+
 func _breathe(dt: float) -> void:
 	ambience.rate=debris.SAND_DRAIN if debris.buried>0.0 else 0.0
 	if depth <= 0:
@@ -756,11 +786,11 @@ func _breathe(dt: float) -> void:
 			# Only the fluid at the intake governs breathing. Boots can be
 			# immersed in a different liquid, and molten contact still burns.
 			var toxin := intake == "swamp" and cave.continental
-			drain *= 2.0 if intake == "water" or toxin else 1.55
 			if toxin:
-				drain += Outfit.exposure_value(Game.s,"mask")
-			elif intake == "water" and Game.s.get("hull",0) == 1:
-				drain *= 0.70
+				drain = drain*2.0+Outfit.exposure_value(Game.s,"mask")
+				if keepsake==3 and Outfit.level(Game.s,"mask")>=1:drain*=.60 if tuned else .75
+			elif intake=="water":drain*=water_rate()
+			else:drain*=1.55
 			if _bubble_time <= 0.0:
 				_bubble_time = 1.5
 				Sound.fx("hiss" if exposure == "lava" else "bubble")
@@ -833,7 +863,11 @@ func hurt(amount: float, source: Vector2, cause: String) -> void:
 		view.ring(actor,Arsenal.TINT.ward,17.0,.26)
 	suspended = false
 	hp = maxf(0.0, hp - amount)
-	if amount>0.0:_damage_flash()
+	if amount>0.0:
+		_damage_flash()
+		if keepsake==4 and jet_fuel<JET_CAPACITY and hp>0.0:
+			jet_fuel=minf(JET_CAPACITY,jet_fuel+(.6 if tuned else .35))
+			view.ring(actor,Color("ffa776"),18,.32)
 	if not source.is_equal_approx(actor):
 		vel += Vector2((1 if source.x < actor.x else -1) * 65, -58)
 	if hp <= 0.0:
@@ -941,7 +975,7 @@ func _drill(dt: float) -> void:
 	hover_cell=target
 	if target==NONE:return
 	var denied:bool=field_kit!=null and not field_kit.allows(self,target)
-	var duration:float=impact.seconds(self,target)
+	var duration:float=impact.seconds(self,target,aim)
 	var sealed:bool=kind=="gate" and int(Game.s.clues)<3
 	impact.contact(self,target,kind,denied or sealed or duration<=0)
 	if denied or sealed or duration<=0:
@@ -1059,6 +1093,12 @@ func use_supply(id: String) -> void:
 			drill_cell = NONE
 		_: return
 	supplies[id] = int(supplies[id]) - 1
+	if keepsake==7 and not lunch_used and id in ["med","air"]:
+		lunch_used=true
+		hp=minf(hp_max,hp+(24 if tuned else 12))
+		oxygen=minf(air_max,oxygen+(40 if tuned else 20))
+		view.ring(actor,Color("86ffe9"),31,.38)
+		hud.float_text(actor+Vector2.UP*21,"昨日餐盒",Color("ffdb88"))
 	_supply_cooldown = 0.24
 
 
@@ -1079,10 +1119,10 @@ func reload_weapon()->void:
 
 func issue_ammo(source:String,pos:Vector2)->void:
 	var ammo:=Arsenal.Magazines.salvage(Game.s,source)
-	var y:=26.0
+	var y:=26.0+10.*(ammo.size()-1)
 	for id in ammo:
 		hud.float_text(pos-Vector2(0,y),"%s +%d"%[Arsenal.Magazines.FEEDS[id].name,ammo[id]],Arsenal.TINT[id])
-		y+=10.0
+		y-=10.0
 
 
 func weapon_stats(id := "") -> Dictionary:

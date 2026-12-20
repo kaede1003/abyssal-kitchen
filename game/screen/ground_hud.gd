@@ -47,6 +47,10 @@ static func render(camp)->void:
 	if s.world.has("atlas"):
 		preload("res://game/screen/relay_log.gd").station(camp)
 	if s.world.has("journey"):
+		Ink.backplate(hud,Rect2(919,609,238,66))
+		var chapter:=Ink.link(hud,Rect2(940,616,202,50),"journal","深井航记",camp.open_device.bind("chapters"),
+			"地层故事与随船挂件    F\n前往一处井口，寻找岩层中的信号。",Ink.Gold,22)
+		chapter.name="Chapters"
 		var local:bool=s.world.has("law_seed")
 		var tip:="返航线索、考察与巢穴    P"
 		if local:tip=preload("res://game/world/planet_laws.gd").hint(s.seed_id)+"    P"

@@ -25,6 +25,10 @@ var purchases:=0
 var has_skip:=true
 
 
+func _clock_keys()->Array:
+	return ["raw_service","service","shifts","sales_actions","chart_hops","purchases"]
+
+
 func _campaign()->bool:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--set="):profile=arg.trim_prefix("--set=")
@@ -46,7 +50,7 @@ func _landing()->bool:
 	initial=Game.s.credits
 	_cinematic()
 	if not _check(Game.s.phase=="base" and Game.s.credits==35,"Fresh stress map"):return false
-	return await _hunt(0) and await _hunt(0)
+	return await _hunt(0) and (await _chapter(0) if chapters else await _hunt(0))
 
 
 # Route variant: defer equipment until the dive that actually needs it.
@@ -56,7 +60,7 @@ func _rescue()->bool:
 	if not await _hunt(12):return false
 	for id in ["hangar","stove","rope","bit"]:
 		if not await _upgrade(id,2 if id=="rope" else 1):return false
-	return await _hunt(26) and await _fix()
+	return await _chapter(1) and await _hunt(26) and await _fix()
 
 
 func _water()->bool:
@@ -66,7 +70,7 @@ func _water()->bool:
 	if not await _crossing(0):return false
 	for pair in [["seats",1],["bit",3],["rope",3],["pulse",2],["lamp",1]]:
 		if not await _upgrade(pair[0],pair[1]):return false
-	if not await _hunt(48) or not await _hunt(58) or not await _fix():return false
+	if not await _chapter(2) or not await _hunt(48) or not await _hunt(58) or not await _fix():return false
 	for id in ["stove","seats","mask","oxygen"]:
 		if not await _upgrade(id,2):return false
 	for id in ["armor","pack"]:
@@ -77,7 +81,7 @@ func _water()->bool:
 func _upgrade(id:String,rank:int)->bool:
 	var cap:int=SETS[profile].get(id,rank)
 	# L8 opens the epilogue only. Do not pay for it on a credits run.
-	if id=="bit" and not all_hands and not all_trials and profile!="full":cap=7
+	if id=="bit" and not chapters and not all_hands and not all_trials and profile!="full":cap=7
 	var target:=mini(rank,cap)
 	var lv:=Kit.level(Game.s,id) if id in Kit.IDS else int(Game.s.gear.get(id,Game.s.shop.get(id,0)))
 	if target<=lv:return true
@@ -159,6 +163,7 @@ func _jump()->bool:
 		"paid":spent,"sales":sales,"awards":_commission_income(),"upgrades_and_trades":purchases,
 		"guests":state.stats.served,"equipment":state.gear.duplicate(),"protection":state.protection.duplicate(),
 		"visits":state.world.atlas.hold.size(),"last":state.stats.deepest,"crew":state.get("crew",{}).size()}
+	if not _check_bearings():return false
 	if not _check(cores==3 and state.repaired==3 and state.boss_dead and state.clues==3,"Full story conditions"):return false
 	if not _check(shifts==state.stats.dives and shifts==state.stats.nights and not Regions.needs_route(state),"Continuous run"):return false
 	var extra:=0

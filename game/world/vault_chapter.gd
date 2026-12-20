@@ -1,0 +1,353 @@
+extends "res://game/world/chapter_base.gd"
+## The cut rock IS the switch. A buried mirror can't receive light and a
+## wagon stops at the face of each solid tile until the player clears it.
+const Art=preload("res://game/world/vault_chapter_art.gd")
+const SITES:=[
+	{"port":13,"x":40,"y":121,"title":"双月星盘","hint":"凿通两翼，转轮让月影重合金星。近轮转一格，远轮转两格。回到主轴选留星图或拆镜。","note":"双月重合，船坞穹顶浮起一片消失百年的星海。","icon":"crystal","choices":["留星图","拆星镜"]},
+	{"port":15,"x":-60,"y":134,"title":"余烬列车","hint":"直射一侧轨灯发车，凿通轨道，到站钻开车闸。去上层换轨，射另一盏灯送火。","note":"轨道重新发烫。月轮坑的第一班列车捎来了一袋热栗子。","icon":"cinder","choices":["送铸坊","送古库"]}]
+const TILE:=20.
+const CLEARANCE:=5.
+const SPEED:=75.
+enum { CHOOSE, OUTBOUND, BRAKE, RETURN, LIFT, RISE, SIGNAL, INBOUND, ARRIVED }
+var flare:=0.
+var struck:=-1
+var grinding:=false
+
+
+func moons()->bool:
+	return site.index==5
+
+
+func running()->bool:
+	return not task.is_empty() and not task.returning
+
+
+func valid()->bool:
+	if task.is_empty():return true
+	if not task.get("returning") is bool:return false
+	if not task.get("arms") is Array or task.arms.size()!=2:return false
+	for width in task.arms:
+		if not width is int or width<2 or width>(7 if moons() else 9):return false
+	if task.returning:
+		if not task.get("choice") is int or task.choice not in [0,1]:return false
+	elif task.has("choice"):return false
+	if task.size()!=(5 if moons() else 7)+int(task.returning):return false
+	if moons():
+		for key in ["face","goal"]:
+			if not task.get(key) is Array or task[key].size()!=2:return false
+			for phase in task[key]:
+				if not phase is int or phase<0 or phase>3:return false
+		if not task.get("mask") is int or task.mask not in range(4):return false
+		return not task.returning or aligned()
+	if not task.get("stage") is int or task.stage not in range(ARRIVED+1):return false
+	if not task.get("lift") is int or task.lift not in range(3,7):return false
+	if not task.get("way") is int or task.way not in [-1,1]:return false
+	for key in ["charge","travel"]:
+		if not (task.get(key) is float or task.get(key) is int) or not is_finite(task[key]) or task[key]<0:return false
+	if task.charge>=1. or (task.charge!=0 and task.stage!=BRAKE):return false
+	if task.travel>0 and (not travelling() or task.travel>=length_px()):return false
+	return not task.returning or (task.stage==ARRIVED and task.choice==int(task.way>0))
+
+
+# Fit one contiguous span on each side of the existing shaft. Do not carve
+# the terrain or occupy a ruin simply to make this side route possible.
+static func _span(c,pos:Vector2i,side:int,limit:int)->int:
+	for i in range(1,limit+1):
+		var x:=pos.x+side*i
+		if absi(x)>=c.half_width-1 or c.sites.pieces.has(Vector2i(x,pos.y)):return i-1
+		if c.tile(x,pos.y)=="gate" or (c.solid(x,pos.y) and c.hardness(x,pos.y)<=0):return i-1
+	return limit
+
+
+static func layout(c,pos:Vector2i,discs:bool)->Dictionary:
+	var plan:={}
+	var best:=-INF
+	for height in ([0] if discs else [3,4,5,6]):
+		var arms:=[]
+		var score:float=-height
+		for side:int in [-1,1]:
+			var limit:=7 if discs else 9
+			var length:=_span(c,pos,side,limit)
+			if height:length=mini(length,_span(c,pos+Vector2i.UP*height,side,limit))
+			arms.append(length)
+			score+=length*5.
+			if height:
+				for k in range(1,length+1):
+					var x:int=pos.x+k*side
+					if c.solid(x,pos.y-height+1):score+=.42
+					if c.tile(x,pos.y-height) in ["swamp","lava","sand"]:score-=.32
+		if mini(arms[0],arms[1])>=2 and score>best:
+			best=score
+			plan={"arms":arms,"returning":false}
+			if height:plan.lift=height
+	return plan
+
+
+func visible(d,p:Vector2,solid:=false)->bool:
+	var cell:Vector2i=d.tile_at(p)
+	var index:int=cell.y*d.cave.width+cell.x+d.cave.half_width
+	if index<0 or index>=d.sight.visible.size() or not d.sight.visible[index]:return false
+	return d.surveyed(cell) and (solid or not d.cave.solid(cell.x,cell.y))
+
+
+func near(d,p:Vector2,radius:=28.)->bool:
+	return d.actor.distance_squared_to(p)<=radius*radius and visible(d,p) and d.fauna._visible(d.actor,p)
+
+
+func _start(d)->bool:
+	task=layout(d.cave,Vector2i(site.x,site.y),moons())
+	if task.is_empty():
+		d.hint("井道两侧仍被封锁",1.3)
+		return true
+	if moons():
+		var rng:=RandomNumberGenerator.new()
+		rng.seed=hash(Vector2i(Game.s.seed_id,1428))
+		# Matrix [[1,2],[2,1]] is its own inverse modulo four. Both
+		# non-zero inputs are necessary even when one dial starts aligned.
+		var a:=rng.randi_range(1,3)
+		var b:=rng.randi_range(1,3)
+		task.face=[rng.randi_range(0,3),rng.randi_range(0,3)]
+		task.goal=[(task.face[0]+a+2*b)%4,(task.face[1]+2*a+b)%4]
+		task.mask=0
+	else:
+		task.stage=CHOOSE
+		task.way=-1
+		task.travel=0.
+		task.charge=0.
+	d.view.ring(anchor,Art.GOLD,42,.5)
+	d.hint(prompt(),2.4)
+	Sound.fx("seal")
+	return true
+
+
+func wing(side:int,upper:=false)->Vector2:
+	return anchor+Vector2(side*task.arms[int(side>0)],-task.lift if upper else 0)*TILE
+
+
+func aligned()->bool:
+	return task.mask==3 and task.face==task.goal
+
+
+# The tether sweep assumes a clear starting cell and normalises the
+# endpoints left-to-right. A blocked left mirror or a falling rock in the
+# trolley's way must still break the path. All our paths follow tile axes.
+func _open(d,a:Vector2,b:Vector2)->bool:
+	var first:Vector2i=d.tile_at(a)
+	var last:Vector2i=d.tile_at(b)
+	var step:Vector2i=(last-first).sign()
+	while true:
+		if d.cave.solid(first.x,first.y):return false
+		if first==last:return true
+		first+=step
+	return false
+
+
+func channel(d,side:int)->bool:
+	return _open(d,anchor,wing(side))
+
+
+func can_roll(d,distance:float)->bool:
+	var path:=axis()
+	var track:=cart()
+	return _open(d,track-path*CLEARANCE,track+path*(distance+CLEARANCE-.001))
+
+
+func _turn(d,side:int)->void:
+	var i:=int(side>0)
+	var where:=wing(side)
+	if not channel(d,side):
+		d.hint("光路被挡住了，凿通镜廊",1.8)
+		Sound.fx("deny")
+		return
+	task.mask|=1<<i
+	task.face[i]=(task.face[i]+1)%4
+	task.face[1-i]=(task.face[1-i]+2)%4
+	flare=.36
+	struck=i
+	d.view.ring(where,Art.CYAN,23,.32)
+	Sound.fx("bell" if task.goal[i]==task.face[i] else "click")
+	d.hint(prompt(),1.8)
+
+
+func _finish(d,where:Vector2,choice:int)->void:
+	d.view.ring(where,Art.CYAN,55,.54)
+	d.view.burst(where,Art.GOLD,25,64.)
+	d.view.quake(2.1)
+	complete(d,choice)
+
+
+func _touch(d,p:Vector2,pointer:Vector2)->bool:
+	return (not pointer.is_finite() or p.distance_to(pointer)<=16.) and near(d,p)
+
+
+func use(d,pointer:=Vector2.INF)->bool:
+	if d.hp<=0 or d.recovering:return false
+	if task.is_empty():
+		if not _touch(d,anchor,pointer):return false
+		return _start(d)
+	if not running():return false
+	if moons():
+		if _touch(d,anchor,pointer):
+			if aligned() and channel(d,-1) and channel(d,1):_finish(d,anchor,int(d.facing>0))
+			else:d.hint(prompt(),2.3)
+			return true
+		for side:int in [-1,1]:
+			if _touch(d,wing(side),pointer):
+				_turn(d,side)
+				return true
+	elif task.stage==LIFT and _touch(d,top(),pointer):
+		_advance(d,top())
+		return true
+	elif task.stage==ARRIVED and _touch(d,cart(),pointer):
+		_finish(d,cart(),int(task.way>0))
+		return true
+	return false
+
+
+# Boots rest on the top of the rail. Holding down passes through both
+# decks. Leave the planks intact after delivery until the player returns.
+func rail(d,drop:float)->float:
+	if moons() or task.is_empty() or drop<=0.:return drop
+	var x:float=d.actor.x-anchor.x
+	if x< -task.arms[0]*TILE-8 or x>task.arms[1]*TILE+8:return drop
+	for level:float in [anchor.y,top().y]:
+		var gap:float=level+TILE*.5-d.FOOT.y-d.actor.y
+		if gap>=-.012 and gap<drop:drop=maxf(0.,gap)
+	return drop
+
+
+func top()->Vector2:
+	return anchor+Vector2.UP*TILE*task.lift
+
+
+func lamp_at(side:int)->Vector2:
+	return (top() if task.stage==SIGNAL else anchor)+Vector2.RIGHT*side*TILE
+
+
+func travelling()->bool:
+	return task.stage in [OUTBOUND,RETURN,RISE,INBOUND]
+
+
+func length_px()->float:
+	if task.stage==RISE:return task.lift*TILE
+	return task.arms[int(task.way<0 if task.stage==INBOUND else task.way>0)]*TILE
+
+
+func cart()->Vector2:
+	var v:Vector2=Vector2.RIGHT*task.way*task.travel
+	match task.stage:
+		CHOOSE,LIFT:return anchor
+		OUTBOUND:return anchor+v
+		BRAKE,RETURN:return wing(task.way)-v
+		RISE:return anchor+Vector2.UP*task.travel
+		SIGNAL,INBOUND:return top()-v
+	return wing(-task.way,true)
+
+
+func axis()->Vector2:
+	if task.stage==RISE:return Vector2.UP
+	return Vector2.RIGHT*task.way*(1 if task.stage==OUTBOUND else -1)
+
+
+func _advance(d,where:Vector2)->void:
+	task.stage+=1
+	task.travel=0.
+	task.charge=0.
+	d.view.ring(where,Art.GOLD,22,.27)
+	d.hint(prompt(),2.)
+	Sound.fx("bell" if task.stage in [ARRIVED,BRAKE,SIGNAL,LIFT] else "servo")
+
+
+func on_shot(d,direction:Vector2,travel:=0.)->void:
+	if moons() or not running() or task.stage not in [CHOOSE,SIGNAL]:return
+	var stats:Dictionary=d.weapon_stats()
+	# Choose the lamp intersected first. A shot from outside the pair
+	# can approach a west signal from the west as well as from the hub.
+	var side:=0
+	var reach:float=minf(stats.reach,80.)
+	for which:int in [-1,1]:
+		var p:=lamp_at(which)
+		if not near(d,p,reach):continue
+		var v:Vector2=p-d.actor
+		if v.dot(direction)<=0. or absf(v.cross(direction))>5.:continue
+		reach=v.length()
+		side=which
+	if not side:return
+	if d.projectiles.modes.has(stats.id):
+		d.hint("轨灯只接收直射，切回主射法",1.6)
+		return
+	var lamp_pos:=lamp_at(side)
+	if (lamp_pos-d.actor).dot(direction)>travel+.001:return
+	if task.stage==SIGNAL and side==task.way:
+		d.hint("沿反向轨道送火",1.5)
+		return
+	if task.stage==CHOOSE:task.way=side
+	d.view.beam(d.actor,lamp_pos,Art.FIRE,1.9,.18)
+	_advance(d,lamp_pos)
+
+
+func on_drill(d,aim:Vector2,dt:float)->void:
+	if moons() or not running() or task.stage!=BRAKE:return
+	if aim.x*task.way<.68 or not near(d,cart(),24.):return
+	if (d.actor.x-cart().x)*task.way>8.:return
+	grinding=true
+	task.charge+=dt*(1.8+.55*Game.attr("drill"))
+	if task.charge>=1.:
+		d.view.burst(cart(),Art.FIRE,18,49.)
+		Sound.fx("break")
+		_advance(d,cart())
+
+
+func tick(d,dt:float)->void:
+	flare=maxf(0.,flare-dt)
+	if not running() or moons():return
+	if task.stage==BRAKE and not grinding:task.charge=maxf(0.,task.charge-2.*dt)
+	grinding=false
+	if not travelling():return
+	var distance:=minf(SPEED*dt,length_px()-task.travel)
+	if not can_roll(d,distance):return
+	task.travel+=distance
+	if length_px()-task.travel<.001:_advance(d,cart())
+
+
+func prompt()->String:
+	if task.is_empty():return site.title
+	if task.returning:return "安全返航"
+	if moons():
+		if aligned():return "回主轴  ·  朝左留星图，朝右拆星镜"
+		return "月影对齐金星  ·  近轮一格，远轮两格"
+	match task.stage:
+		CHOOSE:return "射西灯送铸坊，射东灯送古库"
+		BRAKE:return "贴近车头，向"+("左" if task.way<0 else "右")+"钻开车闸"
+		LIFT:return "收绳至上方扳道机，接通升降梯"
+		SIGNAL:return "清轨后直射"+("东" if task.way<0 else "西")+"灯"
+		ARRIVED:return "到站  ·  靠近车厢交付火种"
+		_:return "凿开轨道上的障碍"
+
+
+func tip(d,p:Vector2)->String:
+	if task.get("returning",false):return ""
+	if p.distance_to(anchor)<=15 and visible(d,anchor):
+		return site.title+"  ·  E 接通\n"+site.hint if task.is_empty() else prompt()+"\n"+site.hint
+	if task.is_empty():return ""
+	if moons():
+		for side:int in [-1,1]:
+			if p.distance_to(wing(side))<=15 and visible(d,wing(side),true):
+				return "E 转动月轮\n"+prompt() if visible(d,wing(side)) else "凿开镜廊"
+	else:
+		if task.stage in [CHOOSE,SIGNAL]:
+			for side:int in [-1,1]:
+				if p.distance_to(lamp_at(side))<=11 and visible(d,lamp_at(side),true):
+					return "先凿开轨灯" if not visible(d,lamp_at(side)) else prompt()+"\n主射法直射灯芯"
+		if p.distance_to(cart())<=16 and visible(d,cart()):return prompt()
+		if p.distance_to(top())<=15 and visible(d,top()):return prompt()
+	return ""
+
+
+func paint(d,c:CanvasItem,cam:Vector2,t:float)->void:
+	if absf(anchor.x-cam.x-240)<550 and absf(anchor.y-cam.y-135)<360:
+		Art.paint(self,d,c,cam,t)
+
+
+func foreground(d,c:CanvasItem,cam:Vector2,t:float)->void:
+	if running():Art.foreground(self,d,c,cam,t)

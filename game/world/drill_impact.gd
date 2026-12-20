@@ -40,7 +40,7 @@ func _init()->void:
 	_rng.seed=1083
 
 
-static func seconds(d,cell:Vector2i)->float:
+static func seconds(d,cell:Vector2i,direction:=Vector2.ZERO)->float:
 	var resistance:float=d.cave.hardness(cell.x,cell.y)
 	if resistance<=0:return resistance
 	# The impact motor improves all cuts. Higher grades of the carbide bit
@@ -48,6 +48,7 @@ static func seconds(d,cell:Vector2i)->float:
 	var speed:=Game.attr("drill")
 	if d.cave.continental and d.cave.tile(cell.x,cell.y) in HARD:
 		speed*=1.0+.045*Outfit.level(Game.s,"bit")
+	if absf(direction.x)>.92 and d.keepsake==6:speed*=1.45 if d.tuned else 1.25
 	return resistance/speed
 
 

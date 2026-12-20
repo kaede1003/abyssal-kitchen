@@ -1,5 +1,30 @@
 # 里程碑技术验收
 
+## M8 深井航记
+
+[八段设计与实测对照](M8深井航记.md)说明目标下潜口径、装备与关卡关系、时间预算和未达目标。Godot 4.7.2 使用 60 Hz 固定物理步长。测试驾驶走真实井口和碰撞，菜单和购买部分直接调用游戏接口。以下脚本在项目根目录运行。
+
+```sh
+# 用存档数据重建两版比较，不改动原始账本。需要 Python 3 和 Node.js
+python3 tools/balance/milestone.py artifacts/m8
+node tools/balance/sweep.js docs/balance/m8.json
+
+# 在当前工作区重跑一条从新档到下一颗星的八章故事
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/story_campaign.tscn -- --chapters
+
+# 完整的四条路线、先购齐对照和两条旧计时路线。先导入项目，结果另存
+godot --headless --import
+python3 tools/balance/milestone.py artifacts/resim --run --logs artifacts/resim/runs --current artifacts/resim/m8.json
+```
+
+每轮均保存完整日志、模拟输入与结果。再次迭代先保留本版账本，传入新的 `--version`、`--base docs/balance/m8.json` 及不同的 `--current` 路径。新增站点或改变驾驶顺序时同步更新 `milestone.py` 的 RUNS、PLANS、BANDS 与采集规则。需保持两版的基础服务时间、补给、寻宝和当地地图参照一致。若重标定基线，另存数据并重算两版，避免混用不同假设。续跑日志要求相同的检查点编号、早晨日期和状态摘要，并完成最后的第二天校验。工具拒收报错、缺潜、提前终止或有普通补给空包的正式路线。
+
+- `--run` 重跑故事，校准无尽仍读 `docs/balance/m8-planet51.json`。无尽分章重新测量时运行下列游戏场景，保留现场计时，别把召回 0.65 秒算入操作。再以 `--sites` 指向新测量。额外图片可用 `--photos` 提供按 0 至 7 命名的 JPG，`--clip` 接受铸钟鳐战的 MP4。无素材也能离线重新比较数值。
+- `tide_chapter`、`canopy_chapter`、`forge_chapter`、`vault_chapter` 对应 1–7 章，额外种子用 `--seed=51`。第 8 章 `trench_chapter` 用 `--planet=51`。运行方式同上面的故事测试，场景名更换为对应的 `.tscn`。无尽数据来自不同阶段装备的独立成功样本。
+- `chapter_book` 验证井口、预览、资源扣款、装备切换、损坏存档、餐盒一次性和耗氧、钻速。图形模式可传 `--shots=目录`。界面展示的全收集商店状态由测试预置，通关计时无此预置。`pad_test` 以手柄事件走完整菜单，没有使用实体手柄。
+- `chapter_rays` 用真实武器检验甲虫、轨灯和炉心，命中阻挡物时不会误触后面的机关。贯穿弹尊重穿透数，引雷只取主射线，散射看中央弹道。`forge_chapter --idle` 是站桩对照，`--retreat` 检验脱战。图形录制可用 `--fixed-fps 30 res://tests/forge_chapter.tscn -- --frames=目录`。每两步采一帧，包含击杀前后的短暂画面，录制时不中途读档。
+- 此次完成工程导入、全脚本编译、章节、战斗、手柄、角色存档、氧气、HUD、旧故事兼容和受影响场景的分批回归。另从零复跑地层考察 2,071 项检查，与拼接账本逐日一致。没有重做所有旧场景、全平台导出和真人长时验收。
+
 ## M7 星海回声
 
 [时长与平衡复核](M7时长与平衡.md)提供速通、保守路线、36 场战斗、60 组晚市和 35 种地图尺寸的测量方法。当前检查点分批执行受影响的专项及集成回归，未重跑全部旧场景。

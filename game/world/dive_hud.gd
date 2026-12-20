@@ -74,6 +74,9 @@ class SurveyTip extends Control:
 		if "lifeboat" in dive:
 			var sos:=str(dive.lifeboat.tip(dive,p))
 			if not sos.is_empty():return sos
+		if "saga" in dive:
+			var chapter_tip:=str(dive.saga.tip(dive,p))
+			if not chapter_tip.is_empty():return chapter_tip
 		if "trek" in dive:
 			var cache_tip:=str(dive.trek.tip(dive,p))
 			if not cache_tip.is_empty():return cache_tip
@@ -164,12 +167,12 @@ class SurveyTip extends Control:
 		if "impact" in dive and dive.cave.hardness(tile.x,tile.y)>0:
 			if dive.impact.locked(dive,tile) and kind!="gate":
 				return "岩层受阻  ·  需升级破层钻头"
-			cutting="    %.2f 秒"%dive.impact.seconds(dive,tile)
+			cutting="    %.2f 秒"%dive.impact.seconds(dive,tile,dive.actor.direction_to(p))
 		match kind:
 			"air": return ""
 			"lava": return "熔岩  ·  高温灼伤"
 			"swamp": return "沼泽  ·  减速"
-			"water": return "暗河  ·  加倍耗氧"
+			"water": return "暗河  ·  同深度耗氧 ×%.2f"%(dive.water_rate() if dive.has_method("water_rate") else 2.)
 			"sand": return "松沙  ·  下方失撑会塌落，受埋后可钻开"+cutting
 			"icicle","spire": return "垂晶与冰锥  ·  破裂后尖片会坠落"+cutting
 			"obsidian": return "黑曜石  ·  熔岩遇水凝成的硬质岩壳"+cutting
@@ -339,7 +342,8 @@ func _encounter()->Dictionary:
 		return dive.fauna.guardian
 	if "dens" in dive.fauna and dive.fauna.hunting():
 		var den:Dictionary=dive.fauna.dens.active
-		if dive.fauna._target_exposed(den,den.p):return den
+		# The bell is player-activated. Reeling above its wave must not move the hotbar.
+		if den.get("hunt")=="forge" or dive.fauna._target_exposed(den,den.p):return den
 	# The three regional hunts use the same meter. A sleeping encounter or
 	# a monster behind fog must not steal input or disclose its identity.
 	for foe in dive.fauna.mobs:

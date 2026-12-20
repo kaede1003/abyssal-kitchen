@@ -189,6 +189,7 @@ func _lessons()->Array:
 				copy[0][2]="@Q / E@ 换矿区，@M@ 航灯，@T@ 舰载工艺。"
 				copy[2][2]="@P@ 黑匣子查返航线索，@Z@ 制作遗物。" if stranded else "@P@ 星闻与寻访，@Z@ 制作遗物。"
 		if chapter==3 and Game.s.world.get("journey",false):
+			copy[5][2]="@按左杆@ 后按 @X@ 翻航记，@Y@ 改装。" if gamepad else "@F@ 打开深井航记，@X@ 装配，@R@ 改装。"
 			copy[4]=["航线与遗藏","@按左杆@ 后按 @Y@，翻到寻访。" if gamepad else "@P@ 寻访本区遗藏，地表 @R@ 领奖。","三段航向可选救援或修复现场。" if Game.s.mode=="story" else "星闻指向两封来信和本星终章。"]
 	if chapter!=1:return copy
 	if Game.s.get("world",{}).has("continent"):

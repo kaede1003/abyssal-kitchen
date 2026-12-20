@@ -5,17 +5,19 @@ extends RefCounted
 ## loads the exact morning and checks both outgoing saves against that run.
 ## With --append, a new boundary can be recorded in the same pass. Existing
 ## boundaries are still checked. A mismatch retains both files and fails.
-const END:=6
+var end:=6
 const METRICS:=["days_mined","shift_time","depth_time","cores","spent","sales","dishes",
 	"bought","harvested","saves","initial","local_meals","deep_brew","local_days",
 	"_first","_shown","_travelled"]
 var first:=0
-var last:=END
+var last:=6
 var folder:=""
 var compare:=false
 var append:=false
 
-func configure(recording:bool)->bool:
+func configure(recording:bool,chapters:=false)->bool:
+	end=10 if chapters else 6
+	last=end
 	compare=recording
 	for arg in OS.get_cmdline_user_args():
 		if arg=="--verify":compare=true
@@ -23,16 +25,20 @@ func configure(recording:bool)->bool:
 		if arg.begins_with("--checkpoints="):folder=arg.trim_prefix("--checkpoints=")
 		elif arg.begins_with("--from="):first=arg.trim_prefix("--from=").to_int()
 		elif arg.begins_with("--until="):last=arg.trim_prefix("--until=").to_int()
-	if first<0 or last>END or first>=last:return false
-	if folder.is_empty():return first==0 and last==END and not append
+	if first<0 or last>end or first>=last:return false
+	if folder.is_empty():return first==0 and last==end and not append
 	return folder.is_absolute_path() and DirAccess.make_dir_recursive_absolute(folder)==OK
 
 func _file(at:int)->String:
 	return folder.path_join("morning-%02d.bin"%at)
 
+func _keys(pilot)->Array:
+	return METRICS+pilot._clock_keys() if pilot.has_method("_clock_keys") else METRICS
+
+
 func _ledger(pilot)->Dictionary:
 	var values:Dictionary={}
-	for key in METRICS:values[key]=pilot.get(key)
+	for key in _keys(pilot):values[key]=pilot.get(key)
 	return values
 
 func _identity()->String:
@@ -46,7 +52,7 @@ func resume(pilot)->bool:
 	var run:Variant=snap.get_var()
 	snap.close()
 	if not run is Dictionary or run.get("stage")!=first or not run.get("pilot") is Dictionary:return false
-	for key in METRICS:
+	for key in _keys(pilot):
 		if not run.pilot.has(key):return false
 	if not run.get("save") is PackedByteArray:return false
 	var out:=FileAccess.open(Game.storage._path(1),FileAccess.WRITE)
@@ -55,14 +61,16 @@ func resume(pilot)->bool:
 	out.close()
 	if not Game.read_slot(1) or Game.storage.recovered or _identity()!=run.id:return false
 	if Game.s.seed_id!=42 or Game.s.mode!="story" or Game.s.phase!="base" or Game.s.evening:return false
-	for key in METRICS:pilot.set(key,run.pilot[key])
+	for key in _keys(pilot):pilot.set(key,run.pilot[key])
 	print("RESUME ",first," · day ",Game.s.day," · ",run.id)
 	return true
 
 func boundary(pilot,at:int)->bool:
 	print("MORNING ",at," · day ",Game.s.day," · ",pilot.film.frames," frames · ",pilot.film.renders," renders")
 	if folder.is_empty():return true
-	if Game.s.phase!="base" or Game.s.evening:return false
+	# The timing runner stops at orbit, before the next landing.
+	if not (at==end and pilot.has_method("_clock_keys") and Game.s.phase=="space"):
+		if Game.s.phase!="base" or Game.s.evening:return false
 	var id:=_identity()
 	var values:=_ledger(pilot)
 	if compare and not (append and not FileAccess.file_exists(_file(at))):

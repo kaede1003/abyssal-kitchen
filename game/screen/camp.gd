@@ -45,7 +45,13 @@ func open_device(which:String)->void:
 	if which=="gear":
 		open_book(0)
 		return
-	if which=="journey":
+	if which=="chapters":
+		if not Game.s.world.has("journey"):return
+		overlay=preload("res://game/screen/chapter_book.gd").new()
+		overlay.closed.connect(close_modal)
+		overlay.berth.connect(_berth)
+		overlay.supply.connect(_outfit_for_site)
+	elif which=="journey":
 		if not Game.s.world.has("journey"):return
 		overlay=preload("res://game/screen/journey_log.gd").new()
 		overlay.closed.connect(close_modal)
@@ -60,6 +66,7 @@ func open_device(which:String)->void:
 		overlay=preload("res://game/screen/relay_log.gd").new()
 		overlay.closed.connect(close_modal)
 		overlay.relocated.connect(move_to_district)
+		overlay.chapters.connect(open_device.bind("chapters"))
 		overlay.journey.connect(open_device.bind("journey"))
 	elif which=="research":
 		if not Game.Research.available(Game.s):return
@@ -216,6 +223,14 @@ func move_to_district(index:int,aim_dir:=0)->void:
 		close_modal()
 	else:
 		rebuild()
+
+
+func _outfit_for_site(id:String)->void:
+	close_modal()
+	if id=="rope":open_book(0,"rope")
+	else:
+		open_device("protection")
+		overlay._select(id)
 
 
 func _berth(shaft:int)->void:
@@ -386,6 +401,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_E: change_district(1)
 			KEY_M: open_device("district")
 			KEY_Z: open_device("field_build")
+			KEY_F: open_device("chapters")
 			KEY_P: open_device("journey")
 			KEY_R: open_record(4)
 			KEY_T: open_device("research")

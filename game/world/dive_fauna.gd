@@ -2,7 +2,7 @@ extends RefCounted
 ## Enemy decisions and combat resolution are independent from animation.
 ## All attacks telegraph a locked target, then damage exactly once.
 
-const Dens=preload("res://game/world/deep_hunt.gd")
+const Dens=preload("res://game/world/forge_chapter_dens.gd")
 const Elites = preload("res://game/world/dive_elites.gd")
 const Borer = preload("res://game/world/dive_borer.gd")
 const Chain = preload("res://game/art/wyrm_chain.gd")
@@ -83,6 +83,9 @@ func boss_hint() -> String:
 
 
 func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: String) -> void:
+	if m.get("hunt")=="forge":
+		Dens.BellArt.paint(self,canvas,m,t)
+		return
 	if m.kind == "boss":
 		wyrm.draw(self, canvas, t, m)
 		Shell.paint(self,canvas,m,t)

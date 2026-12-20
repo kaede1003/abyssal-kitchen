@@ -22,9 +22,15 @@ def records(path, prefix):
 def campaign(path):
     log = read(path)
     if not re.search(r'STORY CAMPAIGN . \d+ checks \| 0 failed', log):
-        match = re.search(r'^RESUME (\d+) · day (\d+) · (\w+)$',log,re.M)
-        if not (match and f"CHECKPOINT {match[1]} · {match[3]}" in log[:match.start()] and
-                "MORNING 6 · day 2" in log and "ENDLESS " in log and "STORY PREVIEW" in log):
+        joins = list(re.finditer(r'^RESUME (\d+) · day (\d+) · (\w+)$', log, re.M))
+        end = 10 if "Field time " in log else 6
+        def linked(m):
+            start = log[:m.start()]
+            return (f"CHECKPOINT {m[1]} · {m[3]}" in start
+                    and f"MORNING {m[1]} · day {m[2]} ·" in start)
+        if not (joins and all(linked(m) for m in joins)
+                and f"MORNING {end} · day 2 ·" in log and f"CHECKPOINT {end} · " in log
+                and "ENDLESS " in log and "STORY PREVIEW" in log):
             raise ValueError(f'Incomplete playthrough in {path}')
     story = log.split('STORY days ')[0]
     results = records(path, 'CREDIT_CLOCK ')

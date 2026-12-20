@@ -34,6 +34,10 @@ func _ready() -> void:
 	var title:String=Game.FireArchive.ending(Game.s)
 	if together:title="全员返航"
 	if whale:title="与鲸同行" if not together else "星海的第五位乘客"
+	var end:Dictionary=Game.s.world.get("atlas",{}).get("chapters",{}).get("7",{})
+	if not end.is_empty():
+		title=["昨日的航标","跨时晚餐"][end.choice]
+		UI.label(self,Game.Chapters.Trench.SITES[0].endings[end.choice],Rect2(82,353,850,42),22,UI.MINT)
 	UI.label(self,title,Rect2(76,130,801,99),59,UI.CREAM)
 	var words := [
 		"在%s的第 %d 天，引擎重新亮了起来。" % [Game.s.planet,Game.s.day],
@@ -51,7 +55,7 @@ func _ready() -> void:
 		if book.count==Game.FireArchive.ALL:finale="最后一碗蛋炒饭，留给点亮整颗星的你。"
 		UI.label(self,finale,Rect2(82,397,797,39),22,UI.AMBER)
 	for i in 3:
-		lines.append(UI.label(self,words[i],Rect2(82,258+i*48,797,50),23,UI.SKY))
+		lines.append(UI.label(self,words[i],Rect2(82,235+i*40 if not end.is_empty() else 258+i*48,797,50),23,UI.SKY))
 	UI.swatch(self,Rect2(81,442,535,2),UI.BORDER)
 	UI.label(self,"制作名单",Rect2(80,464,461,51),24,UI.AMBER)
 	var names:=["创意与产品    主厨与船长","游戏开发、美术及音乐    Codex","序章合成配音    Qwen3-TTS · Vivian","游戏引擎    Godot Engine       字体    方舟像素 / Noto Sans CJK"]

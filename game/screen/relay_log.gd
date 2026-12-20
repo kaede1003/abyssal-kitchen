@@ -1,5 +1,6 @@
 extends Control
 signal closed
+signal chapters
 signal journey
 signal relocated(index:int)
 const UI=preload("res://game/ui/ui.gd")
@@ -304,6 +305,8 @@ func _unhandled_input(e:InputEvent)->void:
 		return
 	match e.keycode:
 		KEY_ESCAPE,KEY_M:closed.emit()
+		KEY_F:
+			if Game.s.world.has("journey"):chapters.emit()
 		KEY_P:
 			if Game.s.world.get("journey",false):journey.emit()
 		KEY_RIGHT,KEY_D,KEY_ENTER,KEY_E:_flip()

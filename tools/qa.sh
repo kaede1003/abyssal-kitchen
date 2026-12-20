@@ -21,7 +21,7 @@ run_test() {
     grep -E "$summary" "$logfile" | tail -1
 }
 run_test import "Godot Engine" --import
-for scene in compile abyss_trials hidden_cache elite_curve planet_stories market_tips shift_pace journey_test depth_events deep_chef deep_hunt_test field_build_test planet_laws crew_rescue shore_receipt_test sky_cache_test story_diversity \
+for scene in compile chapter_book chapter_rays tide_chapter canopy_chapter forge_chapter vault_chapter trench_chapter abyss_trials hidden_cache elite_curve planet_stories market_tips shift_pace journey_test depth_events deep_chef deep_hunt_test field_build_test planet_laws crew_rescue shore_receipt_test sky_cache_test story_diversity \
         play_clock_test shore_test shore_walk district_campaign hearth_access hearth_fight district_art district_duel district_sites_test district_foes research_test rhythm_test voyage_options route_event_test freight_test pad_test regulars_test service_style_test style_ui_test regular_comic_test planet_routes_test planet_fauna_test planet_salvo_test planet_sites_test kit_test regional_meals_test medal_rules local_meals_test weather_service_test hound_test flight_test wyrm_orbit plant_decay_test motion_test volley_test difficulty_test air_test bazaar_test collapse_test gem_test ruin_finish grove_test rockfall_test jet_test ammo_test drill_test impact_test breach_test cascade_test hud_test immersion_test progression_test deep_run protection_test rare_meal_test \
         shuttle_test arsenal_test combat_lab_test elite_test hunt_contract flora_test continent_art \
         continental_encounters core_test expedition_test dinner_test audio_test orbit_test \
@@ -51,6 +51,7 @@ for script in guide_test workshop_test physics_test sites_test life_world ledge_
     run_test "$script" "$marker" --fixed-fps 60 --script "res://tests/$script.gd"
 done
 if [[ "${QA_STRESS:-0}" == 1 ]]; then
+    run_test eight_sites "0 failed" --fixed-fps 60 res://tests/story_campaign.tscn -- --chapters
     run_test planet_clock "0 failed" --fixed-fps 60 res://tests/planet_clock.tscn -- --sizes
     run_test campaign_clock "0 failed" --fixed-fps 60 res://tests/campaign_clock.tscn -- --set=dash
     run_test stories_walk "0 failed" --fixed-fps 60 res://tests/planet_stories_walk.tscn

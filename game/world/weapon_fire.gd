@@ -40,6 +40,13 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 		if id=="arc" and not hits.is_empty():
 			_chain(f,gun,targets,hits,lines,assisted)
 	resolve(f,gun,hits,origin)
+	# Signals listen to the resolved primary ray. A non-piercing hit
+	# shortens it even when that hit killed the blocker. Side pellets
+	# and secondary lightning arcs must not switch a different track.
+	if ranged and "saga" in d:
+		var middle:=int(gun.count)/2 if id=="scatter" else 0
+		var ray:=lines[middle*2+1]-lines[middle*2]
+		if not ray.is_zero_approx():d.saga.on_shot(d,ray.normalized(),ray.length())
 	Sound.fx({"blade":"swing","pulse":"shoot","scatter":"blast","lance":"charge","arc":"seal"}[id])
 	if d.view.has_method("weapon_fx"):
 		d.view.weapon_fx(gun,direction,lines)

@@ -80,6 +80,8 @@ func _ledger_valid(value: Dictionary) -> bool:
 		for n in book.get("levels",{}).values():
 			if not n is int or n<0 or n>8:return false
 	if not Freight.valid(value):return false
+	if not preload("res://game/core/keepsakes.gd").valid(value):return false
+	if not preload("res://game/world/chapters.gd").valid(value):return false
 	if not preload("res://game/world/hidden_cache.gd").valid(value):return false
 	if not preload("res://game/world/abyss_trials.gd").valid(value):return false
 	if not preload("res://game/core/planet_stories.gd").valid(value):return false

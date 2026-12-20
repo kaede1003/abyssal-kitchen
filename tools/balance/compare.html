@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>深渊厨房 · 深井航记 | 两版实测与推演</title>
+<style>
+:root{color-scheme:dark;--bg:#09151f;--card:#112430;--gold:#ffc878;--ink:#f4efd9;--fog:#a2bec6;--jade:#6fd8bd;--edge:#2d4652}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.65 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1170px;margin:auto;padding:30px 33px}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,5vw,45px);line-height:1.28;margin:8px 0 14px}h2{font-size:25px;margin:34px 0 4px}h3{font-size:21px}
+header{position:relative;padding:33px 0;isolation:isolate;border-bottom:1px solid var(--edge)}header:after{content:"";position:absolute;inset:-30px -33px 0 23%;background:linear-gradient(90deg,var(--bg) 4%,transparent 91%),var(--hero) 50% 51% /cover;z-index:-1;opacity:.91}header p{max-width:508px;text-shadow:0 1px 5px #000}
+.cap{color:var(--gold);font-weight:700;letter-spacing:2px}small,.note{color:var(--fog);font-size:14px}.note{margin:6px 0 15px}button,select{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--edge);border-radius:6px;background:#0e2330;padding:7px 12px}
+button:hover,select:hover{border-color:var(--jade)}button[aria-pressed=true]{background:var(--gold);color:#182432;border-color:var(--gold);font-weight:700}
+nav{display:flex;gap:8px;flex-wrap:wrap}section{display:grid;grid-template-columns:1.05fr 1.7fr;gap:32px;margin-top:16px;align-items:start}
+.chart{background:var(--card);padding:22px 25px;border-radius:10px;margin:18px 0 7px}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:24px}strong{color:var(--gold);font-size:31px;font-weight:650}#valsA strong{color:var(--fog)}
+.scale{height:18px;margin:13px 0 11px;position:relative;border-bottom:1px solid #49616c}
+.scale i{position:absolute;bottom:0;height:10px;border-radius:3px;background:var(--jade)}#valsA i{background:#7a98a9}
+.scale b{background:var(--ink);border-radius:2px;position:absolute;width:4px;height:18px;bottom:-4px}
+fieldset{border:none;margin:2px 0;padding:0}label{display:block;color:var(--fog);margin-top:9px}input{accent-color:var(--jade);width:100%}output{float:right;color:var(--gold)}#status{color:var(--fog);margin:16px 0 0}
+#sites{display:grid;gap:2px}#sites button{display:grid;grid-template-columns:74px 1fr 68px;text-align:left;align-items:center;border:0;border-radius:2px;position:relative;padding:11px 10px;background-color:transparent}
+#sites button:before{content:"";position:absolute;left:85px;bottom:4px;height:3px;border-radius:2px;width:var(--load);background:var(--jade)}
+#sites button[aria-pressed=true]{background:#153642;color:var(--gold)}#sites button:hover{background:#14313b}#sites button span:last-child{text-align:right}#sites button span:first-child{font-size:13px;opacity:.85}
+figure{margin:0}figure img{display:block;width:100%;border-radius:6px;cursor:zoom-in;aspect-ratio:16/9;object-fit:contain}figure h3{margin:9px 0 4px;color:var(--gold)}figure p{color:#b7d1d3}#facts{color:var(--jade)}
+dialog{max-width:96vw;max-height:96vh;padding:0;background:#071219;border:1px solid var(--edge)}dialog img{max-width:95vw;max-height:91vh;display:block;cursor:zoom-out}dialog::backdrop{background:#030a10df}
+.wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right}td,th{padding:10px 9px;white-space:nowrap;border-bottom:1px solid var(--edge)}th{color:var(--fog);font-weight:400}td:first-child,th:first-child{text-align:left}tr.highlight td{color:var(--jade)}
+details{border-top:1px solid var(--edge);padding:14px 0}summary{cursor:pointer;color:var(--gold)}details p{margin:9px 0;color:var(--fog)}
+@media(max-width:770px){main{padding:20px 16px}header{padding-top:20px}header:after{inset:-20px -16px 0 0;opacity:.48}section{grid-template-columns:1fr;gap:16px}.results{gap:12px}.chart{padding:16px 13px}strong{font-size:25px}h2{font-size:22px}button{padding:7px 9px}}@media(max-width:360px){.results{grid-template-columns:1fr}}
+</style>
+<main>
+<header><div class="cap" id="edition"></div><h1>深井航记</h1><p>从第一簇蜂群到失事前的最后一餐。对照两版航行账本，看看下潜时有多少新目标，多少次只为了补给。</p></header>
+<h2>四条故事路线</h2>
+<p class="note">相同的故事星球与开局。每列按旧版 → 新版排列，秒数来自 Godot 的固定步长计时。点击实机画面可放大。</p>
+<div class="wrap"><table><thead><tr><th>路线</th><th>目标下潜</th><th>普通补给</th><th>最长连续补给</th><th>井下（秒）</th><th>晚市（秒）</th><th>新地点操作（秒）</th></tr></thead><tbody id="routes"></tbody></table></div>
+<p class="note" id="subtotal"></p>
+<h2>每多下一层，能做什么？</h2><p class="note">选中深度看实机、选择与成长。横线长度表示初探时的平均目标探索用时。右侧数字是该深度四条路线合计的目标下潜次数。</p>
+<section>
+<div><div id="sites"></div><p id="observed" class="note"></p></div>
+<figure><img id="photo" alt="Godot 实机截图" tabindex="0"><h3 id="location"></h3><p id="facts"></p><p id="reward"></p><small id="timing"></small></figure>
+</section>
+<details id="fight" hidden><summary>播放 95 米铸钟鳐实战　·　10.7 秒无声片段</summary>
+<p>同样的三级脉冲枪，站桩测试坚持了 11.1 秒。视频中主厨避开钟锤，分两侧击破鳍锁，最后打中心炉。此段为独立战斗测试，装备已预置。</p>
+<video style="width:100%;max-width:100%;display:block;border-radius:6px" muted controls playsinline preload="metadata"></video>
+<p><a style="color:var(--jade)" id="save" download="AbyssalKitchen-Forge.mp4">保存这段 MP4</a></p></details>
+<h2>同参数复跑</h2><p class="note">每个情境每版各 10,000 次，随机数初始种子 73017。白线标中位数，色带覆盖完成样本的第 5 到第 95 百分位。拖动参数可重新推演。</p>
+<nav id="scenarios"></nav>
+<section><fieldset><label for="search">每次找路基准 <output id="searchValue"></output></label><input id="search" type="range" min="0" max="180" step="1">
+<label for="risk">失败风险基准 <output id="riskValue"></output></label><input type="range" id="risk" min="0" max="40" step="1">
+<label for="speed">晚市速度</label><select id="speed"><option value="1">常速</option><option value="2">两倍</option><option value="3">三倍</option></select> <button id="restore">还原</button></fieldset>
+<div class="chart"><div class="results"><div id="valsA"></div><div id="valsB"></div></div><p id="status" aria-live="polite"></p></div></section>
+<details><summary>构成、目标与口径</summary><div class="wrap"><table><thead><tr><th>完成样本均值 · 分钟</th><th id="old"></th><th id="new"></th></tr></thead><tbody id="breakdown"></tbody></table></div>
+<p id="riskCut"></p><p>故事目标 10–20 小时，无尽每星可探索至少 10 小时。本轮以 600 分钟试排八段，其中 60% 预留给目标下潜和寻路。预算只用于检视缺口，不参与模拟。每日按实到最深处归段，一次下潜只计一次。目标耗时不含普通补给、另选寻宝、菜单、晚市、死亡和撤退。数值为均值，不能与总时长的中位数直接相减。</p>
+<p>模拟参数来自设计假设，尚未用真人数据校准。单次目标连续失败超过五次或一次补给超六趟时截断，截断样本不参与分位数。无上限反复失败、挂机、放弃没有有限最坏值。两版使用相同随机种子和行为参数，路线不同会改变后续抽样顺序。</p>
+<p>对照双方共用旧版的 60 组晚市、寻宝、补给与 35 种地图尺寸。无尽情境预设后期装备。新地点时间取自种子 51 的分章实测，再外推到其他地图，不代表每颗星都逐一玩过。详情见随附账本。</p></details>
+<dialog id="full"><img alt="放大查看井下实机画面"></dialog>
+</main>
+<script>
+@MODEL@
+const archive=@PAIR@,report=@SUMMARY@,photos=@PHOTOS@;
+const $=id=>document.getElementById(id),{before,after,bands,from,to}=archive;
+const a=report.pair[from],b=report.pair[to],num=(x,n=1)=>Number(x.toFixed(n)),minutes=x=>num(x/60);
+const diff=(x,y)=>x+' → '+y;
+const line=(cells,cls='')=>'<tr class="'+cls+'">'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+$('edition').textContent='深渊厨房　/　'+from+' → '+to+'　/　故事种子 42';
+$('old').textContent=from;$('new').textContent=to;
+if(photos[7])document.documentElement.style.setProperty('--hero','url("'+photos[7]+'")');
+let totals=[0,0,0,0];
+for(const id of archive.routes){
+ const x=a.trips[id],y=b.trips[id];totals=totals.map((v,i)=>v+[x.goals,y.goals,x.supply,y.supply][i]);
+ $('routes').insertAdjacentHTML('beforeend',line([Pace.names[id],...['goals','supply','max','dive','service'].map(k=>diff(num(x[k]),num(y[k]))),num(y.active)]));
+}
+$('routes').insertAdjacentHTML('beforeend',line(['合计',diff(totals[0],totals[1]),diff(totals[2],totals[3]),'','','',''],'highlight'));
+$('subtotal').textContent='四条路线分别运行，合计不代表单次游玩。普通补给指没有任务目标的下潜，包含首次采集。地层考察和主动委托各探索八处，其余路线各选五处。';
+const field=b.cases['初次探索'].field;
+function focusSite(i){
+ const [range,goal,place,level,mechanic,part,effect]=bands[i],x=a.depth[i],y=b.depth[i];
+ const row=after.routes.active.rows.find(r=>r.goal===201+i);
+ [...$('sites').children].forEach((btn,j)=>btn.setAttribute('aria-pressed',j===i));
+ $('photo').hidden=!photos[i];$('photo').style.display=photos[i]?'block':'none';if(photos[i])$('photo').src=photos[i];
+ $('location').textContent=place+'　·　'+mechanic;
+ $('facts').textContent=level+'　›　'+part;
+ $('reward').textContent=effect;
+ $('timing').textContent='主动委托 · 第 '+(after.routes.active.rows.indexOf(row)+1)+' 天    到场 '+num(row.approach)+' 秒，现场 '+num(row.active)+' 秒。';
+ $('observed').textContent=range+' 米　普通补给 '+diff(x.supply,y.supply)+' 次。初探目标均值 '+diff(minutes(a.cases['初次探索'].field[i]),minutes(field[i]))+' 分钟。该段总预算 '+goal+' 分钟，其中目标探索 '+num(.6*goal)+' 分钟。';
+}
+bands.forEach(([range,_,name],i)=>{
+ let btn=document.createElement('button');
+ btn.innerHTML='<span>'+range+' m</span><span>'+name+'</span><span>'+diff(a.depth[i].targets,b.depth[i].targets)+'</span>';
+ btn.style.setProperty('--load',Math.round(47*field[i]/Math.max(...field))+'%');
+ btn.onclick=()=>focusSite(i);$('sites').append(btn);
+});
+focusSite(4);
+$('photo').onclick=()=>{$('full').firstChild.src=$('photo').src;$('full').showModal()};
+$('photo').onkeydown=e=>{if(e.key==='Enter')$('photo').click()};$('full').onclick=()=>$('full').close();
+const clip=@CLIP@;
+if(clip){
+ $('fight').hidden=false;$('fight').querySelector('video').src=clip;$('save').href=clip;
+}
+let scenario,wait;
+function draw(x,y){
+ const max=Math.max(1,x.p95,y.p95);
+ function fill(id,ver,r){
+   $(id).innerHTML=ver+'　中位数<br><strong>'+minutes(r.p50)+' 分</strong><div class="scale"><i style="left:'+r.p05*100/max+'%;width:'+(r.p95-r.p05)*100/max+'%"></i><b style="left:'+r.p50*100/max+'%"></b></div><small>'+minutes(r.p05)+' – '+minutes(r.p95)+' 分钟<br>完成 '+r.count+'　截断 '+r.censored+'</small>';
+ }
+ fill('valsA',from,x);fill('valsB',to,y);
+ $('status').textContent=(scenario.route==='local'?'后期装备 · 跨地图外推':'固定星球 · '+Pace.names[scenario.route])+'。距离 10 小时目标，中位数还差 '+minutes(Math.max(0,36000-y.p50))+' 分钟。';
+ $('riskCut').textContent='新版截断样本中，连续失败超限 '+y.stopped.retries.reduce((s,n)=>s+n)+' 次，单次补给超限 '+y.stopped.cash+' 次。固定初探预设，单独将死亡与撤退率置零，两版中位数分别为 '+report.clean.map(r=>minutes(r.p50)).join(' 和 ')+' 分钟。';
+ $('breakdown').innerHTML=Pace.labels.map((label,i)=>line([label,minutes(x.parts[i]),minutes(y.parts[i])])).join('');
+}
+function values(){
+ for(const id of ['risk','search','speed'])scenario[id]=+$(id).value;
+ $('riskValue').textContent=scenario.risk+'%';$('searchValue').textContent=scenario.search+' 秒';
+}
+function choose(i){
+ clearTimeout(wait);scenario={...report.scenarios[i]};
+ [...$('scenarios').children].forEach((o,j)=>o.setAttribute('aria-pressed',i===j));
+ for(const id of ['risk','search','speed'])$(id).value=scenario[id];
+ $('restore').onclick=()=>choose(i);values();draw(a.cases[scenario.label],b.cases[scenario.label]);
+}
+report.scenarios.forEach((s,i)=>{let btn=document.createElement('button');btn.textContent=s.label;btn.onclick=()=>choose(i);$('scenarios').append(btn)});
+for(const id of ['search','risk','speed'])$(id).oninput=()=>{values();clearTimeout(wait);wait=setTimeout(()=>draw(...[before,after].map(d=>Pace.run(d,scenario,10000,73017,true))),140)};
+choose(1);
+</script>
+</html>

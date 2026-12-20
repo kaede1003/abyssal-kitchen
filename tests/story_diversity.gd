@@ -9,6 +9,15 @@ func _campaign()->bool:
 	return await super._campaign()
 
 
+func _spread_upgrades()->bool:
+	# This strategy already looks for a new field task to fund each order.
+	return false
+
+
+func _plan()->Array:
+	return range(8) if chapters else []
+
+
 func _on_trial(_index:int)->bool:
 	return all_trials
 

@@ -25,7 +25,7 @@ const Pace = (() => {
       rig:{wing:86,wedge:60,drum:82}[id],flare:105,air:112,ballast:90,pair:88,wild:45,
       law:[24,48,62,80,100,34][id],hunt:{ram:36,bell:76,moth:106}[id],
       ruin:42,guard:Math.min(166,m.height-24)})[k];
-    const source=data.routes.active.rows;
+    const source=data.referenceRows||data.routes.active.rows;
     const rows=[];
     for(const chapter of m.chapters) for(const [k,id,stop] of chapter.tasks){
       if(k==='dish'||k==='visit')continue;
@@ -37,17 +37,25 @@ const Pace = (() => {
       rows.push({depth,goal:k==='guard'?144:depth,dive,shift:nearest.shift,guests:nearest.guests,
         earned:nearest.earned,cash:nearest.cash,yeast:nearest.yeast,port:stop});
     }
+    // A seed-51 input test supplies timing only. Do not infer geometry,
+    // mission rewards or starting equipment for all planets from it.
+    for(const site of data.localSites||[]) {
+      const proxy=source.reduce((a,b)=>Math.abs(a.depth-site.depth)<Math.abs(b.depth-site.depth)?a:b);
+      rows.push({...proxy,depth:site.depth,goal:201+site.index,dive:site.approach+site.active});
+    }
     return rows;
   }
 
-  function run(data,p,n=5000,seed=73017) {
+  const limits=[20,40,65,90,110,130,160,Infinity];
+  const band=depth=>limits.findIndex(end=>depth<end);
+  function run(data,p,n=5000,seed=73017,detail=false) {
     const local=p.route==='local';
     const maps=local?data.maps.map(m=>makeLocal(data,m)):null;
     const fixed=local?null:data.routes[p.route].rows;
     const random=rng(seed),pick=a=>a[Math.floor(random()*a.length)];
     const tri=()=>random()+random()-1;
     const clock=data.shifts;
-    const anchor=data.routes.active.rows;
+    const anchor=data.referenceRows||data.routes.active.rows;
     const supplies=anchor.filter(x=>x.goal===0);
     const treks=data.treks.filter(x=>x.seed==='51');
     const stage=r=>r.guests<8?0:r.guests<10?1:(p.chef?3:2);
@@ -58,12 +66,17 @@ const Pace = (() => {
     const totals=[],parts=labels.map(()=>0);
     let deaths=0,retreats=0,reloads=0,censored=0,orders=0;
     const histogram=[];
+    // Seconds on objective dives + their search, isolated from restocking,
+    // dinner, travel fades, extra caches and retries. Means are additive.
+    const field=limits.map(()=>0);
+    const stopped={retries:limits.map(()=>0),cash:0};
     // A stress scenario is evaluated separately and never added to the
     // random sample. It is not an upper bound on an unrestricted game.
     let stress=null;
     for(let sample=-1;sample<n;sample++){
       const harsh=sample===-1;
       const rows=local?(harsh?maps.reduce((a,b)=>sum(a.map(x=>x.dive))>sum(b.map(x=>x.dive))?a:b):pick(maps)):fixed;
+      const target=detail?limits.map(()=>0):null;
       const T=[0,0,0,0,0,0,0,p.watch?23.2:1.6]; // Two cutscenes + four transitions, or skip.
       // Persistent difference between pilots plus per-stop uncertainty.
       const skill=harsh?1.2:1+.24*tri();
@@ -79,7 +92,7 @@ const Pace = (() => {
         // Count the same fixture for both time and the cash contribution.
         const baseline=outcomes[0][1];
         const count=Math.ceil(gap/Math.max(1,baseline[2]));
-        if(count>6)return false;
+        if(count>6){if(detail&&!harsh)stopped.cash++;return false;}
         f+=count;
         need-=count*baseline[2];
         yeast+=count*baseline[3];
@@ -88,13 +101,15 @@ const Pace = (() => {
       };
       for(const row of rows) {
         const depth=row.depth;
-        const combat=[26,58,92,144].includes(row.goal);
+        const combat=[26,58,92,144,205].includes(row.goal);
         const risk=Math.min(1.45,.44+depth/165+(combat ? .18 : 0));
         const familiar=row.goal===0 ? .46 : 1;
         const targetSpeed=pace*(harsh?1.15:1+.15*tri());
         const travel=row.dive*Math.max(1,targetSpeed);
         T[0]+=travel;
-        T[1]+=way()*familiar*(.72+depth/170);
+        const search=way()*familiar*(.72+depth/170);
+        T[1]+=search;
+        if(detail&&row.goal!==0)target[band(depth)]+=travel+search;
         T[2]+=menu();
         T[7]+=2.5; // Recall .65, report .25, four fades .4 each.
         // Failure consumes part of a trip. A clone may have to return for
@@ -110,7 +125,7 @@ const Pace = (() => {
           const death=harsh?(depth>=58 && attempts===0):u<pd;
           const retreat=harsh?(depth>=58 && attempts===1):(!death && u<pd+pr);
           if(!death&&!retreat)break;
-          if(attempts++===5){broke=true;break;}
+          if(attempts++===5){if(detail&&!harsh)stopped.retries[band(depth)]++;broke=true;break;}
           if(death)d++;else r++;
           const fraction=harsh ? .93 : .35+.58*random();
           T[4]+=fraction*travel+way()*.5+menu()*.75+ordinary[0]+2.5;
@@ -165,6 +180,7 @@ const Pace = (() => {
       deaths+=d;retreats+=r;reloads+=f;orders+=lost;
       for(let j=0;j<T.length;j++)parts[j]+=T[j];
       totals.push(sum(T));
+      if(detail)for(let i=0;i<limits.length;i++)field[i]+=target[i];
     }
     totals.sort((a,b)=>a-b);
     const count=totals.length;
@@ -173,10 +189,10 @@ const Pace = (() => {
     for(let i=0;i<36;i++)histogram.push(0);
     for(const t of totals)histogram[Math.min(35,Math.floor(t*36/maximum))]++;
     const avg=x=>x/Math.max(1,count);
-    return {n,seed,count,censored,stress,mean:avg(sum(totals)),p05:q(.05),p10:q(.10),p50:q(.5),p90:q(.90),p95:q(.95),p99:q(.99),
+    return {...(detail?{field:field.map(avg),stopped}:{}),n,seed,count,censored,stress,mean:avg(sum(totals)),p05:q(.05),p10:q(.10),p50:q(.5),p90:q(.90),p95:q(.95),p99:q(.99),
       shortest:q(0),longest:q(1),hours10:avg(totals.filter(x=>x>=36000).length),hours10Lower:totals.filter(x=>x>=36000).length/n,
       deaths:avg(deaths),retreats:avg(retreats),extraDays:avg(reloads),lost:avg(orders),parts:parts.map(avg),histogram,maximum};
   }
-  return {run,names,presets,labels,makeLocal};
+  return {run,names,presets,labels,makeLocal,band};
 })();
 if(typeof module!=='undefined')module.exports=Pace;
