@@ -1,5 +1,27 @@
 # 里程碑技术验收
 
+## M9 夜航专列
+
+[实测和模型](M9夜航专列.md)给出了完整口径。Godot 4.7.2 运行游戏，使用 Python 3 和 Node.js 复算。所有命令从项目根运行。
+
+~~~sh
+# 只用两版归档重算。图片和录像可选
+python3 tools/balance/night.py artifacts/m9
+# 从新档重新跑四路故事、两条经典速度对照和星种 51 连续护送
+godot --headless --import
+python3 tools/balance/night.py artifacts/check --run --logs artifacts/check/logs --current artifacts/check/verified.json
+# 地表开始的全程驾驶，保留每个早晨的断点
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/story_campaign.tscn -- --chapters --convoy --checkpoints="$PWD/artifacts/morning"
+# 使用同一早晨，另录专列任务与当晚餐厅。需要图形环境与 ffmpeg
+godot --resolution 1440x810 --disable-vsync --fixed-fps 24 --audio-driver Dummy res://tests/convoy_watch.tscn -- --from=7 --until=8 --chapters --convoy --checkpoints="$PWD/artifacts/morning" --high-res --movie="$PWD/artifacts/train.mp4" --tempo=1.55
+~~~
+
+- 通过 --photos 传入本机图片目录，包括 0.jpg 至 7.jpg、beacon.jpg、tow.jpg、intercept.jpg、letter.jpg。--clip 传入 H.264 MP4 即可把录像嵌入报告。校验日志拒收缺少三段交接、太早离星、任务与收获不一致、续档摘要不匹配及纯补给空返。
+- tools/balance/night.py 保留 M8 基础数据。--run 另跑专列，重返时间默认读 docs/balance/m9-reentry.json。单独运行 tests/express_winch.tscn -- --trace，用两次 WINCH REPEAT 0 和 1 输出按同一晨档成对核对，变更后用 --reentry 传入新表。更换输入须保留原始版本以便对照。
+- 四路实测日志的前、后半程用同一存档、日期、阶段编号和摘要核对。另从第七晨档重放三种货物与泊位组合，校对时间、氧气和耐久。录像与主动委托第一次验收使用浮力补偿调整前的驾驶。地层考察局部动作改变 0.05 秒，专列总耗时不变。主动委托三站数据未变，遗物和地层考察账本用修订后驾驶重跑。
+- 已分批复验编译、输入与手柄、航记与车票、战斗与地图、重返、晚市、存档、统计和相关回归。模型使用 60 Hz 固定步长，录像按 24 fps 采样并加速。没有重跑全部历史压力测试、各操作系统导出及真人长时验收。
+- 本地计时只在真实游戏窗口聚焦和近期有操作时计入。active-序号.json 中新增可选 field 数据，按同一停靠编号记录各深度带以及章节、专列和重返用时。与原有 visits 读数有重叠，不可相加。离线报告的本地导入不修改模拟结果。
+
 ## M8 深井航记
 
 [八段设计与实测对照](M8深井航记.md)说明目标下潜口径、装备与关卡关系、时间预算和未达目标。Godot 4.7.2 使用 60 Hz 固定物理步长。测试驾驶走真实井口和碰撞，菜单和购买部分直接调用游戏接口。以下脚本在项目根目录运行。

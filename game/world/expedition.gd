@@ -93,6 +93,8 @@ var sight := Sight.new()
 var keepsake:=-1
 var tuned:=false
 var lunch_used:=false
+var convoy:=preload("res://game/world/convoy.gd").new()
+var express:=preload("res://game/world/express_winch.gd").new()
 var saga:=preload("res://game/world/chapters.gd").new()
 var trek:=preload("res://game/world/hidden_cache.gd").new()
 var trials:=preload("res://game/world/abyss_trials.gd").new()
@@ -224,6 +226,8 @@ func _ready() -> void:
 	keepsake=Game.Keepsakes.slot(Game.s)
 	tuned=Game.Keepsakes.tuned(Game.s,keepsake)
 	lunch_used=saved.get("lunch_used",false)
+	convoy.setup(self,saved.get("convoy",{}))
+	express.setup(self)
 	saga.setup(self,saved.get("chapters",{}))
 	trek.setup(self,saved.get("hidden",{}))
 	trials.setup(self,saved.get("trials",{}))
@@ -257,6 +261,8 @@ func sync_save() -> void:
 		"foes": fauna.packed(), "jet": jet_fuel, "fall": fall_distance, "repair_wait":repair_wait,
 	}
 	if lunch_used:Game.s.dive.lunch_used=true
+	var journey:=convoy.packed()
+	if not journey.is_empty():Game.s.dive.convoy=journey
 	var chapters:=saga.packed()
 	if not chapters.is_empty():Game.s.dive.chapters=chapters
 	if not trek.task.is_empty():Game.s.dive.hidden=trek.packed()
@@ -340,6 +346,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						fauna.Hound.light(self)
 						trials.lamp(self)
 						saga.lamp(self)
+						convoy.lamp(self)
 					KEY_T: reload_weapon()
 					KEY_F: jet_held=true
 					KEY_1: use_supply("med")
@@ -357,7 +364,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					collect_cache()
 					get_viewport().set_input_as_handled()
 					return
-				if field_build.click(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
+				if field_build.click(self,pointer()) or convoy.use(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
 					get_viewport().set_input_as_handled()
 					return
 				if life and life.use(self, tile_at(pointer())):
@@ -374,7 +381,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # Overflow from drilling can land directly on a station. A full bag must
 # not intercept the interaction key forever. Direct clicks stay explicit.
 func _interact()->void:
-	if saga.use(self) or lifeboat.use(self) or trials.use(self) or trek.use(self) or depth_events.use(self):return
+	if convoy.use(self) or saga.use(self) or lifeboat.use(self) or trials.use(self) or trek.use(self) or depth_events.use(self):return
 	if _closest_cache()>=0:
 		collect_cache()
 		return
@@ -419,6 +426,7 @@ func start_recall() -> void:
 	recovering = true
 	suspended = false
 	_recall_time = 0.65
+	convoy.before_recall(self)
 	winch_speed = maxf(95.0, rope.length / 0.56)
 	climbing = true
 	firing = 0.0
@@ -435,6 +443,7 @@ func _finish(dead: bool) -> void:
 	trials.land(Game,dead)
 	trek.land(Game,dead)
 	saga.land(Game,dead)
+	convoy.land(Game,dead)
 	Game.finish_dive(dead, deepest)
 
 
@@ -526,6 +535,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		return
 	if steer != 0 or down or _jump_buffer > 0.0 or not mine.is_zero_approx():
 		_braked = false
+	express.input(self,steer,down,reel,mine,shot)
 	_step_body(dt, steer, down, reel)
 	if hp<=0:
 		_die()
@@ -553,7 +563,9 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 				lifeboat.on_shot(self,aim)
 				trials.on_shot(self,aim)
 				# Alternate projectiles get aim feedback only. Hitscan is resolved in weapon_fire.
-				if stats.has("mode"):saga.on_shot(self,aim)
+				if stats.has("mode"):
+					saga.on_shot(self,aim)
+					convoy.on_shot(self,aim)
 	projectiles.tick(self,dt,shot)
 	_cancel_drill_if_idle(mine)
 	if not mine.is_zero_approx() and firing <= 0.0:
@@ -561,6 +573,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		_drill(dt)
 		trials.on_drill(self,aim,dt)
 		saga.on_drill(self,aim,dt)
+		convoy.on_drill(self,aim,dt)
 	elif _pointer_time > 0.0 and firing <= 0.0:
 		_survey_pointer()
 	_update_position()
@@ -578,6 +591,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		if hp>0:trials.tick(self,dt)
 		if hp>0:trek.tick(self,dt)
 		if hp>0:saga.tick(self,dt)
+		if hp>0:convoy.tick(self,dt)
 		if life:life.tick(self,dt)
 		if flora:
 			flora.tick(self, dt)
@@ -701,7 +715,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 			else:
 				view.burst(actor + Vector2(0, 9.0-18.0*immersion), Color("a1edff") if exposure=="water" else Color("fac787") if exposure=="lava" else Color("acd36c"), 3, 19)
 	else:
-		vel.y = minf(vel.y + cave.gravity*dt, 202.0)
+		vel.y = express.descent(self,dt)
 	if thrust:
 		var used:=minf(dt,jet_fuel)
 		jet_fuel=maxf(0.0,jet_fuel-used)
@@ -715,7 +729,9 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 	var drop := vel.y * dt
 	var step := field_kit.descent(self,drop) if field_kit else drop
 	var floor_step:=step
-	if not down and step>0:step=clampf(saga.rail(self,step),0.0,step)
+	if not down and step>0:
+		step=clampf(saga.rail(self,step),0.0,step)
+		step=clampf(convoy.rail(self,step),0.0,step)
 	var on_rail:=step<floor_step
 	var old_y:=actor.y
 	var contact := rope.move_axis(1,step)

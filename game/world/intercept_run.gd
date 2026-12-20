@@ -1,0 +1,304 @@
+extends "res://game/world/chapter_base.gd"
+## A predator following the convoy down the cable. It hunts in the actual
+## excavated shaft, without a generated arena or a second hit-point system.
+const Art=preload("res://game/world/intercept_run_art.gd")
+const Fire=preload("res://game/world/weapon_fire.gd")
+const Impact=preload("res://game/art/impact_art.gd")
+const SUN:=Color("ffbc62")
+const SONG:=Color("79ffdd")
+const RED:=Color("ff535f")
+const VIOLET:=Color("da9aff")
+const TITLE:="雷帆螳虾"
+const HP:=320
+const SPIKE:=7.5
+const RANGE:=23.
+const PHASE:={"watch":"猎航","dive":"破舱钳","roll":"翻身"}
+var flash:=0.
+var warning:=0.
+
+
+func active()->bool:
+	return not task.is_empty() and not task.get("returning",false)
+
+
+func _shell()->int:
+	return 4 if site.cargo==0 else 3
+
+
+func _count()->int:
+	return 1+int(site.rail)
+
+
+func valid()->bool:
+	if task.is_empty():return true
+	if not task.get("phase") is String or not PHASE.has(task.phase):return false
+	for key in ["hp","plating","left","turn"]:
+		if not task.get(key) is int:return false
+	for key in ["elapsed","clock","duration","target"]:
+		if not (task.get(key) is float or task.get(key) is int) or not is_finite(task[key]):return false
+	if not task.get("assist") is bool or not task.get("returning") is bool:return false
+	if task.duration<=0 or task.duration>5 or task.clock<0 or task.clock>task.duration:return false
+	if task.elapsed<0 or absf(task.target)>124 or task.turn<0:return false
+	if task.plating<1 or task.plating>_shell() or task.left<0 or task.left>_count():return false
+	if (task.left>0)!=(task.phase=="watch"):return false
+	if task.returning:return task.phase=="roll" and task.hp==0 and task.get("choice") in [0,1]
+	return task.hp>0 and task.hp<=HP and not task.has("choice")
+
+
+func visible(d,p:Vector2)->bool:
+	var cell:Vector2i=d.tile_at(p)
+	if d.cave.solid(cell.x,cell.y) or not d.surveyed(cell):return false
+	var i:int=cell.x+d.cave.half_width+cell.y*d.cave.width
+	return i>=0 and i<d.sight.visible.size() and d.sight.visible[i]!=0
+
+
+func _clear(d,p:Vector2)->bool:
+	return visible(d,p) and d.fauna._visible(d.actor,p) and Rect2(d.view.cam,Vector2(480,270)).has_point(p)
+
+
+func hint()->String:
+	var aid:="舱前截刺可引雷增伤" if site.cargo==0 else "尽早截刺，鲸歌延长反击"
+	var count:="双刺" if site.rail==1 else "电刺"
+	return "直射截下"+count+"，收放绳避扑。"+aid+"。\n翻身时自上方断尾驱离，或从下方击穿心脏。"
+
+
+func tip(d,p:Vector2)->String:
+	if not active():
+		return site.title+"  ·  E 护航\n"+hint() if p.distance_to(anchor)<17 and visible(d,anchor) else ""
+	if p.distance_to(head())<28 and visible(d,head()):return TITLE+"  ·  "+PHASE[task.phase]+"\n"+hint()
+	if task.phase=="watch" and p.distance_to(spike())<13 and visible(d,spike()):return "电刺  ·  直射拦截"
+	if p.distance_to(anchor)<16 and visible(d,anchor):
+		return ("重舱  ·  近处引雷" if site.cargo==0 else "幼鲸  ·  远处鲸歌")+"\n"+hint()
+	return ""
+
+
+func meter()->Dictionary:
+	if not active():return {}
+	return {"hp":task.hp,"total":HP,"hunt":"intercept","hunt_title":TITLE,
+		"trait_name":PHASE[task.phase],"hunt_hint":hint()}
+
+
+func use(d,pointer:=Vector2.INF)->bool:
+	if not task.is_empty() or d.hp<=0 or d.recovering:return false
+	if pointer.is_finite() and pointer.distance_to(anchor)>17:return false
+	if d.actor.distance_to(anchor)>29 or not _clear(d,anchor):return false
+	if d.fauna.boss_active or d.fauna.hunting() or not d.hearth.task.is_empty():
+		d.hint("先结束当前遭遇",1.6)
+		return true
+	if not d.fauna._visible(anchor,anchor+Vector2.UP*107):
+		d.hint("清出泊位上方六米的竖井",1.8)
+		return true
+	task={"phase":"watch","clock":0.,"duration":1.,"elapsed":0.,"turn":0,
+		"hp":HP,"target":0.,"assist":false,"left":0,"plating":_shell(),"returning":false}
+	_launch(d)
+	Sound.fx("roar")
+	if not d.weapon_stats().ranged or d.weapon_stats().has("mode"):_switch(d)
+	return true
+
+
+func _switch(d)->void:
+	if warning>0:return
+	warning=1.8
+	d.hint("V 切回直射" if d.weapon_stats().has("mode") else "Q 切换直射武器",1.6)
+
+
+func _begin(phase:String,span:float)->void:
+	task.phase=phase
+	task.clock=0.
+	task.duration=span
+
+
+func _launch(d)->void:
+	task.assist=false
+	task.left=_count()
+	_begin("watch",1.62 if task.hp>HP/2 else 1.28)
+	d.view.ring(head(),VIOLET,29,.38)
+	Sound.fx("charge")
+
+
+func fraction()->float:
+	return clampf(task.clock/task.duration,0.,1.)
+
+
+func facing()->int:
+	return 1 if (task.turn+site.dock)%2==0 else -1
+
+
+func head()->Vector2:
+	var wave:float=sin(task.elapsed*4.)*facing()
+	var start:=Vector2(3.*wave,-84.+3.*sin(task.elapsed*3.))
+	var to:=target()
+	if task.phase=="dive":return (anchor+start).lerp(to,smoothstep(.52,.99,fraction()))
+	if task.phase=="roll":
+		var belly:=anchor+Vector2(4.*wave,-57.+sin(task.elapsed*4.6)*7.)
+		return to.lerp(belly,smoothstep(0.,.34,task.clock))
+	return anchor+start
+
+
+func target()->Vector2:
+	return anchor+Vector2(0,task.target)
+
+
+func spike()->Vector2:
+	var s:=fraction()
+	var side:=facing()*(1 if task.left==_count() else -1)
+	return anchor+Vector2(side*6.*sin(s*TAU),lerpf(-68.,0.,s))
+
+
+func spot(i:int)->Vector2:
+	return head()+Vector2(0,-14. if i==0 else 8.)
+
+
+func _hit(d,dir:Vector2,travel:float,p:Vector2,r:float)->float:
+	if not _clear(d,p):return -1.
+	var along:=Fire.intersection(d.actor,dir,travel,p,r)
+	if along<0 or not d.fauna._visible(d.actor,d.actor+dir*along):return -1.
+	return along
+
+
+func on_shot(d,direction:Vector2,travel:=0.)->void:
+	if not active() or d.hp<=0 or d.recovering or not direction.is_finite() or direction.is_zero_approx():return
+	var gun:Dictionary=d.weapon_stats()
+	if not gun.ranged or gun.has("mode"):
+		_switch(d)
+		return
+	if not is_finite(travel) or travel<=0:return
+	# Use the exact central segment after terrain and creature interception.
+	# No secondary arc, side pellet, trigger edge or through-rock contact.
+	var ray:=direction.normalized()
+	var span:=minf(travel,gun.reach)
+	if task.phase=="watch":
+		var dart:=spike()
+		if _hit(d,ray,span,dart,SPIKE)>=0:_return_spike(d,dart)
+	elif task.phase=="roll" and task.clock>=.30:
+		var part:=-1
+		var closest:=INF
+		for i in 2:
+			var at:=_hit(d,ray,span,spot(i),8. if i==0 else 9.)
+			if at>=0. and at<closest:
+				closest=at
+				part=i
+		if part>=0:_injure(d,gun,part,ray,d.actor+ray*closest)
+
+
+func _return_spike(d,at:Vector2)->void:
+	var bonus:bool=at.y>=anchor.y-36 if site.cargo==0 else at.y<anchor.y-36
+	var tone:=SUN if site.cargo==0 else SONG
+	if bonus and not task.assist:
+		task.assist=true
+		d.view.beam(anchor,at,tone,2.6,.25)
+		d.view.ring(anchor,tone,39,.41)
+		d.hud.float_text(anchor+Vector2(22,-8),"引雷" if site.cargo==0 else "鲸歌",tone)
+	d.view.burst(at,tone,15,81.)
+	d.view.beam(at,head(),tone,1.9,.18)
+	d.view.quake(1.6)
+	Sound.fx("seal")
+	task.left-=1
+	if task.left>0:
+		_begin("watch",1.16 if task.hp>HP/2 else .99)
+	else:
+		task.target=clampf(d.actor.y-anchor.y,-104.,0.)
+		_begin("dive",.96 if task.hp>HP/2 else .81)
+		Sound.fx("whoosh")
+
+
+func _injure(d,gun:Dictionary,part:int,axis:Vector2,at:Vector2)->void:
+	var base:int=gun.power
+	if task.assist and site.cargo==0:base=roundi(base*1.45)
+	var n:=mini(base,task.hp)
+	if n<=0:return
+	task.hp-=n
+	flash=.13
+	var tone:=SONG if part==0 else SUN
+	Impact.hit(d.view,at,axis,gun.id,n,true,task.hp<=0)
+	d.view.burst(at,tone,12,70.)
+	d.view.quake(1.4)
+	d.hud.float_text(at+Vector2(14*facing(),-4),str(n),tone)
+	Sound.fx("hit")
+	if task.hp>0:return
+	var center:=head()
+	d.view.ring(center,tone,68,.65)
+	d.view.ring(center,Color.WHITE,35,.32)
+	d.view.quake(4.6)
+	d.view.burst(at,tone,36,128.)
+	if part==0:
+		d.view.beam(center,center+Vector2.UP*70,SONG,5.,.31)
+		d.hud.float_text(center+Vector2(0,-24),"断尾驱离",SONG)
+		Sound.fx("whoosh")
+	else:
+		Game.inc("kills")
+		d.view.burst(center,RED,35,92.)
+		d.hud.float_text(center+Vector2(0,-24),"击穿心脏",SUN)
+		Sound.fx("break2")
+	complete(d,part)
+
+
+func _escape(d,text:String)->void:
+	task={}
+	d.view.burst(anchor,RED,24,82.)
+	d.hint(text+"  ·  可在原泊位重试",2.)
+	Sound.fx("deny")
+
+
+func _breach(d)->void:
+	task.plating-=1
+	d.view.ring(anchor,RED,40,.31)
+	d.view.burst(anchor,SUN,22,96.)
+	d.view.quake(3.)
+	d.hurt(22,anchor,"护送缆过载")
+	Sound.fx("blast")
+	if task.plating<=0:
+		_escape(d,"护送缆断裂")
+		return
+	task.turn+=1
+	_launch(d)
+
+
+func _slam(d)->void:
+	var at:=target()
+	d.view.burst(at,SUN,24,104.)
+	d.view.ring(at,RED,RANGE,.3)
+	d.view.quake(3.8)
+	Sound.fx("blast")
+	if at.distance_to(d.actor)<=RANGE and d.fauna._visible(at,d.actor):
+		d.hurt(37,at,TITLE)
+		task.turn+=1
+		_launch(d)
+		return
+	var whale:bool=task.assist and site.cargo==1
+	_begin("roll",3.05 if whale else 2.14)
+	d.view.ring(at,SONG,36,.36)
+	Sound.fx("seal")
+
+
+func tick(d,dt:float)->void:
+	if not active() or d.recovering:return
+	if d.actor.distance_to(anchor)>178.:
+		_escape(d,"脱离航道")
+		return
+	d.fauna.combat=true
+	warning=maxf(0.,warning-dt)
+	flash=maxf(0.,flash-dt)
+	task.elapsed+=dt
+	task.clock=minf(task.duration,task.clock+dt)
+	if task.clock<task.duration:return
+	match task.phase:
+		"watch":_breach(d)
+		"dive":_slam(d)
+		"roll":
+			task.turn+=1
+			_launch(d)
+
+
+func rail(d,drop:float)->float:
+	if not active() or absf(d.actor.x-anchor.x)>17 or d.actor.y>anchor.y:return drop
+	return minf(drop,anchor.y-d.actor.y)
+
+
+func paint(d,c:CanvasItem,cam:Vector2,t:float)->void:
+	if not task.get("returning",false) and Rect2(-48,-56,576,465).has_point(anchor-cam):
+		Art.draw(self,d,c,cam,t)
+
+
+func foreground(d,c:CanvasItem,cam:Vector2,t:float)->void:
+	Art.foreground(self,d,c,cam,t)

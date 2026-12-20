@@ -13,6 +13,7 @@ const Room = preload("res://game/food/dining_room.gd")
 const Ticket = preload("res://game/food/ticket.gd")
 const Art = preload("res://game/food/counter.gd")
 const Marks = preload("res://game/food/marks.gd")
+const Post = preload("res://game/food/convoy_post.gd")
 const Platter = preload("res://game/food/platter.gd")
 const Tool = preload("res://game/food/utensil.gd")
 const Sign = preload("res://game/food/style_sign.gd")
@@ -485,6 +486,7 @@ func _orders() -> void:
 		if payments[i].visible:
 			_figure(payments[i], "+%d" % guest.paid, 24)
 			payments[i].position.y = room.seat(i).y - 114 - roundf(minf(1.0, guest.time) * 17)
+			if guest.get("courier",false):payments[i].position.y = maxf(264,payments[i].position.y-41)
 	var next := shift.urgent()
 	var booked: bool = shift.d.ticket >= 0
 	if shift.all_seats_clear() and shift.d.shuttle.phase != "away":
@@ -507,6 +509,8 @@ func _orders() -> void:
 
 func _report() -> void:
 	var r: Dictionary = shift.d.report
+	var route:=Shift.Letter.today(Game.s)
+	if route.has("note"):Post.new().hang(layer,route)
 	var perfect: bool = r.served == r.total
 	var snacks := int(r.get("bonus_dishes",0))
 	var extra := int(r.get("rare_sales",0))+int(r.get("course_surcharge",0))
@@ -696,7 +700,7 @@ func _cue(event: String, seat: int, line: String) -> void:
 		Sound.fx(CUES[event], pan)
 	if line.is_empty() or seat < 0 or stage != "service":
 		return
-	if speech_left > -0.8 and not event in ["angry", "guard", "clue"]:
+	if speech_left > -0.8 and not event in ["angry", "guard", "clue"] and not shift.d.slots[seat].get("courier",false):
 		return
 	if is_instance_valid(speech):
 		speech.queue_free()

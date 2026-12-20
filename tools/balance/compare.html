@@ -25,9 +25,22 @@ dialog{max-width:96vw;max-height:96vh;padding:0;background:#071219;border:1px so
 .wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right}td,th{padding:10px 9px;white-space:nowrap;border-bottom:1px solid var(--edge)}th{color:var(--fog);font-weight:400}td:first-child,th:first-child{text-align:left}tr.highlight td{color:var(--jade)}
 details{border-top:1px solid var(--edge);padding:14px 0}summary{cursor:pointer;color:var(--gold)}details p{margin:9px 0;color:var(--fog)}
 @media(max-width:770px){main{padding:20px 16px}header{padding-top:20px}header:after{inset:-20px -16px 0 0;opacity:.48}section{grid-template-columns:1fr;gap:16px}.results{gap:12px}.chart{padding:16px 13px}strong{font-size:25px}h2{font-size:22px}button{padding:7px 9px}}@media(max-width:360px){.results{grid-template-columns:1fr}}
+#ride h3{margin:10px 0;color:var(--gold)}#stops{display:flex;gap:8px;flex-wrap:wrap}#stops button{padding:6px 12px}
+#journey{display:grid;grid-template-columns:1.5fr 1fr;gap:26px;align-items:center;margin:14px 0 24px}
+#daytag{color:var(--jade);font-size:14px;margin:5px 0}#activity{margin:9px 0 14px}#path{width:100%;margin-bottom:14px}
+#ride #trainTime{color:var(--gold);font-size:17px}#ride #return{border-left:2px solid var(--jade);padding-left:12px}
+@media(max-width:770px){#journey{grid-template-columns:1fr;gap:8px}#stops button{padding:5px 9px}}
 </style>
 <main>
 <header><div class="cap" id="edition"></div><h1>深井航记</h1><p>从第一簇蜂群到失事前的最后一餐。对照两版航行账本，看看下潜时有多少新目标，多少次只为了补给。</p></header>
+<div id="ride" hidden>
+<h2>一趟专列，三次交接</h2>
+<p class="note">切换路线查看实测。配图为各现场的独立实测，晚市图展示回信样式。三站共用一趟下潜、一晚经营。</p>
+<div id="stops"></div><div id="journey">
+<figure><img id="car" alt="专列实机画面" tabindex="0"></figure>
+<div><select id="path" aria-label="切换护送路线"></select><p id="daytag"></p><h3 id="actTitle"></h3><p id="activity"></p>
+<div id="trainTime"></div><p class="note" id="suit"></p></div>
+</div><p class="note" id="return"></p></div>
 <h2>四条故事路线</h2>
 <p class="note">相同的故事星球与开局。每列按旧版 → 新版排列，秒数来自 Godot 的固定步长计时。点击实机画面可放大。</p>
 <div class="wrap"><table><thead><tr><th>路线</th><th>目标下潜</th><th>普通补给</th><th>最长连续补给</th><th>井下（秒）</th><th>晚市（秒）</th><th>新地点操作（秒）</th></tr></thead><tbody id="routes"></tbody></table></div>
@@ -51,6 +64,11 @@ details{border-top:1px solid var(--edge);padding:14px 0}summary{cursor:pointer;c
 <p id="riskCut"></p><p>故事目标 10–20 小时，无尽每星可探索至少 10 小时。本轮以 600 分钟试排八段，其中 60% 预留给目标下潜和寻路。预算只用于检视缺口，不参与模拟。每日按实到最深处归段，一次下潜只计一次。目标耗时不含普通补给、另选寻宝、菜单、晚市、死亡和撤退。数值为均值，不能与总时长的中位数直接相减。</p>
 <p>模拟参数来自设计假设，尚未用真人数据校准。单次目标连续失败超过五次或一次补给超六趟时截断，截断样本不参与分位数。无上限反复失败、挂机、放弃没有有限最坏值。两版使用相同随机种子和行为参数，路线不同会改变后续抽样顺序。</p>
 <p>对照双方共用旧版的 60 组晚市、寻宝、补给与 35 种地图尺寸。无尽情境预设后期装备。新地点时间取自种子 51 的分章实测，再外推到其他地图，不代表每颗星都逐一玩过。详情见随附账本。</p></details>
+<details id="realTime" hidden><summary>与本地试玩时间对照</summary>
+<p>选择本机存档目录的 active-1.json、active-2.json 或 active-3.json。文件只在当前页面读取。每次停靠独立显示，旧版文件没有分层记录。</p>
+<input id="observations" type="file" accept=".json,application/json"><select id="visit" hidden aria-label="停靠记录"></select>
+<p id="measured" aria-live="polite"></p><div class="wrap"><table><tbody id="detail"></tbody></table></div>
+<p>现场和重返时间都已计入井下总时长。实玩按当时人物深度计秒，包含补给和失败。模型按整趟目标及专列阶段归段，口径有别，不能直接用实测数值替换模拟值。</p></details>
 <dialog id="full"><img alt="放大查看井下实机画面"></dialog>
 </main>
 <script>
@@ -94,6 +112,75 @@ $('photo').onkeydown=e=>{if(e.key==='Enter')$('photo').click()};$('full').onclic
 const clip=@CLIP@;
 if(clip){
  $('fight').hidden=false;$('fight').querySelector('video').src=clip;$('save').href=clip;
+}
+if(after.localTrain){
+ document.title="深渊厨房 · 夜航专列 | "+from+" 与 "+to;
+ document.querySelector('h1').textContent="夜航专列";
+ document.querySelector('header p').textContent="星盘决定光路，列车改变伏击。带一只幼鲸或一节重舱穿过裂隙，入夜，再从餐桌上收一封信。";
+ if(photos.intercept)document.documentElement.style.setProperty('--hero','url("'+photos.intercept+'")');
+ $("ride").hidden=false;
+ $("realTime").hidden=false;
+ const spans=["潮汐信标","失重船坞","裂隙截击","沿旧井下行","其他八章现场"];
+ const metrics=["beacon","tow","intercept","reentry","chapter"];
+ $("observations").onchange=async e=>{
+   const file=e.target.files[0];if(!file)return;
+   $("visit").hidden=true;$("detail").replaceChildren();$("visit").replaceChildren();
+   try{
+     if(file.size>4194304)throw Error();
+     const data=JSON.parse(await file.text());
+     if(data.version!==1||!data.visits||typeof data.visits!=="object")throw Error();
+     const keys=Object.keys(data.visits).filter(k=>/^(story|endless):[0-9]+:[0-9]+$/.test(k));
+     if(!keys.length)throw Error();
+     for(const key of keys){
+       const [mode,n,star]=key.split(":");
+       $("visit").add(new Option((mode==="story"?"故事":"无尽")+" · 第 "+n+" 站 · 星种 "+star,key));
+     }
+     $("visit").onchange=()=>{
+       const key=$("visit").value,clock=data.visits[key]||{},row=data.field?.[key];
+       const sec=n=>Number.isFinite(n)&&n>0?n:0;
+       const total=["base","explore","combat","dinner"].reduce((s,k)=>s+sec(clock[k]),0);
+       $("measured").textContent="有效时长 "+minutes(total)+" 分钟，含井下 "+minutes(sec(clock.explore)+sec(clock.combat))+" 分钟。"+(row?"":"这次记录没有分层计时。");
+       $("detail").innerHTML=row?[...bands.map((b,i)=>line([b[0]+" 米",num(sec(row["b"+i]))+" 秒"])),...metrics.map((k,i)=>line([spans[i],num(sec(row[k]))+" 秒"],"highlight"))].join(""):"";
+     };
+     $("visit").hidden=false;$("visit").onchange();
+   }catch{$("measured").textContent="没有找到有效的本地试玩记录。"}
+ };
+ const track={normal:"地层考察 · 重舱西泊",active:"主动委托 · 幼鲸东泊",relic:"遗物工坊 · 幼鲸西泊",local:"无尽 51 · 重舱西泊"};
+ const days=["110 米 · 信标","125 米 · 船坞","141 米 · 截击","晚市 · 来信"];
+ const icons=["beacon","tow","intercept","letter"];
+ let leg=0;
+ for(const [id,name] of Object.entries(track))$("path").add(new Option(name,id));
+ function ride(at){
+   const id=$('path').value,local=id==='local';
+   const r=local?after.localTrain:after.routes[id].rows.find(r=>r.legs);
+   leg=local&&at===3?2:at;
+   [...$('stops').children].forEach((b,i)=>{b.setAttribute('aria-pressed',leg===i);b.disabled=local&&i===3});
+   $('car').style.display=photos[icons[leg]]?'block':'none';if(photos[icons[leg]])$('car').src=photos[icons[leg]];
+   const actions=["潮汐信标","失重船坞","雷帆螳虾","夜班乘客"];
+   const result=[r.picks[0]?"接应幼鲸":"接应重舱",r.picks[1]?"东泊":"西泊",r.picks[2]?"击穿心脏":"断尾驱离",r.note?.served?"收到回信":"没赶上晚餐"];
+   const tips=[r.map?"从下镜装回棱镜，再向下射穿暗锁。":"先转上镜，沿光路钻开配重。",r.picks[0]?"在灯下安抚幼鲸，清出引航通道。":"用绞盘提起重舱，松刹保住吊索。",(r.rail?"古库线有两道电刺。":"铸坊线有一道电刺。")+(r.picks[0]?"远距离截刺，借鲸歌延长反击时间。":"在重舱附近引雷，提高反击伤害。"),"捎信人是当晚实际接待的食客，来信会记住所选的货物、泊位、战斗结局和用餐结果。"];
+   $('daytag').textContent=(local?'后期装备独立试验':'第 '+(after.routes[id].rows.indexOf(r)+1)+' 天')+'   ·   花火脊西 40 井';
+   $('actTitle').textContent=actions[leg]+"   /   "+result[leg];
+   $('activity').textContent=tips[leg];
+   const unit=r.legs[leg];
+   $('trainTime').textContent=unit?'赶路 '+num(unit.approach)+' 秒　现场 '+num(unit.active)+' 秒':'当晚营业 '+num(r.shift)+' 秒';
+   $('suit').textContent=(unit?'剩余耐久 '+unit.hp+'　氧气 '+num(unit.air)+' 秒。':'')+'全程井下 '+num(r.dive)+' 秒，现场操作 '+num(r.active)+' 秒。';
+ }
+ days.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>ride(i);$('stops').append(b)});
+ $('path').onchange=()=>ride(leg);ride(0);
+ $('car').onclick=()=>{$('full').firstChild.src=$('car').src;$('full').showModal()};
+ $('car').onkeydown=e=>{if(e.key==='Enter')$('car').click()};
+ $('return').textContent="同一晨档实测重返旧井　"+after.reentry.map((x,i)=>[110,125][i]+" 米 "+diff(num(x.base,2),num(x.express,2))+" 秒").join("　·　")+"。两次晨档水位不同，按同日比较。";
+ $('fight').querySelector('summary').textContent="播放实机记录 · 从车票到晚市回信";
+ $('fight').querySelector('p').textContent="地层考察路线第 25 天，读取真实通关存档。井下片段加速，赶路与晚市进一步压缩，视频无声。模拟计算采用游戏时钟。";
+ $('save').download="AbyssalKitchen-NightTrain.mp4";
+ $('ride').after($('fight'));
+ $('subtotal').textContent="普通补给包含开局采集。三条路线新增一趟专列，私房菜保留原路线。最后一列汇总该版自 M8 起所有航记与专列现场操作，排除进场时间。";
+ $('sites').parentElement.parentElement.previousElementSibling.textContent="旧站点按实到最深处计一次。专列只在最深段计一趟，目标探索分钟按三段实测时长分摊。点击各深度可回看原有航记和养成。";
+ document.querySelector('thead tr th:last-child').textContent="航记与专列操作（秒）";
+ const about=document.createElement('p');
+ about.textContent="专列按一趟计失败风险和补给。故事失败后，已经交接的操作不用重做，重返时间使用故事星 42 的晨档实测。无尽用 51 号星一趟三段实测外推，不套用故事快降收益。";
+ $('riskCut').after(about);
 }
 let scenario,wait;
 function draw(x,y){

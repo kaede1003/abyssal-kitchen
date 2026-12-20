@@ -7,7 +7,13 @@ const GROUPS:=["explore","combat","dinner","base"]
 const LABELS:=["探索","战斗","营业","地表"]
 var folder:="user://"
 var _path:=""
+# Diagnostics are subsets of the existing timer, never additional time.
+# b0..b7 use real-time depth. Action keys separate on-site work from travel.
+const BUCKETS:=["b0","b1","b2","b3","b4","b5","b6","b7"]
+const ACTIONS:=["beacon","tow","intercept","reentry","chapter"]
+const EDGES:=[20,40,65,90,110,130,160]
 var _visits:Dictionary={}
+var _field:Dictionary={}
 var _remaining:=0.0
 var _last_us:=0
 var _dirty:=false
@@ -22,6 +28,7 @@ static func eligible(main:Node)->bool:
 func begin(slot:int,fresh:bool,can_write:bool=true)->void:
 	suspend()
 	_visits={}
+	_field={}
 	_dirty=fresh and can_write
 	problem=not can_write
 	if not can_write:
@@ -52,6 +59,14 @@ func begin(slot:int,fresh:bool,can_write:bool=true)->void:
 			var n:Variant=row.get(kind)
 			if (n is float or n is int) and is_finite(n) and n>0:clean[kind]=n
 		if not clean.is_empty():_visits[key]=clean
+	if not data.get("field") is Dictionary:return
+	for key in data.field:
+		if not _visits.has(key) or not data.field[key] is Dictionary:continue
+		var clean:={}
+		for code in BUCKETS+ACTIONS:
+			var n:Variant=data.field[key].get(code)
+			if (n is float or n is int) and is_finite(n) and n>0:clean[code]=n
+		if not clean.is_empty():_field[key]=clean
 
 
 func flush()->void:
@@ -61,7 +76,7 @@ func flush()->void:
 	var file:=FileAccess.open(_path+".tmp",FileAccess.WRITE)
 	problem=true
 	if not file:return
-	file.store_string(JSON.stringify({"version":1,"visits":_visits},"\t"))
+	file.store_string(JSON.stringify({"version":1,"visits":_visits,"field":_field},"\t"))
 	file.flush()
 	var ok:=file.get_error()==OK
 	file.close()
@@ -88,7 +103,18 @@ static func _key(s:Dictionary)->String:
 	return "%s:%d:%d"%[s.mode,s.visited,s.seed_id]
 
 
-func tick(s:Dictionary,dt:float,kind:String,held:bool=false)->void:
+static func operation(d)->String:
+	if d.convoy.part and d.convoy.stage<3:
+		if not d.convoy.part.task.is_empty():return ACTIONS[d.convoy.stage]
+		if d.express.limit>0. and d.vel.y>0 and d.rope.length<d.express.limit and absf(d.actor.x-d.rope.anchor.x)<10.:
+			return "reentry"
+	for i in d.saga.parts:
+		var state:Dictionary=d.saga.parts[i].task
+		if not state.is_empty() and not state.get("returning",false):return "chapter"
+	return ""
+
+
+func tick(s:Dictionary,dt:float,kind:String,held:bool=false,depth:=-1,action:="")->void:
 	if _path.is_empty() or kind not in GROUPS or dt<=0.0 or dt>1.0:
 		suspend()
 		return
@@ -97,6 +123,11 @@ func tick(s:Dictionary,dt:float,kind:String,held:bool=false)->void:
 	var row:Dictionary=_visits.get_or_add(_key(s),{})
 	var elapsed:=minf(_remaining,dt)
 	row[kind]=float(row.get(kind,0.0))+elapsed
+	if depth>=0 and kind in ["explore","combat"]:
+		var detail:Dictionary=_field.get_or_add(_key(s),{})
+		var code:String=BUCKETS[EDGES.bsearch(depth,false)]
+		detail[code]=float(detail.get(code,0.))+elapsed
+		if action in ACTIONS:detail[action]=float(detail.get(action,0.))+elapsed
 	_remaining-=elapsed
 	_dirty=true
 
@@ -118,7 +149,8 @@ func frame(main)->void:
 		if not d.card.is_empty() or d.finished or d.recovering:
 			suspend()
 			return
-		kind="combat" if d.fauna.combat or d.fauna.boss_active or not d.hearth.task.is_empty() or d.firing>0 else "explore"
+		var job:=operation(d)
+		kind="combat" if job=="intercept" or d.fauna.combat or d.fauna.boss_active or not d.hearth.task.is_empty() or d.firing>0 else "explore"
 		# Holding a drill, movement key or trigger need not emit repeat events.
 		held=d.firing>0 or d.drill_cell!=d.NONE or d.jet_held or main.pad.move.length()>.35
 		if not held:
@@ -126,7 +158,13 @@ func frame(main)->void:
 				if Input.is_key_pressed(key):
 					held=true
 					break
+		tick(Game.s,dt,kind,held,d.depth,job)
+		return
 	tick(Game.s,dt,kind,held)
+
+
+func diagnostics(s:Dictionary)->Dictionary:
+	return _field.get(_key(s),{}).duplicate()
 
 
 func visit(s:Dictionary)->Dictionary:
@@ -156,6 +194,11 @@ func details(s:Dictionary)->String:
 		if key.begins_with(s.mode+":") and key.ends_with(":"+str(s.seed_id)):planet+=total(_visits[key])
 	if planet>total(row):text+="\n本星历次    "+duration(planet)
 	if s.mode!="story" and story>0:text+="\n故事航程    "+duration(story)
+	var field:=diagnostics(s)
+	var train:=0.
+	for code in ["beacon","tow","intercept"]:train+=field.get(code,0.)
+	if train>0:text+="\n专列现场    "+duration(train)
+	if field.has("reentry"):text+="\n沿旧井下行    "+duration(field.reentry)
 	text+="\n暂停、失焦、闲置超过 20 秒时停计。"
 	if problem:text+="\n本地计时文件读写异常。"
 	return text

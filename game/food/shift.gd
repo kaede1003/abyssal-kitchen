@@ -12,6 +12,7 @@ const Market = preload("res://game/food/market_tips.gd")
 const Style = preload("res://game/food/service_style.gd")
 const Research = preload("res://game/core/research.gd")
 const Regulars=preload("res://game/food/regulars.gd")
+const Letter=preload("res://game/food/convoy_letter.gd")
 const Forage=preload("res://game/food/forage_menu.gd")
 const DISHES := ["soup", "grill", "skewer", "rice", "feast", "bread"]
 # Optional deep ingredients improve the matching main course, independently
@@ -301,6 +302,7 @@ func _arrival() -> void:
 		"saved": false, "lane": "", "paid": 0, "bonus": 0
 	})
 	guest.ingredient = Chef.ingredient(guest) if guest.has("chef_order") else _ingredient(guest.dish)
+	Letter.assign(Game.s,d,guest)
 	d.slots[seat] = guest
 	d.index += 1
 	d.next = 3.0 if d.weather==Weather.RAIN else ARRIVAL_GAP
@@ -447,11 +449,11 @@ func _lose_patience(i: int) -> void:
 		Game.inc("riots")
 		d.report.riots = int(d.report.get("riots", 0)) + 1
 		var complaint := "饼都凉了！" if wants_hot(guest) else "等太久了！"
-		cue.emit("angry", i, complaint)
+		cue.emit("angry", i, Letter.finish(Game.s,guest,false,complaint))
 	else:
 		Game.s.rep = maxi(0, int(Game.s.rep) - 1)
 		Shuttle.leave(d, guest)
-		cue.emit("late", i, "先走了。")
+		cue.emit("late", i, Letter.finish(Game.s,guest,false,"先走了。"))
 	Game.inc("lost_guests")
 	d.report.lost += 1
 
@@ -568,7 +570,7 @@ func _deliver(i: int) -> void:
 		reply = "送你一份星酵！" if brew==1 else "送你两份星酵！"
 	var thanks:=Regulars.paid(d,guest)
 	if guest.get("chef_prepared",false):thanks=Chef.ANSWERS[Chef.IDS.find(guest.chef_order.id)]
-	cue.emit("cash", i, thanks if not thanks.is_empty() else reply)
+	cue.emit("cash", i, Letter.finish(Game.s,guest,true,thanks if not thanks.is_empty() else reply))
 	# Last clue comes from a visitor. They may already have eaten and left.
 	if alien and report.clue == 0:
 		d.informant = guest.kind
@@ -600,6 +602,8 @@ func _tick(i: int, dt: float) -> void:
 					greeting = "要热饼！" if wants_hot(guest) else "今天赶路！"
 				if guest.has("chef_order"):greeting=Chef.REQUESTS[Chef.IDS.find(guest.chef_order.id)]
 				else:greeting=Regulars.greeting(guest.kind,greeting)
+				if guest.get("courier",false) and not Letter.today(Game.s).is_empty():
+					greeting=Letter.greeting(Letter.today(Game.s))
 				cue.emit("sit", i, greeting)
 		"wait":
 			guest.wait -= dt

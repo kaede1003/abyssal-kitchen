@@ -137,7 +137,9 @@ func _key(button:int)->int:
 		if button==JOY_BUTTON_Y and jet:return KEY_Z
 		if button==JOY_BUTTON_RIGHT_SHOULDER and jet:return KEY_N
 		return FIELD.get(button,KEY_NONE)
-	if _zone=="camp-chapters" and button==JOY_BUTTON_BACK:return KEY_T
+	if _zone=="camp-protection" and button==JOY_BUTTON_LEFT_STICK:return KEY_F
+	if _zone in ["camp-chapters","camp-convoy"] and button==JOY_BUTTON_BACK:return KEY_T
+	if _zone in ["camp-chapters","camp-convoy"] and button==JOY_BUTTON_LEFT_STICK:return KEY_9
 	if _zone=="camp-district" and Game.s.world.has("journey") and button==JOY_BUTTON_X:return KEY_F
 	if _zone=="camp-district" and Game.s.world.has("journey") and button==JOY_BUTTON_Y:return KEY_P
 	if _zone=="camp-district" and button==JOY_BUTTON_A and _host.screen.overlay.chapter==0:return KEY_SPACE

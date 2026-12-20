@@ -76,6 +76,12 @@ func opening()->void:
 	tap(JOY_BUTTON_X)
 	check(app.screen.modal_id=="chapters","From local chart to deep journal")
 	if app.screen.modal_id=="chapters":
+		tap(JOY_BUTTON_LEFT_STICK)
+		check(app.screen.modal_id=="convoy","Open night train from journal")
+		tap(JOY_BUTTON_A)
+		check(app.screen.modal_id=="convoy" and Game.s.world.district==0,"Locked train does not relocate")
+		tap(JOY_BUTTON_B)
+		check(app.screen.modal_id=="chapters","Return to journal")
 		tap(JOY_BUTTON_DPAD_DOWN)
 		tap(JOY_BUTTON_RIGHT_SHOULDER)
 		check(app.screen.overlay.selected==1 and app.screen.overlay.preview==1,"Preview the other outcome")

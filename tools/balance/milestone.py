@@ -39,9 +39,9 @@ BANDS = [
 assert sum(r[1] for r in BANDS) == 600
 
 
-def play(folder):
+def play(folder, runs=RUNS):
     folder.mkdir(exist_ok=True, parents=True)
-    for name, (scene, *flags) in RUNS.items():
+    for name, (scene, *flags) in runs.items():
         print("Godot", name, flush=True)
         # No player saves are read or written by this pilot.
         with tempfile.TemporaryDirectory(dir=folder.resolve()) as tmp, (folder / f"{name}.log").open("w") as file:
@@ -51,7 +51,7 @@ def play(folder):
                            stdout=file, stderr=subprocess.STDOUT, check=True)
 
 
-def ledger(path):
+def ledger(path, convoy=False):
     log = read(path)
     route = campaign(path)
     rows = route["rows"]
@@ -61,6 +61,8 @@ def ledger(path):
     assert sum(r["goal"] == 0 for r in rows) == route["info"]["supply"]
     times = re.findall(r"^Field time (\d+) · day (\d+) · approach ([\d.]+) · active ([\d.]+)", log, re.M)
     receipts = re.findall(r"^Chapter (\d+) · (.+?) · day (\d+) · choice ([01]) ·", log, re.M)
+    if convoy:
+        times = [m for m in times if m[0] != "9"]
     planned = list(PLANS.get(path.stem, ()))
     assert [int(t[0]) for t in times] == [int(r[0]) for r in receipts] == planned, path
     assert [r["goal"] - 200 for r in rows if 201 <= r["goal"] <= 208] == planned
@@ -120,7 +122,7 @@ def build(before, after, args):
     for field, data in {"PAIR": payload, "SUMMARY": result.stdout, "MODEL": (HERE/"model.js").read_text(encoding="utf-8"),
                         "PHOTOS": json.dumps(photos), "CLIP": json.dumps(movie)}.items():
         html = html.replace("@"+field+"@", data.replace("</script>", r"<\/script>"))
-    (out/"深井航记对比.html").write_text(html, encoding="utf-8")
+    (out/("夜航专列对比.html" if after.get("localTrain") else "深井航记对比.html")).write_text(html, encoding="utf-8")
     print(*comparison["tables"]["模拟分位数"], sep="\n")
 
 

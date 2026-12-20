@@ -43,11 +43,30 @@ const Pace = (() => {
       const proxy=source.reduce((a,b)=>Math.abs(a.depth-site.depth)<Math.abs(b.depth-site.depth)?a:b);
       rows.push({...proxy,depth:site.depth,goal:201+site.index,dive:site.approach+site.active});
     }
+    if(data.localTrain){
+      const trip=data.localTrain;
+      const proxy=source.reduce((a,b)=>Math.abs(a.depth-trip.depth)<Math.abs(b.depth-trip.depth)?a:b);
+      rows.push({...proxy,...trip});
+    }
     return rows;
   }
 
   const limits=[20,40,65,90,110,130,160,Infinity];
   const band=depth=>limits.findIndex(end=>depth<end);
+  // A failed mission keeps completed transfers, but the next dive still
+  // has to traverse the real shaft. A transfer only counts once per run.
+  function restart(row,returnTimes,elapsed,mode){
+    if(!returnTimes||!row.legs||mode==='reset')return 0;
+    let prefix=0,credit=0;
+    for(const sample of returnTimes){
+      const leg=row.legs[sample.stage-1];
+      prefix+=leg.approach+leg.active;
+      if(elapsed<prefix)break;
+      credit=Math.max(0,prefix-(mode==='ordinary'?sample.base:sample.express));
+    }
+    return credit;
+  }
+
   function run(data,p,n=5000,seed=73017,detail=false) {
     const local=p.route==='local';
     const maps=local?data.maps.map(m=>makeLocal(data,m)):null;
@@ -101,7 +120,7 @@ const Pace = (() => {
       };
       for(const row of rows) {
         const depth=row.depth;
-        const combat=[26,58,92,144,205].includes(row.goal);
+        const combat=[26,58,92,144,205,209].includes(row.goal);
         const risk=Math.min(1.45,.44+depth/165+(combat ? .18 : 0));
         const familiar=row.goal===0 ? .46 : 1;
         const targetSpeed=pace*(harsh?1.15:1+.15*tri());
@@ -109,7 +128,14 @@ const Pace = (() => {
         T[0]+=travel;
         const search=way()*familiar*(.72+depth/170);
         T[1]+=search;
-        if(detail&&row.goal!==0)target[band(depth)]+=travel+search;
+        if(detail&&row.goal!==0){
+          if(row.legs){
+            // Only one journey, one menu and one evening. Split objective
+            // time by leg, without adding two fictitious search stops.
+            const fieldSum=sum(row.legs.map(s=>s.active+s.approach));
+            for(const leg of row.legs)target[band(leg.depth)]+=(travel+search)*(leg.active+leg.approach)/fieldSum;
+          }else target[band(depth)]+=travel+search;
+        }
         T[2]+=menu();
         T[7]+=2.5; // Recall .65, report .25, four fades .4 each.
         // Failure consumes part of a trip. A clone may have to return for
@@ -117,7 +143,7 @@ const Pace = (() => {
         // changes are approximated by 65% of travel and 25% of search.
         const t=stage(row);
         const ordinary=outcomes[t][1];
-        let attempts=0;
+        let attempts=0,saved=0;
         const pd=Math.min(.66,p.risk/100*risk*skill);
         const pr=Math.min(.85-pd,p.quit/100*risk*skill);
         for(;;) {
@@ -128,7 +154,16 @@ const Pace = (() => {
           if(attempts++===5){if(detail&&!harsh)stopped.retries[band(depth)]++;broke=true;break;}
           if(death)d++;else r++;
           const fraction=harsh ? .93 : .35+.58*random();
-          T[4]+=fraction*travel+way()*.5+menu()*.75+ordinary[0]+2.5;
+          let loss=fraction*travel;
+          if(row.legs&&!local){
+            // Conditional on failure, keep the original loss draw. A
+            // subsequent attempt starts with less unresolved work.
+            const spent=fraction*(row.dive-saved);
+            const next=restart(row,data.reentry,spent+saved,p.recovery);
+            loss=(spent+saved-next)*travel/row.dive;
+            saved=next;
+          }
+          T[4]+=loss+way()*.5+menu()*.75+ordinary[0]+2.5;
           if(death&&(harsh||random()<.72)) {
             T[4]+=travel*.65+way()*.25+menu()*.5+ordinary[0]+2.5;
           }
@@ -193,6 +228,6 @@ const Pace = (() => {
       shortest:q(0),longest:q(1),hours10:avg(totals.filter(x=>x>=36000).length),hours10Lower:totals.filter(x=>x>=36000).length/n,
       deaths:avg(deaths),retreats:avg(retreats),extraDays:avg(reloads),lost:avg(orders),parts:parts.map(avg),histogram,maximum};
   }
-  return {run,names,presets,labels,makeLocal,band};
+  return {run,names,presets,labels,makeLocal,band,restart};
 })();
 if(typeof module!=='undefined')module.exports=Pace;

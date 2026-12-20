@@ -193,6 +193,11 @@ class Scanner extends Control:
 				var pos:=Vector2i(target.x,target.y-1)
 				if not target.done and _tiles.has(pos):
 					pins.append({"p":pos,"kind":"hunt","text":target.title+" · "+target.hint})
+		if "convoy" in dive and dive.convoy.part and dive.convoy.stage<3:
+			var target:Dictionary=dive.convoy.part.site
+			var station:=Vector2i(target.x,target.y)
+			if _tiles.has(station):
+				pins.append({"p":station,"kind":"event","text":"夜航专列 · "+target.title})
 		if "ambience" in dive:
 			for vent in dive.ambience.vents:
 				var point:=Vector2i(vent.x,vent.y)
@@ -627,6 +632,11 @@ static func _map(root: Control, d) -> void:
 	var header_sub: String = Game.s.planet
 	if Game.s.world.has("atlas"):
 		header_sub += "   ·   " + Game.Districts.NAMES[int(Game.s.world.district)]
+	if "convoy" in d and d.convoy.part:
+		if d.convoy.stage<3:
+			var where:Dictionary=d.convoy.part.site
+			header_sub+="    ·    "+where.title+"   %d m"%where.y
+		else:header_sub+="    ·    专列待返航"
 	B.label(root, header_sub, Rect2(345, 53, 664, 51), 22, B.Fog)
 	var info := UI.layer(root, Rect2(998, 144, 323, 529))
 	var tile: Vector2i = d.tile_at(d.actor)
@@ -890,6 +900,13 @@ static func minimap(c: CanvasItem, dive, box: Rect2) -> void:
 			var p := origin + (Vector2(cell - first) + Vector2(0.5, 0.5)) * pitch
 			c.draw_circle(p, 4.5, MAP_INK)
 			c.draw_circle(p, 3, B.Pink if cache.kind == "lost" else B.Gold)
+	if "convoy" in dive and dive.convoy.part and dive.convoy.stage<3:
+		var target:Dictionary=dive.convoy.part.site
+		var station:=Vector2i(target.x,target.y)
+		if _charted(dive,frame,station):
+			var point:=origin+(Vector2(station-first)+Vector2(.5,.5))*pitch
+			c.draw_circle(point,6,MAP_INK)
+			c.draw_arc(point,4,0,TAU,14,B.Gold,2.)
 	var actor: Vector2 = origin + (dive.actor / dive.TILE - Vector2(first)) * pitch
 	actor.y = maxf(origin.y + 2, actor.y)
 	c.draw_circle(actor, 6.0, MAP_INK, true, -1, true)

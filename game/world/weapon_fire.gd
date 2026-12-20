@@ -46,7 +46,9 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 	if ranged and "saga" in d:
 		var middle:=int(gun.count)/2 if id=="scatter" else 0
 		var ray:=lines[middle*2+1]-lines[middle*2]
-		if not ray.is_zero_approx():d.saga.on_shot(d,ray.normalized(),ray.length())
+		if not ray.is_zero_approx():
+			d.saga.on_shot(d,ray.normalized(),ray.length())
+			if "convoy" in d:d.convoy.on_shot(d,ray.normalized(),ray.length())
 	Sound.fx({"blade":"swing","pulse":"shoot","scatter":"blast","lance":"charge","arc":"seal"}[id])
 	if d.view.has_method("weapon_fx"):
 		d.view.weapon_fx(gun,direction,lines)

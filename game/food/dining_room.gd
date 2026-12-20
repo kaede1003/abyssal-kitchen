@@ -7,6 +7,7 @@ const Hulls = preload("res://game/art/hulls.gd")
 const Interior = preload("res://game/food/interior.gd")
 const Shift = preload("res://game/food/shift.gd")
 const Shuttle = preload("res://game/food/shuttle.gd")
+const Post = preload("res://game/food/convoy_post.gd")
 const CRAFT = preload("res://game/art/vista/spacecraft.png")
 const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
 const GOLD := Color("ffb04d")
@@ -164,9 +165,13 @@ func _moving(i: int, guest: Dictionary, outside: bool) -> void:
 	var y := lerpf(_step_height(x, alien), decor.floor_y, smoothstep(0, minf(dest, 30), x))
 	if arriving and alien and outside:
 		_pier_guest(guest.kind, x, 1, t + i)
+		if guest.get("courier",false):Post.messenger(self,Vector2(x,y-38),guest,t)
 		return
 	var action := "sit" if guest.time < 0.0 else "walk"
+	if not arriving and guest.get("courier",false) and guest.paid==0 and guest.time<.4:
+		action="mad"
 	Cast.guest(self, Vector2(x, y).round(), t + i, guest.kind, 1 if arriving else -1, action, decor.guest_size)
+	if guest.get("courier",false):Post.messenger(self,Vector2(x,y-38),guest,t)
 
 
 func _seated(i: int, guest: Dictionary) -> void:
@@ -200,6 +205,8 @@ func _seated(i: int, guest: Dictionary) -> void:
 				var a := j * TAU / 5.0
 				var r := 5.0 + float(guest.time) * 11.0
 				_spark(x + cos(a) * r, decor.order_y + sin(a) * r, GOLD, 1)
+	if guest.get("courier",false):
+		Post.messenger(self,Vector2(x,decor.order_y+(3 if guest.state=="eat" else 0)),guest,t)
 
 
 func _speaker(i: int) -> String:

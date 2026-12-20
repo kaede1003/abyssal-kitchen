@@ -15,6 +15,7 @@ var garnish := ""
 var state := ""
 var queued_now := false
 var alien := false
+var courier := false
 var ink := Art.BROWN
 var focused := false
 var fill := 0
@@ -46,10 +47,13 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 	display.position.y = -5 if focused and Game.settings.motion else 0
 	dish = guest.get("dish", "")
 	alien = not guest.is_empty() and Shift.TRAVELLERS.has(guest.kind)
+	courier = guest.get("courier",false)
 	var heading := Shift.GUESTS[guest.kind][0] as String if not guest.is_empty() else "空座"
 	var description := "%02d 桌   %s" % [index + 1, heading]
 	if alien:
 		description += "   ·   星际旅客"
+	if courier:
+		description += "\n夜航专列  ·  捎来泊位的消息"
 	var note := ""
 	var mark := ""
 	var ratio := 0.0
@@ -117,7 +121,7 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 	condition.text = note
 	fill = roundi((size.x - 48) * clampf(ratio, 0, 1))
 	display.visible = not state.is_empty() and state != "leave"
-	var stamp := hash([state, dish, garnish, mark, alien, fill, focused, ink, queued_now])
+	var stamp := hash([state, dish, garnish, mark, alien, courier, fill, focused, ink, queued_now])
 	if stamp != last_stamp:
 		last_stamp = stamp
 		queue_redraw()
@@ -132,6 +136,7 @@ func _draw() -> void:
 			Art.glow(self,Vector2(x,96),Vector2(x+31,141),Color("ffb65c66"))
 		Art.paper(self, Rect2(0, 27+lift, w, 168), 619+index, focused)
 		Cast.item(self,Vector2(x,69+lift),dish,4.55)
+		if courier:preload("res://game/food/convoy_post.gd").envelope(self,Vector2(27,81+lift),2)
 		if not garnish.is_empty():
 			var icon:=preload("res://game/field/artwork.gd").texture(garnish)
 			draw_texture_rect(icon,Rect2(x+10,63+lift,31,31),false)

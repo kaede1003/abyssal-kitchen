@@ -8,7 +8,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from check_exports import ROOT, check_exports, require
 
-LABEL = 'AbyssalKitchen-M8'
+LABEL = 'AbyssalKitchen-M9'
 
 
 def put(archive, name, payload, executable=False):

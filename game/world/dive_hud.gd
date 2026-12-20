@@ -74,6 +74,9 @@ class SurveyTip extends Control:
 		if "lifeboat" in dive:
 			var sos:=str(dive.lifeboat.tip(dive,p))
 			if not sos.is_empty():return sos
+		if "convoy" in dive:
+			var signal_tip:=str(dive.convoy.tip(dive,p))
+			if not signal_tip.is_empty():return signal_tip
 		if "saga" in dive:
 			var chapter_tip:=str(dive.saga.tip(dive,p))
 			if not chapter_tip.is_empty():return chapter_tip
@@ -338,6 +341,9 @@ func _title()->String:
 
 
 func _encounter()->Dictionary:
+	if "convoy" in dive:
+		var raider:Dictionary=dive.convoy.meter()
+		if not raider.is_empty():return raider
 	if dive.fauna.boss_active and not dive.fauna.guardian.is_empty():
 		return dive.fauna.guardian
 	if "dens" in dive.fauna and dive.fauna.hunting():

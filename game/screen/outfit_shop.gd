@@ -2,6 +2,7 @@ extends Control
 ## A survey workbench in the live surface scene. The drill head determines
 ## which layer can be crossed, independently of the powered drill's speed.
 signal closed
+signal source_requested(index:int,choice:int)
 const Outfit = preload("res://game/core/outfit.gd")
 const Cave = preload("res://game/world/caverns.gd")
 const Art = preload("res://game/field/artwork.gd")
@@ -26,6 +27,7 @@ const RISK := {"mask":"20 m 起  ·  孢林、腐地和毒沼",
 const MID := Vector2(669,344)
 var selected := "bit"
 var use_core:=false
+var lead:Dictionary={}
 var frame: Control
 var purchase_button: Button
 var entries := {}
@@ -65,7 +67,9 @@ func _process(dt: float) -> void:
 
 
 func key_pressed(code: Key) -> void:
-	if code==KEY_X and _can_switch():
+	if code==KEY_F and not lead.is_empty():
+		source_requested.emit(lead.index,lead.choice)
+	elif code==KEY_X and _can_switch():
 		_switch_recipe()
 	elif code in [KEY_UP,KEY_DOWN]:
 		var next := posmod(Outfit.IDS.find(selected)+(1 if code==KEY_DOWN else -1),Outfit.IDS.size())
@@ -114,6 +118,7 @@ func _refresh() -> void:
 	frame=UI.layer(self)
 	entries.clear()
 	stock.clear()
+	lead={}
 	L.shade(frame,742,887,.26)
 	Ink.backplate(frame,Rect2(34,39,364,732),.86)
 	Ink.backplate(frame,Rect2(939,39,466,73),.86)
@@ -258,8 +263,8 @@ func _order() -> void:
 		L.link(frame,"Recipe",Rect2(x+225,281,175,48),"",word+"  ⇄",_switch_recipe,note+"    X",Ink.Gold,20)
 	elif selected=="bit" and Game.Journey.DRILLS.has(lv+1) and Game.s.world.get("journey",false):
 		var clue:int=Game.Journey.DRILLS[lv+1]
-		var lead:=L.label(frame,"替代配方",x+232,284,166,42,21,Ink.Fog,UI.RIGHT)
-		UI.tip(lead,Game.Journey.HINTS[clue]+"\n完成其一可用模组代替甲核。查看黑匣子    P")
+		var recipe_note:=L.label(frame,"替代配方",x+232,284,166,42,21,Ink.Fog,UI.RIGHT)
+		UI.tip(recipe_note,Game.Journey.HINTS[clue]+"\n完成其一可用模组代替甲核。查看黑匣子    P")
 	L.label(frame,_figure(lv),x,327,145,63,35,Ink.White)
 	if not maxed:
 		L.label(frame,"→",x+144,327,60,63,30,Ink.Fog,UI.CENTER)
@@ -270,6 +275,14 @@ func _order() -> void:
 		L.para(frame,DETAIL[selected],Rect2(x,525,width,96),21,Ink.Fog)
 		purchase_button=L.action(frame,"Complete",Rect2(x,660,width,76),"armor","已满级",Callable(),"已装配最高等级",false)
 		return
+	if selected=="bit":
+		lead=_find_parts(bill)
+		if not lead.is_empty():
+			Ink.backplate(frame,Rect2(421,39,495,72),.88)
+			var station:String=lead.title+"   ·   "+Game.cost_text(lead.useful)
+			var info:String=lead.method+"    F\n查看可达的材料来源，不会扣款或移动飞船。"
+			L.link(frame,"Route",Rect2(446,43,462,61),"journal",station,
+				source_requested.emit.bind(lead.index,lead.choice),info,Ink.Aqua,20)
 	var ready:=Game.has(bill)
 	var price:int=bill.credits
 	UI.icon(frame,"coin",Vector2(x+17,440),2.8)
@@ -287,6 +300,31 @@ func _order() -> void:
 		caption="材料不足" if price<=Game.s.credits else "星币不足"
 		hint="还缺 "+Game.cost_text(bill,true)
 	purchase_button=L.action(frame,"Purchase",Rect2(x,658,width,76),"repair",caption,_buy,hint,ready)
+
+
+# Compare only what is missing in the chosen recipe. Keep the ship, the
+# bag and the storage account untouched until the player actually returns.
+func _find_parts(bill:Dictionary)->Dictionary:
+	var best:={}
+	var best_value:=0
+	for row in Game.Chapters.manifest(Game.s):
+		if row.done or row.port>Game.Districts.unlocked(Game.s):continue
+		if Outfit.depth_limit(Game.s)<=row.y or Game.attr("rope")<=row.y:continue
+		if row.index==2 and (Game.s.gear.rope<3 or Outfit.level(Game.s,"lamp")==0):continue
+		if row.index==3 and Outfit.level(Game.s,"mask")==0:continue
+		for choice in 2:
+			var parcel:Dictionary=Game.Chapters.GIFTS[row.index][choice]
+			var value:=0
+			var useful:={}
+			for id in parcel:
+				var n:=mini(parcel[id],int(bill.get(id,0))-Game.count(id))
+				if n<=0:continue
+				useful[id]=n
+				value+=n*(10000 if id in Outfit.FIELD_ONLY else int(Game.Catalog.ITEMS[id][4]))
+			if value>best_value:
+				best_value=value
+				best={"index":row.index,"title":row.title,"method":row.choices[choice],"useful":useful,"choice":choice}
+	return best
 
 
 func _material(id: String, need: int, x: int, y: int) -> void:

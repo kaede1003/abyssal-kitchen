@@ -39,7 +39,13 @@ for (const [version,data] of [[from,before],[to,after]]) {
       if(routes.includes(id)){
         const b=depth[P.band(r.depth)];
         if(r.goal===0)b.supply++;
-        else {b.targets++;b.seconds+=r.dive;}
+        else {
+          b.targets++;
+          if(r.legs){
+            const seconds=sum(r.legs,"active")+sum(r.legs,"approach");
+            for(const leg of r.legs)depth[P.band(leg.depth)].seconds+=r.dive*(leg.approach+leg.active)/seconds;
+          }else b.seconds+=r.dive;
+        }
       }
       tables["逐日对照"].push([version,names[id],i+1,r.port,r.depth,r.goal,r.dive,r.shift,r.hp,
         r.earned,r.cash,r.site||"",r.choice??"",r.approach||"",r.active||""]);
@@ -72,8 +78,31 @@ for (let i=0;i<bands.length;i++){
   tables["深度对照"].push([title,goal,round(goal*.6),a.targets,b.targets,a.supply,b.supply,round(a.seconds),round(b.seconds),
     round(v),round(w),round(goal*.6-w),place,act,level,gear]);
 }
-const localControl=P.run({...after,localSites:before.localSites||[]},P.presets[3],10000,73017,true);
+const localControl=P.run({...after,localSites:before.localSites||[],localTrain:before.localTrain},P.presets[3],10000,73017,true);
 assert.deepEqual(localControl,pair[from].cases["深入一颗星"]);
+if(after.localTrain){
+  tables["专列分段"]=[["策略","阶段","米","到场秒","现场秒","剩余耐久","剩余氧气秒","分支"]];
+  tables["返程成本"]=[["情境","连续失败或补给超限","从头再来均值秒","保留交接均值秒","加快绞盘均值秒","平均节省秒"]];
+  for(const id of routes.concat("local")){
+    const row=id==="local"?after.localTrain:after.routes[id].rows.find(r=>r.legs);
+    if(!row)continue;
+    const titles=["潮汐信标","失重船坞","裂隙截击"];
+    const choices=[["重舱","幼鲸"],["西泊","东泊"],["断尾驱离","击穿心脏"]];
+    row.legs.forEach((leg,i)=>tables["专列分段"].push([names[id],titles[i],leg.depth,leg.approach,leg.active,leg.hp,leg.air,choices[i][row.picks[i]]]));
+    if(id==="local")continue;
+    assert.equal(P.restart(row,after.reentry,0),0);
+    const last=after.reentry.at(-1);
+    assert.ok(P.restart(row,after.reentry,row.dive)>=P.restart(row,after.reentry,row.dive,"ordinary"));
+    assert.equal(last.stage,2);
+  }
+  for(const p of scenarios.filter(p=>["normal","active","relic"].includes(p.route))){
+    const outcomes=["reset","ordinary","express"].map(recovery=>P.run(after,{...p,recovery},10000));
+    const [x,y,z]=outcomes;
+    assert.equal(x.censored,z.censored);
+    assert.ok(x.mean>=y.mean&&y.mean>=z.mean);
+    tables["返程成本"].push([p.label,z.censored,...outcomes.map(o=>round(o.mean)),round(x.mean-z.mean)]);
+  }
+}
 // Remove death and retreat costs without changing route or stocking policy.
 const noFailure={...P.presets[1],risk:0,quit:0};
 const clean=[before,after].map(data=>P.run(data,noFailure,10000,73017,true));

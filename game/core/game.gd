@@ -9,6 +9,7 @@ const FireArchive = preload("res://game/core/fire_archive.gd")
 const Chef=preload("res://game/core/deep_chef.gd")
 const Commissions=preload("res://game/core/commissions.gd")
 const Keepsakes=preload("res://game/core/keepsakes.gd")
+const Convoy=preload("res://game/world/convoy.gd")
 const Chapters=preload("res://game/world/chapters.gd")
 const PlanetStories=preload("res://game/core/planet_stories.gd")
 const Journey=preload("res://game/core/journey.gd")
@@ -359,7 +360,7 @@ func gear_value(key:String,level:int)->float:
 	if key in ["weight","drill"] and s.get("hull",0)>0:
 		base=snappedf(base*float(Records.gear_of(s.hull)[key]),0.01)
 	var current:=Chef.value(s,key,Research.value(s,key,Kit.scale_value(s,key,base)))
-	return Keepsakes.value(s,key,PlanetStories.value(s,key,current))
+	return Keepsakes.value(s,key,PlanetStories.value(s,key,current))+Convoy.bonus(s,key)
 
 func weight() -> float:
 	var total := 0.0

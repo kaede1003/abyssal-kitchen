@@ -48,6 +48,14 @@ func open_device(which:String)->void:
 	if which=="chapters":
 		if not Game.s.world.has("journey"):return
 		overlay=preload("res://game/screen/chapter_book.gd").new()
+		overlay.convoy.connect(open_device.bind("convoy"))
+		overlay.closed.connect(close_modal)
+		overlay.berth.connect(_berth)
+		overlay.supply.connect(_outfit_for_site)
+	elif which=="convoy":
+		if not Game.s.world.get("journey",false):return
+		overlay=preload("res://game/screen/convoy_ticket.gd").new()
+		overlay.journal.connect(open_device.bind("chapters"))
 		overlay.closed.connect(close_modal)
 		overlay.berth.connect(_berth)
 		overlay.supply.connect(_outfit_for_site)
@@ -79,6 +87,7 @@ func open_device(which:String)->void:
 	elif which=="protection":
 		if not Game.s.world.has("continent"):return
 		overlay=preload("res://game/screen/outfit_shop.gd").new()
+		overlay.source_requested.connect(_parts_source)
 		overlay.closed.connect(close_modal)
 	elif which=="outfit":
 		overlay=preload("res://game/screen/outfit.gd").new()
@@ -223,6 +232,12 @@ func move_to_district(index:int,aim_dir:=0)->void:
 		close_modal()
 	else:
 		rebuild()
+
+
+func _parts_source(index:int,choice:int)->void:
+	open_device("chapters")
+	overlay._select(index)
+	if overlay.preview!=choice:overlay._toggle()
 
 
 func _outfit_for_site(id:String)->void:
@@ -402,6 +417,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_M: open_device("district")
 			KEY_Z: open_device("field_build")
 			KEY_F: open_device("chapters")
+			KEY_9: open_device("convoy")
 			KEY_P: open_device("journey")
 			KEY_R: open_record(4)
 			KEY_T: open_device("research")
