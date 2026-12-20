@@ -266,6 +266,8 @@ func step(field, dt: float) -> Array:
 			_support(field)
 		if not falling.is_empty():
 			_drop(field)
+		if _frame%3==0 and "sluice" in field and field.sluice.id:
+			field.sluice.drain(field,self)
 		if _frame % 3 == 0 and not _awake.is_empty():
 			_flow(field)
 			if _awake.is_empty() and falling.is_empty():

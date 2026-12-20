@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>深渊厨房 · 古门十六景</title>
+<style>
+:root{--tint:#a6e997;--line:#263446;--muted:#a4b8ce;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#08111d;color:#fff7e5;font:16px/1.65 "Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+main{max-width:1220px;margin:auto;padding:0 32px 32px}
+h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:.11em;font-weight:600}
+h2{font-size:36px;line-height:1.33;margin:10px 0;color:#fffaf1;font-family:"Noto Serif CJK SC","Songti SC",serif}
+header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:15px}
+header{padding:20px 0 15px;border-bottom:1px solid var(--line)}
+header span,aside small{color:var(--tint);letter-spacing:.12em;font-size:14px}
+small,footer{font-size:14px;color:var(--muted)}
+button{color:inherit;border:0;padding:0;font:inherit;background:none;cursor:pointer;transition:color .15s}
+button:hover{color:var(--tint)}button:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+section{display:grid;grid-template-columns:minmax(0,3fr) minmax(246px,1fr);gap:36px;align-items:center;padding:26px 0}
+section img{display:block;width:100%;height:auto;border-radius:5px}
+nav{margin-top:14px;font-size:15px}
+#parts{display:flex;gap:24px}
+#parts button{padding:5px 0;border-bottom:2px solid transparent;color:var(--muted)}
+#parts button[aria-pressed="true"]{border-color:var(--tint);color:var(--tint)}
+#film{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
+#stage{margin-bottom:18px;color:var(--tint);font-weight:500}
+#tip{min-height:5em}
+aside p{line-height:1.9}aside .row{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
+#back,#next{border:1px solid #4a586a;border-radius:50%;width:40px;height:40px;font-size:24px}
+#end{color:var(--tint);font-weight:600}
+#shelf{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:9px 8px}
+#shelf button{text-align:left;font-size:14px;position:relative;isolation:isolate;padding:39px 0 5px 8px;overflow:hidden;border-radius:3px;border-bottom:2px solid transparent}
+#shelf button img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;z-index:-2;filter:saturate(.8);transform:scale(1.6);pointer-events:none}
+#shelf button:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent,#081323ed);z-index:-1}
+#shelf button[aria-pressed=true]{border-color:var(--tint);color:var(--tint)}
+#shelf button[aria-pressed=true] img,#shelf button:hover img{filter:none}
+footer{margin-top:18px;border-top:1px solid var(--line);padding:14px 0 0}
+@media(max-width:900px){section{grid-template-columns:1fr;gap:16px;padding:18px 0}
+aside{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+aside small,#tip{grid-column:1/-1}#tip{min-height:0}h2{font-size:26px}#stage{margin:0;text-align:right}
+aside .row{grid-column:1/-1;margin-top:14px;padding-top:14px}#shelf{grid-template-columns:repeat(4,minmax(0,1fr))}
+main{padding:0 16px 24px}#shelf button{font-size:13px;padding-left:4px}
+#parts{gap:16px}h1{font-size:18px}header span{font-size:12px}}
+@media(max-width:540px){#shelf button{font-size:12px}#parts{gap:14px}nav{gap:5px;font-size:14px}#film{font-size:12px}}
+</style>
+<main>
+<header><h1>古门十六景</h1><span>深渊厨房　·　地心美食</span></header>
+<section>
+<div>
+<img id="picture" width="1088" height="612" alt="">
+<nav><div id="parts" role="group" aria-label="画面阶段"></div><span id="film"></span></nav>
+</div>
+<aside>
+<small id="id"></small>
+<h2 id="name"></h2>
+<p id="stage"></p>
+<p id="tip"></p>
+<div class="row">
+<button id="back" aria-label="上一位">‹</button>
+<span id="end"></span>
+<button id="next" aria-label="下一位">›</button>
+</div>
+</aside>
+</section>
+<div id="shelf" role="group" aria-label="选择守卫"></div>
+<footer>实机截图来自同一组星球种子，拍摄时刻和取景各有不同。新版演示缩短了首领耐久。左右键切换守卫，上下键切换阶段。</footer>
+</main>
+<script>
+const data=@DATA@;
+const $=id=>document.getElementById(id),parts=Object.keys(data[0].pics);
+let index=0, part=parts.indexOf('追击');
+function button(list,text,action){
+ const node=document.createElement('button');node.textContent=text;
+ node.onclick=action;list.append(node);return node;
+}
+function select(node,i){
+ Array.from(node.children).forEach((el,n)=>el.setAttribute('aria-pressed',i===n));
+}
+function show(i,p){
+ index=(i+data.length)%data.length;part=(p+parts.length)%parts.length;
+ const d=data[index],role=parts[part],t=Math.floor(d.start);
+ document.documentElement.style.setProperty('--tint','#'+d.accent);
+ $('id').textContent=d.id+'　·　'+d.stage;
+ $('name').textContent=d.name;$('stage').textContent=d.attack;
+ $('tip').textContent=d.tip;$('end').textContent=d.ending;
+ $('picture').src=d.pics[role];$('picture').alt=d.name+' · '+role;
+ $('film').textContent='片中 '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+ select($('parts'),part);select($('shelf'),index);
+}
+parts.forEach((title,i)=>button($('parts'),title,()=>show(index,i)));
+data.forEach((d,i)=>{
+ const thumb=new Image();thumb.alt='';thumb.src=d.pics['追击'];
+ button($('shelf'),d.name,()=>show(i,part)).append(thumb);
+});
+$('back').onclick=()=>show(index-1,part);$('next').onclick=()=>show(index+1,part);
+addEventListener('keydown',event=>{
+ if(event.altKey||event.metaKey||event.ctrlKey)return;
+ const step={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+ if(step){event.preventDefault();show(index+step[0],part+step[1])}
+});
+show(0,part);
+</script>
+</html>

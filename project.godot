@@ -2,14 +2,14 @@
 config_version=5
 
 [application]
-config/name="深渊厨房：地心美食 M13"
+config/name="深渊厨房：地心美食 M14"
 config/name_localized={
-"en": "Abyssal Kitchen M13",
-"zh": "深渊厨房：地心美食 M13"
+"en": "Abyssal Kitchen M14",
+"zh": "深渊厨房：地心美食 M14"
 }
 config/use_custom_user_dir=true
 config/custom_user_dir_name="AbyssalKitchenTides"
-config/version="0.13.0"
+config/version="0.14.0"
 config/icon="res://game/assets/mark.svg"
 run/main_scene="res://game/main.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
@@ -17,6 +17,7 @@ boot_splash/show_image=false
 boot_splash/bg_color=Color(0.039,0.059,0.114,1)
 
 [autoload]
+L10n="*res://game/i18n/locale.gd"
 Game="*res://game/core/game.gd"
 Sound="*res://game/audio/sound.gd"
 

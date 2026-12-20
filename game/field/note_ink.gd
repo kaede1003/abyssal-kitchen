@@ -23,6 +23,7 @@ const CULTURES := ["古代机械","石雕文明","遗忘部落","不死埋骨地
 
 static func text(c: CanvasItem, p: Vector2, value: String, width: float, size: int, color := INK,
 		align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	value=L10n.t(value)
 	var fs := size
 	while fs>12 and UI.FONT.get_string_size(value,0,-1,fs).x>width:
 		fs -= 1

@@ -48,6 +48,8 @@ class BreezeButton extends Button:
 			draw_circle(Vector2(size.x-11,9),4,Color("ff9786"))
 
 static func text(c:CanvasItem,pos:Vector2,words:String,sz:int,col:Color,width:float,align:int=HORIZONTAL_ALIGNMENT_LEFT,outline:bool=true)->void:
+	words=L10n.t(words)
+	sz=L10n.fit(UI.FONT,words,width,sz)
 	if outline:
 		c.draw_string_outline(UI.FONT,pos.round()+Vector2(0,1),words,align,width,sz,4,Color("080d1fa8"))
 	c.draw_string(UI.FONT,pos.round(),words,align,width,sz,col)

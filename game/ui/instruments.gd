@@ -9,6 +9,8 @@ const CREAM:=Color("fff0cd")
 const ICE:=Color("87f5ec")
 
 static func print_at(c:CanvasItem, p:Vector2, txt:String, font_size:int, tint:Color, w:float, align:int=HORIZONTAL_ALIGNMENT_LEFT, line:int=5) -> void:
+	txt=L10n.t(txt)
+	font_size=L10n.fit(TYPE,txt,w,font_size)
 	if line>0:
 		c.draw_string_outline(TYPE,p.round(),txt,align,w,font_size,line,Color("0a1020"))
 	c.draw_string(TYPE,p.round(),txt,align,w,font_size,tint)

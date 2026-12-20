@@ -44,7 +44,6 @@ const FRINGE_SIZE := Vector2(40, 52)
 static var sheet: Texture2D
 static var halo: Texture2D
 static var beam: Texture2D
-static var vault: Texture2D
 static var shade: Texture2D
 
 var _img: Image
@@ -80,7 +79,6 @@ func _init() -> void:
 		_fringe(row)
 	sheet = ImageTexture.create_from_image(_img)
 	_sunlight()
-	_vault()
 	_img = null
 	halo = _radial([0.0, 0.19, 0.43, 0.76, 1.0], [1.0, 0.7, 0.29, 0.06, 0.0])
 	shade = _radial([0.0, 0.10, 0.17, 0.31, 0.51, 0.71, 1.0], [0.0, 0.03, 0.22, 0.68, 0.92, 1.0, 1.0])
@@ -406,137 +404,6 @@ func _ridge(p: Array[Color]) -> void:
 		_r(x - 1, 49 - h, 8, 2, p[5])
 		_r(x, 50 - h / 2, 2, 2, p[6])
 
-
-func _circle(cx: int, cy: int, radius: int, col: Color) -> void:
-	var r := radius * DETAIL
-	for y in range(-r, r + 1):
-		var width := roundi(sqrt(r * r - y * y))
-		_fine(cx * DETAIL - width, cy * DETAIL + y, width * 2 + 1, 1, col)
-
-
-func _vault() -> void:
-	_img = Image.create(340 * DETAIL, 160 * DETAIL, false, Image.FORMAT_RGBA8)
-	_origin = Vector2i.ZERO
-	var stone := _colors(["bb8863", "805859", "513653", "302645", "201d3a", "12142c"])
-	var brass := _colors(["ffc66e", "ed9f57", "ab6242", "804043", "4b2b45", "231933"])
-	for y in range(0, 160, 2):
-		_r(0, y, 340, 2, Color("12112d").lerp(Color("30385a"), sin(PI * y / 160.0)))
-	for i in range(490):
-		var x := _rng.randi_range(0, 338)
-		var y := _rng.randi_range(0, 148)
-		_r(x, y, 1, 1, Color("414a71") if i % 10 else Color("72789b"))
-	for side in [-1, 1]:
-		for column in range(3):
-			var x: int = 170 + (66 + column * 39) * side - 10
-			_r(x, 0, 20, 160, stone[5])
-			_r(x + 2, 0, 17, 160, stone[4])
-			_r(x + 1, 0, 3, 160, stone[3])
-			_r(x + 6, 0, 2, 160, stone[5])
-			_r(x + 15, 0, 3, 160, stone[3])
-			_r(x - 4, 0, 28, 10, stone[3])
-			_r(x - 5, 9, 30, 3, stone[2])
-			_r(x - 3, 12, 26, 3, stone[5])
-			_r(x + 8, 17, 4, 13, brass[4])
-			_r(x + 9, 18, 1, 10, brass[2])
-			_r(x - 3, 36, 26, 8, stone[2])
-			_r(x - 4, 35, 28, 2, stone[1])
-			_r(x - 5, 42, 30, 2, brass[2])
-			_r(x - 1, 44, 22, 3, stone[5])
-			_r(x + 9, 50, 2, 59, brass[3])
-			_r(x + 6, 49, 8, 13, brass[4])
-			_r(x + 8, 51, 4, 8, brass[0])
-			_r(x + 6, 59, 8, 1, brass[1])
-			for j in range(4):
-				var h := 70 + j * 9
-				_r(x + 7, h + 2, 6, 3, stone[4])
-				_r(x + 6, h + 1, 4, 1, brass[3])
-				_r(x + 12, h, 1, 4, brass[3])
-			for j in range(4):
-				_r(x - 1 - j * 2, 118 + j * 10, 22 + j * 4, 10, stone[4])
-				_r(x - 1 - j * 2, 118 + j * 10, 22 + j * 4, 2, stone[2])
-				_r(x + 4 - j * 2, 120 + j * 10, 2, 7, stone[3])
-			# Chiselled coves and beveled flutes. Fine metal catches light
-			# on the same side as each column's recessed lamp.
-			for ledge in [2,8,36,42,119,129,139,149]:
-				var half:=12 if ledge<120 else 14
-				_fine((x+10-half)*2,ledge*2,4*half,1,stone[3].lerp(brass[1],.47))
-				_fine((x+10-half)*2,ledge*2+1,4*half,1,stone[4])
-			for j in [3,5,13,16]:
-				var glow:=stone[3].lerp(brass[1],.16 if j in [3,13] else .06)
-				_fine((x+j)*2,30,1,40,glow)
-				_fine((x+j)*2,94,1,142,glow)
-				_fine((x+j)*2+1,94,1,142,stone[5])
-			for j in range(11):
-				var n:=absi(5-j)
-				_fine((x+10)*2-5+n,8+j,11-n*2,1,brass[3])
-				if n<4:_fine((x+10)*2-3+n,8+j,7-n*2,1,stone[5])
-			_fine((x+10)*2,12,1,3,brass[1])
-			for j in range(5):
-				for rank in [-1,1]:
-					_r(x+10+(5-j)*rank,60+j,1,1,brass[2])
-					_r(x+10+(5-j)*rank,51-j,1,1,brass[3])
-		# Continuous paired chains with tiny suspended weights.
-		for segment in 2:
-			for i in 79:
-				var x:int=340+side*(132+78*segment+i)
-				var y:=38+roundi(19.0*sin(i*PI/78))
-				_fine(x,y,1,3,stone[5])
-				_fine(x,y,1,1,brass[2] if i%5<2 else brass[4])
-				if i in [19,39,59]:
-					var drop:=10 if i!=39 else 16
-					_fine(x,y+2,1,drop,brass[3])
-					_fine(x-1,y+drop,3,3,brass[1])
-					_fine(x,y+drop,1,2,brass[0])
-	# The glyph bands and clockwork are part of the masonry, drawn once.
-	var bands := [[65, stone[5]], [62, brass[3]], [61, brass[4]], [58, brass[2]],
-			[56, brass[4]], [52, brass[2]], [50, stone[5]], [47, brass[3]], [46, stone[5]]]
-	for band in bands:
-		_circle(170, 76, band[0], band[1])
-	for i in range(120):
-		var n := Vector2.from_angle(TAU * i / 120.0)
-		var q := Vector2i((n * 54).round()) + Vector2i(170, 76)
-		_r(q.x, q.y, 1, 1, brass[1] if i % 5 == 0 else brass[3])
-		if i % 5 == 0:
-			q = Vector2i((n * 60).round()) + Vector2i(170, 76)
-			_r(q.x - 1, q.y - 1, 3, 3, brass[2])
-		if i % 15 == 0:
-			_circle(q.x, q.y, 5, stone[5])
-			_circle(q.x, q.y, 4, brass[2])
-			_circle(q.x, q.y, 3, brass[4])
-			_circle(q.x, q.y, 2, brass[1])
-	for i in range(190):
-		var a := _rng.randf_range(0.0, TAU)
-		var d := _rng.randf_range(7.0, 45.0)
-		_r(170 + int(d * cos(a)), 76 + int(d * sin(a)), 1, 1, stone[1] if i % 8 == 0 else stone[3])
-	# A star map engraved in the centre signals where the energy came from.
-	for i in range(140):
-		var a := TAU * i / 140.0
-		var orbit := Vector2(cos(a) * 40, sin(a) * 13).rotated(-0.44)
-		_r(170 + int(orbit.x), 76 + int(orbit.y), 2, 1, brass[3])
-	_circle(170, 76, 22, brass[3])
-	_circle(170, 76, 20, Color("673143"))
-	_circle(175, 74, 17, stone[5])
-	_circle(173, 75, 16, stone[5])
-	for i in range(46):
-		var a := TAU * i / 46.0
-		_r(170 + int(cos(a) * 33), 76 + int(sin(a) * 33), 1, 1, brass[2])
-	for i in range(7):
-		var x := 50 + i * 12
-		var y := 154 - i * 5
-		_r(x, y, 340 - x * 2, 5, stone[5])
-		_r(x, y, 340 - x * 2, 1, stone[2])
-		_r(x + 2, y + 1, 7, 1, stone[1])
-		_r(x + 10, y + 1, 3, 4, stone[3])
-		_r(326 - x, y + 1, 3, 4, stone[3])
-	for j in range(120):
-		var n := Vector2.from_angle(TAU * j / 120)
-		var q := Vector2i((n * 97).round()) + Vector2i(340, 152)
-		_fine(q.x, q.y, 2 if j % 5 == 0 else 1, 1, brass[2])
-	for k in range(50):
-		var x := _grain.randi_range(0, 674)
-		var y := _grain.randi_range(0, 230)
-		_fine(x, y, 2, 1, stone[2])
-	vault = ImageTexture.create_from_image(_img)
 
 func _polish(w: int, h: int) -> void:
 	# Catch the light on upper and left-facing subpixel edges. Leave the

@@ -461,7 +461,7 @@ func _gate() -> void:
 	var d:=GateView.new()
 	UI.place(confirm,d,UI.RECT)
 	Breeze.label(confirm,"跃迁到新星系",Rect2(355,313,730,64),34,Light.WHITE,UI.CENTER)
-	Breeze.label(confirm,"这是单程航行，当前星系的矿区和委托会留在身后。",Rect2(335,385,770,47),21,Light.FOG,UI.CENTER)
+	Breeze.label(confirm,"这是单程航行，当前星系的矿区和委托会留在身后。",Rect2(396,385,648,47),21,Light.FOG,UI.CENTER)
 	var cost:=Nav.charge(Game.s,Nav.GATE)
 	var after:int=Game.s.fuel-cost
 	UI.icon(confirm,"fuel",Vector2(600,469),2.9)

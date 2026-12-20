@@ -419,13 +419,13 @@ func _display() -> void:
 	for row in ORDER.size():
 		var index: int = ORDER[row]
 		var y := 311+row*32.45
-		var text := _value(index)
+		var text := L10n.t(_value(index))
 		var color := GOLD if index==selected else CYAN
 		var w := UI.FONT.get_string_size(text,0,-1,21).x
 		for x in range(966,roundi(1179-w),4):
 			draw_rect(Rect2(x,roundf(y)-8,2,1),Color("6597ac65"))
 		Dial.print_at(self,Vector2(911,y),TITLES[index],21,color,52,0,0)
-		draw_string(UI.FONT,Vector2(1005,roundf(y)),text,UI.RIGHT,186,21,GOLD if index==selected else PAPER)
+		draw_string(UI.FONT,Vector2(1005,roundf(y)),text,UI.RIGHT,186,L10n.fit(UI.FONT,text,186,21),GOLD if index==selected else PAPER)
 	Cast.item(self,Vector2(931,505),_gear(selected),2.84)
 	Dial.print_at(self,Vector2(961,513),Game.item_name(_gear(selected)),23,GOLD,251,0,0)
 	if _hover("lever"):

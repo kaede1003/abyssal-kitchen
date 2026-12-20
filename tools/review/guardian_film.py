@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"tools/balance"))
 from guardians import ATLAS, KEYS, audit, require, write_report
 
-FRAMES=88
+FRAMES=142
 FPS=24
 BLOW=46
 RATE=48000
@@ -58,7 +58,8 @@ def score(work):
     # original score and sounds, aligned to the confirmed hit frame.
     audio=ROOT/"game/audio"
     n=len(KEYS)*SAMPLES
-    music=decode(audio/"music/boss.ogg")[:n]
+    music=decode(audio/"music/boss.ogg")
+    music=np.tile(music, ((n+len(music)-1)//len(music),1))[:n]
     mix=music*(.064/max(np.sqrt(np.mean(music**2)),.001))
     clips={}
     for k in range(len(KEYS)):
@@ -106,6 +107,7 @@ def publish(rows, folder, clips, movie):
     for row in rows:
         desc=ATLAS[row["opening"]["key"]]
         public.append(dict(row,relic=desc["relic"],decor=desc["decor"]))
+    page=page.replace("@FRAMES@",str(FRAMES))
     page=page.replace("@DATA@",json.dumps(public,ensure_ascii=False).replace("</","<\\/"))
     page=page.replace("@VIDEO@",embed(preview.read_bytes())).replace("@POSTER@",embed(poster))
     page=page.replace("@CSV@",embed((folder/"守卫逐场记录.csv").read_bytes()))

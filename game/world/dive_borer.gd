@@ -2,6 +2,7 @@ extends RefCounted
 ## Once a gate has been opened, the worm breaks the mortar in its lateral
 ## doors and tunnels in the surrounding natural formation. The dash is
 ## committed before launch. Its hit, dust and warning use one curve.
+const Fault=preload("res://game/world/bore_fault.gd")
 const FIRE := Color("fe652b")
 const CORE := Color("ffe9ab")
 const ICE := Color("69fff7")
@@ -40,6 +41,15 @@ static func _turn_point(m:Dictionary,u:float)->Vector2:
 	return Vector2(m.bend_x+m.heading*radius*sin(phi),a.y+m.bend_y*(1.0-cos(phi)))
 
 
+# As the chain shortens it no longer needs a full body's clearance.
+# Keep an occasional wide excavation, then return inside pulse range.
+# Recalculate only at the beginning of a move so a lost plate never
+# changes a telegraphed path.
+static func _reach(m:Dictionary)->float:
+	if not m.has("gate_pool") or m.round%4==0:return 231.
+	return 231.-minf(113.,float(m.plates.count(0))*22.)
+
+
 static func _turn(f,m:Dictionary)->void:
 	var d=f.dive
 	var sign_x:int=m.heading
@@ -61,7 +71,7 @@ static func _turn(f,m:Dictionary)->void:
 	m.turn_y=entry.y
 	# Prefer the broadest loop. Shorten the forward lead before reaching a
 	# seam of permanent rock. The return trip is on the other bank.
-	var lead:=clampf((d.actor.x-entry.x)*sign_x+245.0,10,420)
+	var lead:=clampf((d.actor.x-entry.x)*sign_x+_reach(m)+14.,10,420)
 	var viable:=false
 	var best_length:=-1.0
 	var best_x:=entry.x
@@ -123,11 +133,12 @@ static func _charge(f,m:Dictionary)->void:
 	if absi(d.tile_at(p).x-d.cave.gate.x)<19 and m.p.y>=roof and m.p.y<floor_y:
 		aim_y=clampf(aim_y,roof+14.0,floor_y-14.0)
 	var gap:float=(p.x-m.p.x)*sign_x
-	var range_x:=maxf(302.0,gap+231.0)
+	var reach:=_reach(m)
+	var range_x:=maxf(302.0,gap+reach)
 	# When all plates are gone the remaining head can close the distance
 	# during the warning. Both the last parry and a clean dodge are viable.
 	var skull:bool=m.plates.count(0)==6
-	var straight:=clampf(gap-59,0,230) if skull else clampf(gap-157,0,103)
+	var straight:=clampf(gap-59,0,230) if skull else clampf(gap-minf(157.,reach*.78),0,103)
 	var x0:float=m.p.x+straight*sign_x
 	var y0:float=move_toward(m.p.y,aim_y,.74*straight) if skull else m.p.y
 	for j in range(1,ceili(straight/4.0)+1):
@@ -288,7 +299,11 @@ static func tick(f,m:Dictionary,dt:float)->void:
 	m.timer=maxf(0.0,m.timer-dt)
 	var start:=Vector2(m.anchor_x,m.anchor_y)
 	var u:=clampf(1.0-float(m.timer)/m.duration,0.0,1.0)
-	if m.pattern=="laser" and m.state in ["charge","strike"]:
+	if m.pattern=="fault" and m.state in ["charge","strike"]:
+		if m.timer<=0.:
+			if m.state=="charge":Fault.fire(f,m)
+			else:_charge(f,m)
+	elif m.pattern=="laser" and m.state in ["charge","strike"]:
 		m.tilt=rotate_toward(m.tilt,m.p.direction_to(m.target).angle(),dt*3.3)
 		if m.timer<=0:
 			if m.state=="charge":f._strike(m)
@@ -331,7 +346,7 @@ static func tick(f,m:Dictionary,dt:float)->void:
 				m.anchor_y=m.p.y
 				m.target=f._trace(m.p,d.actor-m.p,316)
 				Sound.fx("charge")
-			else:_charge(f,m)
+			elif not Fault.prepare(f,m):_charge(f,m)
 	elif m.get("loop_phase",1.0)<1.0:
 		# The shield interrupts a turn. Finish that same bend on rebound.
 		m.state="turn"

@@ -6,7 +6,7 @@ extends "res://tests/depth_events.gd"
 const Driver=preload("res://tests/hunt_inputs.gd")
 const Recorder=preload("res://tests/story_recorder.gd")
 const BEFORE:=46
-const AFTER:=42
+const AFTER:=96 # Longest finale is 3.60 s, retain the final embers.
 const LIMIT:=60*120
 var film=Recorder.new()
 var door:=""

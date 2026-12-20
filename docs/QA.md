@@ -1,5 +1,75 @@
 # 里程碑技术验收
 
+## M14 语言切换与录像读写
+
+~~~sh
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/locale_test.tscn
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/tape_test.tscn
+~~~
+
+- 初次桌面启动按系统语言选择。繁体脚本、香港、台湾和澳门使用繁中，葡萄牙语使用巴西葡语，未匹配的语言回到简中。无窗口运行默认简中。手动选择保存在 `user://locale.cfg`，优先于系统和无窗口默认值。
+- 语言测试检查十种语言、地区代码、占位参数调序、冻结的回放界面、动态字号及字体回退。手测时切换语言后重启游戏，确认片名输入、原始按钮文本和存档均不随语言改变。
+- 录像测试在独立临时目录生成 120 段稀疏操作，共 432 万帧，等效 20 小时。另测持续输入、任意跳段、文件截断、校验失败和非法快照。该样本只验证存储能力。运行时可追加 `-- --history=/path/to/gates --imports=/path/to/Replays`，按段校验十六份入场存档及指定目录的同版录像，保持原文件不变。
+
+## M14 录像实测与交付
+
+[玩法、条件与实测结果](M14古门与航行录像.md) · [结构化记录](balance/m14.json)
+
+在项目根目录用 Godot 4.7.2 运行。使用新的临时目录，防止测试偏好影响个人存档。下列命令中的录像输出路径和快照目录均为绝对路径。
+
+~~~sh
+set -eu
+work=$(mktemp -d)
+export XDG_DATA_HOME="$work/data"
+mkdir -p "$XDG_DATA_HOME" "$work/Replays" "$work/mornings" "$work/actions"
+godot --headless --audio-driver Dummy --import
+for scene in locale_test shell_locale dinner_locale dive_locale replay_ui replay_roundtrip tape_test warden_pursuit bore_fault gate_finale; do
+    godot --headless --audio-driver Dummy --fixed-fps 60 "res://tests/$scene.tscn"
+done
+godot --headless --audio-driver Dummy --script res://tests/gate_sluice.gd
+python3 tools/balance/gate_habitats.py "$work/habitats" --jobs 2 --table "$work/gates.csv"
+~~~
+
+有显示设备时去掉 replay_roundtrip 的 --headless，追加 `-- --proof="$work/roundtrip"`。实际输入覆盖标题待录、漫画、背包、井下、开图、攻击、保存、暂停点击章节、倍速、切换与原局恢复。shell_locale、replay_ui 截图参数为 `-- --shots=绝对路径`。长战实测可用下文的 guardians.py 命令，指定 `--only B009 B012 B014 B015` 时省略 --report。
+
+### 生成六份操作录像
+
+主线和巨螯会完整执行每个模拟步，耗时较长。02 依赖主线第七个晨间边界，04 依赖 16 个完整的入场档，05 的两个结局从同一分歧点开始。
+
+~~~sh
+run_scene() {
+    scene="$1"
+    shift
+    godot --headless --audio-driver Dummy --fixed-fps 60 "res://tests/$scene.tscn" -- "$@"
+}
+r="$work/Replays"
+run_scene story_trace --chapters --convoy --crossroads --wilds --all-hands --trace-to="$work/actions" --checkpoints="$work/mornings"
+run_scene story_pack --trace-to="$work/actions" --output="$r/01.akrep"
+run_scene story_playback --reel="$r/01.akrep"
+run_scene replay_port --source="$work/mornings/morning-07.bin" --out="$r/02.akrep"
+run_scene ecology_track --out="$r/03.akrep"
+run_scene gate_showcase_tape --entries="$work/habitats" --series="$r/04.akrep"
+run_scene reef_king --stand --dock="$work/dock.bin"
+run_scene reef_tape --dock="$work/dock.bin" --snapshots="$work/reef" --output="$r/05.akrep"
+run_scene replay_salvage --output="$r/06.akrep"
+run_scene tape_test --imports="$r" --history="$work/habitats"
+~~~
+
+主线复核支持从 0 开始的左闭右开区间，如 `--first-scene=132 --last-scene=133` 只播第 133 章。游戏界面和发行包命令行的 --chapter 从 1 开始。完整目录复播逐个创建独立的临时用户目录，检测错误日志、超时、非零退出和缺失结束标记。
+
+### 发行版
+
+恢复安装了导出模板的 Godot 用户目录。Linux 原生运行一次可以发现编辑器没有暴露的脚本装载问题，例如旧版来信节点调用无前缀 free() 在发行模板下报错。把签名检查、归档完整性与原生平台运行分别记录。
+
+~~~sh
+unset XDG_DATA_HOME
+bash tools/export.sh Linux Windows macOS
+python3 tools/verify_replays.py build/Linux/AbyssalKitchen.x86_64 "$r/01.akrep" --chapter 145
+python3 tools/verify_replays.py build/Linux/AbyssalKitchen.x86_64 "$r" --timeout 7200
+python3 tools/package.py --only desktop --stage build --out "$work/packages" --replay "$r"
+(cd "$work/packages" && sha256sum -c SHA256SUMS.txt)
+~~~
+
 ## 古门十六战
 
 [古门十六战](古门十六战.md)记录 M13 单项验收的成绩和限制。Godot 4.7.2，Python 3。图形回放另需 FFmpeg、NumPy 和带中文字体的图形环境。每个守卫都运行一场原地射击和一场主动走位。游戏逻辑使用每秒 60 步，耗时较长。脚本会拒绝覆盖已存在的同名测试日志。
@@ -12,7 +82,7 @@ python3 tools/balance/guardians.py artifacts/gates --only B014
 
 - 首次运行可加 `--only B001 B002` 只打指定目标，同时省略 `--report`。完整战报要求 16 名守卫齐全，按编号排序。启动器设置独立的 XDG_DATA_HOME，各实例按进程号隔离测试槽。
 - 每份记录分别导出满血进场的 `entry.sav`、剩余耐久不超过 400 时的 `last.sav` 和返航后回读的 `returned.sav`。领取地心焰和回船入库是两个独立断言。省略 `--run` 可在原输出目录或解压后的验收存档目录复核。无需替换个人存档。
-- `tests/gate_finish_reel.tscn` 从最后一个战斗存档执行两遍相同操作。先定位击杀帧，再对照每个物理步的角色与守卫状态，保留攻击及消散。每段 88 帧，包括最后一击前 46 帧。下列命令在项目根目录运行。
+- `tests/gate_finish_reel.tscn` 从最后一个战斗存档执行两遍相同操作。先定位击杀帧，再对照每个物理步的角色与守卫状态，保留攻击及消散。M13 存档版每段 88 帧。为容纳完整的新演出，当前版本每段 142 帧，包括最后一击前 46 帧。旧录制用提交 `a7b1ad6` 复现，重新录制须使用同版战斗与录像脚本。下列命令在项目根目录运行。
 
 ~~~sh
 mkdir -p artifacts/clips

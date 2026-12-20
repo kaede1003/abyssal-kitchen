@@ -84,14 +84,17 @@ func boss_hint() -> String:
 		return "共鸣护甲 · 震爆前横移或收绳，离开红圈。光圈变青时反震会击碎护甲。"
 	if guardian.has("gate_pool"):
 		var note:="打断发光节甲后击头。横冲前上喷或收绳。"
-		if wyrm is Wardens:note=Wardens.ADVICE[wyrm.no]+Wardens.District.advice()
+		if guardian.get("pattern","")=="fault" and guardian.state=="charge":
+			note="地刺即将破土。收绳避开，或钻掉脚下标记的岩台。"
+		if wyrm is Wardens:
+			note=Wardens.Pursuit.hint(guardian)
+			if note.is_empty():note=Wardens.ADVICE[wyrm.no]+Wardens.District.advice()
 		return note+"\n蓄力时追击。击中后换位能补氧修复。\n共鸣时离圈破盾。地压红圈闭合会致命。"
-	var pressure:="\n命中后换位补氧，久留原地会引发致命地压。" if guardian.has("gate_pool") else ""
 	if wyrm is Wardens:
-		return wyrm.advice()+pressure+"\n半血共鸣时离开红圈，反震破甲。"
+		return wyrm.advice()+"\n半血共鸣时离开红圈，反震破甲。"
 	var amount:=0
 	if not guardian.is_empty(): amount=guardian.get("plates",[]).count(0)
-	return "已击破 %d 节护甲  ·  瞄准发光铆钉，断甲后击头。\n横向突袭时上喷或收绳，避开共鸣红圈破盾。"%amount+pressure
+	return "已击破 %d 节护甲  ·  瞄准发光铆钉，断甲后击头。\n横向突袭时上喷或收绳，避开共鸣红圈破盾。"%amount
 
 
 func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: String) -> void:
@@ -484,9 +487,12 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 	var label_offset:=Vector2.UP*8
 	if m.elite:
 		label_offset=Vector2(26.0*signf(m.p.x-dive.actor.x),-6)
-	dive.hud.float_text(at + label_offset,
-		("岩击 %d" if impact else ("击穿 %d" if weak or exposed or riposte else "%d")) % value,
-		Color("8effec") if weak or exposed or riposte else Color("fff1d5"))
+	var prefix:="岩击 " if impact else ("击穿 " if weak or exposed or riposte else "")
+	var text_ink:=Color("8effec") if weak or exposed or riposte else Color("fff1d5")
+	if boss and dive.hud.has_method("guardian_hit"):
+		dive.hud.guardian_hit(at,value,prefix,text_ink)
+	else:
+		dive.hud.float_text(at+label_offset,prefix+str(value),text_ink)
 	Sound.fx("hit", clampf((m.p.x - dive.actor.x) / 225.0, -1.0, 1.0))
 	if int(m.hp) <= 0:
 		_defeat(m,contact_origin,impact)
@@ -512,8 +518,7 @@ func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 		dive.view.ring(m.p,Color("ffce61"),46,0.58)
 		dive.view.burst(m.p,Color("9afeff"),19,106)
 		Sound.fx("win")
-	if m.kind=="boss":dive.view.burst(m.p,Color("ffc576"),21,79)
-	elif Game.settings.motion:dive.view.burst(m.p,Color("ffc576"),5,47)
+	if m.kind!="boss" and Game.settings.motion:dive.view.burst(m.p,Color("ffc576"),5,47)
 	Game.inc("kills")
 	if m.has("hearth"):
 		dive.hearth.fallen(m)
@@ -522,14 +527,9 @@ func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 	if Game.has_method("record_beast"):
 		Game.call("record_beast", m.kind)
 	if m.kind == "boss":
-		for point in wyrm.vents:
-			dive.view.burst(point, Color("ffe896"), 12, 64)
-			dive.view.ring(point, Color("78eeff"), 26, 0.39)
 		Game.s.boss_dead = true
 		guardian = {}
 		boss_active = false
-		dive.view.ring(m.p, Color("fff5a1"), 115, 0.62)
-		dive.view.quake(4.0)
 		Sound.fx("win")
 		Game.achieve("boss")
 		dive.hint("获得地心焰", 2.8)

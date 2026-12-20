@@ -59,7 +59,7 @@ static func messenger(c:CanvasItem,p:Vector2,guest:Dictionary,t:float)->void:
 func hang(parent:Control,book:Dictionary)->void:
 	var words:=Letter.text(book)
 	if words.is_empty():
-		free()
+		queue_free()
 		return
 	name="ConvoyPost"
 	whale=book.steps[0]==1

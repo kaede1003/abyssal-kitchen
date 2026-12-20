@@ -6,6 +6,7 @@ var page := ""
 var previous := ""
 var help_index := 0
 var owner_game: Control
+var languages:Control
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -29,6 +30,11 @@ func draw_page(id: String) -> void:
 
 func back() -> void:
 	Sound.fx("back")
+	if is_instance_valid(languages) and languages.is_inside_tree():
+		languages.get_parent().remove_child(languages)
+		languages.queue_free()
+		languages=null
+		return
 	if page in ["help","settings","quit"] and previous=="pause":
 		draw_page("pause")
 	else:
@@ -39,11 +45,12 @@ func _pause() -> void:
 	UI.label(p,"旅程暂停",Rect2(50,24,408,64),36,UI.CREAM,UI.CENTER)
 	UI.label(p,"%s   ·   第 %d 天   /   %s" % [Game.s.planet,Game.s.day,Game.PHASE_NAMES[Game.s.phase]],Rect2(29,87,450,38),19,UI.DIM,UI.CENTER)
 	Ink.main(p,Rect2(103,136,302,69),"ship","继续游戏",back,"返回    Esc")
-	Ink.link(p,Rect2(138,221,298,59),"journal","操作手册",draw_page.bind("help"),"打开手册    F1")
-	Ink.link(p,Rect2(138,292,298,59),"options","游戏设置",draw_page.bind("settings"),"声音、画面与辅助")
-	Ink.link(p,Rect2(138,363,298,59),"compass","保存并返回标题",owner_game.return_title,"保存当前航行")
+	Ink.link(p,Rect2(138,211,298,57),"journal","操作手册",draw_page.bind("help"),"打开手册    F1")
+	Ink.link(p,Rect2(138,268,298,57),"compass","录像舱",Game.menu_requested.emit.bind("replays"),"录制与回放    F8",Ink.Aqua)
+	Ink.link(p,Rect2(138,325,298,57),"options","游戏设置",draw_page.bind("settings"),"声音、画面与辅助")
+	Ink.link(p,Rect2(138,382,298,57),"ship","保存并返回标题",owner_game.return_title,"保存当前航行")
 	if not OS.has_feature("web"):
-		Ink.link(p,Rect2(138,434,298,59),"moon","退出游戏",draw_page.bind("quit"),"保存并退出",Ink.Fog)
+		Ink.link(p,Rect2(138,439,298,57),"moon","退出游戏",draw_page.bind("quit"),"保存并退出",Ink.Fog)
 	UI.label(p,"存档 %02d   ·   已自动保存" % Game.slot if Game.last_save_ok else "未能保存，请检查磁盘空间",Rect2(20,515,468,40),18,UI.MINT if Game.last_save_ok else UI.RED,UI.CENTER)
 
 func _exit_dialog() -> void:
@@ -56,16 +63,22 @@ func _exit_dialog() -> void:
 	UI.button(p,"仍然退出" if fail else "确认退出",Rect2(321,211,257,56),owner_game.quit_game.bind(fail),"danger")
 
 func _options() -> void:
-	var p := Ink.backplate(self,Rect2(320,66,800,678),.93)
+	var p := Ink.backplate(self,Rect2(320,35,800,740),.93)
 	UI.label(p,"游戏设置",Rect2(49,27,242,55),32)
 	var large:bool=Game.settings.get("large_text",false)
 	var reading:=UI.button(p,"读数与提示  ·  大字" if large else "读数与提示  ·  标准",Rect2(337,30,266,48),_toggle.bind("large_text"),"selected" if large else "quiet",20)
 	reading.name="ReadingSize"
 	UI.tip(reading,"调整井下耐久、氧气、深度、危险提醒和悬停提示的字号。")
 	UI.button(p,"返回",Rect2(637,30,116,48),back,"quiet")
+	UI.label(p,"语言",Rect2(55,90,319,55),22)
+	var idx:=maxi(0,L10n.CODES.find(L10n.current))
+	var language:=UI.button(p,L10n.NAMES[idx],Rect2(407,93,343,48),_languages,"quiet",21)
+	language.name="Language"
+	language.auto_translate_mode=Node.AUTO_TRANSLATE_MODE_DISABLED
+	UI.tip(language,"Language")
 	for i in 3:
 		var id: String = ["master","music","fx"][i]
-		var y := 110+i*72
+		var y := 168+i*72
 		UI.label(p,["主音量","音乐","音效"][i],Rect2(55,y,158,50),22)
 		var num := UI.label(p,"%d%%" % roundi(Game.settings[id]*100),Rect2(644,y,93,50),20,UI.AMBER,UI.RIGHT)
 		var slider := HSlider.new()
@@ -80,18 +93,39 @@ func _options() -> void:
 		UI.place(p,slider,Rect2(213,y+2,405,47),Control.MOUSE_FILTER_STOP)
 		slider.value_changed.connect(_volume.bind(id,num))
 		slider.drag_ended.connect(_store_levels)
-	UI.swatch(p,Rect2(47,336,706,2),UI.BORDER)
+	UI.swatch(p,Rect2(47,394,706,2),UI.BORDER)
 	for i in range(4):
 		var id: String = ["fullscreen","motion","hints","autopause"][i]
 		if id=="fullscreen" and OS.has_feature("web"):
 			continue
-		var y := 346+i*55
+		var y := 404+i*55
 		UI.label(p,["全屏显示","环境动态与转场","悬停提示","失焦暂停"][i],Rect2(55,y,523,52),21)
-		var switch:=UI.button(p,"开启" if Game.settings[id] else "关闭",Rect2(600,y+4,145,44),_toggle.bind(id),"selected" if Game.settings[id] else "quiet",19)
+		var switch:=UI.button(p,"开启" if Game.settings[id] else "已关闭",Rect2(600,y+4,145,44),_toggle.bind(id),"selected" if Game.settings[id] else "quiet",19)
 		if id=="fullscreen": UI.tip(switch,"切换全屏    F11")
 	if not OS.has_feature("web"):
 		_window_size(p)
-	UI.label(p,"已加载 %d 个内容包  ·  潮汐与群星   v%s" % [Game.dlc.packs.size(),ProjectSettings.get_setting("application/config/version")],Rect2(52,621,680,33),16,UI.DIM)
+	UI.label(p,"已加载 %d 个内容包  ·  潮汐与群星   v%s" % [Game.dlc.packs.size(),ProjectSettings.get_setting("application/config/version")],Rect2(52,684,680,33),16,UI.DIM)
+
+func _languages()->void:
+	languages=UI.layer(self,UI.RECT,true)
+	languages.name="Languages"
+	UI.swatch(languages,UI.RECT,Color("060b18c5"))
+	var card:=Ink.backplate(languages,Rect2(300,146,840,518),.98)
+	UI.label(card,"语言",Rect2(52,30,499,61),34)
+	UI.button(card,"返回",Rect2(641,34,143,51),back,"quiet",20)
+	for i in L10n.CODES.size():
+		var box:=Rect2(48+(i%2)*383,112+76*(i/2),362,60)
+		var code:String=L10n.CODES[i]
+		var option:=UI.button(card,L10n.NAMES[i],box,_language.bind(code),"mint" if code==L10n.current else "quiet",23)
+		option.auto_translate_mode=Node.AUTO_TRANSLATE_MODE_DISABLED
+		option.name=code
+
+
+func _language(code:String)->void:
+	if L10n.choose(code):
+		languages=null
+		draw_page("settings")
+
 
 func _window_size(p: Control) -> void:
 	var area := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
@@ -105,12 +139,12 @@ func _window_size(p: Control) -> void:
 		text="原生   %d × %d" % [area.x,area.y]
 	elif idx!=-1:
 		text="%d × %d" % [options[idx].x,options[idx].y]
-	UI.label(p,"输出分辨率" if Game.settings.fullscreen else "窗口分辨率",Rect2(55,563,260,58),21)
-	var left := UI.button(p,"〈",Rect2(375,569,58,44),_cycle_size.bind(idx,-1),"quiet",20)
-	var right := UI.button(p,"〉",Rect2(689,569,58,44),_cycle_size.bind(idx,1),"quiet",20)
+	UI.label(p,"输出分辨率" if Game.settings.fullscreen else "窗口分辨率",Rect2(55,621,260,58),21)
+	var left := UI.button(p,"〈",Rect2(375,627,58,44),_cycle_size.bind(idx,-1),"quiet",20)
+	var right := UI.button(p,"〉",Rect2(689,627,58,44),_cycle_size.bind(idx,1),"quiet",20)
 	left.disabled = Game.settings.fullscreen or options.is_empty()
 	right.disabled = left.disabled
-	UI.label(p,text,Rect2(433,563,256,58),20,UI.BLUE,UI.CENTER)
+	UI.label(p,text,Rect2(433,621,256,58),20,UI.BLUE,UI.CENTER)
 
 func _cycle_size(idx: int, dx: int) -> void:
 	var choices := Game.window_choices()

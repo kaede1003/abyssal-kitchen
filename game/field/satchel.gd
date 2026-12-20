@@ -430,6 +430,7 @@ static func fitted(text: String, width: float, maximum: int, font: Font = TYPE) 
 
 
 func _text(words: String, area: Rect2, maximum: int, tint: Color, align := HORIZONTAL_ALIGNMENT_LEFT, outline := 0, font: Font = TYPE) -> void:
+	words=L10n.t(words)
 	var px := fitted(words, area.size.x, maximum, font)
 	var y := area.get_center().y + (font.get_ascent(px) - font.get_descent(px)) * .5
 	var pen := Vector2(area.position.x, y).round()
@@ -548,10 +549,11 @@ static func _lines(copy: String) -> PackedStringArray:
 	# Prefer phrase breaks and balance the two lines on short recipes.
 	if _measure(copy,20,UI.FONT) <= PAPER.size.x:
 		return PackedStringArray([copy])
+	var words:=copy.contains(" ") and L10n.current not in ["zh_CN","zh_TW","ja"]
 	var split := maxi(1, copy.length() / 2)
 	var score := INF
 	for i in range(1, copy.length()):
-		if copy[i] in "，。？！、；”）】":
+		if (words and copy[i-1]!=" ") or copy[i] in "，。？！、；”）】":
 			continue
 		var left := _measure(copy.left(i),20,UI.FONT)
 		var right := _measure(copy.substr(i),20,UI.FONT)
@@ -561,25 +563,25 @@ static func _lines(copy: String) -> PackedStringArray:
 		if penalty < score:
 			score = penalty
 			split = i
-	return PackedStringArray([copy.left(split),copy.substr(split)])
+	return PackedStringArray([copy.left(split).strip_edges(),copy.substr(split).strip_edges()])
 
 
 func _purpose() -> void:
 	var y := 575 if underground else 594
 	if not current.icon.is_empty():
-		var width := minf(208, _measure(current.use,21))
+		var width := minf(208, _measure(L10n.t(current.use),21))
 		var x := PRODUCT_CENTER.x - (width + 51) * .5
 		_picture(current.icon, Vector2(x + 21,y), 43)
 		_text(current.use, Rect2(x+51,y-21,width,42), 21, PRINT, UI.CENTER)
 	else:
-		var parts := _lines(current.use)
+		var parts := _lines(L10n.t(current.use))
 		for i in parts.size():
 			var top := y - 13 + 24*i - 12*(parts.size()-1)
 			_text(parts[i], Rect2(PAPER.position.x,top,PAPER.size.x,26), 20, PRINT, UI.CENTER,0,UI.FONT)
 	if underground:
 		var tint := Color("ce5328") if action.is_hovered() else RED
 		var caption := "使用" if current.supply else "放下 1 份"
-		var w := _measure(caption,22)
+		var w := _measure(L10n.t(caption),22)
 		var start := 1005 - (w+39) * .5
 		_picture("arrow", Vector2(start + 13,624), 27)
 		_text(caption, Rect2(start+36,604,w+4,39), 22, tint, UI.CENTER)

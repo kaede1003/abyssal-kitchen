@@ -4,6 +4,8 @@ extends RefCounted
 ## these same capsules. One impact per volley, even across a save.
 const Records = preload("res://game/field/records.gd")
 const Shell = preload("res://game/world/dive_resonance.gd")
+const Wake = preload("res://game/world/warden_wake.gd")
+const Pursuit = preload("res://game/world/warden_pursuit.gd")
 const District = preload("res://game/world/district_ward.gd")
 const Stage = preload("res://game/world/warden_stage.gd")
 const PATTERNS := ["", "tongue", "roll", "dunes", "vine", "drip", "surf", "spores", "prism",
@@ -89,6 +91,7 @@ func pose(d, m: Dictionary, dt: float) -> void:
 	if active:
 		m.p = Vector2(m.anchor_x, m.anchor_y)
 		if no == 11: face = signf(origin.x - m.anchor_x)
+		if no == 2 and m.has("hunt_form"): face = m.hunt_face
 		if m.state == "strike":
 			var s := clampf(1.0 - m.timer / maxf(m.window, 0.01), 0.0, 1.0)
 			var swing := sin(s * PI)
@@ -104,6 +107,9 @@ func pose(d, m: Dictionary, dt: float) -> void:
 				15: m.p.y += 4 * swing
 			if m.has("fury"):
 				m.p=Vector2(m.anchor_x,m.anchor_y)+District.recoil(m,face,s)
+		Pursuit.action(self,d,m)
+	elif m.has("gate_pool") and m.wake:
+		Pursuit.idle(self,d,m,dt)
 	else:
 		if no == 11 and m.hp * 2 <= m.total and int(m.round) % 2 == 1:
 			face *= -1
@@ -123,6 +129,8 @@ func pose(d, m: Dictionary, dt: float) -> void:
 	if active:
 		var part: float = 1.0 if m.state=="charge" else clampf(m.timer/maxf(0.01,m.window),0,1)
 		var end := claw.lerp(origin+Vector2(-face*26,-24),part)
+		if m.get("hunt_move","")!="":
+			end = claw + claw.direction_to(m.target) * minf(25,claw.distance_to(m.target))*part
 		for i in 6:
 			var u:=i/5.0
 			lash.append(claw.lerp(end,u)+Vector2(0,4.0*sin(u*PI)*sin(d.elapsed*6)))
@@ -179,7 +187,8 @@ func prepare(f, m: Dictionary) -> void:
 	m.round = int(m.round) + 1
 	m.duration = maxf(0.68, float(profile.warn) * (0.89 if m.phase2 else 1.0) / float(m.get("attack_speed",1.0)))
 	m.timer = m.duration
-	if District.prepare(self,f,m):
+	Pursuit.lock(self,m)
+	if District.prepare(self,f,m) or Pursuit.prepare(self,f,m):
 		Sound.fx("charge")
 		return
 	var dir := float(m.flow) * face
@@ -377,9 +386,11 @@ func finish(f, m: Dictionary) -> void:
 		if no == 16 and m.phase2:
 			# Evading all marked echoes returns a pulse to the clock.
 			f.dive.view.beam(m.target, m.p, Color("ffc668"), 1.4, 0.22)
+	Pursuit.finish(f,m)
 	m.lanes = []
 
 
 func draw(f, c: CanvasItem, t: float, m: Dictionary) -> void:
+	Wake.draw(self,f,c,t,m)
 	_stage.draw(self, f, c, t, m)
 	District.draw(c,m,m.p-f.dive.view.cam,t)

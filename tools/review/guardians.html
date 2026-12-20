@@ -65,11 +65,11 @@ h2{font-size:24px}.actions{font-size:15px}.bar{width:58px}}
 <details open><summary>测试与读档方式</summary>
 <p>每行是独立的正式大地图。断层吞掘者在故事星 42，其余由无尽星球种子生成。开局预置三条线索、四级脉冲枪、四级疾速齿轮和缓冲甲片、二阶猎潮甲及满级下潜装备。以每秒 60 个物理步自动操作，读取战斗状态躲避预警，不代表真人水平。</p>
 <p>两种打法从同一满血守卫存档出发。走位战在中途写盘重进，计时从进场到击杀。有效输出按开火且守卫掉血的同帧累计武器间隔，间隔重叠只计一次。若落石恰好与空枪同帧，可能多算一发。返航后再次读档，核对地心焰、图鉴、遗物、装饰和探索记录。</p>
-<p>视频按编号播放，每段约 3.67 秒。游戏照常运算，每秒渲染 12 个不同画面，输出 24 帧视频。配乐和音效来自游戏，后期混音。完整计时与存档见配套验收包。</p>
+<p>视频按编号播放，每段约 5.92 秒。游戏照常运算，每秒渲染 12 个不同画面，输出 24 帧视频。配乐和音效来自游戏，后期混音。完整计时与存档见配套验收包。</p>
 </details>
 </main>
 <script>
-const rows=@DATA@, $=id=>document.getElementById(id),film=$('film'),segment=88/24,ratio=r=>r.battle.effective/r.battle.time;
+const rows=@DATA@, $=id=>document.getElementById(id),film=$('film'),segment=@FRAMES@/24,ratio=r=>r.battle.effective/r.battle.time;
 const clock=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0');
 const integer=x=>Number(x).toLocaleString('zh-CN'),sum=k=>rows.reduce((a,r)=>a+r.battle[k],0);
 function mediaUrl(encoded,type){

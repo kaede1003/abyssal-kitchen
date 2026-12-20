@@ -521,7 +521,8 @@ func _bearing() -> void:
 	var color := ALERT if amount >= 0.97 else (Dial.SEA if dive.suspended else Color("ffcb73"))
 	Dial.backing(self, NAVIGATOR)
 	Journal.minimap(self, dive, MINI)
-	Dial.readout(self, Vector2(1308, 44), title, 22, Color("ceebf5") if _active != "position" else Dial.CYAN, HORIZONTAL_ALIGNMENT_RIGHT)
+	var label_px:=L10n.fit(UI.FONT,L10n.t(title),120,22,10)
+	Dial.readout(self, Vector2(1308, 44), title, label_px, Color("ceebf5") if _active != "position" else Dial.CYAN, HORIZONTAL_ALIGNMENT_RIGHT)
 	Dial.readout(self, Vector2(1284, 79), str(dive.depth), figure_px(32), Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
 	Dial.readout(self, Vector2(1302, 82), "m", 20, Dial.FG)
 	if _active == "rope":
@@ -541,7 +542,7 @@ func _bearing() -> void:
 		var label:="喷气   %.2f s"%dive.jet_fuel
 		var r:=Rect2(1187,257,226,37)
 		Dial.backing(self,r,11.)
-		Dial.readout(self,Vector2(1257,275),label,figure_px(17),tint)
+		Dial.readout(self,Vector2(1257,275),label,L10n.fit(UI.FONT,L10n.t(label),130,figure_px(17)),tint)
 		var x:=1334.
 		draw_rect(Rect2(x,272,67,7),Color("365167"))
 		draw_rect(Rect2(x,272,67*fuel,7),tint)
@@ -581,7 +582,8 @@ func _magazine() -> void:
 			var tint:=tone if k<slot.loaded else Color("40536a")
 			draw_rect(Rect2(at,Vector2(pitch-3,15)),tint)
 			draw_rect(Rect2(at+Vector2(1,-2),Vector2(pitch-5,2)),tint.lightened(.15))
-	Dial.readout(self,Vector2(x+27,y),Game.Arsenal.Magazines.counter(Game.s,id),18,
+	var charge:=Game.Arsenal.Magazines.counter(Game.s,id)
+	Dial.readout(self,Vector2(x+27,y),charge,L10n.fit(UI.FONT,L10n.t(charge),92,18,10),
 		ALERT if slot.loaded==0 and slot.wait<=0 else Dial.WHITE)
 
 
@@ -661,7 +663,7 @@ func _guardian() -> void:
 	var label:=mid-Vector2(0,35)
 	var title:=_title()
 	Dial.readout(self,label,title,25,Dial.WHITE)
-	var inset:=UI.FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x*.5+21
+	var inset:=UI.FONT.get_string_size(L10n.t(title),HORIZONTAL_ALIGNMENT_LEFT,-1,25).x*.5+21
 	for side in [-1,1]:
 		var dx:=Vector2(side,0)
 		var jewel:=mid+dx*(width*.5+4)
@@ -683,7 +685,8 @@ func _status() -> void:
 		var burn:="毒水" if dive.ambience.liquid_contact else "毒雾"
 		var hue:=Color("d8ef81")
 		Dial.backing(self,Rect2(208,120,196,36),12.)
-		Dial.readout(self,Vector2(306,137),burn+"  −%d / 秒"%dive.ambience.corrosion,figure_px(19),hue)
+		var poison:=burn+"  −%d / 秒"%dive.ambience.corrosion
+		Dial.readout(self,Vector2(306,137),poison,L10n.fit(UI.FONT,L10n.t(poison),182,figure_px(19)),hue)
 	if dive.recovering:
 		line = "返航中"
 		tint = Dial.SEA
@@ -705,7 +708,29 @@ func _status() -> void:
 		line = "牵引绳已绷紧"
 		tint = Dial.WARM
 	if not line.is_empty():
-		Dial.caption(self, Vector2(720, 141 if _in_battle else (619 if _regions.magazine.visible else 666)), line, figure_px(21), tint, 7)
+		Dial.caption(self, Vector2(720, 141 if _in_battle else (619 if _regions.magazine.visible else 666)), line, L10n.fit(UI.FONT,L10n.t(line),810,figure_px(21)), tint, 7)
+
+
+# Keep the face, the cable and telegraphs visible at automatic fire rates.
+# A short burst has one running total. Breaking a plate, blocking or picking
+# up the core still gets a separate caption through float_text.
+func guardian_hit(at:Vector2,value:int,prefix:String,ink:Color)->void:
+	var total:=value
+	var count:=1
+	for i in range(_notes.size()-1,-1,-1):
+		var old:Dictionary=_notes[i]
+		if not old.has("volley"):continue
+		if old.age<.29 and old.volley<4 and old.prefix==prefix:
+			total+=int(old.total)
+			count+=int(old.volley)
+		_notes.remove_at(i)
+	var sign_x:=1. if at.x>=dive.actor.x else -1.
+	var p:=at+Vector2(sign_x*39.,-12.)
+	var label:=prefix+str(total)
+	if count>1:label="连击 "+str(total)
+	if _notes.size()>=9:_notes.pop_front()
+	_notes.append({"p":p,"text":label,"age":0.,"color":ink,
+		"volley":count,"prefix":prefix,"total":total})
 
 
 func float_text(p: Vector2, text: String, color: Color, pickup: bool = false) -> void:
@@ -734,10 +759,16 @@ func _floaters() -> void:
 	for note in _notes:
 		var p: Vector2 = (note.p - dive.view.cam) * 3.0 - Vector2(0, 49.0 + 63.0 * note.age)
 		var alpha := clampf((1.04 - note.age) / 0.3, 0.0, 1.0)
-		var width := UI.FONT.get_string_size(note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+		if note.has("volley"):
+			if note.age>=.58:continue
+			p.x=clampf(p.x,85.,1355.)
+			p.y=clampf(p.y,165.,657.)
+			alpha=1.-smoothstep(.29,.58,note.age)
+		var translated:=L10n.t(note.text)
+		var width := UI.FONT.get_string_size(translated, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 		var start := (p + Vector2(-width * 0.5, 7)).round()
-		draw_string_outline(UI.FONT, start, note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, 6, Color(Dial.BLACK, alpha))
-		draw_string(UI.FONT, start, note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(note.color, alpha))
+		draw_string_outline(UI.FONT, start, translated, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, 6, Color(Dial.BLACK, alpha))
+		draw_string(UI.FONT, start, translated, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(note.color, alpha))
 
 
 func book_back()->bool:

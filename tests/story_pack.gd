@@ -1,0 +1,195 @@
+extends Node
+## Compile the driven campaign's checkpoints and inputs into indexed scenes.
+## The raw files are produced by story_trace.tscn. All positions and combat
+## outcomes belong to the normal simulation. Only presentation pauses and
+## section labels are added here. --prefix=N writes a partial test reel.
+const Tape=preload("res://game/replay/tape.gd")
+const Commands=preload("res://game/replay/actions.gd")
+const Nav=preload("res://game/core/navigation.gd")
+const Shift=preload("res://game/food/shift.gd")
+const Kit=preload("res://game/core/outfit.gd")
+const Names:={0:"寻矿与采鲜",26:"镜钳岩蟹",48:"月白蚌",58:"逐金鼹王",72:"毒沼琥珀",92:"焚脉傀儡",115:"焰心果",144:"古门 · 断层吞掘者",209:"失重船坞 · 旧日回声"}
+const Sections:={"intro":"胡椒号迫降","ending":"重燃引擎","credits":"制作名单与结局","space":"无尽航行 · 驶往外环","landing":"新星球着陆"}
+var source:=""
+var target:=""
+var limit:=0
+var tape:=Tape.new()
+var pending:Dictionary={}
+var counts:={}
+var error:=""
+
+
+func _ready()->void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--trace-to="):source=arg.trim_prefix("--trace-to=")
+		if arg.begins_with("--output="):target=arg.trim_prefix("--output=")
+		if arg.begins_with("--prefix="):limit=int(arg.trim_prefix("--prefix="))
+	var ok:=source.is_absolute_path() and target.is_absolute_path() and _pack()
+	if not ok:
+		push_error("Story reel failed: "+tape.error+" "+error)
+		tape.close()
+	else:
+		print("STORY REEL ",tape.info.total," ticks, ",tape.info.parts.size()," scenes · ",counts)
+	await Sound.shutdown()
+	get_tree().quit(0 if ok else 1)
+
+
+func _pack()->bool:
+	if not tape.create(target,"从坠机到星海" if limit==0 else "赤霞 · 前段核验",42):return false
+	var index:=0
+	for file in DirAccess.get_files_at(source):
+		if not file.ends_with(".json"):continue
+		if limit>0 and index>=limit:break
+		error=file
+		if not file.begins_with("%04d-"%index):return false
+		var raw:Variant=JSON.parse_string(FileAccess.get_file_as_string(source.path_join(file)))
+		if not raw is Dictionary:return false
+		var part:Dictionary=Game.storage._as_ints(raw)
+		if not Game.storage._valid(part.state):return false
+		if part.phase=="base":
+			if not _camp(part):return false
+		else:
+			if not _flush():return false
+			match part.phase:
+				"dive":
+					if not _dive(part):return false
+				"dinner":
+					if not _meal(part):return false
+				_:_cinema(part)
+			if not _write(part):return false
+		index+=1
+	if not _flush():return false
+	if not limit and (not counts.has_all(["intro","ending","credits","space","landing"]) or counts.get("dive",0)!=counts.get("dinner",0)):return false
+	return tape.finish() and tape.open(target)
+
+
+func _write(part:Dictionary)->bool:
+	var s:Dictionary=part.state
+	if part.phase not in Sections:
+		part.title=("第%d天 · "%s.day if s.mode=="story" else "无尽 · ")+part.title
+	part.extra["motion"]=true
+	part.extra["hints"]=true
+	for entry in part.events:
+		if not Commands.valid(part.phase,entry[1],entry[2]):
+			error+=str(entry)
+			return false
+	if not tape.append(part):return false
+	counts[part.phase]=counts.get(part.phase,0)+1
+	print("REEL ",tape.info.parts.size()-1," ",part.phase," ",part.title," · ",part.ticks," · ",part.events.size())
+	return true
+
+
+func _flush()->bool:
+	if pending.is_empty():return true
+	var ok:=_write(pending)
+	pending={}
+	return ok
+
+
+func _step(data:Array,hold:int)->void:
+	pending.events.append([pending.ticks,"story",data])
+	pending.ticks+=hold
+
+
+func _camp(part:Dictionary)->bool:
+	var s:Dictionary=part.state
+	var extra:Dictionary=part.extra
+	var action:String=extra.get("action","")
+	var evening:bool=s.evening
+	var idle:=action.is_empty() and not extra.has("shaft") and not evening
+	if not pending.is_empty() and (pending.state.day!=s.day or pending.state.world.district!=s.world.district or idle or extra.has("shaft")):
+		if not _flush():return false
+	if pending.is_empty():
+		pending=part
+		pending.ticks=0
+		pending.title="返航清单" if evening else "出发前的整备"
+		if not s.debrief.is_empty():
+			pending.ticks=120
+			_step(["dismiss"],24)
+	if extra.has("shaft"):
+		var x:int=extra.shaft
+		pending.title="移泊 · "+("中央井" if x==0 else ("东 %d 井"%x if x>0 else "西 %d 井"%-x))
+		pending.ticks+=50
+		_step(["well",x],194 if s.site_x!=x else 56)
+		return _flush()
+	if idle:
+		pending.title="第二天的清晨"
+		pending.ticks=225
+		return _flush()
+	if action.is_empty():return true
+	var id:String=extra.args[0] if not extra.args.is_empty() else ""
+	_step(["book",action,id],40 if action=="buy" else 88)
+	match action:
+		"buy":_step(["trade",id,extra.args[1]],28)
+		"upgrade":
+			var name_text:String=Kit.LABEL[id] if id in Kit.IDS else Game.Catalog.GEAR.get(id,Game.Catalog.SHOP.get(id))[0]
+			pending.title="整备 · "+name_text
+			_step(["gear",id],47)
+		"repair":
+			pending.title="船坞 · "+Game.Catalog.REPAIRS[s.repaired][0]
+			_step(["repair"],77)
+		"fuel":
+			pending.title="船坞 · 提炼星酵"
+			for j in 3:_step(["fuel"],38)
+		"launch":
+			pending.title="收舱启航"
+			_step(["leave"],132)
+			_step(["launch"],0)
+		_:return false
+	return true
+
+
+func _dive(part:Dictionary)->bool:
+	var goal:int=part.extra.goal
+	part.title=Names.get(goal,part.title)
+	part.title+=" · %d 米"%part.extra.depth
+	for entry in part.events:
+		if entry[1] not in ["d","recall","dive"]:
+			entry[2].push_front(entry[1])
+			entry[1]="dive"
+	return true
+
+
+func _meal(part:Dictionary)->bool:
+	var info:Dictionary=part.extra
+	var dish:String=info.selected
+	info["driver"]="story"
+	part.title="晚市 · "+Game.Catalog.RECIPES[dish].name
+	var prep:=113
+	if not info.course.is_empty():
+		var chef:=Shift.Chef.IDS.find(info.course)
+		if chef<0:return false
+		part.events.append([20,"key",[KEY_K]])
+		part.events.append([75,"key",[KEY_1+chef]])
+		part.events.append([205,"key",[KEY_ENTER]])
+		prep=258
+	else:
+		part.events.append([26,"key",[KEY_1+Shift.DISHES.find(dish)]])
+	if info.tasting>=0:
+		part.events.append([prep-20,"key",[Shift.Tasting.KEYS[info.tasting]]])
+		prep+=65
+	part.events.append([prep,"key",[KEY_ENTER]])
+	for tick in range(0,part.ticks,12):
+		part.events.append([prep+tick+1,"story",["serve"]])
+	part.ticks+=prep+123
+	return true
+
+
+func _cinema(part:Dictionary)->void:
+	part.title=Sections.get(part.phase,part.title)
+	match part.phase:
+		"intro":part.ticks=960
+		"ending":part.ticks=336
+		"credits":
+			part.ticks=650
+			part.events.append([part.ticks,"key",[KEY_ENTER]])
+		"space":
+			var copy:Dictionary=part.state.duplicate(true)
+			Nav.start(copy,4)
+			var arrival:=ceili(copy.flight.duration*60.)
+			part.events.append([0,"key",[KEY_5]])
+			part.events.append([arrival+90,"key",[KEY_L]])
+			part.ticks=arrival+91
+		"landing":
+			part.ticks=491
+			part.events.append([part.ticks,"key",[KEY_ENTER]])

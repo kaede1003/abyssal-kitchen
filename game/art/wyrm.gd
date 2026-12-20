@@ -150,7 +150,7 @@ func _warning(squad, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> vo
 	var target: Vector2 = (m.target - cam).round()
 	var alpha := 0.52 + 0.47 * fraction
 	var warning := ICE if m.brace else DANGER
-	if m.pattern=="bore":
+	if m.pattern in ["bore","fault"]:
 		pass
 	elif m.pattern == "laser":
 		target = (squad.beam_end(m) - cam).round()
@@ -207,7 +207,8 @@ func draw(squad, c: CanvasItem, t: float, m: Dictionary) -> void:
 	if m.state == "charge":
 		_warning(squad, c, m, cam, t)
 	if m.get("roving",false):
-		Borer.draw(c,self,m,cam,t)
+		if m.pattern=="fault":Borer.Fault.draw(squad,c,self,m,cam,t)
+		else:Borer.draw(c,self,m,cam,t)
 	if blow > 0.0:
 		_flare(c, tip - cam, 19 * blow, FLAME)
 

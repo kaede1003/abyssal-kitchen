@@ -49,7 +49,7 @@ static func run(d,dt:float,m:Dictionary)->void:
 		if m.get("roving",false):
 			# Both the laser and the burrow target a locked lane. Don't
 			# drop through it until the attacking head has passed the shaft.
-			var incoming:bool=m.state=="charge" or m.pattern=="laser" or (m.p.x-at.x)*m.heading<34.
+			var incoming:bool=m.state=="charge" or m.pattern in ["laser","fault"] or (m.p.x-at.x)*m.heading<34.
 			if incoming:target=center+Vector2(0,-107 if center.y-m.target.y<65. else -20)
 		elif m.has("lanes") and not m.lanes.is_empty():
 			target=_lane(m,center,at)

@@ -210,7 +210,7 @@ func _caption() -> void:
 	var target := int(medal.count)
 	var value := clampi(int(progress.get(medal.id, 0)), 0, target)
 	var note := "%d / %d" % [value, target]
-	var copy := [medal.name, medal.description, note]
+	var copy := [L10n.t(medal.name), L10n.t(medal.description), note]
 	var colors := [GOLD, LIGHT, GOLD if complete[hovered] else STEEL]
 	var widths := PackedFloat32Array()
 	var width := 0.0

@@ -49,7 +49,7 @@ static func landing(host:Control,r:Rect2,word:String,icon:String,click:Callable,
 	return Breeze.key(host,r,click,tip,func(b):
 		var hot:bool=b.is_hovered()
 		var p:=Vector2(0,b.size.y*.5+(2 if b.button_pressed else (-2 if hot else 0)))
-		var span:=UI.FONT.get_string_size(word,0,-1,25).x
+		var span:=minf(b.size.x-58.,UI.FONT.get_string_size(L10n.t(word),0,-1,25).x)
 		var x:float=(b.size.x-span-46.0)*.5
 		if hot:haze(b,p+Vector2(b.size.x*.5,0),Vector2(b.size.x*.56,36),Color(GOLD,.18))
 		UI.Cast.item(b,p+Vector2(x+15,0),icon,3.15)
@@ -200,9 +200,9 @@ static func destination(c:CanvasItem,s:Dictionary,i:int,over:bool) -> void:
 	# One row for the site and its landing gift. The second row previews
 	# the active ship's exposure before the player commits any fuel.
 	var title:=str(r.planet)
-	var w:=UI.FONT.get_string_size(title,0,-1,24).x
+	var w:=minf(174.,UI.FONT.get_string_size(L10n.t(title),0,-1,24).x)
 	var biome:=str(C.BIOMES[r.biome])
-	var world_w:=UI.FONT.get_string_size(biome,0,-1,21).x
+	var world_w:=minf(163.,UI.FONT.get_string_size(L10n.t(biome),0,-1,21).x)
 	var start:=x+10
 	Breeze.text(c,Vector2(start,y),title,24,AQUA if here else GOLD,w+5)
 	Breeze.text(c,Vector2(start+w+18,y-1),biome,21,FOG,world_w+4)
@@ -213,11 +213,11 @@ static func destination(c:CanvasItem,s:Dictionary,i:int,over:bool) -> void:
 	elif not origin:
 		Breeze.text(c,Vector2(start+w+world_w+41,y-1),"重访",21,FOG,64)
 	weather(c,Vector2(start+13,y+27),info.index)
-	Breeze.text(c,Vector2(start+38,y+35),info.sky,21,FOG,115)
-	var device_x:=start+151
+	Breeze.text(c,Vector2(start+38,y+35),info.sky,21,FOG,100)
+	var device_x:=start+166
 	c.draw_texture_rect(Art.texture(info.icon),Rect2(device_x-21,y+6,42,42),false)
 	var state: String=("已配 " if info.safe else "需装 ")+str(info.module)
-	Breeze.text(c,Vector2(device_x+25,y+35),state,21,AQUA if info.safe else PINK,257)
+	Breeze.text(c,Vector2(device_x+25,y+35),state,21,AQUA if info.safe else PINK,233)
 	if not over:return
 	var action:="出发地" if origin else ("已入轨" if here else ("单击飞往" if cost<=s.fuel else "燃料不足"))
 	var tone:=FOG if origin else (AQUA if here else (GOLD if cost<=s.fuel else PINK))
@@ -242,7 +242,7 @@ static func arrival(c:CanvasItem,s:Dictionary) -> void:
 	var r:Dictionary=s.routes[s.flight.at]
 	var info:=forecast(s,r)
 	var x:=660.
-	var width:=UI.FONT.get_string_size(r.planet,0,-1,24).x
+	var width:=minf(144.,UI.FONT.get_string_size(L10n.t(r.planet),0,-1,24).x)
 	plate(c,Rect2(x-173,719,346,70))
 	Breeze.text(c,Vector2(x-20-width,763),r.planet,24,AQUA,width+4)
 	weather(c,Vector2(x+16,754),info.index)
@@ -252,12 +252,14 @@ static func arrival(c:CanvasItem,s:Dictionary) -> void:
 static func flight(page:Control,entry:bool,caption:String,next:Callable) -> Array:
 	Breeze.tint(page,Rect2(0,0,1440,149),Color("090f20dc"))
 	Breeze.tint(page,Rect2(0,622,1440,188),Color("080c1cf1"),true)
-	var title_width:=UI.FONT.get_string_size(Game.s.planet,0,-1,25).x
-	var title:=Breeze.backplate(page,Rect2(19,15,169+title_width,69))
+	var heading:="着陆" if entry else "离港"
+	var title_width:=UI.FONT.get_string_size(L10n.t(Game.s.planet),0,-1,25).x
+	var gap:=maxf(66.,UI.FONT.get_string_size(L10n.t(heading),0,-1,24).x+2.)
+	var title:=Breeze.backplate(page,Rect2(19,15,103+gap+title_width,69))
 	title.name="FlightTitle"
 	UI.icon(page,"ship",Vector2(56,49),3.4)
-	Breeze.label(page,"着陆" if entry else "离港",Rect2(93,23,66,53),24,AQUA)
-	Breeze.label(page,Game.s.planet,Rect2(165,23,382,53),25,WHITE)
+	Breeze.label(page,heading,Rect2(93,23,gap,53),24,AQUA)
+	Breeze.label(page,Game.s.planet,Rect2(99+gap,23,382,53),25,WHITE)
 	var footer:=Breeze.backplate(page,Rect2(456,706,528,74))
 	footer.name="FlightFooter"
 	var status:=Breeze.label(footer,caption,Rect2(21,5,358,63),23,WHITE,UI.CENTER)

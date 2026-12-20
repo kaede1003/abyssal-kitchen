@@ -91,11 +91,21 @@ static func _balloon(c: CanvasItem, radii: Vector2, tail: Vector2, alarm: bool) 
 static func dialogue(c: CanvasItem, p: Vector2, tail: Vector2, lines: Array, clock: float, zoom: float, reduced: bool, alarm := false) -> void:
 	if clock < 0.0:
 		return
-	var n := 0
-	for line: String in lines:
-		n = maxi(n,line.length())
-	var size := 36
-	var radius := Vector2(n*size*.5+39,lines.size()*22+27)
+	# The bubble has to fit the narrowest pose of the moving panel.
+	# Measure on the fallback font too. A long translation should shrink
+	# inside the bubble instead of covering the pilot or the next panel.
+	var printed:=PackedStringArray()
+	var width_limit:=0.
+	var widest:=0.
+	var size:=36
+	for line:String in lines:
+		var translated:=L10n.t(line)
+		printed.append(translated)
+		width_limit=maxf(width_limit,line.length()*36.)
+		widest=maxf(widest,FONT.get_string_size(translated,0,-1,size).x)
+	var available:=width_limit if L10n.current in ["zh_CN","zh_TW"] else maxf(width_limit,223.)
+	if widest>available:size=maxi(16,floori(size*available/widest))
+	var radius:=Vector2(maxf(width_limit,minf(available,widest))*.5+39,lines.size()*22+27)
 	var pop := 1.0
 	if not reduced:
 		pop = .58+.42*smoothstep(0,.108,clock) + .10*sin(clampf(clock/.23,0,1)*PI)
@@ -119,14 +129,18 @@ static func dialogue(c: CanvasItem, p: Vector2, tail: Vector2, lines: Array, clo
 		if beats.is_empty():visible=1+floori(clock/.15)
 	var y := 14.0-(lines.size()-1)*22.0
 	for index in lines.size():
-		var line: String = lines[index]
-		var text := line.substr(0,maxi(0,visible))
-		var width := FONT.get_string_size(line,0,-1,size).x
-		var tint := Color("b33221") if index>0 and (alarm or line.contains("开张")) else KEY
-		# Full-width punctuation has empty space on the right.
-		var at := Vector2(-width*.5+7,y)
+		var line:String=lines[index]
+		var localized:=printed[index]
+		# A translated phrase finishes on the last voiced beat of the
+		# original line even when its character count differs.
+		var count:=ceili(localized.length()*clampf(float(visible)/line.length(),0.,1.))
+		var text:=localized.left(count)
+		var width:=FONT.get_string_size(localized,0,-1,size).x
+		var tint:=Color("b33221") if index>0 and (alarm or line.contains("开张")) else KEY
+		var inset:=7 if L10n.current in ["zh_CN","zh_TW","ja"] else 0
+		var at:=Vector2(-width*.5+inset,y+(size-36)*.35)
 		c.draw_string(FONT,at.round(),text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,tint)
-		visible -= line.length()
+		visible-=line.length()
 		y += 44
 	c.draw_set_transform(Vector2.ZERO)
 
@@ -135,7 +149,12 @@ static func lettering(c: CanvasItem, p: Vector2, text: String, size: int, angle:
 	if clock < 0:
 		return
 	var scale := 1.0 if reduced else .62+.38*smoothstep(0,.12,clock)+.18*sin(PI*clampf(clock/.27,0,1))
-	var width := FONT.get_string_size(text,0,-1,size).x
+	var original_width:=FONT.get_string_size(text,0,-1,size).x
+	text=L10n.t(text)
+	var width:=FONT.get_string_size(text,0,-1,size).x
+	if width>original_width and width>0.:
+		size=maxi(16,roundi(size*original_width/width))
+		width=FONT.get_string_size(text,0,-1,size).x
 	var position := Vector2(-width*.5+size*.15,size*.35)
 	var back := RED if warm else Color("16b4cc")
 	var front := GOLD if warm else BLUE

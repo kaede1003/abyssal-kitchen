@@ -10,6 +10,7 @@ var captured:=0
 
 func _ready()->void:
 	Game.test_mode=true
+	Game.settings.motion=true
 	Sound.set_levels(0,0,0)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots=") and DisplayServer.get_name()!="headless":
@@ -93,15 +94,22 @@ func _encounter(n:int,at:Vector2i)->void:
 	check(not f.mobs.has(m) and Game.s.stats.kills==kills+1,key+" one kill and no target")
 	check(f.aftermath.events.size()==1,key+" one defeat event")
 	check(cues.is_empty() if boss else (cues.size()==1 and cues[0].who==null),key+" entrance is cancelled on defeat")
+	var total:=117
 	if boss:
 		var event:Dictionary=f.aftermath.events[0]
+		total=ceili(event.life/DT)+2
+		check(event.code==n and event.life>=2.1 and event.life<=3.60,key+" resident-specific lifespan")
 		check(event.variant==(0 if n==14 else n) and event.drop>=0,key+" posed body copied")
 		check(f.aftermath.focus>0,key+" retains camera")
 	_step(25 if boss else 12)
 	await _shot(key+"-2")
 	_step(32 if boss else 20)
 	await _shot(key+"-3")
-	_step(60)
+	if boss:
+		_step(total-57-6)
+		check(f.aftermath.events.size()==1 and f.aftermath.events[0].phase==4,key+" final echo after the old cutoff")
+		_step(6)
+	else:_step(60)
 	check(f.aftermath.events.is_empty() and f.aftermath.focus==0 and cues.is_empty(),key+" no remaining cue")
 	if n in [4,14,58]:await _shot(key+"-4")
 	if not boss:

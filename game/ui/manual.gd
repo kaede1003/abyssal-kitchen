@@ -211,7 +211,7 @@ func _refresh(animate: bool) -> void:
 	_paper.accessibility_name = ("手柄手册  " if gamepad else "随船手册  ")+NAMES[chapter]
 	var content := PackedStringArray()
 	for note in _lessons():
-		content.append("　".join(note).replace("@",""))
+		content.append("　".join([L10n.t(note[0]),L10n.t(note[1]),L10n.t(note[2])]).replace("@",""))
 	_paper.accessibility_description = "\n".join(content)
 	_paper.queue_redraw()
 	_detail.queue_redraw()
@@ -255,7 +255,7 @@ func _draw_ink() -> void:
 	for i in 6:
 		var note: Array = lessons[i]
 		var p := _origin(i)
-		var length := UI.FONT.get_string_size(note[0],0,-1,26).x
+		var length := minf(380.,UI.FONT.get_string_size(L10n.t(note[0]),0,-1,26).x)
 		Pen.brush(c,Rect2(p.x-5,p.y-12,length+15,19),Color(Pen.AMBER,.37))
 		Pen.text(c,p,note[0],384,26,Pen.INK)
 		_line(p+Vector2(0,40),note[1])
@@ -265,7 +265,7 @@ func _draw_ink() -> void:
 func _line(p: Vector2, copy: String) -> void:
 	# Split at the accent marks to keep the red ink and its pencil underline
 	# on the same physical key as the sentence resizes.
-	var parts := copy.split("@")
+	var parts := L10n.t(copy).split("@")
 	var fs := 22
 	var widths := PackedFloat32Array()
 	while true:
@@ -275,7 +275,7 @@ func _line(p: Vector2, copy: String) -> void:
 			var w := UI.FONT.get_string_size(part,0,-1,fs).x
 			widths.append(w)
 			width+=w
-		if width<=399 or fs==19:break
+		if width<=399 or fs==14:break
 		fs-=1
 	for i in parts.size():
 		if parts[i].is_empty():continue

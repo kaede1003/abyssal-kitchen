@@ -236,6 +236,7 @@ func _process(dt:float) -> void:
 
 
 func _letter(p:Vector2, value:String, fs:int, color:Color, width:float, align:=HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	value=L10n.t(value)
 	while fs>15 and UI.FONT.get_string_size(value,0,-1,fs).x>width:fs-=1
 	draw_string(UI.FONT,p.round(),value,align,width,fs,color)
 

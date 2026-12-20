@@ -33,6 +33,8 @@ var s: Dictionary
 var settings := {"master":0.9,"music":0.8,"fx":1.0,"fullscreen":false,"window_width":0,"motion":true,"hints":true,"large_text":false,"autopause":true}
 var slot: int = 0
 var test_mode: bool = false
+var replay_sink = null
+var replay_playing := false
 var playing: bool = false
 const PlayClock=preload("res://game/core/play_clock.gd")
 var play_clock:PlayClock
@@ -58,7 +60,7 @@ func _ready() -> void:
 	_import_prior()
 
 func save_settings() -> void:
-	if test_mode:
+	if test_mode or replay_playing:
 		return
 	var cfg := ConfigFile.new()
 	for k in settings:
@@ -180,6 +182,7 @@ func _start_run(mode:String,seed_id:int,save_slot:int,look:int,hull:int,full_map
 	phase_changed.emit(s.phase)
 
 func read_slot(save_slot: int) -> bool:
+	if replay_playing:return false
 	var loaded := storage.load_slot(save_slot)
 	if loaded.is_empty():
 		return false
@@ -224,7 +227,7 @@ func read_slot(save_slot: int) -> bool:
 	return true
 
 func save_game(replace: bool=false) -> bool:
-	if test_mode or not playing:
+	if test_mode or not playing or replay_playing:
 		return true
 	s.saved_at = int(Time.get_unix_time_from_system())
 	var ok := storage.write(slot,s,replace)

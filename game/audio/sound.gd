@@ -7,7 +7,7 @@ const MUSIC := ["title","intro","base","dinner","credits","space"]
 const SHAFT := ["dive","depths","battle","boss"]
 const EFFECTS := [
 	"click","back","select","deny","buy","upgrade","launch","open","type",
-	"step","dig","break","pickup","splash","swing","shoot","hit","hurt",
+	"step","dig","break","break2","pickup","splash","swing","shoot","hit","hurt",
 	"death","alarm","rope","jump","roar","win","bell","cook","serve","angry",
 	"cash","clue","achievement","whoosh","tea","bomb","hiss","charge","blast",
 	"bubble","seal","landing","servo","thruster",

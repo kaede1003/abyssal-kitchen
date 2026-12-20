@@ -102,7 +102,8 @@ func _osseous_damage() -> void:
 	check(prev==6 and loaded and Game.s.boss_dead,"Real shots and repositioning can finish all six groups")
 	check(d.actor.distance_to(source)>15.0,"Winch changes the player's altitude")
 	check(d.fauna.aftermath.focus>0 and not d.fauna.aftermath.events.is_empty(),"The final death has a distinct aftermath")
-	for i in 115:d.advance(DT)
+	var span:float=d.fauna.aftermath.events[-1].life
+	for i in ceili(span/DT)+3:d.advance(DT)
 	check(d.fauna.aftermath.focus==0 and d.fauna.aftermath.events.is_empty(),"The remains settle and expire")
 	check(Game.count("core",true)==1,"One real core, no fragment rewards")
 

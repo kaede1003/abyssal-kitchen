@@ -59,6 +59,7 @@ static func scale_bar(c: CanvasItem, area: Rect2, ratio: float, tint: Color, tic
 
 
 static func caption(c: CanvasItem, center: Vector2, text: String, px: int, tint := PAPER, ink := 0) -> void:
+	text=L10n.t(text)
 	var w := UI.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var start := (center + Vector2(-w * 0.5, px * 0.35)).round()
 	if ink > 0:
@@ -100,6 +101,7 @@ static func shadow(c: CanvasItem, center: Vector2, size: Vector2, tint: Color) -
 
 static func readout(c: CanvasItem, p: Vector2, text: String, px: int, tint := WHITE,
 		align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
+	text=L10n.t(text)
 	var width := UI.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var dx := 0.5 if align == HORIZONTAL_ALIGNMENT_CENTER else (1.0 if align == HORIZONTAL_ALIGNMENT_RIGHT else 0.0)
 	var start := (p + Vector2(-width * dx, px * 0.35)).round()

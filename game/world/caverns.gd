@@ -7,6 +7,7 @@ extends RefCounted
 const Relief = preload("res://game/world/cavern_volume.gd")
 const Artwork = preload("res://game/world/cavern_art.gd")
 const Strata = preload("res://game/world/cavern_physics.gd")
+const Sluice = preload("res://game/world/gate_sluice.gd")
 const Sites = preload("res://game/field/sites.gd")
 const Laws = preload("res://game/world/planet_laws.gd")
 const Land = preload("res://game/world/continent_terrain.gd")
@@ -39,6 +40,7 @@ var law_sites: Array[Dictionary] = []
 var gravity := 392.0
 var volume: Relief
 var physics: Strata
+var sluice:=Sluice.new()
 var sites: Sites
 var mainland: Land
 var gate: Vector2i
@@ -102,7 +104,7 @@ func layer_name(y: int) -> String:
 	return "星核裂隙"
 
 
-func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionary) -> void:
+func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionary, warden: String="") -> void:
 	seed_id = planet_seed
 	biome = clampi(planet_biome, 0, 2)
 	day = local_day
@@ -129,6 +131,8 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 	_grid.fill("rock")
 	gate = Vector2i(vault_column(seed_id, continental), ceiling)
 	vault = gate + Vector2i(0, 8)
+	sluice=Sluice.new()
+	sluice.configure(self,state,warden)
 	_rng.seed = hash(Vector2i(seed_id, biome))
 	var legacy := state.has("tunnels") or state.has("strata")
 	var old_profile := not continental and int(state.get("geology", 1 if legacy else 2)) == 1
@@ -157,6 +161,7 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 	if mainland != null:
 		mainland.stock(self)
 		preload("res://game/world/loose_strata.gd").seed_beds(self)
+		sluice.shape(self)
 	volume = Relief.new(_grid, width, gate, seed_id)
 	var saved: Dictionary = state.get("strata", {})
 	physics = Strata.new()
@@ -168,12 +173,14 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 	physics.native_roots(self)
 	_restore(physics.protected_cells(saved))
 	physics.setup(self, saved)
+	sluice.prime(self)
 	_spawn_life()
 	sync_save()
 
 
 func sync_save() -> void:
 	if not laws.is_empty():Laws.markers(self)
+	if sluice.id: _world["sluice"]=sluice.packed()
 	_world["tunnels"] = _holes
 	_world["strata"] = physics.packed()
 
@@ -275,6 +282,7 @@ func lift_pillars() -> void:
 	if physics.released:
 		return
 	physics.released = true
+	if sluice.id and not sluice.old_room:return
 	for side in [-6, 6]:
 		for j in range(2):
 			var index: int = (vault.y - j) * width + half_width + gate.x + side

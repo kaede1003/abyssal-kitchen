@@ -82,15 +82,37 @@ func _target() -> Vector2:
 	point.x += clampf(dive.vel.x * 0.21, -22, 22)
 	point.y += clampf(dive.vel.y * 0.085, -12, 14)
 	if dive.fauna.boss_active and dive.fauna.guardian.get("roving",false):
-		var guard:Dictionary=dive.fauna.guardian
-		var lead:Vector2=guard.p-dive.actor
-		# Follow the pilot past either wall. Only bias toward an incoming
-		# strike; a passing head cannot jerk the camera behind the player.
-		if guard.state=="charge":point.x+=clampf(lead.x*.19,-32,32)
-		point.y+=clampf(lead.y*.28,-41,18)
-	elif (dive.fauna.boss_active or dive.fauna.aftermath.focus>0) and not Game.s.world.get("fractured_doors",false):
+		# A wide pass can start outside a pilot-centred viewport. Keep the
+		# incoming drill in the side margin, with a dead zone over the shaft.
+		var delta:Vector2=dive.fauna.guardian.p-dive.actor
+		var lead:=Vector2(signf(delta.x)*clampf(absf(delta.x)-153.,0.,122.),
+			signf(delta.y)*clampf(absf(delta.y)-55.,0.,74.))
+		point=dive.actor-Vector2(240,132)+lead
+	elif dive.fauna.boss_active:
 		var arena: Vector2 = dive.center_of(dive.cave.vault)
 		point = Vector2(arena.x - 240, arena.y - 197)
+	elif not dive.fauna.aftermath.events.is_empty():
+		# Ease back to free movement as the embers fade. Pulling out of
+		# the chamber always releases the camera, even during a long finale.
+		for event in dive.fauna.aftermath.events:
+			if event.kind!="boss" or event.shell:continue
+			var body:Vector2=dive.fauna.aftermath.GateBody.center(event,clampf(event.age/event.life,0.,1.))
+			var delta:Vector2=body-dive.actor
+			var weight:=smoothstep(.0,.36,event.life-event.age)
+			if Game.s.world.get("fractured_doors",false):
+				var pair:=Vector2(clampf(delta.x*.61,-153,153),clampf(delta.y*.62,-79,85))
+				point=point.lerp(dive.actor-Vector2(240,131)+pair,weight)
+			else:
+				var stage:Vector2=dive.center_of(dive.cave.vault)-Vector2(240,197)
+				# A defeated canopy rises; the whale and furnace sink. Bias only
+				# the last part of a shot, without pushing the pilot off screen.
+				var lift:=smoothstep(.0,.40,event.age)
+				var rim:=clampf(body.y-stage.y,83.,192.)
+				stage.y+=clampf((body.y-stage.y-rim)*lift,-33.,33.)
+				var pilot:Vector2=dive.actor-stage
+				weight*=smoothstep(12.,42.,minf(pilot.y,270.-pilot.y))
+				point=point.lerp(stage,weight)
+			break
 	# Keep the entire tool and helmet inside the frame at the bedrock edge.
 	var left: float = -(dive.cave.half_width + 1) * dive.TILE
 	var right: float = (dive.cave.half_width + 2) * dive.TILE - 480

@@ -210,7 +210,7 @@ func paint(art, beast, f, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) 
 			c.draw_arc(b,6,-PI/2,-PI/2+TAU*maxf(q,0.01),15,LIGHT,1.1)
 		if key not in ["clock","eclipse","berry"]:
 			_glyph(art,c,a,b,key,q,i,tone,issued,t)
-	if beast.no == 12 and not m.has("fury"):
+	if beast.no == 12 and not m.has("fury") and m.get("hunt_move","")=="":
 		var p := Vector2(m.safe_x, beast.origin.y-5)-cam
 		c.draw_line(p-Vector2(22,0),p+Vector2(22,0),INK,6.3)
 		for j in 7:

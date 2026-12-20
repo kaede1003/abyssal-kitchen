@@ -172,7 +172,8 @@ func _draw() -> void:
 			Art.dashed(self,25,175+lift,w-50)
 	elif state == "leave" and not condition.text.is_empty():
 		Art.paper(self,Rect2(x-44,28,88,54),127+index)
-		draw_string(UI.FONT,Vector2(x-42,66),condition.text,UI.CENTER,84,19,ink)
+		var translated:=L10n.t(condition.text)
+		draw_string(UI.FONT,Vector2(x-42,66),translated,UI.CENTER,84,L10n.fit(UI.FONT,translated,84,19),ink)
 	# A thin polished clip remains on the rail after the check is collected.
 	var color := Art.GLASS if queued_now and state == "wait" else Art.HONEY
 	Art.rounded(self,Rect2(x-18,8,36,27),Color("542d37"),5)

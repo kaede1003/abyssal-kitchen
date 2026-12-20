@@ -24,6 +24,7 @@ var queue: Array[String] = []
 var last_save := 0.0
 var changing := false
 var running := false
+var replay
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -47,8 +48,12 @@ func _ready() -> void:
 	add_child(pad)
 	_mount("title")
 	running = true
+	replay=preload("res://game/replay/deck.gd").new()
+	add_child(replay)
+	replay.setup(self)
 
 func _mount(to: String) -> void:
+	if replay:replay.mounting(to)
 	if is_instance_valid(screen):
 		remove_child(screen)
 		screen.queue_free()
@@ -63,10 +68,11 @@ func _mount(to: String) -> void:
 	UI.place(self,screen,UI.RECT)
 	move_child(screen,0)
 	last_save = 0.0
+	if replay:replay.mounted()
 	Sound.music("space" if phase in ["ending","landing"] else phase)
 
 func transition(to: String) -> void:
-	if changing:
+	if Game.replay_playing or changing:
 		return
 	changing = true
 	if Game.play_clock:Game.play_clock.flush()
@@ -93,7 +99,7 @@ func _done() -> void:
 		transition(Game.s.phase)
 
 func _queue_toast(message: String) -> void:
-	if message.is_empty():
+	if message.is_empty() or Game.replay_playing:
 		return
 	if queue.size()>3:
 		queue.pop_front()
@@ -120,6 +126,7 @@ func _show_toast() -> void:
 	tw.tween_callback(displayed_toast.queue_free)
 
 func checkpoint() -> bool:
+	if Game.replay_playing:return true
 	if Game.play_clock:Game.play_clock.flush()
 	if not Game.playing:
 		return true
@@ -129,6 +136,7 @@ func checkpoint() -> bool:
 	return Game.save_game()
 
 func _process(delta: float) -> void:
+	if Game.replay_playing:return
 	if Game.play_clock:Game.play_clock.frame(self)
 	if changing or get_tree().paused:
 		return
@@ -148,6 +156,10 @@ func _process(delta: float) -> void:
 		_show_toast()
 
 func show_menu(id: String="pause") -> void:
+	if Game.replay_playing:return
+	if id=="replays" and replay:
+		replay.open_library()
+		return
 	if changing:
 		return
 	if is_instance_valid(menu):
@@ -181,6 +193,9 @@ func return_title() -> void:
 	transition("title")
 
 func quit_game(force: bool=false) -> void:
+	if replay:
+		replay.stop_playback(false)
+		replay.autosave()
 	if not force and not checkpoint():
 		show_menu("failed")
 		return
@@ -188,7 +203,7 @@ func quit_game(force: bool=false) -> void:
 	get_tree().quit()
 
 func _input(event: InputEvent) -> void:
-	if not running:
+	if not running or Game.replay_playing or (replay and replay.opened):
 		return
 	if changing:
 		get_viewport().set_input_as_handled()
@@ -212,6 +227,7 @@ func _input(event: InputEvent) -> void:
 		elif event.keycode==KEY_F1:
 			show_menu("help")
 		elif screen.has_method("handle_back") and screen.handle_back():
+			if replay and replay.recording:replay.recorder.event("back",[])
 			Sound.fx("back")
 		elif phase!="title":
 			show_menu()
@@ -228,6 +244,7 @@ func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
 		quit_game()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+		if Game.replay_playing or (replay and replay.opened):return
 		if Game.play_clock:Game.play_clock.suspend()
 		if Game.playing and not Game.test_mode and not changing:
 			if Game.settings.autopause and phase in ["dive","dinner"] and not get_tree().paused:

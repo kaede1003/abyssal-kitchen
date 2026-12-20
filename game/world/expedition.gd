@@ -25,6 +25,8 @@ const ORE_COLORS := {
 	"dense": "719ab5", "sand":"df9e55","spire":"ae98ec","icicle":"ade8ff",
 }
 
+const Track=preload("res://game/replay/dive_track.gd")
+var _dispatching:=false
 const Pad=preload("res://game/ui/controller.gd")
 var pad:Pad
 var cave := Caverns.new()
@@ -181,7 +183,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var s: Dictionary = Game.s
 	var world: Dictionary = s.world
-	cave.setup(Game.cave_seed(), int(s.biome), int(s.day), world)
+	cave.setup(Game.cave_seed(), int(s.biome), int(s.day), world, s.get("warden", ""))
 	harvest.setup(self)
 	world.gate_x = cave.gate.x
 	world.gate_y = cave.gate.y
@@ -335,6 +337,18 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not Game.replay_sink:
+		_dispatch(event)
+		return
+	# The original key or click is the whole operation. A nested supply,
+	# card or cache action must not be recorded as a second command.
+	Track.input(self,event)
+	_dispatching=true
+	_dispatch(event)
+	_dispatching=false
+
+
+func _dispatch(event: InputEvent) -> void:
 	if finished or recovering or is_queued_for_deletion():
 		return
 	if card.is_empty() and reef.performance()!=null:
@@ -432,14 +446,27 @@ func _interact()->void:
 	collect_cache()
 
 
+# Explicit targets used by controllers that already know the bed or
+# creature. Still call the same distance, stock and visibility checks.
+func interact_life()->bool:
+	if Game.replay_sink:Track.emit(self,["life"])
+	return life!=null and life.use(self,NONE)
+
+
+func interact_bed(cell:Vector2i)->bool:
+	if Game.replay_sink:Track.emit(self,["harvest",cell.x,cell.y])
+	return harvest.use(self,cell)
+
+
 func handle_back() -> bool:
 	if finished or recovering:
 		return true
 	if card.is_empty() or card == "death":
 		return false
+	if Game.replay_sink:Track.emit(self,["back"])
 	if card=="book" and hud.book_back():
 		return true
-	show_card("")
+	_set_card("")
 	return true
 
 
@@ -449,6 +476,11 @@ func toggle_card(id: String) -> void:
 
 
 func show_card(id: String) -> void:
+	if Game.replay_sink and id!="death":Track.emit(self,["card",id])
+	_set_card(id)
+
+
+func _set_card(id:String)->void:
 	_release_controls()
 	if id in ["book","chef"]:
 		# Starring a specimen or equipping a module autosaves. First capture the current dive
@@ -467,7 +499,8 @@ func _exit_tree()->void:
 func start_recall() -> void:
 	if card != "return" or finished or recovering:
 		return
-	show_card("")
+	if Game.replay_sink:Track.emit(self,["return"])
+	_set_card("")
 	recovering = true
 	Sound.stop_breath()
 	suspended = false
@@ -483,6 +516,7 @@ func start_recall() -> void:
 func _finish(dead: bool) -> void:
 	if finished:
 		return
+	if Game.replay_sink and dead:Track.emit(self,["clone"])
 	sync_save()
 	finished = true
 	lifeboat.land(Game,dead)
@@ -499,24 +533,29 @@ func _physics_process(dt: float) -> void:
 	if finished or is_queued_for_deletion() or not card.is_empty():
 		return
 	if recovering:
-		if not Game.settings.motion:
-			_finish(false)
-			return
-		elapsed += dt
-		_recall_time -= dt
-		rope.reel(winch_speed * dt)
-		var cell := tile_at(actor)
-		if cell != _previous:
-			_previous = cell
-			_reveal(cell)
-		depth = maxi(0, roundi((actor.y + FOOT.y) / TILE))
-		view.tick(dt)
-		hud.tick(dt)
-		if _recall_time <= 0.0:
-			_finish(false)
+		if Game.replay_sink:Game.replay_sink.event("recall",[])
+		_recall_step(dt)
 		return
 	var keys := _controls()
 	advance(dt, keys.steer, keys.down, keys.winch, keys.mine, keys.shot, keys.assist)
+
+
+func _recall_step(dt:float)->void:
+	if not Game.settings.motion:
+		_finish(false)
+		return
+	elapsed += dt
+	_recall_time -= dt
+	rope.reel(winch_speed * dt)
+	var cell := tile_at(actor)
+	if cell != _previous:
+		_previous = cell
+		_reveal(cell)
+	depth = maxi(0, roundi((actor.y + FOOT.y) / TILE))
+	view.tick(dt)
+	hud.tick(dt)
+	if _recall_time <= 0.0:
+		_finish(false)
 
 
 func pointer() -> Vector2:
@@ -524,6 +563,7 @@ func pointer() -> Vector2:
 
 
 func jet_tap() -> void:
+	if Game.replay_sink:Track.emit(self,["tap"])
 	if not finished and not recovering and card.is_empty():
 		jet_burst = .28
 
@@ -569,6 +609,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		shot := Vector2.ZERO, assist := false) -> void:
 	if not card.is_empty() or finished or recovering:
 		return
+	if Game.replay_sink:Track.record(self,steer,down,reel,mine,shot,assist)
 	elapsed += dt
 	var stage=reef.performance()
 	if stage!=null:
@@ -1199,6 +1240,7 @@ func _survey_seam(cell:Vector2i,kind:String)->void:
 	if discovered:Game.refresh_collection()
 
 func use_supply(id: String) -> void:
+	if Game.replay_sink:Track.emit(self,["supply",id])
 	if finished or recovering or not card.is_empty() or _supply_cooldown > 0.0:
 		return
 	var supplies: Dictionary = Game.s.consumables
@@ -1259,6 +1301,7 @@ func _discharge()->bool:
 
 
 func reload_weapon()->void:
+	if Game.replay_sink:Track.emit(self,["reload"])
 	if finished or recovering or not card.is_empty():return
 	if Arsenal.Magazines.reload_gun(Game.s,Game.s.weapon):
 		Sound.fx("click")
@@ -1282,6 +1325,7 @@ func mode_tip()->String:
 
 
 func swap_weapon() -> void:
+	if Game.replay_sink:Track.emit(self,["swap"])
 	if finished or recovering or not card.is_empty():
 		return
 	projectiles.cord.clear()
@@ -1343,6 +1387,7 @@ func award(id: String, count: int, p: Vector2) -> void:
 
 
 func drop_one(id: String, redraw:bool=true) -> void:
+	if Game.replay_sink:Track.emit(self,["drop",id,redraw])
 	if card != "pack" or Game.count(id, true) <= 0:
 		return
 	Game.s.bag[id] = int(Game.s.bag[id]) - 1
@@ -1355,6 +1400,7 @@ func drop_one(id: String, redraw:bool=true) -> void:
 
 
 func collect_cache() -> void:
+	if Game.replay_sink:Track.emit(self,["cache"])
 	near_cache = _closest_cache()
 	if near_cache < 0:
 		hint("附近没有物资", 1.2)

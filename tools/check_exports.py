@@ -1,14 +1,16 @@
 """Check the exported PCK directories, resource hashes and desktop bundle structure."""
 from __future__ import annotations
 
+import argparse
 import hashlib
+import json
 import plistlib
-import sys
 from pathlib import Path
 from struct import unpack_from
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+PLATFORMS = ('Windows', 'Linux', 'macOS')
 
 
 def require(ok, reason):
@@ -33,6 +35,14 @@ def check_pack(data, system):
         require(path not in files and offset + base + size <= index, f"Bad PCK entry {path}")
         files.add(path)
         content = data[base + offset:base + offset + size]
+        if path.startswith('game/i18n/') and path.endswith('.json'):
+            payload = bytes(content)
+            require(payload == (ROOT / path).read_bytes(), f"{system} outdated language table: {path}")
+            table = json.loads(payload)
+            require(isinstance(table, dict) and table and all(
+                isinstance(row, list) and len(row) == 9 and all(isinstance(value, str) and value.strip() for value in row)
+                for row in table.values()
+            ), f"{system} incomplete language table: {path}")
         # MD5 is the integrity field in the Godot PCK format. Releases also ship SHA-256.
         require(hashlib.md5(content, usedforsecurity=False).digest() == checksum, f"{system} corrupt entry {path}")
     expected = {'project.binary', 'game/main.tscn.remap', 'game/space/planet.gdshader',
@@ -42,11 +52,19 @@ def check_pack(data, system):
     for path in (ROOT / 'game').rglob('*'):
         if path.suffix == '.gd':
             expected.add(path.relative_to(ROOT).as_posix() + 'c')
+        elif path.parent.name == 'i18n' and path.suffix == '.json':
+            expected.add(path.relative_to(ROOT).as_posix())
         elif path.suffix in {'.import','.gdshader'} or path.parent.name == 'legal':
             expected.add(path.relative_to(ROOT).as_posix())
+    for font in (ROOT / 'game/assets/fonts').glob('*.import'):
+        prefix = '.godot/imported/' + font.stem + '-'
+        require(any(f.startswith(prefix) and f.endswith('.fontdata') for f in files),
+                f"{system} missing font payload: {font.stem}")
     require(not expected-files, f"{system} missing {sorted(expected-files)}")
-    require(not any(p.startswith(('tests/', 'tools/', 'docs/', 'build/', '.impeccable/')) for p in files),
-            f"{system} packaged development files")
+    internal = {'tests', 'tools', 'docs', 'build', 'artifacts', '.impeccable', 'replays'}
+    leaks = [p for p in files if p.split('/', 1)[0].casefold() in internal
+             or p.casefold().endswith('.akrep')]
+    require(not leaks, f"{system} packaged development files or external replays: {leaks}")
     print(f"{system} · {count} resources verified, including {sum(p.endswith('.gdc') for p in files)} scripts")
     return files
 
@@ -112,23 +130,33 @@ def check_mac(archive, review=False):
     return check_pack(archive.read(find('.pck')), 'macOS')
 
 
-def check_exports(build, review=False):
-    elf = (build / 'Linux/AbyssalKitchen.x86_64').read_bytes()
-    require(elf[:5] == b'\x7fELF\x02' and unpack_from('<H', elf, 18)[0]==0x3e, 'Expected Linux x86_64')
-    length, magic = unpack_from('<Q4s', elf, len(elf)-12)
-    require(magic==b'GDPC', 'Linux embedded PCK footer missing')
-    one = check_pack(memoryview(elf)[-12-length:-12], 'Linux')
-    pe = (build / 'Windows/AbyssalKitchen.exe').read_bytes()
-    p, = unpack_from('<I', pe, 60)
-    require(pe[:2]==b'MZ' and unpack_from('<4sH', pe, p)==(b'PE\0\0', 0x8664), 'Expected Windows x64')
-    two = check_pack((build / 'Windows/AbyssalKitchen.pck').read_bytes(), 'Windows')
-    with ZipFile(build / 'macOS/AbyssalKitchen.zip') as archive:
-        three = check_mac(archive, review)
-    require(one == two == three, 'Different resource inventories')
-    extra={name for name in one if name.startswith("review/")}
+def check_exports(build, review=False, platforms=PLATFORMS):
+    require(platforms and set(platforms) <= set(PLATFORMS), 'Invalid desktop targets')
+    inventories = []
+    if 'Windows' in platforms:
+        pe = (build / 'Windows/AbyssalKitchen.exe').read_bytes()
+        p, = unpack_from('<I', pe, 60)
+        require(pe[:2]==b'MZ' and unpack_from('<4sH', pe, p)==(b'PE\0\0', 0x8664), 'Expected Windows x64')
+        inventories.append(check_pack((build / 'Windows/AbyssalKitchen.pck').read_bytes(), 'Windows'))
+    if 'Linux' in platforms:
+        elf = (build / 'Linux/AbyssalKitchen.x86_64').read_bytes()
+        require(elf[:5] == b'\x7fELF\x02' and unpack_from('<H', elf, 18)[0]==0x3e, 'Expected Linux x86_64')
+        length, magic = unpack_from('<Q4s', elf, len(elf)-12)
+        require(magic==b'GDPC', 'Linux embedded PCK footer missing')
+        inventories.append(check_pack(memoryview(elf)[-12-length:-12], 'Linux'))
+    if 'macOS' in platforms:
+        with ZipFile(build / 'macOS/AbyssalKitchen.zip') as archive:
+            inventories.append(check_mac(archive, review))
+    require(all(files == inventories[0] for files in inventories), 'Different resource inventories')
+    extra={name for name in inventories[0] if name.startswith("review/")}
     expected={f'review/voyage-{n}.sav' for n in (1,2,3)}|{'review/shortcuts.gdc','review/shortcuts.gd.remap','review/well/voyage-1.sav'}
     require(extra==(expected if review else set()),'Unexpected review data in pack')
 
 
 if __name__ == '__main__':
-    check_exports(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT / 'build')
+    parser = argparse.ArgumentParser()
+    parser.add_argument('build', type=Path, nargs='?', default=ROOT / 'build')
+    parser.add_argument('--platform', nargs='+', choices=PLATFORMS, default=PLATFORMS)
+    parser.add_argument('--review', action='store_true')
+    opts = parser.parse_args()
+    check_exports(opts.build, opts.review, opts.platform)

@@ -31,6 +31,7 @@ const MOTES := [
 
 var _sculpt:=Sculpt.new()
 var _atlas := Atlas.new()
+var _sanctum:=preload("res://game/world/gate_backdrop.gd").new()
 var _ledges := Ledge.new()
 var _flora
 var _depth := Depth.new()
@@ -93,6 +94,9 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 	if _ledges.live_cover != (_flora != null):
 		_ledges.live_cover = _flora != null
 		_cache_key = Vector2i(-1000, 0)
+	# Bake this world's landmark with the initial geological atlas. No
+	# generation when the pilot crosses the gate or starts the fight.
+	if _sky_key<0:_sanctum.prepare(mine,dive)
 	_cache(mine, cam)
 	_relief(c, cam)
 	for block in _land:
@@ -106,9 +110,11 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 	if mine.get("sites") != null:
 		_silhouette(c, mine.sites, cam)
 		mine.sites.backdrop(c,cam,t)
-	var altar := Vector2(mine.gate * TILE) + Vector2(10, 96) - cam
-	if absf(altar.x - 240) < 440 and absf(altar.y - 135) < 245:
-		_sanctum(c, altar, t)
+	var arch:=Vector2(mine.gate*20)+Vector2(-160,20)-cam
+	var near_gate:=Rect2(-354,-168,850,492).has_point(arch)
+	if near_gate:
+		_sanctum.prepare(mine,dive)
+		_sanctum.draw(c,arch,mine.gate.x<0,clock)
 	if cam.y < 204:
 		_daylight(mine, c, cam, clock)
 	for pool in _water:
@@ -127,6 +133,7 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 		if pool.cascade:
 			pool.cascade.draw(c,pool.origin-cam,int(pool.origin.y),LIQUID[pool.kind],pool.kind,false)
 	_depth.atmosphere.shoal(c, cam, mine, _water, t)
+	if near_gate:_sanctum.outlets(c,mine,cam,clock)
 	if _flora:
 		_flora.paint(c, cam, t)
 	for block in _land:
@@ -691,21 +698,6 @@ func _dust(mine, c: CanvasItem, cam: Vector2, t: float) -> void:
 		_r(c, p, 0, 0, 1 + int(i % 5 == 1), 1, Color(col, a))
 		if i % 6 == 1:
 			_glow(c, p, 7, col, a * 0.26)
-
-
-func _sanctum(c: CanvasItem, p: Vector2, t: float) -> void:
-	c.draw_texture_rect(Atlas.vault, Rect2(p - Vector2(170, 76), Vector2(340, 160)), false)
-	for side in [-1, 1]:
-		for column in range(3):
-			var x: int = (66 + column * 39) * side
-			_glow(c, p + Vector2(x, -21), 28, Color("ff7a38"), 0.34)
-	for j in range(8):
-		var q := p + (Vector2.from_angle(TAU * j / 8) * 60).round()
-		_glow(c, q, 17, Color("e47734"), 0.44 + sin(t * 2 + j) * 0.18)
-	var moon := p + Vector2(cos(t * 0.6) * 40, sin(t * 0.6) * 13).rotated(-0.44).round()
-	_r(c, moon, -1, -1, 3, 3, Color("db914b"))
-	_glow(c, moon, 13, Color("ffc76f"), 0.45)
-	_glow(c, p, 81, Color("f35434"), 0.20 + 0.05 * sin(t * 2))
 
 
 # Iron-rich layers share a world-space phase. Broken lenses and sparse

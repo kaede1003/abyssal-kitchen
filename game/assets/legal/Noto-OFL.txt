@@ -1,5 +1,8 @@
 Files: *
 Copyright: 2010-2012, Google Corporation
+CelestialFallback-Bold.otf is a renamed subset of Noto Sans CJK TC Bold.
+Copyright © 2014-2021 Adobe (http://www.adobe.com/).
+Source https://github.com/notofonts/noto-cjk
 License: SIL-1.1
  -----------------------------------------------------------
  SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

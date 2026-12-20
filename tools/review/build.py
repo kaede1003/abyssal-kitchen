@@ -4,6 +4,7 @@ import sys
 import shutil
 import hashlib
 import json
+import re
 
 root = Path(__file__).resolve().parents[2]
 samples, project = (Path(path).resolve() for path in sys.argv[1:3])
@@ -45,7 +46,9 @@ def replace(file,old,new,count=1):
 replace('game/main.gd','res://game/screen/title.gd','res://review/shortcuts.gd')
 replace('project.godot','custom_user_dir_name="AbyssalKitchenTides"','custom_user_dir_name="AbyssalKitchenTidesReview"')
 replace('project.godot','深渊厨房：地心美食','深渊厨房：地心美食 · 体验档',2)
-replace('project.godot','"Abyssal Kitchen M13"','"Abyssal Kitchen M13 Review"')
+title=re.search(r'"(Abyssal Kitchen M\d+)"',(project/'project.godot').read_text(encoding='utf-8'))
+assert title, 'Missing English milestone title'
+replace('project.godot',title.group(1),title.group(1)+' Review')
 replace('export_presets.cfg','game.abyssalkitchen.tides','game.abyssalkitchen.tides.review')
 replace('export_presets.cfg','extensions/*.kitchen.json','review/*.sav,review/well/*.sav,extensions/*.kitchen.json',3)
 print(project)

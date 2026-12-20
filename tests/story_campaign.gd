@@ -262,6 +262,7 @@ func _buy(cost:Dictionary)->bool:
 		if item=="credits":continue
 		var missing:=maxi(0,int(cost[item])-Game.count(item))
 		if missing==0:continue
+		_note("buy",[item,missing])
 		if not _check(Game.trade(item,true,missing),"Purchase "+item):return false
 		bought[item]=int(bought.get(item,0))+missing
 		spent+=missing*int(Game.Catalog.ITEMS[item][4])
@@ -321,6 +322,7 @@ func _dinner(course:="")->bool:
 	var yeast:=Game.count("yeast")
 	var local:int=Game.local_food_count()
 	if not _check(Game.start_dinner(),"Begin dinner"):return false
+	_note("dinner",[choice,course,_tasting])
 	var room
 	var shift:Shift
 	if film.enabled:
@@ -376,6 +378,7 @@ func _dinner(course:="")->bool:
 	if special and not _check(shift.d.report.has("bento_extra"),"Serve one night supper"):return false
 	shift_time+=shift.d.clock
 	var report:Dictionary=shift.d.report
+	_note("report",[report])
 	if _tasting>=0:
 		var extra:int=report.get("tasting",{}).get(str(_tasting),0)
 		if not _check(extra==Shift.Tasting.EXTRA[_tasting] and Shift.Tasting.stock(Game.s,_tasting)==0,"Serve and charge for one tasting"):return false
@@ -430,6 +433,7 @@ func _upgrade(id:String,rank:int)->bool:
 		if kit and not _check(Kit.requirement(Game.s,id).is_empty(),"Research gate for "+id+" "+Kit.requirement(Game.s,id)):return false
 		if not await _provision(cost):return false
 		var before:=Game.count("carapace")
+		_note("upgrade",[id,kit])
 		var bench=await _workbench(1 if id in Game.Catalog.SHOP else 0,id,kit)
 		if not _check(Kit.purchase(id) if kit else Game.upgrade(id),"Upgrade "+id):return false
 		if not _check(before-Game.count("carapace")==int(cost.get("carapace",0)),"Investment in "+id):return false
@@ -444,12 +448,19 @@ func _fix()->bool:
 	var cost:Dictionary=Game.repair_job(stage)[2]
 	if not await _provision(cost):return false
 	var before:=Game.count("carapace")
+	_note("repair")
 	var bench=await _workbench(3)
 	if not _check(Game.repair() and Game.s.repaired==stage+1 and Game.count("carapace")==before-1,"Install repair and pay core"):return false
 	spent+=int(cost.get("credits",0))
 	await _receipt(bench)
 	print("Repair ",stage+1," on day ",Game.s.day," cost ",cost)
 	return true
+
+# Optional observer for story_trace. The timing and film pilots leave
+# this hook empty and retain the same costs, controls and checkpoint IDs.
+func _note(_name:String,_args:Array=[])->void:
+	pass
+
 
 func _enter(shaft:int)->bool:
 	var camp:=Camp.new()
@@ -463,11 +474,13 @@ func _enter(shaft:int)->bool:
 			_first=false
 		if Game.s.day==3 and Game.s.mode=="story":
 			await _album(camp)
+	_note("camp",[shaft])
 	await _drive(camp,shaft)
 	if film.enabled:await film.hold(.7 if _unique else .2)
 	_press(camp,KEY_ENTER)
 	camp.free()
 	if not _check(Game.s.site_x==shaft and Game.s.phase=="dive","Drive to "+str(shaft)+" and dive"):return false
+	_note("dive")
 	dive=Dive.new()
 	dive.size=Vector2(1440,810)
 	add_child(dive)
@@ -733,6 +746,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 		if not _check(Game.buy_supply("bomb"),"Buy a charge for the next seam"):return false
 		spent+=Game.Catalog.SUPPLIES.bomb[1]
 	var before:=Game.count("carapace")
+	_note("goal",[goal,station,event])
 	if not await _enter(shaft):return false
 	film.mark("dive "+str(goal))
 	var d=dive
@@ -764,7 +778,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 			await film.sample(1,d.fauna.boss_active)
 		if d.hp<=0 or not d.card.is_empty() or (boss and Game.s.boss_dead):break
 		if foraging:
-			if i%16==0 and d.life:d.life.use(d,d.NONE)
+			if i%16==0 and d.life:d.interact_life()
 			if d.depth>=depth_limit-3 and not blasted and Game.s.consumables.bomb>0:
 				_press(d,KEY_3)
 				blasted=true
@@ -786,7 +800,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 			var bed:Vector2i=d.harvest.beds[BEDS[goal]]
 			var item:String=d.harvest.IDS[BEDS[goal]]
 			var offset:Vector2=d.center_of(bed)-d.actor
-			if offset.length()<=35 and d.harvest.use(d,bed) and Game.count(item,true)>0:break
+			if offset.length()<=35 and d.interact_bed(bed) and Game.count(item,true)>0:break
 			if d.actor.y<d.TILE*(goal-2.5):d.advance(DT,0,true,false,Vector2.DOWN)
 			else:
 				var dx:=signi(roundi(offset.x)) if absf(offset.x)>12 else 0
@@ -839,6 +853,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 		d._physics_process(DT)
 		if Game.s.phase=="base":break
 		if film.due(DT,2.):await film.sample()
+	_note("banked",[haul,d.hp,d.elapsed,d.deepest])
 	d.free()
 	if not _check(Game.s.phase=="base" and Game.s.evening and Game.s.debrief.haul==haul,"Bank this trip"):return false
 	if goal>=201:
@@ -945,6 +960,7 @@ func _jump()->bool:
 	if not _check(deep_brew>=2,"Serve both specialties"):return false
 	print("Local dishes ",local_meals," deep yeast ",deep_brew," supply days ",local_days)
 	print("STORY days ",Game.s.day," dives ",Game.s.stats.dives," nights ",Game.s.stats.nights," earned ",sales," spent ",spent," meals ",dishes," mined ",harvested," purchases ",bought," dinner s ",snappedf(shift_time,.1)," dive s ",snappedf(depth_time,.1))
+	_note("fuel")
 	var bench=await _workbench(3)
 	for i in 3:
 		if not _check(Game.make_fuel("yeast"),"Brew earned fuel"):return false
@@ -956,9 +972,11 @@ func _jump()->bool:
 		for i in 6:await film.sample()
 		await film.hold(1.5)
 		bench.free()
+	_note("launch")
 	if not _check(Game.launch() and Game.s.phase=="ending" and Game.s.story_complete,"Lift off"):return false
 	await _cutscene()
 	if not _check(Game.s.phase=="credits","Story ending"):return false
+	_note("credits")
 	if film.enabled:
 		film.mark("credits")
 		var roll=film.mount(preload("res://game/screen/credits.gd"))
@@ -972,6 +990,7 @@ func _jump()->bool:
 	if not _save():return false
 	var prior:int=Game.s.seed_id
 	var keepsakes:Dictionary=Game.s.get("souvenirs",{}).duplicate(true)
+	_note("space")
 	if film.enabled:
 		film.mark("orbit")
 		var chart=film.mount(preload("res://game/screen/chart.gd"))
@@ -1004,6 +1023,7 @@ func _jump()->bool:
 		var build:=_reef_plan()
 		if not _check(Game.s.world.atlas.get("reef",{}).is_empty() and Game.Reef.loadout(Game.s)==Vector2i(build[0],build[1]),"Keep the gun but leave local reef receipts behind"):return false
 	if not _save() or not await _hunt(0) or not _save():return false
+	_note("end")
 	if film.enabled:
 		film.mark("new morning")
 		var camp=film.mount(Camp)

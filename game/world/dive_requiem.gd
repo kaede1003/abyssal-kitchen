@@ -31,16 +31,13 @@ func begin(f,m:Dictionary,plate: int=-1) -> void:
 	elif boss:
 		kind=int(f.wyrm.no)
 		tint=Stage.tint(kind)
-	var lifespan:=0.28 if not boss else (0.71 if shell else 1.62)
+	var lifespan:=0.28 if not boss else 0.71 # Whole guardians choose their own lifespan in snapshot.
 	events.append({"p":p,"age":0.0,"phase":0,"life":lifespan,"tint":tint,"kind":m.kind,"variant":kind,
 		"shell":shell,"bits":fragment,"side":int(m.facing),"id":str(m.get("warden",""))})
 	if boss and not shell:
 		GateBody.snapshot(f,m,events[-1])
-		focus=1.24
-		# Leave a recognizable signature on the last beat even if the
-		# killing blow interrupted the guardian before its first cast.
-		preload("res://game/art/impact_art.gd").slam(f.dive.view,14 if kind==0 else kind,p-Vector2(38,0),p+Vector2(38,0),true,false)
-		f.dive.view.quake(4.4)
+		# Never lengthen the vault camera lock as spectacle time grows.
+		focus=minf(1.24,events[-1].life)
 	elif shell:
 		preload("res://game/art/impact_art.gd").slam(f.dive.view,14,p-Vector2(13,0),p+Vector2(13,0),false,true)
 		f.dive.view.quake(1.6)
@@ -59,15 +56,7 @@ func advance(f,dt:float) -> void:
 		if event.age>=event.life:
 			events.remove_at(j)
 			continue
-		if event.kind=="boss" and not event.shell and event.age>=0.14+event.phase*0.172 and event.phase<4:
-			var n:int=event.phase
-			var p:Vector2=event.p+Vector2.from_angle(2.3*n)*(12+5*n)
-			f.dive.view.ring(p,event.tint,28+11*n,0.43)
-			f.dive.view.burst(p,CREAM if n%2 else event.tint,13,91)
-			if n==2:
-				f.dive.view.quake(2.9)
-				Sound.fx("blast")
-			event.phase+=1
+		if event.kind=="boss" and not event.shell:GateBody.advance(f,event)
 
 
 func _part(c:CanvasItem, name:String, tr:Transform2D, ink:Color) -> void:
@@ -97,7 +86,8 @@ func paint(c:CanvasItem,cam:Vector2,_t:float) -> void:
 	gates.paint(c,cam)
 	for e in events:
 		var p:Vector2=e.p-cam
-		if not Rect2(-92,-92,664,454).has_point(p):continue
+		var bounds:=GateBody.FIELD if e.kind=="boss" and not e.shell else Rect2(-92,-92,664,454)
+		if not bounds.has_point(p):continue
 		var u:=clampf(e.age/e.life,0,1)
 		var boss:bool=e.kind=="boss"
 		if boss and not e.shell:

@@ -1,0 +1,929 @@
+{
+ "version": "0.14.0",
+ "hz": 60,
+ "habitats_45s": {
+  "B001": {
+   "damage": 5858,
+   "dx": 128.9,
+   "dy": 102.5,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 14,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 14,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B001",
+   "low_hp": 186.88,
+   "patterns": [
+    "tongue"
+   ],
+   "restored": true,
+   "routes": [
+    "swoop",
+    "snare"
+   ],
+   "seed": 12
+  },
+  "B002": {
+   "damage": 5993,
+   "dx": 195.5,
+   "dy": 103.0,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 13,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 11,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B002",
+   "low_hp": 110.04,
+   "patterns": [
+    "roll"
+   ],
+   "restored": true,
+   "routes": [
+    "ram",
+    "reversal"
+   ],
+   "seed": 24
+  },
+  "B003": {
+   "damage": 5945,
+   "dx": 135.4,
+   "dy": 83.9,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 16,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 16,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B003",
+   "low_hp": 201.67,
+   "patterns": [
+    "dunes"
+   ],
+   "restored": true,
+   "routes": [
+    "breach",
+    "fault"
+   ],
+   "seed": 51
+  },
+  "B004": {
+   "damage": 5800,
+   "dx": 127.5,
+   "dy": 103.0,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 14,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 14,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B004",
+   "low_hp": 161.04,
+   "patterns": [
+    "vine"
+   ],
+   "restored": true,
+   "routes": [
+    "swoop",
+    "snare"
+   ],
+   "seed": 1
+  },
+  "B005": {
+   "damage": 5870,
+   "dx": 126.5,
+   "dy": 103.0,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 14,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 14,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B005",
+   "low_hp": 184.16,
+   "patterns": [
+    "drip"
+   ],
+   "restored": true,
+   "routes": [
+    "swoop",
+    "snare"
+   ],
+   "seed": 4
+  },
+  "B006": {
+   "damage": 5918,
+   "dx": 173.3,
+   "dy": 82.9,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 12,
+    "water": 16.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 7,
+    "water": 14.383
+   },
+   "frames": 2700,
+   "key": "B006",
+   "low_hp": 149.48,
+   "patterns": [
+    "surf"
+   ],
+   "restored": true,
+   "routes": [
+    "breach_wave",
+    "rip"
+   ],
+   "seed": 13
+  },
+  "B007": {
+   "damage": 5962,
+   "dx": 217.1,
+   "dy": 91.0,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 18,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 12,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B007",
+   "low_hp": 176.68,
+   "patterns": [
+    "spores"
+   ],
+   "restored": true,
+   "routes": [
+    "bank",
+    "crosswind"
+   ],
+   "seed": 19
+  },
+  "B008": {
+   "damage": 5963,
+   "dx": 195.6,
+   "dy": 84.8,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 13,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 13,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B008",
+   "low_hp": 204.56,
+   "patterns": [
+    "prism"
+   ],
+   "restored": true,
+   "routes": [
+    "ram",
+    "reversal"
+   ],
+   "seed": 2
+  },
+  "B009": {
+   "damage": 5995,
+   "dx": 187.3,
+   "dy": 58.2,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 13,
+    "water": 46.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 9,
+    "water": 46.0
+   },
+   "frames": 2700,
+   "key": "B009",
+   "low_hp": 199.29,
+   "patterns": [
+    "undertow"
+   ],
+   "restored": true,
+   "routes": [
+    "breach_wave",
+    "rip"
+   ],
+   "seed": 31
+  },
+  "B010": {
+   "damage": 5952,
+   "dx": 225.2,
+   "dy": 94.8,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 22,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 15,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B010",
+   "low_hp": 144.72,
+   "patterns": [
+    "chord"
+   ],
+   "restored": true,
+   "routes": [
+    "bank",
+    "crosswind"
+   ],
+   "seed": 6
+  },
+  "B011": {
+   "damage": 5857,
+   "dx": 192.4,
+   "dy": 98.8,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 16,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 16,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B011",
+   "low_hp": 175.04,
+   "patterns": [
+    "eclipse"
+   ],
+   "restored": true,
+   "routes": [
+    "ram",
+    "reversal"
+   ],
+   "seed": 7
+  },
+  "B012": {
+   "damage": 5963,
+   "dx": 215.7,
+   "dy": 90.9,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 13.0,
+    "walls": 15,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 13.0,
+    "walls": 8,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B012",
+   "low_hp": 169.2,
+   "patterns": [
+    "ferry"
+   ],
+   "restored": true,
+   "routes": [
+    "breach_wave",
+    "rip"
+   ],
+   "seed": 16
+  },
+  "B013": {
+   "damage": 5855,
+   "dx": 255.5,
+   "dy": 91.0,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 12,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 10,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B013",
+   "low_hp": 173.96,
+   "patterns": [
+    "pole"
+   ],
+   "restored": true,
+   "routes": [
+    "bank",
+    "crosswind"
+   ],
+   "seed": 17
+  },
+  "B014": {
+   "damage": 4407,
+   "dx": 944.2,
+   "dy": 132.0,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 2,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 0,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B014",
+   "low_hp": 108.0,
+   "patterns": [
+    "bore",
+    "fault",
+    "laser"
+   ],
+   "restored": true,
+   "routes": [],
+   "seed": 42
+  },
+  "B015": {
+   "damage": 5953,
+   "dx": 206.5,
+   "dy": 85.1,
+   "entry": {
+    "lava": 12.0,
+    "swamp": 0.0,
+    "walls": 8,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 3.067,
+    "swamp": 0.0,
+    "walls": 5,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B015",
+   "low_hp": 186.88,
+   "patterns": [
+    "smelter"
+   ],
+   "restored": true,
+   "routes": [
+    "breach",
+    "fault"
+   ],
+   "seed": 9
+  },
+  "B016": {
+   "damage": 5797,
+   "dx": 128.4,
+   "dy": 75.1,
+   "entry": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 24,
+    "water": 0.0
+   },
+   "final": {
+    "lava": 0.0,
+    "swamp": 0.0,
+    "walls": 24,
+    "water": 0.0
+   },
+   "frames": 2700,
+   "key": "B016",
+   "low_hp": 163.76,
+   "patterns": [
+    "chime"
+   ],
+   "restored": true,
+   "routes": [
+    "breach",
+    "fault"
+   ],
+   "seed": 21
+  }
+ },
+ "full_hp": {
+  "B009": {
+   "battle": {
+    "air_min": 140.871307189332,
+    "cause": "",
+    "damage": 130700,
+    "effective": 924.998,
+    "hits": 5353,
+    "hp": 210.0,
+    "hp_min": 199.29,
+    "key": "B009",
+    "remaining": 0,
+    "seed": 31,
+    "shields": 126,
+    "shots": 5370,
+    "stationary": false,
+    "time": 984.367,
+    "total": 130700,
+    "travel": 58742.36,
+    "won": true
+   },
+   "control": {
+    "air_min": 140.871307189332,
+    "cause": "古门地压",
+    "damage": 512,
+    "effective": 3.802,
+    "hits": 22,
+    "hp": 0.0,
+    "hp_min": 0.0,
+    "key": "B009",
+    "remaining": 130188,
+    "seed": 31,
+    "shields": 0,
+    "shots": 22,
+    "stationary": true,
+    "time": 3.967,
+    "total": 130700,
+    "travel": 173.89,
+    "won": false
+   },
+   "collection": [
+    "B009",
+    "K009",
+    "X009"
+   ],
+   "core": 1,
+   "last_hp": 383,
+   "opening": {
+    "arrival": 52.1833333333317,
+    "day": 1,
+    "dives": 0,
+    "gate": 168,
+    "guard": 130700,
+    "hp": 204.56,
+    "key": "B009",
+    "kit": 2,
+    "mode": "endless",
+    "name": "溺星鲸",
+    "oxygen": 141.337943637998,
+    "parts": [
+     "ward",
+     "overdrive"
+    ],
+    "rank": 4,
+    "seed": 31,
+    "tier": 2,
+    "weapon": "pulse"
+   },
+   "patterns": {
+    "undertow": 133
+   },
+   "planet": "青苔 · 31",
+   "saved_hp": 95393
+  },
+  "B012": {
+   "battle": {
+    "air_min": 192.229647256331,
+    "cause": "",
+    "damage": 130675,
+    "effective": 946.253,
+    "hits": 5476,
+    "hp": 210.0,
+    "hp_min": 169.2,
+    "key": "B012",
+    "remaining": 0,
+    "seed": 16,
+    "shields": 120,
+    "shots": 5481,
+    "stationary": false,
+    "time": 1005.25,
+    "total": 130675,
+    "travel": 62221.22,
+    "won": true
+   },
+   "control": {
+    "air_min": 192.229647256331,
+    "cause": "古门地压",
+    "damage": 534,
+    "effective": 3.974,
+    "hits": 23,
+    "hp": 0.0,
+    "hp_min": 0.0,
+    "key": "B012",
+    "remaining": 130141,
+    "seed": 16,
+    "shields": 0,
+    "shots": 23,
+    "stationary": true,
+    "time": 4.05,
+    "total": 130675,
+    "travel": 192.19,
+    "won": false
+   },
+   "collection": [
+    "B012",
+    "K012",
+    "X012"
+   ],
+   "core": 1,
+   "last_hp": 386,
+   "opening": {
+    "arrival": 42.5499999999989,
+    "day": 1,
+    "dives": 0,
+    "gate": 144,
+    "guard": 130675,
+    "hp": 169.2,
+    "key": "B012",
+    "kit": 2,
+    "mode": "endless",
+    "name": "骨沼摆渡人",
+    "oxygen": 192.557786789331,
+    "parts": [
+     "ward",
+     "overdrive"
+    ],
+    "rank": 4,
+    "seed": 16,
+    "tier": 2,
+    "weapon": "pulse"
+   },
+   "patterns": {
+    "ferry": 133
+   },
+   "planet": "青苔 · 16",
+   "saved_hp": 95372
+  },
+  "B014": {
+   "battle": {
+    "air_min": 201.40909281,
+    "cause": "",
+    "damage": 126000,
+    "effective": 948.154,
+    "hits": 5487,
+    "hp": 210.0,
+    "hp_min": 108.0,
+    "key": "B014",
+    "remaining": 0,
+    "seed": 42,
+    "shields": 355,
+    "shots": 12661,
+    "stationary": false,
+    "time": 2884.783,
+    "total": 126000,
+    "travel": 213559.23,
+    "won": true
+   },
+   "control": {
+    "air_min": 201.40909281,
+    "cause": "古门地压",
+    "damage": 309,
+    "effective": 2.074,
+    "hits": 12,
+    "hp": 0.0,
+    "hp_min": 0.0,
+    "key": "B014",
+    "remaining": 125691,
+    "seed": 42,
+    "shields": 0,
+    "shots": 23,
+    "stationary": true,
+    "time": 4.05,
+    "total": 126000,
+    "travel": 158.53,
+    "won": false
+   },
+   "collection": [
+    "B014",
+    "K014",
+    "X014"
+   ],
+   "core": 1,
+   "last_hp": 384,
+   "opening": {
+    "arrival": 38.0166666666658,
+    "day": 1,
+    "dives": 0,
+    "gate": 144,
+    "guard": 126000,
+    "hp": 108.0,
+    "key": "B014",
+    "kit": 2,
+    "mode": "story",
+    "name": "断层吞掘者",
+    "oxygen": 201.737232343,
+    "parts": [
+     "ward",
+     "overdrive"
+    ],
+    "rank": 4,
+    "seed": 42,
+    "tier": 2,
+    "weapon": "pulse"
+   },
+   "patterns": {
+    "bore": 73,
+    "fault": 239,
+    "laser": 515
+   },
+   "planet": "赤霞 · 42",
+   "saved_hp": 91959
+  },
+  "B015": {
+   "battle": {
+    "air_min": 236.241396422999,
+    "cause": "",
+    "damage": 132525,
+    "effective": 964.742,
+    "hits": 5583,
+    "hp": 210.0,
+    "hp_min": 173.96,
+    "key": "B015",
+    "remaining": 0,
+    "seed": 9,
+    "shields": 129,
+    "shots": 5595,
+    "stationary": false,
+    "time": 1025.617,
+    "total": 132525,
+    "travel": 60551.12,
+    "won": true
+   },
+   "control": {
+    "air_min": 236.241396422999,
+    "cause": "古门地压",
+    "damage": 553,
+    "effective": 3.802,
+    "hits": 22,
+    "hp": 0.0,
+    "hp_min": 0.0,
+    "key": "B015",
+    "remaining": 131972,
+    "seed": 9,
+    "shields": 0,
+    "shots": 22,
+    "stationary": true,
+    "time": 3.967,
+    "total": 132525,
+    "travel": 176.11,
+    "won": false
+   },
+   "collection": [
+    "B015",
+    "K015",
+    "X015"
+   ],
+   "core": 1,
+   "last_hp": 396,
+   "opening": {
+    "arrival": 29.3833333333329,
+    "day": 1,
+    "dives": 0,
+    "gate": 136,
+    "guard": 132525,
+    "hp": 186.88,
+    "key": "B015",
+    "kit": 2,
+    "mode": "endless",
+    "name": "熔城母炉",
+    "oxygen": 236.622360379999,
+    "parts": [
+     "ward",
+     "overdrive"
+    ],
+    "rank": 4,
+    "seed": 9,
+    "tier": 2,
+    "weapon": "pulse"
+   },
+   "patterns": {
+    "smelter": 133
+   },
+   "planet": "赤霞 · 09",
+   "saved_hp": 96720
+  }
+ },
+ "story": {
+  "day": 33,
+  "crew": {
+   "doctor": 8,
+   "engineer": 19,
+   "lookout": 23,
+   "captain": 32
+  },
+  "credits": 6837,
+  "stats": {
+   "mined": 1078,
+   "kills": 57,
+   "deepest": 181,
+   "dives": 32,
+   "served": 322,
+   "earned": 27197,
+   "nights": 32,
+   "upgrades": 45,
+   "aliens": 84
+  },
+  "repaired": 3,
+  "boss_dead": true,
+  "clues": 3,
+  "story_complete": true,
+  "wilds": {
+   "0": {
+    "day": 4,
+    "choice": 0
+   },
+   "1": {
+    "day": 7,
+    "choice": 0
+   },
+   "2": {
+    "day": 15,
+    "choice": 0
+   },
+   "3": {
+    "day": 22,
+    "choice": 0
+   }
+  },
+  "chapters": {
+   "0": {
+    "day": 2,
+    "choice": 0
+   },
+   "1": {
+    "day": 5,
+    "choice": 0
+   },
+   "2": {
+    "day": 11,
+    "choice": 0
+   },
+   "3": {
+    "day": 18,
+    "choice": 0
+   },
+   "4": {
+    "day": 24,
+    "choice": 1
+   },
+   "5": {
+    "day": 25,
+    "choice": 0
+   },
+   "6": {
+    "day": 26,
+    "choice": 0
+   },
+   "7": {
+    "day": 31,
+    "choice": 0
+   }
+  },
+  "convoy": {
+   "map": 0,
+   "rail": 0,
+   "steps": [
+    0,
+    0,
+    2
+   ],
+   "paid": true,
+   "day": 27,
+   "note": {
+    "guest": "pilot",
+    "dish": "feast",
+    "served": true
+   }
+  },
+  "bearings": {
+   "0": 8,
+   "1": 19,
+   "2": 23
+  }
+ },
+ "story_boss": {
+  "air": 0,
+  "cause": "",
+  "core": 1,
+  "damage": 126000,
+  "dps": 37.78,
+  "effective": 1123.2,
+  "elapsed": 3335.333,
+  "fixed": false,
+  "hits": 4680,
+  "hp": 217.0,
+  "hp_min": 217.0,
+  "initial": 126000,
+  "left": 0,
+  "med": 1,
+  "opening_air": 243.825600633669,
+  "opening_hp": 105.0,
+  "other": 45,
+  "oxygen": 351.308883286669,
+  "oxygen_min": 243.497461100669,
+  "peak": 141.871566772461,
+  "pressure": 2.16666666666666,
+  "shields": 410,
+  "shots": 11141,
+  "travel": 245908.517534047,
+  "victory": true,
+  "warden": "B014"
+ },
+ "reels": [
+  {
+   "file": "01-从坠机到星海.akrep",
+   "chapters": 154,
+   "ticks": 344467,
+   "sha256": "5c9453decf5f1590cad03af64f08c7e0ecef677a23b73c4c52f0f236e3d54f1d"
+  },
+  {
+   "file": "02-舰内管理与收藏.akrep",
+   "chapters": 10,
+   "ticks": 16276,
+   "sha256": "f61601677c3b93fa0c1408f44344407f061f91a4540f91434a447f06e84bfbbc"
+  },
+  {
+   "file": "03-武器与生态.akrep",
+   "chapters": 7,
+   "ticks": 6966,
+   "sha256": "9111fdbf5017dfe5e64c3f5074b54c2fdee00ab9eadbec7456981ddb9110d119"
+  },
+  {
+   "file": "04-古门十六战-演出短场.akrep",
+   "chapters": 16,
+   "ticks": 11856,
+   "sha256": "98077caf8032a3b786308593e0a40b12fdb4860631bdace15b6966b5dd321e57"
+  },
+  {
+   "file": "05-沉城攻防与抉择.akrep",
+   "chapters": 5,
+   "ticks": 65650,
+   "sha256": "96dbc0c6e32f1edbc2a27a82ebeb00e8bdbae97723d0bed2608e146a7837314e"
+  },
+  {
+   "file": "06-克隆与寻回.akrep",
+   "chapters": 6,
+   "ticks": 3436,
+   "sha256": "60ffd9a7474894688d0afdfb0ffe7d19136669156284dc8ab0928a47d059da3b"
+  }
+ ]
+}
