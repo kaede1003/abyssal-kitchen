@@ -25,7 +25,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 	var extent:float=gun.reach+(gun.chain_distance if id=="arc" else 0.0)*(gun.count-1)
 	for m in f.mobs:
 		if f.boss_active and m.kind!="boss":continue
-		if m.kind!="boss" and origin.distance_squared_to(m.p)>pow(extent+16.0,2):continue
+		if m.kind!="boss" and not m.has("hunt") and origin.distance_squared_to(m.p)>pow(extent+16.0,2):continue
 		for part in f._targets(m,ranged):
 			var center:=Vector2(part.x,part.y)
 			if m.kind!="boss" and not f._target_visible(m,center):continue

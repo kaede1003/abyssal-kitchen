@@ -134,7 +134,12 @@ func _key(button:int)->int:
 	if button==JOY_BUTTON_START:return KEY_ESCAPE
 	if _zone=="field":
 		if button==JOY_BUTTON_X and jet:return KEY_Y
+		if button==JOY_BUTTON_Y and jet:return KEY_Z
+		if button==JOY_BUTTON_RIGHT_SHOULDER and jet:return KEY_N
 		return FIELD.get(button,KEY_NONE)
+	if _zone=="camp-district" and Game.s.world.has("journey") and button==JOY_BUTTON_Y:return KEY_P
+	if _zone=="camp-district" and button==JOY_BUTTON_A and _host.screen.overlay.chapter==0:return KEY_SPACE
+	if _zone=="camp-journey" and button==JOY_BUTTON_Y:return KEY_R if _host.screen.overlay.page==4 else KEY_Z
 	if _zone=="base" and Game.s.world.has("atlas"):
 		match button:
 			JOY_BUTTON_DPAD_UP:return KEY_Q

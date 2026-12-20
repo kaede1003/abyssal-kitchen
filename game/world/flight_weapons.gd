@@ -89,7 +89,8 @@ static func _targets(d,p:Vector2,reach:float)->Array:
 	var f=d.fauna
 	for m in f.mobs:
 		if m.hp<=0 or (f.boss_active and m.kind!="boss"):continue
-		if m.kind!="boss":
+		# Wing crystals may be further than the ordinary body radius.
+		if m.kind!="boss" and not m.has("hunt"):
 			if p.distance_squared_to(m.p)>pow(reach+18,2):continue
 		# The pilot can see over a low sill without having a straight
 		# firing lane. Sweep to contact first, then trace from that contact.

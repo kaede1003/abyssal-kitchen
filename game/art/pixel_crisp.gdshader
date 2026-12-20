@@ -12,6 +12,9 @@ void vertex() {
 }
 
 void fragment() {
+	// All fragments in a quad must participate, including alpha-cut edges.
+	vec2 dx = dFdx(UV) * 0.28;
+	vec2 dy = dFdy(UV) * 0.28;
 	// Untextured primitives (draw_rect/draw_line/draw_circle) bind a 1x1 white texture.
 	if (TEXTURE_PIXEL_SIZE.x > 0.5 && TEXTURE_PIXEL_SIZE.y > 0.5) {
 		COLOR = pigment;
@@ -26,12 +29,10 @@ void fragment() {
 		// so 1px ink outlines do not drop out; completely inactive at 1440p/4K magnification.
 		float minify = smoothstep(1.18, 2.0, max(fw.x, fw.y));
 		if (minify > 0.001 && TEXTURE_PIXEL_SIZE.x < 0.08 && col.a > 0.01) {
-			vec2 dx = dFdx(UV) * 0.28;
-			vec2 dy = dFdy(UV) * 0.28;
-			vec4 c0 = texture(TEXTURE, uv - dx - dy);
-			vec4 c1 = texture(TEXTURE, uv + dx - dy);
-			vec4 c2 = texture(TEXTURE, uv - dx + dy);
-			vec4 c3 = texture(TEXTURE, uv + dx + dy);
+			vec4 c0 = textureLod(TEXTURE, uv - dx - dy, 0.0);
+			vec4 c1 = textureLod(TEXTURE, uv + dx - dy, 0.0);
+			vec4 c2 = textureLod(TEXTURE, uv - dx + dy, 0.0);
+			vec4 c3 = textureLod(TEXTURE, uv + dx + dy, 0.0);
 			float wsum = c0.a + c1.a + c2.a + c3.a;
 			if (wsum > 0.02) {
 				vec3 avg = (c0.rgb * c0.a + c1.rgb * c1.a + c2.rgb * c2.a + c3.rgb * c3.a) / wsum;

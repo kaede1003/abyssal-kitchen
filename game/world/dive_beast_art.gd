@@ -120,6 +120,9 @@ static func _heat(c: CanvasItem, feet: Vector2, t: float, m: Dictionary) -> void
 
 static func paint(squad, c: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: String) -> void:
 	var d = squad.dive
+	if m.has("hunt"):
+		preload("res://game/world/deep_hunt_art.gd").paint(d,m,c,feet-Vector2(0,7),t)
+		return
 	if m.kind == "mole":
 		if m.state == "dig":
 			var point: Vector2 = d.center_of(d.tile_at(m.target)) - d.view.cam

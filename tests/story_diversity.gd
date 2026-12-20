@@ -1,0 +1,83 @@
+extends "res://tests/story_campaign.gd"
+## Same shopping list, survival rules, service rotation and cash reserve.
+## This pilot checks optional discoveries before spending a day on supplies.
+## Its only income comes from the restaurant and redeemed field reports.
+
+func _campaign()->bool:
+	if not _check(not relic_route,"Relic route uses story_campaign"):return false
+	kitchen_route=true
+	return await super._campaign()
+
+
+func _hunt(goal:int)->bool:
+	if Game.s.mode=="story" and Game.s.day==1 and goal==0:
+		return await _sortie(0) and await _dinner("dawn")
+	return await super._hunt(goal)
+
+
+func _commission_income()->int:
+	var n:=0
+	for offer in Game.Commissions.offers(Game.s):
+		if Game.s.get("commissions",{}).get(offer.key)=="cash":n+=offer.price
+	return n
+
+
+func _reports(cost:Dictionary)->bool:
+	for offer in Game.Commissions.offers(Game.s):
+		if not offer.ready:continue
+		var saving:=0
+		for id in offer.items:
+			var missing:=maxi(0,int(cost.get(id,0))-Game.count(id))
+			saving+=mini(missing,offer.items[id])*int(Game.Catalog.ITEMS[id][4])
+		var cash:bool=offer.key!="event/rescue" and offer.price>=saving
+		var before:int=Game.s.credits
+		var stock:Dictionary=Game.s.stock.duplicate()
+		if film.enabled and Game.s.get("commissions",{}).size()<2:
+			var camp=film.mount(Camp)
+			_press(camp,KEY_P)
+			if not _check(camp.modal_id=="journey","Open field reports"):
+				camp.free()
+				return false
+			camp.overlay._open(4)
+			var row:int=camp.overlay.rows.find_custom(func(r):return r.key==offer.key)
+			if not _check(row>=0,"Locate "+offer.key):
+				camp.free()
+				return false
+			camp.overlay._choose(row)
+			film.mark("bounty "+offer.key)
+			await film.hold(2.6)
+			_press(camp.overlay,KEY_R if cash else KEY_X)
+			await film.hold(1.35)
+			camp.free()
+			if not _check(Game.s.get("commissions",{}).has(offer.key),"Bank "+offer.key):return false
+		elif not _check(Game.Commissions.take(Game,offer.key,cash),"Accept "+offer.key):return false
+		if not _check(not Game.Commissions.take(Game,offer.key,not cash),"Reject second payment"):return false
+		if not _check(Game.s.credits==before+(offer.price if cash else 0),"Cash reconciles"):return false
+		for id in offer.items:
+			if not _check(Game.count(id)==int(stock.get(id,0))+(0 if cash else offer.items[id]),"Supply receipt "+id):return false
+		print("Report ",offer.key," day ",Game.s.day," · ",offer.price if cash else offer.items)
+	return true
+
+
+func _destination()->int:
+	for goal in [23,36,51,68,107,118]:
+		if Game.s.get("discoveries",{}).has("event/"+EVENTS[goal]):continue
+		if Kit.depth_limit(Game.s)>goal and Game.attr("rope")>=goal+1:return goal
+	return 0
+
+
+func _provision(cost:Dictionary)->bool:
+	if not _check(not cost.is_empty() and _price(cost)>=0,"Required material from field: "+str(cost)):return false
+	var float_cash:int=[46,180,515][Game.s.shop.stove]
+	if not await _reports(cost):return false
+	while Game.s.credits<_price(cost)+float_cash:
+		if not _check(Game.s.day<=MAX_DAYS,"Campaign budget"):return false
+		if not await _hunt(_destination()):return false
+		if not await _reports(cost):return false
+	return _buy(cost)
+
+
+func _jump()->bool:
+	if not _check(days_mined<10 and Game.s.world.expeditions.size()>=5,"Fewer than ten supply dives and five distinct field interactions"):return false
+	if not _check(Orders.pages(Game.s).has_all(["dawn","shell","ember"]),"Three different private suppers"):return false
+	return await super._jump()

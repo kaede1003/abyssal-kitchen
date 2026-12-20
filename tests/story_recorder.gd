@@ -5,7 +5,7 @@ extends RefCounted
 ## the next safe morning and does not claim a completed campaign).
 const UI=preload("res://game/ui/ui.gd")
 const FPS:=24
-const DIM:=Vector2i(960,540)
+var dimensions:=Vector2i(960,540)
 const MAX_SECONDS:=1200
 const CAP:=140000000
 var enabled:=false
@@ -29,7 +29,8 @@ var _start:=0
 func open(host:Node)->bool:
 	_owner=host
 	for arg in OS.get_cmdline_user_args():
-		if arg=="--estimate":enabled=true
+		if arg=="--high-res":dimensions=Vector2i(1440,810)
+		elif arg=="--estimate":enabled=true
 		elif arg.begins_with("--movie="):_file=arg.trim_prefix("--movie=")
 		elif arg.begins_with("--stride="):stride=clampi(int(arg.trim_prefix("--stride=")),1,5)
 		elif arg.begins_with("--tempo="):tempo=clampf(float(arg.trim_prefix("--tempo=")),.5,8.)
@@ -54,9 +55,9 @@ func open(host:Node)->bool:
 	_index.store_line("frame\tseconds\tplanet\tday\tdistrict\tscene")
 	_encoder=OS.execute_with_pipe("ffmpeg",PackedStringArray([
 		"-nostdin","-hide_banner","-loglevel","error","-threads","1","-filter_threads","1",
-		"-f","rawvideo","-pix_fmt","rgba","-video_size","960x540","-framerate","24","-i","pipe:0","-an",
+		"-f","rawvideo","-pix_fmt","rgba","-video_size","%dx%d"%[dimensions.x,dimensions.y],"-framerate","24","-i","pipe:0","-an",
 		"-vf","scale=in_w:in_h:out_color_matrix=bt709,format=yuv420p","-colorspace","bt709",
-		"-c:v","libx264","-threads","1","-preset","veryfast","-crf","19","-maxrate","860k","-bufsize","1450k",
+		"-c:v","libx264","-threads","1","-preset","veryfast","-crf","19","-maxrate","2500k" if dimensions.x>960 else "860k","-bufsize","4500k" if dimensions.x>960 else "1450k",
 		"-movflags","+faststart","-y",_file]),true)
 	if not _encoder.has("stdio"):
 		error="Cannot launch ffmpeg"
@@ -117,7 +118,7 @@ func sample(copies:int=1,exact:=false)->void:
 	if fresh:
 		await RenderingServer.frame_post_draw
 		var image:=_owner.get_viewport().get_texture().get_image()
-		if image.get_size()!=DIM:image.resize(DIM.x,DIM.y,Image.INTERPOLATE_LANCZOS)
+		if image.get_size()!=dimensions:image.resize(dimensions.x,dimensions.y,Image.INTERPOLATE_LANCZOS)
 		if image.get_format()!=Image.FORMAT_RGBA8:image.convert(Image.FORMAT_RGBA8)
 		_last=image.get_data()
 	for copy in copies:

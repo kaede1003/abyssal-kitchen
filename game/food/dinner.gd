@@ -3,6 +3,8 @@ extends Control
 ## model persists under Game.s.dinner, including orders already in flight.
 const Guestbook=preload("res://game/food/regular_book.gd")
 var guestbook:Control
+const PrivateMenu=preload("res://game/food/chef_menu.gd")
+var chef_menu:Control
 const Artwork = preload("res://game/field/artwork.gd")
 const UI = preload("res://game/ui/ui.gd")
 const Breeze = preload("res://game/ui/breeze.gd")
@@ -107,8 +109,25 @@ func _build() -> void:
 		"prep": _prep()
 		"service": _service()
 		"report": _report()
+	if stage!="service":PrivateMenu.tag(layer,shift,_private_menu)
 	if stage!="service":Guestbook.tag(layer,Rect2(1167,83,250,68),_book,shift.d.report.get("letters",[]))
 	_refresh()
+
+
+func _private_menu()->void:
+	if is_instance_valid(guestbook) or is_instance_valid(chef_menu) or not Shift.Chef.available(Game.s) or stage=="service":return
+	chef_menu=PrivateMenu.new()
+	chef_menu.shift=shift
+	chef_menu.closed.connect(_close_private)
+	UI.place(self,chef_menu,UI.RECT,Control.MOUSE_FILTER_STOP)
+
+
+func _close_private()->void:
+	remove_child(chef_menu)
+	chef_menu.queue_free()
+	chef_menu=null
+	_build()
+	Game.save_game()
 
 
 func _book()->void:
@@ -126,6 +145,9 @@ func _close_book()->void:
 
 
 func handle_back()->bool:
+	if is_instance_valid(chef_menu):
+		_close_private()
+		return true
 	if not is_instance_valid(guestbook):return false
 	if not guestbook.handle_back():_close_book()
 	return true
@@ -345,8 +367,10 @@ func _show_selection() -> void:
 func _select(index: int) -> void:
 	if stage != "prep":
 		return
+	var booked:=shift.d.has("private_order")
 	if shift.select(Shift.DISHES[index]):
-		_show_selection()
+		if booked and not shift.d.has("private_order"):_build()
+		else:_show_selection()
 		Sound.fx("select")
 	else:
 		Sound.fx("deny")
@@ -463,7 +487,7 @@ func _report() -> void:
 	var r: Dictionary = shift.d.report
 	var perfect: bool = r.served == r.total
 	var snacks := int(r.get("bonus_dishes",0))
-	var extra := int(r.get("rare_sales",0))
+	var extra := int(r.get("rare_sales",0))+int(r.get("course_surcharge",0))
 	var kit:=int(r.get("kit_bonus",0))
 	var craft:=int(r.get("research_tips",0))
 	UI.label(layer,"今晚入账",Rect2(92,608,148,40),22,Art.BROWN)
@@ -480,6 +504,8 @@ func _report() -> void:
 		if extra>0:
 			caption = "小吃 +%d    特制 +%d" % [snack_total,extra] if snacks else "含特制加价    +%d" % extra
 		var sold := PackedStringArray()
+		if r.has("course"):
+			sold.append(Shift.Chef.title(Game.s,Shift.Chef.IDS.find(r.course))+"  ·  私房菜金 +"+str(r.course_surcharge))
 		if kit>0:
 			caption="%s +%d"%[r.kit_name,kit]
 			if snacks or extra:caption+="   菜品加价 +%d"%(snack_total+extra)
@@ -561,27 +587,19 @@ func _m5_receipt(r: Dictionary) -> Dictionary:
 			icon = gift[0]
 			color = Art.BRIGHT
 			notes.append("%s来信（第 %d / 4 封）· 回礼 %s ×%d" % [story[1], j + 1, Game.item_name(gift[0]), gift[1]])
-	# Check if tonight's fresh meals unlock or upgrade this district's beacon tier.
-	if int(r.get("local_meals", 0)) > 0 and Game.local_haul():
-		var scan := D.survey(s)
-		var food: Dictionary = w.get("tavern", {}).duplicate()
-		for dish in r.get("local_dishes", {}):
-			food[dish] = s.day
-		if food.is_empty():
-			food["fresh"] = s.day
-		var lit: bool = scan.seats.size() >= 4 and scan.n >= 3 and not food.is_empty()
-		var middle: bool = lit and scan.deep >= 5 and scan.n >= 6 and scan.trail.looted >= 4 and food.size() >= 2
-		var full: bool = middle and scan.deep >= 9 and scan.n == 8 and scan.trail.looted >= 12 and (scan.trail.complete or int(w.district) == 0) and food.size() >= 3
-		var new_tier := 3 if full else (2 if middle else (1 if lit else 0))
-		var old_tier := int(w.atlas.get("stars", {}).get(str(w.district), 0))
-		if new_tier > old_tier:
-			var label: String = ["", "信标点亮", "工坊复苏 · 模组 ×2", "全境修复 · 甲核 ×1"][new_tier]
-			if title.is_empty():
-				title = "%s · %s" % [D.NAMES[int(w.district)], ["", "信标点亮", "工坊复苏", "全境修复"][new_tier]]
-				short = ["", "信标点亮", "工坊复苏", "全境修复"][new_tier]
-				icon = "signal" if new_tier == 1 else ("chip" if new_tier == 2 else "carapace")
-				color = Art.GLASS if new_tier == 1 else Art.BRIGHT
-			notes.append("%s · %s（收摊后结算）" % [D.NAMES[int(w.district)], label])
+	var preview:Dictionary=D.supper_preview(s,r,Game.local_haul())
+	if preview.upgraded:
+		var tier:int=preview.scan.tier
+		var label:String=["","信标点亮","工坊复苏","全境修复"][tier]
+		var place:String=D.NAMES[w.district]+" · "+label
+		if title.is_empty():
+			title=place
+			short=label
+			icon="signal" if tier==1 else ("chip" if tier==2 else "carapace")
+			color=Art.GLASS if tier==1 else Art.BRIGHT
+		for id in preview.rewards:
+			place+=" · %s ×%d"%[Game.item_name(id),preview.rewards[id]]
+		notes.append(place+"（收摊后结算）")
 	if notes.is_empty():
 		return {}
 	return {"title": title, "short": short, "icon": icon, "color": color, "tip": "\n".join(notes)}
@@ -734,6 +752,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var key: int = event.keycode
 	if is_instance_valid(guestbook):return
+	if is_instance_valid(chef_menu):
+		get_viewport().set_input_as_handled()
+		chef_menu.key_pressed(key)
+		return
+	if key in [KEY_K,KEY_UP] and stage!="service" and Shift.Chef.available(Game.s):
+		get_viewport().set_input_as_handled()
+		_private_menu()
+		return
 	if key==KEY_J and stage!="service":
 		_book()
 		get_viewport().set_input_as_handled()

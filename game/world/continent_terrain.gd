@@ -1,6 +1,7 @@
 extends RefCounted
 ## One continuous XY slice. A band shares its walls and fluid solver with
 ## its neighbours. Changing horizons never changes the seed or the camera.
+const Laws=preload("res://game/world/planet_laws.gd")
 const Habitats = preload("res://game/world/habitats.gd")
 var elites: Array[Vector2i]
 const FLUIDS := ["water", "swamp", "lava"]
@@ -11,6 +12,7 @@ enum { ROOTS, RIDGES, RIVER, SHELVES, FORGE, CALDERA }
 const PROFILE := [ROOTS, ROOTS, RIDGES, RIDGES, ROOTS, RIVER, RIVER, SHELVES,
 	RIDGES, RIVER, SHELVES, CALDERA, CALDERA, FORGE, FORGE, CALDERA, SHELVES]
 
+var planet:Dictionary={}
 var seed_id: int
 var half: int
 var depth: int
@@ -31,6 +33,7 @@ var _supports := {}
 
 
 func _init(field, sites: Array[Vector2i]) -> void:
+	planet=field.laws
 	seed_id = field.seed_id
 	half = field.half_width
 	depth = field.depth
@@ -132,6 +135,11 @@ func _walk(cave, band: int) -> void:
 	for x in range(-half+3,half-2):
 		var base := _row(band,x)
 		var rise := 2 + int(absi(x + seed_id + band * 3) % 17 < 6)
+		match Laws.terrain(planet,band,x):
+			Laws.WIND:rise+=int(posmod(x,13)<5)
+			Laws.LIGHTNING:rise+=1
+			Laws.BLOOM:rise+=int(posmod(x,11)<6)
+			Laws.SAND:rise=2
 		for y in range(base-rise+1,base+1):
 			_cut(cave,x,y)
 
@@ -142,6 +150,9 @@ func _chimneys(cave, band: int) -> void:
 	while x < half-5:
 		var top := _row(band,x)
 		var turn := _rng.randi_range(2,8) * (-1 if _rng.randf()>.5 else 1)
+		match Laws.terrain(planet,band,x):
+			Laws.WIND:turn=clampi(turn,-2,2)
+			Laws.TIDE:turn=clampi(turn*2,-10,10)
 		var bottom := _row(band+1,x+turn)
 		var span := _rng.randi_range(1,2 if kind==RIDGES else 4)
 		var last := x
@@ -494,6 +505,7 @@ func _drain_edges(cave) -> void:
 func connect_routes(cave) -> void:
 	_open_halls(cave)
 	_gallery(cave)
+	Laws.carve(cave,self)
 	_detours(cave)
 	for p: Vector2i in elites:
 		_alcove(cave,p,true)

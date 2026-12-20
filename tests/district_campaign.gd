@@ -76,7 +76,9 @@ func boundaries()->void:
 		D.supper(Game,r)
 		Game.s.world.erase("landing_catch")
 		check(D.count(Game.s)==i and D.home_clear(Game.s),"Exactly one stamp per district")
-		check(Game.can_leave()==(i>=15),"Fifteenth beacon unlocks flight")
+		check(not Game.can_leave(),"Optional beacons do not substitute for flight data")
+	# An existing M5 ship which earned clearance must still be able to depart.
+	Game.s.world.erase("journey")
 	reload()
 	check(Game.move_district(0),"Return to the original winch")
 	check(Game.s.boss_dead and Game.s.world.guardian_hp==0,"Home guardian is still dead")
@@ -286,6 +288,41 @@ func menu()->void:
 	c.free()
 
 
+func lost_grid()->void:
+	prepare()
+	for idx in D.TOTAL:
+		if idx>0:check(Game.move_district(idx),"Visit each recovery site")
+		Game.s.world.lost=[{"x":idx,"y":41,"day":Game.s.day}]
+	check(Game.move_district(0),"All 24 reports archived")
+	var c:=Camp.new()
+	add_child(c)
+	c.open_device("district")
+	c.overlay._goto(1)
+	await picture("page1-lost-all")
+	var tags:Array[Rect2]=[]
+	for idx in D.TOTAL:
+		var rect:Rect2=c.overlay._lost_tag_rect(idx)
+		check(rect.end.y<603 and rect.end.x<=1260,"Tag clear of page tabs")
+		for seen in tags:check(not rect.intersects(seen),"Recovery tags are not overlapping")
+		tags.append(rect)
+		check(c.overlay._lost_at(rect.get_center())==idx and c.overlay._get_tooltip(rect.get_center()).contains(D.NAMES[idx]),"Visible recovery tag "+str(idx))
+	var click:=InputEventMouseButton.new()
+	click.button_index=MOUSE_BUTTON_LEFT
+	click.pressed=true
+	click.position=tags.back().get_center()
+	Game.s.repaired=1
+	c.overlay._gui_input(click)
+	check(Game.s.world.district==0 and c.overlay._get_tooltip(click.position).contains("尚未解锁"),"Last recovery tag respects region locks")
+	Game.s.repaired=3
+	Game.s.evening=true
+	c.overlay._gui_input(click)
+	check(Game.s.world.district==0,"No evening recovery flight")
+	Game.s.evening=false
+	c.overlay._gui_input(click)
+	check(Game.s.world.district==23 and Game.s.world.lost[0].x==23 and not is_instance_valid(c.overlay),"Mouse travel to the 24th archived recovery site")
+	c.free()
+
+
 func _ready()->void:
 	Game.test_mode=true
 	Sound.set_levels(0,0,0)
@@ -300,6 +337,7 @@ func _ready()->void:
 	legacy()
 	catalogue()
 	await menu()
+	await lost_grid()
 	for path in DirAccess.get_files_at(Game.storage.folder):DirAccess.remove_absolute(Game.storage.folder.path_join(path))
 	DirAccess.remove_absolute(Game.storage.folder)
 	await Sound.shutdown()

@@ -442,7 +442,7 @@ func _dock(host: Control) -> void:
 		elif s.mode=="story" and not Game.Districts.home_clear(s):
 			status="着陆坡古门守卫还在"
 		elif Game.Districts.needs_route(s):
-			status="还需点亮 %d 处外区信标"%(Game.Districts.TARGET-Game.Districts.count(s))
+			status="黑匣子 · "+Game.Journey.TITLES[Game.Journey.missing(s)]
 		elif s.mode=="story" and s.clues<3:
 			status = "还缺 %d 条古门情报" % (3-s.clues)
 		else:
@@ -452,7 +452,8 @@ func _dock(host: Control) -> void:
 	if s.world.has("continent"):
 		source = "招待三人并端上一份当日鲜味，可得一份星酵。带货返航后也可以找灰帽商人。"
 	if Game.Districts.needs_route(s) and s.repaired==3:
-		source="白天 Q / E 或按 M 打开深井记录一键移泊。每区四井下潜 14 米、三类发现、一单当日鲜味。"
+		source=Game.Journey.HINTS[Game.Journey.missing(s)]+"   地表按 P 查看线索。"
+		L.link(host,"Journey",Rect2(RIGHT+212,624,194,56),"repair","黑匣子",_open.bind("journey"),source,Ink.Gold,21)
 	if s.world.has("atlas"):
 		L.link(host,"Beacons",Rect2(RIGHT,624,210,56),"signal","航灯记录",_open.bind("district"),"打开深井记录 · 查看 24 区进度与移泊    M",Ink.Aqua,21)
 	var hint := "查看转让与航行费用" if ready else source

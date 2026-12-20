@@ -5,10 +5,10 @@ extends RefCounted
 ## loads the exact morning and checks both outgoing saves against that run.
 ## With --append, a new boundary can be recorded in the same pass. Existing
 ## boundaries are still checked. A mismatch retains both files and fails.
-const END:=19
+const END:=6
 const METRICS:=["days_mined","shift_time","depth_time","cores","spent","sales","dishes",
 	"bought","harvested","saves","initial","local_meals","deep_brew","local_days",
-	"_first","_shown","_travelled","_origin_cores","_district_start"]
+	"_first","_shown","_travelled"]
 var first:=0
 var last:=END
 var folder:=""

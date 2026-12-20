@@ -80,6 +80,11 @@ func _ledger_valid(value: Dictionary) -> bool:
 		for n in book.get("levels",{}).values():
 			if not n is int or n<0 or n>8:return false
 	if not Freight.valid(value):return false
+	if not preload("res://game/world/lifeboats.gd").valid(value):return false
+	if not preload("res://game/core/commissions.gd").valid(value):return false
+	if not preload("res://game/core/journey.gd").valid(value):return false
+	if not preload("res://game/core/deep_chef.gd").valid(value):return false
+	if not preload("res://game/core/field_builds.gd").valid(value):return false
 	var guests:Variant=value.get("regulars",{})
 	if not guests is Dictionary or value.get("invited","") not in ["","moss","mole","slug"]:return false
 	for guest in guests:

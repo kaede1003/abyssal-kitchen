@@ -71,16 +71,21 @@ static func depth_limit(state: Dictionary) -> int:
 	return LIMIT[level(state,"bit")] if enabled(state) else 80
 
 
-static func cost(state: Dictionary, id: String) -> Dictionary:
+static func cost(state: Dictionary, id: String, core:=false) -> Dictionary:
 	if not enabled(state) or not PRICES.has(id):
 		return {}
 	var lv := level(state,id)
-	return {} if lv >= PRICES[id].size() else PRICES[id][lv].duplicate()
+	if lv>=PRICES[id].size():return {}
+	var bill:Dictionary=PRICES[id][lv].duplicate()
+	if id=="bit" and not core and preload("res://game/core/journey.gd").blueprint(state,lv+1):
+		bill.erase("carapace")
+		bill.chip=int(bill.get("chip",0))+1
+	return bill
 
 
-static func purchase(id: String) -> bool:
+static func purchase(id: String,core:=false) -> bool:
 	var state := Game.s
-	var bill := cost(state,id)
+	var bill := cost(state,id,core)
 	if state.phase != "base" or bill.is_empty() or not Game.pay(bill):
 		return false
 	if not state.has("protection"):
@@ -92,14 +97,14 @@ static func purchase(id: String) -> bool:
 	return Game._done("%s  ·  %d 级" % [LABEL[id],rank],"upgrade")
 
 
-static func shortage(id: String, part: String) -> int:
-	return maxi(0,int(cost(Game.s,id).get(part,0))-Game.count(part))
+static func shortage(id: String, part: String,core:=false) -> int:
+	return maxi(0,int(cost(Game.s,id,core).get(part,0))-Game.count(part))
 
 
-static func restock(id: String, part: String) -> bool:
+static func restock(id: String, part: String,core:=false) -> bool:
 	if part in FIELD_ONLY or part not in Catalog.ITEMS or Catalog.ITEMS[part][4] <= 0:
 		return false
-	var n := shortage(id,part)
+	var n := shortage(id,part,core)
 	return Game.s.phase=="base" and n>0 and Game.trade(part,true,n)
 
 

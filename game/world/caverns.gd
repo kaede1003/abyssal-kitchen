@@ -8,6 +8,7 @@ const Relief = preload("res://game/world/cavern_volume.gd")
 const Artwork = preload("res://game/world/cavern_art.gd")
 const Strata = preload("res://game/world/cavern_physics.gd")
 const Sites = preload("res://game/field/sites.gd")
+const Laws = preload("res://game/world/planet_laws.gd")
 const Land = preload("res://game/world/continent_terrain.gd")
 const Habitats = preload("res://game/world/habitats.gd")
 const TILE := 20
@@ -33,6 +34,9 @@ var depth: int = DEPTH
 var ceiling: int = CEILING
 var stops: Array[int] = [-20, -10, 0, 10, 20]
 var continental := false
+var laws: Dictionary = {}
+var law_sites: Array[Dictionary] = []
+var gravity := 392.0
 var volume: Relief
 var physics: Strata
 var sites: Sites
@@ -109,6 +113,11 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 	var layout: Dictionary = state.get("continent", {})
 	continental = int(layout.get("version", 0)) == 1
 	var story: bool = layout.get("story", false)
+	laws={}
+	law_sites.clear()
+	if continental and not story and state.get("journey",false) and int(state.get("law_seed",0))>0:
+		laws=Laws.profile(state.law_seed)
+	gravity=laws.get("gravity",392.0)
 	var size := dimensions(seed_id, story) if continental else Vector2i(WIDTH, DEPTH)
 	width = size.x
 	depth = size.y
@@ -151,6 +160,11 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 	volume = Relief.new(_grid, width, gate, seed_id)
 	var saved: Dictionary = state.get("strata", {})
 	physics = Strata.new()
+	# The seed pod roots into the back wall, independent of the
+	# two harvestable side stones. Its anchor can still be drilled.
+	for site in law_sites:
+		if site.kind==Laws.BLOOM:
+			physics.mount[site.anchor.y*width+half_width+site.anchor.x]=true
 	physics.native_roots(self)
 	_restore(physics.protected_cells(saved))
 	physics.setup(self, saved)
@@ -159,6 +173,7 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 
 
 func sync_save() -> void:
+	if not laws.is_empty():Laws.markers(self)
 	_world["tunnels"] = _holes
 	_world["strata"] = physics.packed()
 
@@ -189,6 +204,7 @@ func hardness(x: int, y: int) -> float:
 		"stone":base=.32
 		"dense":base=.68
 		"ore":base=.41
+	if not laws.is_empty():base*=Laws.hardness(self,x,y,kind)
 	return base*(1.0+pressure*.36+fold*.075)
 
 
@@ -198,6 +214,7 @@ func dig(x: int, y: int) -> void:
 	var index := y * width + half_width + x
 	if continental and (_grid[index] in ["icicle","spire"] or (_grid[index]=="crystal" and y>35)):
 		preload("res://game/world/loose_strata.gd").shatter(self,Vector2i(x,y),_grid[index])
+	if not laws.is_empty():Laws.cut(self,Vector2i(x,y))
 	_release(index)
 	physics.cut(index)
 

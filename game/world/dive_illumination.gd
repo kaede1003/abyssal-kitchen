@@ -53,10 +53,10 @@ void fragment() {
 		if (minify > 0.001 && TEXTURE_PIXEL_SIZE.x < 0.08 && sample_color.a > 0.01) {
 			vec2 sdx = dx_uv * 0.26;
 			vec2 sdy = dy_uv * 0.26;
-			vec4 c0 = texture(TEXTURE, uv - sdx - sdy);
-			vec4 c1 = texture(TEXTURE, uv + sdx - sdy);
-			vec4 c2 = texture(TEXTURE, uv - sdx + sdy);
-			vec4 c3 = texture(TEXTURE, uv + sdx + sdy);
+			vec4 c0 = textureLod(TEXTURE, uv - sdx - sdy, 0.0);
+			vec4 c1 = textureLod(TEXTURE, uv + sdx - sdy, 0.0);
+			vec4 c2 = textureLod(TEXTURE, uv - sdx + sdy, 0.0);
+			vec4 c3 = textureLod(TEXTURE, uv + sdx + sdy, 0.0);
 			float wsum = c0.a + c1.a + c2.a + c3.a;
 			if (wsum > 0.02) {
 				vec3 avg = (c0.rgb * c0.a + c1.rgb * c1.a + c2.rgb * c2.a + c3.rgb * c3.a) / wsum;

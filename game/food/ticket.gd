@@ -97,6 +97,10 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 				ink = Art.OXIDE
 	var ingredient: String = guest.get("ingredient","")
 	garnish=ingredient if ingredient.begins_with("D") else ""
+	if guest.has("chef_order"):
+		var recipe:=Shift.Chef.IDS.find(guest.chef_order.id)
+		if mark.is_empty():mark="私房"
+		description+="\n"+Shift.Chef.title(Game.s,recipe)+"  ·  另付 %d 星币"%Shift.Chef.EXTRA[recipe]
 	if not ingredient.is_empty():
 		description += "\n特制   ·   "+Game.item_name(ingredient)
 	if special and dish != "bread":
@@ -108,6 +112,7 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 	badge.text = mark
 	badge.add_theme_color_override("font_color", Art.LEAF if state == "eat" else Art.OXIDE)
 	meal.text = Shift.dish_name(dish,ingredient) if not dish.is_empty() else ""
+	if guest.has("chef_order") and dish!="bread":meal.text=Shift.Chef.title(Game.s,Shift.Chef.IDS.find(guest.chef_order.id))
 	condition.add_theme_color_override("font_color", ink)
 	condition.text = note
 	fill = roundi((size.x - 48) * clampf(ratio, 0, 1))

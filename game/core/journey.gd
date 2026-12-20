@@ -1,0 +1,144 @@
+extends RefCounted
+## Local flight recorder and permanent fabrication knowledge. Discoveries
+## are indexed by what the crew did, never by repetition count or elapsed time.
+const TRACKS:=[
+	["event/rescue","event/tune"],
+	["event/fossil","event/pollinate","dish/shell"],
+	["event/forge","event/jet","dish/smoke"],
+	["event/cargo","event/lens","dish/ember"],
+	["hunt/ram","hunt/bell","hunt/moth"]]
+const TITLES:=["求救的频率","沉没的水道","地热的脉搏","封存的星光","穿岩的兽群"]
+const HINTS:=["护送灯雀，或敲响听潮古钟。","取化石、引蝶授粉，或送出月白蚌私房菜。","铸印、采浮空籽，或送出琥珀熏串。","送回冰卵、校准星镜，或端上火种宴。","追猎一种巢兽，或击败三种地层首领。"]
+const SIGNALS:=[
+	"从噪声中分离出遇险航标。发信人的编号，和你的一模一样。",
+	"河床里埋着一艘救生艇。航行记录停在了明天。",
+	"地下热泉每次跳动，天上的碎石带就会裂开一道缝。",
+	"星镜把信号送回了昨天。提醒你躲开撞击的，正是返航后的你。",
+	"兽群在震波到达前就开始转向。跟着它们的节拍，能找到安全的起飞窗口。"]
+const ELITES:=["elite/26","elite/58","elite/92"]
+const DRILLS:={2:0,4:1,6:2}
+const EVENTS:=["rescue","tune","fossil","pollinate","forge","jet","cargo","lens"]
+const HUNTS:=["ram","bell","moth"]
+
+
+static func migrate(s:Dictionary)->void:
+	var w:Dictionary=s.world
+	if not w.has("atlas") or w.get("journey",false):return
+	# Old geology remains in place. Previously earned departure rights
+	# and partial M5 progress are credited only on the original migration.
+	w.journey=true
+	if w.atlas.required:w.atlas.legacy_credit=clampi((w.atlas.done.size()-int(w.atlas.done.has("0")))/3,0,5)
+
+
+static func solved(s:Dictionary,i:int)->bool:
+	var a:Dictionary=s.world.get("atlas",{})
+	if a.get("legacy_credit",0)>i:return true
+	var marks:Dictionary=a.get("traces",{})
+	if i==4 and marks.has_all(ELITES):return true
+	for id in TRACKS[i]:
+		if marks.has(id):return true
+	return false
+
+
+static func missing(s:Dictionary)->int:
+	for i in TRACKS.size():
+		if not solved(s,i):return i
+	return -1
+
+
+static func blueprint(s:Dictionary,rank:int)->bool:
+	if not DRILLS.has(rank) or not s.world.get("journey",false):return false
+	for key in TRACKS[DRILLS[rank]]:
+		if s.get("discoveries",{}).has(key):return true
+	return false
+
+
+static func collect(game,dinner:=false)->void:
+	var s:Dictionary=game.s
+	var w:Dictionary=s.world
+	if not w.get("journey",false) or not w.has("atlas"):return
+	var marks:Dictionary=w.atlas.get_or_add("traces",{})
+	var before:=[]
+	for i in TRACKS.size():before.append(solved(s,i))
+	var found:=[]
+	if dinner:
+		for key in w.atlas.get("cookbook",{}).get("pages",{}):found.append("dish/"+key)
+	else:
+		for key in w.get("expeditions",{}):found.append("event/"+key)
+		for key in w.get("hunt_marks",{}):found.append("hunt/"+key)
+		for key in w.get("salvage",{}):found.append("harvest/"+key)
+		for key in w.get("elites",{}):
+			if w.elites[key]:found.append("elite/"+str(key))
+		var ruins:Dictionary=w.get("sites",{}).get("progress",{})
+		for key in ruins:
+			if ruins[key].get("looted",false):found.append("ruin/"+key)
+		if s.boss_dead:found.append("guardian/"+s.warden)
+	for key in found:
+		marks.get_or_add(key,s.day)
+		s.get_or_add("discoveries",{}).get_or_add(key,s.seed_id)
+	if s.mode=="story":
+		for i in TRACKS.size():
+			if not before[i] and solved(s,i):
+				game.log_line(TITLES[i]+" · "+SIGNALS[i])
+				game.notice("黑匣子 · "+TITLES[i])
+
+
+static func valid_field(w:Dictionary)->bool:
+	if w.has("journey") and not w.journey is bool:return false
+	if w.has("law_seed") and (not w.law_seed is int or w.law_seed<1):return false
+	if not w.get("law_marks",{}) is Dictionary:return false
+	for k in w.get("law_marks",{}):
+		var spot:Variant=w.law_marks[k]
+		if k not in ["0","1","2","3","4","5"]:return false
+		if not spot is Array or spot.size()!=2 or not spot[0] is int or not spot[1] is int:return false
+	if not w.get("air",{}) is Dictionary:return false
+	if w.get("air",{}).has("springs"):
+		var springs:Variant=w.air.springs
+		if not springs is Dictionary or not springs.get("day") is int or springs.day<1:return false
+		for category in ["bank","cuts","spills","launch"]:
+			var cells:Variant=springs.get(category,{})
+			if not cells is Dictionary:return false
+			for value in cells.values():
+				if not (value is int or value is float) or not is_finite(value):return false
+				if category=="cuts" and (not value is int or value not in range(4)):return false
+	for key in ["expeditions","hunt_marks"]:
+		var store:Variant=w.get(key,{})
+		if not store is Dictionary:return false
+		for id in store:
+			if id not in (EVENTS if key=="expeditions" else HUNTS) or not store[id] is int or store[id]<1:return false
+	return true
+
+
+static func known_key(key:String)->bool:
+	if key.count("/")!=1:return false
+	var id:=key.get_slice("/",1)
+	match key.get_slice("/",0):
+		"event":return id in EVENTS
+		"hunt":return id in HUNTS
+		"dish":return id in preload("res://game/core/deep_chef.gd").IDS
+		"elite":return key in ELITES
+		"harvest":return id in ["pearls","antitoxin","cinder"]
+		"guardian","ruin":
+			var n:=int(id.substr(1))
+			if key.begins_with("guardian/"):return n in range(1,17) and id=="B%03d"%n
+			return n in range(1,33) and id=="R%03d"%n
+	return false
+
+
+static func valid(s:Dictionary)->bool:
+	if not valid_field(s.world) or s.world.get("law_seed",s.seed_id)!=s.seed_id:return false
+	var a:Variant=s.world.get("atlas",{})
+	if not a is Dictionary:return false
+	if not a.get("law_discoveries",{}) is Dictionary:return false
+	for key in a.get("law_discoveries",{}):
+		if key not in ["0","1","2","3","4","5"] or not a.law_discoveries[key] is int or a.law_discoveries[key]<=0:return false
+	var credit:Variant=a.get("legacy_credit",0)
+	if not credit is int or credit<0 or credit>5:return false
+	if credit>0:
+		if not a.get("required",false) or not a.get("done") is Dictionary:return false
+		if credit*3>a.done.size()-int(a.done.has("0")):return false
+	for store in [a.get("traces",{}),s.get("discoveries",{})]:
+		if not store is Dictionary:return false
+		for id in store:
+			if not id is String or not known_key(id) or not store[id] is int or store[id]<1:return false
+	return true

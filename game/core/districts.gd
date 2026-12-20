@@ -6,7 +6,6 @@ const Route=preload("res://game/world/planet_routes.gd")
 const Trail=preload("res://game/field/district_sites.gd")
 const Research=preload("res://game/core/research.gd")
 const TOTAL:=24
-const TARGET:=15
 const MAX_BYTES:=12*1024*1024
 const NAMES:=["着陆坡","灯盏峡","赤沙湾","鸣晶谷","苔冠丘","黑潮港","风铃涧","白镜原","鲸骨湾","红杉港","幻蕈洲","灰脊岭","蓝烟泽","旧星坞","花火脊","月轮坑","蓝钴角","石笛滩","薄暮沼","倒悬城","琥珀林","残阳谷","霜灯台","落星口"]
 const THEMES:=[1,1,3,10,4,9,7,8,6,2,11,13,12,14,15,16,5,10,12,14,4,15,8,16]
@@ -22,10 +21,13 @@ const LETTERS:=[
 	"群山重新闪耀。下一位迫降的旅客，终于能看见回家的方向。"]
 
 
-static func start(state:Dictionary,required:bool)->void:
+static func start(state:Dictionary,required:bool,fresh:=true)->void:
 	state.world.atlas={"v":1,"required":required,"hold":{},"done":{},"stars":{},"pages":{}}
 	state.world.district=0
 	state.world.theme=THEMES[0]
+	if fresh:
+		state.world.journey=true
+		if state.mode=="endless":state.world.law_seed=state.seed_id
 
 
 static func tier(state:Dictionary)->int:
@@ -58,7 +60,7 @@ static func count(state:Dictionary)->int:
 
 
 static func needs_route(state:Dictionary)->bool:
-	return state.mode=="story" and state.world.get("atlas",{}).get("required",false) and count(state)<TARGET
+	return state.mode=="story" and state.world.get("atlas",{}).get("required",false) and preload("res://game/core/journey.gd").missing(state)>=0
 
 
 static func home_clear(state:Dictionary)->bool:
@@ -87,7 +89,7 @@ static func _unpack(entry:Dictionary,storage)->Dictionary:
 	var n:=int(guard.substr(1))
 	if n<1 or n>16 or guard!="B%03d"%n:return {}
 	var field:Dictionary=storage._as_ints(parsed.field)
-	if field.has("atlas") or not field.get("continent") is Dictionary:return {}
+	if not preload("res://game/core/journey.gd").valid_field(field) or field.has("atlas") or not field.get("continent") is Dictionary:return {}
 	if not field.get("district") is int or not field.get("theme") is int:return {}
 	if field.district<0 or field.district>=TOTAL or field.theme<1 or field.theme>16:return {}
 	if field.continent.get("version")!=1 or not field.continent.get("story") is bool:return {}
@@ -119,6 +121,9 @@ static func move(game,index:int)->bool:
 	if at==0:atlas.crash_guard=s.boss_dead
 	atlas.hold[str(at)]=record
 	atlas.hold.erase(sector)
+	if s.world.get("journey",false):
+		loaded.field.journey=true
+		if s.world.has("law_seed"):loaded.field.law_seed=s.world.law_seed
 	s.world=loaded.field
 	s.world.atlas=atlas
 	s.warden=loaded.guard
@@ -160,10 +165,10 @@ static func survey(state:Dictionary)->Dictionary:
 		"tier":3 if full else 2 if middle else 1 if lit else 0}
 
 
-static func snapshot(state:Dictionary)->void:
+static func snapshot(state:Dictionary,scan:Dictionary={})->void:
 	var w:Dictionary=state.world
 	if not w.has("atlas"):return
-	var scan:=survey(state)
+	if scan.is_empty():scan=survey(state)
 	w.atlas.pages[str(w.district)]={"wells":scan.seats.size(),"n":scan.n,"food":scan.food.size(),"deep":scan.deep,"opened":scan.trail.looted,"lost":w.get("lost",[]).size()}
 
 
@@ -182,30 +187,48 @@ static func landed(s:Dictionary,dead:bool,depth:int)->void:
 	snapshot(s)
 
 
+## Compute the same cumulative district ledger for a receipt and a real
+## close. Previously delivered dishes persist even on a pantry-only night.
+static func supper_preview(s:Dictionary,r:Dictionary,local_haul:bool)->Dictionary:
+	var w:Dictionary=s.world
+	if not w.has("atlas"):return {}
+	var food:Dictionary=w.get("tavern",{}).duplicate()
+	var fresh:bool=local_haul and r.get("local_meals",0)>0
+	if fresh:
+		for dish in r.get("local_dishes",{}):food[dish]=s.day
+		if food.is_empty():food["fresh"]=s.day
+	var field:=w.duplicate(false)
+	field.tavern=food
+	var scan:=survey({"world":field,"boss_dead":s.boss_dead})
+	var key:=str(w.district)
+	var old:=int(w.atlas.stars.get(key,0))
+	var rewards:={}
+	if old<2 and scan.tier>=2:rewards["chip"]=2
+	if old<3 and scan.tier>=3:rewards["carapace"]=1
+	return {"scan":scan,"fresh":fresh,"key":key,"previous":old,"upgraded":scan.tier>old,"rewards":rewards}
+
+
 static func supper(game,r:Dictionary)->void:
 	var s:Dictionary=game.s
 	var w:Dictionary=s.world
 	if not w.has("atlas"):return
-	if r.get("local_meals",0)>0 and game.local_haul():
-		if not w.has("tavern"):w.tavern={}
-		for dish in r.get("local_dishes",{}):w.tavern[dish]=s.day
-		if w.tavern.is_empty():w.tavern["fresh"]=s.day
+	var preview:=supper_preview(s,r,game.local_haul())
+	var scan:Dictionary=preview.scan
+	if preview.fresh:w.tavern=scan.food
 	preload("res://game/core/shore_suppers.gd").deliver(game,r)
-	var scan:=survey(s)
-	var key:=str(w.district)
+	var key:String=preview.key
 	var atlas:Dictionary=w.atlas
-	snapshot(s)
-	if not scan.tier:return
-	var old:=int(atlas.stars.get(key,0))
-	if old>=scan.tier:return
+	snapshot(s,scan)
+	if not preview.upgraded:return
 	atlas.stars[key]=scan.tier
-	if old==0:
+	if preview.previous==0:
 		atlas.done[key]=s.day
 		Research.record(s)
 		if w.district>0 and count(s) in [1,4,8,12,15,23]:
 			game.log_line(LETTERS[[1,4,8,12,15,23].find(count(s))])
-	if old<2 and scan.tier>=2:game.give("chip",2)
-	if old<3 and scan.tier>=3:game.give("carapace",1)
-	var message:String=NAMES[w.district]+" · "+["","信标点亮","工坊重启 · 模组 ×2","全境修复 · 首领甲核 ×1"][scan.tier]
+	var message:String=NAMES[w.district]+" · "+["","信标点亮","工坊重启","全境修复"][scan.tier]
+	for id in preview.rewards:
+		game.give(id,preview.rewards[id])
+		message+=" · %s ×%d"%[game.item_name(id),preview.rewards[id]]
 	game.log_line(message)
 	game.notice(message)

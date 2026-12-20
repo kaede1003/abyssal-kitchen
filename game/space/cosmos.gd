@@ -48,24 +48,52 @@ static func nebula() -> Texture2D:
 	sky = ImageTexture.create_from_image(tex)
 	return sky
 
+# Only the stars' brightness and horizontal drift depend on time. Store
+# the original doubles for subpixel parallax: an unrounded x in a Vector2
+# can move a star a full pixel when the view crosses a rounding boundary.
+const DUST:=1650
+const NEAR:=420
+const LAMPS:=[Color("e8fdff"),Color("d8ddfc"),Color("fad29c"),Color("95d2e4")]
+static var _dust_x:=PackedFloat64Array()
+static var _dust:Array[Rect2]=[]
+static var _near_x:=PackedFloat64Array()
+static var _near:Array[Rect2]=[]
+
+
+static func _star_layout()->void:
+	if not _dust.is_empty():return
+	for j in DUST:
+		var px:=122.1683*j+sin(j*73.12)*120.0
+		var py:=fposmod(92.171*j+cos(j*44.79)*156.0,810.0)
+		_dust_x.append(px)
+		_dust.append(Rect2(floorf(fposmod(px,1440.0)),floorf(py),1.35,1.35))
+	for i in NEAR:
+		var size:=1.0+float(i%3)*.75
+		var y:=floorf(fposmod(i*153.112-sin(i*61.12)*124.0,810.0))
+		_near_x.append(i*73.449-sin(i*18.81)*90.0)
+		_near.append(Rect2(0.0,y,size,size))
+
+
 static func stars(c: CanvasItem, t: float, travel: float = 0.0) -> void:
 	c.draw_texture_rect(nebula(), Rect2(0, 0, 1440, 810), false)
 	var halo := _glow()
-	for j in range(1650):
-		var px := fposmod(122.1683 * j + sin(j * 73.12) * 120.0 - travel * 0.1, 1440.0)
-		var py := fposmod(92.171 * j + cos(j * 44.79) * 156.0, 810.0)
-		var a := 0.12 + 0.24 * pow(sin(j * 1.79 + t * 0.25), 2.0)
+	_star_layout()
+	for j in DUST:
+		var rect:=_dust[j]
+		if travel!=0.0:rect.position.x=floorf(fposmod(_dust_x[j]-travel*.1,1440.0))
+		var wave:=sin(j*1.79+t*.25)
+		var a:=.12+.24*wave*wave
 		var tint := Color(0.68, 0.84, 1.0, a) if j % 3 else Color(1.0, 0.80, 0.48, a)
-		c.draw_rect(Rect2(floorf(px), floorf(py), 1.35, 1.35), tint)
-	for i in range(420):
-		var size := 1.0 + float(i % 3) * 0.75
-		var x := floorf(fposmod(i * 73.449 - sin(i * 18.81) * 90.0 - t * size * 3.0 - travel * size, 1440.0))
-		var y := floorf(fposmod(i * 153.112 - sin(i * 61.12) * 124.0, 810.0))
+		c.draw_rect(rect,tint)
+	for i in NEAR:
+		var rect:=_near[i]
+		var size:=rect.size.x
+		rect.position.x=floorf(fposmod(_near_x[i]-t*size*3.0-travel*size,1440.0))
 		var bright := 0.52 + 0.34 * sin(i * 1.8 + t * 0.7)
-		var tint := Color(["e8fdff", "d8ddfc", "fad29c", "95d2e4"][i % 4], bright)
-		c.draw_rect(Rect2(x, y, size, size), tint)
+		var tint:=Color(LAMPS[i%4],bright)
+		c.draw_rect(rect,tint)
 		if i % 24 == 7:
-			var center := Vector2(x + 1.0, y + 1.0)
+			var center := rect.position+Vector2.ONE
 			c.draw_texture_rect(halo, Rect2(center - Vector2(11, 11), Vector2(22, 22)), false, Color(tint, bright * 0.45))
 			c.draw_line(center - Vector2(7, 0), center + Vector2(7, 0), Color(tint, bright * 0.85), 1.2, true)
 			c.draw_line(center - Vector2(0, 7), center + Vector2(0, 7), Color(tint, bright * 0.85), 1.2, true)

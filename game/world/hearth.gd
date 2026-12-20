@@ -101,7 +101,7 @@ func light(d,p:=Vector2.INF)->bool:
 	if rooms.is_empty() or d.recovering:return false
 	var room:=_near(d,p if p.is_finite() else d.actor,17.0 if p.is_finite() else 45.0)
 	if room.is_empty():return false
-	if not task.is_empty() or d.fauna.boss_active:return false
+	if not task.is_empty() or d.fauna.boss_active or d.fauna.hunting():return false
 	var target:Vector2=d.center_of(room.chest)
 	if d.actor.distance_to(target)>46 or not d.fauna._visible(d.actor,target):return false
 	_bind_room(d,room)

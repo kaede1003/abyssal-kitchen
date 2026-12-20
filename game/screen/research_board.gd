@@ -125,7 +125,7 @@ func _refresh() -> void:
 	if not maxed:
 		var ready:bool=n>=Lab.REQUIRED[level] and Game.has(cost)
 		var hint:="研究并装配    Enter\n同舱的原工艺保留，可免费换回。"
-		if n<Lab.REQUIRED[level]:hint="再完成 %d 处矿区。不同星球的成果可累计。"%(Lab.REQUIRED[level]-n)
+		if n<Lab.REQUIRED[level]:hint="还差 %d 点。首次考察、追猎、私房菜各记两点。\n与点亮矿区总数取高值。"%(Lab.REQUIRED[level]-n)
 		elif not ready:hint="还缺  "+Game.cost_text(cost,true)
 		L.action(panel,"Develop",Rect2(1090,666,252,73),Lab.ICONS[id],"研究并装配",_develop.bind(id,level),hint,ready)
 		var tags:=cost.keys()
@@ -202,7 +202,7 @@ func _draw() -> void:
 	UI.Cast.item(self,Vector2(116,81),"chip",3.7)
 	Ink.text(self,Vector2(159,95),"舰载工艺",32,Ink.White,215)
 	Ink.text(self,Vector2(348,92),Game.s.ship_name,23,STEEL,254)
-	Ink.text(self,Vector2(608,92),"已完成 %d 处矿区"%Lab.progress(Game.s),22,AQUA,278)
+	Ink.text(self,Vector2(608,92),"研究进度  %d 点"%Lab.progress(Game.s),22,AQUA,278)
 	UI.Cast.item(self,Vector2(990,81),"yeast",3)
 	Ink.text(self,Vector2(1018,92),str(Game.count("yeast")),23,Ink.White,100)
 	UI.Cast.item(self,Vector2(1136,81),"credits",3)
@@ -221,7 +221,7 @@ func _draw() -> void:
 	Ink.text(self,Vector2(918,340),_effect(id,next),23,tone,433)
 	if level<Lab.MAX_RANK:
 		var need:=int(Lab.REQUIRED[level])-Lab.progress(Game.s)
-		var gate:="还需完成 %d 处矿区"%need if need>0 else "矿区要求已达成"
+		var gate:="研究还差 %d 点"%need if need>0 else "研究条件已达成"
 		Ink.text(self,Vector2(918,402),"升至 %d 级   ·   "%next+gate,21,Ink.Pink if need>0 else Ink.White,438)
 	else:
 		Ink.text(self,Vector2(918,402),"本项工艺已达最高等级",21,Ink.White,438)

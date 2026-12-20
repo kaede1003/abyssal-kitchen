@@ -53,7 +53,10 @@ static func progress(s: Dictionary) -> int:
 	var total := maxi(_local(s),int(records.get(here,0)))
 	for seed_id in records:
 		if seed_id != here:total+=int(records[seed_id])
-	return total
+	var discoveries:=0
+	for key:String in s.get("discoveries",{}):
+		if key.get_slice("/",0) in ["event","hunt","dish"]:discoveries+=2
+	return maxi(total,discoveries)
 
 
 static func record(s: Dictionary) -> void:

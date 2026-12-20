@@ -83,18 +83,40 @@ func move(by: Vector2) -> void:
 	offset=(offset+by).clamp(-max_offset,max_offset)
 	tick()
 
+# Cache all angles in the unprojected orbital plane. A single native
+# transform then applies phase, ellipse, inclination and camera each frame.
+static var _belt:=PackedVector2Array()
+static var _dust_tint:=PackedColorArray()
+static var _circle:=PackedVector2Array()
+
+
+static func _layout()->void:
+	if not _belt.is_empty():return
+	for i in 840:
+		var r:=323.0+sin(i*84.0)*9+cos(i*17.1)*4
+		# from_angle narrows its argument before taking sin/cos. Keep
+		# the original double precision for large asteroid phases.
+		var angle:=i*2.39996
+		_belt.append(Vector2(cos(angle),sin(angle))*r)
+		_dust_tint.append(Color(.68,.80,.87,.32+sin(i*.669)*.16))
+	for k in 181:_circle.append(Vector2.from_angle(-TAU*k/180.0))
+
+
+static func _orbit(phase:float,radius:float,center:Vector2)->Transform2D:
+	var projected:=Transform2D(-.095,Vector2(radius,radius*.448),0.0,center)
+	return projected*Transform2D(fposmod(phase,TAU),Vector2.ZERO)
+
+
 func _draw() -> void:
 	var s:=Game.s
 	var center:=CENTER+offset
 	Cosmos.stars(self,(s.solar.time*.24 if Game.settings.motion else 0.0))
-	# Interleaved rocks in a thin belt, with occasional icy companions.
-	for i in range(840):
-		var angle:float=i*2.39996+s.solar.time*.081
-		var r:=323.0+sin(i*84.0)*9+cos(i*17.1)*4
-		var p:=project(Vector2(cos(angle),sin(angle)*.448).rotated(-.095)*r)
-		var amt:=.32+sin(i*.669)*.16
-		var side:=maxf(1,floorf(zoom*(3 if i%21==0 else 1.75)))
-		draw_rect(Rect2(p,Vector2(side,side)),Color(.68,.80,.87,amt))
+	_layout()
+	var rocks:=_orbit(s.solar.time*.081,zoom,center)*_belt
+	var large:=Vector2.ONE*maxf(1,floorf(zoom*3))
+	var small:=Vector2.ONE*maxf(1,floorf(zoom*1.75))
+	for i in rocks.size():
+		draw_rect(Rect2(rocks[i],large if i%21==0 else small),_dust_tint[i])
 	# Extended coronal glow with smooth radial halo and tapered diffraction flares.
 	var halo := Cosmos._glow()
 	var outer := 196.0 * zoom
@@ -106,11 +128,8 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([center - Vector2(ray_x, 0), center + Vector2(0, -3.2 * zoom), center + Vector2(ray_x, 0), center + Vector2(0, 3.2 * zoom)]), Color(1.0, 0.74, 0.30, 0.24))
 	draw_colored_polygon(PackedVector2Array([center - Vector2(0, ray_y), center + Vector2(2.6 * zoom, 0), center + Vector2(0, ray_y), center + Vector2(-2.6 * zoom, 0)]), Color(1.0, 0.78, 0.36, 0.16))
 	for i in range(Nav.ORBITS):
-		var track:=PackedVector2Array()
 		var a:float=s.routes[i].phase_mrad*.001+s.solar.time*TAU/Nav.PERIODS[i]
-		for k in range(181):
-			var q:=a-TAU*k/180.0
-			track.append(project(Vector2(cos(q),sin(q)*.448).rotated(-.095)*Nav.AXES[i]))
+		var track:=_orbit(a,Nav.AXES[i]*zoom,center)*_circle
 		var active:=highlighted==i
 		draw_polyline(track,Color("b4e4f876") if active else Color("93bbda47"),1.5 if active else 1.0,true)
 		for k in range(17):

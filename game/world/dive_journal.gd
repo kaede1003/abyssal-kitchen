@@ -184,6 +184,15 @@ class Scanner extends Control:
 							pin="hearth"
 						else:desc+=" · 遗灶待复燃"
 					pins.append({"p":chest,"kind":pin,"text":title+desc,"phase":phase})
+		if "depth_events" in dive and Game.s.world.get("journey",false):
+			for event in dive.depth_events.nodes:
+				var pos:=Vector2i(event.x,event.y)
+				if not event.done and _tiles.has(pos):
+					pins.append({"p":pos,"kind":"event","text":event.title+" · "+event.hint})
+			for target in preload("res://game/world/deep_hunt.gd").routes(Game.s):
+				var pos:=Vector2i(target.x,target.y-1)
+				if not target.done and _tiles.has(pos):
+					pins.append({"p":pos,"kind":"hunt","text":target.title+" · "+target.hint})
 		if "ambience" in dive:
 			for vent in dive.ambience.vents:
 				var point:=Vector2i(vent.x,vent.y)
@@ -425,6 +434,8 @@ class Pins:
 		if shadow:
 			c.draw_circle(at, 14, Color("09111cde"), true, -1, true)
 		match kind:
+			"event":Cast.item(c,at,"signal",1.68)
+			"hunt":Cast.item(c,at,"blade",1.70)
 			"vendor":Cast.item(c,at,"coin",1.65)
 			"air","antitoxin","cinder","pearls":Cast.item(c,at,kind,1.85)
 			"actor":

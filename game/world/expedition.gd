@@ -90,6 +90,9 @@ var elapsed := 0.0
 var caches: Array = []
 var seen := PackedByteArray()
 var sight := Sight.new()
+var lifeboat:=preload("res://game/world/lifeboats.gd").new()
+var depth_events:=preload("res://game/world/depth_events.gd").new()
+var field_build:=preload("res://game/world/field_build.gd").new()
 var hearth:=preload("res://game/world/hearth.gd").new()
 var harvest:=preload("res://game/world/deep_harvest.gd").new()
 var field_kit: Outfit
@@ -212,6 +215,9 @@ func _ready() -> void:
 	shops.setup(self)
 	ambience.setup(self)
 	hearth.setup(self,saved.get("hearth",{}))
+	lifeboat.setup(self,saved.get("lifeboat",{}))
+	depth_events.setup(self,saved.get("depth_events",{}))
+	field_build.setup(self,saved.get("field_build",{}))
 	if hp <= 0.0:
 		show_card("death")
 	sync_save()
@@ -238,6 +244,9 @@ func sync_save() -> void:
 		"projectiles":projectiles.packed(),"rhythm":fauna.rhythm.packed(),
 		"foes": fauna.packed(), "jet": jet_fuel, "fall": fall_distance, "repair_wait":repair_wait,
 	}
+	if lifeboat.spent or lifeboat.phase:Game.s.dive.lifeboat=lifeboat.packed()
+	if field_build.active():Game.s.dive.field_build=field_build.packed()
+	if not depth_events.task.is_empty():Game.s.dive.depth_events=depth_events.task.duplicate(true)
 	if not hearth.task.is_empty():Game.s.dive.hearth=hearth.task.duplicate(true)
 	if field_kit:
 		Game.s.dive.field_kit = field_kit.packed()
@@ -305,6 +314,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					return
 				match event.keycode:
 					KEY_SPACE: _jump_buffer = 0.14
+					KEY_N: fauna.call_hunt()
+					KEY_Z: field_build.use(self)
 					KEY_Y: hearth.light(self)
 					KEY_Q: swap_weapon()
 					KEY_V: projectiles.toggle(self)
@@ -317,7 +328,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					KEY_E:
 						if _closest_cache() >= 0:
 							collect_cache()
-						elif not shops.use(self,NONE) and not harvest.use(self,NONE) and not cave.sites.use(self,NONE) and not (life and life.use(self,NONE)) and not (flora and flora.use(self,NONE)):
+						elif not lifeboat.use(self) and not depth_events.use(self) and not shops.use(self,NONE) and not harvest.use(self,NONE) and not cave.sites.use(self,NONE) and not (life and life.use(self,NONE)) and not (flora and flora.use(self,NONE)):
 							collect_cache()
 					_: return
 		get_viewport().set_input_as_handled()
@@ -330,7 +341,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					collect_cache()
 					get_viewport().set_input_as_handled()
 					return
-				if hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
+				if field_build.click(self,pointer()) or lifeboat.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
 					get_viewport().set_input_as_handled()
 					return
 				if life and life.use(self, tile_at(pointer())):
@@ -391,6 +402,7 @@ func _finish(dead: bool) -> void:
 		return
 	sync_save()
 	finished = true
+	lifeboat.land(Game,dead)
 	Game.finish_dive(dead, deepest)
 
 
@@ -470,6 +482,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		return
 	elapsed += dt
 	_tick_timers(dt)
+	field_build.tick(self,dt)
 	_step_terrain(dt)
 	if life and life.arm_lock()>0.0:
 		# The weapon/drill joint is jammed, but locomotion, winch and
@@ -504,6 +517,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 			firing_duration = minf(strike_interval,.20 if stats.id in ["pulse","blade"] else .32)
 			firing = firing_duration
 			fauna.attack(aim, stats.ranged, assist)
+			if stats.ranged:lifeboat.on_shot(self,aim)
 	projectiles.tick(self,dt,shot)
 	_cancel_drill_if_idle(mine)
 	if not mine.is_zero_approx() and firing <= 0.0:
@@ -521,6 +535,8 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	if hp > 0.0:
 		fauna.tick(dt)
 		if hp>0:hearth.tick(self,dt)
+		if hp>0:depth_events.tick(self,dt)
+		if hp>0:lifeboat.tick(self,dt)
 		if life:life.tick(self,dt)
 		if flora:
 			flora.tick(self, dt)
@@ -644,7 +660,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 			else:
 				view.burst(actor + Vector2(0, 9.0-18.0*immersion), Color("a1edff") if exposure=="water" else Color("fac787") if exposure=="lava" else Color("acd36c"), 3, 19)
 	else:
-		vel.y = minf(vel.y + 392.0*dt, 202.0)
+		vel.y = minf(vel.y + cave.gravity*dt, 202.0)
 	if thrust:
 		var used:=minf(dt,jet_fuel)
 		jet_fuel=maxf(0.0,jet_fuel-used)

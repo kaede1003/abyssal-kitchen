@@ -1,5 +1,6 @@
 extends Control
 signal closed
+signal journey
 signal relocated(index:int)
 const UI=preload("res://game/ui/ui.gd")
 const Ink=preload("res://game/ui/breeze.gd")
@@ -166,15 +167,20 @@ static func _lost_districts(w:Dictionary)->Array[int]:
 	return found
 
 
-static func _lost_tag_rect(slot:int)->Rect2:
+static func _lost_tag_rect(slot:int,total:=-1)->Rect2:
+	# The compact grid reserves four full rows above the page tabs. Use
+	# exactly the same rectangles for painting, hovering and travel.
+	if total<0:total=_lost_districts(Game.s.world).size()
+	if total>10:
+		return Rect2(Vector2(783+(slot%6)*79,469+(slot/6)*32),Vector2(74,27))
 	return Rect2(Vector2(786+(slot%5)*94,530+(slot/5)*34),Vector2(88,28))
 
 
 func _lost_at(point:Vector2)->int:
 	if chapter!=1:return -1
 	var lost:=_lost_districts(Game.s.world)
-	for slot in mini(10,lost.size()):
-		if _lost_tag_rect(slot).has_point(point):
+	for slot in lost.size():
+		if _lost_tag_rect(slot,lost.size()).has_point(point):
 			return lost[slot]
 	return -1
 
@@ -265,6 +271,7 @@ func _get_tooltip(point:Vector2)->String:
 			var is_here:bool=idx==int(Game.s.world.district)
 			var count:int=Game.s.world.get("lost",[]).size() if is_here else int(Game.s.world.atlas.pages.get(str(idx),{}).get("lost",0))
 			var tail:="当前矿区 · 下井按 M 查看回收信标" if is_here else ("晚市期间不可移泊" if Game.s.evening else "单击直接移泊至此矿区取回")
+			if idx>D.unlocked(Game.s):tail="矿区尚未解锁"
 			return "%s · 遗失包 %d 处\n%s"%[D.NAMES[idx],count,tail]
 	if chapter==3:
 		var group:=int((point.y-203)/42)
@@ -297,6 +304,8 @@ func _unhandled_input(e:InputEvent)->void:
 		return
 	match e.keycode:
 		KEY_ESCAPE,KEY_M:closed.emit()
+		KEY_P:
+			if Game.s.world.get("journey",false):journey.emit()
 		KEY_RIGHT,KEY_D,KEY_ENTER,KEY_E:_flip()
 		KEY_LEFT,KEY_A,KEY_Q:_flip(-1)
 		KEY_UP:_step_sector(-1)
@@ -429,16 +438,16 @@ func _draw()->void:
 			else:cell=D.Route.FIXED_BEDS[j-4] if map.is_empty() else map.beds[j-4]
 			title+=" %s%d·%d"%["西" if cell.x<0 else "东",absi(cell.x),cell.y]
 		line(p.x+21,p.y,title,19,TEAL if scan.proof[j] else INK,216)
-	line(202,608,["点亮后解锁舰载研究","信标亮起","工坊复苏","全境修复"][scan.tier],22,RED)
+	line(202,608,["点亮后获得研究进度","信标亮起","工坊复苏","全境修复"][scan.tier],22,RED)
 	line(202,640,"平安返航，打烊时结算。本区可分多日完成。",20,FADE)
 	if chapter==0:
 		line(772,144,"航道上的灯",35,RED)
-		var goal_text:="外区点亮 %d / %d"%[D.count(s),D.TARGET] if (s.mode=="story" and w.atlas.required) else "外区点亮 %d 处"%D.count(s)
+		var goal_text:="外区点亮 %d 处"%D.count(s)
 		line(774,193,goal_text,24,TEAL,240)
 		if Game.play_clock:
 			var clock:=Game.play_clock
 			line(1023,193,"本站  "+clock.duration(clock.total(clock.visit(s))),19,FADE,230)
-		line(774,225,"穿越碎石带需要十五处外区信标。" if s.mode=="story" and w.atlas.required else "自由远航，已复燃的矿区会保留记录。",19,FADE,480)
+		line(774,225,"黑匣子记录离星线索。航灯为支线。" if s.mode=="story" and w.atlas.required else "自由远航，已复燃的矿区会保留记录。",19,FADE,480)
 		_draw_beacons(s,w,i,scan)
 		draw_line(Vector2(770,413),Vector2(1253,413),Color("955d3638"),1.5)
 		line(774,441,"回响碑",21,TEAL,82)
@@ -453,18 +462,19 @@ func _draw()->void:
 		line(791,193,"开箱后点击炉心，或按 Y 点火。",21)
 		line(791,237,"击退两波敌人，成功应对两次机关。",21)
 		line(791,281,"每轮完成后保留进度，随时可以收绳。",21)
-		line(791,352,"本区遗迹    %d 处已开箱"%scan.trail.looted,24,TEAL)
-		line(791,415,"本区炉火    %d 处复燃"%preload("res://game/world/hearth.gd").score(w),24,TEAL)
-		var book:Dictionary=w.atlas.get("kitchen",{})
-		line(791,460,"全星复燃    %d 处    ·    %d 道旧菜单"%[book.get("count",0),book.get("pages",0)],20,TEAL)
-		line(791,515,"失物记录",24,RED)
 		var lost:=_lost_districts(w)
+		var dense:=lost.size()>10
+		line(791,329 if dense else 352,"本区遗迹    %d 处已开箱"%scan.trail.looted,24,TEAL)
+		line(791,369 if dense else 415,"本区炉火    %d 处复燃"%preload("res://game/world/hearth.gd").score(w),24,TEAL)
+		var book:Dictionary=w.atlas.get("kitchen",{})
+		line(791,406 if dense else 460,"全星复燃    %d 处    ·    %d 道旧菜单"%[book.get("count",0),book.get("pages",0)],20,TEAL)
+		line(791,452 if dense else 515,"失物记录",24,RED)
 		if lost.is_empty():
 			line(791,558,"暂无遗失包。",21,FADE)
 		else:
-			for slot in mini(10,lost.size()):
+			for slot in lost.size():
 				var idx:int=lost[slot]
-				var tag:=_lost_tag_rect(slot)
+				var tag:=_lost_tag_rect(slot,lost.size())
 				var hot:bool=idx==_hover_sector
 				var is_here:bool=idx==i
 				draw_rect(tag,Color("ad432e2e") if hot else Color("ad432e16"))

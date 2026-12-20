@@ -198,7 +198,9 @@ func _draw() -> void:
 	dive.cave.render(self, cam, feet, t)
 	if "ambience" in dive:dive.ambience.paint(self,dive,cam,t)
 	if "harvest" in dive:dive.harvest.paint(self,dive,cam,t)
+	if "lifeboat" in dive:dive.lifeboat.paint(dive,self,cam,t)
 	if "hearth" in dive:dive.hearth.paint(dive,self,cam,t)
+	if "depth_events" in dive:dive.depth_events.paint(dive,self,cam,t)
 	if "shops" in dive:dive.shops.paint(self,dive,cam,t)
 	var rig: Vector2 = (dive.rope.anchor + dive.FOOT - cam).round()
 	if rig.y > -1 and rig.y < 372:
@@ -212,6 +214,7 @@ func _draw() -> void:
 	# The immense upper coil must never hide the pilot's escape route.
 	_guardian.queue_redraw()
 	dive.fauna.aftermath.paint(self,cam,t)
+	dive.fauna.paint_hunts(self,cam,t)
 	# Shock fronts are in the scene behind the player. Weapon contacts
 	# stay over enemies in the foreground pass.
 	for event in _effects:
@@ -230,6 +233,7 @@ func _draw() -> void:
 		actor.m = m
 		var base: Vector2 = m.p+Vector2(0,7)
 		var size := Vector2(12,10) if m.kind=="mole" else Vector2(9,8)
+		if m.has("hunt"):size=Vector2(19,16)
 		if m.elite:size*=1.56
 		var axis := _light.prepare(actor,dive,cam,base-Vector2(0,size.y),size)
 		_ground_shade(base,size.x,axis)
@@ -312,6 +316,8 @@ func _draw_surface_fx(c: CanvasItem) -> void:
 	if "debris" in dive:dive.debris.paint(c,dive,cam)
 	if "impact" in dive:dive.impact.draw(c,dive,cam)
 	preload("res://game/world/outfit_overlay.gd").draw(c,dive,cam)
+	if "depth_events" in dive:dive.depth_events.foreground(dive,c,cam,dive.elapsed)
+	if "field_build" in dive:dive.field_build.paint(dive,c,cam,dive.elapsed)
 	if dive.hover_cell != dive.NONE and not dive.recovering:
 		_reticle(c,dive.hover_cell,dive.elapsed)
 
@@ -556,7 +562,7 @@ func _beast(p: Vector2, t: float, m: Dictionary, c: CanvasItem = null) -> void:
 	dive.fauna.paint(c, feet, t, m, action)
 	if m.elite:
 		dive.fauna.Elites.crest(c,p,t,m)
-	elif m.hp < m.total or m.state == "charge":
+	elif not m.has("hunt") and (m.hp < m.total or m.state == "charge"):
 		_pixel(c, p, -10, -16, 20, 4, INK)
 		_pixel(c, p, -9, -15, maxi(1, roundi(18.0 * m.hp / m.total)), 2, RED)
 	if m.state=="charge":Accent.warning(c,dive,m,p)

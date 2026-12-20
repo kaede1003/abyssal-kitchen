@@ -2,6 +2,7 @@ extends RefCounted
 ## Enemy decisions and combat resolution are independent from animation.
 ## All attacks telegraph a locked target, then damage exactly once.
 
+const Dens=preload("res://game/world/deep_hunt.gd")
 const Elites = preload("res://game/world/dive_elites.gd")
 const Borer = preload("res://game/world/dive_borer.gd")
 const Chain = preload("res://game/art/wyrm_chain.gd")
@@ -25,6 +26,7 @@ const STATS := {
 	"fruit_ape":["投果猿",36,11,0.0,110.0,124.0,.74],
 	"skater":["刀靴企鹅",34,8,0.0,106.0,109.0,.74],
 	"hound": ["咬影犬", 181, 18, 38.0, 78.0, 129.0, .94],
+	"hunt":  ["遗迹巢兽", 164, 24, 0.0, 0.0, 0.0, 0.0],
 	"boss":  ["断层吞掘者", 410, 24, 0.0, 318.0, 318.0, 1.30],
 }
 const LOOT := {"sun_tail":"D025","fruit_ape":"D039","skater":"D078","hound":"D108", "mole": "chip", "crab": "meat", "bat": "meat", "slime": "spice", "golem": "crystal", "boss": "core"}
@@ -45,7 +47,20 @@ var _continental := false
 var _map_depth := 80
 var _edge := 48
 var aftermath = Remnants.new()
+var dens:=Dens.new()
 var rhythm = preload("res://game/world/combat_rhythm.gd").new()
+
+
+func call_hunt(point:=Vector2.INF)->bool:
+	return dens.summon(self,point)
+
+
+func hunting()->bool:
+	return dens.running()
+
+
+func paint_hunts(c:CanvasItem,cam:Vector2,t:float)->void:
+	dens.paint(self,c,cam,t)
 
 
 func clear_aftermath() -> void:
@@ -114,11 +129,13 @@ func setup(screen, saved: Array, restoring: bool) -> void:
 				guardian = m
 				boss_active = _inside()
 		Elites.populate(self)
+		dens.setup(self)
 		return
 	for spawn in dive.cave.spawns:
 		add(spawn.kind, Vector2i(spawn.x, spawn.y))
 	Ecology.populate(self)
 	Elites.populate(self)
+	dens.setup(self)
 	if not Game.s.boss_dead:
 		guardian = add("boss", dive.cave.vault)
 		guardian.hp = Game.s.world.get("guardian_hp", guardian.total)
@@ -218,6 +235,7 @@ func _target_exposed(m: Dictionary, center: Vector2) -> bool:
 
 func _targets(m: Dictionary, ranged: bool, direct:=true) -> Array[Vector3]:
 	var valid: Array[Vector3]=[]
+	if m.has("hunt"):return dens.target_parts(m)
 	if m.kind=="hound" and m.state=="tunnel":return valid
 	if m.kind != "boss":
 		valid.append(Vector3(m.p.x,m.p.y-4.0,12.0) if m.get("elite",0) else Vector3(m.p.x,m.p.y,8.0))
@@ -254,7 +272,7 @@ func _preferred_targets(m: Dictionary, ranged: bool) -> Array[Vector3]:
 
 
 func _closest_body(m:Dictionary,p:Vector2,radius:float) -> Vector2:
-	if m.kind!="boss" or not m.has("plates"):
+	if not m.has("hunt") and (m.kind!="boss" or not m.has("plates")):
 		if p.distance_squared_to(m.p)<=radius*radius and _visible(p,m.p):return m.p
 		return Vector2.INF
 	var nearest:=Vector2.INF
@@ -277,7 +295,7 @@ func assist(fallback: Vector2) -> Vector2:
 	for m in mobs:
 		if boss_active and m.kind != "boss":
 			continue
-		var broad:float=reach+(16.0 if m.get("elite",0) else 8.0)
+		var broad:float=reach+(32.0 if m.has("hunt") else 16.0 if m.get("elite",0) else 8.0)
 		if m.kind != "boss" and dive.actor.distance_squared_to(m.p) > broad*broad:
 			continue
 		for point in _preferred_targets(m,ranged):
@@ -335,7 +353,7 @@ func rock_hit(cell: Vector2i, kind: String, speed: float) -> void:
 	for i in range(mobs.size() - 1, -1, -1):
 		var m: Dictionary = mobs[i]
 		var boss: bool = m.kind == "boss"
-		if m.rock_guard > 0.0 or (boss and not _inside()):
+		if m.has("hunt") or m.rock_guard > 0.0 or (boss and not _inside()):
 			continue
 		if boss and m.has("plates"):
 			var spot:=_closest_body(m,center,13)
@@ -358,6 +376,9 @@ func rock_hit(cell: Vector2i, kind: String, speed: float) -> void:
 func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := false,
 		contact: Vector2 = Vector2.INF, contact_origin := Vector2.INF) -> void:
 	if int(m.hp)<=0 or amount<=0:return
+	if m.has("hunt"):
+		dens.damage(self,m,amount,contact,contact_origin)
+		return
 	if m.kind=="hound" and m.state=="tunnel" and not impact:return
 	var boss: bool = m.kind == "boss"
 	if boss and not _inside():
@@ -447,6 +468,9 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 func _defeat(m: Dictionary) -> void:
 	if not mobs.has(m):return
 	mobs.erase(m)
+	if m.has("hunt"):
+		dens.defeat(self,m)
+		return
 	Elites.disperse(self,m)
 	aftermath.begin(self,m)
 	if m.kind=="hound":
@@ -504,7 +528,9 @@ func tick(dt: float) -> void:
 	combat = false
 	boss_active = false
 	var in_vault := _inside()
+	dens.tick(self,dt,in_vault)
 	for m in mobs:
+		if m.has("hunt"):continue
 		# Terrain continues off camera, so the impact guard must expire there too.
 		m.rock_guard = maxf(0.0, m.rock_guard - dt)
 		if m.has("sand_air"):continue

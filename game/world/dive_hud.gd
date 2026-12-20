@@ -71,6 +71,18 @@ class SurveyTip extends Control:
 			return ""
 		var p: Vector2 = at / 3.0 + dive.view.cam
 		if not dive.surveyed(dive.tile_at(p)):return ""
+		if "lifeboat" in dive:
+			var sos:=str(dive.lifeboat.tip(dive,p))
+			if not sos.is_empty():return sos
+		if "field_build" in dive:
+			var gear_tip:=str(dive.field_build.tip(dive,p))
+			if not gear_tip.is_empty():return gear_tip
+		if "depth_events" in dive:
+			var event_tip:=str(dive.depth_events.tip(dive,p))
+			if not event_tip.is_empty():return event_tip
+		if "dens" in dive.fauna:
+			var den:=str(dive.fauna.dens.tip(dive.fauna,p))
+			if not den.is_empty():return den
 		if "hearth" in dive:
 			var stoke:=str(dive.hearth.tip(dive,p))
 			if not stoke.is_empty():return stoke
@@ -83,7 +95,7 @@ class SurveyTip extends Control:
 		for foe in dive.fauna.mobs:
 			var boss: bool = foe.kind == "boss"
 			if boss and not dive.fauna.boss_active: continue
-			if not boss and p.distance_squared_to(foe.p)>324: continue
+			if not boss and not foe.has("hunt") and p.distance_squared_to(foe.p)>324: continue
 			var near:=false
 			var section:=-2
 			for hitbox in dive.fauna._targets(foe,false):
@@ -94,6 +106,7 @@ class SurveyTip extends Control:
 				if foe.has("plates"):section=dive.fauna.wyrm.section(point)
 				break
 			if near:
+				if foe.has("hunt"):return foe.hunt_title+" · "+foe.trait_name+"\n"+foe.hunt_hint
 				var name_text: String = dive.fauna.boss_name() if boss else dive.fauna.STATS[foe.kind][0]
 				if foe.get("elite",0)>0:
 					name_text=dive.fauna.Elites.HOMES[foe.elite][2]
@@ -302,10 +315,14 @@ func _tooltips() -> void:
 		str(Game.weight()), int(Game.attr("weight")), Game.volume(), int(Game.attr("volume"))]
 	_regions.map.tooltip_text = "Tab / M  ·  洞穴图与回收信标"
 	_regions["return"].tooltip_text = "R 收绳返航    ·    结束当天探索"
+	if _opponent.has("hunt"):
+		_regions.boss.tooltip_text=_title()+"\n"+_opponent.hunt_hint
+		return
 	_regions.boss.tooltip_text = _title() if _opponent.get("elite",0)>0 else _title()+"\n"+dive.fauna.boss_hint()
 
 
 func _title()->String:
+	if _opponent.has("hunt"):return _opponent.hunt_title+" · "+_opponent.trait_name
 	var rank:=int(_opponent.get("elite",0))
 	return dive.fauna.Elites.HOMES[rank][2] if rank>0 else dive.fauna.boss_name()
 
@@ -313,6 +330,9 @@ func _title()->String:
 func _encounter()->Dictionary:
 	if dive.fauna.boss_active and not dive.fauna.guardian.is_empty():
 		return dive.fauna.guardian
+	if "dens" in dive.fauna and dive.fauna.hunting():
+		var den:Dictionary=dive.fauna.dens.active
+		if dive.fauna._target_exposed(den,den.p):return den
 	# The three regional hunts use the same meter. A sleeping encounter or
 	# a monster behind fog must not steal input or disclose its identity.
 	for foe in dive.fauna.mobs:

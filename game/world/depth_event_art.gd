@@ -1,0 +1,217 @@
+extends RefCounted
+## Native field textures supply the characters and objects. The overlay uses
+## a separate, thin foreground pass so the hose cannot hide a moving cue.
+const Field=preload("res://game/field/artwork.gd")
+const INK:=Color("0c1325")
+const HONEY:=Color("ffcf74")
+const WHITE:=Color("fff7df")
+const LIME:=Color("71f7c5")
+const TINT:=[Color("fada77"),Color("75ead5"),Color("eca264"),Color("ff95bb"),Color("ff7551"),Color("7ef6d6"),Color("8bdaff"),Color("c7b2ff")]
+const MARKS:=["C002","A015","P012","C031","P147","D065","O022","A018"]
+const WINDOW:=Rect2(-38,-38,556,346)
+
+
+static func _halo(c:CanvasItem,p:Vector2,color:Color,span:=18.)->void:
+	for i in range(4,0,-1):
+		var r:=span*i*.25
+		c.draw_circle(p,r,Color(color,.13-.019*i))
+
+
+static func _dot(c:CanvasItem,p:Vector2,size:Vector2,col:Color)->void:
+	c.draw_rect(Rect2((p-size*.5).round(),size),col)
+
+
+static func _spark(c:CanvasItem,p:Vector2,tint:Color)->void:
+	_dot(c,p,Vector2(4,1),tint)
+	_dot(c,p,Vector2(1,5),tint)
+	_dot(c,p,Vector2(1,1),WHITE)
+
+
+static func _icon(c:CanvasItem,id:String,p:Vector2,w:float,angle:=0.,scale_x:=1.)->void:
+	var tex:=Field.texture(id)
+	if tex==null:return
+	var span:=Vector2(w,w*tex.get_height()/tex.get_width())
+	c.draw_set_transform(p,angle,Vector2(scale_x,1.))
+	c.draw_texture_rect(tex,Rect2(-span*.5,span),false)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+static func _stand(c:CanvasItem,p:Vector2,kind:int,color:Color)->void:
+	var at:=p+Vector2(0,8)
+	var plant:=kind in [0,3,5]
+	var lower:=Color("32564d") if plant else Color("644047")
+	var bark:=Color("73af73") if plant else Color("ac6750")
+	for side:int in [-1,1]:
+		var left:=at+Vector2(5*side,-1)
+		_dot(c,left,Vector2(8,5),INK)
+		_dot(c,left-Vector2(0,1),Vector2(6,3),lower)
+		_dot(c,left+Vector2(side,-2),Vector2(4,1),bark)
+		if plant:
+			for k in 3:
+				var pos:=at+Vector2(side*(4+k*2),-1-((k+kind)%3)*2)
+				c.draw_line(at,pos,lower,2)
+				c.draw_line(pos,pos+Vector2(side*3,-k),bark,1.5)
+		else:
+			_dot(c,left+Vector2(0,1),Vector2(1,1),color)
+	_dot(c,at,Vector2(7,4),INK)
+	_dot(c,at-Vector2(0,1),Vector2(5,1),color)
+
+
+static func paint(events,d,c:CanvasItem,cam:Vector2,t:float)->void:
+	for item:Dictionary in events.nodes:
+		if item.done:continue
+		var spot:=Vector2i(item.x,item.y)
+		var p:Vector2=(d.center_of(spot)-cam).round()
+		if not WINDOW.has_point(p) or not events._visible(d,spot):continue
+		var kind:int=item.kind
+		var tint:Color=TINT[kind]
+		var active:bool=events.task.get("id","")==item.id
+		if d.cave.solid(spot.x,spot.y):
+			# Exposed ore-like pinpoints, never an object painted over stone.
+			var phase:=sin(t*3+kind)
+			_halo(c,p,tint,9.)
+			for i in 4:
+				var pos:=p+Vector2(2*i-3,2*(i%2)-1)
+				_dot(c,pos,Vector2(2,1),tint.darkened(.27*i))
+			if phase>.42:_spark(c,p-Vector2(3,1),tint)
+			continue
+		if active and kind in [0,6]:continue
+		_halo(c,p,tint,19.+2*sin(t*2.7+kind))
+		if d.cave.solid(spot.x,spot.y+1):
+			_stand(c,p,kind,tint)
+		elif kind in [1,2,4,7]:
+			# A suspended relic hangs on its own orbit when the floor is cut.
+			for side:int in [-1,1]:
+				c.draw_arc(p,11.,(.61 if side>0 else 1.61)*PI,(1.37 if side>0 else 2.37)*PI,8,Color(tint,.68),.8)
+		var drift:=sin(t*2.+kind)
+		_icon(c,MARKS[kind],p-Vector2(0,1.6+drift),23 if kind in [0,3] else 18,.09*drift if kind in [0,5,6] else .025*drift)
+		for i in 4:
+			var f:=fposmod(t*.48+i*.25+kind,1.)
+			var pos:=p+Vector2(sin(4.0*i+f*3)*10,8-21*f)
+			_dot(c,pos,Vector2(1,1),Color(tint,sin(PI*f)))
+		if not active:
+			var mark:=p-Vector2(0,16+1.5*drift)
+			_spark(c,mark,tint)
+
+
+static func _dial(c:CanvasItem,p:Vector2,needle:float,goal:float,span:float)->void:
+	# A brass survey watch with a raised bezel and a cool enamel face.
+	c.draw_circle(p,13.6,INK)
+	c.draw_circle(p,12.6,Color("7a4546"))
+	c.draw_arc(p,12.1,3.1,5.85,20,HONEY,1.1)
+	c.draw_arc(p,12.1,.13,2.65,20,Color("c88351"),.9)
+	c.draw_circle(p,10.9,Color("11233c"))
+	c.draw_circle(p,7.1,Color("20324b"))
+	c.draw_arc(p,10.0,goal-span,goal+span,16,LIME,2.8)
+	for i in 12:
+		var radial:=Vector2.from_angle(i*TAU/12.)
+		if i%3==0:
+			c.draw_line(p+radial*6.1,p+radial*7.8,HONEY,.85)
+		else:
+			_dot(c,p+radial*7.5,Vector2.ONE,Color("b09975"))
+	var aim:=Vector2.from_angle(needle)
+	c.draw_line(p-aim*3,p+aim*10.3,INK,2.8)
+	c.draw_line(p-aim*3,p+aim*10.3,HONEY,1.4)
+	c.draw_circle(p,2.75,INK)
+	c.draw_circle(p,1.95,HONEY)
+	c.draw_circle(p,.84,WHITE)
+	_dot(c,p-Vector2(7,10),Vector2(2,1),WHITE)
+
+
+static func _meter(c:CanvasItem,p:Vector2,fill:float,tint:Color,forge:bool)->void:
+	var left:=p-Vector2(16,2)
+	var length:=roundf(32*fill)
+	_dot(c,p,Vector2(36,8),INK)
+	_dot(c,p,Vector2(41,5),INK)
+	_dot(c,p,Vector2(34,6),Color("86503c"))
+	_dot(c,p,Vector2(33,5),Color("281f34"))
+	if length>0:
+		c.draw_rect(Rect2(left,Vector2(length,4)),tint.darkened(.24))
+		c.draw_rect(Rect2(left,Vector2(length,2)),tint)
+		c.draw_rect(Rect2(left,Vector2(length,.8)),tint.lightened(.45))
+	for side:int in [-1,1]:
+		var knob:=p+Vector2(side*18.5,0)
+		_dot(c,knob,Vector2(2,6),Color("9e5640"))
+		_dot(c,knob,Vector2(3,3),HONEY)
+		_dot(c,knob-Vector2(0,1),Vector2.ONE,WHITE)
+	if forge:
+		for mark:float in [.58,.88]:
+			var edge:=left+Vector2(roundf(32*mark),2)
+			_dot(c,edge,Vector2(2,8),INK)
+			_dot(c,edge,Vector2(1,7),HONEY)
+			_dot(c,edge-Vector2(0,3),Vector2(3,1),WHITE)
+		if fill>=.58 and fill<=.88:_spark(c,p+Vector2(7,-6),WHITE)
+
+
+static func _follower(d,c:CanvasItem,p:Vector2,t:float,bird:bool,tint:Color)->void:
+	# Keep the payload above the pilot rather than beside a one-tile shaft.
+	var trail:=p-Vector2(clampf(d.vel.x*.04,-5,5)+3*sin(t*3),19+2*cos(t*4))
+	c.draw_dashed_line(p-Vector2(0,6),trail,Color(tint,.76),.8,2)
+	_halo(c,trail,tint,13.)
+	_icon(c,"C002" if bird else "O022",trail,19 if bird else 13,.07*sin(t*4),d.facing if bird else 1)
+	if bird:
+		_spark(c,trail+Vector2(8*d.facing,1),HONEY)
+	else:
+		c.draw_arc(trail,7.,0.,TAU,20,tint,.8)
+
+
+static func foreground(events,d,c:CanvasItem,cam:Vector2,t:float)->void:
+	var task:Dictionary=events.task
+	var item:Dictionary=events.current
+	var tint:Color=TINT[item.kind]
+	var here:Vector2=d.actor-cam
+	var spot:=Vector2i(item.x,item.y)
+	var p:Vector2=d.center_of(spot)-cam
+	if item.id in ["rescue","cargo"]:
+		_follower(d,c,here,t,item.id=="rescue",tint)
+		if item.id=="cargo":
+			_meter(c,here-Vector2(0,32),clampf((p.y-here.y)/160.,0.,1.),tint,false)
+		return
+	if not WINDOW.has_point(p):return
+	if item.id=="fossil":
+		var at:Vector2i=events.fossil()
+		if not events._visible(d,at):return
+		var chip:Vector2=d.center_of(at)-cam
+		_halo(c,chip,tint,12.)
+		if d.cave.solid(at.x,at.y):
+			for j in 3:
+				var offset:=chip+Vector2(4*j-4,cos(j*PI)*1.8)
+				c.draw_arc(offset,2.,PI*.8,PI*2,6,tint,1.35)
+			_spark(c,chip+Vector2(-6,-3),WHITE)
+		else:_icon(c,"P012",chip,15.)
+		return
+	if item.id=="jet":
+		var coming_down:bool=item.native and task.stage==1
+		var y:int=1 if coming_down else 2*(task.stage+1)
+		var seed:=spot-Vector2i(0,y)
+		if d.cave.solid(seed.x,seed.y) or not events._visible(d,seed):return
+		var target:Vector2=d.center_of(seed)-cam
+		var col:=HONEY if coming_down else LIME
+		_halo(c,target,col,17.)
+		_icon(c,"D065",target,14.,sin(t*4)*.16)
+		for side:int in [-1,1]:
+			c.draw_arc(target,10.,t*2+PI*.5*side,t*2+PI*.5*side+1.9,10,col,1.3)
+		return
+	if not events._visible(d,spot):return
+	# Dials live just clear of the tether and always in front of its shadow.
+	var gauge:=here+Vector2(26 if here.x<400 else -26,-23)
+	match item.id:
+		"tune":
+			_dial(c,gauge,events.tone(),events.goal(),.54)
+			for i in 3:
+				c.draw_circle(gauge+Vector2(7*i-7,16),1.8,LIME if i<task.stage else Color("795253"))
+		"lens":
+			var goal:=0. if item.native else -PI*.5
+			for side in [-1,1]:
+				var at:=here+Vector2(side*23,-21)
+				var dial:int=task.a if side<0 else task.b
+				_dial(c,at,(dial-1)*PI*.5,goal,.29)
+				if d.facing==side:_spark(c,at-Vector2(0,16),tint)
+		"forge":
+			_meter(c,here-Vector2(0,20),task.heat,tint,true)
+			if task.heat>.7:_halo(c,p,tint,24.)
+		"pollinate":
+			var width:=maxf(.12,absf(sin(t*13)))*.54+.25
+			var wing:=p+Vector2(cos(t*2)*14*(1-task.heat),-10-3*sin(4*t))
+			_icon(c,"C075",wing,18,.15*sin(t*4),width)
+			_meter(c,here-Vector2(0,28),task.heat,tint,false)

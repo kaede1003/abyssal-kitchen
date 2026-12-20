@@ -5,6 +5,7 @@ const Breeze=preload("res://game/ui/breeze.gd")
 const Light=preload("res://game/ui/chart_light.gd")
 const Instruments=preload("res://game/ui/instruments.gd")
 const UI = preload("res://game/ui/ui.gd")
+const Laws=preload("res://game/world/planet_laws.gd")
 const Nav = preload("res://game/core/navigation.gd")
 const Receiver=preload("res://game/screen/route_signal.gd")
 const Sector = preload("res://game/space/sector.gd")
@@ -179,9 +180,34 @@ func _instruments(c:CanvasItem) -> void:
 	var over:bool=hover>=0 and hover<labels.size() and labels[hover].has_area() and Game.settings.hints
 	if over or using_keys:
 		Light.destination(c,s,hover if over else selected,over)
+		_forecast(c,s,hover if over else selected)
 		if not radio.visible:Receiver.preview(c,s,hover if over else selected)
 	elif f.legs>0:
 		Light.arrival(c,s)
+		_forecast(c,s,f.at)
+
+
+static func landing_rules(s:Dictionary,i:int)->Dictionary:
+	if not s.world.has("continent") or i<0 or i>=s.routes.size():return {}
+	var route:Dictionary=s.routes[i]
+	if route.seen:
+		var old:Dictionary=s.world if i==s.solar.home else s.solar.archive.get(str(i),{}).get("world",{})
+		if not old.has("law_seed"):return {}
+	return Laws.profile(route.seed_id)
+
+
+func _forecast(c:CanvasItem,s:Dictionary,i:int)->void:
+	var law:=landing_rules(s,i)
+	if law.is_empty():return
+	var start:=Vector2(226,721)
+	Light.haze(c,start+Vector2(54,24),Vector2(105,67),Color("04101ce8"))
+	for j in 3:
+		var pt:=start+Vector2(0,27*j)
+		var k:int=[law["trait"],law.other,0][j]
+		var col:Color=Light.FOG if j==2 else Laws.TINT[k]
+		var text:String=Laws.ORBITS[law.current] if j==2 else Laws.NAMES[k]
+		c.draw_circle(pt+Vector2(1,0),3.25,col)
+		Breeze.text(c,pt+Vector2(13,7),text,20,col,107)
 
 
 func _process(dt: float) -> void:

@@ -33,6 +33,7 @@ func _find_site(d,k:int,occupied:Dictionary)->Vector2i:
 	var weight:=INF
 	var reserved:Array[Vector2i]=cave.mainland.points.duplicate()
 	reserved.append_array(cave.mainland.elites)
+	for site in cave.law_sites:reserved.append(site.cell)
 	for y in range(maxi(5,target.y-7),mini(cave.ceiling-4,target.y+9)):
 		for x in range(target.x-19,target.x+20):
 			if absi(x)<6 or cave.stops.has(x):continue

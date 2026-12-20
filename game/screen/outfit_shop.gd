@@ -25,6 +25,7 @@ const RISK := {"mask":"20 m 起  ·  孢林、腐地和毒沼",
 	"shell":"60 m 起  ·  熔岩地狱和星核裂隙"}
 const MID := Vector2(669,344)
 var selected := "bit"
+var use_core:=false
 var frame: Control
 var purchase_button: Button
 var entries := {}
@@ -64,7 +65,9 @@ func _process(dt: float) -> void:
 
 
 func key_pressed(code: Key) -> void:
-	if code in [KEY_UP,KEY_DOWN]:
+	if code==KEY_X and _can_switch():
+		_switch_recipe()
+	elif code in [KEY_UP,KEY_DOWN]:
 		var next := posmod(Outfit.IDS.find(selected)+(1 if code==KEY_DOWN else -1),Outfit.IDS.size())
 		_select(Outfit.IDS[next])
 	elif code in [KEY_ENTER,KEY_KP_ENTER] and not purchase_button.disabled:
@@ -80,14 +83,26 @@ func _select(id: String) -> void:
 	_refresh()
 
 
+func _can_switch()->bool:
+	return selected=="bit" and Game.Journey.blueprint(Game.s,Outfit.level(Game.s,selected)+1)
+
+
+func _switch_recipe()->void:
+	use_core=not use_core
+	Sound.fx("select")
+	_refresh()
+
+
 func _buy() -> void:
-	if not Outfit.purchase(selected):
+	if not Outfit.purchase(selected,use_core):
 		Sound.fx("deny")
+	else:
+		use_core=false
 	_refresh()
 
 
 func _replenish(id: String) -> void:
-	if not Outfit.restock(selected,id):
+	if not Outfit.restock(selected,id,use_core):
 		Sound.fx("deny")
 	_refresh()
 
@@ -213,7 +228,7 @@ func _figure(lv: int) -> String:
 
 
 func _order() -> void:
-	var bill:=Outfit.cost(Game.s,selected)
+	var bill:=Outfit.cost(Game.s,selected,use_core)
 	var lv:=Outfit.level(Game.s,selected)
 	var maxed:=bill.is_empty()
 	var color:Color=ACCENT[selected]
@@ -237,6 +252,14 @@ func _order() -> void:
 	L.rule(frame,x,272,width)
 	var stat:=L.label(frame,STAT[selected],x,284,width,42,22,Ink.Fog)
 	UI.tip(stat,DETAIL[selected])
+	if _can_switch():
+		var note:="改用模组，保留一枚甲核" if use_core else "改用甲核，保留一份模组"
+		var word:="甲核工艺" if use_core else "模组工艺"
+		L.link(frame,"Recipe",Rect2(x+225,281,175,48),"",word+"  ⇄",_switch_recipe,note+"    X",Ink.Gold,20)
+	elif selected=="bit" and Game.Journey.DRILLS.has(lv+1) and Game.s.world.get("journey",false):
+		var clue:int=Game.Journey.DRILLS[lv+1]
+		var lead:=L.label(frame,"替代配方",x+232,284,166,42,21,Ink.Fog,UI.RIGHT)
+		UI.tip(lead,Game.Journey.HINTS[clue]+"\n完成其一可用模组代替甲核。查看黑匣子    P")
 	L.label(frame,_figure(lv),x,327,145,63,35,Ink.White)
 	if not maxed:
 		L.label(frame,"→",x+144,327,60,63,30,Ink.Fog,UI.CENTER)
@@ -268,7 +291,7 @@ func _order() -> void:
 
 func _material(id: String, need: int, x: int, y: int) -> void:
 	var available:=Game.count(id)
-	var missing:=Outfit.shortage(selected,id)
+	var missing:=Outfit.shortage(selected,id,use_core)
 	var field_only:=Outfit.FIELD_ONLY.has(id)
 	var title:=Game.item_name(id)
 	var icon:=UI.icon(frame,id,Vector2(x+17,y+24),2.91)

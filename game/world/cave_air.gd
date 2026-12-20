@@ -2,6 +2,7 @@ extends RefCounted
 ## Vents and active gas sources live in the planet snapshot. The connected
 ## air volume is derived, so a freshly dug wall changes the path of a cloud.
 const Biomes=preload("res://game/world/habitats.gd")
+const Laws=preload("res://game/world/planet_laws.gd")
 const Kit=preload("res://game/core/outfit.gd")
 const Art=preload("res://game/world/air_art.gd")
 const REACH:=33.0
@@ -23,12 +24,14 @@ var _dose:=0.0
 var _vent_check:=0.0
 var _near:Array=[]
 var _state:Dictionary={}
+var _springs:Dictionary={}
 var _frame:=0
 var _bank:={}
 var _camera:=Vector2i(-999,-999)
 
 func setup(d)->void:
 	active=true
+	_springs={}
 	var world:Dictionary=Game.s.world
 	if not world.has("air"):
 		world.air={"wells":[],"sources":[],"day":d.cave.day,"dose":0.0}
@@ -41,6 +44,15 @@ func setup(d)->void:
 		sources.clear()
 		_state.day=d.cave.day
 		_state.dose=0.0
+	if not d.cave.laws.is_empty():
+		var stored:Variant=_state.get("springs")
+		if not stored is Dictionary or stored.get("day",0)!=d.cave.day:
+			_state.springs={"day":d.cave.day}
+		_springs=_state.springs
+		# Missing per-day caches are safe to regenerate, never touch
+		# the persistent collection stamp during a hot reload.
+		for part in ["bank","cuts","spills","launch"]:
+			if not _springs.get(part) is Dictionary:_springs[part]={}
 	_dose=_state.dose
 	_rebuild(d.cave)
 
@@ -70,6 +82,8 @@ func _seed_vents(d,output:Array)->void:
 					var crowded:=false
 					for store in d.shops.sites:
 						if absi(i-store.x)<=4 and absi(j-store.y)<=3: crowded=true
+					for site in cave.law_sites:
+						if absi(i-site.cell.x)<=5 and absi(j-site.cell.y)<=4:crowded=true
 					if crowded:continue
 					var rank:=absf(j-row)*1.3+absf(i-x)+rng.randf()
 					if rank<score:
@@ -77,6 +91,7 @@ func _seed_vents(d,output:Array)->void:
 						best=p
 			if best==Vector2i.ZERO:continue
 			var capacity:=42+best.y/4
+			if cave.laws.get("current",-1)==2:capacity*=2
 			output.append({"x":best.x,"y":best.y,"left":capacity,"capacity":capacity})
 			taken[best]=true
 
@@ -87,6 +102,9 @@ static func usable(cave,v:Dictionary)->bool:
 	return cave.tile(v.x,v.y)=="air" and cave.solid(v.x,v.y+1)
 
 func tip(d,p:Vector2i)->String:
+	if not d.cave.laws.is_empty():
+		var local:=Laws.tip(d.cave,p)
+		if not local.is_empty():return local
 	for v in vents:
 		if p==cell(v) and usable(d.cave,v):
 			return "造氧口  ·  靠近补给   %d / %d"%[ceili(v.left),v.capacity] if v.left>0 else "造氧口  ·  次日恢复"
@@ -219,6 +237,7 @@ func tick(d,dt:float)->void:
 	if not active or d.recovering or d.hp<=0:return
 	_advance(d,dt)
 	_fill(d,dt)
+	if not _springs.is_empty():Laws.tick(d,self,dt,_springs,Kit.level(Game.s,"rod")>0)
 	var cell_at:Vector2i=d.tile_at(d.actor-Vector2(0,3))
 	var ambient:=false
 	if d.field_kit and not d.fauna.boss_active:
@@ -239,6 +258,7 @@ func tick(d,dt:float)->void:
 
 func paint(c:CanvasItem,d,cam:Vector2,t:float)->void:
 	if not active:return
+	if not _springs.is_empty():Laws.paint(c,d,cam,t,_springs,gas)
 	for v in vents:
 		var p:Vector2=d.center_of(cell(v))-cam
 		if not Rect2(-24,-36,528,344).has_point(p) or not usable(d.cave,v):continue

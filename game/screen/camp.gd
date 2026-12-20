@@ -35,11 +35,22 @@ func open_device(which:String)->void:
 	if which=="gear":
 		open_book(0)
 		return
-	if which=="district":
+	if which=="journey":
+		if not Game.s.world.has("journey"):return
+		overlay=preload("res://game/screen/journey_log.gd").new()
+		overlay.closed.connect(close_modal)
+		overlay.berth.connect(_berth)
+		overlay.bench.connect(open_device.bind("field_build"))
+	elif which=="field_build":
+		if not Game.s.world.has("journey"):return
+		overlay=preload("res://game/screen/field_build_bench.gd").new()
+		overlay.closed.connect(close_modal)
+	elif which=="district":
 		if not Game.s.world.has("atlas"):return
 		overlay=preload("res://game/screen/relay_log.gd").new()
 		overlay.closed.connect(close_modal)
 		overlay.relocated.connect(move_to_district)
+		overlay.journey.connect(open_device.bind("journey"))
 	elif which=="research":
 		if not Game.Research.available(Game.s):return
 		overlay=preload("res://game/screen/research_board.gd").new()
@@ -105,14 +116,13 @@ func _goal() -> Array:
 		return ["signal","星际来客  ·  2 / 3","用今日收获做晚餐，招待至少三人，其中一位要来自太空。"]
 	if s.clues==2:
 		return ["signal","星际来客  ·  2 / 3","有机库了。今晚招待一位星际客人，并让至少 3 位食客满意。"]
-	if s.mode=="story" and s.world.get("district",0)>0:
-		if s.repaired<3 and Game.Districts.count(s)>=Game.Districts.unlocked(s):
-			return ["repair","修复下一段船体","已点亮当前可达的外区。到船坞查看下一步维修材料。"]
-		if s.repaired==3 and not Game.Districts.home_clear(s):
-			return ["core","返回着陆坡","还需击败着陆坡的古门守卫。地表移泊回到着陆坡，再从古门进入。"]
-	if Game.Districts.needs_route(s) and (s.world.get("district",0)>0 or (s.repaired==3 and Game.Districts.home_clear(s))):
-		var n:=Game.Districts.count(s)
-		return ["signal","离港航灯   %d 盏"%n,"点亮 15 处外区信标，穿出碎石带。白天 Q / E 换矿区，M 查阅记录。"]
+	if s.mode=="story" and s.world.get("district",0)>0 and s.repaired==3 and not Game.Districts.home_clear(s):
+		return ["core","返回着陆坡","还需击败着陆坡的古门守卫。地表移泊回到着陆坡，再从古门进入。"]
+	if Game.Districts.needs_route(s):
+		var next:=Game.Journey.missing(s)
+		var limit:=preload("res://game/core/outfit.gd").depth_limit(s)
+		if s.repaired==3 or limit>=[12,36,68,107,92][next]:
+			return ["signal","黑匣子 · "+Game.Journey.TITLES[next],Game.Journey.HINTS[next]+"   P"]
 	if s.mode=="story" and s.repaired==3 and Game.Districts.home_clear(s):
 		return ["fuel","离港燃料","航道已打通。用星酵提炼燃料后启航。"]
 	if not s.boss_dead:
@@ -130,6 +140,9 @@ func _goal() -> Array:
 						return ["repair","缺少防毒面具","在井下防护中制作面具，才能采集毒沼琥珀。"]
 					return ["signal","毒沼琥珀","东 80 井下潜至 72 米，向西找琥珀。"]
 				if kit.shortage("bit","carapace")>0:
+					if s.world.has("journey") and Game.Journey.DRILLS.has(bit+1):
+						var clue:int=Game.Journey.DRILLS[bit+1]
+						return ["signal","黑匣子 · "+Game.Journey.TITLES[clue],Game.Journey.HINTS[clue]+" 取得配方后可用模组代替甲核。"]
 					return ["repair","再取一枚甲核","可重战已发现的地层首领。每位首领次日恢复。甲核可修船，也可升级钻头。"]
 				return ["drill","破层钻头  ·  %d 级"%(bit+1),"当前钻头只能抵达 %d 米。打开井下防护查看材料。"%kit.depth_limit(s)]
 			if Game.attr("rope")<next_hunt+4:
@@ -183,6 +196,12 @@ func move_to_district(index:int,aim_dir:=0)->void:
 		close_modal()
 	else:
 		rebuild()
+
+
+func _berth(shaft:int)->void:
+	if Game.s.evening or not stops().has(shaft):return
+	view.move_to(shaft)
+	close_modal()
 
 
 func _drive(dx: int) -> void:
@@ -346,6 +365,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_Q: change_district(-1)
 			KEY_E: change_district(1)
 			KEY_M: open_device("district")
+			KEY_Z: open_device("field_build")
+			KEY_P: open_device("journey")
 			KEY_T: open_device("research")
 			KEY_J: open_device("guestbook")
 			KEY_U: open_device("protection")
