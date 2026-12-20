@@ -12,6 +12,7 @@ var wall:=0
 var target_time:=0
 var stand_only:=false
 var resume:=false
+var proof:=preload("res://tests/gate_proof.gd").new()
 
 
 func _ready()->void:
@@ -28,10 +29,13 @@ func _ready()->void:
 		if arg=="--stand-only":stand_only=true
 		if arg=="--resume":resume=true
 		if arg=="--trace":trace=true
+	proof.configure(OS.get_cmdline_user_args())
+	if proof.enabled():resume=true
 	wall=Time.get_ticks_msec()
-	if _reach():
+	if _reach() and (not proof.enabled() or proof.prepare(self)):
 		_fight(true)
 		if not stand_only and _reload():_fight(false)
+	if proof.enabled():check(proof.seen_final,"Complete evidence")
 	if is_instance_valid(d):d.free()
 	for file in DirAccess.get_files_at(Game.storage.folder):DirAccess.remove_absolute(Game.storage.folder.path_join(file))
 	DirAccess.remove_absolute(Game.storage.folder)
@@ -49,7 +53,8 @@ func _reload()->bool:
 
 func _reach()->bool:
 	if door.is_empty():
-		Game.new_game("endless",planet)
+		Game.new_game("story" if proof.expected=="B014" and planet==42 else "endless",planet)
+		if proof.enabled():Game.s.support={"slot":2,"2":2}
 		Game.s.clues=3
 		Game.s.protection={"bit":8,"lamp":3,"jet":3,"mask":3,"shell":3,"rod":3}
 		for k in Game.s.gear:Game.s.gear[k]=4
@@ -78,6 +83,7 @@ func _reach()->bool:
 		d.advance(DT,0,true,false,Vector2.DOWN if shot.is_zero_approx() else Vector2.ZERO,shot)
 	print("WARD REACH ",d.actor," t ",d.elapsed," hp ",d.hp," air ",d.oxygen," cause ",d.death_cause)
 	if not check(d.fauna.boss_active and d.hp>0,"Reach gate"):return false
+	if proof.enabled():proof.reserve(d)
 	d.sync_save()
 	if not check(Game.storage.write(2,Game.s,true),"Keep arrival"):return false
 	if not export_gate.is_empty():check(DirAccess.copy_absolute(ProjectSettings.globalize_path(Game.storage._path(2)),export_gate)==OK,"Export gate")
@@ -102,6 +108,7 @@ func _fight(stand:bool)->void:
 		if d.hp<=0. or Game.s.boss_dead or not d.card.is_empty() or not d.fauna.boss_active:break
 		if i%3600==0 or trace and i%300==0:
 			print("WARD ",i," t ",snappedf(d.elapsed-start,.01)," ",m.state," at ",d.actor-d.center_of(d.cave.vault)," hp ",d.hp," air ",d.oxygen," move ",m.press_age," boss ",m.hp," hits ",hits," seconds ",snappedf(effective,.01)," cpu ",(Time.get_ticks_msec()-wall)*.001)
+		if not stand and proof.enabled():proof.observe(self,m,i,hits,effective)
 		var last:Vector2=d.actor
 		var before:int=m.hp
 		var ready:bool=d.reflector.cooldown<=0.
@@ -123,6 +130,7 @@ func _fight(stand:bool)->void:
 		travel+=d.actor.distance_to(last)
 		if resume and not stand and not restored and m.hp<m.total*.73 and m.press_age>.25:
 			restored=true
+			proof.reload_hp=m.hp
 			d.sync_save()
 			if not check(Game.storage.write(2,Game.s,true),"Mid-fight write") or not _reload():return
 			var after:Dictionary=d.fauna.guardian
@@ -140,3 +148,4 @@ func _fight(stand:bool)->void:
 		check(Game.s.boss_dead and d.hp>0 and m.hp==0 and travel>0.,"Defeat moving guardian")
 		check(effective>=600.,"Minimum effective contact time")
 		if resume:check(restored,"Live save exercised")
+	if proof.enabled():proof.finish(self,dealt)

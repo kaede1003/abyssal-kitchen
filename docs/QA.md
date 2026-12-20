@@ -1,5 +1,29 @@
 # 里程碑技术验收
 
+## 古门十六战
+
+[古门十六战](古门十六战.md)记录 M13 单项验收的成绩和限制。Godot 4.7.2，Python 3。图形回放另需 FFmpeg、NumPy 和带中文字体的图形环境。每个守卫都运行一场原地射击和一场主动走位。游戏逻辑使用每秒 60 步，耗时较长。脚本会拒绝覆盖已存在的同名测试日志。
+
+~~~sh
+godot --headless --audio-driver Dummy --import
+python3 tools/balance/guardians.py artifacts/gates --run --jobs 4 --report artifacts/results
+python3 tools/balance/guardians.py artifacts/gates --only B014
+~~~
+
+- 首次运行可加 `--only B001 B002` 只打指定目标，同时省略 `--report`。完整战报要求 16 名守卫齐全，按编号排序。启动器设置独立的 XDG_DATA_HOME，各实例按进程号隔离测试槽。
+- 每份记录分别导出满血进场的 `entry.sav`、剩余耐久不超过 400 时的 `last.sav` 和返航后回读的 `returned.sav`。领取地心焰和回船入库是两个独立断言。省略 `--run` 可在原输出目录或解压后的验收存档目录复核。无需替换个人存档。
+- `tests/gate_finish_reel.tscn` 从最后一个战斗存档执行两遍相同操作。先定位击杀帧，再对照每个物理步的角色与守卫状态，保留攻击及消散。每段 88 帧，包括最后一击前 46 帧。下列命令在项目根目录运行。
+
+~~~sh
+mkdir -p artifacts/clips
+for id in B{001..016}; do
+    godot --resolution 1280x720 --disable-vsync --fixed-fps 24 --audio-driver Dummy res://tests/gate_finish_reel.tscn -- --expect="$id" --door="$PWD/artifacts/gates/$id/last.sav" --movie="$PWD/artifacts/clips/$id.mp4" --hd --stride=2 >"artifacts/clips/$id.log" 2>&1
+done
+python3 tools/review/guardian_film.py artifacts/gates artifacts/clips artifacts/results/guardians-hd.mp4
+~~~
+
+合片脚本检查全程计时与重放击杀的时间戳、角色身份、首领血量、地心焰回收、图鉴、回船记录和文件完整性，输出带章节的录像、离线 HTML、CSV 和存档包。每段重放是最后一次交锋，表格记录整场战斗。视频由游戏音源后期混音。
+
 ## M13 深渊交锋
 
 [战斗条件与验收口径](M13深渊交锋.md)列出实机与台架的区别。归档复算使用 Python 3、Node.js 和仓库内 M12、M13 的 JSON。录像与截图均可省略。游戏驱动使用 Godot 4.7.2。

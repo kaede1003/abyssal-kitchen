@@ -16,8 +16,12 @@ static func _lane(m:Dictionary,center:Vector2,at:Vector2)->Vector2:
 	# falling to the other side of a targeted column needs horizontal input.
 	var target:=Vector2(0,0)
 	var best:=-INF
+	# Drips and magnetic bolts can cover all three centre columns at
+	# once. Consider the gaps between the marked columns as well.
+	var widths:=[-53.,0.,53.]
+	if m.pattern in ["drip","pole"]:widths.append_array([-80.,-26.,26.,80.])
 	for y in [-99.,-35.,-68.]:
-		for x in [-53.,0.,53.]:
+		for x in widths:
 			var p:=center+Vector2(x,y)
 			var margin:=48.
 			for i in m.lanes.size():
@@ -65,8 +69,11 @@ static func run(d,dt:float,m:Dictionary)->void:
 		event.keycode=KEY_E
 		event.pressed=true
 		d._unhandled_input(event)
-	# Only pull the trigger on a visible candidate and never alter its HP.
+	# Reel without firing unless the pilot sees a target.
 	var shot:=Vector2.ZERO
 	if d.strike_cooldown<=dt and m.state!="resonance":
 		shot=d.fauna.assist(Vector2.ZERO)
+	# Down alone auto-drills. Holding K instead keeps the floor intact.
+	if not reel and shot.is_zero_approx():
+		shot=d.fauna.assist(Vector2(d.facing,0)) if d.strike_cooldown<=dt else Vector2(d.facing,0)
 	d.advance(dt,steer,not reel,reel,Vector2.ZERO,shot,not shot.is_zero_approx())
