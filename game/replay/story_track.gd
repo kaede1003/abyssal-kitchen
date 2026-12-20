@@ -107,7 +107,7 @@ static func command(screen,phase:String,data:Array)->bool:
 	if phase=="base":return screen is Camp and _base(screen,data)
 	if not screen is Dinner or screen.stage!="service":return false
 	screen._choose()
-	screen.shift.advance(.2)
+	screen.room.advance_story(.2)
 	if screen.shift.d.stage!=screen.stage:screen._build()
 	else:screen._refresh()
 	return true

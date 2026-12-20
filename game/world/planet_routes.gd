@@ -8,6 +8,11 @@ const FIXED_HUNTS: Array[Vector2i] = [Vector2i(-24,26),Vector2i(36,58),Vector2i(
 const FIXED_BEDS: Array[Vector2i] = [Vector2i(-36,48),Vector2i(76,72),Vector2i(-85,115)]
 
 
+static func valid_relief(chart_data:Dictionary)->bool:
+	if not chart_data.has("relief"):return true
+	return chart_data.relief is int and chart_data.relief>=1 and chart_data.relief<=99999999
+
+
 static func chart(story: bool) -> Dictionary:
 	if story:return {"version":1,"story":true}
 	return {"version":1,"story":false,"routes":REVISION}

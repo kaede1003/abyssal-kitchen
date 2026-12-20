@@ -245,9 +245,9 @@ func _refresh()->void:
 			"消耗图示材料    R" if Game.has(cost) else "还缺 "+Game.cost_text(cost,true),Game.has(cost))
 	else:
 		var required:=_route(item)
-		if not ready:required="修好第 %d 段船体后可移泊"%(1 if item.port<8 else (2 if item.port<16 else 3))
+		if not ready:required="修好第 %d 段船体后可前往"%(1 if item.port<8 else (2 if item.port<16 else 3))
 		elif index==3 and Kit.level(Game.s,"mask")==0:required="需防毒面具"
-		elif Game.s.evening:required="清晨可移泊"
+		elif Game.s.evening:required="清晨可出发"
 		L.label(paper,"本星已完成" if item.done else loc+"    ·    "+required,778,580,548,39,19,Ink.Aqua if item.done else Ink.Fog)
 		if have and not tuned:
 			Ink.link(paper,Rect2(779,646,187,56),"repair","改装预览",_upgrade,"先预览，不扣款    R\n"+Game.cost_text(cost),Ink.Gold,20)
@@ -261,8 +261,8 @@ func _refresh()->void:
 		if item.done:
 			L.action(paper,"Socket",Rect2(1000,634,303,75),Parts.ICONS[index],"卸下挂件" if on else "装配挂件",_mount,"同一时间装备一件    X / Enter")
 		else:
-			L.action(paper,"Winch",Rect2(1000,634,303,75),"ship","前往"+Ports.NAMES[item.port],_travel,
-				"仅将飞船移到绞盘，仍需自行下潜    Enter",ready and not Game.s.evening)
+			L.action(paper,"Winch",Rect2(1000,634,303,75),"compass","前往"+Ports.NAMES[item.port],_travel,
+				"前往井口后，自行下潜    Enter",ready and not Game.s.evening)
 	for b in buttons:b.queue_redraw()
 	queue_redraw()
 

@@ -155,7 +155,8 @@ func _menu()->void:
 	var credits=preload("res://game/screen/credits.gd").new()
 	credits.theme=UI.make_theme()
 	add_child(credits)
-	for line in credits.lines:line.modulate.a=1
+	credits._process(2.0)
+	check(credits.meadow.sky.slides[0][1]=="跨时晚餐","Show the chosen chapter ending on the first sky slide")
 	credits.set_process(false)
 	await _photo("ending")
 	credits.free()

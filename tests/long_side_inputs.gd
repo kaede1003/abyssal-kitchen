@@ -103,11 +103,35 @@ static func _fight(pilot,d,r:Dictionary,origin:Vector2)->void:
 	d.jet_held=false
 
 
+static func _clear_intruder(pilot,d)->bool:
+	# A wild guardian can arrive between the exit of the switch room and
+	# opening the seal. Respect its full warning delay and the usual escape
+	# confirmation. If it stays in the room, defend the chest with the gun.
+	var guard=d.fauna.free_guard
+	if guard.active.is_empty():return true
+	var anchor:Vector2=d.actor
+	print("INTRUDER ",guard.active.warden," by ",anchor)
+	for tick in 2400:
+		if d.hp<=0 or not d.card.is_empty():return false
+		if guard.active.is_empty():return true
+		var m:Dictionary=guard.active
+		if m.get("field_chasing",false) and tick%8==0:
+			pilot._press(d,KEY_4)
+			if guard.active.is_empty():return true
+		if d.hp<d.hp_max*.5 and Game.s.consumables.med>0:d.use_supply("med")
+		var shot:=Vector2.ZERO
+		if m.wake and d.strike_cooldown<=DT and d.fauna._visible(d.actor,m.p):
+			shot=d.actor.direction_to(m.p)
+		d.advance(DT,_steer(anchor.x-d.actor.x),false,false,Vector2.ZERO,shot)
+	return false
+
+
 static func play(pilot,d,site:Dictionary)->bool:
 	var r:Dictionary=d.hearth.rooms[site.room]
 	print("DEN ",site.id," ",r.id," ",r.entry," dir ",r.dir," mode ",r.mode," route ",r.state)
 	if not pilot._check(_enter(pilot,d,r,site),"Open "+r.id):return false
 	for i in 20:d.advance(DT)
+	if not pilot._check(_clear_intruder(pilot,d),"Clear the wild guardian before calling "+site.id):return false
 	var origin:Vector2=d.actor
 	print("CALL ",d.fauna.free_guard.active.get("warden","clear")," ",r.state," ",d.fauna.dens.tip(d.fauna,Vector2.INF))
 	pilot._press(d,KEY_N)

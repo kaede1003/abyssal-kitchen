@@ -67,8 +67,9 @@ static func _approach(d,p:Vector2i,to:Vector2i)->void:
 	var target_position:Vector2=d.center_of(p)
 	if d.cave.solid(p.x,p.y) and d.actor.distance_to(target_position)<39:
 		aim=d.actor.direction_to(target_position)
-	elif d.cave.solid(to.x,to.y) and d.actor.distance_to(d.center_of(to))<39:
-		# A collapsed roof can land between the gate and the chest.
+	elif d.cave.solid(to.x,to.y) and d.actor.distance_to(d.center_of(to))<=d.REACH:
+		# Standing on two collapsed blocks puts the target centre just over
+		# 39 px away. The normal drilling ray clears the upper block first.
 		aim=d.actor.direction_to(d.center_of(to))
 	d.advance(DT,_walk(d,to),d.wet(),false,aim)
 

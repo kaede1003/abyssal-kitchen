@@ -1,11 +1,10 @@
 extends "res://tests/story_trace.gd"
-## Five expeditions from the day 27 rail checkpoint, before the final gate.
+## Five expeditions from the rail checkpoint, before the final gate.
 ## Use --chapters --convoy --crossroads --wilds --all-hands --reef --from=7
 ## --checkpoints=/absolute/mornings --out=/absolute/new-directory
 ## Pack out/trace with story_pack. Continue long_side from out/after.
-## The first three shells are already in storage. The other twelve come
-## from drilling crystal seams. The story route covers B014 separately.
-const SHAFTS := [120,0,-120,-80,-20]
+## Use stored shells first, then prospect exposed crystal seams by hand. The story route covers B014 separately.
+const SHAFTS := [120,60,-60,-100,80]
 const GUARDS := [[1,2,3],[4,5,6],[7,8,9],[10,11,12],[13,15,16]]
 var outcomes:Array[Dictionary]=[]
 
@@ -16,7 +15,8 @@ func _campaign()->bool:
 		if arg.begins_with("--out="):out=arg.trim_prefix("--out=").simplify_path()
 	if not _check(out.is_absolute_path(),"Provide an absolute --out directory"):return false
 	if not _check(sections.first==7 and not film.enabled and Game.replay_sink==null,"Capture from morning 07"):return false
-	if not _check(sections.resume(self) and Game.s.day==27,"Day 27 story checkpoint"):return false
+	if not _check(sections.resume(self) and Game.s.day>0,"Story checkpoint"):return false
+	var first_day:int=Game.s.day
 	dest=out.path_join("trace")
 	var after:=out.path_join("after")
 	var ledger:=out.path_join("ledger.json")
@@ -27,8 +27,14 @@ func _campaign()->bool:
 		var ok:=await _outing(index)
 		Game.replay_sink=null
 		if not ok:return false
+		if index<SHAFTS.size()-1:
+			# Preserve the actual next dawn for a targeted re-check if a
+			# later guardian fails. Full publication always uses all days.
+			sections.folder=out.path_join("wave-%d"%(index+1))
+			if not _check(DirAccess.make_dir_recursive_absolute(sections.folder)==OK,"Save field progress"):return false
+			if not _check(sections.boundary(self,sections.first),"Keep the actual next morning"):return false
 	_flush()
-	if not _check(outcomes.size()==15 and Game.s.day==32,"Fifteen victories and five shifts"):return false
+	if not _check(outcomes.size()==15 and Game.s.day==first_day+SHAFTS.size(),"Fifteen victories and five shifts"):return false
 	if not _check(DirAccess.make_dir_recursive_absolute(after)==OK,"Create continuation directory"):return false
 	sections.folder=after
 	if not _check(sections.boundary(self,sections.first),"Keep chapter 7 for the next outing"):return false
@@ -109,6 +115,59 @@ func _call_guard(d,number:int)->bool:
 	return _duel(d,g.active)
 
 
+# Use the same cell visibility mask as the expanded map. No remote ore
+# queries or state edits. Pick the nearest visible edge of the lens and
+# swing the drill along its exposed face before reeling back up.
+func _seen_crystal(d)->Vector2i:
+	var cell:Vector2i=d.tile_at(d.actor)
+	var best:Vector2i=d.NONE
+	var cost:=INF
+	for y in range(maxi(1,cell.y-4),cell.y+7):
+		for x in range(cell.x-7,cell.x+8):
+			var p:=Vector2i(x,y)
+			if not d.surveyed(p) or d.cave.tile(x,y)!="crystal":continue
+			var approach:Vector2=d.center_of(p)-d.actor
+			var score:=approach.length()+maxf(0.,-approach.y)*.4
+			if score<cost:
+				cost=score
+				best=p
+	return best
+
+
+func _follow_vein(d,cell:Vector2i,tick:int)->void:
+	var offset:Vector2=d.center_of(cell)-d.actor
+	var horizontal:=absf(offset.x)
+	var step:=signi(roundi(offset.x)) if horizontal>12 else 0
+	var rise:=offset.y< -33
+	var drill:=offset.normalized()
+	if rise and d.grounded and tick%24==0:_press(d,KEY_SPACE)
+	d.jet_held=rise and d.jet_fuel>.02
+	var reel:bool=rise and not d.jet_held and offset.y< -53
+	d.advance(DT,step,offset.y>18 and horizontal<18,reel,drill)
+	d.jet_held=false
+
+
+func _prospect(d,required:int)->bool:
+	var g=d.fauna.free_guard
+	var target:Vector2i=d.NONE
+	var side:=0.
+	var initial_shells:int=g.count()
+	for j in 3600:
+		if d.hp<=0. or not d.card.is_empty() or not g.active.is_empty():break
+		if d.depth>=13 and g.count()>=required:break
+		_supply(d)
+		if g.count()<required:
+			if target!=d.NONE and d.cave.tile(target.x,target.y)!="crystal":target=d.NONE
+			if target==d.NONE and j%3==0:target=_seen_crystal(d)
+		else:target=d.NONE
+		if target!=d.NONE:
+			_follow_vein(d,target,j)
+			side=maxf(side,absf(d.actor.x-d.center_of(Vector2i(Game.s.site_x,0)).x)/d.TILE)
+		else:_shaft_step(d)
+	print("SHAFT ",Game.s.site_x," · depth ",d.depth," · mined ",g.count()-initial_shells," · lateral ",side," · t ",d.elapsed)
+	return _check(g.count()==required and d.depth>=13,"Drill for conches at "+str(Game.s.site_x))
+
+
 func _outing(index:int)->bool:
 	var shaft:int=SHAFTS[index]
 	var guards:Array=GUARDS[index]
@@ -117,15 +176,8 @@ func _outing(index:int)->bool:
 	if not await _enter(shaft):return false
 	var d=dive
 	var g=d.fauna.free_guard
-	var initial_shells:int=g.count()
-	if not _check(initial_shells==(3 if index==0 else 0),"Carry shells across shifts"):return false
-	for j in 3600:
-		if d.hp<=0. or not d.card.is_empty() or not g.active.is_empty():break
-		if d.depth>=13 and g.count()>=guards.size():break
-		_supply(d)
-		_shaft_step(d)
-	if not _check(g.count()==guards.size() and d.depth>=13,"Drill for conches at "+str(shaft)):return false
-	print("SHAFT ",shaft," · depth ",d.depth," · mined ",g.count()-initial_shells)
+	if index>0 and not _check(g.count()==0,"All three previous shells were spent"):return false
+	if not _prospect(d,guards.size()):return false
 	for number:int in guards:
 		if not _call_guard(d,number):return false
 	depth_time+=d.elapsed

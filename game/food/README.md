@@ -77,3 +77,16 @@
 首次进店和读档恢复时都检查静止画面。依次悬停在可售与锁定菜品、单据、食客、茶杯和主操作上，确认对应提示只在悬停时出现。测试空仓开店、满座、闹事、保安介入和零收入结账，再从烹饪中途与账单两处读档核对库存、星币和天数。
 
 在项目根目录运行 `godot --headless res://tests/dinner_test.tscn` 可检查营业规则、输入、存档、剧情情报和重复航行。
+
+## 晚市动画和五舰录像
+
+餐厅每个显示帧都会刷新角色，天空单独更新。主线自动玩家每隔 200 毫秒决策一次，营业模拟仍沿用最多 50 毫秒的小步长。放映时只读这些小步开始时的座位与接驳艇状态，在下一次状态切换前按显示时钟计算走路、飞盘、登船等姿态。个人操作录像和正常游戏直接使用实时营业状态。
+
+- `tests/dining_motion.tscn` 对照同一批订单的原始结算和插值画面，核查座位间距、上楼轨迹、入座、菜盘、乘客、星币和库存。图形模式额外统计 60 次帧提交中角色画布的绘制次数，测量动画更新频率。
+- `tests/dining_reel.tscn` 创建五段独立的晚市录像。开场预置船型、员工、防护和食材，随后用按键选择招牌、开门、接单和敬茶，直到接驳艇起飞和整晚结账。五艘船共接待 59 人，其中 30 人登船。录像始终按 1 倍速运行。
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/dining_motion.tscn
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/dining_reel.tscn -- --output="$PWD/artifacts/Service.akrep"
+godot --headless --audio-driver Dummy --fixed-fps 60 -- --replay="$PWD/artifacts/Service.akrep" --verify-replay --quit-after-replay
+```

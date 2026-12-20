@@ -283,6 +283,19 @@ func _rush(d,dt:float)->void:
 # The flower unrolls a load-bearing frond along the cleared charge path.
 # Its position derives from the existing impact receipt, including reloads.
 func rail(d,drop:float)->float:
+	# On irregular terrain there may be no floor beneath a refracted beam.
+	# Its lit section is a one-way shelf, cut short by the first obstruction.
+	if site.index==2 and drop>0. and active() and task.stage in [2,4]:
+		var leg:int=task.stage-1
+		var start:=corner(leg)
+		var gap:float=start.y+10.-d.FOOT.y-d.actor.y
+		if gap<-.01 or gap>=drop:return drop
+		var edge:=corner((leg+1)%4)
+		var wall:=blocker(d,leg)
+		if wall.is_finite():edge=wall-start.direction_to(edge)*10.
+		if d.actor.x>=minf(start.x,edge.x)-8. and d.actor.x<=maxf(start.x,edge.x)+8.:
+			return maxf(0.,gap)
+		return drop
 	if site.index!=3 or drop<=0. or not task.get("struck",false):return drop
 	var pod:=corner(3)
 	var from:=corner(1)

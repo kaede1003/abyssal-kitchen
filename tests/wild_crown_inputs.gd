@@ -36,4 +36,10 @@ static func step(d,site:Dictionary)->void:
 	elif y< -13.:to=0.
 	var steer:int=signi(roundi((to-x)*t.side)) if absf(to-x)>3. else 0
 	if y>2. and absf(x)>5.:lift=false
-	d.advance(DT,steer,y< -6.,lift,cut,aim)
+	# Align the whole helmet with a one-tile gallery in a flooded hive.
+	var sink:=y<(-.5 if d.wet() else -6.)
+	if t.phase=="trail" and steer and absf(y)<8. and not d.rope.fits(d.actor+Vector2(steer,0)):
+		var edge:Vector2=d.actor+Vector2(7.*steer,-8. if y<0 else 8.)
+		var lip:Vector2i=d.tile_at(edge)
+		if d.cave.solid(lip.x,lip.y):cut=d.actor.direction_to(d.center_of(lip))
+	d.advance(DT,steer,sink,lift,cut,aim)

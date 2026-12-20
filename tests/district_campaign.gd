@@ -203,7 +203,7 @@ func menu()->void:
 	check(c.modal_id=="district","Open paper record")
 	Game.settings.hints=true
 	var cell5:Vector2=c.overlay._sector_rect(5).get_center()
-	check(c.overlay._get_tooltip(cell5).contains("黑潮港") and c.overlay._get_tooltip(cell5).contains("移泊"),"24-district grid tooltip")
+	check(c.overlay._get_tooltip(cell5).contains("黑潮港") and c.overlay._get_tooltip(cell5).contains("前往"),"24-district grid tooltip")
 	var left_key:=InputEventKey.new()
 	left_key.keycode=KEY_LEFT
 	left_key.pressed=true

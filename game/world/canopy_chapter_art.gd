@@ -67,6 +67,11 @@ static func _light(rig,d,c:CanvasItem,cam:Vector2,t:float)->void:
 			var pos:=a+axis*i
 			if not Ink.WINDOW.has_point(pos-cam) or not rig.seen(d,pos+axis*5):continue
 			var tail:=pos-cam+axis*10
+			if leg==rig.task.stage-1 and leg in [1,3]:
+				var pad:Vector2=(pos-cam+Vector2.DOWN*10).round()
+				c.draw_line(pad,pad+axis*10.,Color(hue,.23),3.)
+				c.draw_line(pad,pad+axis*9.,hue,1.)
+				Ink._dot(c,pad+axis*5.+Vector2.DOWN*2,Vector2(3,1),ICE)
 			c.draw_line(pos-cam,tail,Color(hue,.09),5.)
 			c.draw_line(pos-cam,tail,Color(hue,.42),1.65)
 			c.draw_line(pos-cam,tail,Color(hue,.9),.68)

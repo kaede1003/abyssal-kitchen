@@ -47,6 +47,9 @@ var gate: Vector2i
 var vault: Vector2i
 var spawns: Array = []
 var seed_id: int
+# Planet identity and underground relief have separate lifetimes. Zero means
+# the original excavated grid; never apply a new cave to old tunnel indices.
+var relief_seed := 0
 var biome: int
 var day: int
 
@@ -115,6 +118,10 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 	var layout: Dictionary = state.get("continent", {})
 	continental = int(layout.get("version", 0)) == 1
 	var story: bool = layout.get("story", false)
+	var relief:Variant=layout.get("relief",0)
+	relief_seed=0
+	if continental and relief is int and relief>0 and relief<=99999999:
+		relief_seed=1+posmod(hash(Vector2i(relief,seed_id)),99999999)
 	laws={}
 	law_sites.clear()
 	if continental and not story and state.get("journey",false) and int(state.get("law_seed",0))>0:

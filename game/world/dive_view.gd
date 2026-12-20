@@ -267,6 +267,7 @@ func _draw() -> void:
 	var t: float = dive.elapsed
 	var feet: Vector2 = dive.actor + dive.FOOT
 	dive.cave.render(self, cam, feet, t)
+	if "sight" in dive:preload("res://game/world/assay.gd").paint(self,dive,cam,t)
 	if "ambience" in dive:dive.ambience.paint(self,dive,cam,t)
 	if "harvest" in dive:dive.harvest.paint(self,dive,cam,t)
 	if "saga" in dive:dive.saga.paint(dive,self,cam,t)
@@ -530,8 +531,13 @@ func _pixel(c: CanvasItem, origin: Vector2, x: int, y: int, w: int, h: int, colo
 
 
 func _surface(p: Vector2, t: float) -> void:
-	Vista.lander(self, p + Vector2(122, 0), t, 1, Game.s.shop.hangar, Game.s.shop.stove,
-		0.75, 0.0, false, Game.s.biome, int(Game.s.get("base_seats",3)) + int(Game.s.shop.seats))
+	# The expedition's movable gantry and the hull have distinct world
+	# anchors. An outlying field cannot contain a second crashed hull.
+	if Game.ship_here():
+		var ship:Vector2=Vector2((Game.ship_x()+.5)*dive.TILE+Game.LANDER_OFFSET,0.)-cam
+		if ship.x>=-220. and ship.x<=700.:
+			Vista.lander(self,ship.round(),t,1,Game.s.shop.hangar,Game.s.shop.stove,
+				0.75,0.0,false,Game.s.biome,int(Game.s.get("base_seats",3))+int(Game.s.shop.seats))
 	# A riveted portable gantry, bolted just outside the vertical shaft.
 	var iron := Color("364260")
 	var steel := Color("7287a5")

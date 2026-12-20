@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>深渊厨房 · 地层剖面对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1620px;padding:3vw;background:#10182a;color:#eee8d7;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.switch,.key,h2,.read,.measure{display:flex;gap:1em;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;align-items:flex-end}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,2.8vw,44px);letter-spacing:.04em}
+small{font-weight:600;color:#82dfc6;letter-spacing:.12em}
+nav{border-top:1px solid #385169;margin-top:18px;padding:14px 0;justify-content:space-between}
+.switch{gap:4px}select,button{font:inherit;font-weight:600;color:#d2ddeb;border:1px solid #385169;border-radius:5px;padding:6px 12px;background:#19283d;cursor:pointer}
+button:hover,select:hover{border-color:#82dfc6}button[aria-pressed=true]{background:#ffc86d;color:#10182a;border-color:#ffc86d}
+:focus-visible{outline:3px solid #82dfc6;outline-offset:3px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin:8px 0 18px}
+h2{font-size:18px;justify-content:space-between;gap:4px}h2 span,output{font-size:14px;font-weight:400;color:#acc1d3}
+.frame{position:relative;margin:8px 0;cursor:crosshair}
+canvas{width:100%;display:block;image-rendering:pixelated;border-radius:3px}
+.xy{pointer-events:none;position:absolute;inset:0;display:none}
+.xy:before,.xy:after{content:"";position:absolute;background:#fff5cd;box-shadow:0 0 3px #151626}
+.xy:before{width:1px;height:100%;left:var(--x)}.xy:after{height:1px;width:100%;top:var(--y)}
+.read{justify-content:space-between;gap:6px;font-size:14px}
+.key{font-size:14px;gap:8px 18px;color:#d2ddeb}.key i{display:inline-block;width:11px;height:11px;margin-right:6px}
+.key span{white-space:nowrap}
+b{font-weight:700;color:#ffc86d}
+.measure{border-top:1px solid #385169;margin-top:18px;padding-top:14px;gap:12px 36px;color:#d2ddeb}
+.measure b{font-size:22px;margin-right:8px}
+footer{font-size:14px;color:#aabed2;margin-top:12px;max-width:88ch}
+@media(max-width:870px){main{grid-template-columns:1fr}body{padding:4vw}.measure{gap:4px 16px}nav{gap:8px}button,select{padding:6px 9px;font-size:14px}}
+</style>
+<header>
+  <div><small>深渊厨房　 /　 井下勘图</small><h1>地层剖面对照</h1></div>
+  <label>样本　<select id="samples" aria-label="选择地形种子"></select></label>
+</header>
+<nav>
+  <div class="switch" id="layers" aria-label="图层">
+    <button data-layer="cave">洞室</button><button data-layer="all">全部矿脉</button><button data-layer="rare">高阶材料</button>
+  </div>
+  <div class="switch">
+    <button id="alternate">对比另一种子</button>
+    <button id="zoom">放大中央井</button>
+    <button id="well">标出井线</button>
+  </div>
+</nav>
+<main>
+<section><h2></h2><div class="frame"><canvas></canvas><div class="xy"></div></div><div class="read"><output></output><span></span></div></section>
+<section><h2></h2><div class="frame"><canvas></canvas><div class="xy"></div></div><div class="read"><output></output><span></span></div></section>
+</main>
+<div class="key"></div>
+<div class="measure" aria-live="polite"></div>
+<footer>
+<p>初次生成时的实际地块。移动鼠标或点按地图，同时检查两侧相同位置。浅层统计覆盖所有井口正下方 1–24 米，放大时仍按全图计数。</p>
+<p>高阶材料包括蓝晶、模组和遗物。数字按可开采地块计，不包含宝箱或击杀掉落。此处展示未遮挡的测试图，游戏内仍有探索迷雾。</p>
+</footer>
+<script>
+const maps=__MAPS__;
+const names=['空腔','水','毒池','熔岩','岩体','基岩','古门','遗迹','铜矿','岩板','蓝晶','模组','遗物','灯菇','香料','鳗鱼','硬岩','沙砾','冰锥','晶锥'];
+const colors=['#19223a','#3c91d6','#87c058','#fa593d','#455672','#253654','#ffe8b0','#a58264','#f69d59','#b1b9c2','#61efff','#ff76bc','#ffdb56','#98d890','#98d890','#98d890','#40536d','#5b5666','#717998','#8664a2'];
+const $=id=>document.querySelector(id);
+const samples=$('#samples'),alternate=$('#alternate'),zoom=$('#zoom'),well=$('#well');
+const sections=Array.from(document.querySelectorAll('section'));
+let layer='rare',wide=false,lines=false,compare=false,view=[];
+const rare=i=>i>=10&&i<=12;
+const cell=(m,x,y)=>m.data.charCodeAt(y*m.width+(m.width>>1)+x)-65;
+const state=(button,on)=>button.setAttribute('aria-pressed',String(on));
+function draw(section,m,tag){
+  const span=wide?28:m.width>>1,h=wide?32:m.depth;
+  const w=span*2+1,c=section.querySelector('canvas');
+  c.width=w*3;c.height=h*3;
+  section.querySelector('h2').innerHTML=tag+'<span>'+w+' 格宽　·　'+h+' 米深</span>';
+  const ctx=c.getContext('2d'),counts=[0,0],high=[],stops=new Set(m.stops);
+  for(let y=0;y<m.depth;y++)for(let x=-(m.width>>1);x<=m.width>>1;x++){
+    const id=cell(m,x,y);
+    if(rare(id)){counts[0]++;if(y>=1&&y<=24&&stops.has(x))counts[1]++}
+    if(Math.abs(x)>span||y>=h)continue;
+    const col=id>=8&&id<=15&&layer!=='all'&&!(layer==='rare'&&rare(id))?4:id;
+    ctx.fillStyle=colors[col];ctx.fillRect((x+span)*3,y*3,3,3);
+    if(rare(col))high.push([x+span,y,col])
+  }
+  for(const x of m.stops){
+    ctx.fillStyle='#e9edff';ctx.fillRect((x+span)*3-1,0,5,3);
+    if(lines){
+      ctx.fillStyle='#ffffff88';
+      for(let y=0;y<h;y+=3)ctx.fillRect((x+span)*3+1,y*3,1,5)
+    }
+  }
+  for(const [x,y,col] of high){
+    ctx.fillStyle=colors[col];ctx.fillRect(x*3,y*3,3,3)
+  }
+  section.querySelector('.xy').style.display='none';
+  section.querySelector('output').textContent=wide?'中央井左右各 28 格':'西　·　中央井　·　东';
+  section.querySelector('.read span').innerHTML='高阶材料 <b>'+counts[0]+'</b> 格';
+  return {m,w,h,span,counts}
+}
+function refresh(){
+  const [old,m]=maps[+samples.value];
+  const candidate=maps.find(pair=>pair[1].story&&pair[1].relief!==m.relief);
+  alternate.hidden=!m.story||!candidate;
+  if(alternate.hidden)compare=false;
+  state(alternate,compare);state(zoom,wide);state(well,lines);
+  document.querySelectorAll('[data-layer]').forEach(b=>state(b,b.dataset.layer===layer));
+  const a=compare?candidate[1]:old;
+  view=[draw(sections[0],a,compare?'新图　种子 '+a.relief:'原图　星球 '+a.seed),draw(sections[1],m,'新图　种子 '+m.relief)];
+  let diff=0,rareDiff=0;
+  for(let i=0;i<m.width*m.depth;i++){
+    const x=a.data.charCodeAt(i)-65,y=m.data.charCodeAt(i)-65;
+    if((x<=3)!==(y<=3))diff++;
+    if((rare(x)||rare(y))&&x!==y)rareDiff++;
+  }
+  $('.measure').innerHTML='<span><b>'+(diff*100/(m.width*m.depth)).toFixed(1)+'%</b>空腔或岩体发生变化</span><span><b>'+rareDiff+'</b>高阶材料变化格</span><span><b>'+view[0].counts[1]+' → '+view[1].counts[1]+'</b>浅层直井高阶材料</span>';
+  const shown=[0,4,7,1,2,3];
+  if(layer==='all')shown.push(8,9,13);
+  if(layer!=='cave')shown.push(10,11,12);
+  $('.key').innerHTML=shown.map(i=>'<span><i style="background:'+colors[i]+';outline:1px solid #6b8096"></i>'+(i===13?'食材':names[i])+'</span>').join('');
+}
+function locate(e){
+  const rect=e.currentTarget.getBoundingClientRect();
+  const u=Math.min(.9999,Math.max(0,(e.clientX-rect.left)/rect.width));
+  const v=Math.min(.9999,Math.max(0,(e.clientY-rect.top)/rect.height));
+  view.forEach(({m,w,h,span},i)=>{
+    const x=Math.floor(u*w)-span,y=Math.floor(v*h),sec=sections[i],cross=sec.querySelector('.xy');
+    cross.style.display='block';
+    cross.style.setProperty('--x',100*(x+span+.5)/w+'%');
+    cross.style.setProperty('--y',100*(y+.5)/h+'%');
+    sec.querySelector('output').textContent=(x?(x>0?'东 ':'西 ')+Math.abs(x)+' 格':'中央井')+'　深 '+y+' 米　'+names[cell(m,x,y)];
+  })
+}
+maps.forEach((pair,i)=>samples.add(new Option((pair[1].story?'故事':'无尽')+'　'+pair[1].relief,i)));
+for(const sec of sections){
+ const c=sec.querySelector('canvas');
+ c.onpointermove=locate;c.onpointerdown=locate
+}
+samples.onchange=refresh;
+alternate.onclick=()=>{compare=!compare;refresh()};
+zoom.onclick=()=>{wide=!wide;refresh()};
+well.onclick=()=>{lines=!lines;refresh()};
+for(const button of document.querySelectorAll('[data-layer]'))button.onclick=()=>{layer=button.dataset.layer;refresh()};
+refresh()
+</script>
+</html>

@@ -105,10 +105,13 @@ func _camp(part:Dictionary)->bool:
 		pending.title="返航清单" if evening else "出发前的整备"
 		if not s.debrief.is_empty():
 			pending.ticks=120
-			_step(["dismiss"],24)
+			# A field worker still needs to make the trip back. Keep the
+			# stationary hull on screen before opening a purchase panel.
+			var return_walk:bool=s.mode=="story" and (s.site_x!=0 or s.world.get("district",0)!=0) and not s.debrief.get("dead",false)
+			_step(["dismiss"],190 if return_walk else 24)
 	if extra.has("shaft"):
 		var x:int=extra.shaft
-		pending.title="移泊 · "+("中央井" if x==0 else ("东 %d 井"%x if x>0 else "西 %d 井"%-x))
+		pending.title=("主厨出发 · " if s.mode=="story" else "移泊 · ")+("中央井" if x==0 else ("东 %d 井"%x if x>0 else "西 %d 井"%-x))
 		pending.ticks+=50
 		_step(["well",x],194 if s.site_x!=x else 56)
 		return _flush()
@@ -143,6 +146,19 @@ func _dive(part:Dictionary)->bool:
 	var goal:int=part.extra.goal
 	part.title=Names.get(goal,part.title)
 	part.title+=" · %d 米"%part.extra.depth
+	# Show the surveyed route before reeling home. The two normal map
+	# toggles pause the field; never skip or edit a simulation tick.
+	if (goal==0 and part.state.day==1) or goal in [48,115]:
+		var events:Array=part.events
+		for i in events.size():
+			var e:Array=events[i]
+			if e[1]!="dive" or e[2]!=["key",KEY_R]:continue
+			var at:int=e[0]
+			for j in range(i,events.size()):events[j][0]+=150
+			events.insert(i,[at,"dive",["key",KEY_TAB]])
+			events.insert(i+1,[at+150,"dive",["key",KEY_TAB]])
+			part.ticks+=150
+			break
 	for entry in part.events:
 		if entry[1] not in ["d","recall","dive"]:
 			entry[2].push_front(entry[1])

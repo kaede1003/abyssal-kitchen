@@ -150,6 +150,7 @@ func _valid(value: Variant) -> bool:
 	var plan:Variant=value.world.get("continent",{})
 	if not plan is Dictionary:return false
 	if value.world.has("continent") and (plan.get("version")!=1 or not plan.get("story") is bool):return false
+	if not preload("res://game/world/planet_routes.gd").valid_relief(plan):return false
 	if plan.has("routes") and (plan.routes!=2 or plan.get("story",false)):return false
 	for k in ["book","field_stock","guards","charted","harvest"]:
 		if not value.get(k,{}) is Dictionary:

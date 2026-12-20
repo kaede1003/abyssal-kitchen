@@ -1,5 +1,56 @@
 # 里程碑技术验收
 
+## M15 · 固定基地与地质复测
+
+[改动范围与路线对照](M15井下岔路.md) 中的供给估值与自动操作分开统计。以下命令在仓库根目录运行，使用 Godot 4.7.2、Python 3.10+ 和新工作目录。录制时不要覆盖个人档或混用不同工作目录下的晨档。
+
+~~~sh
+set -eu
+work=$(mktemp -d "$PWD/../voyage-XXXXXXXX")
+mkdir -p "$work/data" "$work/mornings" "$work/Replays" "$work/maps" "$work/dens"
+export XDG_DATA_HOME="$work/data"
+run_scene() {
+    scene="$1"
+    shift
+    godot --headless --audio-driver Dummy --fixed-fps 60 "res://tests/$scene.tscn" -- "$@"
+}
+godot --headless --audio-driver Dummy --import
+for scene in assay survey_ink map_ui hud_test dining_motion replay_roundtrip canopy_chapter district_sites_test; do
+    run_scene "$scene"
+done
+godot --headless --script tests/karst.gd -- --stress --proof="$work/maps"
+python3 tools/review/karst.py "$work/maps" "$work/Karst.html"
+godot --headless --script tests/regional_seams.gd -- --stress --csv="$work/RegionalSeams.csv"
+~~~
+
+### 重新录制游戏内全流程
+
+游戏启动的故事地质随机，这条可复现实测选择地质种子 42。下面的每段接续上段的完整晨档。野外召唤使用真实唤潮螺，支线和古门保留战斗数值。录制脚本使用 60 Hz 模拟，运行耗时较长。对照主干 `dfbec83` 时，只在旧版里单独运行到第一条 story_trace 的第 7 边界并保存原始目录。用 `python3 tools/balance/route_compare.py 旧目录 新目录 --out 输出目录` 生成对照。地质种子参数仅新版使用。
+
+~~~sh
+campaign() {
+    target="$1"
+    shift
+    run_scene "$target" --chapters --convoy --crossroads --wilds --all-hands --reef "$@"
+}
+r="$work/Replays"
+campaign story_trace --geology=42 --until=7 --checkpoints="$work/mornings" --trace-to="$work/opening"
+campaign long_conches --from=7 --checkpoints="$work/mornings" --out="$work/field"
+campaign long_side --from=7 --until=8 --den-order=102 --checkpoints="$work/field/after" --trace-to="$work/dens/trace" --after="$work/dens/after"
+campaign complete_voyage --from=7 --checkpoints="$work/dens/after" --trace-to="$work/ending"
+python3 tools/review/voyage_trace.py "$work/joined" "$work/opening" "$work/field/trace" "$work/dens/trace" "$work/ending"
+run_scene story_pack --trace-to="$work/joined" --output="$r/01.akrep"
+run_scene mooring_test --output="$r/02.akrep"
+run_scene dining_reel --output="$r/03.akrep"
+campaign side_vein_reel --from=7 --checkpoints="$work/mornings" --output="$r/04.akrep"
+run_scene voyage_index --reel="$r/01.akrep" --index="$work/index.json"
+python3 tools/review/voyage_guide.py "$work/index.json" "$work" "$r"
+run_scene tape_test --imports="$r"
+run_scene story_playback --reel="$r/01.akrep"
+~~~
+
+若分段复核，`story_playback` 的 --first-scene 与 --last-scene 使用从 0 开始的左闭右开区间。向 `voyage_index` 追加 `--match=起始下标:已复播的短卷绝对路径` 会逐章比较实际状态、全部输入、时长和附加信息。发行包与 UI 的 --chapter 从 1 开始。回到安装了导出模板的原环境，运行 `bash tools/export.sh Linux Windows macOS` 和 `python3 tools/package.py --only desktop --replay "$r"`，并在 Linux 上使用 `python3 tools/verify_replays.py build/Linux/AbyssalKitchen.x86_64 "$r" --timeout 7200`。分段复核的场景与发行包使用同一套输入。应同时检查所有日志中是否存在 SCRIPT ERROR 或 ERROR。
+
 ## M14 语言切换与录像读写
 
 ~~~sh

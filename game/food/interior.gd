@@ -56,7 +56,6 @@ func _init(style: int, seats: int, level: int, assistant := false) -> void:
 	stove = clampi(level, 0, 2)
 	floor_y = deck + 8
 	table_y = roundi(area.size.y) - 7
-	order_y = maxi(12, deck - 37)
 	direction = 1 if hull == 1 else -1
 	var center: int = GALLEY[hull]
 	chef_x = center + direction * 11 if assistant else center
@@ -69,7 +68,8 @@ func _init(style: int, seats: int, level: int, assistant := false) -> void:
 	var gap := 100
 	for i in range(1, amount):
 		gap = mini(gap, seat(i) - seat(i - 1))
-	guest_size = minf(1.5, (gap - 1) / 18.0)
+	guest_size = minf(1.80, (gap - 1) / 17.75)
+	order_y = maxi(2, floor_y - ceili(22.5 * guest_size) - 13)
 	halo = _light_texture()
 
 

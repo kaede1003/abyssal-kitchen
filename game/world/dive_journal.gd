@@ -57,7 +57,7 @@ class Suit extends Control:
 const B = preload("res://game/ui/breeze.gd")
 const Habitat = preload("res://game/world/habitats.gd")
 const Art = preload("res://game/field/artwork.gd")
-const Rock = preload("res://game/world/cavern_atlas.gd")
+const Ink = preload("res://game/world/survey_ink.gd")
 const MUTE := Color("92adbd")
 const MAP_INK := Color("09152b")
 const GRID := Color("9ac5d438")
@@ -78,68 +78,28 @@ class Haze extends Control:
 		draw_polyline(points, Color("9cbacd95"), 1.5, true)
 
 
-class Scanner extends Control:
-	## Local and full-planet surveys share one projection. No pin or hover
-	## may disclose a tile that has not entered the persistent survey.
-	const SWATCH := {
-		"obsidian": "8578ae", "air": "395b69", "water": "39b4d8", "swamp": "85b856", "lava": "ff7444",
-		"bedrock": "605774", "gate": "edbb59", "dense": "3c5470", "sand":"d4964c","icicle":"abedff","spire":"b494e9",
-		"site_wall": "645665", "site_door": "b07552", "site_pot": "ba7045",
-		"site_crate": "a0784e", "site_chest": "ca9151"
-	}
-	const PAD := Vector2(58, 42)
-	var dive
-	var pitch := 6
-	var columns := 97
-	var rows := 81
-	var first := -48
-	var first_row := 0
-	var overview := false
-	var inspecting := false
-	var offset := 0.0
-	var top := 0.0
-	var pins: Array[Dictionary] = []
-	var rooms := 0
-	var opened := 0
-	var losses: Array[Vector2i] = []
-	var _dragging := false
-	var _start := Vector2.ZERO
-	var _old_first := Vector2i.ZERO
-	var _bounds := Rect2i()
-	var _tiles := {}
+class Legend:
+	static func shaft(dive)->Vector2i:
+		return Vector2i(floori(dive.rope.anchor.x/dive.TILE),0)
 
-	func _ready() -> void:
-		clip_contents = true
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		mouse_exited.connect(_reset)
-		_read_chart()
-		_fit()
+	static func berth(dive)->Vector2i:
+		# The hull and the current tool attachment are independent. Above
+		# the crash site, use the same hull centre as the expedition view.
+		if Game.s.mode!="story":return shaft(dive)
+		if not Game.ship_here():return Vector2i(0,-1)
+		return Vector2i(Game.ship_x()+roundi(Game.LANDER_OFFSET/dive.TILE),0)
 
-	func _reset() -> void:
-		inspecting = false
-		_dragging = false
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-
-	func _read_chart() -> void:
-		_tiles.clear()
-		pins.clear()
-		losses.clear()
-		rooms = 0
-		opened = 0
-		var field = dive.cave
-		var actor: Vector2i = dive.tile_at(dive.actor)
-		actor.y = maxi(actor.y, 0)
-		_bounds = Rect2i(actor, Vector2i.ONE)
-		for i in dive.seen.size():
-			if not dive.seen[i]:
-				continue
-			var cell := Vector2i(i % field.width - field.half_width, i / field.width)
-			_tiles[cell] = field.tile(cell.x, cell.y)
-			_bounds = _bounds.expand(cell)
+	static func read(dive,_tiles:Dictionary,frame:=Rect2i())->Dictionary:
+		var field=dive.cave
+		var rooms:=0
+		var opened:=0
+		var pins:Array[Dictionary]=[]
+		var losses:Array[Vector2i]=[]
 		if field.get("sites") != null:
 			var is_atlas: bool = Game.s.world.has("atlas")
 			var trail: Dictionary = Game.s.world.get("sites", {}).get("trail", {})
 			for room in field.sites.rooms:
+				if frame.has_area() and not frame.intersects(room.area):continue
 				# A mural belongs to the visible portion of the ruin. Even
 				# a known mural cannot reveal the location of an unseen box.
 				var center: Vector2i = room.area.get_center()
@@ -228,6 +188,85 @@ class Scanner extends Control:
 			if kind in ["lost", "core"]:
 				losses.push_front(p)
 			pins.append({"p":p, "kind":kind, "text":detail + " · " + Game.cost_text(cache.items)})
+		# Sites only become destinations after the target cell itself is
+		# revealed. A neighbouring room or an undiscovered rock is not a hint.
+		for family in ["saga","wilds","reef"]:
+			if not family in dive:continue
+			for part in dive.get(family).parts.values():
+				if part.task.get("returning",false):continue
+				var p:Vector2i=dive.tile_at(part.anchor)
+				if _tiles.get(p,"") in Ink.OPEN:
+					pins.append({"p":p,"kind":"event","text":part.site.title})
+		if "lifeboat" in dive:
+			var pod=dive.lifeboat
+			if pod.index>=0 and not pod.returning:
+				var p:Vector2i=dive.tile_at(pod.marker())
+				if _tiles.get(p,"") in Ink.OPEN:
+					pins.append({"p":p,"kind":"event","text":pod.NAMES[pod.index]})
+		return {"rooms":rooms,"opened":opened,"pins":pins,"losses":losses}
+
+
+class Scanner extends Control:
+	## Local and full-planet surveys share one projection. No pin or hover
+	## may disclose a tile that has not entered the persistent survey.
+	var ink:=Ink.new()
+	const PAD := Vector2(58, 48)
+	var dive
+	var pitch := 6
+	var columns := 97
+	var rows := 81
+	var first := -48
+	var first_row := 0
+	var overview := false
+	var inspecting := false
+	var offset := 0.0
+	var top := 0.0
+	var pins: Array[Dictionary] = []
+	var rooms := 0
+	var opened := 0
+	var losses: Array[Vector2i] = []
+	var _dragging := false
+	var _start := Vector2.ZERO
+	var _old_first := Vector2i.ZERO
+	var _bounds := Rect2i()
+	var _tiles := {}
+
+	func _ready() -> void:
+		clip_contents = true
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		mouse_exited.connect(_reset)
+		_read_chart()
+		_fit()
+
+	func _reset() -> void:
+		inspecting = false
+		_dragging = false
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	func _read_chart() -> void:
+		_tiles.clear()
+		pins.clear()
+		losses.clear()
+		rooms = 0
+		opened = 0
+		var field = dive.cave
+		var actor: Vector2i = dive.tile_at(dive.actor)
+		actor.y = maxi(actor.y, 0)
+		_bounds = Rect2i(actor, Vector2i.ONE)
+		for i in dive.seen.size():
+			if not dive.seen[i]:
+				continue
+			var cell := Vector2i(i % field.width - field.half_width, i / field.width)
+			_tiles[cell] = field.tile(cell.x, cell.y)
+			_bounds = _bounds.expand(cell)
+		var ship:=Legend.berth(dive)
+		if ship.y==0 and absi(ship.x-actor.x)<=24:
+			_bounds=_bounds.expand(ship)
+		var record:=Legend.read(dive,_tiles)
+		pins=record.pins
+		rooms=record.rooms
+		opened=record.opened
+		losses=record.losses
 
 	func _min_pitch()->int:
 		var extent:=size-PAD-Vector2(20,18)
@@ -308,6 +347,13 @@ class Scanner extends Control:
 			return ""
 		var cell := _cell(at)
 		var command := ("单击查看已勘察范围" if overview else "单击查看全图") + "  ·  滚轮缩放  ·  右键拖动"
+		if first_row==0 and at.y<top:
+			var ship:=Legend.berth(dive)
+			if _contains(ship) and _hull(ship).distance_to(at)<12.:
+				return Game.s.ship_name+"\n"+command
+			var shaft:=Legend.shaft(dive)
+			if Game.s.mode=="story" and _contains(shaft) and _rig(shaft).distance_to(at)<(16. if pitch>=9 else 9.):
+				return L10n.t("地表井口")+"\n"+command
 		if not _contains(cell):
 			return command
 		if not _tiles.has(cell):
@@ -324,15 +370,27 @@ class Scanner extends Control:
 				nearest = range_px
 		return "%s    横坐标 %+d    地下 %d 米\n%s" % [title, cell.x, cell.y, command]
 
+	func _rig(cell:Vector2i)->Vector2:
+		return Vector2(_map(cell).x-10.,top-10.) if pitch>=9 else Vector2(_map(cell).x-5.,top-7.)
+
+	func _hull(cell:Vector2i)->Vector2:
+		if Game.s.mode!="story":return Vector2(_map(cell).x,top-8.)
+		# At overview zoom, keep a short vertical separation instead of
+		# shifting the ship horizontally into another shaft's column.
+		var close:=absi(cell.x-Legend.shaft(dive).x)*pitch<27
+		return Vector2(_map(cell).x,top-(24. if close else 11.))
+
 	func _draw_scale() -> void:
-		var step := 5 if pitch >= 17 else (10 if pitch >= 9 else 20)
+		var step := 5 if pitch >= 17 else (10 if pitch >= 9 else (20 if pitch>=4 else 40))
 		var end := Vector2(offset + columns * pitch, top + rows * pitch)
 		for x in range(first, first + columns):
 			if posmod(x, step):
 				continue
 			var u := _map(Vector2i(x, 0)).x
 			var value := "0" if x == 0 else ("西 %d" if x < 0 else "东 %d") % absi(x)
-			Dial.readout(self, Vector2(u, top - 23), value, 16, MUTE)
+			var ship:=Legend.berth(dive)
+			if not _contains(ship) or _hull(ship).y>top-20 or absf(_map(ship).x-u)>32:
+				Dial.readout(self, Vector2(u,top-36 if Game.s.mode=="story" else top-31), value, 16, MUTE)
 			for v in range(roundi(top), roundi(end.y), 13):
 				draw_rect(Rect2(u, v, 1, 3), GRID)
 		for y in range(first_row, first_row + rows):
@@ -342,41 +400,6 @@ class Scanner extends Control:
 			Dial.readout(self, Vector2(offset - 11, v), "%d m" % y, 16, MUTE, UI.RIGHT)
 			for u in range(roundi(offset), roundi(end.x), 13):
 				draw_rect(Rect2(u, v, 3, 1), GRID)
-
-	func _rock(cell: Vector2i, key: String, p: Vector2, colors: Dictionary) -> void:
-		var span := Vector2.ONE * pitch
-		var box := Rect2(p, span)
-		var field = dive.cave
-		if SWATCH.has(key):
-			var paint := Color(SWATCH[key])
-			if key in ["water", "swamp", "lava"]:
-				draw_rect(box, Color(SWATCH.air))
-				var h := maxf(1, roundf(field.fluid_level(cell.x, cell.y) * pitch))
-				draw_rect(Rect2(p + Vector2(0, pitch - h), Vector2(pitch, h)), paint)
-				if _tiles.get(cell + Vector2i.UP) != key:
-					draw_rect(Rect2(p + Vector2(0, pitch - h), Vector2(pitch, 1)), paint.lightened(0.46))
-			elif key == "dense":
-				draw_texture_rect_region(Rock.CONTACT, box, Rock.pressure_rock(cell.x, field.seed_id))
-			else:
-				draw_rect(box, paint)
-			return
-		var source := Vector2(posmod(cell.x + field.seed_id, 32), posmod(cell.y + field.seed_id / 37, 24))
-		draw_texture_rect_region(Rock.MATRIX, box, Rect2(source * 40 + Rock.BIAS, Vector2(40, 40)), Color("5286a2"))
-		var above: String = _tiles.get(cell + Vector2i.UP, "")
-		if above in ["air", "water", "lava", "swamp"]:
-			draw_rect(Rect2(p, Vector2(pitch, 2 if pitch >= 15 else 1)), Color("86c8c2"))
-		var id := Rock.ORES.find(key)
-		if id < 0:
-			return
-		if pitch <= 12:
-			draw_circle(box.get_center(), pitch * 0.32, Color(colors.get(key, "bbc9d5")))
-			return
-		# Census joins are built only with already-charted neighbours.
-		var joins := 0
-		for i in range(8):
-			if _tiles.get(cell + Rock.PORTS[i]) == key:
-				joins |= 1 << i
-		Rock.material_band(self, box, id, joins, cell, field.seed_id)
 
 	func _cable(a: Vector2, b: Vector2) -> void:
 		var n := maxi(1, ceili(a.distance_to(b) / (dive.TILE * 0.4)))
@@ -390,14 +413,9 @@ class Scanner extends Control:
 			last = current
 
 	func _draw() -> void:
+		var area:=Rect2i(first,first_row,columns,rows)
 		_draw_scale()
-		for y in range(first_row, first_row + rows):
-			for x in range(first, first + columns):
-				var cell := Vector2i(x, y)
-				if not _tiles.has(cell):
-					continue
-				var point := Vector2(offset + (x - first) * pitch, top + (y - first_row) * pitch)
-				_rock(cell, _tiles[cell], point, dive.ORE_COLORS)
+		ink.chart(self,dive,area,pitch,_tiles,Vector2(offset,top))
 		var last: Vector2 = dive.rope.anchor
 		for bend: Vector2 in dive.rope.bends:
 			_cable(last, bend)
@@ -405,13 +423,26 @@ class Scanner extends Control:
 		_cable(last, dive.actor)
 		for pin in pins:
 			if _contains(pin.p):
-				Pins.mark(self, _map(pin.p).round(), pin.kind, true, int(pin.get("phase", 0)))
+				if pitch<7:Pins.small(self,_map(pin.p).round(),pin.kind)
+				else:Pins.mark(self, _map(pin.p).round(), pin.kind, true, int(pin.get("phase", 0)))
+		var shaft:=Legend.shaft(dive)
+		var ship:=Legend.berth(dive)
+		if Game.s.mode=="story" and _contains(shaft):
+			Ink.stamp(self,_rig(shaft),"winch",2 if pitch>=9 else 1)
+		if _contains(ship) and (Game.s.mode=="story" or _tiles.has(ship)):
+			var hull:=_hull(ship)
+			if Game.s.mode=="story" and hull.y>top-20.:
+				# A berth is public, but the geology underneath may be unknown.
+				draw_rect(Rect2(hull.x-14,top-2,28,3),MAP_INK)
+				draw_rect(Rect2(hull.x-12,top-2,24,1),B.Gold)
+			Cast.item(self,hull,"ship",1.6 if hull.y<=top-20. else 2.2)
 		var actor: Vector2i = dive.tile_at(dive.actor)
 		actor.y = maxi(0, actor.y)
 		if _contains(actor):
 			var spot := _project(dive.actor)
-			spot.y = maxf(spot.y, top + 3)
-			Pins.mark(self, spot.round(), "actor", true)
+			spot.y=maxf(spot.y,top+11)
+			if pitch<7:Ink.stamp(self,spot.round(),"actor")
+			else:Pins.mark(self, spot.round(), "actor", true)
 
 
 class Symbols extends Control:
@@ -430,9 +461,29 @@ class Symbols extends Control:
 
 
 class Pins:
+	static func small(c:CanvasItem,pos:Vector2,kind:String)->void:
+		match kind:
+			"chest":Ink.stamp(c,pos,"chest")
+			"looted":Ink.stamp(c,pos,"chest",1,Color("8caccd"))
+			"site", "stele", "stele_lit", "gate":
+				var tint:=B.Gold if kind=="gate" else B.Aqua
+				c.draw_rect(Rect2(pos-Vector2(6,5),Vector2(12,10)),MAP_INK)
+				c.draw_rect(Rect2(pos-Vector2(5,4),Vector2(10,2)),tint)
+				for x in [-4,2]:c.draw_rect(Rect2(pos+Vector2(x,-2),Vector2(2,6)),tint)
+			"lit","hearth","core":Cast.item(c,pos,"core",1.05)
+			"event":Cast.item(c,pos,"signal",1.05)
+			"hunt":Cast.item(c,pos,"blade",1.05)
+			"vendor":Cast.item(c,pos,"coin",1.05)
+			"air","antitoxin","cinder","pearls":Cast.item(c,pos,kind,1.05)
+			_:
+				var color:=B.Pink if kind=="lost" else B.Gold
+				c.draw_circle(pos,5,MAP_INK)
+				c.draw_circle(pos,3.6,color)
+				c.draw_rect(Rect2(pos-Vector2(1,2),Vector2(2,4)),MAP_INK)
+
 	static func mark(c: CanvasItem, at: Vector2, kind: String, shadow: bool, extra := 0) -> void:
 		if kind in ["water", "swamp", "lava"]:
-			var color := Color(Scanner.SWATCH[kind])
+			var color:Color = Ink.WATER[kind]
 			c.draw_rect(Rect2(at - Vector2(9, 6), Vector2(18, 13)), color)
 			c.draw_rect(Rect2(at - Vector2(9, 6), Vector2(18, 2)), color.lightened(0.48))
 			return
@@ -444,9 +495,9 @@ class Pins:
 			"vendor":Cast.item(c,at,"coin",1.65)
 			"air","antitoxin","cinder","pearls":Cast.item(c,at,kind,1.85)
 			"actor":
-				c.draw_circle(at, 10.5, B.White, false, 2.0, true)
-				c.draw_circle(at, 5, B.White)
-				c.draw_line(at - Vector2(0, 17), at - Vector2(0, 10), B.White, 3)
+				Ink.stamp(c,at,"actor",2)
+			"chest":
+				Ink.stamp(c,at,"chest",2)
 			"gate", "site":
 				var col := B.Gold if kind == "gate" else B.Aqua
 				c.draw_colored_polygon(PackedVector2Array([at + Vector2(-11,-3),at + Vector2(0,-10),at + Vector2(11,-3)]),col)
@@ -471,13 +522,12 @@ class Pins:
 				c.draw_arc(at, 10.0, -PI * 0.5, -PI * 0.5 + TAU * frac, 24, Color("6effc5"), 2.6, true)
 				c.draw_circle(at, 4.2, Color("ffb55c"))
 				c.draw_circle(at + Vector2(0, -1), 2.0, Color("fff6d6"))
-			"looted", "chest":
-				var col := B.Gold if kind == "chest" else MUTE
+			"looted":
+				var col := MUTE
 				c.draw_rect(Rect2(at - Vector2(9, 0), Vector2(18, 8)), col)
-				c.draw_rect(Rect2(at - Vector2(9, 7 if kind == "chest" else 10), Vector2(18, 5)), col)
+				c.draw_rect(Rect2(at - Vector2(9, 10), Vector2(18, 5)), col)
 				c.draw_rect(Rect2(at - Vector2(2, 2), Vector2(4, 6)), MAP_INK)
-				if kind == "looted":
-					c.draw_polyline(PackedVector2Array([at+Vector2(0,3),at+Vector2(5,8),at+Vector2(12,-3)]), B.Aqua, 3)
+				c.draw_polyline(PackedVector2Array([at+Vector2(0,3),at+Vector2(5,8),at+Vector2(12,-3)]), B.Aqua, 3)
 			_:
 				var col := B.Pink if kind == "lost" else (B.Gold if kind == "core" else B.Aqua)
 				var r := 10 if kind == "lost" else 7
@@ -677,6 +727,18 @@ static func _map(root: Control, d) -> void:
 		var where: Vector2i = survey.losses.front()
 		B.label(info, _coordinate(where.x, where.y), Rect2(0, row_y + 42, 300, 34), 18, B.Pink)
 		UI.tip(UI.layer(info, Rect2(0, row_y - 2, 302, 82)), "接近信标后按 E 取回遗失物资。")
+	if atlas and Game.s.world.get("continent",{}).has("relief"):
+		var stored:Dictionary=Game.s.world.atlas.get("assays",{})
+		var fresh:Dictionary=Game.s.world.get("field_samples",{})
+		var deepest:=0
+		for row in stored.values():deepest=maxi(deepest,row[1])
+		var samples:=B.label(info,"矿样",Rect2(0,493,142,38),20,B.Fog)
+		var progress:="×%d"%stored.size()
+		if not fresh.is_empty():progress+="  +%d"%fresh.size()
+		if deepest>0:progress+="   ·   %d m"%deepest
+		B.label(info,progress,Rect2(127,493,165,38),20,B.Aqua,UI.RIGHT)
+		samples.mouse_filter=Control.MOUSE_FILTER_STOP
+		UI.tip(samples,"离井横向至少五格，手钻闪光矿脉，带矿返航。每种生境取样一次，含一份指定深度矿样可省材料。")
 	var marks := Symbols.new()
 	UI.place(info, marks, Rect2(0, 314 if atlas else 333, 316, 204 if atlas else 183))
 	B.link(root, Rect2(108, 694, 227, 70), "compass", "回到当前位置",
@@ -813,108 +875,93 @@ static func _coordinate(x: int, y: int) -> String:
 	var bearing := "原点" if x == 0 else (("西 %d" if x < 0 else "东 %d") % absi(x))
 	return "%s   ·   地下 %d 米" % [bearing, maxi(0, y)]
 
-static func minimap(c: CanvasItem, dive, box: Rect2) -> void:
-	# The surface view enlarges the shallow strip under the winch. All
-	# clipping is explicit because the HUD owns its frame and hit target.
-	var field = dive.cave
-	if dive.seen.size() != field.width * (field.depth + 1):
-		return
-	var center: Vector2i = dive.tile_at(dive.actor)
-	var pitch := 8 if center.y < 5 else 6
-	var extent := Vector2i(((box.size - Vector2(14, 15)) / pitch).floor())
-	if center.y < 0:
-		extent.y = 7
-	var first := center - extent / 2
-	first.x = clampi(first.x, -field.half_width, field.half_width + 1 - extent.x)
-	first.y = clampi(first.y, 0, field.depth + 1 - extent.y)
-	var origin := (box.get_center() - Vector2(extent * pitch) * 0.5).round()
-	var frame := Rect2i(first, extent)
-	for y in range(first.y, frame.end.y, 4):
-		for x in range(first.x, frame.end.x, 4):
-			c.draw_rect(Rect2(origin + Vector2(Vector2i(x, y) - first) * pitch, Vector2(2, 2)), GRID)
-	if center.y < 0:
-		var home_x: float = origin.x + (dive.rope.anchor.x / dive.TILE - first.x) * pitch
-		if home_x > box.position.x + 16 and home_x < box.end.x - 16:
-			Cast.item(c, Vector2(home_x, origin.y - 16), "ship", 1.85)
-	for y in range(first.y, frame.end.y):
-		var index: int = y * field.width + first.x + field.half_width
-		for x in range(first.x, frame.end.x):
-			if not dive.seen[index + x - first.x]:
-				continue
-			var key: String = field.tile(x, y)
-			var p := origin + Vector2(Vector2i(x, y) - first) * pitch
-			var shade := Color("335166")
-			if key == "air":
-				shade = Color("73969c")
-			elif key in ["water", "swamp", "lava"]:
-				shade = Color(Scanner.SWATCH[key])
-			elif key.begins_with("site_"):
-				shade = Color("75666a")
-			elif key == "gate":
-				shade = B.Gold
-			elif key == "bedrock":
-				shade = Color("6a5b73")
-			c.draw_rect(Rect2(p, Vector2.ONE * pitch), shade)
-			if key in ["crystal", "relic", "ore", "cap"]:
-				c.draw_rect(Rect2(p + Vector2(2, 2), Vector2(2, 2)), Color(dive.ORE_COLORS[key]))
-	var rope_from: Vector2 = dive.rope.anchor
-	var ends: Array = []
-	ends.append_array(dive.rope.bends)
-	ends.append(dive.actor)
-	for end: Vector2 in ends:
-		var n := maxi(1, ceili(rope_from.distance_to(end) / 5.0))
-		for i in range(n + 1):
-			var p := rope_from.lerp(end, float(i) / n)
-			var cell: Vector2i = dive.tile_at(p)
-			if not _charted(dive, frame, cell):
-				continue
-			var u: Vector2 = ((p / dive.TILE - Vector2(first)) * pitch).round() + origin
-			c.draw_rect(Rect2(u - Vector2.ONE, Vector2(2, 2)), B.Aqua)
-		rope_from = end
-	if field.get("sites") != null:
-		for room in field.sites.rooms:
-			if not frame.intersects(room.area):
-				continue
-			var cell: Vector2i = room.chest
-			var color := B.Gold if not room.state.looted else B.Aqua
-			if room.state.looted and Game.s.world.has("atlas"):
-				var phase := int(Game.s.world.get("hearths", {}).get(room.id, 0))
-				if phase >= 4:
-					color = Color("ffae52")
-				elif phase > 0:
-					color = Color("6effc5")
-			if not _charted(dive, frame, cell):
-				color = B.Aqua
-				for part in room.parts:
-					if _charted(dive, frame, part.p):
-						cell = part.p
-						break
-			if _charted(dive, frame, cell):
-				var p := origin + (Vector2(cell - first) + Vector2(0.5, 0.5)) * pitch
-				c.draw_rect(Rect2(p - Vector2(5, 5), Vector2(10, 10)), MAP_INK)
-				c.draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), color)
-				c.draw_rect(Rect2(p - Vector2(1, 0), Vector2(2, 4)), MAP_INK)
-	for cache in dive.caches:
-		var cell := Vector2i(cache.x, cache.y)
-		if _charted(dive, frame, cell):
-			var p := origin + (Vector2(cell - first) + Vector2(0.5, 0.5)) * pitch
-			c.draw_circle(p, 4.5, MAP_INK)
-			c.draw_circle(p, 3, B.Pink if cache.kind == "lost" else B.Gold)
-	if "convoy" in dive and dive.convoy.part and dive.convoy.stage<3:
-		var target:Dictionary=dive.convoy.part.site
-		var station:=Vector2i(target.x,target.y)
-		if _charted(dive,frame,station):
-			var point:=origin+(Vector2(station-first)+Vector2(.5,.5))*pitch
-			c.draw_circle(point,6,MAP_INK)
-			c.draw_arc(point,4,0,TAU,14,B.Gold,2.)
-	var actor: Vector2 = origin + (dive.actor / dive.TILE - Vector2(first)) * pitch
-	actor.y = maxf(origin.y + 2, actor.y)
-	c.draw_circle(actor, 6.0, MAP_INK, true, -1, true)
-	c.draw_circle(actor, 4.0, B.White, true, -1, true)
-	c.draw_circle(actor, 1.5, B.Pink)
+class Pocket:
+	## The inset follows the player's sub-tile position. A one-tile apron
+	## around the glass avoids snapping the terrain when the player moves.
+	const PITCH:=7
+	var ink:=Ink.new()
+	var pins:Array[Dictionary]=[]
+	var _checked:=-1.0
 
+	func _route(c:CanvasItem,d,frame:Rect2i,zero:Vector2,clip:Rect2)->void:
+		var a:Vector2=d.rope.anchor
+		for b:Vector2 in d.rope.bends+[d.actor]:
+			var start:Vector2=(a/d.TILE)*PITCH+zero
+			var finish:Vector2=(b/d.TILE)*PITCH+zero
+			if Rect2(start,Vector2.ZERO).expand(finish).grow(1).intersects(clip):
+				var n:=maxi(1,ceili(start.distance_to(finish)/3.))
+				var previous:=start
+				for i in range(1,n+1):
+					var next:=start.lerp(finish,float(i)/n)
+					var cell:=Vector2i((((previous+next)*.5-zero)/PITCH).floor())
+					if frame.has_point(cell) and ink.known(cell) and clip.has_point(previous) and clip.has_point(next):
+						c.draw_line(previous,next,MAP_INK,3.6,true)
+						c.draw_line(previous,next,B.Aqua,1.65,true)
+					previous=next
+			a=b
 
-static func _charted(dive, frame: Rect2i, cell: Vector2i) -> bool:
-	if not frame.has_point(cell):
-		return false
-	return dive.seen[cell.y * dive.cave.width + cell.x + dive.cave.half_width] == 1
+	func draw(c:CanvasItem,d,box:Rect2)->void:
+		var field=d.cave
+		if d.seen.size()!=field.width*(field.depth+1):return
+		var clip:=box.grow(-3)
+		var at:Vector2=d.actor/d.TILE
+		var half:=clip.size/(2*PITCH)
+		var camera:=at.clamp(Vector2(-field.half_width, -5)+half, Vector2(field.half_width+1,field.depth+1)-half)
+		var ship:=Legend.berth(d)
+		var story:bool=Game.s.mode=="story"
+		if story and ship.y==0 and at.y<2.:
+			# If the two berths fit on one glass, frame both while on the
+			# surface. Ease back to the player during the first two metres.
+			var delta:float=ship.x+.5-at.x
+			if absf(delta)<2.*half.x-6.:
+				camera.x+=signf(delta)*maxf(0.,absf(delta)-half.x+2.5)*(1.-smoothstep(0.,2.,at.y))
+		var zero:Vector2=(clip.get_center()-camera*PITCH).round()
+		var near:=Vector2i((camera-half).floor())-Vector2i.ONE
+		var far:=Vector2i((camera+half).ceil())+Vector2i.ONE
+		var frame:=Rect2i(near,far-near).intersection(Rect2i(-field.half_width,0,field.width,field.depth+1))
+		var origin:=zero+Vector2(frame.position)*PITCH
+		var refreshed:=ink.nearby(d,frame,PITCH)
+		if refreshed or d.elapsed-_checked>.3:
+			pins=Legend.read(d,ink.cells(),frame).pins
+			_checked=d.elapsed
+		# Quiet registration marks on the dark uncharted area.
+		for y in range(frame.position.y,frame.end.y):
+			if posmod(y,4):continue
+			for x in range(frame.position.x,frame.end.x):
+				if posmod(x,4):continue
+				var mark:=zero+Vector2(x,y)*PITCH
+				if clip.grow(-2).has_point(mark):
+					c.draw_rect(Rect2(mark-Vector2(1,0),Vector2(3,1)),GRID)
+					c.draw_rect(Rect2(mark-Vector2(0,1),Vector2(1,3)),GRID)
+		Ink.skyline(c,clip,zero.y)
+		ink.window(c,origin,clip)
+		_route(c,d,frame,zero,clip.grow(-2))
+		var home:Vector2=zero+(d.rope.anchor/d.TILE)*PITCH
+		var pilot:Vector2=(zero+at*PITCH).round()
+		pilot=pilot.clamp(clip.position+Vector2(11,11),clip.end-Vector2(11,11))
+		if story and ship.y==0:
+			var hull:=Vector2(zero.x+(ship.x+.5)*PITCH,home.y-16.)
+			if clip.grow(-12).has_point(hull):Cast.item(c,hull,"ship",2.0)
+		if story and home.y>=clip.position.y+22 and home.x>=clip.position.x+13 and home.x<=clip.end.x-3:
+			var raised:=maxf(0.,1.-at.y)*4.
+			Ink.stamp(c,home-Vector2(5,6+raised),"winch")
+		elif not story and home.y>=clip.position.y+22 and home.x>=clip.position.x+13 and home.x<=clip.end.x-13:
+			Cast.item(c,home-Vector2(0,16),"ship",2.15)
+		elif home.y<clip.position.y+22:
+			# Index the heading back to the winch even when the ship is off screen.
+			var axis:=clampf(home.x,clip.position.x+5,clip.end.x-5)
+			var edge:=Vector2(axis,clip.position.y+3)
+			c.draw_polyline(PackedVector2Array([edge+Vector2(-4,4),edge,edge+Vector2(4,4)]),MAP_INK,4,true)
+			c.draw_polyline(PackedVector2Array([edge+Vector2(-4,4),edge,edge+Vector2(4,4)]),B.Aqua,2,true)
+		for pin in pins:
+			var p:Vector2=(zero+(Vector2(pin.p)+Vector2(.5,.5))*PITCH).round()
+			if not clip.grow(-6).has_point(p):continue
+			if p.distance_squared_to(pilot)<115.:continue
+			Pins.small(c,p,pin.kind)
+		if at.y>1.:
+			var pulse:=.5+.5*sin(4.*d.elapsed) if Game.settings.motion else .5
+			var ring:=Color("ffe890")
+			ring.a=.70-.47*pulse
+			c.draw_arc(pilot,9.5+2*pulse,.4,2.75,14,ring,1.35,true)
+			c.draw_arc(pilot,9.5+2*pulse,PI+.4,PI+2.75,14,ring,1.35,true)
+		Ink.stamp(c,pilot,"actor")

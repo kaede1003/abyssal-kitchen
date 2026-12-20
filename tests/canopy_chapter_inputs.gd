@@ -50,7 +50,7 @@ static func step(d,site:Dictionary,choice:=0)->void:
 	var point:Vector2=rig.marker()
 	var stop:Vector2=rig.light_stop(d)
 	var delta:Vector2=point-d.actor
-	if t.stage==1 and delta.y< -8.:
+	if t.stage==1 and delta.y< (-.2 if site.index==2 else -8.):
 		d.advance(DT,0,false,true)
 		return
 	if site.index==3 and t.phase:

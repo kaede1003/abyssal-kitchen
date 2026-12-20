@@ -5,6 +5,7 @@ const Cast = preload("res://game/art/cast.gd")
 const Vista = preload("res://game/art/vista.gd")
 const Hulls = preload("res://game/art/hulls.gd")
 const Interior = preload("res://game/food/interior.gd")
+const Motion = preload("res://game/food/service_motion.gd")
 const Shift = preload("res://game/food/shift.gd")
 const Shuttle = preload("res://game/food/shuttle.gd")
 const Post = preload("res://game/food/convoy_post.gd")
@@ -25,7 +26,11 @@ const BOARDING_END := 34.0
 var shift: Shift
 var decor: Interior
 var t := 0.0
-var last_draw := -1.0
+var motion := Motion.new()
+var view: Dictionary
+var gestures := 0.0
+var scenery: Node2D
+var last_sky := -1.0
 var elapsed := 0.0
 var security := 0.0
 var focus_index := -1
@@ -42,10 +47,23 @@ func _init(model: Shift) -> void:
 	var center: int = [849, 825, 838, 851, 831][decor.hull] if framed else 760
 	position = (Vector2(center, GROUND) - decor.pivot * ZOOM).round()
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# Scenery is in native art pixels. Keep its command list while the
+	# cast and foreground continue to articulate every rendered frame.
+	scenery = Node2D.new()
+	scenery.show_behind_parent = true
+	scenery.draw.connect(_sky)
+	add_child(scenery)
 	var mat := ShaderMaterial.new()
 	mat.shader = CRISP_SHADER
-	material = mat
+	scenery.material = mat
+	var stage := ShaderMaterial.new()
+	stage.shader = CRISP_SHADER
+	stage.set_shader_parameter("guest_atlas", Cast.Guests.Layout.DINERS_SIZE)
+	stage.set_shader_parameter("chef_atlas", Cast.Robot.Atlas.SIZE)
+	material = stage
 	t = float(shift.d.clock)
+	gestures = t
+	view = shift.d
 	if shift.d.stage != "prep":
 		elapsed = DOCK_TIME - (float(shift.d.next) if shift.d.index == 0 else 0.0)
 
@@ -58,11 +76,22 @@ func docking_delay() -> float:
 
 func _depart(kind: String) -> void:
 	# Only local walk-offs use a cosmetic timer. The launch is saved in shift.d.
-	departures.append({"kind": kind, "start": t})
+	var at := t
+	if not motion.samples.is_empty():
+		at = motion.start + (shift.d.clock - motion.clock)
+	departures.append({"kind": kind, "start": at})
+
+
+func advance_story(duration: float) -> void:
+	motion.begin(shift.d, t)
+	shift.advance(duration, motion.remember)
 
 
 func animate(dt: float) -> void:
 	t += dt
+	# In fast service the queue moves faster, but the chef's stirring and
+	# the guests' blinks stay legible instead of playing at triple tempo.
+	gestures += dt / sqrt(float(shift.d.speed)) if shift.d.stage == "service" else dt
 	elapsed += dt
 	while not departures.is_empty() and t - departures.front().start > 3.2:
 		departures.pop_front()
@@ -72,9 +101,10 @@ func animate(dt: float) -> void:
 			if guest.get("saved", false) and guest.get("state") == "wait":
 				target = 1.0
 		security = move_toward(security, target, 1.25 * dt)
-	if t - last_draw >= 0.033:
-		last_draw = t
-		queue_redraw()
+	if Game.settings.motion and gestures - last_sky >= 1.0 / 30.0 - 1e-6:
+		last_sky = gestures
+		scenery.queue_redraw()
+	queue_redraw()
 
 
 func seat(i: int) -> Vector2:
@@ -123,12 +153,16 @@ func _steam(x: int, y: int, count: int) -> void:
 
 
 func _crew() -> void:
-	var busy := shift.active("cook") >= 0
+	var busy := false
+	var cooking: bool = view.stage == "prep"
+	for guest in view.slots:
+		if guest.get("state") == "cook":
+			if guest.lane == "cook":busy = true
+			else:cooking = true
 	if shift.level("cook") > 0:
-		Cast.guest(self, Vector2(decor.cook_x, decor.floor_y - 1), t, "cook", decor.direction, "cook" if busy else "idle", 1.5)
+		Cast.guest(self, Vector2(decor.cook_x, decor.floor_y - 1), gestures, "cook", decor.direction, "cook" if busy else "idle", 1.64)
 		if busy:
 			_steam(decor.tray_x, decor.deck - 9, 5)
-	var cooking: bool = shift.active("chef") >= 0 or shift.d.stage == "prep"
 	var x := decor.fire_x
 	var y := decor.deck
 	if cooking:
@@ -141,7 +175,7 @@ func _crew() -> void:
 		_light(x, y - 4, 26, 22, HOT, 0.62)
 		_steam(x - 1, y - 11, 9)
 	var chef := Vector2(decor.chef_x, decor.floor_y)
-	Cast.chef(self, chef, t, decor.direction, "cook" if cooking else "idle", "none", 1.65)
+	Cast.chef(self, chef, gestures, decor.direction, "cook" if cooking else "idle", "none", 1.84)
 
 
 func _step_height(x: float, traveller: bool) -> float:
@@ -161,18 +195,24 @@ func _moving(i: int, guest: Dictionary, outside: bool) -> void:
 	var alien := Shift.TRAVELLERS.has(guest.kind)
 	var dest := decor.seat(i)
 	var entry := decor.pad.x + DOOR_OFFSET.x if alien else _waiting_x()
-	var x := lerpf(entry, dest, u) if arriving else lerpf(dest, 0, u)
+	var x := lerpf(dest, 0, Motion.stride(u, .18, .03))
+	if arriving:
+		x = Motion.approach(u, entry, dest, 0 if alien else decor.ramp_width, 0.0 if alien else decor.pivot.y - decor.area.size.y)
 	if (x < 0) != outside:
 		return
 	var y := lerpf(_step_height(x, alien), decor.floor_y, smoothstep(0, minf(dest, 30), x))
 	if arriving and alien and outside:
-		_pier_guest(guest.kind, x, 1, t + i)
+		_pier_guest(guest.kind, x, 1, gestures + i * 2.13)
 		if guest.get("courier",false):Post.messenger(self,Vector2(x,y-38),guest,t)
 		return
 	var action := "sit" if guest.time < 0.0 else "walk"
 	if not arriving and guest.get("courier",false) and guest.paid==0 and guest.time<.4:
 		action="mad"
-	Cast.guest(self, Vector2(x, y).round(), t + i, guest.kind, 1 if arriving else -1, action, decor.guest_size)
+	var sit := smoothstep(.86, 1.0, u) if arriving else 1.0 - smoothstep(0.0, .18, u)
+	var look := (1 if dest < decor.chef_x else -1) if sit > .75 else (1 if arriving else -1)
+	var stature := lerpf(1.76, decor.guest_size, smoothstep(-decor.ramp_width, 0.0, x)) if not alien else decor.guest_size
+	_footlight(x, y, stature)
+	Cast.guest(self, Vector2(x, y), gestures + i * 2.13, guest.kind, look, action, stature, sit)
 	if guest.get("courier",false):Post.messenger(self,Vector2(x,y-38),guest,t)
 
 
@@ -182,16 +222,16 @@ func _seated(i: int, guest: Dictionary) -> void:
 	match guest.state:
 		"eat": action = "eat"
 		"mad": action = "mad"
-	Cast.guest(self, Vector2(x, decor.floor_y), t + i * 2.13, guest.kind, 1 if x < decor.chef_x else -1, action, decor.guest_size)
+	Cast.guest(self, Vector2(x, decor.floor_y), gestures + i * 2.13, guest.kind, 1 if x < decor.chef_x else -1, action, decor.guest_size)
 	if guest.state == "mad":
 		_light(x, decor.deck - 20, 22, 18, HOT, 0.36)
 		for j in range(4):
 			_rect(x + sin(t * 12 + j * 2.3) * 8, decor.order_y + 4 - j * 3, 2, 2, HOT)
 	elif guest.state == "wait":
-		var tint := MINT if shift.d.ticket == i else HOT if Shift.time_left(guest) < 5 else GOLD
+		var tint := MINT if view.ticket == i else HOT if Shift.time_left(guest) < 5 else GOLD
 		var y := decor.order_y + roundi(sin(t * 2.6 + i))
 		if focus_index == i:
-			y = maxi(11, y - 2)
+			y = maxi(1, y - 2)
 			_light(x, y, 24, 24, tint, 0.7)
 			_spark(x - 12, y - 6, Color.WHITE, 1)
 			_spark(x + 12, y + 6, Color.WHITE, 1)
@@ -199,8 +239,8 @@ func _seated(i: int, guest: Dictionary) -> void:
 		draw_arc(Vector2(x,y),11.3,PI*.32,PI*.68,9,tint,1.3,true)
 		if guest.has("bento"):BentoArt.boat(self,Vector2(x,y),guest.ingredient=="pearls")
 		else:Cast.item(self, Vector2(x, y), guest.dish, 1.5)
-		if shift.d.tea_time > 0:
-			Cast.item(self, Vector2(x + 10, y + 11 - shift.d.tea_time * 7), "heart", 1.0)
+		if view.tea_time > 0:
+			Cast.item(self, Vector2(x + 10, y + 11 - view.tea_time * 7), "heart", 1.0)
 	elif guest.state == "eat":
 		_light(x, decor.order_y, 16, 14, GOLD, 0.5)
 		if guest.time < 0.7:
@@ -214,37 +254,37 @@ func _seated(i: int, guest: Dictionary) -> void:
 
 func _speaker(i: int) -> String:
 	# Travellers have already left. Their message remains on the receipt.
-	if shift.d.report.clue > 0 and i == floori((shift.d.slots.size() - 1) * 0.5):
-		if not shift.d.informant in Shift.TRAVELLERS:
-			return shift.d.informant
-	if shift.d.report.market and i == shift.d.slots.size() - 1 and shift.d.informant != "merchant":
+	if view.report.clue > 0 and i == floori((view.slots.size() - 1) * 0.5):
+		if not view.informant in Shift.TRAVELLERS:
+			return view.informant
+	if view.report.market and i == view.slots.size() - 1 and view.informant != "merchant":
 		return "merchant"
 	return ""
 
 
 func _closing_time() -> void:
-	for i in range(shift.d.slots.size()):
+	for i in range(view.slots.size()):
 		var visitor := _speaker(i)
 		if visitor.is_empty():
 			continue
 		var x := decor.seat(i)
 		Cast.guest(self, Vector2(x, decor.floor_y), t, visitor, 1 if x < decor.chef_x else -1, "sit", decor.guest_size)
-		var symbol := "coin" if visitor == "merchant" and shift.d.informant != "merchant" else "signal"
+		var symbol := "coin" if visitor == "merchant" and view.informant != "merchant" else "signal"
 		_light(x, decor.order_y, 16, 16, GOLD if symbol == "coin" else MINT, 0.55)
 		Cast.item(self, Vector2(x, decor.order_y + roundi(sin(t * 2))), symbol, 1.5)
 
 
 func _plates() -> void:
-	for i in range(shift.d.slots.size()):
+	for i in range(view.slots.size()):
 		var x := decor.seat(i)
-		var guest: Dictionary = shift.d.slots[i]
+		var guest: Dictionary = view.slots[i]
 		var state: String = guest.get("state", "")
-		if shift.d.stage == "prep":
-			if i == floori(shift.d.slots.size() * 0.5):
-				_plate(x, decor.deck - 3, shift.d.special,false,shift.d.get("bento",""))
+		if view.stage == "prep":
+			if i == floori(view.slots.size() * 0.5):
+				_plate(x, decor.deck - 3, view.special,false,view.get("bento",""))
 			else:
 				_cup(x, decor.deck)
-		elif shift.d.stage == "report":
+		elif view.stage == "report":
 			if _speaker(i) != "":
 				_cup(x + 6, decor.deck)
 		elif state == "eat":
@@ -262,7 +302,7 @@ func _plates() -> void:
 				for j in 3:
 					var curl:float=sin(u*9.+j*2.)*1.5
 					draw_arc(Vector2(draw_x-6+j*6,y+6+curl),3.2,0,PI,10,MINT,1.)
-			_plate(roundi(draw_x), roundi(y), guest.dish, true,guest.ingredient if guest.has("bento") else "")
+			_plate(draw_x, y, guest.dish, true,guest.ingredient if guest.has("bento") else "")
 			if guest.has("tasting"):
 				var side:=Vector2(draw_x-12.-sin(u*PI)*7,y-2.-sin(u*PI)*4)
 				_light(side.x,side.y,13,10,WildTray.TINT[guest.tasting],.65)
@@ -281,30 +321,35 @@ func _cup(x: int, y: int) -> void:
 	_steam(x, y - 5, 3)
 
 
-func _plate(x: int, y: int, id: String, flying := false,boat:="") -> void:
+func _plate(x: float, y: float, id: String, flying := false,boat:="") -> void:
 	_rect(x - 10, y + 4, 20, 3, INK)
 	_rect(x - 9, y + 5, 18, 1, Color("fff3bc"))
 	if not boat.is_empty():BentoArt.boat(self,Vector2(x,y-3),boat=="pearls")
 	else:Cast.item(self, Vector2(x, y - 1), id, 1.5)
 	if not flying:
-		_steam(x - 1, y - 8, 5)
+		_steam(roundi(x) - 1, roundi(y) - 8, 5)
 
 
 func _cabin(area: Rect2) -> void:
+	# Lower the contrast of glasswork behind the guests without masking the
+	# warm porthole lights. The heads keep their dark ink against dusk.
+	draw_rect(Rect2(area.position, Vector2(area.size.x, decor.deck)), Color("2113333b"))
 	Interior.chairs(self, area, decor.hull, decor.amount)
-	if shift.d.stage == "report":
+	for i in decor.amount:
+		_light(decor.seat(i), decor.deck - 19, 25, 24, Color("ffe4ab"), .18)
+	if view.stage == "report":
 		_closing_time()
 	for i in decor.amount:
-		var guest: Dictionary = shift.d.slots[i]
+		var guest: Dictionary = view.slots[i]
 		if guest.get("state") in ["arrive", "leave"]:
 			_moving(i, guest, false)
 	_crew()
 	for i in decor.amount:
-		var guest: Dictionary = shift.d.slots[i]
+		var guest: Dictionary = view.slots[i]
 		if not guest.is_empty() and not guest.state in ["arrive", "leave"]:
 			_seated(i, guest)
 	Hulls.counter(self, decor.hull, area)
-	Interior.settings(self, area, decor.hull, decor.amount, decor.stove, shift.d.stage == "service")
+	Interior.settings(self, area, decor.hull, decor.amount, decor.stove, view.stage == "service")
 	_plates()
 
 
@@ -313,7 +358,8 @@ func _pier_guest(kind: String, x: float, direction: int, clock: float) -> void:
 	var front := smoothstep(decor.pad.x + 3.0, decor.pad.x + BOARDING_END, x)
 	var feet := lerpf(decor.pad.y + 6.0, decor.area.size.y, front)
 	var stature := lerpf(1.0, decor.guest_size, front)
-	Cast.guest(self, Vector2(x, feet).round(), clock, kind, direction, "walk", stature)
+	_footlight(x, feet, stature)
+	Cast.guest(self, Vector2(x, feet), clock, kind, direction, "walk", stature)
 
 
 func passenger_x(actor: Dictionary, final: bool) -> float:
@@ -361,7 +407,7 @@ func _hatch_front(at: Vector2, opening: float, trim: Color) -> void:
 	var shut := roundi(11 * (1.0 - opening))
 	# Two leaves meet at the centre. Their window lights turn green only
 	# once the physical lock has closed, before the engines start.
-	var latched: bool = shift.d.shuttle.phase in ["locked", "lift"]
+	var latched: bool = view.shuttle.phase in ["locked", "lift"]
 	var light := MINT if latched or opening >= .99 else GOLD
 	for dir in [-1,1]:
 		var edge := x - 13 if dir < 0 else x + 11
@@ -388,27 +434,27 @@ func _hatch_front(at: Vector2, opening: float, trim: Color) -> void:
 
 
 func _dock() -> void:
-	var flight: Dictionary = shift.d.shuttle
+	var flight: Dictionary = view.shuttle
 	if shift.level("hangar") == 0 or flight.phase == "away":
 		return
-	var motion: bool = Game.settings.motion
-	var landing := 1.0 - smoothstep(0.0, 1.0, elapsed) if motion else 0.0
+	var moving: bool = Game.settings.motion
+	var landing := 1.0 - smoothstep(0.0, 1.0, elapsed) if moving else 0.0
 	var lift := clampf(float(flight.age) / Shuttle.LIFT,0,1) if flight.phase == "lift" else 0.0
 	var opening := Shuttle.opening(flight)
-	if motion:
+	if moving:
 		opening *= smoothstep(1.0, DOCK_TIME, elapsed)
 	var center := decor.pad + Vector2(0,-4)
 	center -= Vector2(199.0 * landing * landing, 112.0 * landing)
-	if motion:
+	if moving:
 		# Rise clear of the berth before accelerating toward the sky. Even on
 		# the Polar Dawn, do not cut across the second, higher parking bay.
 		center += Vector2(45.0 * lift * lift, -237.0 * lift * (.18 + .82 * lift))
 	var variant := 1 if decor.hull == 1 else 0 if decor.hull == 4 else int(Game.s.day) % 2
 	var trim := Color("ed88b4") if variant else Color("4ec7cf")
-	var thrust := minf(1.0, maxf(landing * 4.0,lift * 6.0)) if motion else 0.0
-	var door := (center + Vector2(DOOR_OFFSET.x,0)).round()
+	var thrust := minf(1.0, maxf(landing * 4.0,lift * 6.0)) if moving else 0.0
+	var door := center + Vector2(DOOR_OFFSET.x,0)
 	_light(decor.pad.x, decor.pad.y + 14, 45, 8, MINT, 0.4)
-	if lift > 0.0 and not motion:
+	if lift > 0.0 and not moving:
 		# Reduced motion replaces the long flight path with a soft fade.
 		var src := Rect2(192 + variant * 68,192,64,32)
 		var target := Rect2(center - Vector2(40,20),Vector2(80,40))
@@ -422,13 +468,13 @@ func _dock() -> void:
 			var x := decor.pad.x + (1 if j%2 else -1) * (16 + drift)
 			var y := decor.pad.y + 15.0 - absf(sin(j + lift * 12)) * drift * .26
 			_rect(x,y,3+j%4,2,Color("b7f8ff",.78*(1.0-lift/.35)))
-	Vista.shuttle(self, center.round(), t, 1, thrust, 2.5, variant)
+	Vista.shuttle(self, center, gestures, 1, thrust, 2.5, variant)
 	_hatch_back(door, opening, trim)
 	var crossing: Array = flight.walkers
 	for j in crossing.size():
 		var actor: Dictionary = crossing[j]
 		var final: bool = int(flight.aboard) + j + 1 == int(flight.total)
-		_pier_guest(actor.kind, passenger_x(actor, final), -1, t + j)
+		_pier_guest(actor.kind, passenger_x(actor, final), -1, gestures + j)
 	if flight.phase == "closing" and not flight.last.is_empty():
 		Cast.guest(self, door + Vector2(0,10), t, flight.last, 1, "idle", 1.0)
 	# The inner left cabin masks the passengers as they move into their seats.
@@ -438,44 +484,63 @@ func _dock() -> void:
 	_hatch_front(door, opening, trim)
 
 
+func _footlight(x: float, y: float, size: float) -> void:
+	# A narrow contact ellipse and the street's softer ambient shadow.
+	_light(x, y, 13.0 * size, 3.3 * size, INK, .74)
+	draw_set_transform(Vector2(x, y), 0.0, Vector2(1, .145))
+	draw_circle(Vector2.ZERO, 5.7 * size, Color("170e29a6"))
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
 func _ramp() -> void:
 	for actor in departures:
 		var age := t - float(actor.start)
-		if shift.d.stage == "report" and actor.kind in ["merchant", shift.d.informant]:
+		if age < 0:continue
+		if view.stage == "report" and actor.kind in ["merchant", view.informant]:
 			continue
 		var x := _waiting_x() * age
-		Cast.guest(self, Vector2(x, _step_height(x, false)).round(), t, actor.kind, -1, "walk", 1.5)
+		var y := _step_height(x, false)
+		var stature := lerpf(decor.guest_size, 1.76, smoothstep(0., decor.ramp_width, -x))
+		_footlight(x, y, stature)
+		Cast.guest(self, Vector2(x, y), gestures, actor.kind, -1, "walk", stature)
 	# Advance the line only when a local (not a visitor) starts climbing.
 	var step := 0.0
-	var last := int(shift.d.index) - 1
-	if last >= 0 and not Shift.TRAVELLERS.has(shift.d.queue[last].kind):
-		step = smoothstep(Shift.ARRIVAL_GAP - 0.64, Shift.ARRIVAL_GAP, shift.d.next)
+	var last := int(view.index) - 1
+	if last >= 0 and not Shift.TRAVELLERS.has(view.queue[last].kind):
+		var gap := 3.0 if view.weather == Shift.Weather.RAIN else Shift.ARRIVAL_GAP
+		if shift.style_id() == "rush":gap = Shift.Style.RUSH_GAP
+		step = smoothstep(gap - 0.64, gap, view.next)
 	var outside := 0
-	for j in range(int(shift.d.index), shift.d.queue.size()):
-		var kind: String = shift.d.queue[j].kind
+	for j in range(int(view.index), view.queue.size()):
+		var kind: String = view.queue[j].kind
 		if Shift.TRAVELLERS.has(kind):
 			continue
-		var x := _waiting_x() - 31 * outside - roundi(31 * step)
-		_rect(x - 10, decor.pivot.y - 1, 21, 3, Color("140e2699"))
-		Cast.guest(self, Vector2(x, decor.pivot.y), t + j, kind, 1, "walk" if step > 0 else "idle", 1.5)
+		var x := _waiting_x() - 35.0 * (outside + step)
+		_footlight(x, decor.pivot.y, 1.76)
+		Cast.guest(self, Vector2(x, decor.pivot.y), gestures + j, kind, 1, "walk" if step > 0 else "idle", 1.76)
 		outside += 1
 		if outside == 3:
 			break
 	if shift.level("guard") > 0:
 		var x := lerpf(-decor.ramp_width - 4, -10, security)
 		var action := "walk" if security > 0 and security < 1 else "idle"
-		Cast.guest(self, Vector2(x, _step_height(x, false)).round(), t, "guard", 1 if security > 0 else -1, action, 1.5)
-	for i in range(shift.d.slots.size()):
-		var guest: Dictionary = shift.d.slots[i]
+		var y := _step_height(x, false)
+		_footlight(x, y, 1.79)
+		Cast.guest(self, Vector2(x, y), gestures, "guard", 1 if security > 0 else -1, action, 1.79)
+	for i in range(view.slots.size()):
+		var guest: Dictionary = view.slots[i]
 		if guest.get("state") == "arrive":
 			_moving(i, guest, true)
 
 
-func _draw() -> void:
+func _sky() -> void:
 	# Keep the same planet, horizon and pan used by the surface screen.
-	draw_set_transform((Vector2(0, GROUND - 618) - position) / ZOOM, 0.0, Vector2.ONE * 3.0 / ZOOM)
-	Vista.land(self, t if Game.settings.motion else 0.0, Game.s.biome, Game.s.site_x * 20.0, 1.0, Game.s.seed_id)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-	Vista.venue(self, decor.pivot, t if Game.settings.motion else 0.0, shift.level("hangar"), shift.level("stove"), _cabin)
+	scenery.draw_set_transform((Vector2(0, GROUND - 618) - position) / ZOOM, 0.0, Vector2.ONE * 3.0 / ZOOM)
+	Vista.land(scenery, gestures if Game.settings.motion else 0.0, Game.s.biome, Game.ship_x() * 20.0, 1.0, Game.ship_seed())
+
+
+func _draw() -> void:
+	view = motion.frame(shift.d, t)
+	Vista.venue(self, decor.pivot, gestures if Game.settings.motion else 0.0, shift.level("hangar"), shift.level("stove"), _cabin)
 	_dock()
 	_ramp()

@@ -1,19 +1,24 @@
 extends Node2D
-## Shared surface view. The crew board before the cabin seals. Short VTOL
-## repositioning uses the ship's local drive, separate from interplanetary fuel.
+## The crash site is a fixed landmark. Only the robot and its portable
+## winch can change shafts in the story. Free flight moves the whole hull.
+signal instruments(alpha:float)
+const Mooring=preload("res://game/art/mooring.gd")
+const Winch=preload("res://game/art/field_winch.gd")
 const Vista = preload("res://game/art/vista.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Hulls = preload("res://game/art/hulls.gd")
 const Interior=preload("res://game/food/interior.gd")
 const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
-const HOP := 3.0
+const HOP := Mooring.DURATION
 var t := 0.0
 var title := false
 var dusk := 0.0
 var camera := 0.0
-var old_camera := 0.0
-var moving_time := 0.0
-var aim := 1
+var transit:Mooring
+var pending_direction:=0
+var worker_site:=0
+var worker_field:=0
+var homebound:=false
 var cabin: Interior
 
 func _ready() -> void:
@@ -25,43 +30,99 @@ func _ready() -> void:
 	if title:
 		var style := Hulls.selected()
 		cabin = Interior.new(style, Interior.BASE_SEATS[style], 1)
-	camera=0.0 if title else Game.s.site_x*20.0
-	old_camera=camera
+	if not title:
+		camera=Game.ship_x()*20.
+		worker_site=Game.s.site_x
+		worker_field=Game.cave_seed()
+		if Game.s.mode=="story" and Game.s.evening:
+			homebound=true
+			# The debrief stays legible. Show the crew's return only after
+			# dismissal, unless they came straight out of the clone pod.
+			if Game.settings.motion and not Game.s.debrief.is_empty() and not Game.s.debrief.get("dead",false) and (worker_field!=Game.ship_seed() or worker_site!=0):
+				transit=Mooring.new(true,worker_field,worker_site,Game.ship_seed(),0,-1 if worker_site>=0 else 1)
+			else:
+				worker_site=0
+				worker_field=Game.ship_seed()
 	dusk=0.0 if title or not Game.s.evening else 1.0
+
 
 func _process(dt: float) -> void:
 	if not Game.settings.motion:
-		camera=Game.s.site_x*20.0 if not title else 0.0
-		moving_time=0.0
+		if transit:_settle()
 		queue_redraw()
 		return
 	t+=dt
-	if not title and moving_time>0.0:
-		var prev:=moving_time
-		moving_time=maxf(0.0,moving_time-dt)
-		var ratio:=smoothstep(0.27,.73,1.0-moving_time/HOP)
-		camera=lerpf(old_camera,Game.s.site_x*20.0,ratio)
-		if prev>=2.26 and moving_time<2.26: Sound.fx("thruster")
-		if prev>=1.3 and moving_time<1.3: Sound.fx("landing")
-		if prev>=.8 and moving_time<.8: Sound.fx("servo")
+	if transit and (not homebound or Game.s.debrief.is_empty()):
+		transit.advance(dt)
+		if not transit.grounded:
+			camera=transit.pan
+			instruments.emit(transit.hud)
+		if transit.time>=HOP-.00001:
+			worker_site=transit.destination
+			worker_field=transit.target
+			var next:=pending_direction
+			_settle()
+			if next and (worker_field!=Game.cave_seed() or worker_site!=Game.s.site_x):
+				transfer(worker_field,next)
 	queue_redraw()
 
-func move_to(x: int) -> void:
-	if x==Game.s.site_x:
+
+func _settle()->void:
+	if not Game.settings.motion:
+		worker_site=0 if homebound else Game.s.site_x
+		worker_field=Game.ship_seed() if homebound else Game.cave_seed()
+	camera=0. if Game.s.mode=="story" else worker_site*20.
+	transit=null
+	pending_direction=0
+	instruments.emit(1.)
+	queue_redraw()
+
+
+func transfer(seed_before:int,direction:int)->void:
+	if not Game.settings.motion:
+		_settle()
 		return
-	aim=signi(x-Game.s.site_x)
-	old_camera=camera
-	moving_time=HOP
+	# Coalesce successive presses before departure. An ongoing walk must
+	# finish at the current post before travelling to a newly chosen one.
+	if transit:
+		if transit.time<(.23 if transit.grounded else Mooring.CUT):
+			transit.target=Game.cave_seed()
+			transit.destination=Game.s.site_x
+			transit.direction=direction if transit.source!=transit.target else signi(transit.destination-transit.origin)
+		else:
+			pending_direction=direction
+		return
+	transit=Mooring.new(Game.s.mode=="story",seed_before,worker_site,Game.cave_seed(),Game.s.site_x,direction)
+	Sound.fx("select" if transit.grounded else "servo")
+
+
+func move_to(x: int) -> void:
+	if x==Game.s.site_x:return
+	var direction:=signi(x-Game.s.site_x)
 	Game.s.site_x=x
+	transfer(Game.cave_seed(),direction)
 	Game.save_game()
-	Sound.fx("servo")
+
+
+func worker_x()->float:
+	var start:=Winch.station(worker_field,worker_site)
+	if not transit or not transit.grounded:return start
+	return lerpf(start,Winch.station(transit.target,transit.destination),transit.distance_ratio)
+
+
+func scenery_seed()->int:
+	if title:return 42
+	if transit and not transit.grounded:
+		return transit.source if transit.time<Mooring.CUT else transit.target
+	return Game.ship_seed()
+
 
 func _draw() -> void:
 	var x:=333 if title else 240
 	var biome: int=0 if title else Game.s.biome
-	var seed_id: int=42 if title else Game.cave_seed()
-	Vista.land(self,t,biome,camera,dusk,seed_id)
-	if not title:
+	var story:bool=not title and Game.s.mode=="story"
+	Vista.land(self,t,biome,camera,dusk,scenery_seed())
+	if not title and not story:
 		var dx:=int(round(camera))%200
 		for i in range(-2,3):
 			var px:=x-106-dx+i*200
@@ -71,11 +132,10 @@ func _draw() -> void:
 			draw_rect(Rect2(px-8,206,17,2),Color("191a32"))
 			for j in range(5):
 				draw_rect(Rect2(px-9+4*j,206,2,1),Color("e8914e"))
-	var progress:=1.0-moving_time/HOP
-	var opened:=1.0-smoothstep(.0,.3,progress)+smoothstep(.70,1.0,progress)
-	var flying:=smoothstep(.21,.43,progress)*(1.0-smoothstep(.57,.79,progress))
-	var shift:=roundf(sin(progress*TAU)*aim*6)*flying
-	var base:=Vector2(x+shift,206.0-roundf(flying*30.0))
+	var base:=Vector2(x,206.)
+	var flying:bool=not story and transit!=null
+	if flying:
+		base+=Vector2(transit.drift,-transit.lift).snapped(Vector2.ONE/3.)
 	var style := Hulls.selected()
 	var seats: int = Interior.BASE_SEATS[style]
 	if not title:
@@ -83,26 +143,33 @@ func _draw() -> void:
 	elif cabin.hull != style:
 		cabin = Interior.new(style, seats, 1)
 	var hangar:int=2 if title else maxi(1 if style == 4 else 0, Game.s.shop.hangar)
-	if flying>0:
-		draw_rect(Rect2(x-68,205,136,3),Color("110f2842"))
-		for i in 20:
-			var life:=fposmod(t*2.0+i*.287,1.0)
-			var off:=(-1 if i%2 else 1)*(52+life*66)
-			draw_rect(Rect2(x+off,204-life*(i%8),2+i%5,2),Color(1,.78,.56,(1-life)*flying*.85))
-	Vista.lander(self,base,t,1,hangar,1 if title else Game.s.shop.stove,opened,flying*.65,false,biome,seats,title)
-	if moving_time<=0.0:
+	if flying:transit.draw_wake(self,base)
+	Vista.lander(self,base,t,1,hangar,1 if title else Game.s.shop.stove,
+		transit.deploy if flying else 1.,transit.thrust if flying else 0.,false,biome,seats,title)
+	if flying:
+		var boarding:=minf(transit.time,HOP-transit.time)
+		if boarding<.23:
+			var step:=smoothstep(0.,.23,boarding)
+			var pos:=Vector2(x-106.+24.*step,206.-8.*step*step)
+			Cast.chef(self,pos,t,1 if transit.time<1. else -1,"walk","drill",1.-step*.18)
+		if transit.opacity>0.:
+			draw_rect(Rect2(0,0,480,270),Color(.014,.02,.05,transit.opacity))
+	else:
 		if not title and not Game.s.get("exhibit","").is_empty():
 			_showcase(Game.s.exhibit,Vector2(x-148,206))
 		var px:=x-106
-		draw_rect(Rect2(px-9,205,19,2),Color("211832bd"))
-		if not title:
-			Cast.chef(self,Vector2(px,206),t,1,"idle","none" if Game.s.evening else "drill")
+		if story:
+			var goal:=Winch.station(transit.target,transit.destination) if transit else worker_x()
+			Winch.draw(self,transit,worker_x(),goal,t,homebound)
+		else:
+			draw_rect(Rect2(px-9,205,19,2),Color("211832bd"))
+			if not title:Cast.chef(self,Vector2(px,206),t,1,"idle","none" if Game.s.evening else "drill")
 		if title:
 			_open_house(base)
 			Cast.guest(self,Vector2(px,206),t,"robot",1)
 			Cast.guest(self,Vector2(x+106,206),t+0.4,"moss",-1)
 		elif Game.s.market:
-			Cast.guest(self,Vector2(x+106,206),t+1.7,"merchant",-1)
+			Cast.guest(self,Vector2(x+(68 if story else 106),206),t+1.7,"merchant",-1)
 		elif Game.s.evening:
 			Cast.guest(self,Vector2(x+106,206),t+2,"mole",-1)
 

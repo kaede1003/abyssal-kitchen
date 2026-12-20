@@ -51,8 +51,10 @@ static func step(d,site:Dictionary)->void:
 		elif absf(along)>5.:cross(d,v,0.,true)
 		else:d.advance(DT,0,true,false,Vector2.DOWN)
 		return
-	if absf(along)<7. and d.actor.y>v.top().y+.35:
-		d.advance(DT,0,false,true)
+	if absf(along)<7. and d.actor.y>v.top().y+1.15:
+		# Maintain tool contact while taking up the last slack at a rock lip.
+		var cut:Vector2=d.actor.direction_to(v.point(20.)) if d.actor.y<v.top().y+12. else Vector2.ZERO
+		d.advance(DT,0,false,true,cut)
 		return
 	if state.flags==3:
 		cross(d,v,far,true)

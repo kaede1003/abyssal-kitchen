@@ -11,7 +11,7 @@ var tier:=true
 
 
 func equip(i:int)->Dictionary:
-	Game.new_game("endless" if planet else "story",planet)
+	Game.new_game("endless" if planet else "story",planet if planet else 42)
 	Game.go("base")
 	Game.s.repaired=1 if not planet else 3
 	Game.s.protection={"bit":3+i if tier else 8,"mask":1 if tier else 3,"jet":2 if tier else 3,"rod":2,"lamp":2,"shell":2}
@@ -165,6 +165,7 @@ func play(i:int)->void:
 		d.saga.land(Game,true)
 		check(not Game.s.world.atlas.get("chapters",{}).has(str(index)),"Death forfeits cargo")
 	var goods:Dictionary=Saga.GIFTS[index][choice]
+	var recorded:Dictionary=Game.s.world.atlas.get("assays",{}).duplicate()
 	var stock:={}
 	for part in goods:stock[part]=Game.count(part)+Game.count(part,true)
 	var elapsed:float=d.elapsed
@@ -179,6 +180,10 @@ func play(i:int)->void:
 		if Game.s.phase=="base":break
 	d.free()
 	check(Game.s.phase=="base" and Game.s.world.atlas.get("chapters",{}).get(str(index),{}).get("choice",-1)==choice,"Record return")
+	for zone in Game.s.world.atlas.get("assays",{}):
+		if not recorded.has(zone):
+			var extra:String=preload("res://game/world/assay.gd").REAGENT[int(zone)]
+			if stock.has(extra):stock[extra]+=1
 	for part in goods:check(Game.count(part)==stock[part]+goods[part],"Once-only return "+str(part))
 	check(Game.storage.write(1,Game.s,true) and Game.read_slot(1) and Saga.manifest(Game.s)[index].done,"Permanent completion")
 	check(Game.s.get("souvenirs",{}).get("found",{}).get(str(index))==(1<<choice),"Keepsake engraving")

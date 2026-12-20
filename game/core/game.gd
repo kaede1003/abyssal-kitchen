@@ -151,19 +151,22 @@ func _initial(mode: String, seed_id: int) -> Dictionary:
 	return state
 
 func new_game(mode: String="story", seed_id: int=0, save_slot: int=1, look:int=0, hull:int=0) -> void:
-	_start_run(mode,42 if mode=="story" else seed_id,save_slot,look,hull,true)
+	# The crash, districts and quest coordinates use the story chart. Only
+	# its geology rolls on a new adventure. An explicit seed can reproduce it.
+	_start_run(mode,42 if mode=="story" else seed_id,save_slot,look,hull,true,seed_id)
 
 # Reproduce the original single-basin M1 saves in legacy regressions and galleries.
 func new_scenario(mode:String,seed_id:int,save_slot:int=1,look:int=0,hull:int=0)->void:
 	_start_run(mode,seed_id,save_slot,look,hull,false)
 
-func _start_run(mode:String,seed_id:int,save_slot:int,look:int,hull:int,full_map:bool)->void:
+func _start_run(mode:String,seed_id:int,save_slot:int,look:int,hull:int,full_map:bool,geography:int=0)->void:
 	slot = clampi(save_slot,1,3)
 	last_slot = slot
 	playing = true
 	s = _initial("endless" if mode=="endless" else "story", randi_range(10000,99999999) if seed_id==0 else clampi(seed_id,1,99999999))
 	if full_map:
 		s.world.continent=Routes.chart(s.mode=="story")
+		s.world.continent.relief=(randi_range(1,99999999) if geography==0 else clampi(geography,1,99999999)) if s.mode=="story" else s.seed_id
 		Districts.start(s,s.mode=="story")
 	_prepare_biomes()
 	s.look=clampi(look,0,95)
@@ -442,6 +445,7 @@ func finish_dive(dead: bool, depth: int) -> void:
 		return
 	_mark_landing(dead)
 	Districts.landed(s,dead,depth)
+	preload("res://game/world/assay.gd").bank(self,dead)
 	s.stats.deepest = maxi(int(s.stats.get("deepest",0)),depth)
 	s.debrief = {"dead":dead, "depth":depth, "haul":{} if dead else s.bag.duplicate()}
 	s.evening = true
@@ -520,6 +524,23 @@ func finish_dinner(report: Dictionary) -> void:
 	inc("nights")
 	refresh_collection()
 	go("base")
+
+const LANDER_OFFSET:=122.0
+
+
+# site_x and district belong to the explorer. The crashed hull stays at
+# the original landing site even when the crew works a far-away winch.
+func ship_x()->int:
+	return 0 if s.mode=="story" else int(s.site_x)
+
+
+func ship_seed()->int:
+	return int(s.seed_id) if s.mode=="story" else cave_seed()
+
+
+func ship_here()->bool:
+	return s.mode!="story" or int(s.world.get("district",0))==0
+
 
 func cave_seed()->int:
 	return Districts.active_seed(s)
@@ -668,7 +689,9 @@ func upgrade_cost(id: String) -> Dictionary:
 			var full:Dictionary=costs[1].duplicate()
 			for k in costs[0]:full[k]=int(full.get(k,0))+int(costs[0][k])
 			return full
-	return costs[index] if index < costs.size() else {}
+	if index>=costs.size():return {}
+	if id in Catalog.GEAR:return preload("res://game/world/assay.gd").price(s,costs[index],index)
+	return costs[index]
 
 func upgrade(id: String) -> bool:
 	if id in Arsenal.COSTS and s.phase!="base":return false
@@ -747,7 +770,7 @@ func make_fuel(source: String="yeast") -> bool:
 	return _done("注入燃料   +%d" % add,"upgrade")
 
 func launch_site() -> Dictionary:
-	return {"seed_id":s.seed_id,"biome":s.biome,"pan":s.site_x*20.0,"dusk":(1.0 if s.evening else 0.0),
+	return {"seed_id":ship_seed(),"biome":s.biome,"pan":ship_x()*20.0,"dusk":(1.0 if s.evening else 0.0),
 		"hangar":s.shop.hangar,"stove":s.shop.stove,"seats":s.base_seats+s.shop.seats}
 
 func can_leave() -> bool:
@@ -846,7 +869,9 @@ func land(index: int) -> bool:
 		s[key]={}
 	var legacy:bool=not s.world.has("continent")
 	Nav.arrive(s,index)
-	if first and not legacy:s.world.continent=Routes.chart(false)
+	if first and not legacy:
+		s.world.continent=Routes.chart(false)
+		s.world.continent.relief=s.seed_id
 	if s.world.has("continent") and not s.world.has("atlas"):Districts.start(s,false,first)
 	Journey.migrate(s)
 	_prepare_biomes()

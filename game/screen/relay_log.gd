@@ -18,7 +18,7 @@ const FADE:=Color("8c674f")
 const RED:=Color("ad432e")
 const AMBER:=Color("c87619")
 const TABS:=["航灯","炉火","来信","菜谱","饭盒"]
-const TAB_TIPS:=["信标档案与24区移泊    1","沿岸炉火与失物记录    2","沿岸来信    3","旧灶菜谱    4","深井饭盒    5"]
+const TAB_TIPS:=["信标档案与矿区选择    1","沿岸炉火与失物记录    2","沿岸来信    3","旧灶菜谱    4","深井饭盒    5"]
 const FILTERS:=["全部","待亮","饭盒"]
 const FILTER_TIPS:=["显示全部 24 个矿区","高亮尚未点亮信标的已解锁矿区","高亮尚未收齐 4 封回信的已解锁矿区"]
 const GRID_ORIGIN:=Vector2(770,240)
@@ -43,8 +43,8 @@ static func station(camp)->void:
 	var blurb:="深井记录   ·   M\n四处井口到达 14 米，取得三类发现，上桌一单当日鲜味。"
 	if supper_ready:
 		blurb+="\n深井饭盒就绪：今晚供应当日鲜味「%s」可收来信。"%Game.recipes()[order.dish].name
-	if available==0:blurb+="\n修好舱体后可移泊到其他矿区。"
-	elif not s.evening:blurb+="\n打开手记可直接点击已解锁矿区移泊。"
+	if available==0:blurb+="\n修好舱体后可前往其他矿区。"
+	elif not s.evening:blurb+="\n在手记中点击已解锁的矿区即可前往。"
 	var area:=Rect2(546,626,348,61)
 	var b:=Ink.key(camp.hud,area,camp.open_device.bind("district"),blurb,func(c):
 		var edge:=Ink.Gold if c.is_hovered() else Color("607c87")
@@ -63,7 +63,7 @@ static func station(camp)->void:
 	if available>0 and not s.evening:
 		for direction:int in [-1,1]:
 			var dest:=posmod(sector+direction,available+1)
-			var tip:String="移泊到 "+D.NAMES[dest]+("    Q" if direction<0 else "    E")
+			var tip:String="前往"+D.NAMES[dest]+("    Q" if direction<0 else "    E")
 			Dial.key(camp.hud,"left" if direction<0 else "right",Rect2(551 if direction<0 else 829,625,59,58),camp.change_district.bind(direction),tip,"","plain",1.0)
 
 func _ready()->void:
@@ -236,7 +236,7 @@ func _sector_tip(idx:int)->String:
 		out.append("未解锁 · 完成第 %d 段船体维修后可达"%req_repair)
 		return "\n".join(out)
 	var status:String=tiers[clampi(stars,0,3)]
-	if is_here:status="当前停泊 · "+status
+	if is_here:status="当前矿区 · "+status
 	out.append(status)
 	var page:Dictionary=atlas.pages.get(key,{})
 	var letters:=int(atlas.get("letters",{}).get(key,0))
@@ -255,7 +255,7 @@ func _sector_tip(idx:int)->String:
 		out.append("井口 %d · 发现 %d/8 · 炉火 %d · 饭盒 %d/4"%[int(page.get("wells",0)),int(page.get("n",0)),lit_hearths,letters])
 		if int(page.get("lost",0))>0:out.append("遗失包 %d 处"%int(page.get("lost",0)))
 	if not is_here:
-		out.append("晚市期间不可移泊" if s.evening else "单击或按空格直接移泊至此矿区")
+		out.append("晚市期间不可换区" if s.evening else "单击或按空格前往此矿区")
 	return "\n".join(out)
 
 
@@ -271,7 +271,7 @@ func _get_tooltip(point:Vector2)->String:
 		if idx>=0:
 			var is_here:bool=idx==int(Game.s.world.district)
 			var count:int=Game.s.world.get("lost",[]).size() if is_here else int(Game.s.world.atlas.pages.get(str(idx),{}).get("lost",0))
-			var tail:="当前矿区 · 下井按 M 查看回收信标" if is_here else ("晚市期间不可移泊" if Game.s.evening else "单击直接移泊至此矿区取回")
+			var tail:="当前矿区 · 下井按 M 查看回收信标" if is_here else ("晚市期间不可换区" if Game.s.evening else "点击前往此矿区找回失物")
 			if idx>D.unlocked(Game.s):tail="矿区尚未解锁"
 			return "%s · 遗失包 %d 处\n%s"%[D.NAMES[idx],count,tail]
 	if chapter==3:
@@ -454,7 +454,7 @@ func _draw()->void:
 		_draw_beacons(s,w,i,scan)
 		draw_line(Vector2(770,413),Vector2(1253,413),Color("955d3638"),1.5)
 		line(774,441,"回响碑",21,TEAL,82)
-		line(858,441,scan.trail.hint if i>0 else "移泊到外区后，寻找第一座回响碑。",19,INK,396)
+		line(858,441,scan.trail.hint if i>0 else "前往其他矿区，寻找第一座回响碑。",19,INK,396)
 		draw_line(Vector2(770,458),Vector2(1253,458),Color("955d3638"),1.5)
 		line(774,487,"工坊复苏   ·   赠两份模组",20,TEAL,496)
 		line(774,513,"五口井到 40 米，六种发现，四只宝箱，两种当日鲜味主菜。",17,INK,496)
@@ -527,7 +527,7 @@ func _suppers(s:Dictionary)->void:
 	if rank==4:
 		line(797,432,"四封回信  ·  饭盒返还",26,RED)
 		line(797,480,"此后在本区复燃遗灶，补充 6 点生命",21)
-		line(797,515,"与 24 秒氧气。可移泊去读另一家来信。",21)
+		line(797,515,"与 24 秒氧气。换个矿区，读下一封信。",21)
 		var n:int=s.world.atlas.letters.values().count(4)
 		line(797,568,"全星已有 %d 家等到了晚饭。"%n,22,TEAL)
 		return

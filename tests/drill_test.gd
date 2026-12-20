@@ -17,7 +17,7 @@ func check(ok:bool,label:String)->void:
 
 
 func _rig(x:=0)->void:
-	Game.new_game("story")
+	Game.new_game("story",42)
 	Game.s.gear.rope=2
 	Game.s.site_x=x
 	Game.go("base")
@@ -78,7 +78,8 @@ func _probe()->void:
 
 
 func _descend()->void:
-	_rig(-20)
+	# Only the crash-site outcrop guarantees copper on a vertical descent.
+	_rig(0)
 	var took:=0
 	var hits:=0
 	var peak:=0

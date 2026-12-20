@@ -11,6 +11,7 @@ var status: Label
 var stage: String
 var stage_time := 0.0
 var skip: Button
+var veil: ColorRect
 
 
 func _ready() -> void:
@@ -52,6 +53,10 @@ func _flight(kind: String) -> void:
 		var ui:Array=preload("res://game/ui/chart_light.gd").flight(page,kind=="entry",flight.caption(),_next)
 		status=ui[0]
 		skip=ui[1]
+		# Darken the flight labels and skip button along with the ship.
+		flight.embedded=true
+		veil=UI.swatch(page,UI.RECT,Color("0b1121"))
+		veil.modulate.a=flight.cover()
 		if not Game.settings.motion:
 			call_deferred("_next")
 		return
@@ -66,6 +71,7 @@ func _flight(kind: String) -> void:
 
 func _summary() -> void:
 	stage="summary"
+	if veil:veil.hide()
 	status.hide()
 	skip.hide()
 	preload("res://game/ui/chart_light.gd").summary(page,_next)
@@ -80,6 +86,7 @@ func _process(dt: float) -> void:
 	stage_time += dt
 	flight.advance(dt)
 	status.text = flight.caption()
+	if veil:veil.modulate.a=flight.cover()
 	if stage_time >= Flight.DURATION:
 		_next()
 

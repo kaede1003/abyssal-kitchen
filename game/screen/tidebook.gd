@@ -110,9 +110,9 @@ func _select(index:int)->void:
 	elif row.choice==1:
 		L.label(controls,"已习得  ·  "+Tasting.TECHNIQUE[selected] if ready else "晚市可预订  ·  "+Tasting.TITLE[selected],776,628,490,58,24,Ink.Gold,UI.RIGHT)
 	else:
-		var label:="修复船体" if locked else ("清晨出航" if Game.s.evening else "移泊至井口")
-		var note:="修复船体，开放"+coast if locked else ("明早再来" if Game.s.evening else "仅移泊，不会自动下潜。    Enter\n"+path)
-		L.action(controls,"Berth",Rect2(1007,620,277,73),"ship",label,_activate,note,not locked and not Game.s.evening)
+		var label:="修复船体" if locked else ("清晨可出发" if Game.s.evening else "前往井口")
+		var note:="修复船体，开放"+coast if locked else ("明早再来" if Game.s.evening else "前往井口后，自行下潜    Enter\n"+path)
+		L.action(controls,"Berth",Rect2(1007,620,277,73),"compass",label,_activate,note,not locked and not Game.s.evening)
 	if not need.is_empty():
 		L.link(controls,"Kit",Rect2(584,630,382,52),"drill" if need=="bit" else ("armor" if need=="mask" else need),"建议升级"+str(Kit.LABEL.get(need,"牵引绳")),_supply,"查看所需材料    T",Ink.Gold)
 	else:

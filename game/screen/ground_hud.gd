@@ -47,20 +47,25 @@ static func render(camp)->void:
 	if s.world.has("atlas"):
 		preload("res://game/screen/relay_log.gd").station(camp)
 	if s.world.has("journey"):
-		Ink.backplate(hud,Rect2(919,609,238,66))
-		var chapter:=Ink.link(hud,Rect2(940,616,202,50),"journal","深井航记",camp.open_device.bind("chapters"),
+		# In the story the robot walks across the whole foreground.
+		# Keep a clear lane above the controls, level with the district dial.
+		var row_y:int=626 if s.mode=="story" else 609
+		var height:int=58 if s.mode=="story" else 66
+		var button_y:int=row_y+(2 if s.mode=="story" else 6)
+		Ink.backplate(hud,Rect2(919,row_y,238,height))
+		var chapter:=Ink.link(hud,Rect2(940,button_y+1,202,50),"journal","深井航记",camp.open_device.bind("chapters"),
 			"地层故事与随船挂件    F\n前往一处井口，寻找岩层中的信号。",Ink.Gold,22)
 		chapter.name="Chapters"
-		Ink.backplate(hud,Rect2(1166,609,246,66))
-		Ink.link(hud,Rect2(1175,616,118,50),"cap","逐潮纪",camp.open_device.bind("wilds"),
+		Ink.backplate(hud,Rect2(1166,row_y,246,height))
+		Ink.link(hud,Rect2(1175,button_y+1,118,50),"cap","逐潮纪",camp.open_device.bind("wilds"),
 			"逐潮纪    8\n循迹而下，留种共生或采鲜入菜。",Ink.Aqua,22).name="Wilds"
-		Ink.link(hud,Rect2(1298,616,111,50),"carapace","沉城",camp.open_device.bind("reef"),
+		Ink.link(hud,Rect2(1298,button_y+1,111,50),"carapace","沉城",camp.open_device.bind("reef"),
 			"活礁沉城    7\n探索鲸骨湾的两条支路，装配脉冲枪的藻芯与瓷环。",Ink.Gold,22).name="Reef"
 		var local:bool=s.world.has("law_seed")
 		var tip:="返航线索、考察与巢穴    P"
 		if local:tip=preload("res://game/world/planet_laws.gd").hint(s.seed_id)+"    P"
-		Ink.backplate(hud,Rect2(21,609,331,66))
-		var log_button:=Ink.link(hud,Rect2(38,615,147,54),"signal","星球" if local else "黑匣子",camp.open_device.bind("journey"),tip,Ink.Aqua,22)
+		Ink.backplate(hud,Rect2(21,row_y,331,height))
+		var log_button:=Ink.link(hud,Rect2(38,button_y,147,54),"signal","星球" if local else "黑匣子",camp.open_device.bind("journey"),tip,Ink.Aqua,22)
 		log_button.name="Journey"
 		var amount:=0
 		var payout:=0
@@ -69,11 +74,11 @@ static func render(camp)->void:
 				amount+=1
 				payout+=int(item.price)
 		if amount:
-			Ink.backplate(hud,Rect2(362,609,163,66))
-			var award:=Ink.link(hud,Rect2(368,615,152,54),"coin","待领  %d"%amount,camp.open_record.bind(4),
+			Ink.backplate(hud,Rect2(362,row_y,163,height))
+			var award:=Ink.link(hud,Rect2(368,button_y,152,54),"coin","待领  %d"%amount,camp.open_record.bind(4),
 				"委托回报    R\n可选物资或星币，最多 %d 星币。"%payout,Ink.Gold,21)
 			award.name="Awards"
-		Ink.link(hud,Rect2(203,615,143,54),"repair","遗物",camp.open_device.bind("field_build"),"遗物工坊    Z\n探索和追猎解锁图纸。下潜按 Z 使用。",Ink.Gold,22).name="Relics"
+		Ink.link(hud,Rect2(203,button_y,143,54),"repair","遗物",camp.open_device.bind("field_build"),"遗物工坊    Z\n探索和追猎解锁图纸。下潜按 Z 使用。",Ink.Gold,22).name="Relics"
 	var next:Array=camp._goal()
 	var show_job:bool=not s.quest.is_empty() and Game.count(s.quest.item)>=s.quest.qty
 	var width:=maxf(215.0,UI.FONT.get_string_size(next[1],0,-1,21).x+76)
@@ -97,11 +102,13 @@ static func render(camp)->void:
 	if not s.evening:
 		var where:="中央井" if s.site_x==0 else ("%s %d m" % ["西" if s.site_x<0 else "东",absi(s.site_x)])
 		var site:=Ink.label(hud,where,Rect2(646,705,148,60),23,Ink.White,UI.CENTER)
-		UI.tip(site,"移泊换井口    ·    不耗燃料")
+		UI.tip(site,"主厨选择井口  ·  飞船留守" if s.mode=="story" else "移泊换井口    ·    不耗燃料")
 		var sites:Array=camp.stops()
 		var here:=sites.find(s.site_x)
 		for dx in [-1,1]:
-			var b:=Dial.key(hud,"left" if dx<0 else "right",Rect2(590 if dx<0 else 787,705,63,61),camp._drive.bind(dx),"向西移泊    A" if dx<0 else "向东移泊    D","","plain",1.22)
+			var hint:="向西移泊    A" if dx<0 else "向东移泊    D"
+			if s.mode=="story":hint="西侧井口    A" if dx<0 else "东侧井口    D"
+			var b:=Dial.key(hud,"left" if dx<0 else "right",Rect2(590 if dx<0 else 787,705,63,61),camp._drive.bind(dx),hint,"","plain",1.22)
 			b.disabled=here+dx<0 or here+dx>=sites.size()
 		for k in sites.size():
 			var current:=k==here

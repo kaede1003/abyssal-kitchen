@@ -47,10 +47,10 @@ func _ready()->void:
 	var bookend:=steps.size()==3
 	var travel_text:="回到航记" if bookend else "前往西 40 井"
 	if not ready_to_depart and not bookend:travel_text="等待清晨" if Game.s.evening else "等待接通"
-	var hint:="只移动到井口，三站可以一次走完。完成的交接会保留。    Enter"
+	var hint:="前往井口后，自行下潜。三站可连走，交接进度保留。    Enter"
 	if not ready_to_depart:
 		hint="回到深井航记" if bookend else ("明早出发" if Game.s.evening else "先在双月星盘或余烬列车完成一次交接")
-	L.action(self,"Board",Rect2(588,621,287,72),"journal" if bookend else "ship",travel_text,_travel,hint,bookend or ready_to_depart)
+	L.action(self,"Board",Rect2(588,621,287,72),"journal" if bookend else "compass",travel_text,_travel,hint,bookend or ready_to_depart)
 	_stub(book)
 	details=UI.layer(self)
 	_select(selected)

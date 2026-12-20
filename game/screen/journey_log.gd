@@ -204,13 +204,13 @@ func _refresh()->void:
 					return
 				label="查看考察" if local or selected!=4 else "追踪巢穴"
 				if local and selected==2:label="遗物工坊"
-				elif local and not Game.s.evening and r.has("x"):label="移泊 · "+_location(_next_mark())
+				elif local and not Game.s.evening and r.has("x"):label="前往"+_location(_next_mark())
 				hint=label+"    Enter"
 			1,2:
 				if not Game.s.evening:
 					var site:=_next_mark()
-					label=("已在"+_location(site) if site==Game.s.site_x else "移泊 · "+_location(site))
-					hint="移至最近的绞盘，不耗燃料    Enter"
+					label=("已在"+_location(site) if site==Game.s.site_x else "前往"+_location(site))
+					hint="前往最近的井口，不耗燃料    Enter"
 			3:
 				label="回到地表"
 				hint="晚市备菜时预约"
@@ -221,8 +221,8 @@ func _refresh()->void:
 			5,6,7:
 				if not r.done and not r.get("locked",false) and r.has("port") and not Game.s.evening and r.port<=D.unlocked(Game.s):
 					label="前往"+D.NAMES[r.port]
-					hint=("移泊至"+_location(r.x) if r.has("x") else "移泊到目的地")+"    Enter"
-		if not label.is_empty():Ink.main(deck,Rect2(911,612,307,76),"ship" if page!=3 else "dinner",label,_enter,hint)
+					hint=("前往"+_location(r.x) if r.has("x") else "前往目的地")+"    Enter"
+		if not label.is_empty():Ink.main(deck,Rect2(911,612,307,76),"compass" if page!=3 else "dinner",label,_enter,hint)
 	queue_redraw()
 
 
@@ -370,17 +370,17 @@ func _draw()->void:
 		y=_paragraph(397,data.note if data.done else data.hint)
 		_paragraph(y+10,("已带回  ·  " if data.done else "回礼  ·  ")+data.reward,GOLD)
 		if not data.done:
-			if data.port>D.unlocked(Game.s):_text(847,572,"修复船体后可移泊",21,FOG)
+			if data.port>D.unlocked(Game.s):_text(847,572,"修复船体后可前往",21,FOG)
 			elif Rig.depth_limit(Game.s)<=data.get("max_y",data.y) or Game.attr("rope")<data.get("reach",data.y+1):
 				_text(847,572,"建议绳长 %d 米  ·  钻头需穿过 %d 米"%[data.get("reach",data.y+1),data.get("max_y",data.y)],20,GOLD)
-			elif Game.s.evening:_text(847,618,"清晨可移泊",21,FOG)
+			elif Game.s.evening:_text(847,618,"清晨可出发",21,FOG)
 	elif page==5:
 		_text(847,350,D.NAMES[data.port]+"  ·  "+_location(data.x)+"  ·  "+str(data.y)+" 米",22,TEAL)
 		y=_paragraph(394,data.name+"   "+(Boats.NOTES[selected] if data.done else data.hint))
 		_paragraph(y+9,data.perk,GOLD)
 		if data.done:_text(847,624,"已登船",23,TEAL)
-		elif data.port>D.unlocked(Game.s):_text(847,624,"修复船体后可移泊",21,FOG)
-		elif Game.s.evening:_text(847,624,"清晨可移泊",21,FOG)
+		elif data.port>D.unlocked(Game.s):_text(847,624,"修复船体后可前往",21,FOG)
+		elif Game.s.evening:_text(847,624,"清晨可出发",21,FOG)
 	elif page==4:
 		_text(848,348,data["from"]+"   ·   "+("回报已领" if data.done else "首次发现"),21,TEAL)
 		if data.ready and Game.Commissions.SALVAGE.any(func(id):return data["items"].has(id)):
@@ -406,4 +406,4 @@ func _draw()->void:
 		if Rig.depth_limit(Game.s)<data.y or Game.attr("rope")<data.y+1:_text(846,572,"出发前检查绳长和破层钻头",20,GOLD)
 		elif data.done:_text(846,572,"本区已完成",20,GOLD)
 		elif page==2:_text(846,572,data.reward,20,GOLD)
-		if Game.s.evening:_text(846,650,"清晨可移泊",21,FOG)
+		if Game.s.evening:_text(846,650,"清晨可出发",21,FOG)

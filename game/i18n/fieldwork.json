@@ -1,0 +1,10 @@
+{
+  "主厨选择井口  ·  飞船留守":["主廚選擇井口  ·  飛船留守","Choose a shaft · Ship stays at base","坑口を選択 · 船は基地で待機","갱도 선택 · 함선은 기지에 대기","Choisir un puits · Vaisseau à la base","Schacht wählen · Schiff bleibt an der Basis","Elige un pozo · Nave en la base","Escolha o poço · Nave na base","Выбор шахты · Корабль остаётся на базе"],
+  "西侧井口":["西側井口","West shaft","西の坑口","서쪽 갱도","Puits ouest","Westschacht","Pozo oeste","Poço oeste","Западная шахта"],
+  "东侧井口":["東側井口","East shaft","東の坑口","동쪽 갱도","Puits est","Ostschacht","Pozo este","Poço leste","Восточная шахта"],
+  "主厨出发 · 中央井":["主廚出發 · 中央井","Chef · Central shaft","シェフ出発 · 中央坑","주방장 출발 · 중앙 갱도","Chef · Puits central","Koch · Hauptschacht","Chef · Pozo central","Chef · Poço central","Повар · Центральная шахта"],
+  "主厨出发 · 东 %d 井":["主廚出發 · 東 %d 井","Chef · East shaft %d","シェフ出発 · 東%d坑","주방장 출발 · 동쪽 %d번 갱도","Chef · Puits est %d","Koch · Ostschacht %d","Chef · Pozo este %d","Chef · Poço leste %d","Повар · Восточная шахта %d"],
+  "主厨出发 · 西 %d 井":["主廚出發 · 西 %d 井","Chef · West shaft %d","シェフ出発 · 西%d坑","주방장 출발 · 서쪽 %d번 갱도","Chef · Puits ouest %d","Koch · Westschacht %d","Chef · Pozo oeste %d","Chef · Poço oeste %d","Повар · Западная шахта %d"],
+  "主厨出发":["主廚出發","Chef departs","シェフ出発","주방장 출발","Départ du chef","Aufbruch des Kochs","Sale el chef","Partida do chef","Повар отправился в путь"],
+  "打开深井记录 · 查看 24 区进度与井口":["打開深井記錄 · 查看 24 區進度與井口","Progress and shafts in all 24 districts","全24区の進捗と坑口","24개 구역의 진행 상황과 갱도","Progression et puits des 24 secteurs","Fortschritt und Schächte aller 24 Bezirke","Progreso y pozos de los 24 distritos","Progresso e poços nos 24 distritos","Прогресс и шахты всех 24 районов"]
+}

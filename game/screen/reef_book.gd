@@ -164,12 +164,12 @@ func _select(index:int)->void:
 	var heading:String=item.title
 	var detail:String=item.hint
 	var locked:bool=item.port>Reef.Ports.unlocked(Game.s)
-	var action:="移泊井口"
+	var action:="前往井口"
 	if locked:action="待修船"
 	elif item.done:action="已带回"
 	elif not item.open:action="未解封"
 	elif Game.s.evening:action="待天明"
-	if locked:detail="完成两次船体维修后，可以移泊鲸骨湾。"
+	if locked:detail="完成两次船体维修后，可前往鲸骨湾。"
 	elif not item.open:
 		detail="完成上方任一栖地，带着材料开门。" if selected==2 else "先在沉城救出潮灵或取走王印。"
 	var note:="两翼任选一处，双翼齐备可免找配重"
@@ -185,8 +185,8 @@ func _select(index:int)->void:
 	else:note="   ·   ".join(item.choices)
 	L.label(paper,heading,138,484,210,55,29,tone)
 	L.label(paper,where,138,533,240,46,22,Ink.White)
-	var tip:="只移动地表飞船    Enter\n"+detail
-	L.action(paper,"Moor",Rect2(127,599,240,72),"ship",action,_travel,tip,not locked and not item.done and item.open and not Game.s.evening)
+	var tip:="前往井口后，自行下潜    Enter\n"+detail
+	L.action(paper,"Moor",Rect2(127,599,240,72),"compass",action,_travel,tip,not locked and not item.done and item.open and not Game.s.evening)
 	var needed:="rope" if Game.attr("rope")<=item.y else "bit"
 	var active:bool=not locked and not item.done and item.open and (Game.attr("rope")<=item.y or Kit.depth_limit(Game.s)<=item.y)
 	if active:

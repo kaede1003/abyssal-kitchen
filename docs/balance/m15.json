@@ -1,0 +1,958 @@
+{
+ "version": "0.15.0",
+ "hz": 60,
+ "baseline": "dfbec83",
+ "automatic_inputs": true,
+ "recording": {
+  "title": "从坠机到星海",
+  "sha256": "bf057a8519cb6874147547c7e7bfca2a672c199ebb03d0054ec856eeb56f4e8a",
+  "chapters": 208,
+  "ticks": 365149,
+  "story_planet": 42,
+  "story_geology": 42,
+  "departure": {
+   "assays": {
+    "1": [
+     "stone",
+     8
+    ],
+    "12": [
+     "ore",
+     45
+    ],
+    "2": [
+     "crystal",
+     14
+    ],
+    "3": [
+     "stone",
+     11
+    ],
+    "8": [
+     "ore",
+     51
+    ],
+    "9": [
+     "ore",
+     79
+    ]
+   },
+   "clues": 3,
+   "crew": {
+    "captain": 45,
+    "doctor": 8,
+    "engineer": 20,
+    "lookout": 25
+   },
+   "day": 46,
+   "money": 12567,
+   "parts": 3,
+   "stats": {
+    "aliens": 123,
+    "deepest": 181,
+    "den_victories": 3,
+    "dives": 45,
+    "earned": 40306,
+    "kills": 107,
+    "mined": 1345,
+    "nights": 45,
+    "served": 463,
+    "upgrades": 45
+   }
+  },
+  "endless_planet": 41851641,
+  "endless_day": 2
+ },
+ "railway_night": {
+  "before": {
+   "seed": 42,
+   "relief": null,
+   "total": {
+    "active": 26171,
+    "steer": 4348,
+    "attack": 1518,
+    "straight": 18905,
+    "drill": 23250,
+    "seen": 26307,
+    "remote": 192,
+    "kills": 45,
+    "mined": 691,
+    "discoveries": 8,
+    "samples": 0,
+    "dives": 26,
+    "haul": {
+     "cap": 33,
+     "ore": 80,
+     "D001": 1,
+     "spice": 28,
+     "meat": 36,
+     "stone": 58,
+     "eel": 18,
+     "O005": 1,
+     "relic": 11,
+     "crystal": 38,
+     "chip": 11,
+     "O007": 1,
+     "O008": 1,
+     "O010": 1,
+     "pearls": 3,
+     "antitoxin": 1,
+     "O025": 1,
+     "D116": 2,
+     "O039": 1,
+     "O030": 1,
+     "O028": 1,
+     "O029": 1
+    },
+    "seconds": 436.18,
+    "lateral_pct": 16.61,
+    "straight_pct": 81.31,
+    "median_lateral_pct": 7.26,
+    "no_lateral": 10,
+    "seen_per_dive": 1011.8,
+    "earned": 20381,
+    "purchases": {
+     "meat": 113,
+     "stone": 10,
+     "cap": 56,
+     "ore": 16,
+     "spice": 86,
+     "eel": 109,
+     "crystal": 14,
+     "chip": 7
+    },
+    "invoices": 91,
+    "supply_dives": 4,
+    "minerals_bought": 47,
+    "upgrades": {
+     "jet": [
+      4,
+      8,
+      22
+     ],
+     "rope": [
+      5,
+      11,
+      22
+     ],
+     "bit": [
+      5,
+      7,
+      11,
+      15,
+      17,
+      23,
+      23
+     ],
+     "hangar": [
+      5
+     ],
+     "stove": [
+      5,
+      10
+     ],
+     "seats": [
+      5,
+      10
+     ],
+     "armor": [
+      6,
+      13,
+      23
+     ],
+     "oxygen": [
+      6,
+      13,
+      23
+     ],
+     "pack": [
+      6,
+      13,
+      23
+     ],
+     "mask": [
+      7,
+      8,
+      17
+     ],
+     "drill": [
+      8,
+      15,
+      23
+     ],
+     "pulse": [
+      10,
+      17
+     ],
+     "lamp": [
+      11,
+      13,
+      17
+     ],
+     "rod": [
+      13,
+      13,
+      17
+     ],
+     "shell": [
+      13,
+      13,
+      18
+     ]
+    },
+    "repairs": [
+     7,
+     14
+    ],
+    "dishes_served": 256
+   },
+   "bands": {
+    "0–24 m": {
+     "active": 2069,
+     "steer": 494,
+     "attack": 71,
+     "straight": 1314,
+     "drill": 1809,
+     "seen": 1742,
+     "remote": 9,
+     "kills": 16,
+     "mined": 87,
+     "discoveries": 1,
+     "samples": 0,
+     "dives": 7,
+     "haul": {
+      "cap": 10,
+      "ore": 7,
+      "D001": 1,
+      "spice": 8,
+      "meat": 16,
+      "stone": 7,
+      "eel": 5,
+      "O005": 1,
+      "crystal": 1,
+      "relic": 2
+     },
+     "seconds": 34.48,
+     "lateral_pct": 23.88,
+     "straight_pct": 72.64,
+     "median_lateral_pct": 0.0,
+     "no_lateral": 5,
+     "seen_per_dive": 248.9
+    },
+    "25–52 m": {
+     "active": 3877,
+     "steer": 1013,
+     "attack": 133,
+     "straight": 2602,
+     "drill": 3643,
+     "seen": 3814,
+     "remote": 24,
+     "kills": 6,
+     "mined": 124,
+     "discoveries": 3,
+     "samples": 0,
+     "dives": 6,
+     "haul": {
+      "cap": 6,
+      "ore": 16,
+      "stone": 7,
+      "eel": 3,
+      "relic": 4,
+      "meat": 6,
+      "crystal": 4,
+      "spice": 1,
+      "chip": 2,
+      "O007": 1,
+      "O008": 1,
+      "O010": 1,
+      "pearls": 3
+     },
+     "seconds": 64.62,
+     "lateral_pct": 26.13,
+     "straight_pct": 71.42,
+     "median_lateral_pct": 12.45,
+     "no_lateral": 1,
+     "seen_per_dive": 635.7
+    },
+    "53–100 m": {
+     "active": 12416,
+     "steer": 1847,
+     "attack": 1128,
+     "straight": 8637,
+     "drill": 10548,
+     "seen": 11387,
+     "remote": 115,
+     "kills": 16,
+     "mined": 260,
+     "discoveries": 4,
+     "samples": 0,
+     "dives": 9,
+     "haul": {
+      "cap": 10,
+      "ore": 28,
+      "stone": 27,
+      "crystal": 16,
+      "chip": 6,
+      "spice": 15,
+      "meat": 10,
+      "eel": 9,
+      "antitoxin": 1,
+      "O025": 1,
+      "relic": 4
+     },
+     "seconds": 206.93,
+     "lateral_pct": 14.88,
+     "straight_pct": 81.88,
+     "median_lateral_pct": 5.72,
+     "no_lateral": 3,
+     "seen_per_dive": 1265.2
+    },
+    "101–140 m": {
+     "active": 7809,
+     "steer": 994,
+     "attack": 186,
+     "straight": 6352,
+     "drill": 7250,
+     "seen": 9364,
+     "remote": 44,
+     "kills": 7,
+     "mined": 220,
+     "discoveries": 0,
+     "samples": 0,
+     "dives": 4,
+     "haul": {
+      "cap": 7,
+      "ore": 29,
+      "stone": 17,
+      "crystal": 17,
+      "spice": 4,
+      "D116": 2,
+      "eel": 1,
+      "meat": 4,
+      "relic": 1,
+      "chip": 3,
+      "O039": 1,
+      "O030": 1,
+      "O028": 1,
+      "O029": 1
+     },
+     "seconds": 130.15,
+     "lateral_pct": 12.73,
+     "straight_pct": 87.61,
+     "median_lateral_pct": 11.8,
+     "no_lateral": 1,
+     "seen_per_dive": 2341.0
+    }
+   },
+   "objectives": {
+    "active": 25366,
+    "steer": 4348,
+    "attack": 1447,
+    "straight": 18171,
+    "drill": 22516,
+    "seen": 25297,
+    "remote": 192,
+    "kills": 36,
+    "mined": 628,
+    "discoveries": 8,
+    "samples": 0,
+    "dives": 22,
+    "haul": {
+     "cap": 28,
+     "ore": 76,
+     "meat": 27,
+     "stone": 54,
+     "eel": 14,
+     "O005": 1,
+     "relic": 9,
+     "crystal": 37,
+     "spice": 20,
+     "chip": 11,
+     "O007": 1,
+     "O008": 1,
+     "O010": 1,
+     "pearls": 3,
+     "antitoxin": 1,
+     "O025": 1,
+     "D116": 2,
+     "O039": 1,
+     "O030": 1,
+     "O028": 1,
+     "O029": 1
+    },
+    "seconds": 422.77,
+    "lateral_pct": 17.14,
+    "straight_pct": 80.7,
+    "median_lateral_pct": 9.9,
+    "no_lateral": 6,
+    "seen_per_dive": 1149.9
+   }
+  },
+  "after": {
+   "seed": 42,
+   "relief": 42,
+   "total": {
+    "active": 28937,
+    "steer": 5579,
+    "attack": 1626,
+    "straight": 19067,
+    "drill": 24108,
+    "seen": 26256,
+    "remote": 275,
+    "kills": 54,
+    "mined": 742,
+    "discoveries": 8,
+    "samples": 6,
+    "dives": 28,
+    "haul": {
+     "cap": 30,
+     "ore": 69,
+     "D001": 1,
+     "spice": 23,
+     "meat": 44,
+     "stone": 67,
+     "crystal": 3,
+     "O005": 4,
+     "O006": 5,
+     "eel": 7,
+     "O004": 2,
+     "O002": 1,
+     "O001": 4,
+     "relic": 1,
+     "O003": 3,
+     "O035": 1,
+     "O034": 1,
+     "O036": 2,
+     "pearls": 3,
+     "chip": 5,
+     "O007": 1,
+     "O025": 1,
+     "O027": 1,
+     "O026": 1,
+     "antitoxin": 1,
+     "O039": 1
+    },
+    "seconds": 482.28,
+    "lateral_pct": 19.28,
+    "straight_pct": 79.09,
+    "median_lateral_pct": 17.69,
+    "no_lateral": 1,
+    "seen_per_dive": 937.7,
+    "earned": 22563,
+    "purchases": {
+     "meat": 129,
+     "cap": 56,
+     "stone": 6,
+     "spice": 116,
+     "chip": 13,
+     "eel": 126,
+     "crystal": 29,
+     "ore": 11,
+     "relic": 1
+    },
+    "invoices": 108,
+    "supply_dives": 6,
+    "minerals_bought": 60,
+    "upgrades": {
+     "jet": [
+      4,
+      8,
+      23
+     ],
+     "rope": [
+      5,
+      12,
+      23
+     ],
+     "bit": [
+      5,
+      7,
+      12,
+      15,
+      18,
+      24,
+      24
+     ],
+     "hangar": [
+      5
+     ],
+     "stove": [
+      5,
+      10
+     ],
+     "seats": [
+      5,
+      11
+     ],
+     "armor": [
+      6,
+      14,
+      24
+     ],
+     "oxygen": [
+      6,
+      14,
+      24
+     ],
+     "pack": [
+      6,
+      14,
+      25
+     ],
+     "mask": [
+      7,
+      8,
+      18
+     ],
+     "drill": [
+      8,
+      16,
+      25
+     ],
+     "pulse": [
+      11,
+      18
+     ],
+     "lamp": [
+      12,
+      14,
+      18
+     ],
+     "rod": [
+      14,
+      14,
+      18
+     ],
+     "shell": [
+      14,
+      14,
+      19
+     ]
+    },
+    "repairs": [
+     7,
+     15
+    ],
+    "dishes_served": 276
+   },
+   "bands": {
+    "0–24 m": {
+     "active": 3779,
+     "steer": 932,
+     "attack": 157,
+     "straight": 1753,
+     "drill": 2697,
+     "seen": 2056,
+     "remote": 33,
+     "kills": 15,
+     "mined": 106,
+     "discoveries": 1,
+     "samples": 1,
+     "dives": 9,
+     "haul": {
+      "cap": 8,
+      "ore": 12,
+      "D001": 1,
+      "spice": 3,
+      "meat": 15,
+      "stone": 11,
+      "crystal": 2,
+      "O005": 3,
+      "O006": 4,
+      "eel": 1,
+      "O004": 1,
+      "O001": 1
+     },
+     "seconds": 62.98,
+     "lateral_pct": 24.66,
+     "straight_pct": 65.0,
+     "median_lateral_pct": 19.22,
+     "no_lateral": 1,
+     "seen_per_dive": 228.4
+    },
+    "25–52 m": {
+     "active": 5093,
+     "steer": 1367,
+     "attack": 442,
+     "straight": 2751,
+     "drill": 4077,
+     "seen": 4593,
+     "remote": 63,
+     "kills": 10,
+     "mined": 140,
+     "discoveries": 3,
+     "samples": 3,
+     "dives": 7,
+     "haul": {
+      "meat": 10,
+      "stone": 16,
+      "O002": 1,
+      "cap": 5,
+      "O001": 1,
+      "ore": 15,
+      "spice": 6,
+      "O004": 1,
+      "O006": 1,
+      "relic": 1,
+      "O003": 1,
+      "O035": 1,
+      "O034": 1,
+      "O036": 1,
+      "pearls": 3
+     },
+     "seconds": 84.88,
+     "lateral_pct": 26.84,
+     "straight_pct": 67.48,
+     "median_lateral_pct": 17.19,
+     "no_lateral": 0,
+     "seen_per_dive": 656.1
+    },
+    "53–100 m": {
+     "active": 9039,
+     "steer": 1537,
+     "attack": 435,
+     "straight": 6462,
+     "drill": 8023,
+     "seen": 8746,
+     "remote": 129,
+     "kills": 11,
+     "mined": 202,
+     "discoveries": 4,
+     "samples": 2,
+     "dives": 7,
+     "haul": {
+      "ore": 16,
+      "chip": 1,
+      "stone": 19,
+      "O007": 1,
+      "meat": 8,
+      "O025": 1,
+      "O027": 1,
+      "O026": 1,
+      "antitoxin": 1,
+      "cap": 10,
+      "O005": 1,
+      "spice": 6,
+      "eel": 3,
+      "crystal": 1
+     },
+     "seconds": 150.65,
+     "lateral_pct": 17.0,
+     "straight_pct": 80.54,
+     "median_lateral_pct": 6.83,
+     "no_lateral": 0,
+     "seen_per_dive": 1249.4
+    },
+    "101–140 m": {
+     "active": 11026,
+     "steer": 1743,
+     "attack": 592,
+     "straight": 8101,
+     "drill": 9311,
+     "seen": 10861,
+     "remote": 50,
+     "kills": 18,
+     "mined": 294,
+     "discoveries": 0,
+     "samples": 0,
+     "dives": 5,
+     "haul": {
+      "meat": 11,
+      "cap": 7,
+      "stone": 21,
+      "ore": 26,
+      "spice": 8,
+      "eel": 3,
+      "O036": 1,
+      "O003": 2,
+      "chip": 4,
+      "O001": 2,
+      "O039": 1
+     },
+     "seconds": 183.77,
+     "lateral_pct": 15.81,
+     "straight_pct": 87.0,
+     "median_lateral_pct": 20.73,
+     "no_lateral": 0,
+     "seen_per_dive": 2172.2
+    }
+   },
+   "objectives": {
+    "active": 26722,
+    "steer": 5179,
+    "attack": 1500,
+    "straight": 17902,
+    "drill": 22540,
+    "seen": 24929,
+    "remote": 249,
+    "kills": 44,
+    "mined": 668,
+    "discoveries": 8,
+    "samples": 5,
+    "dives": 22,
+    "haul": {
+     "meat": 34,
+     "ore": 64,
+     "O006": 3,
+     "stone": 59,
+     "cap": 26,
+     "O005": 2,
+     "O004": 2,
+     "O002": 1,
+     "O001": 3,
+     "spice": 20,
+     "relic": 1,
+     "O003": 3,
+     "O035": 1,
+     "O034": 1,
+     "O036": 2,
+     "pearls": 3,
+     "chip": 5,
+     "O007": 1,
+     "O025": 1,
+     "O027": 1,
+     "O026": 1,
+     "antitoxin": 1,
+     "eel": 6,
+     "crystal": 1,
+     "O039": 1
+    },
+    "seconds": 445.37,
+    "lateral_pct": 19.38,
+    "straight_pct": 79.42,
+    "median_lateral_pct": 12.26,
+    "no_lateral": 1,
+    "seen_per_dive": 1133.1
+   }
+  }
+ },
+ "field_encounters": [
+  {
+   "name": "百盏灯母",
+   "id": "B001",
+   "day": 29,
+   "dive": 1,
+   "start": 90,
+   "end": 466,
+   "hp": 801,
+   "called": true,
+   "robot": 210.0,
+   "air": 337.3061557756695
+  },
+  {
+   "name": "彩层背龟",
+   "id": "B002",
+   "day": 29,
+   "dive": 1,
+   "start": 660,
+   "end": 1156,
+   "hp": 801,
+   "called": true,
+   "robot": 210.0,
+   "air": 325.53133160700713
+  },
+  {
+   "name": "旱潮沙后",
+   "id": "B003",
+   "day": 29,
+   "dive": 1,
+   "start": 1357,
+   "end": 1973,
+   "hp": 843,
+   "called": true,
+   "robot": 210.0,
+   "air": 311.59322644201217
+  },
+  {
+   "name": "垂冠果王",
+   "id": "B004",
+   "day": 30,
+   "dive": 9,
+   "start": 831,
+   "end": 1513,
+   "hp": 843,
+   "called": true,
+   "robot": 143.0,
+   "air": 316.79055326767104
+  },
+  {
+   "name": "千滴石龙",
+   "id": "B005",
+   "day": 30,
+   "dive": 9,
+   "start": 1719,
+   "end": 2035,
+   "hp": 885,
+   "called": true,
+   "robot": 143.0,
+   "air": 307.87759442634086
+  },
+  {
+   "name": "七帆潮主",
+   "id": "B006",
+   "day": 30,
+   "dive": 9,
+   "start": 2236,
+   "end": 2948,
+   "hp": 885,
+   "called": true,
+   "robot": 143.0,
+   "air": 292.3040837960131
+  },
+  {
+   "name": "牵云伞君",
+   "id": "B007",
+   "day": 31,
+   "dive": 15,
+   "start": 318,
+   "end": 679,
+   "hp": 927,
+   "called": true,
+   "robot": 135.0,
+   "air": 338.1621771410022
+  },
+  {
+   "name": "白镜鹿皇",
+   "id": "B008",
+   "day": 31,
+   "dive": 15,
+   "start": 864,
+   "end": 1300,
+   "hp": 927,
+   "called": true,
+   "robot": 135.0,
+   "air": 327.56341901233947
+  },
+  {
+   "name": "溺星鲸",
+   "id": "B009",
+   "day": 31,
+   "dive": 15,
+   "start": 1498,
+   "end": 2174,
+   "hp": 969,
+   "called": true,
+   "robot": 135.0,
+   "air": 312.65365554401166
+  },
+  {
+   "name": "裂音蝶后",
+   "id": "B010",
+   "day": 32,
+   "dive": 23,
+   "start": 614,
+   "end": 990,
+   "hp": 969,
+   "called": true,
+   "robot": 140.0,
+   "air": 326.5012124576715
+  },
+  {
+   "name": "蚀月双生",
+   "id": "B011",
+   "day": 32,
+   "dive": 23,
+   "start": 1175,
+   "end": 1958,
+   "hp": 1011,
+   "called": true,
+   "robot": 140.0,
+   "air": 309.98810420501087
+  },
+  {
+   "name": "骨沼摆渡人",
+   "id": "B012",
+   "day": 32,
+   "dive": 23,
+   "start": 2162,
+   "end": 2882,
+   "hp": 1011,
+   "called": true,
+   "robot": 140.0,
+   "air": 294.2290993683494
+  },
+  {
+   "name": "极性雷鸟",
+   "id": "B013",
+   "day": 33,
+   "dive": 31,
+   "start": 481,
+   "end": 977,
+   "hp": 1053,
+   "called": true,
+   "robot": 169.0,
+   "air": 328.1448691806701
+  },
+  {
+   "name": "熔城母炉",
+   "id": "B015",
+   "day": 33,
+   "dive": 31,
+   "start": 1173,
+   "end": 1744,
+   "hp": 1095,
+   "called": true,
+   "robot": 169.0,
+   "air": 315.03365548500534
+  },
+  {
+   "name": "星核守夜钟",
+   "id": "B016",
+   "day": 33,
+   "dive": 31,
+   "start": 1955,
+   "end": 2530,
+   "hp": 1095,
+   "called": true,
+   "robot": 142.0,
+   "air": 301.61218519300917
+  }
+ ],
+ "gate": {
+  "air": 0,
+  "cause": "",
+  "core": 1,
+  "damage": 126000,
+  "dps": 97.77,
+  "effective": 946.08,
+  "elapsed": 1288.783,
+  "fixed": false,
+  "hits": 3942,
+  "hp": 224.0,
+  "hp_min": 190.0,
+  "initial": 126000,
+  "left": 0,
+  "med": 0,
+  "opening_air": 258.414106666666,
+  "opening_hp": 224.0,
+  "other": 173,
+  "oxygen": 341.563554615333,
+  "oxygen_min": 257.299272303666,
+  "peak": 83.7171401977539,
+  "pressure": 2.16666666666666,
+  "shields": 142,
+  "shots": 4969,
+  "travel": 97000.1171777099,
+  "victory": true,
+  "warden": "B014"
+ },
+ "side_vein": {
+  "morning": 29,
+  "shaft": 60,
+  "fork_m": 103,
+  "straight": {
+   "depth_m": 103,
+   "new_cells": 1075,
+   "catalog_value": 66,
+   "seconds": 25.83
+  },
+  "east": {
+   "depth_m": 115,
+   "new_cells": 1724,
+   "catalog_value": 866,
+   "seconds": 51.93,
+   "includes_combat": true,
+   "sample_depth_m": 102
+  }
+ }
+}

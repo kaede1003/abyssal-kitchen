@@ -18,6 +18,18 @@ const FIELDS:=[
 	["spice",11,12,40,3,6,.20,0],["eel",11,13,68,3,5,.14,0],
 	["chip",8,25,75,2,3,.11,0],["relic",9,24,76,2,4,.18,0]
 ]
+# Relative abundance, first depth, area range and preferred host biomes.
+# Birth depth is absolute so a shuffled upper biome cannot grant late ore.
+const DISTRICTS:=[
+	["crystal",18,20,5,13,[5,8,10,13,16]],
+	["chip",6,38,2,4,[10,13,14,15]],
+	["relic",6,46,2,4,[9,11,14,16]],
+	["eel",8,13,3,5,[5,6,9]],
+	["spice",9,9,3,6,[3,4,7,15]],
+	["cap",14,5,3,7,[1,4,7,12]],
+	["ore",22,5,6,14,[2,3,13,15]],
+	["stone",18,5,6,14,[1,2,5,8,14]]
+]
 var mine
 var rng:=RandomNumberGenerator.new()
 var strata:=FastNoiseLite.new()
@@ -27,8 +39,9 @@ var margin:Dictionary={}
 func generate(field)->void:
 	mine=field
 	margin.clear()
-	rng.seed=hash(Vector2i(mine.seed_id,56539))
-	strata.seed=absi(mine.seed_id%2147483629)
+	var seed_key:int=mine.relief_seed if mine.relief_seed>0 else mine.seed_id
+	rng.seed=hash(Vector2i(seed_key,56539))
+	strata.seed=absi(seed_key%2147483629)
 	strata.frequency=.038
 	strata.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	strata.fractal_octaves=2
@@ -37,6 +50,10 @@ func generate(field)->void:
 	# real profiles without inheriting the old single-cell decorations.
 	for i in mine._grid.size():
 		if mine._grid[i] in MATERIALS:mine._grid[i]="rock"
+	if field.continental and field.relief_seed>0:
+		_regional()
+		mine=null
+		return
 	for j in mine.stops.size():
 		var origin:int=mine.stops[j]
 		var quay:Vector2i=mine._nurseries[j]
@@ -243,3 +260,99 @@ func _range(spec:Array)->void:
 			if cluster.size()<int(spec[4]):continue
 			for q in cluster:_stamp(q,mat,spec[7])
 			break
+
+# A crystal outcrop or ancient part is valuable enough to leave the rope
+# for. Restrict the complete lens to one side of the nearest well. Leave
+# the occasional common material in the drilling path to invite a detour.
+func _regional()->void:
+	var home:int=mine.stops.find(0)
+	_port(0,mine._nurseries[home].y+1)
+	_foundry()
+	# A first glimpse below the nursery. Later blue outcrops follow widely
+	# spaced contacts with independent depth and direction along each bank.
+	_blue_contact(0,true)
+	for side:int in [-1,1]:
+		var x:=rng.randi_range(26,47)
+		while x<mine.half_width-3:
+			_blue_contact(side*x,false)
+			x+=rng.randi_range(33,56)
+	var scale:float=float(mine.width*mine.depth)/(97.*80.)
+	for spec in DISTRICTS:
+		var count:=roundi(float(spec[1])*scale)
+		for j in count:
+			_prospect(spec)
+
+
+func _bank(p:Vector2i,bounds:Rect2i)->Rect2i:
+	var left:=bounds.position.x
+	var right:=bounds.end.x
+	for well:int in mine.stops:
+		if well<p.x:left=maxi(left,well+2)
+		else:
+			right=mini(right,well-1)
+			break
+	return Rect2i(left,bounds.position.y,right-left,bounds.size.y)
+
+
+func _blue_contact(center:int,first:bool)->void:
+	var min_depth:=11 if first else rng.randi_range(22,38)
+	var bounds:=Rect2i(maxi(center-9,1-mine.half_width),min_depth,19,8 if first else 10)
+	var options:Array[Vector2i]=[]
+	var exposed:Array[Vector2i]=[]
+	for x in range(bounds.position.x,mini(bounds.end.x,mine.half_width)):
+		if x in mine.stops or x-1 in mine.stops or x+1 in mine.stops:continue
+		for y in range(min_depth,bounds.end.y):
+			var p:=Vector2i(x,y)
+			if not _rock(p) or margin.has(p):continue
+			options.append(p)
+			if mine.tile(x,y-1) in ["air","water"]:exposed.append(p)
+	var best:Array[Vector2i]=[]
+	for trial in mini(36,options.size()):
+		var pool:=exposed if trial<6 and exposed.size()>0 else options
+		var origin:=pool[rng.randi_range(0,pool.size()-1)]
+		var axis:=Vector2.from_angle(rng.randf_range(-.58,.58))
+		var patch:=_lens(origin,axis,rng.randi_range(5,9),_bank(origin,bounds),true,.33)
+		if patch.size()>best.size():best=patch
+		if best.size()>=5:break
+	if best.size()>=3:
+		for p in best:_stamp(p,"crystal",0)
+
+
+func _prospect(spec:Array)->void:
+	var kind:String=spec[0]
+	var precious:=kind in ["crystal","chip","relic"]
+	var crop:=kind in ["cap","spice","eel"]
+	var bounds:=Rect2i(1-mine.half_width,spec[2],mine.width-2,mine.depth-1-spec[2])
+	# Several candidate host rocks compete. Water or exposed cave walls
+	# favour living roots. A broad noise field divides rich and barren banks.
+	var best:=-INF
+	var origin:=Vector2i.ZERO
+	var viable:=0
+	for probe in 52:
+		var p:=Vector2i(rng.randi_range(bounds.position.x,bounds.end.x-1),
+				rng.randi_range(bounds.position.y,bounds.end.y-1))
+		if margin.has(p) or not _rock(p):continue
+		var distance:=10-absi(posmod(p.x+10,20)-10)
+		if absi(p.x)<20:distance=5-absi(posmod(p.x+5,10)-5)
+		if precious and distance<3:continue
+		var zone:int=mine.mainland.zones[mine.mainland._band(p.y)]
+		var score:=rng.randf()+strata.get_noise_2d(p.x*.66,p.y+spec[2]*3)*1.35
+		if zone in spec[5]:score+=1.18
+		if crop and kind!="eel":score-=.007*p.y
+		if distance>=4:score+=.2
+		for step:Vector2i in AXES:
+			var tile:String=mine.tile(p.x+step.x,p.y+step.y)
+			if tile=="water" and kind=="eel":score+=3.
+			elif tile=="air":score+=.5 if crop else .18
+		if score>best:
+			best=score
+			origin=p
+		viable+=1
+		if viable==6:break
+	if viable==0:return
+	if precious:bounds=_bank(origin,bounds)
+	var strike:=strata.get_noise_2d(origin.x,origin.y)*1.32
+	var area:=rng.randi_range(spec[3],spec[4])
+	var patch:=_lens(origin,Vector2.from_angle(strike),area,bounds,true,.27)
+	if patch.size()<maxi(2,int(spec[3])-2):return
+	for p in patch:_stamp(p,kind,3 if crop else 0)

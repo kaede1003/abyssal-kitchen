@@ -49,9 +49,12 @@ static func item(c: CanvasItem, p: Vector2, id: String, size: float = 1.0, tint:
 	r.finish()
 
 
-static func guest(c: CanvasItem, p: Vector2, t: float, kind: String, facing: int = 1, action: String = "idle", size: float = 1.0) -> void:
+static func guest(c: CanvasItem, p: Vector2, t: float, kind: String, facing: int = 1, action: String = "idle", size: float = 1.0, settle := 0.0) -> void:
 	var r := Rig.new(c, p, facing, size)
-	Guests.pose(r, t, kind, action)
+	# The diner atlas is articulated at 4x density. Preserve subpixel steps
+	# across the ramp instead of snapping the whole rig to a projected grid.
+	r.basis.origin = p
+	Guests.pose(r, t, kind, action, settle)
 	r.finish()
 
 

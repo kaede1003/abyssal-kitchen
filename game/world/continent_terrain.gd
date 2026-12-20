@@ -1,6 +1,7 @@
 extends RefCounted
 ## One continuous XY slice. A band shares its walls and fluid solver with
 ## its neighbours. Changing horizons never changes the seed or the camera.
+const Karst = preload("res://game/world/karst.gd")
 const Laws=preload("res://game/world/planet_laws.gd")
 const Habitats = preload("res://game/world/habitats.gd")
 var elites: Array[Vector2i]
@@ -45,7 +46,7 @@ func _init(field, sites: Array[Vector2i]) -> void:
 	elites = layout.chart.hunts
 	starts = layout.starts
 	zones = layout.zones
-	_rng.seed = hash(Vector2i(seed_id, 4591))
+	_rng.seed = hash(Vector2i(field.relief_seed if field.relief_seed > 0 else seed_id, 4591))
 	_reserved.append(Rect2i(gate-Vector2i(12,5),Vector2i(25,20)))
 	_reserved.append(Rect2i(-8,1,18,14))
 	for p in points + elites:
@@ -252,7 +253,7 @@ func _basin(cave, band: int, center: int, width: int, liquid: String, deep: bool
 				cave._put(edge, y, "rock")
 
 
-func shape(cave) -> void:
+func _legacy(cave) -> void:
 	for band in 16:
 		_road(band)
 	for band in 15:
@@ -264,6 +265,15 @@ func shape(cave) -> void:
 			_pocket(cave,band,x,kind)
 			x += _rng.randi_range(11,17) if kind != 9 else _rng.randi_range(17,23)
 		_walk(cave,band)
+
+
+func shape(cave) -> void:
+	# Saved excavations are sparse deltas, so legacy maps must retain both
+	# their original sequence of random draws and every original empty cell.
+	if cave.relief_seed > 0:
+		Karst.new().carve(cave,self)
+	else:
+		_legacy(cave)
 	for spec in _pools:
 		_basin(cave,spec[0],spec[1],spec[2],spec[3],spec[4])
 	cave._nurseries.clear()

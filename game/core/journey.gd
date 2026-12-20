@@ -132,6 +132,7 @@ static func collect(game,dinner:=false)->void:
 
 
 static func valid_field(w:Dictionary)->bool:
+	if not preload("res://game/world/assay.gd").valid(w):return false
 	if w.has("journey") and not w.journey is bool:return false
 	if w.has("law_seed") and (not w.law_seed is int or w.law_seed<1):return false
 	if not w.get("law_marks",{}) is Dictionary:return false

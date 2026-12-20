@@ -1233,7 +1233,10 @@ func _excavate(cell: Vector2i, blast: bool) -> void:
 			cave.get("sites").mined(self, cell, blast)
 		cave.dig(cell.x, cell.y)
 		if kind in Caverns.DEPOSITS:
+			var previous:=Game.count(kind,true)
 			award(kind, 1, pos)
+			if not blast and Game.count(kind,true)>previous:
+				preload("res://game/world/assay.gd").collect(self,cell,kind)
 			if not blast and kind in ["ore","stone","crystal","chip","relic"]:
 				_survey_seam(cell,kind)
 				if kind=="crystal":fauna.free_guard.grant(self)

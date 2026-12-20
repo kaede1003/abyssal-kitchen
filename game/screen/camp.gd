@@ -20,9 +20,15 @@ func _ready() -> void:
 	view = Surface.new()
 	add_child(view)
 	hud = UI.layer(self)
+	view.instruments.connect(_show_instruments)
 	rebuild()
 	if not Game.s.debrief.is_empty():
 		_debrief()
+
+func _show_instruments(alpha:float)->void:
+	hud.modulate.a=alpha
+	hud.visible=alpha>.01 and not is_instance_valid(overlay)
+
 
 func rebuild()->void:
 	UI.clear(hud)
@@ -179,7 +185,7 @@ func _goal() -> Array:
 	if s.clues==2:
 		return ["signal","星际来客  ·  2 / 3","有机库了。今晚招待一位星际客人，并让至少 3 位食客满意。"]
 	if s.mode=="story" and s.world.get("district",0)>0 and s.repaired==3 and not Game.Districts.home_clear(s):
-		return ["core","返回着陆坡","还需击败着陆坡的古门守卫。地表移泊回到着陆坡，再从古门进入。"]
+		return ["core","返回着陆坡","还需击败着陆坡的古门守卫。从地表返回着陆坡，再从古门进入。"]
 	if Game.Districts.needs_route(s):
 		var next:=Game.Journey.recommended(s)
 		var limit:=preload("res://game/core/outfit.gd").depth_limit(s)
@@ -251,13 +257,9 @@ func move_to_district(index:int,aim_dir:=0)->void:
 	if not count or Game.s.evening:return
 	var old:=int(Game.s.world.district)
 	if index==old or index<0 or index>count:return
+	var departure:=Game.cave_seed()
 	if not Game.move_district(index):return
-	# The move belongs to the surface. Re-use the folding VTOL animation,
-	# keeping the same restaurant and the day's stock.
-	view.old_camera=view.camera
-	view.moving_time=view.HOP
-	view.aim=aim_dir if aim_dir!=0 else (1 if index>old else -1)
-	Sound.fx("servo")
+	view.transfer(departure,aim_dir if aim_dir!=0 else (1 if index>old else -1))
 	if is_instance_valid(overlay) and modal_id=="district":
 		close_modal()
 	else:

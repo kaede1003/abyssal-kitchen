@@ -139,7 +139,7 @@ func manual()->void:
 	page.gamepad=true
 	page.chapter=0
 	page._turn(3)
-	check(page.chapter==3 and "沿岸移泊" in page._paper.accessibility_description and "LB" in page._paper.accessibility_description,"M5 Coastal Hearth chapter in manual (gamepad)")
+	check(page.chapter==3 and "沿岸矿区" in page._paper.accessibility_description and "LB" in page._paper.accessibility_description,"M5 Coastal Hearth chapter in manual (gamepad)")
 	await snap("pad-manual-m5")
 	tap(JOY_BUTTON_X)
 	check(not page.gamepad and "复燃遗灶" in page._paper.accessibility_description and "舰载工艺" in page._paper.accessibility_description,"M5 Coastal Hearth chapter in manual (keyboard)")

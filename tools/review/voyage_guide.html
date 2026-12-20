@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>深渊厨房 · 从坠机到星海</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ice:#85ebd8;--gold:#ffd17e;--soft:#b5cbdf;--ink:#101e30}
+body{margin:0;background:#0b1525;color:#fbf7eb;font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:1120px;width:92%;padding:46px 0 80px}
+small{font-size:14px;letter-spacing:.12em;color:var(--ice)}
+h1{line-height:1.15;font-size:clamp(30px,5vw,52px);margin:.38em 0 .35em}
+p{margin:.4em 0;color:var(--soft)}
+h2{margin:30px 0 10px;font-size:17px}
+kbd{font:inherit;font-weight:bold;color:#fff3d4}
+#top{position:relative;border-bottom:1px solid #3a4f66;padding-bottom:24px}
+#top svg{position:absolute;right:0;bottom:35px;width:29%;max-width:270px}
+#meta{font-size:19px;color:var(--gold)}
+nav{display:flex;gap:7px;flex-wrap:wrap}
+button,input,select{font:inherit;color:inherit;background:#132b42;border:1px solid #344e68;border-radius:6px;padding:8px 13px}
+button{cursor:pointer}button:hover,button:focus-visible{border-color:var(--ice);background:#183a50}
+b{color:var(--gold);margin-right:.55em}
+#controls{background:#0b1525f7;position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;padding:17px 0;border-bottom:1px solid #49637b}
+input{width:100%;min-width:0}#total{flex-shrink:0;color:var(--ice)}
+li{display:grid;align-items:center;grid-template-columns:58px 74px 100px 1fr 90px;gap:10px;padding:13px 10px;border-bottom:1px solid #223951;scroll-margin-top:91px}
+ol{margin:0;padding:0}li:nth-child(odd){background:#0f1d30}li:hover{background:#163049}
+li em{font-style:normal;font-size:14px;color:var(--ice)}
+li span,li time{font-size:15px;color:var(--soft)}li time{text-align:right}
+li i{font-size:13px;font-style:normal;margin-left:15px;color:var(--gold)}
+li.selected{background:#213b4d;box-shadow:inset 3px 0 var(--gold)}
+#empty{text-align:center;padding:24px}
+footer{margin-top:22px;color:var(--soft)}
+@media(max-width:840px){#top svg{display:none}li{grid-template-columns:45px 66px 75px 1fr 64px;font-size:15px;gap:5px}}
+@media(max-width:620px){main{padding-top:23px}#meta{font-size:16px}#controls{flex-wrap:wrap;gap:6px;padding:10px 0}#total{font-size:14px}input{flex:1}button,select,input{font-size:14px;padding:7px 9px}li{grid-template-columns:46px 1fr 1fr 63px;padding:12px 9px;gap:6px}li div{grid-column:1/-1;grid-row:2}li i{display:block;margin:3px 0}li span,li time{font-size:14px}}
+</style>
+<main>
+<header id="top"><small>深渊厨房　/　航行录像 01</small>
+<h1>从坠机到星海</h1><p id="meta">@@TITLE@@</p>
+<p>游戏内按 <kbd>F8</kbd> 播放录像，点击播放栏中的片名，按这里的页码和章号选章。</p>
+<svg viewBox="0 0 202 85" shape-rendering="crispEdges" aria-hidden="true">
+<path stroke="#58718a" fill="none" stroke-dasharray="3 5" d="M8 65Q54 18 150 41"/>
+<g fill="#bce6f5"><path d="M53 12h2v9h-2zM50 15h8v2h-8zM91 67h2v7h-2zM88 69h8v2h-8zM175 6h3v3h-3zM14 40h3v3h-3zM119 18h2v2h-2z"/></g>
+<g fill="#315176"><path d="M134 23h10v-6h15v5h10v8h6v11h4v13h-5v8h-7v7h-28v-6h-7v-7h-5V36h7z"/></g>
+<path fill="#62cebf" d="M134 23h10v-6h15v5h10v8h6v11h-8v-4h-8v5h-7v7h-8v11h-6v-5h-6v-7h-5V36h7z"/>
+<path fill="#e6f8cb" d="M134 24h10v-6h15v5h7v4h-15v5h-12v-4h-5zM137 34h6v4h-6z"/>
+<path d="M128 43l-18 10h18l52-13 14-8-19 1" stroke="#ffcb75" stroke-width="2" fill="none"/>
+<g transform="translate(32 39) rotate(-19)"><path fill="#ed754c" d="M2 5h22V0h19v5h10v6h7v8H9z"/><path fill="#fbe8bf" d="M0 5h42v5h11v5H8z"/><path fill="#5ae5ed" d="M35 3h8v5h-8zM6 12H-8v3H6z"/></g>
+</svg></header>
+<h2>定位关键章节</h2><nav>@@TAGS@@</nav>
+<div id="controls"><input id="q" type="search" placeholder="搜索名称、天数或章号" aria-label="搜索名称、天数或章号"><select id="kind" aria-label="场景"><option value="">全部场景</option></select><output id="total"></output></div>
+<ol id="list"></ol><p id="empty" hidden>没有匹配的章节</p>
+<footer>每页 7 章。左边为章号、页码和录像起点，右边为章节时长。Tab 时间为本章内打开地图的时刻。<br>本页用于定位，实际重播在游戏内进行。空格暂停，左右方向键换章，+ / − 调速。</footer>
+</main>
+<script>
+const rows=@@ROWS@@;
+const find=id=>document.getElementById(id),q=find('q'),kind=find('kind'),list=find('list');
+for(const scene of new Set(rows.map(r=>r[4])))kind.add(new Option(scene,scene));
+function add(el,tag,content){let item=document.createElement(tag);item.textContent=content;el.appendChild(item);return item}
+function render(){
+ const term=q.value.trim().toLowerCase(),frag=document.createDocumentFragment();
+ let shown=0;
+ for(const [n,page,at,title,scene,len,tab] of rows){
+  if(kind.value && scene!==kind.value)continue;
+  if(term && !(term.match(/^\d+$/)?n===Number(term):title.toLowerCase().includes(term)))continue;
+  const li=document.createElement('li');li.id='ch'+n;
+  add(li,'b',String(n).padStart(3,'0'));add(li,'em','第 '+page+' 页');add(li,'span',at);
+  const caption=add(li,'div',title);if(tab)add(caption,'i','Tab +'+tab);add(li,'time',len);frag.appendChild(li);shown++;
+ }
+ list.replaceChildren(frag);find('total').textContent=shown+' 章';find('empty').hidden=shown>0
+}
+q.addEventListener('input',render);kind.addEventListener('change',render);
+for(const b of document.querySelectorAll('[data-chapter]'))b.onclick=()=>{
+ q.value='';kind.value='';render();const row=find('ch'+b.dataset.chapter);row.className='selected';row.scrollIntoView({block:'center'})
+};
+render()
+</script>
+</html>

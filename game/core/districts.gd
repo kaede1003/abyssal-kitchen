@@ -94,6 +94,7 @@ static func _unpack(entry:Dictionary,storage)->Dictionary:
 	if not field.get("district") is int or not field.get("theme") is int:return {}
 	if field.district<0 or field.district>=TOTAL or field.theme<1 or field.theme>16:return {}
 	if field.continent.get("version")!=1 or not field.continent.get("story") is bool:return {}
+	if not Route.valid_relief(field.continent):return {}
 	if field.continent.has("routes") and (field.continent.routes!=Route.REVISION or field.continent.story):return {}
 	return parsed
 
@@ -116,6 +117,8 @@ static func move(game,index:int)->bool:
 		var region:=theme(s,index)
 		loaded={"field":{"continent":Route.chart(false),"district":index,"theme":region},
 			"boss":false,"guard":"B%03d"%region}
+		if s.world.continent.has("relief"):
+			loaded.field.continent.relief=s.world.continent.relief
 	var record:=_pack(s.world,s)
 	if record.is_empty():return false
 	snapshot(s)
@@ -133,7 +136,7 @@ static func move(game,index:int)->bool:
 	s.site_x=0
 	s.debrief={}
 	game._prepare_biomes()
-	game.log_line("移泊 · "+NAMES[index])
+	game.log_line(("主厨出发 · " if s.mode=="story" else "移泊 · ")+NAMES[index])
 	game.save_game()
 	return true
 

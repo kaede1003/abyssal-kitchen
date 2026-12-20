@@ -54,7 +54,7 @@ static func _spark(c: CanvasItem, p: Vector2, col: Color, radius: float = 3.0) -
 	c.draw_rect(Rect2(q - Vector2.ONE, Vector2(2.0, 2.0)), Color("fffff0"))
 
 
-static func pose(r: Rig, t: float, kind: String, action: String) -> void:
+static func pose(r: Rig, t: float, kind: String, action: String, settle := 0.0) -> void:
 	if not Layout.DINER_INFO.has(kind):
 		kind = "moss"
 	var c := r.canvas
@@ -64,7 +64,7 @@ static func pose(r: Rig, t: float, kind: String, action: String) -> void:
 	var angry := action == "mad"
 	var eat := action == "eat"
 	var cooking := action == "cook"
-	var seated := action == "sit" or eat
+	var seated := 1.0 if action == "sit" or eat else settle if walk else 0.0
 	var cycle := t * 11.0
 	var bite := smoothstep(-0.65, 0.86, sin(t * 6.7)) if eat else 0.0
 	var blink := fposmod(t + float(kind.length()) * 0.36, 3.9) < 0.13 or bite > 0.78
@@ -75,8 +75,10 @@ static func pose(r: Rig, t: float, kind: String, action: String) -> void:
 	var lean := sin(t * 3.2) * 0.025
 	var shake_x := 0.0
 	if walk:
-		bob = -absf(cos(cycle)) * 4.2
-		lean = 0.06 + sin(cycle) * 0.03
+		# Transfer weight between feet, easing into a bent-knee seated pose.
+		# Using a smooth two-beat arc avoids a bump at each passing foot.
+		bob = lerpf(-4.4 * pow(cos(cycle), 2.0), 6.0 + sin(t * 3.2) * 1.1, seated)
+		lean = lerpf(0.06 + sin(cycle) * 0.03, 0.015, seated)
 	elif angry:
 		bob = -maxf(0.0, sin(t * 17.0)) * 7.2
 		lean = 0.05 + 0.07 * cos(t * 17.0)
@@ -84,7 +86,7 @@ static func pose(r: Rig, t: float, kind: String, action: String) -> void:
 	elif cooking:
 		bob = sin(t * 6.0) * 2.2
 		lean = 0.04 + sin(t * 6.0) * 0.045
-	elif seated:
+	elif seated > 0.0:
 		bob = 6.0 + sin(t * 3.2) * 1.1
 		lean = 0.05 * bite if eat else 0.015
 
@@ -127,7 +129,7 @@ static func _anger(c: CanvasItem, hd: Transform2D, pos: Vector2, ink: Color) -> 
 
 
 static func _humanoid(c: CanvasItem, hd: Transform2D, t: float, kind: String, info: Array, ink: Color,
-		blink: bool, walk: bool, angry: bool, eat: bool, cooking: bool, seated: bool,
+		blink: bool, walk: bool, angry: bool, eat: bool, cooking: bool, seated: float,
 		cycle: float, bite: float, bob: float, lean: float, shake_x: float, body_scale: Vector2) -> void:
 	var neck_y: float = float(info[2])
 	var leg_y: float = float(info[3])
@@ -148,9 +150,9 @@ static func _humanoid(c: CanvasItem, hd: Transform2D, t: float, kind: String, in
 			var lift := maxf(0.0, float(side) * cos(cycle)) if walk else 0.0
 			var l_shift := Vector2(shake_x + stride * 4.5, -lift * 5.2)
 			var l_rot := -stride * 0.24
-			if seated:
-				l_shift = Vector2(5.0, -2.5)
-				l_rot = -0.18
+			if seated > 0.0:
+				l_shift = l_shift.lerp(Vector2(5.0, -2.5), seated)
+				l_rot = lerpf(l_rot, -0.18, seated)
 			elif angry:
 				l_shift.y += bob * 0.65
 			var l_xf := _pivot(Transform2D.IDENTITY, Vector2(float(side) * 6.0, leg_y), l_rot, Vector2.ONE, l_shift)
@@ -172,8 +174,8 @@ static func _humanoid(c: CanvasItem, hd: Transform2D, t: float, kind: String, in
 	var head_shift := Vector2.ZERO
 	var head_scale := Vector2.ONE
 	if walk:
-		head_rot = sin(cycle - 0.6) * 0.045
-		head_shift.y = -absf(cos(cycle - 0.35)) * 1.2
+		head_rot = lerpf(sin(cycle - 0.6) * 0.045, head_rot, seated)
+		head_shift.y = -pow(cos(cycle - 0.35), 2.0) * 1.2 * (1.0 - seated)
 	elif eat:
 		head_rot = 0.07 * bite
 		head_shift = Vector2(1.4 * bite, 2.2 * bite)
@@ -192,12 +194,12 @@ static func _humanoid(c: CanvasItem, hd: Transform2D, t: float, kind: String, in
 
 
 static func _slug(c: CanvasItem, hd: Transform2D, t: float, info: Array, ink: Color,
-		blink: bool, walk: bool, angry: bool, eat: bool, seated: bool, bite: float) -> void:
-	var crawl := sin(t * (7.2 if walk else 2.9))
+		blink: bool, walk: bool, angry: bool, eat: bool, seated: float, bite: float) -> void:
+	var crawl := lerpf(sin(t * (7.2 if walk else 2.9)), sin(t * 2.9), seated)
 	var slide_x := crawl * (4.2 if walk else 0.9)
 	var sx := 1.0 + crawl * (0.065 if walk else 0.022)
 	var sy := 1.0 - crawl * (0.05 if walk else 0.02)
-	var dy := 5.0 if seated else 0.0
+	var dy := 5.0 * seated
 	if angry:
 		dy -= maxf(0.0, sin(t * 16.0)) * 5.5
 		slide_x += sin(t * 32.0) * 1.6
@@ -226,9 +228,9 @@ static func _slug(c: CanvasItem, hd: Transform2D, t: float, info: Array, ink: Co
 
 
 static func _jelly(c: CanvasItem, hd: Transform2D, t: float, info: Array, ink: Color,
-		blink: bool, walk: bool, angry: bool, eat: bool, seated: bool, bite: float) -> void:
+		blink: bool, walk: bool, angry: bool, eat: bool, seated: float, bite: float) -> void:
 	var pulse := t * (7.0 if walk else 3.8)
-	var float_y := -5.0 + sin(pulse) * 4.5 + (5.0 if seated else 0.0)
+	var float_y := -5.0 + lerpf(sin(pulse), sin(t * 3.8), seated) * 4.5 + 5.0 * seated
 	if angry:
 		float_y -= maxf(0.0, sin(t * 17.0)) * 5.5
 	var sx := 1.0 + 0.048 * cos(pulse)

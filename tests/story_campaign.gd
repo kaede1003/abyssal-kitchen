@@ -530,10 +530,12 @@ func _reach(d,item:Dictionary,station:bool)->bool:
 	var cell:=Vector2i(item.x,item.y)
 	var p:Vector2=d.center_of(cell)
 	var wedge:=relic_route and id=="forge"
+	var branch:=preload("res://tests/branch_pilot.gd").new()
 	for i in (4800 if station else 4200):
 		if d.hp<=0 or not d.card.is_empty():break
 		if d.hp<d.hp_max*.45 and Game.s.consumables.med>0:d.use_supply("med")
 		if d.oxygen<24 and Game.s.consumables.air>0:d.use_supply("air")
+		if not wedge and not item.get("reef",false) and branch.steer(d,cell.y):continue
 		if item.get("reef",false) and not d.reef.parts[item.index].task.is_empty():
 			return _check(d.actor.distance_to(p)<=42.,"Approach the reef before activation")
 		if item.get("wild",false) and not d.wilds.parts[item.index].task.is_empty():
@@ -610,6 +612,26 @@ func _steer_to(d,goal:Vector2)->void:
 	var cut:=Vector2(steer,0) if steer else (Vector2.DOWN if offset.y>15 else Vector2.ZERO)
 	if offset.y< -14 and not reel:d.jet_tap()
 	d.advance(DT,steer,offset.y>16,reel,cut)
+
+
+func _beacon_step(d,goal:Vector2,tick:int)->void:
+	# Pulling a bent line under a side overhang walks the operator away
+	# from the beacon. Aim through the lip and use legs or a short burst.
+	var v:Vector2=goal-d.actor
+	var side:=signi(roundi(v.x)) if absf(v.x)>5. else 0
+	var cut:=v.normalized()
+	var climb:=v.y< -10.
+	if absf(v.x)>30. and absf(v.y)<20.:cut=Vector2(side,0)
+	if climb and d.jet_fuel<.12 and d.grounded:
+		if v.y> -56.:_press(d,KEY_SPACE)
+		else:
+			d.advance(DT,0,false,false,cut)
+			return
+	if climb and d.wet() and d.vel.y> -40. and tick%12==0:_press(d,KEY_SPACE)
+	var reel:bool=climb and d.jet_fuel<.08 and not d.wet() and v.y< -56. and not d.grounded
+	d.jet_held=climb and not reel and d.jet_fuel>0. and d.vel.y> -100.
+	d.advance(DT,side,v.y>14.,reel,cut)
+	d.jet_held=false
 
 
 func _plan()->Array:
@@ -699,8 +721,10 @@ func _operate(d,site:Dictionary)->bool:
 					if absf(p.y-d.actor.y)>18:_steer_to(d,p)
 					else:d.advance(DT,0,false,false,Vector2.ZERO,Vector2.UP)
 				3:
-					if d.actor.distance_to(pod.marker())<23:_press(d,KEY_E)
-					_steer_to(d,pod.marker())
+					if tick%120==0 and "--trace" in OS.get_cmdline_user_args():
+						print("Beacon ",tick," ",pod.phase," ",d.actor," target ",pod.marker()," jet ",d.jet_fuel," wet ",d.wet()," floor ",d.grounded," drill ",d.drill_cell)
+					if d.actor.distance_to(pod.marker())<25:_press(d,KEY_E)
+					_beacon_step(d,pod.marker(),tick)
 		if film.due(DT):await film.sample()
 	var ready:bool=d.trials.task.get("returning",false) if site.trial else pod.returning
 	print("Coast ",site.id," · sector ",site.port," well ",site.x," · day ",Game.s.day," · ",d.actor," clearance ",ready)
@@ -729,7 +753,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 	var shaft:int=0
 	if foraging:
 		var wells:=FRESH_WELLS if wilds and _spread_upgrades() and not relic_route else WELLS
-		shaft=wells[days_mined%wells.size()] if Game.s.mode=="story" else 0
+		shaft=wells[days_mined%wells.size()] if Game.s.mode=="story" else 20
 		days_mined+=1
 	else:
 		if not station.is_empty():shaft=station.x
@@ -769,6 +793,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 	var fight:GateTiming
 	var sorted:=false
 	var depth_limit:=mini(Kit.depth_limit(Game.s)-1,16+9*mini(3,(days_mined-1)/WELLS.size()))
+	var branch:=preload("res://tests/branch_pilot.gd").new()
 	var blasted:=false
 	var stuck:=0
 	var best:=0
@@ -777,6 +802,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 		if film.enabled and film.due(DT,1. if d.fauna.boss_active else (1.35 if _unique else 3.6)):
 			await film.sample(1,d.fauna.boss_active)
 		if d.hp<=0 or not d.card.is_empty() or (boss and Game.s.boss_dead):break
+		if foraging and branch.steer(d,depth_limit+2,true):continue
 		if foraging:
 			if i%16==0 and d.life:d.interact_life()
 			if d.depth>=depth_limit-3 and not blasted and Game.s.consumables.bomb>0:
@@ -784,7 +810,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 				blasted=true
 			# A previous assignment may already have opened this shaft.
 			# Probe below the empty section, keeping the same safety limits.
-			if d.hp<=d.hp_max*.45 or i>=660 or stuck>132:break
+			if d.hp<=d.hp_max*.45 or i>=1180 or stuck>195:break
 			if d.depth>=depth_limit and (not chapters or not Game.s.bag.is_empty() or d.depth>=Kit.depth_limit(Game.s)-1):break
 			if d.depth>best:
 				stuck=0
@@ -801,7 +827,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 			var item:String=d.harvest.IDS[BEDS[goal]]
 			var offset:Vector2=d.center_of(bed)-d.actor
 			if offset.length()<=35 and d.interact_bed(bed) and Game.count(item,true)>0:break
-			if d.actor.y<d.TILE*(goal-2.5):d.advance(DT,0,true,false,Vector2.DOWN)
+			if d.actor.y<d.TILE*(goal-2.5) or (absf(offset.x)<16. and offset.y>14.):d.advance(DT,0,true,false,Vector2.DOWN)
 			else:
 				var dx:=signi(roundi(offset.x)) if absf(offset.x)>12 else 0
 				d.advance(DT,dx,false,offset.y < -20,Vector2(dx,0))
@@ -836,6 +862,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 	else:
 		if not _check(d.deepest>3,"A real outing"):return false
 	var chapter_stock:Dictionary=Game.s.stock.duplicate() if goal>=201 else {}
+	var previous_samples:Dictionary=Game.s.world.atlas.get("assays",{}).duplicate() if goal>=201 else {}
 	var haul:Dictionary=Game.s.bag.duplicate()
 	for id in haul:harvested[id]=int(harvested.get(id,0))+haul[id]
 	print("Dive ",Game.s.day," · goal ",goal," · depth ",d.deepest," · HP ",roundi(d.hp)," t ",snappedf(d.elapsed,.1)," · ",haul)
@@ -871,8 +898,15 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 			var entry:Dictionary=Game.s.world.atlas.get("chapters",{}).get(str(station.index),{})
 			if not _check(not entry.is_empty(),"Chapter receipt "+station.title):return false
 			goods=Game.Chapters.GIFTS[station.index][entry.choice]
-		for item in goods:
-			if not _check(Game.count(item)==int(chapter_stock.get(item,0))+int(haul.get(item,0))+int(goods[item]),"Delivery "+item+" exactly once"):return false
+		# Account for the refinery separately even if the chapter and a newly
+		# banked wall sample both deliver the same kind of crystal.
+		var payouts:=goods.duplicate()
+		for zone in Game.s.world.atlas.get("assays",{}):
+			if previous_samples.has(zone):continue
+			var id:String=preload("res://game/world/assay.gd").REAGENT[int(zone)]
+			payouts[id]=int(payouts.get(id,0))+1
+		for item in payouts:
+			if not _check(Game.count(item)==int(chapter_stock.get(item,0))+int(haul.get(item,0))+int(payouts[item]),"Delivery "+item+" exactly once"):return false
 	if not event.is_empty() and not _check(Game.s.get("discoveries",{}).has("event/"+event.id),"Bank "+event.id):return false
 	if Game.s.day<=3 or not foraging or Game.s.mode=="endless":
 		if not _save():return false
@@ -1034,7 +1068,11 @@ func _jump()->bool:
 
 func _landing()->bool:
 	if film.enabled:await _opener()
-	else:Game.new_game("story")
+	else:
+		var geology:=42
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--geology="):geology=clampi(int(arg.trim_prefix("--geology=")),1,99999999)
+		Game.new_game("story",geology)
 	initial=Game.s.credits
 	if not _check(Game.s.world.atlas.get("star_fix",false),"New crash must chart the three bearings"):return false
 	if not _check(Game.s.phase=="intro" and Game.s.world.continent.story and Game.s.clues==0 and Game.s.repaired==0,"Start fresh"):return false

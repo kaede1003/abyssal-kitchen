@@ -30,6 +30,7 @@ var _rail: Control
 var _dialogs: Control
 var _regions := {}
 var _active := ""
+var _pocket := Journal.Pocket.new()
 var _notes: Array = []
 var _sample := 0.0
 var _hand := "drill"
@@ -185,6 +186,8 @@ class SurveyTip extends Control:
 			"bedrock": return "基岩  ·  无法开凿"
 			"gate":
 				return "古门封印   %d / 3" % int(Game.s.clues) if int(Game.s.clues) < 3 else "古门  ·  左键开启"
+		if preload("res://game/world/assay.gd").district_sample(dive,tile,kind)>0:
+			return dive.tile_title(kind)+cutting+"\n"+L10n.t("手钻取样  ·  带回工坊")
 		return dive.tile_title(kind)+cutting + "   ·   左键凿岩\nS 向下钻探     J + 方向键定向开凿"
 
 
@@ -520,7 +523,7 @@ func _bearing() -> void:
 	var amount: float = clampf(dive.rope.length / maxf(dive.rope.max_length, 1.0), 0.0, 1.0)
 	var color := ALERT if amount >= 0.97 else (Dial.SEA if dive.suspended else Color("ffcb73"))
 	Enamel.minimap(self, MINI, _active == "minimap")
-	Journal.minimap(self, dive, MINI)
+	_pocket.draw(self, dive, MINI)
 	Dial.shadow(self, Vector2(1320, 240), Vector2(304, 62), Color("071223e0"))
 	var label_px := L10n.fit(UI.FONT, L10n.t(title), 115, figure_px(18), 10)
 	Dial.readout(self, Vector2(1223, 242), title, label_px, Color("ceebf5") if _active != "position" else Dial.CYAN, HORIZONTAL_ALIGNMENT_LEFT)

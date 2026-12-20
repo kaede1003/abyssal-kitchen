@@ -11,6 +11,10 @@ varying vec4 pigment;
 uniform bool cave_masked = false;
 uniform sampler2D cave_cells : filter_nearest, repeat_disable;
 uniform vec4 cave_mapping;
+// The dining room mixes small articulated figures, the fixed hull and
+// soft lights in one CanvasItem. Resolve the painted figures only.
+uniform ivec2 guest_atlas = ivec2(0);
+uniform ivec2 chef_atlas = ivec2(0);
 varying vec2 cave_uv;
 
 void vertex() {
@@ -46,6 +50,21 @@ void fragment() {
 				vec3 avg = (c0.rgb * c0.a + c1.rgb * c1.a + c2.rgb * c2.a + c3.rgb * c3.a) / wsum;
 				col.rgb = mix(col.rgb, avg, minify * 0.55);
 				col.a = mix(col.a, wsum * 0.25, minify * 0.45);
+			}
+		}
+		if (guest_atlas.x > 0 && col.a > 0.05) {
+			ivec2 sheet = textureSize(TEXTURE, 0);
+			if (sheet == guest_atlas || sheet == chef_atlas) {
+				// Restore local ink contrast without pushing transparent texels
+				// into the silhouette. This stays on the original level of detail.
+				vec2 px = TEXTURE_PIXEL_SIZE;
+				vec4 blur = textureLod(TEXTURE, uv + vec2(px.x,0.0), 0.0)
+					+ textureLod(TEXTURE, uv - vec2(px.x,0.0), 0.0)
+					+ textureLod(TEXTURE, uv + vec2(0.0,px.y), 0.0)
+					+ textureLod(TEXTURE, uv - vec2(0.0,px.y), 0.0);
+				float strength = mix(0.18,0.52,smoothstep(0.45,1.35,max(fw.x,fw.y)));
+				col.rgb = clamp(col.rgb + (col.rgb - blur.rgb * .25)
+					* (strength * smoothstep(2.5,4.0,blur.a)), vec3(0.0), vec3(1.0));
 			}
 		}
 		COLOR = col * pigment;

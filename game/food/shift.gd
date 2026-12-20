@@ -655,9 +655,10 @@ func _tick(i: int, dt: float) -> void:
 				d.slots[i] = {}
 
 
-func advance(seconds: float) -> void:
+func advance(seconds: float, before_step := Callable()) -> void:
 	# Small steps keep a speed change or a slow frame from skipping a transition.
 	while seconds > 0.000001 and d.stage == "service":
+		if before_step.is_valid():before_step.call(d)
 		var dt := minf(seconds, 0.05)
 		seconds -= dt
 		d.clock += dt
