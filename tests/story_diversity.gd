@@ -9,6 +9,10 @@ func _campaign()->bool:
 	return await super._campaign()
 
 
+func _on_trial(_index:int)->bool:
+	return all_trials
+
+
 func _hunt(goal:int)->bool:
 	if Game.s.mode=="story" and Game.s.day==1 and goal==0:
 		return await _sortie(0) and await _dinner("dawn")

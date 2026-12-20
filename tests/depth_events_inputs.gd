@@ -35,6 +35,15 @@ static func step(d,item:Dictionary)->void:
 				steer=signi(roundi(delta.x)) if absf(delta.x)>5 else 0
 				mine=delta.normalized()
 				if absf(delta.x)>13 and absf(delta.y)<10:mine=Vector2(steer,0)
+				# A one-tile lateral cut leaves the casing caught against
+				# the ceiling. Widen it with the drill, using ordinary inputs.
+				if task.age>2.0 and steer!=0:
+					var side:=Vector2i(d.tile_at(d.actor).x+steer,cell.y)
+					for level in [0,-1,1]:
+						var obstacle:=side+Vector2i(0,level)
+						if d.cave.solid(obstacle.x,obstacle.y) and d.impact.seconds(d,obstacle)>0:
+							mine=d.actor.direction_to(d.center_of(obstacle))
+							break
 				if p.y< -9:
 					reel=false
 					d.jet_tap()

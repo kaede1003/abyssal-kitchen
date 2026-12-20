@@ -128,6 +128,7 @@ static func valid(s:Dictionary)->bool:
 		if book.get("active","")!="" and not book.pages.has(book.active):return false
 	var dinner:Dictionary=s.dinner
 	if not dinner.get("report",{}) is Dictionary:return false
+	if not preload("res://game/food/market_tips.gd").valid(s):return false
 	var report:Dictionary=dinner.get("report",{})
 	if report.has("course")!=report.has("course_surcharge"):return false
 	if report.has("course") and not dinner.has("private_order"):return false

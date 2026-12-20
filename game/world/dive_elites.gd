@@ -7,9 +7,10 @@ const HOMES := {
 	58: [Vector2i(36,58),"mole","逐金鼹王","ffc765",197],
 	92: [Vector2i(-52,92),"golem","焚脉傀儡","ff7a47",258]
 }
+const Forms=preload("res://game/world/elite_forms.gd")
 const Salvo=preload("res://game/world/planet_salvo.gd")
 const Hunt=preload("res://game/world/district_hunters.gd")
-const SKILLS:=["breaker","spurs","kiln","fork"]+Salvo.SKILLS+Hunt.SKILLS
+const SKILLS:=["breaker","spurs","kiln","fork"]+Salvo.SKILLS+Hunt.SKILLS+Forms.PATTERNS
 const HONEY:=Color("ffce61")
 const INK:=Color("181427")
 const WHITE:=Color("fff1c4")
@@ -85,7 +86,7 @@ static func disperse(f,m:Dictionary)->void:
 
 
 static func prepare(f,m:Dictionary)->bool:
-	if Hunt.prepare(f,m) or Salvo.prepare(f,m):return true
+	if Hunt.prepare(f,m) or Salvo.prepare(f,m) or Forms.prepare(f,m):return true
 	var veteran:bool=m.kind=="golem" and m.tier>=3 and not m.cracked
 	if m.elite==0 and not veteran:return false
 	var style:="fork"
@@ -119,6 +120,7 @@ static func prepare(f,m:Dictionary)->bool:
 
 
 static func lanes(f,m:Dictionary)->Array:
+	if m.pattern in Forms.PATTERNS:return Forms.lanes(f,m)
 	if m.pattern in Hunt.SKILLS:return Hunt.lanes(f,m)
 	if m.pattern in Salvo.SKILLS:return Salvo.lanes(f,m)
 	var origin:=Vector2(m.cast_x,m.cast_y)
@@ -162,7 +164,8 @@ static func strike(f,m:Dictionary)->void:
 		var p:=a if a.is_equal_approx(b) else Geometry2D.get_closest_point_to_segment(d.actor,a,b)
 		if p.distance_to(d.actor)<=line[2] and f._visible(p,d.actor):contact=true
 		d.view.burst(b,WARNING,10,63)
-		if m.pattern in ["kiln","fork"]:d.view.beam(a,b,HONEY,2,0.24)
+		if m.pattern in ["kiln","fork","pincer","press"]:d.view.beam(a,b,HONEY,2,0.24)
+	Forms.counter(f,m,contact)
 	if contact and f._visible(m.p,d.actor):
 		var name:String=HOMES[m.elite][2] if m.elite else f.STATS[m.kind][0]
 		d.hurt(roundf(f.STATS[m.kind][2]*m.damage_scale*f._difficulty),m.p,"遭遇"+name)
@@ -208,6 +211,7 @@ static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
 
 
 static func crest(c:CanvasItem, p:Vector2, t:float, m:Dictionary)->void:
+	Forms.crest(c,p,t,m)
 	var at:=p-Vector2(0,25)
 	var tone:=Color(HOMES[m.elite][3])
 	var top:=at+Vector2(0,-8+1.1*sin(t*3))

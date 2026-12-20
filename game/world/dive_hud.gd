@@ -74,6 +74,12 @@ class SurveyTip extends Control:
 		if "lifeboat" in dive:
 			var sos:=str(dive.lifeboat.tip(dive,p))
 			if not sos.is_empty():return sos
+		if "trek" in dive:
+			var cache_tip:=str(dive.trek.tip(dive,p))
+			if not cache_tip.is_empty():return cache_tip
+		if "trials" in dive:
+			var trial_tip:=str(dive.trials.tip(dive,p))
+			if not trial_tip.is_empty():return trial_tip
 		if "field_build" in dive:
 			var gear_tip:=str(dive.field_build.tip(dive,p))
 			if not gear_tip.is_empty():return gear_tip
@@ -128,6 +134,7 @@ class SurveyTip extends Control:
 					58: action="地刺会锁住三处落点，撤向空隙或攀高。"
 					92: action="炉心喷出三束射线。避开标线，引水冷却。"
 				if foe.get("elite",0)>0:
+					if dive.fauna.Elites.Forms.applies(foe):action+="\n绕开金甲，趁青环亮起反击。"
 					var zone:int=dive.fauna.Elites.Salvo.biome()
 					if zone>=0:action+="\n"+dive.fauna.Elites.Salvo.HINTS[zone]
 				var tactics:=preload("res://game/world/district_hunters.gd").hint(foe)

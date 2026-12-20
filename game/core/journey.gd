@@ -7,14 +7,23 @@ const TRACKS:=[
 	["event/forge","event/jet","dish/smoke"],
 	["event/cargo","event/lens","dish/ember"],
 	["hunt/ram","hunt/bell","hunt/moth"]]
-const TITLES:=["求救的频率","沉没的水道","地热的脉搏","封存的星光","穿岩的兽群"]
-const HINTS:=["护送灯雀，或敲响听潮古钟。","取化石、引蝶授粉，或送出月白蚌私房菜。","铸印、采浮空籽，或送出琥珀熏串。","送回冰卵、校准星镜，或端上火种宴。","追猎一种巢兽，或击败三种地层首领。"]
+const TITLES:=["求救的频率","沉没的水道","地热的脉搏","封存的星光","穿岩的兽群","浅海的气压","风暴的航向","裂谷的坐标"]
+const HINTS:=["护送灯雀，或敲响听潮古钟。","取化石、引蝶授粉，或送出月白蚌私房菜。","铸印、采浮空籽，或送出琥珀熏串。","送回冰卵、校准星镜，或端上火种宴。","追猎一种巢兽，或击败三种地层首领。",
+	"救出船医，或修复灯盏峡的逆潮泵井。",
+	"救出轮机师，或在黑潮港拦截驳船。",
+	"救出瞭望员，或去灰脊岭缝合断层。"]
 const SIGNALS:=[
 	"从噪声中分离出遇险航标。发信人的编号，和你的一模一样。",
 	"河床里埋着一艘救生艇。航行记录停在了明天。",
 	"地下热泉每次跳动，天上的碎石带就会裂开一道缝。",
 	"星镜把信号送回了昨天。提醒你躲开撞击的，正是返航后的你。",
-	"兽群在震波到达前就开始转向。跟着它们的节拍，能找到安全的起飞窗口。"]
+	"兽群在震波到达前就开始转向。跟着它们的节拍，能找到安全的起飞窗口。",
+	"气压曲线画出了第一条暗流。出发时，先让引擎顺流漂一段。",
+	"涡轮的哨音补齐了风向。两次风暴的间隙，恰好容得下我们的船。",
+	"两颗干扰星之间露出一线黑夜。把船头对准那里，今晚就能回家。"]
+const CREW:=["doctor","engineer","lookout"]
+const OPERATIONS:=["bellows","skiff","seam"]
+const DEPTHS:=[12,36,68,107,26,40,80,126]
 const ELITES:=["elite/26","elite/58","elite/92"]
 const DRILLS:={2:0,4:1,6:2}
 const EVENTS:=["rescue","tune","fossil","pollinate","forge","jet","cargo","lens"]
@@ -27,11 +36,21 @@ static func migrate(s:Dictionary)->void:
 	# Old geology remains in place. Previously earned departure rights
 	# and partial M5 progress are credited only on the original migration.
 	w.journey=true
+	w.atlas.erase("star_fix")
 	if w.atlas.required:w.atlas.legacy_credit=clampi((w.atlas.done.size()-int(w.atlas.done.has("0")))/3,0,5)
+
+
+# A launch fix needs one bearing from each depth band. The extra contract
+# lives only on the new crash atlas. Historic M4–M6 ships keep their permit.
+static func size(s:Dictionary)->int:
+	return TRACKS.size()+(CREW.size() if s.world.get("atlas",{}).get("star_fix",false) else 0)
 
 
 static func solved(s:Dictionary,i:int)->bool:
 	var a:Dictionary=s.world.get("atlas",{})
+	if i>=TRACKS.size():
+		var j:=i-TRACKS.size()
+		return j<CREW.size() and (s.get("crew",{}).has(CREW[j]) or a.get("trials",{}).has(OPERATIONS[j]))
 	if a.get("legacy_credit",0)>i:return true
 	var marks:Dictionary=a.get("traces",{})
 	if i==4 and marks.has_all(ELITES):return true
@@ -41,9 +60,21 @@ static func solved(s:Dictionary,i:int)->bool:
 
 
 static func missing(s:Dictionary)->int:
-	for i in TRACKS.size():
+	for i in size(s):
 		if not solved(s,i):return i
 	return -1
+
+
+# Point to something reachable instead of always suggesting a late
+# recovery before the winch and the drill can reach it.
+static func recommended(s:Dictionary)->int:
+	var depth:int=load("res://game/core/outfit.gd").depth_limit(s)
+	var reach:int=[24,52,100,220][clampi(int(s.gear.rope),1,4)-1]
+	for i in [0,1,5,2,6,3,7,4]:
+		if i>=size(s) or solved(s,i):continue
+		if i>=5 and s.repaired<[0,1,2][i-5]:continue
+		if mini(depth,reach)>DEPTHS[i]:return i
+	return missing(s)
 
 
 static func blueprint(s:Dictionary,rank:int)->bool:
@@ -53,13 +84,20 @@ static func blueprint(s:Dictionary,rank:int)->bool:
 	return false
 
 
+static func bearing_recorded(s:Dictionary,i:int)->bool:
+	return s.world.atlas.get("bearings",{}).has(str(i-TRACKS.size()))
+
+
 static func collect(game,dinner:=false)->void:
 	var s:Dictionary=game.s
 	var w:Dictionary=s.world
 	if not w.get("journey",false) or not w.has("atlas"):return
 	var marks:Dictionary=w.atlas.get_or_add("traces",{})
 	var before:=[]
-	for i in TRACKS.size():before.append(solved(s,i))
+	for i in size(s):
+		# The field controllers already booked their survivors before this
+		# debrief. Read the prior receipt to avoid losing the new message.
+		before.append(solved(s,i) if i<TRACKS.size() else bearing_recorded(s,i))
 	var found:=[]
 	if dinner:
 		for key in w.atlas.get("cookbook",{}).get("pages",{}):found.append("dish/"+key)
@@ -86,8 +124,9 @@ static func collect(game,dinner:=false)->void:
 			game.log_line("首次记录行星地质 · 舰载工艺 +3")
 		s.get_or_add("discoveries",{}).get_or_add(key,s.seed_id)
 	if s.mode=="story":
-		for i in TRACKS.size():
+		for i in size(s):
 			if not before[i] and solved(s,i):
+				if i>=TRACKS.size():w.atlas.get_or_add("bearings",{})[str(i-TRACKS.size())]=s.day
 				game.log_line(TITLES[i]+" · "+SIGNALS[i])
 				game.notice("黑匣子 · "+TITLES[i])
 
@@ -139,6 +178,11 @@ static func valid(s:Dictionary)->bool:
 	if not valid_field(s.world) or s.world.get("law_seed",s.seed_id)!=s.seed_id:return false
 	var a:Variant=s.world.get("atlas",{})
 	if not a is Dictionary:return false
+	if not a.get("star_fix",false) is bool or not a.get("bearings",{}) is Dictionary:return false
+	if a.has("star_fix") and not a.get("required",false):return false
+	for key in a.get("bearings",{}):
+		if key not in ["0","1","2"] or not a.bearings[key] is int or a.bearings[key]<1:return false
+		if not solved(s,TRACKS.size()+int(key)):return false
 	if not a.get("law_discoveries",{}) is Dictionary:return false
 	for key in a.get("law_discoveries",{}):
 		if key not in ["0","1","2","3","4","5"] or not a.law_discoveries[key] is int or a.law_discoveries[key]<=0:return false

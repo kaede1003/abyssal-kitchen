@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>深渊厨房 · 游玩时长实验</title>
+<style>
+:root{color-scheme:dark;--paper:#fff2d8;--fog:#a5bac5;--gold:#ffbc6b;--mint:#81e3ca;--edge:#2b414e;--bg:#0b1620}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--paper);font:15px/1.62 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1230px;margin:auto;padding:0 36px 36px}header{padding:38px 0 32px;position:relative;isolation:isolate}header:after{content:"";position:absolute;inset:0 -36px;background:linear-gradient(90deg,var(--bg) 25%,#0b1620e6 36%,transparent 67%,transparent 87%,var(--bg) 96%),linear-gradient(var(--bg) 0%,transparent 23% 75%,var(--bg)),url('@IMAGE@') right 45%/min(74vw,840px) auto no-repeat;z-index:-1}
+h1{font-size:clamp(30px,4vw,45px);margin:4px 0 8px;letter-spacing:.04em;line-height:1.22}h2{margin:0 0 15px;font-size:19px}h3{font-size:15px;color:var(--mint);margin:20px 0 8px}p{margin:7px 0}small,.memo,figcaption{color:var(--fog);font-size:13px}strong{color:var(--gold)}.cap{display:flex;align-items:center;gap:10px;font-size:13px;letter-spacing:.17em;color:var(--gold);font-weight:bold}.cap img{width:32px;image-rendering:pixelated}
+header p{max-width:510px;color:#d0dceb;text-shadow:1px 1px 4px #07101e}nav{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--edge)}button,input,select{font:inherit;accent-color:var(--mint)}button{cursor:pointer;border:0;color:var(--fog);padding:11px 18px;background:none;border-bottom:3px solid transparent}button[aria-pressed=true],button:hover{color:var(--gold);border-color:var(--gold)}select{width:100%;background:#122430;border:1px solid #436271;border-radius:6px;padding:9px;margin-bottom:8px}option{font:inherit}
+section{display:grid;grid-template-columns:289px minmax(0,1fr);gap:38px;margin-top:24px}aside{padding-right:26px;border-right:1px solid var(--edge)}label{display:block;margin:11px 0 2px}output{float:right;color:var(--mint)}input[type=range]{width:100%;margin:5px 0}input[type=checkbox]{margin:0 8px 0 0}article{min-width:0}.figures{display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap;margin:0 0 15px}.figures b{font:bold clamp(32px,4vw,48px)/1.14 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.05em;color:var(--mint)}.figures span{display:block;color:var(--fog);font-size:13px}.figures em{font-size:23px;font-style:normal;line-height:1.4;white-space:nowrap}.figures div:first-child{margin-right:auto}canvas{display:block;width:100%;height:200px}figure{margin:0 0 26px}figcaption{margin-top:7px}#bar{display:flex;height:16px;gap:2px;margin:10px 0 16px}#keys{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px;font-size:14px}#keys b{float:right;font-weight:500}i{display:inline-block;width:9px;height:9px;margin-right:9px;border-radius:50%}#costs{margin-top:20px;padding:14px 0;border-block:1px solid var(--edge);color:var(--fog)}#costs strong{color:var(--paper)}#limits{color:#c6d4d6;margin-top:15px}.table{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;text-align:right}th{color:var(--fog);font-weight:400}td,th{padding:8px 9px;border-bottom:1px solid var(--edge)}td:first-child,th:first-child{text-align:left}td:last-child{color:var(--mint)}.base{margin-top:28px;border-top:1px solid var(--edge);padding:24px 0}.base h2{margin-bottom:4px}details{margin:16px 0;border-bottom:1px solid var(--edge);padding:0 0 12px}summary{cursor:pointer;color:var(--gold)}code{font-size:13px;color:var(--mint)}#speedbox{display:flex;gap:5px;border-bottom:1px solid var(--edge)}#speedbox button{flex:1;padding:4px 6px}#status{margin-bottom:18px}footer{font-size:13px;color:var(--fog)}input[type=file]{max-width:100%;font-size:13px}
+@media(max-width:800px){main{padding:0 17px 25px}header:after{inset:0 -17px;opacity:.6;background-size:auto,auto,auto 100%}header{padding:20px 0 15px}nav{display:grid;grid-template-columns:1fr 1fr}section{grid-template-columns:1fr;gap:18px}aside{padding:0;border:none;display:grid;grid-template-columns:1fr 1fr;gap:0 18px;font-size:13px}aside h2,aside .wide{grid-column:1/-1}aside h2{margin-bottom:5px}label{margin-top:4px}.figures{gap:14px}.figures div:first-child{flex:0 0 100%}#keys{gap:7px 12px;font-size:12px}#keys i{margin-right:5px}button{padding:9px 7px}.table{font-size:13px}}
+</style></head>
+<body><main><header><div class="cap"><img alt="" src="@MARK@">深渊厨房　/　M7 星海回声</div>
+<h1>一趟旅程有多长？</h1>
+<p>从迫降到离星，或留下来读完一颗星的来信。选择玩法，观察哪一段花了时间，哪一种失误容易让人卡关。</p>
+</header><nav id="preset" aria-label="玩家情境"></nav>
+<section><aside><h2>调整玩家行为</h2>
+<div class="wide"><label for="route">路线</label><select id="route"></select></div>
+<div class="wide"><span>营业速度</span><div id="speedbox"></div></div>
+<div id="knobs" style="display:contents"></div>
+<label><input id="chef" type="checkbox">后期雇厨师</label><label><input id="watch" type="checkbox">完整观看过场</label>
+<p class="memo wide">拖动后自动重算。风险是中等深度的假定基础概率，实际模拟随深度、作战和玩家熟练程度改变。</p></aside>
+<article><p id="status" class="memo"></p>
+<div class="figures" aria-live="polite"><div><span>完成人群中位时长</span><b id="p50"></b></div><div><span>较快的 5%　P5</span><em id="p05"></em></div><div><span>较慢的 5%　P95</span><em id="p95"></em></div></div>
+<figure><canvas id="hist" aria-label="完成时长频数分布"></canvas><figcaption id="percent"></figcaption></figure>
+<h2>平均时间花在哪里</h2><div id="bar"></div><div id="keys"></div>
+<p id="costs"></p><p id="limits"></p>
+</article></section>
+<div class="base"><h2>引擎实测的通关路线</h2>
+<p class="memo">固定故事星 42，无赠送新档。总计包括下潜、召回、营业、账单和转场。全套装备这条路线计入序章与升空动画。其他路线跳过演出。未计阅读、思考、交易点按、主动等待移泊动画或设备加载。</p>
+<div class="table"><table><thead><tr><th>策略</th><th>下潜</th><th>纯补给</th><th>营业</th><th>井下</th><th>晚市</th><th>起飞时余额</th><th>计时合计</th></tr></thead><tbody id="table"></tbody></table></div>
+<p id="planetStats"></p>
+<details><summary>随机地形的差异</summary><p id="crash"></p><p>每种无尽地图尺寸选一个种子，独立新档，以首次有燃料起飞为终点。可提前卖店，这个目标不要求完成地方故事。</p><div class="table"><table><thead><tr><th>星种</th><th>地图尺寸</th><th>地质</th><th>下潜次数</th><th>首飞</th></tr></thead><tbody id="maps"></tbody></table></div></details>
+<details><summary>模拟边界与计算方法</summary><p>每种设置按同一伪随机种子 73017 模拟 10,000 次。使用每一次下潜的实际秒数和当晚订单、余额、星酵作基准。井下速度、探路、整备时间在同一玩家身上相关，死亡和撤退随深度与战斗强度增加。每晚根据 60 组预置订单的实测速度、接单延迟及漏单损失换算。补给按初期蘑菇汤的净现金计算，未用库存按原价的一半抵扣下一次采购。</p>
+<p>困难场景的额外时间包含死亡、撤退、可能的复捡和补给。连续失败第六次或一次需要超过六晚的补给时，记为未完成。分位数只统计完成者。图表右端合并了超过横轴范围的极慢样本。压力情境设定每个深度达到 58 米的目标先死亡并取包，再撤退一次，第三次成功，所有晚市均迟点。无限重试没有有限的最坏用时。</p>
+<p>无尽地方故事按 35 张地图的实际任务表等权抽取。假定已有后期装备，每个野外目标单独往返，餐厅目标合并到晚市。相近深度、机关和首领时长使用代理值，不包括从零培养、跨星航行和所有收藏。附加支线采用 51 号星 24 处高配寻宝样本。未进行真人统计校准。这些参数是可检验假设，不代表用户群体的真实比例。</p></details>
+<details><summary>用本地游玩记录作对照</summary><p>可选择本地存档目录中的 <code>active-1.json</code> 等有效时间账本。仅在此页读取，不上传。游戏只在正常前台游玩时计时，失焦、暂停与长时间无输入会停止计时。账本不含通关标记，请先确认选择的行程是否已完成。</p><input id="clock" type="file" accept=".json"><p id="observed"></p></details>
+</div><footer>引擎版本 Godot 4.7.2　·　离线可用　·　表中实测与上方情境推算分开统计</footer></main>
+<script>@MODEL@</script>
+<script>
+const D=@DATA@;
+const $=id=>document.getElementById(id);
+const colors=['#75dfc3','#5088ad','#bbacdd','#ffbd6b','#eb7e73','#c29670','#90b863','#748898'];
+const fmt=s=>{let n=Math.round(s);return n<60?n+' 秒':n<3600?Math.floor(n/60)+' 分 '+n%60+' 秒':Math.floor(Math.round(n/60)/60)+' 小时 '+Math.round(n/60)%60+' 分'};
+const mins=s=>Math.round(s/60)+' 分';
+const range=[['pace','操作耗时倍率',1,4,.1,'×'],['search','每潜探路',0,180,2,' 秒'],['menus','每日整备与读图',0,150,3,' 秒'],['risk','阵亡概率',0,40,1,'%'],['quit','撤退概率',0,35,1,'%'],['miss','晚市失误概率',0,70,1,'%'],['extra','额外寻宝',0,24,1,' 处']];
+let current=1,p,stats,wait;
+function add(parent,tag,txt,click){
+ const e=document.createElement(tag);e.textContent=txt;
+ if(click)e.onclick=click;parent.appendChild(e);return e
+}
+Pace.presets.forEach((x,i)=>add($('preset'),'button',x.label,()=>load(i)));
+for(const key of [...Object.keys(D.routes).filter(id=>D.routes[id].info.seed===42),'local']){
+ const opt=add($('route'),'option',Pace.names[key]);opt.value=key
+}
+[1,2,3].forEach(v=>add($('speedbox'),'button',v+'×',()=>{p.speed=v;update()}));
+for(const [id,title,min,max,step,suffix] of range){
+ const label=add($('knobs'),'label',title); label.htmlFor=id;
+ add(label,'output','').id=id+'out';
+ const input=add(label,'input',''); Object.assign(input,{type:'range',id,min,max,step});
+ input.oninput=()=>{p[id]=Number(input.value);$(id+'out').textContent=input.value+suffix;clearTimeout(wait);wait=setTimeout(update,140)}
+}
+for(const id of ['chef','watch','route'])$(id).onchange=()=>{p[id]=id==='route'?$(id).value:$(id).checked;update()};
+function load(i){
+ current=i;p={...Pace.presets[i]};$('route').value=p.route;
+ for(const [id,,,,,suffix] of range){$(id).value=p[id];$(id+'out').textContent=p[id]+suffix}
+ for(const id of ['chef','watch'])$(id).checked=p[id];
+ update()
+}
+function draw(){
+ const c=$('hist'),w=c.clientWidth,h=c.clientHeight,dpr=window.devicePixelRatio||1;
+ c.width=w*dpr;c.height=h*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);
+ const s=stats,a=s.histogram,m=Math.max(...a,1),width=w/a.length,top=30,base=h-32;
+ g.font='12px system-ui';g.textAlign='center';
+ for(let i=0;i<5;i++){const x=i*w/4;g.fillStyle='#233845';g.fillRect(x,top,1,base-top);
+ g.fillStyle='#98adbe';g.fillText(mins(i*s.maximum/4),Math.min(w-23,Math.max(20,x)),h-7)}
+ for(let i=0;i<a.length;i++){
+  const y=(base-top)*a[i]/m;g.fillStyle=(i+.5)*width/w*s.maximum>s.p95?'#d89761':'#447f87';
+  g.fillRect(i*width+1,base-y,width-2,y)
+ }
+ for(const [value,caption,color] of [[s.p50,'P50','#81e3ca'],[s.p95,'P95','#ffbc6b']]){
+  const x=w*value/s.maximum;g.fillStyle=color;g.fillRect(x,top-5,2,base-top+5);g.fillText(caption,x,16)
+ }
+}
+function update(){
+ [...$('preset').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===current)));
+ [...$('speedbox').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===p.speed)));
+ const s=stats=Pace.run(D,p,10000);const local=p.route==='local';
+ $('status').textContent=(local?'单星两篇地方故事及终章 · 已有装备，按任务外推':'故事星 42 · 从迫降至制作名单')+'　/　情境模拟，尚无真人样本';
+ for(const k of ['p50','p05','p95'])$(k).textContent=s.count?fmt(s[k]):'未完成';
+ $('percent').textContent='10,000 次模拟中 '+s.count.toLocaleString('zh-CN')+' 次完成，'+s.censored+' 次达到模拟上限。已完成样本中 '+(100*s.hours10).toFixed(1)+'% 达到 10 小时。';
+ $('keys').replaceChildren();$('bar').replaceChildren();
+ s.parts.forEach((value,i)=>{
+ const col=add($('bar'),'div','');col.style.width=100*value/Math.max(1,s.mean)+'%';col.style.background=colors[i];
+ const key=add($('keys'),'div','');add(key,'i','').style.background=colors[i];key.append(Pace.labels[i]);add(key,'b',mins(value))
+ });
+ $('costs').textContent='完成者平均阵亡 '+s.deaths.toFixed(1)+' 次，撤退 '+s.retreats.toFixed(1)+' 次，额外补给 '+s.extraDays.toFixed(1)+' 晚。';
+ $('limits').textContent='固定压力情境　'+(s.stress?fmt(s.stress):'超出模拟上限')+'。允许任意次重试时，用时没有上界。';
+ draw()
+}
+function line(t,labels){const r=add($(t),'tr','');labels.forEach(x=>add(r,'td',String(x)))}
+const runs=Object.entries(D.routes).filter(([k,v])=>v.info.total).sort((a,b)=>a[1].info.total-b[1].info.total);
+for(const [k,{info:a}] of runs)if(a.seed===42)line('table',[Pace.names[k],a.days,a.supply,a.speed+'×',fmt(a.dive),fmt(a.service),a.bank,fmt(a.total)]);
+const maps=D.maps;
+$('planetStats').textContent='35 种无尽地图尺寸的首飞计时为 '+fmt(maps[0].takeoff)+' 至 '+fmt(maps.at(-1).takeoff)+'。离星后仍可返回继续探索。';
+$('crash').textContent='固定成长策略，单独更换坠落地图种子的工程压力测试。正式故事使用 42。'+runs.filter(([k,v])=>v.info.seed!==42||k==='cargo1').map(([k,v])=>v.info.seed+' 号 '+fmt(v.info.total)).join('，')+'。';
+for(const m of maps)line('maps',[m.seed,m.width+' × '+m.height,m.rules,m.days,fmt(m.takeoff)]);
+$('clock').onchange=async()=>{
+ const file=$('clock').files[0];if(!file)return;
+ try{
+ if(file.size>4194304)throw 0;
+ const data=JSON.parse(await file.text());if(data.version!==1)throw 0;
+ const out=Object.entries(data.visits).map(([k,row])=>{
+ if(!/^(story|endless):\d+:\d+$/.test(k))throw 0;
+ const vals=['explore','combat','dinner','base'].map(x=>row[x]??0);
+ if(!vals.every(x=>Number.isFinite(x)&&x>=0))throw 0;
+ return k+'　'+fmt(vals.reduce((x,y)=>x+y,0))+'（井下 '+fmt(vals[0]+vals[1])+'）'
+ });
+ $('observed').textContent=out.join('　／　')||'没有记录'
+ }catch{$('observed').textContent='未识别有效时间账本。'}
+};
+window.addEventListener('resize',draw);load(1)
+</script></body></html>

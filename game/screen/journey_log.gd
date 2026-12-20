@@ -14,8 +14,10 @@ const Laws=preload("res://game/world/planet_laws.gd")
 const Cave=preload("res://game/world/caverns.gd")
 const Rig=preload("res://game/core/outfit.gd")
 const Boats=preload("res://game/world/lifeboats.gd")
-const TABS:=["黑匣子","考察","追猎","私房菜","委托","救援"]
-const ICONS:=["signal","relic","core","dinner","coin","ship"]
+const Trials=preload("res://game/world/abyss_trials.gd")
+const Cache=preload("res://game/world/hidden_cache.gd")
+const TABS:=["黑匣子","考察","追猎","私房菜","委托","救援","寻访","星闻"]
+const ICONS:=["signal","relic","core","dinner","coin","ship","relic","compass"]
 const TEAL:=Color("84e5d2")
 const GOLD:=Color("ffcb81")
 const WHITE:=Color("fff1d8")
@@ -26,7 +28,7 @@ const DEPTH_ART:=[
 	preload("res://game/art/horizons/biomes-2.png"),
 	preload("res://game/art/horizons/biomes-3.png"),
 	preload("res://game/art/horizons/biomes-4.png")]
-const TOPS:=[12,36,68,107,26]
+const TOPS:=Book.DEPTHS
 var page:=0
 var selected:=0
 var first:=0
@@ -50,15 +52,21 @@ func _ready()->void:
 	if Game.s.world.has("law_seed"):local=Laws.profile(Game.s.seed_id)
 	deck=Control.new()
 	UI.place(self,deck,UI.RECT,Control.MOUSE_FILTER_IGNORE)
-	_open(0,0 if local else maxi(0,Book.missing(Game.s)))
+	_open(0,0 if local else maxi(0,Book.recommended(Game.s)))
 
 
-func _tab_count()->int:
-	return 6 if Game.s.world.atlas.required else 5
+func _tabs()->Array:
+	if local:return [0,7,1,2,3,6,4]
+	return [0,1,2,3,6,4,5] if Game.s.world.atlas.required else [0,1,2,3,6,4]
+
+
+func _turn(step:int)->void:
+	var tabs:=_tabs()
+	_open(tabs[posmod(tabs.find(page)+step,tabs.size())])
 
 
 func _open(index:int,pick:=0)->void:
-	page=posmod(index,_tab_count())
+	page=index if index in _tabs() else 0
 	if page==0:
 		rows=[]
 		if local:
@@ -72,12 +80,17 @@ func _open(index:int,pick:=0)->void:
 				rows.append(info)
 			rows.append({"title":Laws.ORBITS[local.current],"icon":"ship","hint":Laws.CURRENT_RULES[local.current],"color":TEAL})
 		else:
-			for i in 5:
-				rows.append({"title":Book.TITLES[i],"y":TOPS[i],"done":Book.solved(Game.s,i),"icon":["signal","pearls","antitoxin","cinder","core"][i],"hint":Book.HINTS[i]})
+			for i in Book.size(Game.s):
+				rows.append({"title":Book.TITLES[i],"y":TOPS[i],"done":Book.solved(Game.s,i),"icon":["signal","pearls","antitoxin","cinder","core","oxygen","drill","lamp"][i],"hint":Book.HINTS[i]})
 	elif page==1:rows=events
 	elif page==2:rows=hunts
 	elif page==3:rows=dishes
 	elif page==5:rows=Boats.manifest(Game.s)
+	elif page==6:
+		rows=Trials.manifest(Game.s)
+		var cache:=Cache.entry(Game.s)
+		if not cache.is_empty():rows.append(cache)
+	elif page==7:rows=Game.PlanetStories.entries(Game.s)
 	else:
 		rows=Game.Commissions.offers(Game.s)
 		rows.sort_custom(func(a,b):return int(a.ready)*2-int(a.claimed)>int(b.ready)*2-int(b.claimed))
@@ -107,22 +120,24 @@ func _next_mark()->int:
 
 
 func _enter()->void:
+	if rows.is_empty():return
 	if page==0:
 		if local:
 			if selected==2:bench.emit()
 			elif not Game.s.evening and rows[selected].has("x"):berth.emit(_next_mark())
 			else:_open(1)
+		elif selected>=5:_open(5,selected-5)
 		elif selected==4:_open(2)
 		else:
 			for k in events.size():
 				if "event/"+events[k].id in Book.TRACKS[selected]:
 					_open(1,k)
 					break
-	elif page==5 and not Game.s.evening:
+	elif page in [5,6,7] and not Game.s.evening and not rows.is_empty():
 		var r:Dictionary=rows[selected]
-		if r.done or r.port>D.unlocked(Game.s):return
+		if r.done or r.get("locked",false) or not r.has("port") or r.port>D.unlocked(Game.s):return
 		if r.port!=Game.s.world.district and not Game.move_district(r.port):return
-		berth.emit(r.x)
+		berth.emit(r.get("x",Game.s.site_x))
 	elif page in [1,2] and rows.size() and not Game.s.evening:berth.emit(_next_mark())
 	elif page==3:closed.emit()
 
@@ -149,22 +164,26 @@ func _unhandled_input(e:InputEvent)->void:
 	get_viewport().set_input_as_handled()
 	match e.keycode:
 		KEY_ESCAPE,KEY_P:closed.emit()
-		KEY_LEFT,KEY_Q:_open(page-1)
-		KEY_RIGHT,KEY_E:_open(page+1)
+		KEY_LEFT,KEY_Q:_turn(-1)
+		KEY_RIGHT,KEY_E:_turn(1)
 		KEY_UP,KEY_W:_choose(selected-1)
 		KEY_DOWN,KEY_S:_choose(selected+1)
 		KEY_Z:bench.emit()
-		KEY_X:_claim(false)
+		KEY_X:
+			if page==0 and not local and selected>=5:_open(6,selected-5)
+			else:_claim(false)
 		KEY_R:_claim(true)
 		KEY_ENTER,KEY_SPACE,KEY_KP_ENTER:_enter()
 
 
 func _refresh()->void:
 	UI.clear(deck)
-	for i in _tab_count():
+	var tabs:=_tabs()
+	for col in tabs.size():
+		var i:int=tabs[col]
 		var tab:String="星球" if i==0 and local else TABS[i]
-		var chip:=Ink.key(deck,Rect2(359+128*i,94,127,52),_open.bind(i),tab+"   ← / →",_draw_tab.bind(i,tab))
-		chip.mark=i==4 and Game.Commissions.pending(Game.s)
+		var chip:=Ink.key(deck,Rect2(352+112*col,94,111,52),_open.bind(i),tab+"   ← / →",_draw_tab.bind(i,tab))
+		chip.mark=(i==4 and Game.Commissions.pending(Game.s)) or (i==0 and Game.Districts.needs_route(Game.s))
 	Ink.link(deck,Rect2(1140,95,126,49),"repair","遗物",bench.emit,"遗物工坊    Z",GOLD,22)
 	Ink.key(deck,Rect2(1281,91,61,58),closed.emit,"合上   P / Esc",func(c):Ink.text(c,Vector2(13,38),"×",34,GOLD if c.is_hovered() else FOG,45))
 	first=clampi(selected-3,0,maxi(0,rows.size()-8))
@@ -178,6 +197,11 @@ func _refresh()->void:
 		var r:Dictionary=rows[selected]
 		match page:
 			0:
+				if not local and selected>=5:
+					Ink.main(deck,Rect2(837,604,208,74),"ship","追踪船员",_open.bind(5,selected-5),"救援地点    Enter")
+					Ink.main(deck,Rect2(1062,604,209,74),"drill","实地寻访",_open.bind(6,selected-5),"另一条航路    X")
+					queue_redraw()
+					return
 				label="查看考察" if local or selected!=4 else "追踪巢穴"
 				if local and selected==2:label="遗物工坊"
 				elif local and not Game.s.evening and r.has("x"):label="移泊 · "+_location(_next_mark())
@@ -194,10 +218,10 @@ func _refresh()->void:
 				if r.ready:
 					Ink.main(deck,Rect2(837,604,208,74),"pack","收物资",_claim.bind(false),"只领物资，放弃星币    X")
 					Ink.main(deck,Rect2(1062,604,209,74),"coin","收星币",_claim.bind(true),"只领星币，放弃物资    R")
-			5:
-				if not r.done and not Game.s.evening and r.port<=D.unlocked(Game.s):
+			5,6,7:
+				if not r.done and not r.get("locked",false) and r.has("port") and not Game.s.evening and r.port<=D.unlocked(Game.s):
 					label="前往"+D.NAMES[r.port]
-					hint="移泊至"+_location(r.x)+"    Enter"
+					hint=("移泊至"+_location(r.x) if r.has("x") else "移泊到目的地")+"    Enter"
 		if not label.is_empty():Ink.main(deck,Rect2(911,612,307,76),"ship" if page!=3 else "dinner",label,_enter,hint)
 	queue_redraw()
 
@@ -209,8 +233,8 @@ static func _location(x:int)->String:
 func _draw_tab(c:Button,i:int,title:String)->void:
 	var tone:=GOLD if i==page or c.is_hovered() else FOG
 	Cast.item(c,Vector2(23,26),ICONS[i],2.3)
-	Ink.text(c,Vector2(48,34),title,23,tone,105)
-	if i==page:c.draw_rect(Rect2(9,47,116,3),tone)
+	Ink.text(c,Vector2(42,34),title,21,tone,70)
+	if i==page:c.draw_rect(Rect2(7,47,95,3),tone)
 
 
 func _draw_entry(c:Button,i:int)->void:
@@ -224,6 +248,11 @@ func _draw_entry(c:Button,i:int)->void:
 	else:c.draw_circle(Vector2(26,25),6,data.get("color",ink),active,-1 if active else 2)
 	Ink.text(c,Vector2(52,34),data.title,22,ink,211)
 	if data.get("ready",false):Ink.text(c,Vector2(282,34),"可领",19,GOLD,74,UI.RIGHT)
+	if page==7:
+		for point:int in data.total:
+			var x:=284+point*13
+			c.draw_rect(Rect2(x,23,8,8),TEAL if point<data.step else STITCH)
+		return
 	var number:int=data.get("y",data.get("depth",0))
 	if number>0:
 		var subtitle:="巢穴" if page==0 and i==4 else str(number)+" m"
@@ -293,7 +322,7 @@ func _draw()->void:
 	_text(120,132,D.NAMES[Game.s.world.district],31,GOLD,250)
 	_shaft()
 	draw_line(Vector2(799,184),Vector2(799,675),STITCH,2)
-	var label:String=["行星档案" if local else "飞行记录","地层来讯","巢穴踪迹","食客的心愿","地层委托","求救信号"][page]
+	var label:String=["行星档案" if local else "飞行记录","地层来讯","巢穴踪迹","食客的心愿","地层委托","求救信号","实地寻访","行星来信"][page]
 	_text(397,202,label,24,TEAL,325)
 	if rows.size()>8:
 		draw_rect(Rect2(777,232,3,448),STITCH)
@@ -324,9 +353,27 @@ func _draw()->void:
 		else:
 			y=_paragraph(y,Book.SIGNALS[selected] if data.done else data.hint)
 			if selected in [0,1,2]:_paragraph(y+28,"获得图纸后，%d 级破层钻头可改用模组替代甲核。"%[2,4,6][selected],TEAL)
+			elif selected>=5:
+				var other:Dictionary=Trials.manifest(Game.s)[selected-5]
+				var crew:Dictionary=Boats.manifest(Game.s)[selected-5]
+				_paragraph(y+14,"%s %d 米   或   %s %d 米"%[D.NAMES[crew.port],crew.y,D.NAMES[other.port],other.y],TEAL)
 			elif selected==4:_paragraph(y+24,"巢兽在特定遗迹出没。开箱后可唤醒，击败任意一种即可。",TEAL)
 			else:_paragraph(y+24,"深层观测能找出穿越碎石带的时机。",TEAL)
 			_text(846,571,"记忆已修复" if data.done else "尚未解读",21,GOLD)
+	elif page==7:
+		_text(847,346,data.field,21,TEAL)
+		y=_paragraph(389,data.note,FOG)
+		y=_paragraph(y+7,data.hint)
+		if not data.locked:_paragraph(y+8,data.reward,GOLD)
+	elif page==6:
+		_text(847,350,D.NAMES[data.port]+"  ·  "+_location(data.x)+"  ·  "+str(data.y)+" 米",22,TEAL)
+		y=_paragraph(397,data.note if data.done else data.hint)
+		_paragraph(y+10,("已带回  ·  " if data.done else "回礼  ·  ")+data.reward,GOLD)
+		if not data.done:
+			if data.port>D.unlocked(Game.s):_text(847,572,"修复船体后可移泊",21,FOG)
+			elif Rig.depth_limit(Game.s)<=data.get("max_y",data.y) or Game.attr("rope")<data.get("reach",data.y+1):
+				_text(847,572,"建议绳长 %d 米  ·  钻头需穿过 %d 米"%[data.get("reach",data.y+1),data.get("max_y",data.y)],20,GOLD)
+			elif Game.s.evening:_text(847,618,"清晨可移泊",21,FOG)
 	elif page==5:
 		_text(847,350,D.NAMES[data.port]+"  ·  "+_location(data.x)+"  ·  "+str(data.y)+" 米",22,TEAL)
 		y=_paragraph(394,data.name+"   "+(Boats.NOTES[selected] if data.done else data.hint))

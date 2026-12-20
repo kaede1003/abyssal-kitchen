@@ -1,0 +1,8547 @@
+{
+ "routes": {
+  "active": {
+   "info": {
+    "days": 19,
+    "seed": 42,
+    "dive": 276.6,
+    "shift": 592.9,
+    "service": 592.9,
+    "awards": 4855,
+    "supply": 4,
+    "sales": 16727,
+    "paid": 17152,
+    "speed": 1
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.0,
+     "guests": 6,
+     "earned": 156,
+     "cash": 173,
+     "yeast": 2,
+     "shift": 19.95,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 6,
+     "earned": 112,
+     "cash": 249,
+     "yeast": 1,
+     "shift": 19.55,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 323,
+     "yeast": 2,
+     "shift": 19.55,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 3.7,
+     "guests": 9,
+     "earned": 387,
+     "cash": 494,
+     "yeast": 3,
+     "shift": 31.9,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 111,
+     "dive": 9.0,
+     "guests": 9,
+     "earned": 561,
+     "cash": 592,
+     "yeast": 3,
+     "shift": 32.7,
+     "port": 0
+    },
+    {
+     "goal": 23,
+     "depth": 24,
+     "hp": 80,
+     "dive": 7.1,
+     "guests": 9,
+     "earned": 999,
+     "cash": 1034,
+     "yeast": 3,
+     "shift": 32.9,
+     "port": 0
+    },
+    {
+     "goal": 36,
+     "depth": 37,
+     "hp": 127,
+     "dive": 10.2,
+     "guests": 11,
+     "earned": 994,
+     "cash": 1013,
+     "yeast": 2,
+     "shift": 33.8,
+     "port": 0
+    },
+    {
+     "goal": 51,
+     "depth": 53,
+     "hp": 102,
+     "dive": 10.2,
+     "guests": 11,
+     "earned": 816,
+     "cash": 1043,
+     "yeast": 2,
+     "shift": 32.45,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 155,
+     "dive": 3.7,
+     "guests": 11,
+     "earned": 1272,
+     "cash": 1357,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 152,
+     "dive": 8.0,
+     "guests": 11,
+     "earned": 670,
+     "cash": 1430,
+     "yeast": 2,
+     "shift": 31.1,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 87,
+     "dive": 7.9,
+     "guests": 11,
+     "earned": 1036,
+     "cash": 2100,
+     "yeast": 4,
+     "shift": 32.45,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 59,
+     "hp": 154,
+     "dive": 14.6,
+     "guests": 11,
+     "earned": 1325,
+     "cash": 2909,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 170,
+     "dive": 10.0,
+     "guests": 11,
+     "earned": 800,
+     "cash": 3608,
+     "yeast": 2,
+     "shift": 32.45,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 134,
+     "dive": 22.4,
+     "guests": 11,
+     "earned": 1301,
+     "cash": 2638,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 89,
+     "dive": 19.7,
+     "guests": 11,
+     "earned": 829,
+     "cash": 3179,
+     "yeast": 3,
+     "shift": 31.15,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 149,
+     "dive": 20.9,
+     "guests": 11,
+     "earned": 1349,
+     "cash": 4090,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 127,
+     "hp": 210,
+     "dive": 35.8,
+     "guests": 11,
+     "earned": 1231,
+     "cash": 2636,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 115,
+     "hp": 186,
+     "dive": 32.0,
+     "guests": 11,
+     "earned": 1662,
+     "cash": 3710,
+     "yeast": 4,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 189,
+     "dive": 49.9,
+     "guests": 11,
+     "earned": 1111,
+     "cash": 4113,
+     "yeast": 0,
+     "shift": 34.7,
+     "port": 0
+    }
+   ]
+  },
+  "normal": {
+   "info": {
+    "days": 26,
+    "seed": 42,
+    "dive": 320.6,
+    "shift": 816.8,
+    "service": 816.8,
+    "awards": 0,
+    "supply": 12,
+    "sales": 22786,
+    "paid": 19875,
+    "speed": 1
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.0,
+     "guests": 6,
+     "earned": 131,
+     "cash": 148,
+     "yeast": 2,
+     "shift": 20.35,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 6,
+     "earned": 112,
+     "cash": 224,
+     "yeast": 1,
+     "shift": 19.55,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 298,
+     "yeast": 2,
+     "shift": 19.55,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 3.7,
+     "guests": 7,
+     "earned": 273,
+     "cash": 336,
+     "yeast": 2,
+     "shift": 23.5,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 9,
+     "earned": 615,
+     "cash": 676,
+     "yeast": 3,
+     "shift": 33.1,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 99,
+     "dive": 11.1,
+     "guests": 9,
+     "earned": 298,
+     "cash": 480,
+     "yeast": 3,
+     "shift": 30.4,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 135,
+     "dive": 4.8,
+     "guests": 9,
+     "earned": 553,
+     "cash": 764,
+     "yeast": 3,
+     "shift": 31.8,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 135,
+     "dive": 2.4,
+     "guests": 9,
+     "earned": 682,
+     "cash": 944,
+     "yeast": 3,
+     "shift": 31.95,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 135,
+     "dive": 3.5,
+     "guests": 11,
+     "earned": 1316,
+     "cash": 1398,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 170,
+     "dive": 4.3,
+     "guests": 11,
+     "earned": 741,
+     "cash": 1130,
+     "yeast": 3,
+     "shift": 31.1,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 166,
+     "dive": 3.3,
+     "guests": 11,
+     "earned": 1219,
+     "cash": 1257,
+     "yeast": 3,
+     "shift": 33.8,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 170,
+     "dive": 3.0,
+     "guests": 11,
+     "earned": 1095,
+     "cash": 1137,
+     "yeast": 3,
+     "shift": 33.8,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 148,
+     "dive": 7.3,
+     "guests": 11,
+     "earned": 732,
+     "cash": 1251,
+     "yeast": 0,
+     "shift": 32.45,
+     "port": 0
+    },
+    {
+     "goal": 36,
+     "depth": 37,
+     "hp": 108,
+     "dive": 6.7,
+     "guests": 11,
+     "earned": 1243,
+     "cash": 1822,
+     "yeast": 0,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 114,
+     "dive": 8.8,
+     "guests": 11,
+     "earned": 997,
+     "cash": 2483,
+     "yeast": 4,
+     "shift": 32.45,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 59,
+     "hp": 132,
+     "dive": 16.2,
+     "guests": 11,
+     "earned": 1325,
+     "cash": 3292,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 95,
+     "dive": 9.9,
+     "guests": 11,
+     "earned": 1173,
+     "cash": 3175,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 134,
+     "dive": 22.4,
+     "guests": 11,
+     "earned": 762,
+     "cash": 1657,
+     "yeast": 1,
+     "shift": 32.45,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 89,
+     "dive": 19.7,
+     "guests": 11,
+     "earned": 1349,
+     "cash": 2604,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 85,
+     "dive": 22.5,
+     "guests": 11,
+     "earned": 792,
+     "cash": 3156,
+     "yeast": 3,
+     "shift": 31.1,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 194,
+     "dive": 2.1,
+     "guests": 11,
+     "earned": 1256,
+     "cash": 1263,
+     "yeast": 1,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 25,
+     "hp": 210,
+     "dive": 3.7,
+     "guests": 11,
+     "earned": 1149,
+     "cash": 1286,
+     "yeast": 1,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 127,
+     "hp": 210,
+     "dive": 35.5,
+     "guests": 11,
+     "earned": 881,
+     "cash": 1637,
+     "yeast": 3,
+     "shift": 32.45,
+     "port": 9
+    },
+    {
+     "goal": 107,
+     "depth": 107,
+     "hp": 103,
+     "dive": 28.6,
+     "guests": 11,
+     "earned": 1287,
+     "cash": 2354,
+     "yeast": 2,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 115,
+     "depth": 115,
+     "hp": 154,
+     "dive": 31.6,
+     "guests": 11,
+     "earned": 1578,
+     "cash": 3332,
+     "yeast": 4,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 206,
+     "dive": 53.8,
+     "guests": 11,
+     "earned": 1111,
+     "cash": 3771,
+     "yeast": 0,
+     "shift": 34.7,
+     "port": 0
+    }
+   ]
+  },
+  "kitchen": {
+   "info": {
+    "days": 25,
+    "seed": 42,
+    "dive": 290.5,
+    "shift": 773.1,
+    "service": 773.1,
+    "awards": 0,
+    "supply": 13,
+    "sales": 20693,
+    "paid": 18875,
+    "speed": 1
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.0,
+     "guests": 6,
+     "earned": 131,
+     "cash": 148,
+     "yeast": 2,
+     "shift": 20.35,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 6,
+     "earned": 112,
+     "cash": 224,
+     "yeast": 1,
+     "shift": 19.55,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 298,
+     "yeast": 2,
+     "shift": 19.55,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 3.7,
+     "guests": 7,
+     "earned": 273,
+     "cash": 336,
+     "yeast": 2,
+     "shift": 23.5,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 9,
+     "earned": 615,
+     "cash": 676,
+     "yeast": 3,
+     "shift": 33.1,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 99,
+     "dive": 11.1,
+     "guests": 9,
+     "earned": 298,
+     "cash": 480,
+     "yeast": 3,
+     "shift": 30.4,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 135,
+     "dive": 4.8,
+     "guests": 9,
+     "earned": 553,
+     "cash": 764,
+     "yeast": 3,
+     "shift": 31.8,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 135,
+     "dive": 2.4,
+     "guests": 9,
+     "earned": 682,
+     "cash": 944,
+     "yeast": 3,
+     "shift": 31.95,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 135,
+     "dive": 3.5,
+     "guests": 11,
+     "earned": 1316,
+     "cash": 1398,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 170,
+     "dive": 4.3,
+     "guests": 11,
+     "earned": 741,
+     "cash": 1130,
+     "yeast": 3,
+     "shift": 31.1,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 166,
+     "dive": 3.3,
+     "guests": 11,
+     "earned": 1219,
+     "cash": 1257,
+     "yeast": 3,
+     "shift": 33.8,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 170,
+     "dive": 3.0,
+     "guests": 11,
+     "earned": 1095,
+     "cash": 1137,
+     "yeast": 3,
+     "shift": 33.8,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 148,
+     "dive": 7.3,
+     "guests": 11,
+     "earned": 732,
+     "cash": 1251,
+     "yeast": 0,
+     "shift": 32.45,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 114,
+     "dive": 8.8,
+     "guests": 11,
+     "earned": 968,
+     "cash": 1883,
+     "yeast": 4,
+     "shift": 32.45,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 59,
+     "hp": 132,
+     "dive": 16.2,
+     "guests": 11,
+     "earned": 768,
+     "cash": 2339,
+     "yeast": 3,
+     "shift": 31.1,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 95,
+     "dive": 9.9,
+     "guests": 11,
+     "earned": 1287,
+     "cash": 2276,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 154,
+     "dive": 2.1,
+     "guests": 11,
+     "earned": 956,
+     "cash": 974,
+     "yeast": 1,
+     "shift": 32.9,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 102,
+     "dive": 24.2,
+     "guests": 11,
+     "earned": 900,
+     "cash": 1196,
+     "yeast": 3,
+     "shift": 32.45,
+     "port": 5
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 89,
+     "dive": 19.4,
+     "guests": 11,
+     "earned": 1349,
+     "cash": 2119,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 85,
+     "dive": 23.0,
+     "guests": 11,
+     "earned": 792,
+     "cash": 2635,
+     "yeast": 3,
+     "shift": 31.1,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 25,
+     "hp": 170,
+     "dive": 3.3,
+     "guests": 11,
+     "earned": 1273,
+     "cash": 1310,
+     "yeast": 1,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 25,
+     "hp": 210,
+     "dive": 2.7,
+     "guests": 11,
+     "earned": 1149,
+     "cash": 1150,
+     "yeast": 1,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 127,
+     "hp": 210,
+     "dive": 35.5,
+     "guests": 11,
+     "earned": 881,
+     "cash": 1403,
+     "yeast": 3,
+     "shift": 32.45,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 115,
+     "hp": 154,
+     "dive": 31.5,
+     "guests": 11,
+     "earned": 1732,
+     "cash": 2547,
+     "yeast": 4,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 130,
+     "dive": 54.9,
+     "guests": 11,
+     "earned": 755,
+     "cash": 3002,
+     "yeast": 3,
+     "shift": 31.1,
+     "port": 0
+    }
+   ]
+  },
+  "relic": {
+   "info": {
+    "days": 26,
+    "seed": 42,
+    "dive": 341.9,
+    "shift": 822.9,
+    "service": 822.9,
+    "awards": 0,
+    "supply": 12,
+    "sales": 23392,
+    "paid": 20574,
+    "speed": 1
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.0,
+     "guests": 6,
+     "earned": 131,
+     "cash": 148,
+     "yeast": 2,
+     "shift": 20.35,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 6,
+     "earned": 112,
+     "cash": 224,
+     "yeast": 1,
+     "shift": 19.55,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 3.8,
+     "guests": 7,
+     "earned": 220,
+     "cash": 319,
+     "yeast": 2,
+     "shift": 24.05,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 7,
+     "earned": 492,
+     "cash": 624,
+     "yeast": 2,
+     "shift": 23.9,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 135,
+     "dive": 4.8,
+     "guests": 9,
+     "earned": 572,
+     "cash": 586,
+     "yeast": 2,
+     "shift": 32.1,
+     "port": 0
+    },
+    {
+     "goal": 23,
+     "depth": 24,
+     "hp": 95,
+     "dive": 7.1,
+     "guests": 9,
+     "earned": 372,
+     "cash": 829,
+     "yeast": 3,
+     "shift": 31.15,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 103,
+     "dive": 7.7,
+     "guests": 9,
+     "earned": 516,
+     "cash": 1045,
+     "yeast": 1,
+     "shift": 31.8,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 135,
+     "dive": 1.8,
+     "guests": 11,
+     "earned": 704,
+     "cash": 836,
+     "yeast": 0,
+     "shift": 32.45,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 135,
+     "dive": 3.5,
+     "guests": 11,
+     "earned": 1305,
+     "cash": 1390,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 170,
+     "dive": 4.3,
+     "guests": 11,
+     "earned": 744,
+     "cash": 1125,
+     "yeast": 3,
+     "shift": 31.1,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 166,
+     "dive": 3.3,
+     "guests": 11,
+     "earned": 1222,
+     "cash": 1255,
+     "yeast": 3,
+     "shift": 33.8,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 170,
+     "dive": 3.0,
+     "guests": 11,
+     "earned": 1197,
+     "cash": 1287,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 61,
+     "depth": 61,
+     "hp": 126,
+     "dive": 19.2,
+     "guests": 11,
+     "earned": 790,
+     "cash": 1495,
+     "yeast": 3,
+     "shift": 32.45,
+     "port": 1
+    },
+    {
+     "goal": 36,
+     "depth": 37,
+     "hp": 108,
+     "dive": 6.7,
+     "guests": 11,
+     "earned": 1243,
+     "cash": 2090,
+     "yeast": 0,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 87,
+     "dive": 7.9,
+     "guests": 11,
+     "earned": 997,
+     "cash": 2721,
+     "yeast": 4,
+     "shift": 32.45,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 59,
+     "hp": 132,
+     "dive": 15.9,
+     "guests": 11,
+     "earned": 1325,
+     "cash": 3530,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 95,
+     "dive": 12.1,
+     "guests": 11,
+     "earned": 1221,
+     "cash": 3662,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 102,
+     "dive": 24.1,
+     "guests": 11,
+     "earned": 900,
+     "cash": 2574,
+     "yeast": 3,
+     "shift": 32.45,
+     "port": 5
+    },
+    {
+     "goal": 68,
+     "depth": 68,
+     "hp": 166,
+     "dive": 10.8,
+     "guests": 11,
+     "earned": 1243,
+     "cash": 2736,
+     "yeast": 0,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 85,
+     "dive": 22.6,
+     "guests": 11,
+     "earned": 792,
+     "cash": 3234,
+     "yeast": 3,
+     "shift": 31.1,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 194,
+     "dive": 2.1,
+     "guests": 11,
+     "earned": 1273,
+     "cash": 1287,
+     "yeast": 1,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 25,
+     "hp": 210,
+     "dive": 2.7,
+     "guests": 11,
+     "earned": 1149,
+     "cash": 1310,
+     "yeast": 1,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 127,
+     "depth": 127,
+     "hp": 108,
+     "dive": 49.0,
+     "guests": 11,
+     "earned": 844,
+     "cash": 1540,
+     "yeast": 2,
+     "shift": 32.45,
+     "port": 11
+    },
+    {
+     "goal": 118,
+     "depth": 118,
+     "hp": 201,
+     "dive": 33.1,
+     "guests": 11,
+     "earned": 1311,
+     "cash": 2263,
+     "yeast": 2,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 115,
+     "depth": 115,
+     "hp": 154,
+     "dive": 31.8,
+     "guests": 11,
+     "earned": 1568,
+     "cash": 3177,
+     "yeast": 4,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 143,
+     "hp": 107,
+     "dive": 52.2,
+     "guests": 11,
+     "earned": 1149,
+     "cash": 3678,
+     "yeast": 1,
+     "shift": 34.7,
+     "port": 0
+    }
+   ]
+  },
+  "cargo1": {
+   "info": {
+    "awards": 4855,
+    "bank": 8729,
+    "bill": 4.5,
+    "cinema": 0.0,
+    "claims": true,
+    "crew": 3,
+    "days": 18,
+    "dive": 272.466666666665,
+    "dives": 18,
+    "equipment": {
+     "armor": 3,
+     "blade": 1,
+     "drill": 4,
+     "oxygen": 2,
+     "pack": 3,
+     "pulse": 3,
+     "rope": 4
+    },
+    "fades": 30.4,
+    "guests": 177,
+    "last": 144,
+    "paid": 12444,
+    "profile": "cargo",
+    "protection": {
+     "bit": 7,
+     "lamp": 1,
+     "mask": 2,
+     "rod": 1,
+     "shell": 2
+    },
+    "recall": 11.7,
+    "rotating": true,
+    "sales": 16283,
+    "seed": 42,
+    "service": 197.933333333383,
+    "shaft_changes": 16,
+    "shift": 583.000000000003,
+    "speed": 3,
+    "supply": 3,
+    "total": 517.000000000048,
+    "upgrades_and_trades": 109,
+    "visits": 2
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.0,
+     "guests": 6,
+     "earned": 156,
+     "cash": 173,
+     "yeast": 2,
+     "shift": 20.45,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 6,
+     "earned": 112,
+     "cash": 249,
+     "yeast": 1,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 323,
+     "yeast": 2,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 3.7,
+     "guests": 9,
+     "earned": 429,
+     "cash": 536,
+     "yeast": 3,
+     "shift": 33.7,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 111,
+     "dive": 9.0,
+     "guests": 9,
+     "earned": 677,
+     "cash": 708,
+     "yeast": 3,
+     "shift": 35.7,
+     "port": 0
+    },
+    {
+     "goal": 23,
+     "depth": 24,
+     "hp": 80,
+     "dive": 7.1,
+     "guests": 9,
+     "earned": 1042,
+     "cash": 1193,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 36,
+     "depth": 37,
+     "hp": 127,
+     "dive": 10.2,
+     "guests": 11,
+     "earned": 932,
+     "cash": 952,
+     "yeast": 2,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 51,
+     "depth": 53,
+     "hp": 102,
+     "dive": 10.2,
+     "guests": 11,
+     "earned": 858,
+     "cash": 1049,
+     "yeast": 2,
+     "shift": 34.1,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 140,
+     "dive": 7.7,
+     "guests": 11,
+     "earned": 1305,
+     "cash": 1868,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 87,
+     "dive": 7.9,
+     "guests": 11,
+     "earned": 1025,
+     "cash": 2527,
+     "yeast": 4,
+     "shift": 34.25,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 59,
+     "hp": 132,
+     "dive": 16.1,
+     "guests": 11,
+     "earned": 1367,
+     "cash": 3360,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 95,
+     "dive": 9.9,
+     "guests": 11,
+     "earned": 1215,
+     "cash": 4210,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 134,
+     "dive": 22.4,
+     "guests": 11,
+     "earned": 968,
+     "cash": 4562,
+     "yeast": 3,
+     "shift": 34.1,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 89,
+     "dive": 19.5,
+     "guests": 11,
+     "earned": 1391,
+     "cash": 5617,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 149,
+     "dive": 20.9,
+     "guests": 11,
+     "earned": 834,
+     "cash": 6157,
+     "yeast": 3,
+     "shift": 33.05,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 127,
+     "hp": 170,
+     "dive": 35.5,
+     "guests": 11,
+     "earned": 1367,
+     "cash": 5889,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 115,
+     "hp": 114,
+     "dive": 31.7,
+     "guests": 11,
+     "earned": 1652,
+     "cash": 6935,
+     "yeast": 4,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 167,
+     "dive": 49.0,
+     "guests": 11,
+     "earned": 837,
+     "cash": 7394,
+     "yeast": 2,
+     "shift": 34.25,
+     "port": 0
+    }
+   ]
+  },
+  "light2": {
+   "info": {
+    "awards": 4530,
+    "bank": 7752,
+    "bill": 4.25,
+    "cinema": 0.0,
+    "claims": true,
+    "crew": 3,
+    "days": 17,
+    "dive": 267.699999999998,
+    "dives": 17,
+    "equipment": {
+     "armor": 3,
+     "blade": 1,
+     "drill": 4,
+     "oxygen": 2,
+     "pack": 2,
+     "pulse": 3,
+     "rope": 4
+    },
+    "fades": 28.8,
+    "guests": 166,
+    "last": 144,
+    "paid": 11463,
+    "profile": "light",
+    "protection": {
+     "bit": 7,
+     "lamp": 1,
+     "mask": 1,
+     "rod": 1,
+     "shell": 1
+    },
+    "recall": 11.05,
+    "rotating": true,
+    "sales": 14650,
+    "seed": 42,
+    "service": 186.600000000041,
+    "shaft_changes": 15,
+    "shift": 549.600000000003,
+    "speed": 3,
+    "supply": 3,
+    "total": 498.400000000038,
+    "upgrades_and_trades": 101,
+    "visits": 2
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.0,
+     "guests": 6,
+     "earned": 156,
+     "cash": 173,
+     "yeast": 2,
+     "shift": 20.45,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 6,
+     "earned": 112,
+     "cash": 249,
+     "yeast": 1,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 323,
+     "yeast": 2,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 3.7,
+     "guests": 9,
+     "earned": 429,
+     "cash": 536,
+     "yeast": 3,
+     "shift": 33.7,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 111,
+     "dive": 9.0,
+     "guests": 9,
+     "earned": 677,
+     "cash": 708,
+     "yeast": 3,
+     "shift": 35.7,
+     "port": 0
+    },
+    {
+     "goal": 23,
+     "depth": 24,
+     "hp": 80,
+     "dive": 7.1,
+     "guests": 9,
+     "earned": 1042,
+     "cash": 1193,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 36,
+     "depth": 37,
+     "hp": 127,
+     "dive": 10.2,
+     "guests": 11,
+     "earned": 932,
+     "cash": 952,
+     "yeast": 2,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 152,
+     "dive": 7.7,
+     "guests": 11,
+     "earned": 800,
+     "cash": 1151,
+     "yeast": 2,
+     "shift": 33.9,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 87,
+     "dive": 7.9,
+     "guests": 11,
+     "earned": 952,
+     "cash": 1737,
+     "yeast": 4,
+     "shift": 34.25,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 59,
+     "hp": 132,
+     "dive": 16.2,
+     "guests": 11,
+     "earned": 824,
+     "cash": 2285,
+     "yeast": 3,
+     "shift": 33.05,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 95,
+     "dive": 9.9,
+     "guests": 11,
+     "earned": 1329,
+     "cash": 3359,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 134,
+     "dive": 22.4,
+     "guests": 11,
+     "earned": 1263,
+     "cash": 3748,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 89,
+     "dive": 20.4,
+     "guests": 11,
+     "earned": 968,
+     "cash": 4380,
+     "yeast": 3,
+     "shift": 34.1,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 170,
+     "dive": 24.1,
+     "guests": 11,
+     "earned": 1349,
+     "cash": 5291,
+     "yeast": 3,
+     "shift": 38.3,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 127,
+     "hp": 170,
+     "dive": 35.5,
+     "guests": 11,
+     "earned": 834,
+     "cash": 4792,
+     "yeast": 3,
+     "shift": 33.05,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 115,
+     "hp": 114,
+     "dive": 31.9,
+     "guests": 11,
+     "earned": 1756,
+     "cash": 5978,
+     "yeast": 4,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 163,
+     "dive": 50.2,
+     "guests": 11,
+     "earned": 1111,
+     "cash": 6417,
+     "yeast": 0,
+     "shift": 36.5,
+     "port": 0
+    }
+   ]
+  },
+  "bare2": {
+   "info": {
+    "awards": 4530,
+    "bank": 8013,
+    "bill": 4.25,
+    "cinema": 0.0,
+    "claims": true,
+    "crew": 3,
+    "days": 17,
+    "dive": 273.166666666664,
+    "dives": 17,
+    "equipment": {
+     "armor": 2,
+     "blade": 1,
+     "drill": 4,
+     "oxygen": 1,
+     "pack": 1,
+     "pulse": 2,
+     "rope": 4
+    },
+    "fades": 28.8,
+    "guests": 168,
+    "last": 144,
+    "paid": 11503,
+    "profile": "bare",
+    "protection": {
+     "bit": 7,
+     "mask": 1,
+     "shell": 1
+    },
+    "recall": 11.05,
+    "rotating": true,
+    "sales": 14951,
+    "seed": 42,
+    "service": 187.333333333375,
+    "shaft_changes": 15,
+    "shift": 551.800000000002,
+    "speed": 3,
+    "supply": 3,
+    "total": 504.600000000038,
+    "upgrades_and_trades": 91,
+    "visits": 2
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.0,
+     "guests": 6,
+     "earned": 156,
+     "cash": 173,
+     "yeast": 2,
+     "shift": 20.45,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 6,
+     "earned": 112,
+     "cash": 249,
+     "yeast": 1,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 323,
+     "yeast": 2,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 3.7,
+     "guests": 9,
+     "earned": 429,
+     "cash": 536,
+     "yeast": 3,
+     "shift": 33.7,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 111,
+     "dive": 9.0,
+     "guests": 9,
+     "earned": 720,
+     "cash": 879,
+     "yeast": 3,
+     "shift": 36.1,
+     "port": 0
+    },
+    {
+     "goal": 23,
+     "depth": 24,
+     "hp": 80,
+     "dive": 7.1,
+     "guests": 11,
+     "earned": 1204,
+     "cash": 1250,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 36,
+     "depth": 37,
+     "hp": 113,
+     "dive": 7.8,
+     "guests": 11,
+     "earned": 1050,
+     "cash": 1065,
+     "yeast": 2,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 117,
+     "dive": 7.7,
+     "guests": 11,
+     "earned": 802,
+     "cash": 1631,
+     "yeast": 2,
+     "shift": 33.9,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 127,
+     "dive": 7.9,
+     "guests": 11,
+     "earned": 952,
+     "cash": 2217,
+     "yeast": 4,
+     "shift": 34.25,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 59,
+     "hp": 97,
+     "dive": 15.9,
+     "guests": 11,
+     "earned": 824,
+     "cash": 2747,
+     "yeast": 3,
+     "shift": 33.05,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 135,
+     "dive": 10.0,
+     "guests": 11,
+     "earned": 1329,
+     "cash": 3821,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 99,
+     "dive": 22.4,
+     "guests": 11,
+     "earned": 1263,
+     "cash": 4422,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 129,
+     "dive": 20.6,
+     "guests": 11,
+     "earned": 968,
+     "cash": 5054,
+     "yeast": 3,
+     "shift": 34.1,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 96,
+     "dive": 28.1,
+     "guests": 11,
+     "earned": 1325,
+     "cash": 5845,
+     "yeast": 3,
+     "shift": 38.3,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 127,
+     "hp": 93,
+     "dive": 35.6,
+     "guests": 11,
+     "earned": 834,
+     "cash": 5053,
+     "yeast": 3,
+     "shift": 33.05,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 115,
+     "hp": 79,
+     "dive": 31.9,
+     "guests": 11,
+     "earned": 1756,
+     "cash": 6239,
+     "yeast": 4,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 130,
+     "dive": 54.1,
+     "guests": 11,
+     "earned": 1111,
+     "cash": 6678,
+     "yeast": 0,
+     "shift": 36.5,
+     "port": 0
+    }
+   ]
+  },
+  "dash": {
+   "info": {
+    "awards": 4530,
+    "bank": 6289,
+    "bill": 4.0,
+    "cinema": 0.0,
+    "claims": true,
+    "crew": 3,
+    "days": 16,
+    "dive": 260.049999999998,
+    "dives": 16,
+    "equipment": {
+     "armor": 3,
+     "blade": 1,
+     "drill": 4,
+     "oxygen": 2,
+     "pack": 3,
+     "pulse": 3,
+     "rope": 4
+    },
+    "fades": 27.2,
+    "guests": 147,
+    "last": 144,
+    "paid": 11076,
+    "profile": "dash",
+    "protection": {
+     "bit": 7,
+     "lamp": 1,
+     "mask": 2,
+     "rod": 1,
+     "shell": 2
+    },
+    "recall": 10.4,
+    "rotating": true,
+    "sales": 12800,
+    "seed": 42,
+    "service": 169.58333333336,
+    "shaft_changes": 13,
+    "shift": 499.150000000003,
+    "speed": 3,
+    "supply": 2,
+    "total": 471.233333333358,
+    "upgrades_and_trades": 102,
+    "visits": 2
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.0,
+     "guests": 6,
+     "earned": 156,
+     "cash": 173,
+     "yeast": 2,
+     "shift": 20.45,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 6,
+     "earned": 112,
+     "cash": 249,
+     "yeast": 1,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 323,
+     "yeast": 2,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 96,
+     "dive": 9.1,
+     "guests": 7,
+     "earned": 328,
+     "cash": 539,
+     "yeast": 2,
+     "shift": 26.45,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 117,
+     "dive": 7.8,
+     "guests": 7,
+     "earned": 418,
+     "cash": 491,
+     "yeast": 1,
+     "shift": 26.3,
+     "port": 0
+    },
+    {
+     "goal": 23,
+     "depth": 24,
+     "hp": 80,
+     "dive": 6.4,
+     "guests": 9,
+     "earned": 412,
+     "cash": 576,
+     "yeast": 3,
+     "shift": 32.95,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 127,
+     "dive": 7.9,
+     "guests": 9,
+     "earned": 833,
+     "cash": 997,
+     "yeast": 4,
+     "shift": 34.1,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 59,
+     "hp": 97,
+     "dive": 16.2,
+     "guests": 9,
+     "earned": 734,
+     "cash": 1461,
+     "yeast": 3,
+     "shift": 36.1,
+     "port": 0
+    },
+    {
+     "goal": 36,
+     "depth": 37,
+     "hp": 138,
+     "dive": 7.0,
+     "guests": 11,
+     "earned": 1207,
+     "cash": 1214,
+     "yeast": 0,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 95,
+     "dive": 10.0,
+     "guests": 11,
+     "earned": 683,
+     "cash": 1662,
+     "yeast": 2,
+     "shift": 32.9,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 134,
+     "dive": 22.4,
+     "guests": 11,
+     "earned": 1338,
+     "cash": 1856,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 89,
+     "dive": 20.4,
+     "guests": 11,
+     "earned": 1311,
+     "cash": 2753,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 85,
+     "dive": 23.3,
+     "guests": 11,
+     "earned": 968,
+     "cash": 3373,
+     "yeast": 3,
+     "shift": 34.1,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 127,
+     "hp": 156,
+     "dive": 35.6,
+     "guests": 11,
+     "earned": 1367,
+     "cash": 3343,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 115,
+     "hp": 114,
+     "dive": 31.8,
+     "guests": 11,
+     "earned": 1706,
+     "cash": 4515,
+     "yeast": 4,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 163,
+     "dive": 50.6,
+     "guests": 11,
+     "earned": 1111,
+     "cash": 4954,
+     "yeast": 0,
+     "shift": 36.5,
+     "port": 0
+    }
+   ]
+  },
+  "guard": {
+   "info": {
+    "awards": 4855,
+    "bank": 6725,
+    "bill": 4.75,
+    "cinema": 0.0,
+    "claims": true,
+    "crew": 3,
+    "days": 19,
+    "dive": 276.633333333331,
+    "dives": 19,
+    "equipment": {
+     "armor": 4,
+     "blade": 1,
+     "drill": 4,
+     "oxygen": 3,
+     "pack": 3,
+     "pulse": 3,
+     "rope": 4
+    },
+    "fades": 32.0,
+    "guests": 188,
+    "last": 144,
+    "paid": 14892,
+    "profile": "guard",
+    "protection": {
+     "bit": 7,
+     "lamp": 2,
+     "mask": 3,
+     "rod": 2,
+     "shell": 3
+    },
+    "recall": 12.35,
+    "rotating": false,
+    "sales": 16727,
+    "seed": 42,
+    "service": 614.04999999977,
+    "shaft_changes": 17,
+    "shift": 614.049999999989,
+    "speed": 1,
+    "supply": 4,
+    "total": 939.783333333101,
+    "upgrades_and_trades": 130,
+    "visits": 2
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.0,
+     "guests": 6,
+     "earned": 156,
+     "cash": 173,
+     "yeast": 2,
+     "shift": 19.87,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 6,
+     "earned": 112,
+     "cash": 249,
+     "yeast": 1,
+     "shift": 19.53,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 323,
+     "yeast": 2,
+     "shift": 19.53,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 3.7,
+     "guests": 9,
+     "earned": 387,
+     "cash": 494,
+     "yeast": 3,
+     "shift": 33.02,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 111,
+     "dive": 9.0,
+     "guests": 9,
+     "earned": 561,
+     "cash": 592,
+     "yeast": 3,
+     "shift": 33.95,
+     "port": 0
+    },
+    {
+     "goal": 23,
+     "depth": 24,
+     "hp": 80,
+     "dive": 7.1,
+     "guests": 9,
+     "earned": 999,
+     "cash": 1034,
+     "yeast": 3,
+     "shift": 34.22,
+     "port": 0
+    },
+    {
+     "goal": 36,
+     "depth": 37,
+     "hp": 127,
+     "dive": 10.2,
+     "guests": 11,
+     "earned": 994,
+     "cash": 1013,
+     "yeast": 2,
+     "shift": 35.15,
+     "port": 0
+    },
+    {
+     "goal": 51,
+     "depth": 53,
+     "hp": 102,
+     "dive": 10.2,
+     "guests": 11,
+     "earned": 816,
+     "cash": 1043,
+     "yeast": 2,
+     "shift": 33.83,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 155,
+     "dive": 3.7,
+     "guests": 11,
+     "earned": 1272,
+     "cash": 1357,
+     "yeast": 3,
+     "shift": 36.08,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 152,
+     "dive": 8.0,
+     "guests": 11,
+     "earned": 670,
+     "cash": 1430,
+     "yeast": 2,
+     "shift": 32.33,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 87,
+     "dive": 7.9,
+     "guests": 11,
+     "earned": 1036,
+     "cash": 2100,
+     "yeast": 4,
+     "shift": 33.83,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 59,
+     "hp": 154,
+     "dive": 14.6,
+     "guests": 11,
+     "earned": 1325,
+     "cash": 2909,
+     "yeast": 3,
+     "shift": 36.08,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 170,
+     "dive": 10.0,
+     "guests": 11,
+     "earned": 800,
+     "cash": 3608,
+     "yeast": 2,
+     "shift": 33.83,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 134,
+     "dive": 22.4,
+     "guests": 11,
+     "earned": 1301,
+     "cash": 3354,
+     "yeast": 3,
+     "shift": 36.08,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 89,
+     "dive": 19.7,
+     "guests": 11,
+     "earned": 829,
+     "cash": 3895,
+     "yeast": 3,
+     "shift": 32.37,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 149,
+     "dive": 20.9,
+     "guests": 11,
+     "earned": 1349,
+     "cash": 4806,
+     "yeast": 3,
+     "shift": 36.08,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 127,
+     "hp": 210,
+     "dive": 35.8,
+     "guests": 11,
+     "earned": 1231,
+     "cash": 3913,
+     "yeast": 3,
+     "shift": 36.08,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 115,
+     "hp": 186,
+     "dive": 32.0,
+     "guests": 11,
+     "earned": 1662,
+     "cash": 4987,
+     "yeast": 4,
+     "shift": 36.08,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 189,
+     "dive": 49.9,
+     "guests": 11,
+     "earned": 1111,
+     "cash": 5390,
+     "yeast": 0,
+     "shift": 36.08,
+     "port": 0
+    }
+   ]
+  },
+  "slow": {
+   "info": {
+    "awards": 0,
+    "bank": 1864,
+    "bill": 6.25,
+    "cinema": 21.6,
+    "claims": false,
+    "crew": 3,
+    "days": 25,
+    "dive": 288.749999999998,
+    "dives": 25,
+    "equipment": {
+     "armor": 4,
+     "blade": 1,
+     "drill": 4,
+     "oxygen": 4,
+     "pack": 4,
+     "pulse": 3,
+     "rope": 4
+    },
+    "fades": 41.6,
+    "guests": 248,
+    "last": 144,
+    "paid": 19121,
+    "profile": "full",
+    "protection": {
+     "bit": 8,
+     "lamp": 3,
+     "mask": 3,
+     "rod": 3,
+     "shell": 3
+    },
+    "recall": 16.25,
+    "rotating": false,
+    "sales": 20950,
+    "seed": 42,
+    "service": 802.866666666265,
+    "shaft_changes": 23,
+    "shift": 802.866666666653,
+    "speed": 1,
+    "supply": 13,
+    "total": 1177.31666666626,
+    "upgrades_and_trades": 171,
+    "visits": 2
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.0,
+     "guests": 6,
+     "earned": 156,
+     "cash": 173,
+     "yeast": 2,
+     "shift": 19.87,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 6,
+     "earned": 112,
+     "cash": 249,
+     "yeast": 1,
+     "shift": 19.53,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 323,
+     "yeast": 2,
+     "shift": 19.53,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 3.7,
+     "guests": 7,
+     "earned": 273,
+     "cash": 361,
+     "yeast": 2,
+     "shift": 24.85,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 9,
+     "earned": 615,
+     "cash": 616,
+     "yeast": 3,
+     "shift": 34.32,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 99,
+     "dive": 11.1,
+     "guests": 9,
+     "earned": 298,
+     "cash": 505,
+     "yeast": 3,
+     "shift": 31.52,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 135,
+     "dive": 4.8,
+     "guests": 9,
+     "earned": 628,
+     "cash": 640,
+     "yeast": 3,
+     "shift": 31.48,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 135,
+     "dive": 2.4,
+     "guests": 9,
+     "earned": 682,
+     "cash": 1020,
+     "yeast": 3,
+     "shift": 33.28,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 135,
+     "dive": 3.5,
+     "guests": 11,
+     "earned": 1316,
+     "cash": 1504,
+     "yeast": 3,
+     "shift": 36.08,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 170,
+     "dive": 4.3,
+     "guests": 11,
+     "earned": 741,
+     "cash": 1036,
+     "yeast": 3,
+     "shift": 32.33,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 166,
+     "dive": 3.3,
+     "guests": 11,
+     "earned": 1219,
+     "cash": 1248,
+     "yeast": 3,
+     "shift": 35.15,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 170,
+     "dive": 3.0,
+     "guests": 11,
+     "earned": 1197,
+     "cash": 1285,
+     "yeast": 3,
+     "shift": 36.08,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 148,
+     "dive": 7.3,
+     "guests": 11,
+     "earned": 732,
+     "cash": 1399,
+     "yeast": 0,
+     "shift": 33.83,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 114,
+     "dive": 8.8,
+     "guests": 11,
+     "earned": 968,
+     "cash": 2031,
+     "yeast": 4,
+     "shift": 33.83,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 59,
+     "hp": 132,
+     "dive": 16.2,
+     "guests": 11,
+     "earned": 768,
+     "cash": 2487,
+     "yeast": 3,
+     "shift": 32.33,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 95,
+     "dive": 9.9,
+     "guests": 11,
+     "earned": 1287,
+     "cash": 2424,
+     "yeast": 3,
+     "shift": 36.08,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 154,
+     "dive": 2.1,
+     "guests": 11,
+     "earned": 1149,
+     "cash": 1195,
+     "yeast": 1,
+     "shift": 36.08,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 134,
+     "dive": 22.4,
+     "guests": 11,
+     "earned": 762,
+     "cash": 1183,
+     "yeast": 1,
+     "shift": 33.83,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 89,
+     "dive": 19.4,
+     "guests": 11,
+     "earned": 1349,
+     "cash": 2130,
+     "yeast": 3,
+     "shift": 36.08,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 85,
+     "dive": 23.0,
+     "guests": 11,
+     "earned": 792,
+     "cash": 2646,
+     "yeast": 3,
+     "shift": 32.33,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 25,
+     "hp": 170,
+     "dive": 3.3,
+     "guests": 11,
+     "earned": 1273,
+     "cash": 1321,
+     "yeast": 1,
+     "shift": 36.08,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 25,
+     "hp": 210,
+     "dive": 2.7,
+     "guests": 11,
+     "earned": 1149,
+     "cash": 1161,
+     "yeast": 1,
+     "shift": 36.08,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 127,
+     "hp": 210,
+     "dive": 35.5,
+     "guests": 11,
+     "earned": 881,
+     "cash": 1414,
+     "yeast": 3,
+     "shift": 33.83,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 115,
+     "hp": 154,
+     "dive": 31.5,
+     "guests": 11,
+     "earned": 1732,
+     "cash": 2558,
+     "yeast": 4,
+     "shift": 36.08,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 130,
+     "dive": 54.9,
+     "guests": 11,
+     "earned": 755,
+     "cash": 3013,
+     "yeast": 3,
+     "shift": 32.33,
+     "port": 0
+    }
+   ]
+  },
+  "alt105": {
+   "info": {
+    "awards": 4530,
+    "bank": 7798,
+    "bill": 4.5,
+    "cinema": 0.0,
+    "claims": true,
+    "crew": 3,
+    "days": 18,
+    "dive": 265.416666666664,
+    "dives": 18,
+    "equipment": {
+     "armor": 3,
+     "blade": 1,
+     "drill": 4,
+     "oxygen": 2,
+     "pack": 3,
+     "pulse": 3,
+     "rope": 4
+    },
+    "fades": 30.4,
+    "guests": 177,
+    "last": 144,
+    "paid": 12325,
+    "profile": "cargo",
+    "protection": {
+     "bit": 7,
+     "lamp": 1,
+     "mask": 2,
+     "rod": 1,
+     "shell": 2
+    },
+    "recall": 11.7,
+    "rotating": true,
+    "sales": 15558,
+    "seed": 105,
+    "service": 196.900000000049,
+    "shaft_changes": 16,
+    "shift": 579.900000000003,
+    "speed": 3,
+    "supply": 4,
+    "total": 508.916666666713,
+    "upgrades_and_trades": 106,
+    "visits": 2
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 5.0,
+     "guests": 6,
+     "earned": 156,
+     "cash": 173,
+     "yeast": 2,
+     "shift": 20.45,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.5,
+     "guests": 6,
+     "earned": 112,
+     "cash": 249,
+     "yeast": 1,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 323,
+     "yeast": 2,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 88,
+     "dive": 3.3,
+     "guests": 9,
+     "earned": 386,
+     "cash": 457,
+     "yeast": 3,
+     "shift": 32.95,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 123,
+     "dive": 3.1,
+     "guests": 9,
+     "earned": 630,
+     "cash": 664,
+     "yeast": 3,
+     "shift": 33.7,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 120,
+     "dive": 10.0,
+     "guests": 9,
+     "earned": 415,
+     "cash": 932,
+     "yeast": 3,
+     "shift": 32.95,
+     "port": 0
+    },
+    {
+     "goal": 23,
+     "depth": 25,
+     "hp": 135,
+     "dive": 9.1,
+     "guests": 11,
+     "earned": 1297,
+     "cash": 1507,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 36,
+     "depth": 37,
+     "hp": 126,
+     "dive": 6.3,
+     "guests": 11,
+     "earned": 822,
+     "cash": 1043,
+     "yeast": 3,
+     "shift": 33.9,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 138,
+     "dive": 7.5,
+     "guests": 11,
+     "earned": 1319,
+     "cash": 1433,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 125,
+     "dive": 5.6,
+     "guests": 11,
+     "earned": 1001,
+     "cash": 2068,
+     "yeast": 4,
+     "shift": 34.25,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 58,
+     "hp": 170,
+     "dive": 13.4,
+     "guests": 11,
+     "earned": 1329,
+     "cash": 2767,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 170,
+     "dive": 11.1,
+     "guests": 11,
+     "earned": 1111,
+     "cash": 3633,
+     "yeast": 0,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 162,
+     "dive": 22.0,
+     "guests": 11,
+     "earned": 903,
+     "cash": 3999,
+     "yeast": 3,
+     "shift": 33.9,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 113,
+     "dive": 16.7,
+     "guests": 11,
+     "earned": 1391,
+     "cash": 4910,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 150,
+     "dive": 23.7,
+     "guests": 11,
+     "earned": 871,
+     "cash": 5487,
+     "yeast": 3,
+     "shift": 33.05,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 128,
+     "hp": 170,
+     "dive": 34.7,
+     "guests": 11,
+     "earned": 1315,
+     "cash": 5039,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 116,
+     "hp": 170,
+     "dive": 23.0,
+     "guests": 11,
+     "earned": 1652,
+     "cash": 6097,
+     "yeast": 4,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 90,
+     "dive": 63.2,
+     "guests": 11,
+     "earned": 732,
+     "cash": 6463,
+     "yeast": 0,
+     "shift": 34.25,
+     "port": 0
+    }
+   ]
+  },
+  "random2": {
+   "info": {
+    "awards": 4855,
+    "bank": 8100,
+    "bill": 4.5,
+    "cinema": 0.0,
+    "claims": true,
+    "crew": 3,
+    "days": 18,
+    "dive": 260.083333333332,
+    "dives": 18,
+    "equipment": {
+     "armor": 3,
+     "blade": 1,
+     "drill": 4,
+     "oxygen": 2,
+     "pack": 3,
+     "pulse": 3,
+     "rope": 4
+    },
+    "fades": 30.4,
+    "guests": 177,
+    "last": 144,
+    "paid": 12993,
+    "profile": "cargo",
+    "protection": {
+     "bit": 7,
+     "lamp": 1,
+     "mask": 2,
+     "rod": 1,
+     "shell": 2
+    },
+    "recall": 11.7,
+    "rotating": true,
+    "sales": 16203,
+    "seed": 114,
+    "service": 198.15000000005,
+    "shaft_changes": 16,
+    "shift": 583.650000000003,
+    "speed": 3,
+    "supply": 3,
+    "total": 504.833333333382,
+    "upgrades_and_trades": 116,
+    "visits": 2
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 92,
+     "dive": 4.3,
+     "guests": 6,
+     "earned": 176,
+     "cash": 193,
+     "yeast": 2,
+     "shift": 21.35,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.8,
+     "guests": 6,
+     "earned": 112,
+     "cash": 269,
+     "yeast": 1,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 343,
+     "yeast": 2,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 3.0,
+     "guests": 9,
+     "earned": 386,
+     "cash": 477,
+     "yeast": 3,
+     "shift": 32.95,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 112,
+     "dive": 9.8,
+     "guests": 9,
+     "earned": 647,
+     "cash": 661,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 23,
+     "depth": 25,
+     "hp": 111,
+     "dive": 7.0,
+     "guests": 9,
+     "earned": 990,
+     "cash": 1139,
+     "yeast": 2,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 36,
+     "depth": 37,
+     "hp": 111,
+     "dive": 8.1,
+     "guests": 11,
+     "earned": 1153,
+     "cash": 1183,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 51,
+     "depth": 53,
+     "hp": 138,
+     "dive": 10.2,
+     "guests": 11,
+     "earned": 939,
+     "cash": 1233,
+     "yeast": 3,
+     "shift": 34.1,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 142,
+     "dive": 7.8,
+     "guests": 11,
+     "earned": 1291,
+     "cash": 1741,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 170,
+     "dive": 7.5,
+     "guests": 11,
+     "earned": 1095,
+     "cash": 2506,
+     "yeast": 4,
+     "shift": 34.1,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 58,
+     "hp": 154,
+     "dive": 15.6,
+     "guests": 11,
+     "earned": 1329,
+     "cash": 3235,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 91,
+     "dive": 10.5,
+     "guests": 11,
+     "earned": 1149,
+     "cash": 4235,
+     "yeast": 1,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 170,
+     "dive": 15.9,
+     "guests": 11,
+     "earned": 924,
+     "cash": 4542,
+     "yeast": 3,
+     "shift": 34.1,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 124,
+     "dive": 16.1,
+     "guests": 11,
+     "earned": 1391,
+     "cash": 5603,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 133,
+     "dive": 18.7,
+     "guests": 11,
+     "earned": 649,
+     "cash": 5850,
+     "yeast": 0,
+     "shift": 32.9,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 126,
+     "hp": 95,
+     "dive": 34.8,
+     "guests": 11,
+     "earned": 1391,
+     "cash": 5332,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 115,
+     "hp": 122,
+     "dive": 29.3,
+     "guests": 11,
+     "earned": 1628,
+     "cash": 6306,
+     "yeast": 4,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 84,
+     "dive": 53.4,
+     "guests": 11,
+     "earned": 837,
+     "cash": 6765,
+     "yeast": 2,
+     "shift": 34.25,
+     "port": 0
+    }
+   ]
+  },
+  "random3": {
+   "info": {
+    "awards": 4855,
+    "bank": 9296,
+    "bill": 4.5,
+    "cinema": 0.0,
+    "claims": true,
+    "crew": 3,
+    "days": 18,
+    "dive": 266.666666666665,
+    "dives": 18,
+    "equipment": {
+     "armor": 3,
+     "blade": 1,
+     "drill": 4,
+     "oxygen": 2,
+     "pack": 3,
+     "pulse": 3,
+     "rope": 4
+    },
+    "fades": 30.4,
+    "guests": 177,
+    "last": 144,
+    "paid": 11695,
+    "profile": "cargo",
+    "protection": {
+     "bit": 7,
+     "lamp": 1,
+     "mask": 2,
+     "rod": 1,
+     "shell": 2
+    },
+    "recall": 11.7,
+    "rotating": true,
+    "sales": 16101,
+    "seed": 101,
+    "service": 197.133333333382,
+    "shaft_changes": 16,
+    "shift": 580.600000000003,
+    "speed": 3,
+    "supply": 3,
+    "total": 510.400000000048,
+    "upgrades_and_trades": 103,
+    "visits": 2
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.3,
+     "guests": 6,
+     "earned": 156,
+     "cash": 173,
+     "yeast": 2,
+     "shift": 20.45,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.2,
+     "guests": 6,
+     "earned": 112,
+     "cash": 249,
+     "yeast": 1,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 323,
+     "yeast": 2,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 94,
+     "dive": 3.7,
+     "guests": 9,
+     "earned": 410,
+     "cash": 481,
+     "yeast": 3,
+     "shift": 32.95,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 84,
+     "dive": 9.6,
+     "guests": 9,
+     "earned": 559,
+     "cash": 589,
+     "yeast": 3,
+     "shift": 33.5,
+     "port": 0
+    },
+    {
+     "goal": 23,
+     "depth": 24,
+     "hp": 127,
+     "dive": 7.8,
+     "guests": 9,
+     "earned": 1018,
+     "cash": 1164,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 36,
+     "depth": 36,
+     "hp": 72,
+     "dive": 11.6,
+     "guests": 11,
+     "earned": 1110,
+     "cash": 1135,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 51,
+     "depth": 53,
+     "hp": 142,
+     "dive": 10.7,
+     "guests": 11,
+     "earned": 915,
+     "cash": 1173,
+     "yeast": 3,
+     "shift": 34.1,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 154,
+     "dive": 8.6,
+     "guests": 11,
+     "earned": 1353,
+     "cash": 1974,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 95,
+     "dive": 7.5,
+     "guests": 11,
+     "earned": 1001,
+     "cash": 2597,
+     "yeast": 4,
+     "shift": 34.25,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 59,
+     "hp": 120,
+     "dive": 14.7,
+     "guests": 11,
+     "earned": 1377,
+     "cash": 3422,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 73,
+     "hp": 95,
+     "dive": 9.6,
+     "guests": 11,
+     "earned": 1239,
+     "cash": 4638,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 170,
+     "dive": 22.2,
+     "guests": 11,
+     "earned": 874,
+     "cash": 5158,
+     "yeast": 3,
+     "shift": 33.9,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 164,
+     "dive": 18.9,
+     "guests": 11,
+     "earned": 1391,
+     "cash": 6171,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 92,
+     "hp": 133,
+     "dive": 16.2,
+     "guests": 11,
+     "earned": 717,
+     "cash": 6552,
+     "yeast": 2,
+     "shift": 32.9,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 126,
+     "hp": 170,
+     "dive": 37.9,
+     "guests": 11,
+     "earned": 1329,
+     "cash": 6407,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 115,
+     "hp": 132,
+     "dive": 29.1,
+     "guests": 11,
+     "earned": 1662,
+     "cash": 7535,
+     "yeast": 4,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 90,
+     "dive": 46.8,
+     "guests": 11,
+     "earned": 762,
+     "cash": 7961,
+     "yeast": 1,
+     "shift": 34.25,
+     "port": 0
+    }
+   ]
+  },
+  "random4": {
+   "info": {
+    "awards": 4855,
+    "bank": 8742,
+    "bill": 4.5,
+    "cinema": 0.0,
+    "claims": true,
+    "crew": 3,
+    "days": 18,
+    "dive": 277.549999999998,
+    "dives": 18,
+    "equipment": {
+     "armor": 3,
+     "blade": 1,
+     "drill": 4,
+     "oxygen": 2,
+     "pack": 3,
+     "pulse": 3,
+     "rope": 4
+    },
+    "fades": 30.4,
+    "guests": 177,
+    "last": 144,
+    "paid": 12303,
+    "profile": "cargo",
+    "protection": {
+     "bit": 7,
+     "lamp": 1,
+     "mask": 2,
+     "rod": 1,
+     "shell": 2
+    },
+    "recall": 11.7,
+    "rotating": true,
+    "sales": 16155,
+    "seed": 196,
+    "service": 197.90000000005,
+    "shaft_changes": 16,
+    "shift": 582.900000000003,
+    "speed": 3,
+    "supply": 3,
+    "total": 522.050000000048,
+    "upgrades_and_trades": 111,
+    "visits": 2
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.5,
+     "guests": 6,
+     "earned": 156,
+     "cash": 173,
+     "yeast": 2,
+     "shift": 20.45,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.2,
+     "guests": 6,
+     "earned": 112,
+     "cash": 249,
+     "yeast": 1,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 323,
+     "yeast": 2,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.7,
+     "guests": 9,
+     "earned": 467,
+     "cash": 556,
+     "yeast": 3,
+     "shift": 33.7,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 27,
+     "hp": 114,
+     "dive": 10.6,
+     "guests": 9,
+     "earned": 720,
+     "cash": 819,
+     "yeast": 3,
+     "shift": 36.1,
+     "port": 0
+    },
+    {
+     "goal": 23,
+     "depth": 25,
+     "hp": 115,
+     "dive": 6.7,
+     "guests": 9,
+     "earned": 1014,
+     "cash": 1387,
+     "yeast": 2,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 36,
+     "depth": 37,
+     "hp": 142,
+     "dive": 11.1,
+     "guests": 11,
+     "earned": 1072,
+     "cash": 1093,
+     "yeast": 2,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 51,
+     "depth": 53,
+     "hp": 109,
+     "dive": 9.0,
+     "guests": 11,
+     "earned": 763,
+     "cash": 999,
+     "yeast": 3,
+     "shift": 34.25,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 134,
+     "dive": 7.3,
+     "guests": 11,
+     "earned": 1319,
+     "cash": 1887,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 169,
+     "dive": 6.1,
+     "guests": 11,
+     "earned": 1069,
+     "cash": 2590,
+     "yeast": 4,
+     "shift": 33.9,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 59,
+     "hp": 120,
+     "dive": 15.5,
+     "guests": 11,
+     "earned": 1391,
+     "cash": 3465,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 72,
+     "hp": 164,
+     "dive": 12.0,
+     "guests": 11,
+     "earned": 1111,
+     "cash": 4244,
+     "yeast": 0,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 112,
+     "dive": 17.8,
+     "guests": 11,
+     "earned": 865,
+     "cash": 4603,
+     "yeast": 3,
+     "shift": 33.9,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 86,
+     "hp": 98,
+     "dive": 20.7,
+     "guests": 11,
+     "earned": 1391,
+     "cash": 5616,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 93,
+     "hp": 133,
+     "dive": 15.0,
+     "guests": 11,
+     "earned": 749,
+     "cash": 6083,
+     "yeast": 3,
+     "shift": 32.4,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 127,
+     "hp": 164,
+     "dive": 39.0,
+     "guests": 11,
+     "earned": 1339,
+     "cash": 5746,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 116,
+     "hp": 130,
+     "dive": 32.9,
+     "guests": 11,
+     "earned": 1646,
+     "cash": 6822,
+     "yeast": 4,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 138,
+     "dive": 57.3,
+     "guests": 11,
+     "earned": 855,
+     "cash": 7407,
+     "yeast": 3,
+     "shift": 33.9,
+     "port": 0
+    }
+   ]
+  },
+  "random5": {
+   "info": {
+    "awards": 4855,
+    "bank": 8594,
+    "bill": 4.5,
+    "cinema": 0.0,
+    "claims": true,
+    "crew": 3,
+    "days": 18,
+    "dive": 249.583333333331,
+    "dives": 18,
+    "equipment": {
+     "armor": 3,
+     "blade": 1,
+     "drill": 4,
+     "oxygen": 2,
+     "pack": 3,
+     "pulse": 3,
+     "rope": 4
+    },
+    "fades": 30.4,
+    "guests": 177,
+    "last": 144,
+    "paid": 12400,
+    "profile": "cargo",
+    "protection": {
+     "bit": 7,
+     "lamp": 1,
+     "mask": 2,
+     "rod": 1,
+     "shell": 2
+    },
+    "recall": 11.7,
+    "rotating": true,
+    "sales": 16104,
+    "seed": 132,
+    "service": 198.683333333384,
+    "shaft_changes": 16,
+    "shift": 585.250000000003,
+    "speed": 3,
+    "supply": 3,
+    "total": 494.866666666715,
+    "upgrades_and_trades": 112,
+    "visits": 2
+   },
+   "rows": [
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 88,
+     "dive": 4.1,
+     "guests": 6,
+     "earned": 156,
+     "cash": 173,
+     "yeast": 2,
+     "shift": 20.45,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 4.7,
+     "guests": 6,
+     "earned": 170,
+     "cash": 277,
+     "yeast": 2,
+     "shift": 21.45,
+     "port": 0
+    },
+    {
+     "goal": 12,
+     "depth": 12,
+     "hp": 100,
+     "dive": 3.2,
+     "guests": 6,
+     "earned": 116,
+     "cash": 351,
+     "yeast": 2,
+     "shift": 19.75,
+     "port": 0
+    },
+    {
+     "goal": 0,
+     "depth": 16,
+     "hp": 100,
+     "dive": 3.7,
+     "guests": 9,
+     "earned": 467,
+     "cash": 566,
+     "yeast": 3,
+     "shift": 33.7,
+     "port": 0
+    },
+    {
+     "goal": 26,
+     "depth": 2,
+     "hp": 135,
+     "dive": 1.0,
+     "guests": 9,
+     "earned": 591,
+     "cash": 622,
+     "yeast": 2,
+     "shift": 33.9,
+     "port": 0
+    },
+    {
+     "goal": 23,
+     "depth": 25,
+     "hp": 135,
+     "dive": 8.3,
+     "guests": 9,
+     "earned": 1004,
+     "cash": 1093,
+     "yeast": 3,
+     "shift": 34.7,
+     "port": 0
+    },
+    {
+     "goal": 36,
+     "depth": 37,
+     "hp": 115,
+     "dive": 10.7,
+     "guests": 11,
+     "earned": 1177,
+     "cash": 1252,
+     "yeast": 2,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 51,
+     "depth": 53,
+     "hp": 142,
+     "dive": 10.0,
+     "guests": 11,
+     "earned": 858,
+     "cash": 1079,
+     "yeast": 2,
+     "shift": 34.1,
+     "port": 0
+    },
+    {
+     "goal": 40,
+     "depth": 40,
+     "hp": 150,
+     "dive": 7.4,
+     "guests": 11,
+     "earned": 1367,
+     "cash": 1930,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 48,
+     "depth": 49,
+     "hp": 87,
+     "dive": 7.6,
+     "guests": 11,
+     "earned": 1001,
+     "cash": 2553,
+     "yeast": 4,
+     "shift": 34.25,
+     "port": 0
+    },
+    {
+     "goal": 58,
+     "depth": 58,
+     "hp": 150,
+     "dive": 14.4,
+     "guests": 11,
+     "earned": 1311,
+     "cash": 3258,
+     "yeast": 2,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 72,
+     "depth": 71,
+     "hp": 159,
+     "dive": 8.9,
+     "guests": 11,
+     "earned": 1149,
+     "cash": 4270,
+     "yeast": 1,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 80,
+     "depth": 80,
+     "hp": 170,
+     "dive": 17.0,
+     "guests": 11,
+     "earned": 878,
+     "cash": 4758,
+     "yeast": 3,
+     "shift": 33.9,
+     "port": 2
+    },
+    {
+     "goal": 86,
+     "depth": 87,
+     "hp": 105,
+     "dive": 10.9,
+     "guests": 11,
+     "earned": 1391,
+     "cash": 5753,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 0
+    },
+    {
+     "goal": 92,
+     "depth": 92,
+     "hp": 95,
+     "dive": 17.5,
+     "guests": 11,
+     "earned": 693,
+     "cash": 6062,
+     "yeast": 2,
+     "shift": 32.9,
+     "port": 0
+    },
+    {
+     "goal": 126,
+     "depth": 127,
+     "hp": 163,
+     "dive": 34.5,
+     "guests": 11,
+     "earned": 1391,
+     "cash": 5883,
+     "yeast": 3,
+     "shift": 35.6,
+     "port": 9
+    },
+    {
+     "goal": 115,
+     "depth": 114,
+     "hp": 138,
+     "dive": 30.3,
+     "guests": 11,
+     "earned": 1652,
+     "cash": 6905,
+     "yeast": 4,
+     "shift": 36.5,
+     "port": 0
+    },
+    {
+     "goal": 144,
+     "depth": 144,
+     "hp": 163,
+     "dive": 55.5,
+     "guests": 11,
+     "earned": 732,
+     "cash": 7259,
+     "yeast": 0,
+     "shift": 34.25,
+     "port": 0
+    }
+   ]
+  }
+ },
+ "shifts": {
+  "0/1/熟练": [
+   20.37,
+   152,
+   128,
+   2,
+   0,
+   0
+  ],
+  "0/1/常规": [
+   21.57,
+   152,
+   128,
+   2,
+   0,
+   0
+  ],
+  "0/1/迟点": [
+   25.67,
+   152,
+   128,
+   2,
+   0,
+   0
+  ],
+  "0/1/漏单": [
+   33.63,
+   102,
+   78,
+   1,
+   2,
+   24
+  ],
+  "0/1/不操作": [
+   40.28,
+   0,
+   -24,
+   0,
+   6,
+   24
+  ],
+  "0/2/熟练": [
+   10.42,
+   152,
+   128,
+   2,
+   0,
+   0
+  ],
+  "0/2/常规": [
+   11.62,
+   152,
+   128,
+   2,
+   0,
+   0
+  ],
+  "0/2/迟点": [
+   18.85,
+   146,
+   122,
+   2,
+   0,
+   0
+  ],
+  "0/2/漏单": [
+   17.7,
+   102,
+   78,
+   1,
+   2,
+   24
+  ],
+  "0/2/不操作": [
+   20.15,
+   0,
+   -24,
+   0,
+   6,
+   24
+  ],
+  "0/3/熟练": [
+   7.12,
+   152,
+   128,
+   2,
+   0,
+   0
+  ],
+  "0/3/常规": [
+   8.65,
+   152,
+   128,
+   2,
+   0,
+   0
+  ],
+  "0/3/迟点": [
+   15.12,
+   123,
+   99,
+   1,
+   1,
+   12
+  ],
+  "0/3/漏单": [
+   12.45,
+   102,
+   78,
+   1,
+   2,
+   24
+  ],
+  "0/3/不操作": [
+   13.42,
+   0,
+   -24,
+   0,
+   6,
+   24
+  ],
+  "1/1/熟练": [
+   34.68,
+   850,
+   598,
+   4,
+   0,
+   0
+  ],
+  "1/1/常规": [
+   35.28,
+   850,
+   598,
+   4,
+   0,
+   0
+  ],
+  "1/1/迟点": [
+   37.57,
+   835,
+   583,
+   4,
+   0,
+   0
+  ],
+  "1/1/漏单": [
+   34.8,
+   711,
+   459,
+   3,
+   2,
+   84
+  ],
+  "1/1/不操作": [
+   65.97,
+   0,
+   -252,
+   0,
+   9,
+   252
+  ],
+  "1/2/熟练": [
+   17.55,
+   850,
+   598,
+   4,
+   0,
+   0
+  ],
+  "1/2/常规": [
+   18.15,
+   850,
+   598,
+   4,
+   0,
+   0
+  ],
+  "1/2/迟点": [
+   29.13,
+   780,
+   528,
+   4,
+   0,
+   0
+  ],
+  "1/2/漏单": [
+   18.65,
+   711,
+   459,
+   3,
+   2,
+   84
+  ],
+  "1/2/不操作": [
+   32.98,
+   0,
+   -252,
+   0,
+   9,
+   252
+  ],
+  "1/3/熟练": [
+   11.78,
+   850,
+   598,
+   4,
+   0,
+   0
+  ],
+  "1/3/常规": [
+   12.6,
+   835,
+   583,
+   4,
+   0,
+   0
+  ],
+  "1/3/迟点": [
+   19.7,
+   552,
+   300,
+   3,
+   3,
+   126
+  ],
+  "1/3/漏单": [
+   11.83,
+   711,
+   459,
+   3,
+   2,
+   84
+  ],
+  "1/3/不操作": [
+   21.93,
+   0,
+   -252,
+   0,
+   9,
+   252
+  ],
+  "2/1/熟练": [
+   35.37,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "2/1/常规": [
+   35.97,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "2/1/迟点": [
+   37.62,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "2/1/漏单": [
+   32.9,
+   1418,
+   788,
+   4,
+   2,
+   144
+  ],
+  "2/1/不操作": [
+   55.95,
+   0,
+   -630,
+   0,
+   11,
+   630
+  ],
+  "2/2/熟练": [
+   17.82,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "2/2/常规": [
+   18.42,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "2/2/迟点": [
+   29.22,
+   1348,
+   718,
+   4,
+   1,
+   72
+  ],
+  "2/2/漏单": [
+   17.28,
+   1418,
+   788,
+   4,
+   2,
+   144
+  ],
+  "2/2/不操作": [
+   27.98,
+   0,
+   -630,
+   0,
+   11,
+   630
+  ],
+  "2/3/熟练": [
+   11.97,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "2/3/常规": [
+   12.57,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "2/3/迟点": [
+   19.42,
+   895,
+   265,
+   3,
+   5,
+   360
+  ],
+  "2/3/漏单": [
+   12.08,
+   1418,
+   788,
+   4,
+   2,
+   144
+  ],
+  "2/3/不操作": [
+   18.58,
+   0,
+   -630,
+   0,
+   11,
+   630
+  ],
+  "3/1/熟练": [
+   29.93,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "3/1/常规": [
+   30.25,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "3/1/迟点": [
+   34.65,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "3/1/漏单": [
+   32.37,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "3/1/不操作": [
+   59.87,
+   1286,
+   656,
+   4,
+   2,
+   144
+  ],
+  "3/2/熟练": [
+   15.13,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "3/2/常规": [
+   15.97,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "3/2/迟点": [
+   19.15,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "3/2/漏单": [
+   16.92,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "3/2/不操作": [
+   30.02,
+   1286,
+   656,
+   4,
+   2,
+   144
+  ],
+  "3/3/熟练": [
+   10.25,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "3/3/常规": [
+   11.6,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "3/3/迟点": [
+   15.28,
+   1598,
+   968,
+   4,
+   0,
+   0
+  ],
+  "3/3/漏单": [
+   12.0,
+   1666,
+   1036,
+   4,
+   0,
+   0
+  ],
+  "3/3/不操作": [
+   20.07,
+   1286,
+   656,
+   4,
+   2,
+   144
+  ]
+ },
+ "treks": [
+  {
+   "seed": "故事",
+   "port": 0,
+   "depth": 9,
+   "span": 10,
+   "dive": 3.07,
+   "cross": 1.85
+  },
+  {
+   "seed": "46",
+   "port": 13,
+   "depth": 62,
+   "span": 17,
+   "dive": 11.17,
+   "cross": 3.3
+  },
+  {
+   "seed": "51",
+   "port": 0,
+   "depth": 9,
+   "span": 9,
+   "dive": 3.1,
+   "cross": 1.77
+  },
+  {
+   "seed": "51",
+   "port": 1,
+   "depth": 33,
+   "span": 14,
+   "dive": 6.43,
+   "cross": 2.72
+  },
+  {
+   "seed": "51",
+   "port": 2,
+   "depth": 39,
+   "span": 15,
+   "dive": 8.68,
+   "cross": 3.0
+  },
+  {
+   "seed": "51",
+   "port": 3,
+   "depth": 42,
+   "span": 15,
+   "dive": 7.53,
+   "cross": 2.95
+  },
+  {
+   "seed": "51",
+   "port": 4,
+   "depth": 45,
+   "span": 19,
+   "dive": 12.8,
+   "cross": 3.97
+  },
+  {
+   "seed": "51",
+   "port": 5,
+   "depth": 47,
+   "span": 15,
+   "dive": 10.08,
+   "cross": 3.67
+  },
+  {
+   "seed": "51",
+   "port": 6,
+   "depth": 19,
+   "span": 13,
+   "dive": 6.73,
+   "cross": 3.43
+  },
+  {
+   "seed": "51",
+   "port": 7,
+   "depth": 27,
+   "span": 16,
+   "dive": 8.15,
+   "cross": 4.15
+  },
+  {
+   "seed": "51",
+   "port": 8,
+   "depth": 62,
+   "span": 20,
+   "dive": 17.15,
+   "cross": 4.22
+  },
+  {
+   "seed": "51",
+   "port": 9,
+   "depth": 65,
+   "span": 18,
+   "dive": 14.82,
+   "cross": 3.62
+  },
+  {
+   "seed": "51",
+   "port": 10,
+   "depth": 72,
+   "span": 18,
+   "dive": 17.65,
+   "cross": 4.45
+  },
+  {
+   "seed": "51",
+   "port": 11,
+   "depth": 75,
+   "span": 21,
+   "dive": 20.08,
+   "cross": 7.17
+  },
+  {
+   "seed": "51",
+   "port": 12,
+   "depth": 79,
+   "span": 17,
+   "dive": 22.0,
+   "cross": 3.77
+  },
+  {
+   "seed": "51",
+   "port": 13,
+   "depth": 54,
+   "span": 15,
+   "dive": 13.1,
+   "cross": 3.38
+  },
+  {
+   "seed": "51",
+   "port": 14,
+   "depth": 55,
+   "span": 15,
+   "dive": 15.5,
+   "cross": 3.92
+  },
+  {
+   "seed": "51",
+   "port": 15,
+   "depth": 59,
+   "span": 19,
+   "dive": 15.05,
+   "cross": 4.08
+  },
+  {
+   "seed": "51",
+   "port": 16,
+   "depth": 99,
+   "span": 21,
+   "dive": 38.98,
+   "cross": 19.82
+  },
+  {
+   "seed": "51",
+   "port": 17,
+   "depth": 102,
+   "span": 20,
+   "dive": 35.42,
+   "cross": 8.4
+  },
+  {
+   "seed": "51",
+   "port": 18,
+   "depth": 104,
+   "span": 21,
+   "dive": 38.33,
+   "cross": 8.33
+  },
+  {
+   "seed": "51",
+   "port": 19,
+   "depth": 110,
+   "span": 19,
+   "dive": 33.87,
+   "cross": 7.85
+  },
+  {
+   "seed": "51",
+   "port": 20,
+   "depth": 114,
+   "span": 24,
+   "dive": 27.92,
+   "cross": 5.15
+  },
+  {
+   "seed": "51",
+   "port": 21,
+   "depth": 82,
+   "span": 17,
+   "dive": 20.5,
+   "cross": 6.4
+  },
+  {
+   "seed": "51",
+   "port": 22,
+   "depth": 90,
+   "span": 20,
+   "dive": 35.08,
+   "cross": 8.62
+  },
+  {
+   "seed": "51",
+   "port": 23,
+   "depth": 95,
+   "span": 18,
+   "dive": 25.12,
+   "cross": 7.52
+  },
+  {
+   "seed": "56",
+   "port": 22,
+   "depth": 110,
+   "span": 23,
+   "dive": 55.47,
+   "cross": 22.0
+  }
+ ],
+ "maps": [
+  {
+   "bill": 0.25,
+   "climate": 0,
+   "days": 1,
+   "dive": 3.91666666666666,
+   "finish": true,
+   "fuel": 4,
+   "height": 144,
+   "market": 0,
+   "moves": 0,
+   "rules": "黑曜泉 · 蜜孢林",
+   "seed": 132,
+   "service": 7.0,
+   "shift": 20.6500000000002,
+   "width": 321,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "藤心传种",
+       0
+      ],
+      [
+       "event",
+       "pollinate",
+       0
+      ],
+      [
+       "law",
+       2,
+       -1
+      ],
+      [
+       "wild",
+       45,
+       1
+      ],
+      [
+       "bed",
+       1,
+       2
+      ],
+      [
+       "dish",
+       2,
+       -1
+      ]
+     ],
+     "title": "温室里的雨"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "pair",
+       88,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       0,
+       -1
+      ]
+     ],
+     "title": "失重摇篮"
+    }
+   ],
+   "takeoff": 14.617
+  },
+  {
+   "bill": 0.25,
+   "climate": 0,
+   "days": 1,
+   "dive": 4.19999999999999,
+   "finish": true,
+   "fuel": 4,
+   "height": 192,
+   "market": 0,
+   "moves": 0,
+   "rules": "雷晶岭 · 呼吸海",
+   "seed": 252,
+   "service": 7.0,
+   "shift": 20.6500000000002,
+   "width": 353,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "elite",
+       58,
+       0
+      ],
+      [
+       "ballast",
+       90,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       1,
+       -1
+      ]
+     ],
+     "title": "坠星锚"
+    }
+   ],
+   "takeoff": 14.9
+  },
+  {
+   "bill": 0.5,
+   "climate": 7,
+   "days": 2,
+   "dive": 8.41666666666665,
+   "finish": true,
+   "fuel": 4,
+   "height": 168,
+   "market": 0,
+   "moves": 1,
+   "rules": "陷沙谷 · 黑曜泉",
+   "seed": 117,
+   "service": 8.3,
+   "shift": 24.2000000000001,
+   "width": 225,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "赤砂封骨",
+       0
+      ],
+      [
+       "law",
+       5,
+       -1
+      ],
+      [
+       "event",
+       "fossil",
+       1
+      ],
+      [
+       "rig",
+       "wedge",
+       1
+      ],
+      [
+       "hunt",
+       "ram",
+       2
+      ]
+     ],
+     "title": "流沙博物馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "elite",
+       58,
+       0
+      ],
+      [
+       "ballast",
+       90,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       1,
+       -1
+      ]
+     ],
+     "title": "坠星锚"
+    }
+   ],
+   "takeoff": 22.917
+  },
+  {
+   "bill": 0.5,
+   "climate": 3,
+   "days": 2,
+   "dive": 8.29999999999998,
+   "finish": true,
+   "fuel": 4,
+   "height": 160,
+   "market": 0,
+   "moves": 1,
+   "rules": "陷沙谷 · 风琴峡",
+   "seed": 146,
+   "service": 8.6,
+   "shift": 25.1000000000001,
+   "width": 321,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "赤砂封骨",
+       0
+      ],
+      [
+       "law",
+       5,
+       -1
+      ],
+      [
+       "event",
+       "fossil",
+       1
+      ],
+      [
+       "rig",
+       "wedge",
+       1
+      ],
+      [
+       "hunt",
+       "ram",
+       2
+      ]
+     ],
+     "title": "流沙博物馆"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "风托浮孢",
+       0
+      ],
+      [
+       "law",
+       0,
+       -1
+      ],
+      [
+       "event",
+       "jet",
+       1
+      ],
+      [
+       "rig",
+       "wing",
+       1
+      ],
+      [
+       "event",
+       "cargo",
+       2
+      ]
+     ],
+     "title": "风筝邮局"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "rig",
+       "drum",
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       3,
+       -1
+      ]
+     ],
+     "title": "碎晶星谱"
+    }
+   ],
+   "takeoff": 23.1
+  },
+  {
+   "bill": 0.5,
+   "climate": 3,
+   "days": 2,
+   "dive": 8.63333333333331,
+   "finish": true,
+   "fuel": 4,
+   "height": 160,
+   "market": 0,
+   "moves": 1,
+   "rules": "黑曜泉 · 雷晶岭",
+   "seed": 182,
+   "service": 8.3,
+   "shift": 24.2000000000001,
+   "width": 289,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "air",
+       112,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       2,
+       -1
+      ]
+     ],
+     "title": "珊瑚肺"
+    }
+   ],
+   "takeoff": 23.133
+  },
+  {
+   "bill": 0.5,
+   "climate": 3,
+   "days": 2,
+   "dive": 9.01666666666664,
+   "finish": true,
+   "fuel": 4,
+   "height": 152,
+   "market": 0,
+   "moves": 1,
+   "rules": "呼吸海 · 蜜孢林",
+   "seed": 101,
+   "service": 8.7,
+   "shift": 25.1000000000001,
+   "width": 225,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "藤心传种",
+       0
+      ],
+      [
+       "event",
+       "pollinate",
+       0
+      ],
+      [
+       "law",
+       2,
+       -1
+      ],
+      [
+       "wild",
+       45,
+       1
+      ],
+      [
+       "bed",
+       1,
+       2
+      ],
+      [
+       "dish",
+       2,
+       -1
+      ]
+     ],
+     "title": "温室里的雨"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "pair",
+       88,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       0,
+       -1
+      ]
+     ],
+     "title": "失重摇篮"
+    }
+   ],
+   "takeoff": 23.917
+  },
+  {
+   "bill": 0.5,
+   "climate": 5,
+   "days": 2,
+   "dive": 8.13333333333332,
+   "finish": true,
+   "fuel": 4,
+   "height": 184,
+   "market": 0,
+   "moves": 1,
+   "rules": "风琴峡 · 雷晶岭",
+   "seed": 102,
+   "service": 9.7,
+   "shift": 28.2500000000001,
+   "width": 353,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "风托浮孢",
+       0
+      ],
+      [
+       "law",
+       0,
+       -1
+      ],
+      [
+       "event",
+       "jet",
+       1
+      ],
+      [
+       "rig",
+       "wing",
+       1
+      ],
+      [
+       "event",
+       "cargo",
+       2
+      ]
+     ],
+     "title": "风筝邮局"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "rig",
+       "drum",
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       3,
+       -1
+      ]
+     ],
+     "title": "碎晶星谱"
+    }
+   ],
+   "takeoff": 24.033
+  },
+  {
+   "bill": 0.5,
+   "climate": 3,
+   "days": 2,
+   "dive": 9.33333333333331,
+   "finish": true,
+   "fuel": 4,
+   "height": 176,
+   "market": 0,
+   "moves": 1,
+   "rules": "风琴峡 · 黑曜泉",
+   "seed": 110,
+   "service": 8.6,
+   "shift": 25.1000000000001,
+   "width": 289,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "风托浮孢",
+       0
+      ],
+      [
+       "law",
+       0,
+       -1
+      ],
+      [
+       "event",
+       "jet",
+       1
+      ],
+      [
+       "rig",
+       "wing",
+       1
+      ],
+      [
+       "event",
+       "cargo",
+       2
+      ]
+     ],
+     "title": "风筝邮局"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "rig",
+       "drum",
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       3,
+       -1
+      ]
+     ],
+     "title": "碎晶星谱"
+    }
+   ],
+   "takeoff": 24.133
+  },
+  {
+   "bill": 0.5,
+   "climate": 5,
+   "days": 2,
+   "dive": 8.24999999999998,
+   "finish": true,
+   "fuel": 4,
+   "height": 184,
+   "market": 0,
+   "moves": 1,
+   "rules": "陷沙谷 · 雷晶岭",
+   "seed": 150,
+   "service": 9.7,
+   "shift": 28.2500000000001,
+   "width": 225,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "赤砂封骨",
+       0
+      ],
+      [
+       "law",
+       5,
+       -1
+      ],
+      [
+       "event",
+       "fossil",
+       1
+      ],
+      [
+       "rig",
+       "wedge",
+       1
+      ],
+      [
+       "hunt",
+       "ram",
+       2
+      ]
+     ],
+     "title": "流沙博物馆"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "air",
+       112,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       2,
+       -1
+      ]
+     ],
+     "title": "珊瑚肺"
+    }
+   ],
+   "takeoff": 24.15
+  },
+  {
+   "bill": 0.5,
+   "climate": 7,
+   "days": 2,
+   "dive": 9.66666666666664,
+   "finish": true,
+   "fuel": 4,
+   "height": 144,
+   "market": 0,
+   "moves": 1,
+   "rules": "雷晶岭 · 呼吸海",
+   "seed": 105,
+   "service": 8.3,
+   "shift": 24.2000000000001,
+   "width": 225,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "air",
+       112,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       2,
+       -1
+      ]
+     ],
+     "title": "珊瑚肺"
+    }
+   ],
+   "takeoff": 24.167
+  },
+  {
+   "bill": 0.5,
+   "climate": 5,
+   "days": 2,
+   "dive": 8.28333333333331,
+   "finish": true,
+   "fuel": 4,
+   "height": 152,
+   "market": 0,
+   "moves": 1,
+   "rules": "陷沙谷 · 呼吸海",
+   "seed": 107,
+   "service": 9.7,
+   "shift": 28.2500000000001,
+   "width": 289,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "赤砂封骨",
+       0
+      ],
+      [
+       "law",
+       5,
+       -1
+      ],
+      [
+       "event",
+       "fossil",
+       1
+      ],
+      [
+       "rig",
+       "wedge",
+       1
+      ],
+      [
+       "hunt",
+       "ram",
+       2
+      ]
+     ],
+     "title": "流沙博物馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "air",
+       112,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       2,
+       -1
+      ]
+     ],
+     "title": "珊瑚肺"
+    }
+   ],
+   "takeoff": 24.183
+  },
+  {
+   "bill": 0.5,
+   "climate": 5,
+   "days": 2,
+   "dive": 8.34999999999998,
+   "finish": true,
+   "fuel": 4,
+   "height": 168,
+   "market": 0,
+   "moves": 1,
+   "rules": "雷晶岭 · 陷沙谷",
+   "seed": 116,
+   "service": 9.7,
+   "shift": 28.2500000000001,
+   "width": 289,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "赤砂封骨",
+       0
+      ],
+      [
+       "law",
+       5,
+       -1
+      ],
+      [
+       "event",
+       "fossil",
+       1
+      ],
+      [
+       "rig",
+       "wedge",
+       1
+      ],
+      [
+       "hunt",
+       "ram",
+       2
+      ]
+     ],
+     "title": "流沙博物馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "air",
+       112,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       2,
+       -1
+      ]
+     ],
+     "title": "珊瑚肺"
+    }
+   ],
+   "takeoff": 24.25
+  },
+  {
+   "bill": 0.5,
+   "climate": 5,
+   "days": 2,
+   "dive": 8.43333333333331,
+   "finish": true,
+   "fuel": 4,
+   "height": 176,
+   "market": 0,
+   "moves": 1,
+   "rules": "黑曜泉 · 呼吸海",
+   "seed": 138,
+   "service": 9.7,
+   "shift": 28.2500000000001,
+   "width": 353,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "pair",
+       88,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       0,
+       -1
+      ]
+     ],
+     "title": "失重摇篮"
+    }
+   ],
+   "takeoff": 24.333
+  },
+  {
+   "bill": 0.5,
+   "climate": 5,
+   "days": 2,
+   "dive": 8.24999999999998,
+   "finish": true,
+   "fuel": 4,
+   "height": 152,
+   "market": 0,
+   "moves": 1,
+   "rules": "呼吸海 · 陷沙谷",
+   "seed": 114,
+   "service": 10.0,
+   "shift": 29.1000000000001,
+   "width": 321,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "赤砂封骨",
+       0
+      ],
+      [
+       "law",
+       5,
+       -1
+      ],
+      [
+       "event",
+       "fossil",
+       1
+      ],
+      [
+       "rig",
+       "wedge",
+       1
+      ],
+      [
+       "hunt",
+       "ram",
+       2
+      ]
+     ],
+     "title": "流沙博物馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "rig",
+       "drum",
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       3,
+       -1
+      ]
+     ],
+     "title": "碎晶星谱"
+    }
+   ],
+   "takeoff": 24.45
+  },
+  {
+   "bill": 0.5,
+   "climate": 5,
+   "days": 2,
+   "dive": 8.31666666666665,
+   "finish": true,
+   "fuel": 4,
+   "height": 168,
+   "market": 0,
+   "moves": 1,
+   "rules": "黑曜泉 · 雷晶岭",
+   "seed": 126,
+   "service": 10.0,
+   "shift": 29.1000000000001,
+   "width": 257,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "rig",
+       "drum",
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       3,
+       -1
+      ]
+     ],
+     "title": "碎晶星谱"
+    }
+   ],
+   "takeoff": 24.517
+  },
+  {
+   "bill": 0.5,
+   "climate": 5,
+   "days": 2,
+   "dive": 8.34999999999998,
+   "finish": true,
+   "fuel": 4,
+   "height": 160,
+   "market": 0,
+   "moves": 1,
+   "rules": "蜜孢林 · 雷晶岭",
+   "seed": 188,
+   "service": 10.0,
+   "shift": 29.1000000000001,
+   "width": 225,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "藤心传种",
+       0
+      ],
+      [
+       "event",
+       "pollinate",
+       0
+      ],
+      [
+       "law",
+       2,
+       -1
+      ],
+      [
+       "wild",
+       45,
+       1
+      ],
+      [
+       "bed",
+       1,
+       2
+      ],
+      [
+       "dish",
+       2,
+       -1
+      ]
+     ],
+     "title": "温室里的雨"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "elite",
+       58,
+       0
+      ],
+      [
+       "ballast",
+       90,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       1,
+       -1
+      ]
+     ],
+     "title": "坠星锚"
+    }
+   ],
+   "takeoff": 24.55
+  },
+  {
+   "bill": 0.5,
+   "climate": 3,
+   "days": 2,
+   "dive": 9.98333333333331,
+   "finish": true,
+   "fuel": 4,
+   "height": 192,
+   "market": 0,
+   "moves": 1,
+   "rules": "陷沙谷 · 蜜孢林",
+   "seed": 128,
+   "service": 8.6,
+   "shift": 25.1000000000001,
+   "width": 289,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "赤砂封骨",
+       0
+      ],
+      [
+       "law",
+       5,
+       -1
+      ],
+      [
+       "event",
+       "fossil",
+       1
+      ],
+      [
+       "rig",
+       "wedge",
+       1
+      ],
+      [
+       "hunt",
+       "ram",
+       2
+      ]
+     ],
+     "title": "流沙博物馆"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "藤心传种",
+       0
+      ],
+      [
+       "event",
+       "pollinate",
+       0
+      ],
+      [
+       "law",
+       2,
+       -1
+      ],
+      [
+       "wild",
+       45,
+       1
+      ],
+      [
+       "bed",
+       1,
+       2
+      ],
+      [
+       "dish",
+       2,
+       -1
+      ]
+     ],
+     "title": "温室里的雨"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "rig",
+       "drum",
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       3,
+       -1
+      ]
+     ],
+     "title": "碎晶星谱"
+    }
+   ],
+   "takeoff": 24.783
+  },
+  {
+   "bill": 0.5,
+   "climate": 4,
+   "days": 2,
+   "dive": 8.26666666666665,
+   "finish": true,
+   "fuel": 4,
+   "height": 176,
+   "market": 0,
+   "moves": 1,
+   "rules": "雷晶岭 · 呼吸海",
+   "seed": 121,
+   "service": 10.8,
+   "shift": 31.6000000000002,
+   "width": 257,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "air",
+       112,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       2,
+       -1
+      ]
+     ],
+     "title": "珊瑚肺"
+    }
+   ],
+   "takeoff": 25.267
+  },
+  {
+   "bill": 0.5,
+   "climate": 4,
+   "days": 2,
+   "dive": 8.36666666666665,
+   "finish": true,
+   "fuel": 4,
+   "height": 184,
+   "market": 0,
+   "moves": 1,
+   "rules": "黑曜泉 · 陷沙谷",
+   "seed": 148,
+   "service": 10.8,
+   "shift": 31.6000000000002,
+   "width": 257,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "赤砂封骨",
+       0
+      ],
+      [
+       "law",
+       5,
+       -1
+      ],
+      [
+       "event",
+       "fossil",
+       1
+      ],
+      [
+       "rig",
+       "wedge",
+       1
+      ],
+      [
+       "hunt",
+       "ram",
+       2
+      ]
+     ],
+     "title": "流沙博物馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "air",
+       112,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       2,
+       -1
+      ]
+     ],
+     "title": "珊瑚肺"
+    }
+   ],
+   "takeoff": 25.367
+  },
+  {
+   "bill": 0.5,
+   "climate": 2,
+   "days": 2,
+   "dive": 7.94999999999998,
+   "finish": true,
+   "fuel": 4,
+   "height": 184,
+   "market": 0,
+   "moves": 1,
+   "rules": "雷晶岭 · 陷沙谷",
+   "seed": 145,
+   "service": 11.6,
+   "shift": 34.0000000000002,
+   "width": 321,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "赤砂封骨",
+       0
+      ],
+      [
+       "law",
+       5,
+       -1
+      ],
+      [
+       "event",
+       "fossil",
+       1
+      ],
+      [
+       "rig",
+       "wedge",
+       1
+      ],
+      [
+       "hunt",
+       "ram",
+       2
+      ]
+     ],
+     "title": "流沙博物馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "air",
+       112,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       2,
+       -1
+      ]
+     ],
+     "title": "珊瑚肺"
+    }
+   ],
+   "takeoff": 25.75
+  },
+  {
+   "bill": 0.5,
+   "climate": 4,
+   "days": 2,
+   "dive": 8.79999999999998,
+   "finish": true,
+   "fuel": 4,
+   "height": 168,
+   "market": 0,
+   "moves": 1,
+   "rules": "呼吸海 · 风琴峡",
+   "seed": 103,
+   "service": 10.8,
+   "shift": 31.6000000000002,
+   "width": 321,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "风托浮孢",
+       0
+      ],
+      [
+       "law",
+       0,
+       -1
+      ],
+      [
+       "event",
+       "jet",
+       1
+      ],
+      [
+       "rig",
+       "wing",
+       1
+      ],
+      [
+       "event",
+       "cargo",
+       2
+      ]
+     ],
+     "title": "风筝邮局"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "pair",
+       88,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       0,
+       -1
+      ]
+     ],
+     "title": "失重摇篮"
+    }
+   ],
+   "takeoff": 25.8
+  },
+  {
+   "bill": 0.5,
+   "climate": 5,
+   "days": 2,
+   "dive": 9.63333333333331,
+   "finish": true,
+   "fuel": 4,
+   "height": 176,
+   "market": 0,
+   "moves": 1,
+   "rules": "呼吸海 · 黑曜泉",
+   "seed": 206,
+   "service": 10.0,
+   "shift": 29.1000000000001,
+   "width": 321,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "elite",
+       58,
+       0
+      ],
+      [
+       "ballast",
+       90,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       1,
+       -1
+      ]
+     ],
+     "title": "坠星锚"
+    }
+   ],
+   "takeoff": 25.833
+  },
+  {
+   "bill": 0.5,
+   "climate": 1,
+   "days": 2,
+   "dive": 8.09999999999998,
+   "finish": true,
+   "fuel": 4,
+   "height": 168,
+   "market": 0,
+   "moves": 1,
+   "rules": "呼吸海 · 风琴峡",
+   "seed": 111,
+   "service": 11.8,
+   "shift": 34.5500000000002,
+   "width": 353,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "风托浮孢",
+       0
+      ],
+      [
+       "law",
+       0,
+       -1
+      ],
+      [
+       "event",
+       "jet",
+       1
+      ],
+      [
+       "rig",
+       "wing",
+       1
+      ],
+      [
+       "event",
+       "cargo",
+       2
+      ]
+     ],
+     "title": "风筝邮局"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "air",
+       112,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       2,
+       -1
+      ]
+     ],
+     "title": "珊瑚肺"
+    }
+   ],
+   "takeoff": 26.1
+  },
+  {
+   "bill": 0.5,
+   "climate": 1,
+   "days": 2,
+   "dive": 8.38333333333332,
+   "finish": true,
+   "fuel": 4,
+   "height": 192,
+   "market": 0,
+   "moves": 1,
+   "rules": "蜜孢林 · 雷晶岭",
+   "seed": 123,
+   "service": 11.6,
+   "shift": 33.9500000000002,
+   "width": 321,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "藤心传种",
+       0
+      ],
+      [
+       "event",
+       "pollinate",
+       0
+      ],
+      [
+       "law",
+       2,
+       -1
+      ],
+      [
+       "wild",
+       45,
+       1
+      ],
+      [
+       "bed",
+       1,
+       2
+      ],
+      [
+       "dish",
+       2,
+       -1
+      ]
+     ],
+     "title": "温室里的雨"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "air",
+       112,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       2,
+       -1
+      ]
+     ],
+     "title": "珊瑚肺"
+    }
+   ],
+   "takeoff": 26.183
+  },
+  {
+   "bill": 0.5,
+   "climate": 2,
+   "days": 2,
+   "dive": 8.43333333333331,
+   "finish": true,
+   "fuel": 4,
+   "height": 144,
+   "market": 0,
+   "moves": 1,
+   "rules": "黑曜泉 · 呼吸海",
+   "seed": 109,
+   "service": 11.6,
+   "shift": 34.0000000000002,
+   "width": 289,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "elite",
+       58,
+       0
+      ],
+      [
+       "ballast",
+       90,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       1,
+       -1
+      ]
+     ],
+     "title": "坠星锚"
+    }
+   ],
+   "takeoff": 26.233
+  },
+  {
+   "bill": 0.5,
+   "climate": 4,
+   "days": 2,
+   "dive": 9.09999999999998,
+   "finish": true,
+   "fuel": 4,
+   "height": 192,
+   "market": 0,
+   "moves": 1,
+   "rules": "黑曜泉 · 呼吸海",
+   "seed": 185,
+   "service": 11.2,
+   "shift": 32.7000000000002,
+   "width": 257,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "elite",
+       58,
+       0
+      ],
+      [
+       "ballast",
+       90,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       1,
+       -1
+      ]
+     ],
+     "title": "坠星锚"
+    }
+   ],
+   "takeoff": 26.5
+  },
+  {
+   "bill": 0.5,
+   "climate": 2,
+   "days": 2,
+   "dive": 8.33333333333331,
+   "finish": true,
+   "fuel": 4,
+   "height": 144,
+   "market": 0,
+   "moves": 1,
+   "rules": "呼吸海 · 黑曜泉",
+   "seed": 217,
+   "service": 12.0,
+   "shift": 35.2000000000002,
+   "width": 257,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "rig",
+       "drum",
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       3,
+       -1
+      ]
+     ],
+     "title": "碎晶星谱"
+    }
+   ],
+   "takeoff": 26.533
+  },
+  {
+   "bill": 0.5,
+   "climate": 2,
+   "days": 2,
+   "dive": 8.41666666666665,
+   "finish": true,
+   "fuel": 4,
+   "height": 144,
+   "market": 0,
+   "moves": 1,
+   "rules": "呼吸海 · 陷沙谷",
+   "seed": 127,
+   "service": 12.0,
+   "shift": 35.2000000000002,
+   "width": 353,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "赤砂封骨",
+       0
+      ],
+      [
+       "law",
+       5,
+       -1
+      ],
+      [
+       "event",
+       "fossil",
+       1
+      ],
+      [
+       "rig",
+       "wedge",
+       1
+      ],
+      [
+       "hunt",
+       "ram",
+       2
+      ]
+     ],
+     "title": "流沙博物馆"
+    },
+    {
+     "tasks": [
+      [
+       "elite",
+       58,
+       0
+      ],
+      [
+       "ballast",
+       90,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       1,
+       -1
+      ]
+     ],
+     "title": "坠星锚"
+    }
+   ],
+   "takeoff": 26.617
+  },
+  {
+   "bill": 0.5,
+   "climate": 2,
+   "days": 2,
+   "dive": 8.51666666666665,
+   "finish": true,
+   "fuel": 4,
+   "height": 160,
+   "market": 0,
+   "moves": 1,
+   "rules": "风琴峡 · 蜜孢林",
+   "seed": 163,
+   "service": 12.0,
+   "shift": 35.2000000000002,
+   "width": 353,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "风托浮孢",
+       0
+      ],
+      [
+       "law",
+       0,
+       -1
+      ],
+      [
+       "event",
+       "jet",
+       1
+      ],
+      [
+       "rig",
+       "wing",
+       1
+      ],
+      [
+       "event",
+       "cargo",
+       2
+      ]
+     ],
+     "title": "风筝邮局"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "藤心传种",
+       0
+      ],
+      [
+       "event",
+       "pollinate",
+       0
+      ],
+      [
+       "law",
+       2,
+       -1
+      ],
+      [
+       "wild",
+       45,
+       1
+      ],
+      [
+       "bed",
+       1,
+       2
+      ],
+      [
+       "dish",
+       2,
+       -1
+      ]
+     ],
+     "title": "温室里的雨"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "rig",
+       "drum",
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       3,
+       -1
+      ]
+     ],
+     "title": "碎晶星谱"
+    }
+   ],
+   "takeoff": 26.717
+  },
+  {
+   "bill": 0.5,
+   "climate": 4,
+   "days": 2,
+   "dive": 9.54999999999998,
+   "finish": true,
+   "fuel": 4,
+   "height": 192,
+   "market": 0,
+   "moves": 1,
+   "rules": "呼吸海 · 黑曜泉",
+   "seed": 140,
+   "service": 11.0,
+   "shift": 32.1000000000002,
+   "width": 225,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "pair",
+       88,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       0,
+       -1
+      ]
+     ],
+     "title": "失重摇篮"
+    }
+   ],
+   "takeoff": 26.75
+  },
+  {
+   "bill": 0.5,
+   "climate": 4,
+   "days": 2,
+   "dive": 9.99999999999998,
+   "finish": true,
+   "fuel": 4,
+   "height": 176,
+   "market": 0,
+   "moves": 1,
+   "rules": "黑曜泉 · 雷晶岭",
+   "seed": 113,
+   "service": 10.8,
+   "shift": 31.6000000000002,
+   "width": 225,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "rescue",
+       0
+      ],
+      [
+       "pair",
+       88,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       0,
+       -1
+      ]
+     ],
+     "title": "失重摇篮"
+    }
+   ],
+   "takeoff": 27.0
+  },
+  {
+   "bill": 0.5,
+   "climate": 4,
+   "days": 2,
+   "dive": 9.89999999999998,
+   "finish": true,
+   "fuel": 4,
+   "height": 160,
+   "market": 0,
+   "moves": 1,
+   "rules": "蜜孢林 · 风琴峡",
+   "seed": 122,
+   "service": 11.2,
+   "shift": 32.7000000000002,
+   "width": 257,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "藤心传种",
+       0
+      ],
+      [
+       "event",
+       "pollinate",
+       0
+      ],
+      [
+       "law",
+       2,
+       -1
+      ],
+      [
+       "wild",
+       45,
+       1
+      ],
+      [
+       "bed",
+       1,
+       2
+      ],
+      [
+       "dish",
+       2,
+       -1
+      ]
+     ],
+     "title": "温室里的雨"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "风托浮孢",
+       0
+      ],
+      [
+       "law",
+       0,
+       -1
+      ],
+      [
+       "event",
+       "jet",
+       1
+      ],
+      [
+       "rig",
+       "wing",
+       1
+      ],
+      [
+       "event",
+       "cargo",
+       2
+      ]
+     ],
+     "title": "风筝邮局"
+    },
+    {
+     "tasks": [
+      [
+       "elite",
+       58,
+       0
+      ],
+      [
+       "ballast",
+       90,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       1,
+       -1
+      ]
+     ],
+     "title": "坠星锚"
+    }
+   ],
+   "takeoff": 27.3
+  },
+  {
+   "bill": 0.5,
+   "climate": 4,
+   "days": 2,
+   "dive": 10.0833333333333,
+   "finish": true,
+   "fuel": 4,
+   "height": 152,
+   "market": 0,
+   "moves": 1,
+   "rules": "黑曜泉 · 陷沙谷",
+   "seed": 131,
+   "service": 11.2,
+   "shift": 32.7000000000002,
+   "width": 257,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "ruin",
+       "赤砂封骨",
+       0
+      ],
+      [
+       "law",
+       5,
+       -1
+      ],
+      [
+       "event",
+       "fossil",
+       1
+      ],
+      [
+       "rig",
+       "wedge",
+       1
+      ],
+      [
+       "hunt",
+       "ram",
+       2
+      ]
+     ],
+     "title": "流沙博物馆"
+    },
+    {
+     "tasks": [
+      [
+       "elite",
+       58,
+       0
+      ],
+      [
+       "ballast",
+       90,
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       1,
+       -1
+      ]
+     ],
+     "title": "坠星锚"
+    }
+   ],
+   "takeoff": 27.483
+  },
+  {
+   "bill": 0.5,
+   "climate": 6,
+   "days": 2,
+   "dive": 8.31666666666665,
+   "finish": true,
+   "fuel": 4,
+   "height": 152,
+   "market": 0,
+   "moves": 1,
+   "rules": "雷晶岭 · 黑曜泉",
+   "seed": 106,
+   "service": 16.4,
+   "shift": 48.3000000000004,
+   "width": 353,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "磁极逆转",
+       0
+      ],
+      [
+       "law",
+       3,
+       -1
+      ],
+      [
+       "event",
+       "lens",
+       1
+      ],
+      [
+       "hunt",
+       "moth",
+       2
+      ],
+      [
+       "flare",
+       105,
+       2
+      ]
+     ],
+     "title": "雷声照相馆"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "forge",
+       0
+      ],
+      [
+       "law",
+       4,
+       -1
+      ],
+      [
+       "elite",
+       92,
+       1
+      ],
+      [
+       "bed",
+       2,
+       2
+      ],
+      [
+       "dish",
+       4,
+       -1
+      ]
+     ],
+     "title": "熔炉的余温"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "rig",
+       "drum",
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       3,
+       -1
+      ]
+     ],
+     "title": "碎晶星谱"
+    }
+   ],
+   "takeoff": 30.917
+  },
+  {
+   "bill": 0.5,
+   "climate": 6,
+   "days": 2,
+   "dive": 8.86666666666665,
+   "finish": true,
+   "fuel": 4,
+   "height": 184,
+   "market": 0,
+   "moves": 1,
+   "rules": "风琴峡 · 呼吸海",
+   "seed": 196,
+   "service": 16.6,
+   "shift": 48.9000000000004,
+   "width": 289,
+   "chapters": [
+    {
+     "tasks": [
+      [
+       "ruin",
+       "风托浮孢",
+       0
+      ],
+      [
+       "law",
+       0,
+       -1
+      ],
+      [
+       "event",
+       "jet",
+       1
+      ],
+      [
+       "rig",
+       "wing",
+       1
+      ],
+      [
+       "event",
+       "cargo",
+       2
+      ]
+     ],
+     "title": "风筝邮局"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "law",
+       1,
+       -1
+      ],
+      [
+       "bed",
+       0,
+       1
+      ],
+      [
+       "dish",
+       1,
+       -1
+      ],
+      [
+       "hunt",
+       "bell",
+       2
+      ]
+     ],
+     "title": "潮汐唱片"
+    },
+    {
+     "tasks": [
+      [
+       "event",
+       "tune",
+       0
+      ],
+      [
+       "rig",
+       "drum",
+       0
+      ],
+      [
+       "guard",
+       0,
+       1
+      ],
+      [
+       "visit",
+       3,
+       -1
+      ]
+     ],
+     "title": "碎晶星谱"
+    }
+   ],
+   "takeoff": 31.667
+  }
+ ]
+}

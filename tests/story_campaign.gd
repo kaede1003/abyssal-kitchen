@@ -14,7 +14,10 @@ extends Node
 ## the first shift on the next planet. --kitchen-route replaces two field
 ## challenges with commissioned meals. --relic-route crafts and uses a
 ## wedge while taking the clock, fossil, forge and mirror trail. Keep
-## checkpoint folders separate for each route.
+## checkpoint folders separate for each route. Three life pods sit along
+## the normal path. --all-hands continues to the fourth on the far coast.
+## The relic route takes the field trials instead. --all-trials includes
+## the fourth deep trial. Flags must match when resuming a checkpoint.
 ## The upper boundary is exclusive. Without a range, the whole run is recorded.
 ## For a short encoder smoke test only, omit the checkpoint and add --preview=10.
 
@@ -26,7 +29,7 @@ const Kit = preload("res://game/core/outfit.gd")
 const Pilot = preload("res://tests/hunt_inputs.gd")
 const DT := 1.0/60
 const WELLS := [0,10,-10,20,60,-40,100,-100,120,-120,-80]
-const OBJECTIVES := {26:-20,48:-40,58:40,72:80,92:-60,115:-80,144:-20}
+const OBJECTIVES := {26:-20,48:-40,58:40,72:80,92:-60,115:-80}
 const BEDS := {48:0,72:1,115:2}
 const MAX_DAYS := 140
 const Regions=preload("res://game/core/districts.gd")
@@ -38,6 +41,11 @@ const FIELD_SIGNALS:=["event/rescue","event/fossil","event/jet","event/cargo"]
 const KITCHEN_SIGNALS:=["event/rescue","dish/shell","event/jet","dish/ember"]
 const RELIC_SIGNALS:=["event/tune","event/fossil","event/forge","event/lens"]
 const Parts=preload("res://game/core/field_builds.gd")
+const TrialInputs=preload("res://tests/abyss_trials_inputs.gd")
+const Boats=preload("res://game/world/lifeboats.gd")
+const Trials=preload("res://game/world/abyss_trials.gd")
+var all_hands:=false
+var all_trials:=false
 var kitchen_route:=false
 var relic_route:=false
 var reserved:=false
@@ -175,7 +183,7 @@ func _save()->bool:
 	var before:=Game.s.duplicate(true)
 	if not _check(Game.storage.write(Game.slot,Game.s,saves==0) and Game.read_slot(Game.slot) and not Game.storage.recovered,"Disk round-trip"):return false
 	saves+=1
-	for id in ["discoveries","commissions","field_builds"]:
+	for id in ["discoveries","commissions","field_builds","crew"]:
 		if not _check(before.get(id,{})==Game.s.get(id,{}),"Preserve evidence "+id):return false
 	for id in ["phase","mode","day","seed_id","visited","credits","stock","gear","protection","shop","repaired","clues","fuel","boss_dead","stats"]:
 		if not _check(Game.s[id]==before[id],"Preserve "+id):return false
@@ -231,6 +239,15 @@ func _menu()->String:
 		return special
 	return "soup"
 
+func _start_shift(shift:Shift)->void:
+	shift.begin()
+
+
+func _service_tick(shift:Shift,_index:int)->void:
+	shift.choose()
+	shift.advance(.2)
+
+
 func _dinner(course:="")->bool:
 	if not _check(Game.s.phase=="base" and Game.s.evening,"Dinner follows a real dive"):return false
 	if film.enabled and not film.done():
@@ -274,15 +291,14 @@ func _dinner(course:="")->bool:
 		if course.is_empty():
 			if not shift.select(choice):shift.select(shift.best_dish())
 		elif not _check(shift.reserve_course(course),"Reserve "+course):return false
-		shift.begin()
+		_start_shift(shift)
 	for j in 900:
 		if film.enabled:
 			_press(room,KEY_SPACE)
 			room._process(.2)
 			if j%maxi(1,roundi(film.tempo*(1 if _unique else 4)))==0:await film.sample()
 		else:
-			shift.choose()
-			shift.advance(.2)
+			_service_tick(shift,j)
 		if shift.d.stage=="report":break
 	if not _check(shift.d.stage=="report","Complete dinner service"):return false
 	shift_time+=shift.d.clock
@@ -300,7 +316,7 @@ func _dinner(course:="")->bool:
 	if local>0:local_days+=1
 	for id in report.dishes:dishes[id]=int(dishes.get(id,0))+int(report.dishes[id])
 	sales+=report.earned
-	print("D",Game.s.day," · ",Game.s.planet," · ",Game.s.site_x," · ",report.dishes," local ",local," served ",report.served," earned ",report.earned," cash ",Game.s.credits," clues ",Game.s.clues," yeast ",report.yeast)
+	print("D",Game.s.day," · ",Game.s.planet," · ",Game.s.site_x," · ",report.dishes," local ",local," served ",report.served," earned ",report.earned," cash ",Game.s.credits," clues ",Game.s.clues," yeast ",report.yeast," · service s ",snappedf(shift.d.clock,.01)," · local sold ",fresh," · district ",Game.s.world.district)
 	if film.enabled:
 		room._process(.24)
 		film.mark("bill")
@@ -414,12 +430,12 @@ func _task(goal:int)->Dictionary:
 		if item.id==EVENTS[goal]:return item
 	return {}
 
-func _field_event(d,item:Dictionary)->bool:
+func _reach(d,item:Dictionary,station:bool)->bool:
 	var id:String=item.id
 	var cell:=Vector2i(item.x,item.y)
 	var p:Vector2=d.center_of(cell)
 	var wedge:=relic_route and id=="forge"
-	for i in 4200:
+	for i in (4800 if station else 4200):
 		if d.hp<=0 or not d.card.is_empty():break
 		if d.hp<d.hp_max*.45 and Game.s.consumables.med>0:d.use_supply("med")
 		if d.oxygen<24 and Game.s.consumables.air>0:d.use_supply("air")
@@ -427,8 +443,8 @@ func _field_event(d,item:Dictionary)->bool:
 		var shot:=Vector2.ZERO
 		if d.fauna.combat and i%160<60:
 			for foe in d.fauna.mobs:
-				if not foe.wake or foe.kind=="boss" or foe.elite:continue
-				if foe.p.distance_to(d.actor)<36 and d.fauna._target_visible(foe,foe.p):
+				if not foe.wake or foe.kind=="boss" or (not station and foe.elite):continue
+				if foe.p.distance_to(d.actor)<(40 if station else 36) and d.fauna._target_visible(foe,foe.p):
 					shot=d.actor.direction_to(foe.p)
 					break
 		d.advance(DT,0,true,false,Vector2.DOWN if shot.is_zero_approx() else Vector2.ZERO,shot)
@@ -440,19 +456,102 @@ func _field_event(d,item:Dictionary)->bool:
 				await film.hold(.55)
 		if film.due(DT,1.65):await film.sample()
 	if wedge and not _check(d.field_build.cells==2,"A real strike used one charge"):return false
-	if not _check(d.actor.distance_to(p)<18 and d.hp>0,"Reach "+id+" at "+str(cell)+" from "+str(d.actor)):return false
+	return _check(d.actor.distance_to(p)<18 and d.hp>0,"Reach %s at %s from %s, HP %.1f"%[id,p,d.actor,d.hp])
+
+
+func _field_event(d,item:Dictionary)->bool:
+	if not await _reach(d,item,false):return false
+	var id:String=item.id
+	var cell:=Vector2i(item.x,item.y)
 	film.mark("commission "+id)
 	_press(d,KEY_E)
 	if not _check(d.depth_events.task.get("id","")==id,"Start "+id+" at "+str(d.actor)):return false
 	await film.hold(.76)
 	for i in 1200:
 		if d.hp<=0 or d.depth_events.task.is_empty():break
+		if i in [240,540,1020] and id=="fossil":
+			print("Fossil approach ",d.actor," stage ",d.depth_events.task.stage," to ",d.depth_events.fossil()," · tool ",d.drill_cell," hp ",d.hp," material ",d._drill_material)
 		DepthInputs.step(d,item)
 		if film.due(DT):await film.sample()
 	print("Delivery ",id," · ",cell," to ",d.actor," · day ",Game.s.day)
 	return _check(Game.s.world.get("expeditions",{}).get(id,0)==Game.s.day and d.hp>0,"Complete "+id+" at "+str(d.actor))
 
-func _sortie(goal:int)->bool:
+func _on_trial(index:int)->bool:
+	return all_trials or (not all_hands and (relic_route or (kitchen_route and index==1)))
+
+
+func _crossing(index:int)->bool:
+	var choice:=_on_trial(index)
+	var rows:=Trials.manifest(Game.s) if choice else Boats.manifest(Game.s)
+	if not _check(rows.size()==4 and not rows[index].done,"New coastal target"):return false
+	if index<3 and not _check(not Game.Journey.solved(Game.s,Game.Journey.TRACKS.size()+index),"Unique bearing"):return false
+	var station:Dictionary=rows[index].duplicate()
+	station.trial=choice
+	station.index=index
+	if not choice:station.id=Boats.IDS[index]
+	var port:int=station.port
+	if not _check(port<=Regions.unlocked(Game.s) and Game.attr("rope")>station.y and Kit.depth_limit(Game.s)>=station.y,"Can equip for "+station.id):return false
+	if port!=Game.s.world.district and not _check(Game.move_district(port),"Move to "+Regions.NAMES[port]):return false
+	if not await _sortie(station.y,station):return false
+	if not _check((Trials.manifest(Game.s) if choice else Boats.manifest(Game.s))[index].done,"Recovered "+station.id):return false
+	if index<3:
+		var track:=Game.Journey.TRACKS.size()+index
+		if not _check(Game.Journey.solved(Game.s,track) and Game.Journey.bearing_recorded(Game.s,track),"Black box confirms "+station.id):return false
+	if not await _dinner():return false
+	if port and not _check(Game.move_district(0),"Return to the landing slope"):return false
+	return _save()
+
+
+func _steer_to(d,goal:Vector2)->void:
+	var offset:Vector2=goal-d.actor
+	var steer:=signi(roundi(offset.x)) if absf(offset.x)>4 else 0
+	var reel:=offset.y< -12 and absf(offset.x)<12
+	var cut:=Vector2(steer,0) if steer else (Vector2.DOWN if offset.y>15 else Vector2.ZERO)
+	if offset.y< -14 and not reel:d.jet_tap()
+	d.advance(DT,steer,offset.y>16,reel,cut)
+
+
+func _operate(d,site:Dictionary)->bool:
+	var p:Vector2=d.center_of(Vector2i(site.x,site.y))
+	if not await _reach(d,site,true):return false
+	film.mark(("trial " if site.trial else "rescue ")+site.id)
+	_press(d,KEY_E)
+	var pod=d.lifeboat
+	if site.trial:
+		if not _check(d.trials.task.get("id","")==site.id,"Start "+site.id):return false
+	elif not _check(pod.phase==1,"Open pod for "+site.id):return false
+	await film.hold(.8)
+	for tick in 2400:
+		if d.hp<=0 or not d.card.is_empty():break
+		if site.trial:
+			if d.trials.task.get("returning",false) or d.trials.task.is_empty():break
+			if tick%120==0 and "--trace" in OS.get_cmdline_user_args():
+				print("Trial ",site.id," step ",tick," stage ",d.trials.task.stage," hero ",d.actor," target ",d.trials.marker()," depth ",d.depth," jet ",d.jet_fuel," exposure ",d.exposure)
+			TrialInputs.step(d,site)
+		else:
+			if pod.returning:break
+			match site.index:
+				0:
+					if d.oxygen<46:d.use_supply("air")
+					var before:float=d.oxygen
+					_press(d,KEY_E)
+					if not _check(is_equal_approx(before-d.oxygen,35.),"Donate oxygen"):return false
+				1:
+					if not pod.lifted:d.jet_tap()
+					d.advance(DT,0,pod.lifted)
+				2:
+					if absf(p.y-d.actor.y)>18:_steer_to(d,p)
+					else:d.advance(DT,0,false,false,Vector2.ZERO,Vector2.UP)
+				3:
+					if d.actor.distance_to(pod.marker())<23:_press(d,KEY_E)
+					_steer_to(d,pod.marker())
+		if film.due(DT):await film.sample()
+	var ready:bool=d.trials.task.get("returning",false) if site.trial else pod.returning
+	print("Coast ",site.id," · sector ",site.port," well ",site.x," · day ",Game.s.day," · ",d.actor," clearance ",ready)
+	return _check(ready and d.hp>0,"Finish "+site.id+" and return alive")
+
+
+func _sortie(goal:int,station:Dictionary={})->bool:
 	if not film.error.is_empty():return false
 	_unique=not _shown.has(goal) or Game.s.mode=="endless" or Game.s.day<=3
 	_shown[goal]=true
@@ -464,7 +563,12 @@ func _sortie(goal:int)->bool:
 		shaft=WELLS[days_mined%WELLS.size()] if Game.s.mode=="story" else 0
 		days_mined+=1
 	else:
-		shaft=event.shaft if not event.is_empty() else OBJECTIVES[goal]
+		if not station.is_empty():shaft=station.x
+		elif not event.is_empty():shaft=event.shaft
+		elif goal==144:
+			shaft=Dive.Caverns.vault_column(Game.cave_seed(),true)
+			print("Vault shaft ",shaft," · ",Game.s.planet)
+		else:shaft=OBJECTIVES[goal]
 		var price:int=Game.Catalog.SUPPLIES.med[1]
 		while Game.s.consumables.med<3 and Game.s.credits>=price:
 			if not _check(Game.buy_supply("med"),"Buy medkit"):return false
@@ -476,6 +580,7 @@ func _sortie(goal:int)->bool:
 	if not await _enter(shaft):return false
 	film.mark("dive "+str(goal))
 	var d=dive
+	if not station.is_empty() and not await _operate(d,station):return false
 	if not event.is_empty() and not await _field_event(d,event):return false
 	var unit:Dictionary={}
 	if goal in Game.PARTS:
@@ -489,7 +594,7 @@ func _sortie(goal:int)->bool:
 	var stuck:=0
 	var best:=0
 	for i in 5400:
-		if not event.is_empty():break
+		if not event.is_empty() or not station.is_empty():break
 		if film.enabled and film.due(DT,1. if d.fauna.boss_active else (1.35 if _unique else 3.6)):
 			await film.sample(1,d.fauna.boss_active)
 		if d.hp<=0 or not d.card.is_empty() or (boss and Game.s.boss_dead):break
@@ -540,7 +645,7 @@ func _sortie(goal:int)->bool:
 		if not _check(Game.s.world.elites.get(str(goal),0)==Game.s.day and Game.count("carapace")==before+1,"Kill and collect "+str(goal)):return false
 		cores+=1
 	elif boss:
-		if not _check(Game.s.boss_dead and Game.count("core",true)>0,"Collect the gate guardian's flame"):return false
+		if not _check(Game.s.boss_dead and Game.count("core",true)>0,"Collect the gate guardian's flame at %s from %s, boss dead %s"%[d.cave.gate,d.actor,Game.s.boss_dead]):return false
 	elif goal in BEDS:
 		if not _check(Game.count(d.harvest.IDS[BEDS[goal]],true)>0,"Collect item at "+str(goal)+" from "+str(d.actor)):return false
 		if goal==72 and not _check(Kit.level(Game.s,"mask")>0,"Filter in use"):return false
@@ -607,8 +712,17 @@ func _commission_income()->int:
 
 func _jump()->bool:
 	if not _check(cores==3 and Game.s.world.elites.size()==3 and Game.count("carapace")==0 and Game.s.repaired==3,"Three individual carapaces spent on repairs"):return false
-	if not _check(Regions.count(Game.s)==0 and Game.s.world.district==0 and Game.s.world.atlas.hold.is_empty(),"No outside lamps or extra fields"):return false
+	if not _check(Regions.count(Game.s)==0 and Game.s.world.district==0,"No outside lamps, launch at landing slope"):return false
+	var ports:Dictionary={}
+	for i in (4 if all_hands or all_trials else 3):
+		var site=(Trials.manifest(Game.s) if _on_trial(i) else Boats.manifest(Game.s))[i]
+		if not _check(site.done,"Recovered "+site.title):return false
+		if site.port:ports[str(site.port)]=true
+	if not _check(Game.s.world.atlas.hold.size()==ports.size() and Game.s.world.atlas.hold.has_all(ports.keys()),"No unplanned sectors"):return false
+	if all_hands and not _check(Boats.full(Game.s),"Full crew on launch"):return false
+	print("Branch permits · districts ",ports.size()," · crew ",Game.s.get("crew",{})," · trials ",Game.s.world.atlas.get("trials",{}))
 	if not _check(Game.s.world.get("hearths",{}).is_empty() and not Regions.needs_route(Game.s),"Route opens without repeating stove challenges"):return false
+	if not _check(Game.s.world.atlas.bearings.size()==3 and Game.Journey.missing(Game.s)<0,"Full survey before takeoff"):return false
 	for evidence in _signals():
 		if not _check(Game.s.get("discoveries",{}).has(evidence),"Investigate "+evidence):return false
 	if not _check(Game.s.clues==3 and Game.s.stats.aliens>0,"Three clues and guests from orbit"):return false
@@ -688,6 +802,7 @@ func _landing()->bool:
 	if film.enabled:await _opener()
 	else:Game.new_game("story")
 	initial=Game.s.credits
+	if not _check(Game.s.world.atlas.get("star_fix",false),"New crash must chart the three bearings"):return false
 	if not _check(Game.s.phase=="intro" and Game.s.world.continent.story and Game.s.clues==0 and Game.s.repaired==0,"Start fresh"):return false
 	await _cutscene()
 	if not _check(Game.s.phase=="base" and not Game.launch(),"Stranded"):return false
@@ -712,6 +827,7 @@ func _water()->bool:
 		if not await _upgrade(id,3):return false
 	for id in ["drill","pulse","mask","rod","lamp","shell"]:
 		if not await _upgrade(id,2):return false
+	if not await _crossing(0):return false
 	if not kitchen_route and not await _hunt(36):return false
 	if not await _hunt(48):return false
 	if not await _hunt(58) or not await _fix():return false
@@ -742,6 +858,7 @@ func _steam()->bool:
 	if not _check(Game.count("antitoxin")==0,"Amber consumed in drill"):return false
 	for id in ["pulse","mask","rod","lamp","shell"]:
 		if not await _upgrade(id,3):return false
+	if not await _crossing(1):return false
 	if relic_route:
 		if not await _wedge():return false
 		return await _hunt(68)
@@ -751,11 +868,13 @@ func _fire()->bool:
 	if not await _hunt(92) or not await _upgrade("bit",7):return false
 	for id in ["rope","oxygen","armor","drill","pack"]:
 		if not await _upgrade(id,4):return false
+	if not await _crossing(2):return false
 	if not kitchen_route and not await _hunt(118 if relic_route else 107):return false
 	if not await _hunt(115):return false
 	if not await _hunt(144) or not await _fix():return false
-	if not _check(Regions.home_clear(Game.s) and not Regions.needs_route(Game.s),"Ready after four independent clues and the guardian"):return false
+	if not _check(Regions.home_clear(Game.s) and not Regions.needs_route(Game.s),"Ready after black-box repairs and three bearings"):return false
 	if not await _upgrade("bit",8):return false
+	if (all_hands or all_trials) and not await _crossing(3):return false
 	if not await _reserve() or not await _research():return false
 	return _save()
 
@@ -781,6 +900,8 @@ func _campaign()->bool:
 	return true
 
 func _ready()->void:
+	all_hands="--all-hands" in OS.get_cmdline_user_args()
+	all_trials="--all-trials" in OS.get_cmdline_user_args()
 	kitchen_route="--kitchen-route" in OS.get_cmdline_user_args()
 	relic_route="--relic-route" in OS.get_cmdline_user_args()
 	Game.test_mode=true
@@ -790,7 +911,7 @@ func _ready()->void:
 	Game.storage.previous=""
 	Game.storage.folder="user://story-campaign-%d-%d"%[OS.get_process_id(),Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(Game.storage.folder)
-	var passed:=_check(not (relic_route and kitchen_route),"Choose one alternate route") and film.open(self) and sections.configure(film.recording)
+	var passed:=_check(not (relic_route and kitchen_route) and not (all_hands and all_trials),"Choose one alternate route") and film.open(self) and sections.configure(film.recording)
 	if passed:passed=await _campaign()
 	if not await film.close():_check(false,film.error)
 	if not passed and not failed:_check(false,"Campaign did not finish")

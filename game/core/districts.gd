@@ -27,6 +27,7 @@ static func start(state:Dictionary,required:bool,fresh:=true)->void:
 	state.world.theme=THEMES[0]
 	if fresh:
 		state.world.journey=true
+		if required:state.world.atlas.star_fix=true
 		if state.mode=="endless":state.world.law_seed=state.seed_id
 
 

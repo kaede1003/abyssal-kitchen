@@ -67,6 +67,22 @@ func _stories()->void:
 		check(Game.s.discoveries.size()==n,"Same mark never duplicates")
 		check(J.solved(Game.s,i),"Any one lead decodes a signal")
 		_reload()
+	check(not Game.can_leave() and J.missing(Game.s)==5,"Current story needs a bearing in all three strata")
+	var historic:=Game.s.duplicate(true)
+	historic.world.atlas.erase("star_fix")
+	J.migrate(historic)
+	check(J.missing(historic)==-1 and not Game.Districts.needs_route(historic),"M6 clearance unchanged")
+	for mask in 8:
+		Game.s.crew={}
+		Game.s.world.atlas.trials={}
+		Game.s.world.atlas.erase("bearings")
+		for level in 3:
+			check(J.missing(Game.s)==level+5 and not Game.can_leave(),"One fix at each depth")
+			if mask & (1<<level):Game.s.crew[J.CREW[level]]=1
+			else:Game.s.world.atlas.trials[J.OPERATIONS[level]]=1
+			J.collect(Game)
+		check(Game.can_leave() and Game.s.world.atlas.bearings.size()==3,"Crew or field route "+str(mask))
+		_reload()
 	check(Game.can_leave() and Game.Districts.count(Game.s)==0,"All traces without a single light")
 	check(Game.Research.progress(Game.s)==10,"Discoveries fund research without lights")
 	check(Game.launch(),"Fire without a compulsory round")
@@ -169,6 +185,14 @@ func _menu()->void:
 	_key(camp,KEY_P)
 	check(camp.modal_id=="journey","Open the recorder")
 	await _photo("recorder")
+	camp.overlay._choose(5)
+	await _photo("bearings")
+	_key(camp.overlay,KEY_X)
+	check(camp.overlay.page==6 and camp.overlay.rows.size()==5,"Field incidents and the local treasure")
+	await _photo("survey")
+	_key(camp.overlay,KEY_ENTER)
+	check(is_instance_valid(camp.overlay) and Game.s.world.district==0,"Do not bypass district access")
+	camp.overlay._open(0)
 	var page=camp.overlay
 	_key(page,KEY_ENTER)
 	check(page.page==1 and page.rows.size()==8,"Pick mission")
@@ -185,7 +209,12 @@ func _menu()->void:
 	_key(page,KEY_LEFT)
 	check(page.rows.size()==23 and not Game.Commissions.pending(Game.s),"No purchases before a report")
 	Game.s.discoveries={"event/rescue":42,"event/jet":42}
-	page._open(4)
+	camp.close_modal()
+	check(camp.hud.has_node("Awards"),"Outstanding payments have a direct shortcut")
+	await _photo("claim")
+	_key(camp,KEY_R)
+	page=camp.overlay
+	check(page.page==4 and page.rows[0].ready and Game.s.get("commissions",{}).is_empty(),"Opening rewards never spends a choice")
 	await _photo("rewards")
 	var cash:int=Game.s.credits
 	_key(page,KEY_R)
@@ -217,6 +246,11 @@ func _menu()->void:
 	_key(camp,KEY_P)
 	check(camp.overlay.local.size()>0 and camp.overlay.rows.size()==3,"Endless forecast")
 	await _photo("planet")
+	_key(camp.overlay,KEY_RIGHT)
+	check(camp.overlay.page==7 and camp.overlay.rows.size()==3,"Local stories")
+	await _photo("letters")
+	_key(camp.overlay,KEY_DOWN)
+	await _photo("letter2")
 	camp.free()
 
 

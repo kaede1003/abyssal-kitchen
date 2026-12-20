@@ -16,6 +16,7 @@ var ingredient := ""
 var regular_count := ""
 var supper := false
 var supper_fresh := false
+var companion := false
 
 
 func setup(parent: Control, dish: String, index: int, portions: int, sealed: bool, choose: Callable) -> void:
@@ -42,8 +43,9 @@ func setup(parent: Control, dish: String, index: int, portions: int, sealed: boo
 	quantity = Art.soft(UI.label(self,regular_count,Rect2(96,136,63,42),24,Art.FOG,UI.RIGHT))
 
 
-func select(mark: bool, value: int, premium: Dictionary = {}, portions := 0, letter := false, fresh_letter := false) -> void:
+func select(mark: bool, value: int, premium: Dictionary = {}, portions := 0, letter := false, fresh_letter := false, paired := false) -> void:
 	special = mark
+	companion = paired
 	supper = letter
 	supper_fresh = letter and fresh_letter
 	ingredient = premium.item if not premium.is_empty() and portions>0 and not button.disabled else ""
@@ -53,7 +55,7 @@ func select(mark: bool, value: int, premium: Dictionary = {}, portions := 0, let
 		quantity.add_theme_color_override("font_color",Art.FOG if ingredient.is_empty() else Art.GLASS)
 		price.text = str(value)
 		price.add_theme_color_override("font_color", Art.BRIGHT if special else Art.MILK)
-		nameplate.add_theme_color_override("font_color", Art.BRIGHT if special else Art.MILK)
+		nameplate.add_theme_color_override("font_color", Art.BRIGHT if special else (Art.GLASS if companion else Art.MILK))
 	queue_redraw()
 
 
@@ -61,12 +63,20 @@ func _draw() -> void:
 	var hover := button.is_hovered() and not button.disabled
 	var y := 40.0 if hover and Game.settings.motion else 45.0
 	figure.position.y = y - figure.size.y * .5
-	if special or hover:
+	if special or hover or companion:
 		Art.glow(self,Vector2(83,y),Vector2(91,65),Color("ffbc4a8a") if special else Color("f7c56b54"))
 		Art.rounded(self,Rect2(42,80,82,5),Art.BRIGHT if special else Art.GLASS,3)
 	if special:
 		UI.Cast.item(self,Vector2(123,y-27),"star",2.3)
 		Art.dot(self,Vector2(40,y-10),Art.BRIGHT,3)
+	elif companion:
+		var knot:=Vector2(125,y-22)
+		Art.glow(self,knot,Vector2(25,22),Color("5af2ef72"))
+		for side in [-1,1]:
+			var link:=knot+Vector2(side*5,side*-3)
+			draw_arc(link,7,0,TAU,16,Art.BLACK,5,true)
+			draw_arc(link,7,0,TAU,16,Art.GLASS,2.5,true)
+		Art.dot(self,knot+Vector2(9,-12),Art.MILK,2)
 	if supper:
 		var badge := Vector2(39, y - 24)
 		var ring := Color("ffae52") if supper_fresh else Color("a89c94")

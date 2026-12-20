@@ -296,6 +296,17 @@ func _description(id: String, index: int) -> String:
 		source+="\n当日鲜味 · 可换星酵和情报"
 		if Shift.SPECIALTIES.has(id) and Game.local_food_count(Shift.SPECIALTIES[id].item)>0:
 			source+="\n深层特餐另送 1 份星酵，每晚限一次。"
+	if Shift.Chef.available(Game.s) and recipe.level>0:
+		if Shift.Market.repeated(Game.s,id) or Shift.Research.discount(Game.s)>0:
+			source+="\n库存主菜的服务与远客小费仅收 %d%%。"%roundi(100*Shift.Market.RATE)
+		if shift.local_recipe(id):
+			source+="\n现采高阶主菜每份小费 +%d，限前三份。"%Shift.Market.PICK
+			source+="\n同盘两种鲜料再加 %d，限两份。"%Shift.Market.BLEND
+			if Game.s.report.has("signature") and not Shift.Market.repeated(Game.s,id):
+				source+=" 换招牌再加 %d。"%Shift.Market.ROTATE
+			if Shift.SPECIALTIES.has(id) and Game.local_food_count(Shift.SPECIALTIES[id].item)>0:
+				source+="\n首份深层特餐小费 +%d。"%Shift.Market.RARE
+	if id==shift.d.get("duo",""):source+="\n双味席第二道，售价按普通份。"
 	var needs := PackedStringArray()
 	for item in recipe.cost:
 		needs.append("%s ×%d（余 %d）" % [Game.item_name(item), recipe.cost[item], Game.count(item)])
@@ -337,7 +348,7 @@ func _show_selection() -> void:
 		var selected: bool = entry.id == shift.d.special
 		var portions := mini(shift.servings(entry.id),shift.specialty_count(entry.id))
 		var is_supper: bool = not supper.is_empty() and supper.dish == entry.id
-		entry.select(selected, shift.price(entry.id,selected,portions>0), Shift.specialty(entry.id), portions, is_supper, is_supper and shift.local_recipe(entry.id))
+		entry.select(selected, shift.price(entry.id,selected,portions>0), Shift.specialty(entry.id), portions, is_supper, is_supper and shift.local_recipe(entry.id), shift.d.get("duo","")==entry.id)
 		UI.tip(entry.button, _description(entry.id, i))
 	var plain: bool = shift.d.special == "bread"
 	var keep := shift.keep_snacks_on_bread()
@@ -347,8 +358,19 @@ func _show_selection() -> void:
 		var mode := "每份烤饼搭配一份小吃，售完为止。" if paired else "保留全部食材和小吃。"
 		UI.tip(reserve.button, "切换小吃   ·   R\n" + mode if offer else "保留全部食材。")
 	else:
-		reserve.update("改卖烤饼" if keep else "自动换菜", false, not keep)
+		var second:=shift.companion()
+		var pair:bool=shift.d.has("duo")
+		var policy:="改卖烤饼" if keep else "自动换菜"
 		var mode := "招牌售罄后只卖烤饼，保留剩余食材和小吃。" if keep else "招牌售罄后仍供应其他菜和小吃。"
+		if not second.is_empty():
+			if pair:
+				policy="双味席"
+				mode="首客吃招牌，次客吃"+Game.item_name(second)+"。随后照常供应。"
+			else:mode+="\n可切换双味席，次客点"+Game.item_name(second)+"。"
+			mode+="\n两道主菜都用上今日鲜料，另赏 %d 星币。"%Shift.Market.PAIR
+		elif Shift.Chef.available(Game.s):
+			mode+="\n一级炉灶可开双味席。需两道主料互不冲突的当日鲜菜。"
+		reserve.update(policy,false,not keep)
 		UI.tip(reserve.button, "切换备选菜单   ·   R\n" + mode)
 	if offer:
 		var caption := "供应"
@@ -406,7 +428,7 @@ func _begin() -> void:
 func _service() -> void:
 	serve = Tool.new().make(layer, "serve", "接单", Rect2(1141, 679, 250, 99), _choose, "优先招待最着急的客人   ·   空格\n正在烹饪时可预排下一份。")
 	tea = Tool.new().make(layer, "tea", "", Rect2(1143, 611, 118, 57), _tea, "敬茶   ·   T\n等餐的客人耐心增加 8 秒，每晚一次。")
-	speed = Tool.new().make(layer, "speed", "", Rect2(1273, 611, 118, 57), _speed, "切换营业速度   ·   X")
+	speed = Tool.new().make(layer, "speed", "", Rect2(1273, 611, 118, 57), _speed, "切换营业速度   ·   X    1 / 2 / 3 倍")
 	for i in range(shift.d.slots.size()):
 		var card := Ticket.new()
 		card.setup(layer, i, shift.d.slots.size(), _choose.bind(i))
@@ -441,7 +463,7 @@ func _tea() -> void:
 
 
 func _speed() -> void:
-	shift.d.speed = 1 if shift.d.speed == 2 else 2
+	shift.d.speed = int(shift.d.speed)%3+1
 	_refresh()
 
 
@@ -480,7 +502,7 @@ func _orders() -> void:
 	else:
 		serve.update("已接" if booked else "接单", next < 0 or booked)
 	tea.update("×%d" % shift.d.tea, next < 0 or shift.d.tea < 1)
-	speed.update("%d 倍" % shift.d.speed, false, shift.d.speed == 2)
+	speed.update("%d 倍" % shift.d.speed, false, shift.d.speed > 1)
 
 
 func _report() -> void:
@@ -490,14 +512,15 @@ func _report() -> void:
 	var extra := int(r.get("rare_sales",0))+int(r.get("course_surcharge",0))
 	var kit:=int(r.get("kit_bonus",0))
 	var craft:=int(r.get("research_tips",0))
+	var tasting:=int(r.get("table_bonus",0))
 	UI.label(layer,"今晚入账",Rect2(92,608,148,40),22,Art.BROWN)
 	Marks.stamp(layer,"满堂彩" if perfect else "已结账",Rect2(267,609,109,37))
 	UI.icon(layer,"coin",Vector2(113,678),4.0)
 	var sum := UI.label(layer,"",Rect2(150,640,235,71),42,Art.PRINT)
 	_figure(sum,"+%d" % r.earned,42)
-	var summary := UI.label(layer,"",Rect2(92,698 if snacks or extra or kit or craft else 717,298,41),24,Art.BROWN)
+	var summary := UI.label(layer,"",Rect2(92,698 if snacks or extra or kit or craft or tasting else 717,298,41),24,Art.BROWN)
 	_figure(summary,"菜金 %d    小费 %d" % [r.base,r.tips],24)
-	if snacks>0 or extra>0 or kit>0 or craft>0:
+	if snacks>0 or extra>0 or kit>0 or craft>0 or tasting>0:
 		bonus_line = UI.label(layer,"",Rect2(92,735,298,36),24,Art.LEAF)
 		var snack_total := int(r.get("bonus_sales",0))
 		var caption := "含小吃 %d 份    +%d" % [snacks,snack_total]
@@ -516,6 +539,12 @@ func _report() -> void:
 			elif snacks or extra:caption+="   菜品加价 +%d"%(snack_total+extra)
 			sold.append("%s   %d 单  +%d · 已计入小费"%[r.research_name,r.research_orders,craft])
 			if snacks or extra:sold.append("小吃 +%d    特制 +%d"%[snack_total,extra])
+		if tasting>0:
+			sold.append("风味小费合计 +%d"%tasting)
+			sold.append(Shift.Market.receipt(r))
+			if not craft and not kit:
+				caption="风味小费 +%d"%tasting
+				if snacks or extra:caption+="   菜品加价 +%d"%(snack_total+extra)
 		_figure(bonus_line,caption,24)
 		for id in r.get("specialties",{}):
 			var rare:=Shift.specialty(id)

@@ -30,6 +30,16 @@ func rebuild()->void:
 	Ground.render(self)
 	preload("res://game/screen/outfit_shop.gd").entry(self)
 
+func open_record(section:int)->void:
+	if not Game.s.world.get("journey",false):return
+	open_device("journey")
+	overlay._open(section)
+	for i in overlay.rows.size():
+		if not overlay.rows[i].get("done",false):
+			overlay._choose(i)
+			break
+
+
 func open_device(which:String)->void:
 	if is_instance_valid(overlay):close_modal()
 	if which=="gear":
@@ -85,6 +95,12 @@ func _change_style(value:int)->void:
 
 func _goal() -> Array:
 	var s := Game.s
+	if s.mode=="endless" and s.world.has("law_seed") and s.protected_sky and not s.evening:
+		for letter in Game.PlanetStories.entries(s):
+			if not letter.done and not letter.locked:
+				var note:String=letter.hint+"   P · 星闻"
+				if Game.can_leave():note+="    船坞可启航"
+				return [letter.icon,letter.title,note,7]
 	if Game.can_leave():
 		return ["compass","可以启航了","前往船坞查看航线。启航后，下一站的店面要重新布置。"]
 	var mainland:bool=s.world.has("continent")
@@ -119,9 +135,9 @@ func _goal() -> Array:
 	if s.mode=="story" and s.world.get("district",0)>0 and s.repaired==3 and not Game.Districts.home_clear(s):
 		return ["core","返回着陆坡","还需击败着陆坡的古门守卫。地表移泊回到着陆坡，再从古门进入。"]
 	if Game.Districts.needs_route(s):
-		var next:=Game.Journey.missing(s)
+		var next:=Game.Journey.recommended(s)
 		var limit:=preload("res://game/core/outfit.gd").depth_limit(s)
-		if s.repaired==3 or limit>=[12,36,68,107,92][next]:
+		if s.repaired==3 or limit>=Game.Journey.DEPTHS[next]:
 			return ["signal","黑匣子 · "+Game.Journey.TITLES[next],Game.Journey.HINTS[next]+"   P"]
 	if s.mode=="story" and s.repaired==3 and Game.Districts.home_clear(s):
 		return ["fuel","离港燃料","航道已打通。用星酵提炼燃料后启航。"]
@@ -371,6 +387,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_M: open_device("district")
 			KEY_Z: open_device("field_build")
 			KEY_P: open_device("journey")
+			KEY_R: open_record(4)
 			KEY_T: open_device("research")
 			KEY_J: open_device("guestbook")
 			KEY_U: open_device("protection")

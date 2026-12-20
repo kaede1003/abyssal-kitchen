@@ -53,13 +53,24 @@ static func render(camp)->void:
 		Ink.backplate(hud,Rect2(21,609,331,66))
 		var log_button:=Ink.link(hud,Rect2(38,615,147,54),"signal","星球" if local else "黑匣子",camp.open_device.bind("journey"),tip,Ink.Aqua,22)
 		log_button.name="Journey"
-		log_button.mark=Game.Commissions.pending(s)
+		var amount:=0
+		var payout:=0
+		for item:Dictionary in Game.Commissions.offers(s):
+			if item.ready:
+				amount+=1
+				payout+=int(item.price)
+		if amount:
+			Ink.backplate(hud,Rect2(362,609,163,66))
+			var award:=Ink.link(hud,Rect2(368,615,152,54),"coin","待领  %d"%amount,camp.open_record.bind(4),
+				"委托回报    R\n可选物资或星币，最多 %d 星币。"%payout,Ink.Gold,21)
+			award.name="Awards"
 		Ink.link(hud,Rect2(203,615,143,54),"repair","遗物",camp.open_device.bind("field_build"),"遗物工坊    Z\n探索和追猎解锁图纸。下潜按 Z 使用。",Ink.Gold,22).name="Relics"
 	var next:Array=camp._goal()
 	var show_job:bool=not s.quest.is_empty() and Game.count(s.quest.item)>=s.quest.qty
 	var width:=maxf(215.0,UI.FONT.get_string_size(next[1],0,-1,21).x+76)
 	Ink.backplate(hud,Rect2(19,116,width,52+(int(s.market)+int(show_job))*48),.71)
 	var target:Callable=camp.open_device.bind("journey") if next[1].begins_with("黑匣子") else camp.open_book.bind(4)
+	if next.size()>3:target=camp.open_record.bind(next[3])
 	Ink.link(hud,Rect2(33,116,width-20,49),next[0],next[1],target,next[2],Ink.Gold,21)
 	if s.market:
 		Ink.link(hud,Rect2(33,170,198,44),"fuel","黑市",camp.open_book.bind(2,"market"),"灰帽商人    ·    %d 格燃料" % s.market_left,Ink.Aqua)

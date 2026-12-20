@@ -8,6 +8,7 @@ signal menu_requested(id: String)
 const FireArchive = preload("res://game/core/fire_archive.gd")
 const Chef=preload("res://game/core/deep_chef.gd")
 const Commissions=preload("res://game/core/commissions.gd")
+const PlanetStories=preload("res://game/core/planet_stories.gd")
 const Journey=preload("res://game/core/journey.gd")
 const Districts = preload("res://game/core/districts.gd")
 const Research = preload("res://game/core/research.gd")
@@ -355,7 +356,8 @@ func gear_value(key:String,level:int)->float:
 	if key=="drill" and earned_repairs()>=2:base*=1.15
 	if key in ["weight","drill"] and s.get("hull",0)>0:
 		base=snappedf(base*float(Records.gear_of(s.hull)[key]),0.01)
-	return Chef.value(s,key,Research.value(s,key,Kit.scale_value(s,key,base)))
+	var current:=Chef.value(s,key,Research.value(s,key,Kit.scale_value(s,key,base)))
+	return PlanetStories.value(s,key,current)
 
 func weight() -> float:
 	var total := 0.0
@@ -454,6 +456,7 @@ func finish_dive(dead: bool, depth: int) -> void:
 			achieve("first_dive")
 		FireArchive.resolve(self)
 		Journey.collect(self)
+		PlanetStories.collect(self)
 		log_line("安全返航，本次最深 %d 米。" % depth)
 	if depth>=40:
 		achieve("deep")
@@ -500,6 +503,7 @@ func finish_dinner(report: Dictionary) -> void:
 	s.market_left = 2 if s.market else 0
 	Districts.supper(self,report)
 	Journey.collect(self,true)
+	PlanetStories.collect(self,true)
 	s.world.erase("landing_catch")
 	log_line("打烊。招待 %d 位食客，收入 %d 星币。" % [report.get("served",0),report.get("earned",0)])
 	s.day += 1

@@ -90,6 +90,8 @@ var elapsed := 0.0
 var caches: Array = []
 var seen := PackedByteArray()
 var sight := Sight.new()
+var trek:=preload("res://game/world/hidden_cache.gd").new()
+var trials:=preload("res://game/world/abyss_trials.gd").new()
 var lifeboat:=preload("res://game/world/lifeboats.gd").new()
 var depth_events:=preload("res://game/world/depth_events.gd").new()
 var field_build:=preload("res://game/world/field_build.gd").new()
@@ -215,6 +217,8 @@ func _ready() -> void:
 	shops.setup(self)
 	ambience.setup(self)
 	hearth.setup(self,saved.get("hearth",{}))
+	trek.setup(self,saved.get("hidden",{}))
+	trials.setup(self,saved.get("trials",{}))
 	lifeboat.setup(self,saved.get("lifeboat",{}))
 	depth_events.setup(self,saved.get("depth_events",{}))
 	field_build.setup(self,saved.get("field_build",{}))
@@ -244,6 +248,8 @@ func sync_save() -> void:
 		"projectiles":projectiles.packed(),"rhythm":fauna.rhythm.packed(),
 		"foes": fauna.packed(), "jet": jet_fuel, "fall": fall_distance, "repair_wait":repair_wait,
 	}
+	if not trek.task.is_empty():Game.s.dive.hidden=trek.packed()
+	if not trials.task.is_empty():Game.s.dive.trials=trials.packed()
 	if lifeboat.spent or lifeboat.phase:Game.s.dive.lifeboat=lifeboat.packed()
 	if field_build.active():Game.s.dive.field_build=field_build.packed()
 	if not depth_events.task.is_empty():Game.s.dive.depth_events=depth_events.task.duplicate(true)
@@ -319,17 +325,15 @@ func _unhandled_input(event: InputEvent) -> void:
 					KEY_Y: hearth.light(self)
 					KEY_Q: swap_weapon()
 					KEY_V: projectiles.toggle(self)
-					KEY_L: fauna.Hound.light(self)
+					KEY_L:
+						fauna.Hound.light(self)
+						trials.lamp(self)
 					KEY_T: reload_weapon()
 					KEY_F: jet_held=true
 					KEY_1: use_supply("med")
 					KEY_2: use_supply("air")
 					KEY_3: use_supply("bomb")
-					KEY_E:
-						if _closest_cache() >= 0:
-							collect_cache()
-						elif not lifeboat.use(self) and not depth_events.use(self) and not shops.use(self,NONE) and not harvest.use(self,NONE) and not cave.sites.use(self,NONE) and not (life and life.use(self,NONE)) and not (flora and flora.use(self,NONE)):
-							collect_cache()
+					KEY_E:_interact()
 					_: return
 		get_viewport().set_input_as_handled()
 	elif card.is_empty():
@@ -341,7 +345,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					collect_cache()
 					get_viewport().set_input_as_handled()
 					return
-				if field_build.click(self,pointer()) or lifeboat.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
+				if field_build.click(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
 					get_viewport().set_input_as_handled()
 					return
 				if life and life.use(self, tile_at(pointer())):
@@ -353,6 +357,19 @@ func _unhandled_input(event: InputEvent) -> void:
 				_left_held = true
 			elif event.button_index == MOUSE_BUTTON_RIGHT:
 				_right_held = true
+
+
+# Overflow from drilling can land directly on a station. A full bag must
+# not intercept the interaction key forever. Direct clicks stay explicit.
+func _interact()->void:
+	if lifeboat.use(self) or trials.use(self) or trek.use(self) or depth_events.use(self):return
+	if _closest_cache()>=0:
+		collect_cache()
+		return
+	if shops.use(self,NONE) or harvest.use(self,NONE) or cave.sites.use(self,NONE):return
+	if life and life.use(self,NONE):return
+	if flora and flora.use(self,NONE):return
+	collect_cache()
 
 
 func handle_back() -> bool:
@@ -403,6 +420,8 @@ func _finish(dead: bool) -> void:
 	sync_save()
 	finished = true
 	lifeboat.land(Game,dead)
+	trials.land(Game,dead)
+	trek.land(Game,dead)
 	Game.finish_dive(dead, deepest)
 
 
@@ -517,12 +536,15 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 			firing_duration = minf(strike_interval,.20 if stats.id in ["pulse","blade"] else .32)
 			firing = firing_duration
 			fauna.attack(aim, stats.ranged, assist)
-			if stats.ranged:lifeboat.on_shot(self,aim)
+			if stats.ranged:
+				lifeboat.on_shot(self,aim)
+				trials.on_shot(self,aim)
 	projectiles.tick(self,dt,shot)
 	_cancel_drill_if_idle(mine)
 	if not mine.is_zero_approx() and firing <= 0.0:
 		_aim(mine)
 		_drill(dt)
+		trials.on_drill(self,aim,dt)
 	elif _pointer_time > 0.0 and firing <= 0.0:
 		_survey_pointer()
 	_update_position()
@@ -537,6 +559,8 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		if hp>0:hearth.tick(self,dt)
 		if hp>0:depth_events.tick(self,dt)
 		if hp>0:lifeboat.tick(self,dt)
+		if hp>0:trials.tick(self,dt)
+		if hp>0:trek.tick(self,dt)
 		if life:life.tick(self,dt)
 		if flora:
 			flora.tick(self, dt)

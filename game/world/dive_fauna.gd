@@ -409,7 +409,9 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		dive.view.ring(dive.actor, Color("83ffef"), 24, 0.41)
 		dive.hud.float_text(dive.actor - Vector2(0, 12), "格挡", Color("83ffef"))
 	var value := amount * (3 if weak else (2 if exposed or parry or riposte else 1))
-	if pulse and not boss and not impact:value=Elites.Hunt.guard(self,m,value,at,contact_origin)
+	if pulse and not boss and not impact:
+		value=Elites.Hunt.guard(self,m,value,at,contact_origin)
+		if m.elite:value=Elites.Forms.guard(self,m,value,at,contact_origin)
 	if weak and m.pattern=="bore":value=roundi(amount*1.35)
 	if boss and regional:
 		value=Shell.constrain(self,m,value,at)

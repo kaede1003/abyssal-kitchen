@@ -8,6 +8,7 @@ signal departing(kind: String)
 signal served(guest: Dictionary, fresh: bool, garnish: String)
 
 const Chef = preload("res://game/core/deep_chef.gd")
+const Market = preload("res://game/food/market_tips.gd")
 const Style = preload("res://game/food/service_style.gd")
 const Research = preload("res://game/core/research.gd")
 const Regulars=preload("res://game/food/regulars.gd")
@@ -187,7 +188,9 @@ func best_dish(reserve_orders := false) -> String:
 func select(id: String) -> bool:
 	if d.stage != "prep" or not DISHES.has(id) or servings(id) == 0:
 		return false
-	if d.special!=id:d.erase("private_order")
+	if d.special!=id:
+		d.erase("private_order")
+		d.erase("duo")
 	d.special = id
 	d.bread_only = id == "bread"
 	return true
@@ -202,11 +205,22 @@ func toggle_policy() -> void:
 		return
 	if d.special == "bread":
 		d.bread_only = not d.bread_only
+	elif d.has("duo"):
+		d.erase("duo")
+	elif d.reserve:
+		d.reserve=false
+		var second:=companion()
+		if not second.is_empty():d.duo=second
 	else:
-		d.reserve = not d.reserve
+		d.reserve=true
+
+
+func companion()->String:
+	return Market.companion(self) if Chef.available(Game.s) else ""
 
 
 func _order(kind: String) -> String:
+	if d.index==1 and d.has("duo") and servings(d.duo,true)>0:return d.duo
 	if servings(d.special, true) > 0:
 		return d.special
 	if d.reserve:
@@ -258,6 +272,7 @@ func reserve_course(id:String,sample:="")->bool:
 func begin(docking_delay: float = 0.0) -> bool:
 	if d.stage != "prep" or not is_same(d,Game.s.dinner) or not style_issue().is_empty():return false
 	if not Chef.valid_booking(self):return false
+	if d.has("duo") and d.duo!=companion():return false
 	var id := style_id()
 	if id != "normal" and not Game.pay({"yeast":Style.COST[id]}):return false
 	Regulars.seat(d)
@@ -504,6 +519,7 @@ func _deliver(i: int) -> void:
 		report.aliens += 1
 		Game.inc("aliens")
 		Game.achieve("alien")
+	bonus=Market.settle(Game.s,d,guest,bonus,Research.discount(Game.s)>0)
 	bonus += Weather.tip(Game.s,d,guest.dish)
 	bonus += Style.signature_tip(d,guest,base,garnish)
 	bonus += Research.gratuity(Game.s,report,guest)
