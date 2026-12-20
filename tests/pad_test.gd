@@ -72,6 +72,21 @@ func opening()->void:
 	tap(JOY_BUTTON_A)
 	if not await arrive("base"):return
 	await manual()
+	tap(JOY_BUTTON_LEFT_STICK)
+	tap(JOY_BUTTON_Y)
+	check(app.screen.modal_id=="journey","From local chart to recorder")
+	if app.screen.modal_id=="journey":
+		Game.s.discoveries={"event/rescue":42}
+		tap(JOY_BUTTON_LEFT_SHOULDER)
+		tap(JOY_BUTTON_LEFT_SHOULDER)
+		check(app.screen.overlay.page==4 and Game.Commissions.pending(Game.s),"Reward is available")
+		var before:int=Game.s.credits
+		tap(JOY_BUTTON_RIGHT_SHOULDER)
+		check(app.screen.overlay.page==5 and Game.Commissions.pending(Game.s) and Game.s.credits==before,"Turning the page never cashes a report")
+		tap(JOY_BUTTON_LEFT_SHOULDER)
+		tap(JOY_BUTTON_Y)
+		check(Game.s.credits==before+115 and not Game.Commissions.pending(Game.s),"Y explicitly takes cash")
+		tap(JOY_BUTTON_B)
 	tap(JOY_BUTTON_Y)
 	check(app.screen.modal_id=="chef","Open equipment")
 	tap(JOY_BUTTON_DPAD_RIGHT)

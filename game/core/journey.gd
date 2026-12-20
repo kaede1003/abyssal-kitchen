@@ -65,7 +65,14 @@ static func collect(game,dinner:=false)->void:
 		for key in w.atlas.get("cookbook",{}).get("pages",{}):found.append("dish/"+key)
 	else:
 		for key in w.get("expeditions",{}):found.append("event/"+key)
-		for key in w.get("hunt_marks",{}):found.append("hunt/"+key)
+		for key in w.get("hunt_marks",{}):
+			found.append("hunt/"+key)
+			# Only the fixed landing field contains the crash debris. Other
+			# fields shuffle species, including their minimum equipment tier.
+			if s.mode=="story" and w.district==0:
+				w.atlas.get_or_add("wreckage",{})[key]=true
+		if w.has("law_seed"):
+			for family in w.atlas.get("law_discoveries",{}):found.append("law/"+family)
 		for key in w.get("salvage",{}):found.append("harvest/"+key)
 		for key in w.get("elites",{}):
 			if w.elites[key]:found.append("elite/"+str(key))
@@ -75,6 +82,8 @@ static func collect(game,dinner:=false)->void:
 		if s.boss_dead:found.append("guardian/"+s.warden)
 	for key in found:
 		marks.get_or_add(key,s.day)
+		if key.begins_with("law/") and not s.get("discoveries",{}).has(key):
+			game.log_line("首次记录行星地质 · 舰载工艺 +3")
 		s.get_or_add("discoveries",{}).get_or_add(key,s.seed_id)
 	if s.mode=="story":
 		for i in TRACKS.size():
@@ -115,6 +124,7 @@ static func known_key(key:String)->bool:
 	match key.get_slice("/",0):
 		"event":return id in EVENTS
 		"hunt":return id in HUNTS
+		"law":return id in ["0","1","2","3","4","5"]
 		"dish":return id in preload("res://game/core/deep_chef.gd").IDS
 		"elite":return key in ELITES
 		"harvest":return id in ["pearls","antitoxin","cinder"]
@@ -132,6 +142,11 @@ static func valid(s:Dictionary)->bool:
 	if not a.get("law_discoveries",{}) is Dictionary:return false
 	for key in a.get("law_discoveries",{}):
 		if key not in ["0","1","2","3","4","5"] or not a.law_discoveries[key] is int or a.law_discoveries[key]<=0:return false
+	var wreckage:Variant=a.get("wreckage",{})
+	if not wreckage is Dictionary:return false
+	for id in wreckage:
+		if id not in HUNTS or not wreckage[id] is bool or not wreckage[id]:return false
+		if not a.get("traces",{}) is Dictionary or not a.get("traces",{}).has("hunt/"+id):return false
 	var credit:Variant=a.get("legacy_credit",0)
 	if not credit is int or credit<0 or credit>5:return false
 	if credit>0:

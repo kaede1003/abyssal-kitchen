@@ -1,10 +1,27 @@
 # 里程碑技术验收
 
-## 沿岸炉火
+## M6 黑匣子里的晚餐
+
+[审计报告](M6审计.md)列出实测路线、装备前置和未覆盖风险。Godot 4.7.2 下按 `tools/qa.sh` 的用例表分批验证，默认 123 组，工程导入单列。核对进程退出码、完整成功标记，并排查错误日志。另跑 5 组扩展项，不含其余压力项。
 
 | 用例 | 核验内容 |
 |---|---|
-| story_campaign | 默认开局，94 次下潜和营业，15 外区，起飞、制作名单、无尽降落和首夜。记录采购、实收、委托、精英掉落与跨阶段存盘 |
+| story_campaign、story_diversity | 无预置新档，默认考察 26 次下井，主动委托 16 次。均包含古门、离星和无尽首夜 |
+| journey_test、pad_test | 记录替代、旧档抵扣、零件互斥、换星保留、无效存档及手柄翻页不领奖 |
+| depth_events、crew_rescue | 固定故事八个考察点、四种救援、返航、开火方向和储存恢复 |
+| deep_chef、shore_receipt_test | 六道私房菜、鲜味和餐后福利，沿岸奖励预览与结算相同 |
+| deep_hunt_test、field_build_test | 三种巢兽站桩与主动输入对照、蝶后护盾闪避反攻、战中读档、缺件兑换维修、遗物装配及充能 |
+| planet_laws、sky_cache_test | 地质采获研究、四种轨道、星图预报与落地、背景几何缓存 |
+| satchel_test、hd_art_test | 背包两种高度、6–245 像素填充的三角化，高清图集边界、来源标识和渲染资源 |
+| kitchen_route、relic_route、event_variants、hunt_sites、law_paths | 两条备选新档、六类本土考察、96 区 288 处巢穴召唤与撤离、35 张不同尺寸地图的目标路径 |
+
+`bash tools/qa.sh` 复跑默认集，`QA_STRESS=1 bash tools/qa.sh` 还会扩大地图、航线和守灶覆盖。无头脚本不绘制所有界面，必须检查实际显示下的录像日志，包括渲染错误。
+
+### 沿岸炉火与高清资源回归
+
+| 用例 | 核验内容 |
+|---|---|
+| story_campaign | 旧 M5 路线曾有 94 次下潜和营业、15 外区。当前见上表。起飞、制作名单、无尽降落和首夜。记录采购、实收、委托、精英掉落与跨阶段存盘 |
 | district_campaign、district_sites_test | 随机星球、移泊归档与实时矿区/失物快照、24 区航灯总览与「全部/待亮/饭盒」筛选、失物标签直达移泊、锁区/晚市拦截、船坞航灯入口、手柄 LB/RB 与键鼠翻页及双栏菜谱悬停、16 类机关与食谱收藏 |
 | district_art、district_foes、district_duel、rhythm_test | 视差、地形连接、生态组合、反击窗口、喷气回充、三连击倒计时条和站桩对照 |
 | hearth_access | 逐处核对箱底锚点、开箱、可见性、引火、第一波。使用测试绞盘和清障。加压模式再跑 51、46、56 三颗星 |
@@ -12,7 +29,7 @@
 | hearth_fight、shore_walk | 高阶配置在灯盏峡东井走通机关、四轮战斗、战时读档、洞穴图矿区名与复燃/回响碑标记、返航清单饭盒提示、晚市饭盒信封徽章、打烊小票 M5 来信预览、鲜汤和回信，后者走实际召回与经营界面 |
 | shore_test | 模拟不同深度的炉火进度，通过晚市交付 24 家 96 份订单，检查存档、回礼与恢复上限 |
 | research_test、play_clock_test | 研究费用与互斥、采购折价与恢复、地方原料替代、独立有效时间账本 |
-| hd_art_test | 4× 高清角色/怪物/58 图标图集边界与完整性、`pixel_crisp.gdshader`、960×540 星云与 2× 行星网格、PNG 出处元数据及全 UI 零旧 `Rig.texture` 残留；OpenGL3 实机 2560×1440 全场景视觉复检 |
+| hd_art_test | 4× 高清角色/怪物/58 图标图集边界与完整性、`pixel_crisp.gdshader`、960×540 星云与 2× 行星网格、PNG 出处元数据及全 UI 零旧 `Rig.texture` 残留；另用 OpenGL3 复检 2560×1440 的部分场景 |
 
 ### 复录
 
@@ -22,14 +39,14 @@
 godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/story_campaign.tscn
 mkdir -p artifacts/film
 film="$PWD/artifacts/film"
-godot --resolution 960x540 --disable-vsync --fixed-fps 24 --audio-driver Dummy res://tests/story_campaign.tscn -- --movie="$film/all.mp4" --tempo=2 --stride=2
+godot --resolution 1440x810 --disable-vsync --fixed-fps 24 --audio-driver Dummy res://tests/story_diversity.tscn -- --movie="$film/all.mp4" --high-res --tempo=1.65 --stride=2 --append --checkpoints="$film/checkpoints"
 python3 tools/review/assemble_campaign.py "$film/Story.mp4" "$film/all.mp4"
 python3 tools/review/offline.py "$film/Story.mp4" "$film/Review.html"
 godot --resolution 960x540 --disable-vsync --fixed-fps 24 --audio-driver Dummy res://tests/shore_walk.tscn -- --movie="$film/letters.mp4"
 python3 tools/review/assemble_campaign.py "$film/Supper.mp4" "$film/letters.mp4"
 ```
 
-分段录制须使用同一个全新目录作为 `--checkpoints`，另加 `--append --from=0 --until=1`。下一段使用前段结束编号作为起点，依次经过 1、3、9、18、19。任何状态摘要不一致均会停止。每段保留同名的 .mp4.tsv 交给合片工具，按录制顺序传入 MP4。不同帧采样会使战斗、探索与物理轨迹产生细微差异，不能混接两次新开局。
+分段录制须使用同一个全新目录作为 `--checkpoints`，另加 `--append --from=0 --until=1`。下一段使用前段结束编号作为起点，依次经过 1、2、3、4、5、6。任何状态摘要不一致均会停止。每段保留同名的 .mp4.tsv 交给合片工具，按录制顺序传入 MP4。不同帧采样会使战斗、探索与物理轨迹产生细微差异，不能混接两次新开局。
 
 ## 一张远航菜单
 
@@ -71,7 +88,7 @@ python3 tools/review/assemble_campaign.py "$film/Supper.mp4" "$film/letters.mp4"
 | hound_test | 腐化区咬影犬预警、闪避、锁臂、掉落与加工 |
 | flight_test、dive_lighting_test、immersion_test | 越过矮墙的抛物线、当前地图行宽、窒息计时与毒水伤害 |
 
-## 连续流程录制与交互验证
+## 早期版本的连续流程录制与交互验证
 
 | 测试 | 核验内容 |
 |---|---|
@@ -92,7 +109,7 @@ do
 done
 ```
 
-主线从故事星新档开始。各段通过录像专用存档延续，可用同一检查点复拍。中期省略反复采矿、经营和重复首领战，为录像补入常用材料、星币、重复甲核和琥珀。三件独有飞船零件、地心焰、收支、机库、主线情报、维修与离星仍检查真实结果。古门前通过背包操作留出容量。部分赶路与营业加速，`finale` 另录无界面餐厅与片尾。成片采用这些片段和独立验收场景交叉剪辑。
+本节为历史混剪素材，当前 M6 无赠送录制见页首。早期主线从故事星新档开始。各段通过录像专用存档延续，可用同一检查点复拍。中期省略反复采矿、经营和重复首领战，为录像补入常用材料、星币、重复甲核和琥珀。三件独有飞船零件、地心焰、收支、机库、主线情报、维修与离星仍检查真实结果。古门前通过背包操作留出容量。部分赶路与营业加速，`finale` 另录无界面餐厅与片尾。成片采用这些片段和独立验收场景交叉剪辑。
 
 图鉴采收、遗迹、液体、坍塌、克隆、宝石和武器展示含固定场景或预置条件。武器在战斗实验室使用三级武器与静止靶。商店演示设定已有对应首领战绩。独立静音素材使用游戏内音乐与效果音补配。宣传片使用格里格《在山魔王的宫殿中》，捷克国家交响乐团演奏，由 [Musopen 释为公有领域](https://commons.wikimedia.org/wiki/File:Musopen_-_In_the_Hall_Of_The_Mountain_King.ogg)，经节选、动态调整和混音。该录音仅用于宣传片。
 

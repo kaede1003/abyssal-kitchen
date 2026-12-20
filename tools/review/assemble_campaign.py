@@ -30,6 +30,12 @@ KEYS = {
     "dive 115": "焰心果", "dive 144": "古门守卫", "research": "舰载工艺",
     "ending": "收舱起飞", "credits": "故事结局", "orbit": "驶向下一颗星",
     "landing": "无尽模式 · 新店开张",
+    "handbook C": "主厨 · 背包 · 图鉴 · 勋章", "journal": "黑匣子与船员来讯",
+    "commission rescue": "护送灯雀", "commission tune": "听潮古钟",
+    "commission fossil": "寻访化石", "commission pollinate": "月翼传粉",
+    "commission jet": "采集浮空籽", "bounty event/rescue": "委托 · 星币与物资",
+    "course dawn": "私房菜 · 初露羹", "course shell": "私房菜 · 月港釜饭",
+    "course ember": "私房菜 · 火种宴", "new morning": "新星的清晨",
 }
 
 
@@ -195,8 +201,12 @@ def mix(markers, frames):
             if t >= b or t-latest.get(fx,-100.) < gap:return
             latest[fx]=t
             sound(fx,t,amp)
-        if section in ["hangar","outfit","underground","research","handbook","relay"]:
+        if section in ["hangar","outfit","underground","research","handbook","relay","journal"]:
             cue("open",0,.3)
+        elif section=="course":cue("cook",.09,.29,2.5)
+        elif section=="bounty":cue("cash",.12,.28)
+        elif section=="commission":
+            cue("bell" if key=="commission tune" else "pickup",duration*.67,.29)
         elif section=="workbench":
             cue("upgrade",duration*.53,.37,3)
         elif section=="camp" and duration>.9:cue("servo",0,.28,4.)
@@ -242,7 +252,7 @@ def assemble(out,files):
         cuts=Path(tmp)/"shots.ffconcat"
         cuts.write_text("".join("file '"+str(f.resolve()).replace("'", "'\\''")+"'\n" for f in files))
         meta=Path(tmp)/"titles.ffmeta"
-        content=";FFMETADATA1\ntitle=深渊厨房 · 地心美食　M5 实机流程\n"
+        content=";FFMETADATA1\ntitle=深渊厨房 · 地心美食　M6 · 黑匣子里的晚餐\n"
         for start,end in zip(chapters,list(chapters)[1:]+[frames]):
             content+=f"[CHAPTER]\nTIMEBASE=1/{FPS}\nSTART={start}\nEND={end}\ntitle={chapters[start]}\n"
         meta.write_text(content)

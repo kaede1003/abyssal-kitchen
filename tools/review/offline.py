@@ -6,7 +6,7 @@ from pathlib import Path
 
 PAGE = """<!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>深渊厨房 · 沿岸炉火</title>
+<title>深渊厨房 · 黑匣子里的晚餐</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b101b;color:#f9ead3;font:16px/1.65 "Microsoft YaHei",system-ui,sans-serif}
 main{max-width:1440px;margin:0 auto;padding:clamp(14px,3vw,60px)}
@@ -25,10 +25,10 @@ time{color:#83bcb4;font:14px monospace}p{font-size:14px;color:#a7b4c7;margin:10p
 .foot{margin-top:22px;flex-wrap:wrap}.foot strong{margin-right:auto}.foot button{border:1px solid #314054;border-radius:5px;padding:4px 9px}
 @media(max-width:870px){section{display:block}aside{margin-top:22px}nav{position:static;max-height:280px}header img{width:40px}a{padding:6px;font-size:14px}header span{letter-spacing:.03em}header{gap:8px}.foot{gap:6px}}
 </style>
-<main><header><img src="data:image/svg+xml;base64,@LOGO@" alt=""><div><span>深渊厨房　·　M5</span><h1>沿岸炉火</h1></div><a id="save" download="AbyssalKitchen-M5.mp4">保存 MP4</a></header>
+<main><header><img src="data:image/svg+xml;base64,@LOGO@" alt=""><div><span>深渊厨房　·　M6</span><h1>黑匣子里的晚餐</h1></div><a id="save" download="AbyssalKitchen-M6.mp4">保存 MP4</a></header>
 <section><div><video controls playsinline preload="metadata" id="screen" src="data:video/mp4;base64,@MEDIA@"></video>
 <div class="foot"><strong id="now">迫降与主厨设定</strong><button data-rate=".5">0.5×</button><button data-rate=".75">0.75×</button><button data-rate="1" aria-current="true">1×</button><button data-rate="1.5">1.5×</button></div>
-<p>新档实机快放　·　94 次下潜与晚市　·　15 盏外区航灯　·　无尽新店</p>
+<p>新档实机快放　·　@DIVES@ 次故事下潜　·　无尽新店</p>
 <p>脚本操作同一存档，省略部分重复操作，音轨按游戏事件后期混合。可减速或从章节跳转。</p>
 </div><aside><h2>航程记录</h2><nav aria-label="视频章节"></nav></aside></section></main>
 <script>
@@ -70,6 +70,9 @@ def build(video, out):
         raise ValueError("Missing first chapter")
     logo = Path(__file__).resolve().parents[2] / "game/assets/mark.svg"
     body = PAGE.replace("@LOGO@", base64.b64encode(logo.read_bytes()).decode())
+    story = meta["events"][0]["planet"]
+    dives = sum(e["planet"] == story and e["scene"].startswith("dive ") for e in meta["events"])
+    body = body.replace("@DIVES@", str(dives))
     body = body.replace("@CUTS@", json.dumps(cuts).replace("<", r"\u003c"))
     head, tail = body.split("@MEDIA@")
     with out.open("wb") as page, video.open("rb") as src:

@@ -19,7 +19,9 @@ static func can_hurt(d,m:Dictionary,i:int)->bool:
 	match m.hunt:
 		"ram":return m.phase=="dazed"
 		"bell":return m.weak and m.p.distance_to(d.actor)<=OUTER
-		"moth":return m.weak or i==0 or (i==1 and d.actor.y<m.floor_y-18)
+		"moth":
+			if i<0:return m.weak and m.phase=="exposed"
+			return i==0 or (i==1 and d.actor.y<m.floor_y-18)
 	return false
 
 
@@ -137,10 +139,20 @@ static func _moth(f,m:Dictionary,d,dt:float)->void:
 			d.view.burst(point,VIOLET,7,48)
 			if m.variant==2:d.view.ring(point,WARM,31,.28)
 		if strike:d.hurt(m.force,m.p,m.hunt_title)
-		_begin(m,"flutter",.72)
+		# With both wing crystals down, dodging the locked beam burns out
+		# the shield. Taking the hit leaves the shield intact for this pass.
+		if m.weak and not strike:
+			_begin(m,"exposed",.59)
+			d.view.ring(m.p,SAFE,24,.36)
+			Sound.fx("seal")
+		else:_begin(m,"flutter",.72)
 		Sound.fx("shoot")
 	else:
 		m.round+=1
+		if m.hp*2<m.total and m.weak:
+			# Alternate a delayed impact and a fan at low health. The
+			# selected tell is stored on the actor for mid-cast reloads.
+			m.variant=2 if m.variant==1 else 1
 		if m.variant==2:
 			m.target=d.actor
 		else:

@@ -100,7 +100,7 @@ func _stories()->void:
 	bad=Game.s.duplicate(true)
 	bad.world.atlas.traces=[]
 	check(not Game.storage._valid(bad),"Reject invalid record")
-	for fake in ["event/INVALID","hunt/unknown","ruin/R000","guardian/B017","dish/bonus"]:
+	for fake in ["event/INVALID","hunt/unknown","ruin/R000","guardian/B017","dish/bonus","law/6","law/01"]:
 		bad=Game.s.duplicate(true)
 		bad.discoveries={fake:42}
 		check(not Game.storage._valid(bad),"Reject invented knowledge "+fake)
@@ -116,6 +116,10 @@ func _stories()->void:
 	check(Game.storage._valid(bad),"Proper evacuation with crew")
 	bad.dive.lifeboat.phase=0
 	check(not Game.storage._valid(bad),"No evacuation without relay steps")
+	bad=Game.s.duplicate(true)
+	bad.world.atlas.wreckage={"ram":true}
+	bad.world.atlas.erase("traces")
+	check(not Game.storage._valid(bad),"No salvage without a verified landing-field record")
 	for order in Game.Commissions.offers(Game.s):
 		var price:=0
 		var sell:=0
@@ -123,6 +127,35 @@ func _stories()->void:
 			price+=Game.Catalog.ITEMS[item][4]*order["items"][item]
 			sell+=Game.Catalog.ITEMS[item][3]*order["items"][item]
 		check(order.price>sell and order.price<price,"Both payment options useful "+order.key)
+
+	Game.new_game("story")
+	Game.go("base")
+	Game.s.repaired=1
+	check(Game.move_district(1),"Reach shuffled dens")
+	Game.s.world.hunt_marks={"moth":1}
+	J.collect(Game)
+	check(not Game.s.world.atlas.has("wreckage"),"Outer dens cannot award a deep engine part early")
+	check(Game.Commissions.take(Game,"hunt/moth",false) and not Game.count("igniter"),"Outer den trade stays ordinary")
+	check(Game.move_district(0),"Return to the wreck")
+	Game.s.world.hunt_marks={"ram":1,"bell":1,"moth":1}
+	J.collect(Game)
+	check(Game.Commissions.wreck_part(Game.s,"ram")=="" and Game.Commissions.wreck_part(Game.s,"moth")=="","Exclude fitted and paid parts")
+	Game.give("gyro")
+	check(Game.Commissions.wreck_part(Game.s,"bell")=="","No duplicate carried part")
+	Game.give("gyro",-1)
+	check(Game.Commissions.take(Game,"hunt/bell",true) and Game.count("gyro")==0,"Cash forfeits the alternative")
+	Game.elite_loot(58)
+	check(Game.count("gyro")==1,"Can still obtain the part via combat")
+
+	_fresh()
+	Game.s.discoveries={}
+	for track in J.TRACKS:
+		for key in track:Game.s.discoveries[key]=42
+	check(Game.Research.progress(Game.s)==24,"A full story collection supports tier seven")
+	for k in 2:Game.s.discoveries["law/"+str(k)]=51
+	check(Game.Research.progress(Game.s)==30,"Two native field discoveries on one planet")
+	Game.s.discoveries["law/3"]=56
+	check(Game.Research.progress(Game.s)==33 and Game.Districts.count(Game.s)==0,"Tier eight with varied geology and no lamps")
 
 
 func _menu()->void:

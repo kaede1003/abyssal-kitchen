@@ -113,7 +113,10 @@ static func _moth(d,c:CanvasItem,m:Dictionary,p:Vector2,cam:Vector2,t:float,k:fl
 		for to in Fight.beams(d.fauna,m):
 			_lane(c,p,to-cam,t,k,RED)
 			if m.variant==2:_ring(c,to-cam,31,t,k,RED)
-	if m.weak:return
+	if m.weak:
+		var open:=Fight.can_hurt(d,m,-1)
+		_ring(c,p,20 if open else 23,t,k,MINT if open else GOLD)
+		return
 	for i in 2:
 		if m.plates_den[i]<=0:continue
 		var q:=Fight.crystal(m,i)-cam
@@ -132,7 +135,7 @@ static func paint(d,m:Dictionary,c:CanvasItem,p:Vector2,t:float)->void:
 	var angle:=0.
 	var bob:=.75*sin(t*5)
 	var k:=clampf(1.-m.timer/maxf(.01,m.duration),0.,1.)
-	var weak:bool=m.weak and (i!=1 or Fight.can_hurt(d,m,-1))
+	var weak:bool=m.weak and (i==0 or Fight.can_hurt(d,m,-1))
 	var tone:Color=MINT if weak else COL[i]
 	var face:float=-m.facing if not i else 1
 	Art.glow(c,p,36,tone,.38+.11*sin(t*6))

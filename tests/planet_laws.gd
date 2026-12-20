@@ -229,7 +229,12 @@ func _visit(family:int)->void:
 	d.free()
 	check(Game.storage.write(1,Game.s,true) and Game.read_slot(1),"Reload sampling ledger")
 	check(Game.s.world.atlas.get("law_discoveries",{}).get(str(family),0)==1,"Planet claim persists")
-	Game.go("base")
+	check(Game.Research.progress(Game.s)==0,"No study during dive")
+	Game.finish_dive(false,site.cell.y)
+	check(Game.Research.progress(Game.s)==3 and Game.s.discoveries.has("law/"+str(family)),"Debrief one terrain family")
+	check(Game.storage.write(1,Game.s,true) and Game.read_slot(1),"Keep field results")
+	Game.Journey.collect(Game)
+	check(Game.Research.progress(Game.s)==3,"No repeat study on reload")
 	Game.s.evening=false
 	check(Game.move_district(3),"Move to a second district")
 	check(Game.s.world.law_seed==key and Laws.guide(Game.s,family).contains("已采获"),"Same planet, same claim")

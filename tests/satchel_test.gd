@@ -180,6 +180,15 @@ func _warehouse() -> void:
 	_check(exits == 1 and wallet.handle_back() and exits == 1, "Dismiss once")
 
 
+func _check_meter_shapes() -> void:
+	var dial=preload("res://game/ui/instruments.gd")
+	for height in [9,11]:
+		for width in range(6,246):
+			var edges:PackedVector2Array=dial._badge_edges(Rect2(250,626,width,height),4)
+			var triangles:=Geometry2D.triangulate_polygon(edges)
+			_check(edges.size()==20 and triangles.size()==54,"Meter %d × %d can be drawn"%[width,height])
+
+
 func _ready() -> void:
 	Game.test_mode = true
 	Game.settings.hints = true
@@ -189,6 +198,7 @@ func _ready() -> void:
 		get_window().size = Vector2i(1920,1080) if "large" in args else Vector2i(1440,810)
 		await get_tree().process_frame
 		await get_tree().process_frame
+	_check_meter_shapes()
 	await _field()
 	await _warehouse()
 	print("Satchel • %d checks • %d errors" % [checks, errors])

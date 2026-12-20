@@ -1068,4 +1068,6 @@ func repair_job(stage:int)->Array:
 		job[2][PARTS[depth]]=1
 		job[2].carapace=1
 		job[1]=bounty(depth)+"\n"+["密封供氧 +35 秒","导航校准 · 钻速 +15%","点燃引擎"][stage]+"\n首领甲核与钻头共用，次日可再战。"
+		if s.world.get("journey",false) and Commissions.wreck_part(s,Journey.HUNTS[stage])!="":
+			job[1]+="\n也可在着陆坡追猎"+["裂角牦王","月潮伞母","双秒蝶后"][stage]+"，在委托中选物资。"
 	return job

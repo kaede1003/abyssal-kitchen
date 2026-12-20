@@ -20,13 +20,22 @@ static func label(parent:Node, text:String, rect:Rect2, fs:int=24, col:Color=CRE
 	return value
 
 static func badge(c:CanvasItem, rect:Rect2, tint: Color, bevel:float=8.) -> void:
+	if not rect.has_area():return
+	var edges:=_badge_edges(rect,bevel)
+	if edges.is_empty():c.draw_rect(rect,tint)
+	else:c.draw_colored_polygon(edges,tint)
+
+
+static func _badge_edges(rect:Rect2,bevel:float)->PackedVector2Array:
+	# A light pack can leave only six pixels of fill. Opposing steps
+	# need a centre span or the polygon doubles back on itself.
 	var v:=rect.size
 	var p:=rect.position
-	var k:=bevel
-	var edges:=PackedVector2Array([p+Vector2(k,0),p+Vector2(v.x-k,0),p+Vector2(v.x-k,k*.5),p+Vector2(v.x-k*.5,k*.5),p+Vector2(v.x-k*.5,k),p+Vector2(v.x,k),
+	var k:=minf(bevel,floorf((minf(v.x,v.y)-1.)*.5))
+	if k<2.:return PackedVector2Array()
+	return PackedVector2Array([p+Vector2(k,0),p+Vector2(v.x-k,0),p+Vector2(v.x-k,k*.5),p+Vector2(v.x-k*.5,k*.5),p+Vector2(v.x-k*.5,k),p+Vector2(v.x,k),
 		p+Vector2(v.x,v.y-k),p+Vector2(v.x-k*.5,v.y-k),p+Vector2(v.x-k*.5,v.y-k*.5),p+Vector2(v.x-k,v.y-k*.5),p+Vector2(v.x-k,v.y),
 		p+Vector2(k,v.y),p+Vector2(k,v.y-k*.5),p+Vector2(k*.5,v.y-k*.5),p+Vector2(k*.5,v.y-k),p+Vector2(0,v.y-k),p+Vector2(0,k),p+Vector2(k*.5,k),p+Vector2(k*.5,k*.5),p+Vector2(k,k*.5)])
-	c.draw_colored_polygon(edges,tint)
 
 static func fuel(c:CanvasItem,p:Vector2,value:int,unit:float=1.0) -> void:
 	var capacity:=maxi(1,int(Game.s.get("max_fuel",12)))

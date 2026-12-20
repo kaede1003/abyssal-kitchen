@@ -3,7 +3,7 @@ extends "res://tests/deep_hunt_test.gd"
 ## as deep_hunt_test. Camera offsets only apply when drawing the image.
 const Recorder=preload("res://tests/story_recorder.gd")
 const UI=preload("res://game/ui/ui.gd")
-const NOTES:=["跃过冲锋  ·  趁角撞墙时反击","退潮避开  ·  涨潮贴身","跃起瞄准  ·  击碎两枚翼晶"]
+const NOTES:=["跃过冲锋  ·  趁角撞墙时反击","退潮避开  ·  涨潮贴身","跃击翼晶  ·  躲过光束后反击"]
 var film:=Recorder.new()
 var marker:Label
 var camera:Vector2
@@ -71,8 +71,12 @@ func _ready()->void:
 	Sound.set_levels(0,0,0)
 	Game.storage.folder="user://deep-film-"+str(OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(Game.storage.folder)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):mode=arg.trim_prefix("--only=")
 	if film.open(self):
+		check(mode.is_empty() or mode in Trials.IDS,"Valid hunt selection")
 		for k in 3:
+			if not mode.is_empty() and Trials.IDS[k]!=mode:continue
 			if errors:break
 			await _take(k,true)
 			await _take(k,false)

@@ -1,6 +1,9 @@
 extends RefCounted
 ## The first verified discovery of a type earns one choice per campaign.
-## Supply value is above cash at purchase price and below it at resale.
+## Tradable supplies cost more than cash and resell for less. Crash debris
+## replaces the trade bundle only for missing story parts. It cannot be sold.
+const Book=preload("res://game/core/journey.gd")
+const SALVAGE:=["servo","gyro","igniter"]
 const REPORTS:=[
 	["event/rescue","引路的灯雀","救护站","灯雀不肯松开你的帽檐。下次别忘了给它留盏小灯。",115,{"ore":3,"stone":4,"crystal":1}],
 	["event/tune","听潮古钟","测潮人","钟声对应着涨潮。今晚渡口可以多开一班船了。",145,{"chip":1,"ore":3,"crystal":1}],
@@ -27,6 +30,13 @@ const REPORTS:=[
 	["dish/star","星核试菜","星港船队","这是我们吃过离星空最远的晚饭。谢谢主厨。",795,{"chip":5,"relic":2,"crystal":4}]]
 
 
+static func wreck_part(s:Dictionary,id:String)->String:
+	if s.mode!="story" or s.get("commissions",{}).has("hunt/"+id):return ""
+	var stage:=Book.HUNTS.find(id)
+	if stage<0 or stage<s.repaired or s.stock.get(SALVAGE[stage],0)>0:return ""
+	return SALVAGE[stage]
+
+
 static func offers(s:Dictionary)->Array:
 	if not s.get("world",{}).get("journey",false):return []
 	var paid:Dictionary=s.get("commissions",{})
@@ -34,8 +44,16 @@ static func offers(s:Dictionary)->Array:
 	var entries:=[]
 	for row in REPORTS:
 		var id:String=row[0]
+		var items:Dictionary=row[5].duplicate()
+		if id.begins_with("hunt/"):
+			var species:=id.trim_prefix("hunt/")
+			var part:=wreck_part(s,species)
+			if part!="" and s.world.atlas.get("wreckage",{}).has(species):
+				items={part:1}
+				# The deepest den already awards a core with the trophy.
+				if part!=SALVAGE[2]:items.carapace=1
 		entries.append({"key":id,"title":row[1],"from":row[2],"note":row[3],"price":row[4],
-			"items":row[5].duplicate(),"ready":facts.has(id) and not paid.has(id),"claimed":paid.has(id)})
+			"items":items,"ready":facts.has(id) and not paid.has(id),"claimed":paid.has(id)})
 	return entries
 
 

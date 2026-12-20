@@ -52,7 +52,8 @@ static func guide(s:Dictionary,kind:int)->String:
 	var line:="下井后可定位"
 	if mark.size()==2:
 		line="%s %d 格 · 深 %d 米"%["东" if mark[0]>0 else "西",absi(mark[0]),mark[1]]
-	return line+"  ·  "+CHALLENGES[kind]+"，可得"+reward
+	var study:="" if s.get("discoveries",{}).has("law/"+key) else "。首次记录，工艺 +3"
+	return line+"  ·  "+CHALLENGES[kind]+"，可得"+reward+study
 
 
 static func terrain(law:Dictionary,band:int,x:int)->int:
@@ -221,15 +222,16 @@ static func tip(c,point:Vector2i)->String:
 
 static func _claim(d,site:Dictionary)->void:
 	var family:int=site.kind
-	if site.cell.y<MIN_DEPTH[family] or not Game.s.world.has("atlas") or _taken(d.cave,family):return
+	if site.cell.y<MIN_DEPTH[family] or not d.cave._world.has("atlas") or _taken(d.cave,family):return
 	# Physical cargo. Overflow is cached by the normal award routine and
 	# the sample can still be lost in a failed expedition.
-	Game.s.world.atlas.get_or_add("law_discoveries",{})[str(family)]=Game.s.day
+	d.cave._world.atlas.get_or_add("law_discoveries",{})[str(family)]=d.cave.day
 	var p:Vector2=d.center_of(site.cell)
 	d.award(GIFTS[family],1,p)
 	d.view.ring(p,TINT[family],34,.54)
 	d.view.burst(p,TINT[family],16,42)
-	Game.log_line(NAMES[family]+"  ·  "+Records.row(GIFTS[family]).name)
+	var game=d.get_node_or_null("/root/Game")
+	if game:game.log_line(NAMES[family]+"  ·  "+Records.row(GIFTS[family]).name)
 
 
 static func cut(c,cell:Vector2i)->void:
@@ -326,14 +328,16 @@ static func tick(d,air,dt:float,springs:Dictionary,rod:bool)->void:
 
 
 
-const Artwork=preload("res://game/world/air_art.gd")
+# Keep the geology generator usable in pure SceneTree tests without
+# loading the autoload-dependent atmospheric renderer.
+static var _glow_texture:Texture2D
 const INK:=Color("0d1425")
 
 # Use quarter units for the same 4x per-texel scale as the new character
 # sprites. Arcs have actual thickness and the edges of each shelf glow in
 # the existing atmosphere layer, behind the actor and its tether.
 static func _glow(c:CanvasItem,p:Vector2,radius:float,ink:Color,alpha:float)->void:
-	c.draw_texture_rect(Artwork._halo(),Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2),false,Color(ink,alpha))
+	c.draw_texture_rect(_glow_texture,Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2),false,Color(ink,alpha))
 
 
 static func _wind(c:CanvasItem,p:Vector2,t:float,tone:Color)->void:
@@ -436,7 +440,9 @@ static func _valve(c:CanvasItem,p:Vector2,t:float,tone:Color,hot:bool)->void:
 
 
 static func paint(c:CanvasItem,d,cam:Vector2,t:float,springs:Dictionary,gas:Dictionary)->void:
-	var now:=t if Game.settings.motion else 0.
+	var session=d.get_node_or_null("/root/Game")
+	var now:=t if session==null or session.settings.motion else 0.
+	if not _glow_texture:_glow_texture=d.ambience.Art._halo()
 	for site in d.cave.law_sites:
 		var tile:Vector2i=site.cell
 		var p:Vector2=d.center_of(tile)-cam

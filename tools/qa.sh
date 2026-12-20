@@ -9,14 +9,16 @@ run_test() {
     local label="$1" marker="$2"
     shift 2
     local logfile="$logs/$label.log"
+    # Avoid treating “10 failed” as a passing “0 failed” summary.
+    local summary="(^|[^0-9])${marker}([^0-9]|$)"
     if ! "$godot" --headless --audio-driver Dummy "$@" >"$logfile" 2>&1 ||
        grep -Eq '(ERROR:|SCRIPT ERROR|Assertion failed|Parse Error)' "$logfile" ||
-       ! grep -Fq "$marker" "$logfile"; then
+       ! grep -Eq "$summary" "$logfile"; then
         echo "FAILED $label" >&2
         tail -60 "$logfile" >&2
         exit 1
     fi
-    grep -F "$marker" "$logfile" | tail -1
+    grep -E "$summary" "$logfile" | tail -1
 }
 run_test import "Godot Engine" --import
 for scene in compile journey_test depth_events deep_chef deep_hunt_test field_build_test planet_laws crew_rescue shore_receipt_test sky_cache_test story_diversity \

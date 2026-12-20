@@ -129,7 +129,7 @@ func _goal() -> Array:
 		if mainland and s.mode=="story" and s.repaired<3:
 			var next_hunt:=Game.gate_depth()
 			for depth in Game.PARTS:
-				if not s.world.get("elites",{}).has(str(depth)):
+				if s.repaired<=Game.PARTS.keys().find(depth) and Game.count(Game.PARTS[depth])==0:
 					next_hunt=depth
 					break
 			var kit=preload("res://game/core/outfit.gd")
@@ -148,7 +148,11 @@ func _goal() -> Array:
 			if Game.attr("rope")<next_hunt+4:
 				return ["rope","升级牵引绳","下一站在地下 %d 米。为绕过岩层留出余量。"%next_hunt]
 			if Game.PARTS.has(next_hunt):
-				return ["repair",Game.item_name(Game.PARTS[next_hunt]),Game.bounty(next_hunt)]
+				var part:String=Game.PARTS[next_hunt]
+				for order in Game.Commissions.offers(s):
+					if order.ready and order["items"].has(part):
+						return ["repair",Game.item_name(part),"黑匣子 → 委托，选择「"+order.title+"」的物资回报。"]
+				return ["repair",Game.item_name(part),Game.bounty(next_hunt)]
 		var gate := Cave.vault_column(Game.cave_seed(),s.world.has("continent"))
 		var where := "%s %d 米" % ["西" if gate<0 else "东",absi(gate)]
 		if Game.attr("rope")<Game.gate_depth()+12:

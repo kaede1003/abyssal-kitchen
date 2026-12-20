@@ -125,7 +125,7 @@ func _refresh() -> void:
 	if not maxed:
 		var ready:bool=n>=Lab.REQUIRED[level] and Game.has(cost)
 		var hint:="研究并装配    Enter\n同舱的原工艺保留，可免费换回。"
-		if n<Lab.REQUIRED[level]:hint="还差 %d 点。首次考察、追猎、私房菜各记两点。\n与点亮矿区总数取高值。"%(Lab.REQUIRED[level]-n)
+		if n<Lab.REQUIRED[level]:hint="还差 %d 点。首次考察、追猎、私房菜各 2 点。\n最多 24 点，与航灯总数取高。\n每种行星地质首次采获另加 3 点。"%(Lab.REQUIRED[level]-n)
 		elif not ready:hint="还缺  "+Game.cost_text(cost,true)
 		L.action(panel,"Develop",Rect2(1090,666,252,73),Lab.ICONS[id],"研究并装配",_develop.bind(id,level),hint,ready)
 		var tags:=cost.keys()

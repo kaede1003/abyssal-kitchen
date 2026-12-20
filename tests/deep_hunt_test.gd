@@ -98,6 +98,7 @@ func _photo(name:String)->void:
 func _fight(k:int,idle:bool)->void:
 	planet_id=0
 	_init_trial()
+	Game.s.repaired=k
 	var den:Dictionary=d.fauna.dens.dens[k]
 	print("DEN ",den)
 	if not _enter_trial(den,k!=0):
@@ -108,11 +109,16 @@ func _fight(k:int,idle:bool)->void:
 	var stock:int=Game.count(Trials.PRIZES[k],true)
 	var reloaded:=false
 	var weaker:=false
+	var countered:=false
 	elapsed_frames=0
 	for i in (390 if idle else 1200):
 		if not d.fauna.hunting() or d.hp<=0:break
 		m=d.fauna.dens.active
+		var was_sealed:bool=m.hunt=="moth" and m.weak and m.phase=="cast" and m.timer>STEP
+		var prior:int=m.hp
 		_attack(m,idle)
+		if was_sealed:check(m.hp==prior,"Shield survives fire until a dodge")
+		if m.hunt=="moth" and m.phase=="exposed":countered=true
 		if i==52 and not idle:
 			await _photo(den.id+"-mark")
 			_restore()
@@ -126,12 +132,24 @@ func _fight(k:int,idle:bool)->void:
 		check(hp>d.hp,"Punishes an idle player")
 	else:
 		check(reloaded and weaker and m.hp==0 and d.hp>0,"Defeat by real hits "+den.id)
+		if den.id=="moth":check(countered,"Counter after a real dodge")
 		if m.hp==0:
 			check(Game.s.world.hunt_marks.get(den.id,0)==Game.s.day,"Discovery awarded")
 			check(Game.count(Trials.PRIZES[k],true)==stock+1,"First trophy")
 			check(not d.fauna.call_hunt(),"No repeat loot")
 			for j in 9:d.advance(STEP)
 			await _photo(den.id+"-won")
+			d.sync_save()
+			Game.finish_dive(false,den.y)
+			var key:String="hunt/"+den.id
+			var part:String=Game.Commissions.SALVAGE[k]
+			check(Game.storage.write(1,Game.s,true) and Game.read_slot(1),"Save salvage rights")
+			check(Game.count(part)==0 and Game.Commissions.take(Game,key,false),"Accept debris for "+part)
+			check(not Game.Commissions.take(Game,key,true),"No cash on top of the repair")
+			check(Game.count(part)==1 and Game.count("carapace")==1,"One repair, one core")
+			for item in Game.Catalog.REPAIRS[k][2]:Game.give(item,Game.Catalog.REPAIRS[k][2][item])
+			check(Game.repair() and Game.count(part)==0 and Game.count("carapace")==0,"Repair without elite loot")
+			check(Game.Commissions.wreck_part(Game.s,den.id)=="","No more wreckage after fitting")
 	d.free()
 
 

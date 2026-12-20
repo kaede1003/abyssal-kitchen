@@ -8,7 +8,7 @@ const TITLES:=["裂角牦王","月潮伞母","双秒蝶后"]
 const TACTICS:=[
 	"跃过冲锋，引它撞上实墙，再攻击失衡的头角。",
 	"先避开近身潮爆，涨潮时进入伞下攻击。",
-	"瞄准绕飞翼晶，跃起打碎高处一枚，再攻击本体。"]
+	"跃起击碎双翼晶，避开瞄准线，趁护盾变绿反击。"]
 const TRAITS:=[
 	["疾冲","急折返","崩岩"],
 	["涨落","逆潮","离岸流"],
@@ -213,6 +213,7 @@ func damage(f,m:Dictionary,amount:int,at:Vector2,source:Vector2)->void:
 			m.guard_time=.46
 			var text:String=["跃过赤角","先避开潮环","跃起击晶"][m.hunt_type]
 			if m.hunt=="bell" and m.weak:text="靠近伞下"
+			if m.hunt=="moth" and m.weak:text="闪避后反击"
 			d.hud.float_text(at+Vector2.UP*16,text,Art.GOLD)
 			d.view.burst(at,Art.GOLD,6,30)
 			Sound.fx("hit")
