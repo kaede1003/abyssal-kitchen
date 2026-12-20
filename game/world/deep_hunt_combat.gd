@@ -36,6 +36,12 @@ static func _begin(m:Dictionary,state:String,seconds:float)->void:
 	m.phase=state
 	m.duration=seconds
 	m.timer=seconds
+	m.erase("hoof_start")
+	if state in ["rush","retreat"]:m.hoof_start=m.p.x
+	if state=="flutter":
+		# Bank once into the next arc. Re-evaluating the sign every
+		# draw would flip all four wings at the top of the turn.
+		m.bank=1 if m.home.x+sin((m.elapsed+.31)*1.72)*19>=m.p.x else -1
 
 
 # A first knockdown cannot skip the second set of attacks. A slot saved

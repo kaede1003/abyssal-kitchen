@@ -32,7 +32,7 @@ func _sample(kind:int)->void:
 	var sheet:=Frames.page(kind)
 	check(sheet!=null,"Load "+Frames.PAGES[kind])
 	if sheet==null:return
-	check(Vector2i(sheet.get_size())==Frames.CELL*Vector2i(12,16),"Incorrect page dimensions")
+	check(Vector2i(sheet.get_size())==Frames.CELL*Vector2i(12,20 if kind==2 else 16),"Incorrect page dimensions")
 	# The dummy renderer only has a texture stub. Exercise the same frame
 	# rectangles against the source PNG in headless CI.
 	var image:Image
@@ -83,10 +83,22 @@ func _sample(kind:int)->void:
 			check(sizes[36+offset].x>sizes[26+offset].x+35,"The umbrella must open at the first tide hit")
 		elif kind==2:
 			check(sizes[38+offset].x>sizes[31+offset].x+55,"The clock wings must snap open at beam release")
+			m.bank=-1
+			for j in 24:
+				var n:=_pose(m,"flutter",(j+.5)/24.)
+				check(n==(216 if feral else 192)+j,"Left turn keeps clock colours")
+				var cel:=image.get_region(Frames.region(n))
+				var used:=cel.get_used_rect()
+				var edge:=Frames.CELL-used.end
+				margin=mini(margin,mini(mini(edge.x,edge.y),mini(used.position.x,used.position.y)))
+				hashes[hash(cel.get_data())]=true
+				sampled[n]=true
+			m.erase("bank")
 	if kind==0:check(sizes[32].y<sizes[18].y-12,"Lower the horns after scraping the ground")
 	check(margin>=3,"Cell-edge bleed or clipping")
-	check(sampled.size()==192,"Unreachable frame")
-	check(hashes.size()==192,"Repeated artwork")
+	var count:=240 if kind==2 else 192
+	check(sampled.size()==count,"Unreachable frame")
+	check(hashes.size()==count,"Repeated artwork")
 	print("Den ",kind," unique cels ",hashes.size()," / ",sampled.size(),", minimum gutter ",margin)
 
 

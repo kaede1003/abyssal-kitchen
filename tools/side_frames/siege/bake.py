@@ -40,10 +40,16 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True,exist_ok=True)
     report = "extends RefCounted\n## Generated with tools/side_frames/siege/bake.py. World pixel offsets.\n"
     report += "## Hammer tips and sail base, relative to the head.\n"
-    n = sum(prawn.COUNT)
-    report += sheet("prawn", n*2, prawn.SIZE, lambda i:prawn.paint(i%n,i>=n))
+    # Keep the existing portrait and combat offsets stable when adding
+    # the separate ascent rows.
+    n = sum(prawn.COUNT[:-1])
+    def prawn_pose(i):
+        if i<n*2: return prawn.paint(i%n, i>=n)
+        row,k = divmod(i-2*n, prawn.COUNT[-1])
+        return prawn.paint(n+k, row==1)
+    report += sheet("prawn", sum(prawn.COUNT)*2, prawn.SIZE, prawn_pose)
     report += "## Thorax, shell, brow, wrist and tilt for the road legs, tower and coils.\n"
-    report += sheet("citadel", len(citadel.MOVES)*citadel.COUNT, citadel.SIZE, citadel.paint)
+    report += sheet("citadel", len(citadel.MOVES)*citadel.COUNT+12, citadel.SIZE, citadel.paint)
     data = OUT/"siege_sockets.gd"
     if VERIFY:
         assert data.read_text(encoding="utf-8") == report

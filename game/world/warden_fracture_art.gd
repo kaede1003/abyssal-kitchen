@@ -15,6 +15,8 @@ static func _edge(b,m:Dictionary,r:Dictionary,t:float,second:bool)->Vector2:
 	var no:int=111 if r.no==11 and second else r.no
 	var s:=Rig.cues(b,m)
 	s.crush=r
+	# Trail samples use the historical exposure, not the current blade.
+	if s.has("take"):s.take.tick=1000.*(r.clock-r.hit)
 	var sk:=Rig.skeleton(no,s)
 	var bones:=Rig.solve(no,s,t,m.p,r.face)
 	var name:String=BONE[r.no]

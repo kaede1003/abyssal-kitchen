@@ -35,6 +35,10 @@ static func prawn(m:Dictionary,angry:bool)->int:
 	var start:=84 if angry else 0
 	var k:=clampf(m.clock/m.duration,0.,1.)
 	match m.phase:
+		"watch":
+			if m.has("surface_y"):
+				if m.clock<.36:return (180 if angry else 168)+mini(11,floori(m.clock/.03))
+				k=clampf((m.clock-.36)/(m.duration-.36),0.,1.)
 		"dive":return start+24+roundi(k*27.)
 		"roll":
 			if m.clock<.30:return start+52+roundi(13.*m.clock/.30)
@@ -62,6 +66,8 @@ static func crab(h)->int:
 		return h.release_pose*STRIDE+CONTACT+roundi(8.*after/.38)
 	var profile:=cast(m)
 	var idle:=floori(fposmod(m.age*18.,23.))
+	if m.get("marching",false):
+		idle=240+floori(fposmod(m.x/19.,1.)*12.)
 	if profile==0:return idle
 	var remaining:float=m.duration-m.clock
 	if m.phase in ["orb","escort","bell"]:

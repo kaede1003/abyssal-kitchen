@@ -57,6 +57,12 @@ MOVES = [
 
 def windup(index):
     profile, f = divmod(index, COUNT)
+    if profile == len(MOVES):
+        # Twelve weight transfers per 19-pixel stride. The arm counters
+        # the mass of the tower as the opposite tripod hits the planks.
+        u = tau*f/12
+        return (-1.6+2*cos(u), 1.35*sin(2*u-.67), .10*sin(u),
+                -22-4.8*cos(u), -7-4*sin(u), -.21+.29*sin(u+.6), .49+.16*cos(u))
     k = f/(COUNT-1)
     coil, strike, rebound = MOVES[profile]
     if profile == 0:

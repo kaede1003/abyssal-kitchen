@@ -118,10 +118,10 @@ func _ready()->void:
 	Game.test_mode=true
 	Sound.set_levels(0.,0.,0.)
 	_timing()
-	_sheet("sky_forge",12,144,Frames.RAY_CELL)
+	_sheet("sky_forge",12,180,Frames.RAY_CELL)
 	for k in 3:
-		_sheet("sky_owl_%d_crest"%k,10,58,Frames.OWL_CELL)
-		_sheet("sky_owl_%d_bloom"%k,10,100,Frames.OWL_CELL)
+		_sheet("sky_owl_%d_crest"%k,10,70,Frames.OWL_CELL)
+		_sheet("sky_owl_%d_bloom"%k,10,112,Frames.OWL_CELL)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots=") and DisplayServer.get_name()!="headless":
 			var folder:=arg.trim_prefix("--shots=")

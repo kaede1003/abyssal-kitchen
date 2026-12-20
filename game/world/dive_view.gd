@@ -33,6 +33,7 @@ var _cable_layer: Lighting.Pass
 var _airborne:=false
 var _landing_at:=-1.0
 var _pilot: Lighting.Figure
+var survey_orb:=preload("res://game/world/survey_orb.gd").new()
 const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
 var _shards: Lighting.Pass
 var _guardian: Lighting.Pass
@@ -149,6 +150,7 @@ func _target() -> Vector2:
 
 
 func tick(dt: float) -> void:
+	survey_orb.advance(dive,dt)
 	if dive.grounded and _airborne:
 		_landing_at=dive.elapsed
 	_airborne=not dive.grounded and dive.vel.y>100 and not dive.wet()
@@ -441,7 +443,7 @@ func _draw_guardian(c: CanvasItem) -> void:
 		# the trunk must not hide the antlers or feet in an open passage.
 		if not Rect2(cam-Vector2(120,100),Vector2(720,470)).has_point(field.p):return
 		c.self_modulate = Color.WHITE
-		_beast((field.p - cam).round(), dive.elapsed, field, c)
+		_beast(field.p - cam, dive.elapsed, field, c)
 		return
 	var guardian: Dictionary = f.guardian
 	if guardian.is_empty(): return
@@ -452,7 +454,7 @@ func _draw_guardian(c: CanvasItem) -> void:
 		c.self_modulate = Color(.69, .79, .92, .88)
 	else:
 		c.self_modulate = Color.WHITE
-	_beast((guardian.p - cam).round(), dive.elapsed if f.boss_active else 0.0, guardian, c)
+	_beast(guardian.p - cam, dive.elapsed if f.boss_active else 0.0, guardian, c)
 
 
 func _draw_radiance(c: CanvasItem) -> void:
@@ -461,6 +463,7 @@ func _draw_radiance(c: CanvasItem) -> void:
 
 func _draw_cable(c: CanvasItem) -> void:
 	_tether(c,dive.elapsed)
+	survey_orb.draw(c,dive,cam)
 	for cache in dive.caches:
 		var p: Vector2 = dive.cache_pos(cache) - cam
 		if SCREEN.has_point(p):

@@ -62,7 +62,7 @@ func pose(d, m: Dictionary, dt: float) -> void:
 	var firing: bool = m.state == "strike"
 	var charging: bool = m.state == "charge"
 	fraction = 1.0 if firing else (clampf(1.0 - m.timer / maxf(0.01, m.duration), 0.0, 1.0) if charging else 0.0)
-	blow = clampf(m.timer / GUARD_TIME, 0.0, 1.0) if firing else 0.0
+	blow = clampf(1.0 - Breach.clock(m) / GUARD_TIME, 0.0, 1.0) if firing and not m.has("crush") else 0.0
 	heat = _smooth(0.02,0.76,fraction) if not firing else 0.37 + 0.63 * blow
 	if not charging and not firing:
 		heat = 0.37 * _smooth(0.91,1.36,m.cool)
@@ -75,6 +75,7 @@ func pose(d, m: Dictionary, dt: float) -> void:
 		Chain.setup(m)
 	Chain.advance(m,dt)
 	Chain.place(self,m,t,dt)
+	Breach.advance(m,dt)
 	_current = m
 	_disabled.resize(spine.size())
 	for i in spine.size():
@@ -179,13 +180,13 @@ func draw(squad, c: CanvasItem, t: float, m: Dictionary) -> void:
 	_ink = Color("ffb2a4") if m.hurt > 0.09 else Color.WHITE
 	var head_tint := _ink
 	_ink *= Color("d9deee")
-	var frame:=Breach.index(m)
-	if frame>=0:Breach.body(self,c,camera,frame,t)
+	var shot:=Breach.take(m)
+	if not shot.is_empty():Breach.body(self,c,camera,shot,t)
 	else:_plates(c, camera, t)
 	c.draw_set_transform(Vector2.ZERO)
 	_joints(squad,c,m,cam,t)
 	_ink = head_tint
-	if frame>=0:Breach.head(self,c,camera,frame,head_tint)
+	if not shot.is_empty():Breach.head(self,c,camera,shot,head_tint)
 	else:_skull(c, camera, t)
 	if m.after > 0:
 		_impact(squad, c, m, cam)

@@ -104,6 +104,16 @@ LIGHT = "#ffe579"
 
 def forge_pose(i):
     # tip extent, wing sweep, head extension, jaw gape, tail lash, iris, heat
+    if i>=72:
+        # A hard stop on a real support. The piston bottoms out first,
+        # buckling the fins against the anvil. Then the flukes spring back.
+        return curve((i-72)/11,[
+            (0,    (11,27,10, 1,  2,-1,  1)),
+            (.18,  (32, 5,-5,11, 12, 2,  1)),
+            (.34,  (37,-1,-8,14,  9, 3, .9)),
+            (.56,  (15,22, 4, 4,-16, 0, .8)),
+            (.81,  (29,11,-4, 7, 11, 2, .6)),
+            (1,    (21,12, 0, 4,  0, 0, .2))])
     if i < 16:
         return curve(i/15,[
             (0,    (21,12, 0, 4,-1,  0, .2)),
@@ -156,6 +166,9 @@ def forge(index):
     line,shape,dot,gem=painter.line,painter.shape,painter.dot,painter.gem
     mask=index//36
     i=index%36 if mask<3 else index-72
+    if index>=144:
+        mask,k=divmod(index-144,12)
+        i=72+k
     molten=mask==3
     span,sweep,head,jaw,lash,iris,heat=forge_pose(i)
     t=i*.57
@@ -239,7 +252,7 @@ def forge(index):
         line(LIGHT,1.54,eye-2+side*.7j,eye+2-side*.5j)
         dot(eye,1.15,MAGMA);dot(eye-.27j,.73,WHITE)
     # Six separately hinged valves, visibly opening onto the molten core.
-    open_heart=i>=60
+    open_heart=60<=i<72
     rim=9.2 if molten else 7.1
     spin=(i%12)*5+heat*39
     painter.dot(0,rim+1.5,INK);painter.dot(0,rim+.37,GOLD);painter.dot(0,rim-.62,RUST)
@@ -269,6 +282,17 @@ PLUMES=[
 
 def owl_pose(i):
     # wing lift, span, head thrust, chin, talon reach, tail elevation, crest flare, gape
+    if i>=100:
+        # Returning to the perch after a normal strike or a failed feed.
+        # Pull in the feet, scoop twice and turn past the viewer to brake.
+        return curve((i-100)/11,[
+            (0,   (173,24, 0, 2,.13,  2,.1,.1)),
+            (.18, (277,32, 1,-4,.18,-13,.8,.3)),
+            (.37, (144,30, 8, 1,.09,  9,.3,.1)),
+            (.53, (209,34, 7, 0,.08, -4,.1,.2)),
+            (.72, (285,30,-3,-3,.64,-11,.8,.4)),
+            (.89, (174,24, 0, 2,.30, 14,.6,.3)),
+            (1,   (210,29, 1, 0,.10,  2,.4,.1))])
     if i<10:
         a=i*TAU/10
         return (212+38*sin(a),28+3*cos(a),1.6*cos(a),2*sin(a),.08+.06*sin(a),
@@ -340,6 +364,8 @@ def owl(i, variant, crown):
     turn=0.
     if 30 <= i < 36:
         turn=[.0,.48,.91,.86,.41,0.][i-30]
+    if 107<=i<112:
+        turn=[.36,.87,.91,.42,0.][i-107]
     skull=v((12+thrust)*(1.-turn),chin-4)
     shoulder-=6*turn
 
@@ -535,9 +561,9 @@ if __name__ == "__main__":
     parser.add_argument("--verify",action="store_true",help="Compare exact uncompressed RGBA pixels")
     args=parser.parse_args()
     OUT.mkdir(parents=True,exist_ok=True)
-    bake("sky_forge",12,144,forge,args.verify)
+    bake("sky_forge",12,180,forge,args.verify)
     for choice in range(3):
         for intact in (True,False):
             stem=f"sky_owl_{choice}_" + ("crest" if intact else "bloom")
-            bake(stem,10,58 if intact else 100,
-                 lambda k: owl(k,choice,intact),args.verify)
+            bake(stem,10,70 if intact else 112,
+                 lambda k: owl(k+42 if intact and k>=58 else k,choice,intact),args.verify)

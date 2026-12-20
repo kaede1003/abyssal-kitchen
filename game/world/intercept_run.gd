@@ -48,6 +48,10 @@ func valid()->bool:
 	if task.has("grounded") and (not task.grounded is bool or not task.grounded or task.hp>HP/2):return false
 	if task.duration<=0 or task.duration>5 or task.clock<0 or task.clock>task.duration:return false
 	if task.elapsed<0 or absf(task.target)>124 or task.turn<0:return false
+	if task.has("surface_x") or task.has("surface_y"):
+		if task.phase!="watch":return false
+		for key in ["surface_x","surface_y"]:
+			if not (task.get(key) is int or task.get(key) is float) or not is_finite(task[key]) or absf(task[key])>124:return false
 	if task.plating<1 or task.plating>_shell() or task.left<0 or task.left>_count():return false
 	if (task.left>0)!=(task.phase=="watch"):return false
 	if task.returning:return task.phase=="roll" and task.hp==0 and task.get("choice") in [0,1]
@@ -120,16 +124,24 @@ func _switch(d)->void:
 
 
 func _begin(phase:String,span:float)->void:
+	task.erase("surface_x")
+	task.erase("surface_y")
 	task.phase=phase
 	task.clock=0.
 	task.duration=span
 
 
 func _launch(d)->void:
+	var ascending:bool=task.phase in ["roll","dive"]
+	var from:Vector2=head()-anchor if ascending else Vector2.ZERO
+	if task.elapsed>0.:task.turn+=1
 	task.assist=false
 	task.erase("grounded")
 	task.left=_count()
 	_begin("watch",1.62 if task.hp>HP/2 else 1.28)
+	if ascending:
+		task.surface_x=from.x
+		task.surface_y=from.y
 	d.view.ring(head(),VIOLET,29,.38)
 	Voice.play(Voice.SHRIMP,"windup",head(),d.actor,-2.)
 
@@ -146,6 +158,8 @@ func head()->Vector2:
 	var wave:float=sin(task.elapsed*4.)*facing()
 	var start:=Vector2(3.*wave,-84.+3.*sin(task.elapsed*3.))
 	var to:=target()
+	if task.phase=="watch" and task.has("surface_y") and task.clock<.36:
+		return anchor+Vector2(task.surface_x,task.surface_y).lerp(start,smoothstep(0.,.36,task.clock))
 	if task.phase=="dive":return (anchor+start).lerp(to,smoothstep(.52,.99,fraction()))
 	if task.phase=="roll":
 		var belly:=anchor+Vector2(4.*wave,-57.+sin(task.elapsed*4.6)*7.)
@@ -349,7 +363,6 @@ func _breach(d)->void:
 	if task.plating<=0:
 		_escape(d,"护送缆断裂")
 		return
-	task.turn+=1
 	_launch(d)
 
 
@@ -361,7 +374,6 @@ func _slam(d)->void:
 	Voice.play(Voice.SHRIMP,"impact",at,d.actor)
 	if at.distance_to(d.actor)<=RANGE and d.fauna._visible(at,d.actor):
 		d.hurt(37,at,TITLE)
-		task.turn+=1
 		_launch(d)
 		return
 	_open(d)
@@ -396,7 +408,6 @@ func tick(d,dt:float)->void:
 		"watch":_breach(d)
 		"dive":_slam(d)
 		"roll":
-			task.turn+=1
 			_launch(d)
 
 

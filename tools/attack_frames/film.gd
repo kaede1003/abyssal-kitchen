@@ -55,15 +55,22 @@ func _ready()->void:
 	output.add_child(copy)
 	await RenderingServer.frame_post_draw
 	var selected:=PackedStringArray()
+	var movement_only:="--movement" in OS.get_cmdline_user_args()
+	var attack_only:="--attacks" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):selected=arg.trim_prefix("--only=").split(",")
 	for n in [1,2,3,4,5,6,7,8,9,10,11,111,12,13,15,16]:
 		if not selected.is_empty() and not str(n) in selected:continue
+		if not attack_only:
+			await bake(n,"stride",0)
+			if Reels.Motion.airborne(n):await bake(n,"bound",0)
+			for level in (2 if Reels.Motion.overhead(n) else 1):await bake(n,"shatter",level)
+		if movement_only:continue
 		await bake(n,"fold" if n==2 else "cast",0)
 		for move in Reels.STYLES:
 			if n!=Reels.STYLES[move]:continue
 			for level in (3 if n==3 else 1):await bake(n,move,level)
-	if selected.is_empty() or "14" in selected:await breach()
+	if not movement_only and (selected.is_empty() or "14" in selected):await breach()
 	print("EXPOSED ",amount," frames on ",sheets," pages")
 	await Sound.shutdown()
 	get_tree().quit()
@@ -74,7 +81,8 @@ func draw_pose(n:int,style:String,level:int,tick:int,clip:Strip)->void:
 	var g:=Travel._state(m,11 if n==111 else n)
 	g.grounded=true
 	var s:=Reels.phase(n,style,tick,level)
-	s.gait=g
+	if s.has("gait"):g=s.gait
+	else:s.gait=g
 	s.height=0.
 	s.x=0.
 	actor.state=s
@@ -101,7 +109,7 @@ func bake(n:int,style:String,level:int)->void:
 	clip.order=PackedStringArray(Rig.rig(n,true).bones)
 	clip.unit=2.5 if n in [3,4,8,13] else (2. if n in [5,9,15] else 2.25)
 	actor.scale=Vector2.ONE*clip.unit
-	clip.ticks=Reels.times(style)
+	clip.ticks=Reels.times(style,n)
 	var xy:=Vector2i.ZERO
 	var dims:=Vector2i.ZERO
 	var sheet:=Image.create(PAGE,PAGE,false,Image.FORMAT_RGBA8)

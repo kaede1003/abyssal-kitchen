@@ -54,7 +54,12 @@ static func views(s:Dictionary,t:float,hand:int)->Vector3i:
 	var rotation:=Vector3(shoulder,elbow,wrist)*(1.-effort)
 	rotation+=side*(Vector3(-.66,.90,-.82)*draw+Vector3(.81,-1.02,1.09)*cut+Vector3(.59,.52,1.18)*snap)
 	var frames:=Vector3i((rotation/TURN).round())+Vector3i.ONE*15
-	return frames.clampi(0,VIEWS-1)
+	frames=frames.clampi(0,VIEWS-1)
+	if s.has("outgoing"):
+		var from:Dictionary=s.outgoing
+		var before:=Vector3(views(from.pose,from.time,hand))
+		return Vector3i(before.lerp(Vector3(frames),from.weight).round())
+	return frames
 
 
 static func _axis(r,id:int,hand:int,part:int)->Vector2:

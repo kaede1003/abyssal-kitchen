@@ -69,7 +69,11 @@ static func sample(no:int,part:String,s:Dictionary,t:float)->int:
 			turn=(.19+.47*flap)*rest+.93*wind-.63*hit+.25*flow
 		15:turn=(.19*stride*rest-.86*wind+.95*hit-.31*flow)*(-1. if far else 1.)
 		16:turn=.36*sin(3.14*t)*rest+.91*wind-hit+.35*flow
-	return roundi(clampf((turn+1.)*.5,0.,1.)*(count-1))
+	var target:=roundi(clampf((turn+1.)*.5,0.,1.)*(count-1))
+	if s.has("outgoing"):
+		var from:Dictionary=s.outgoing
+		return roundi(lerpf(sample(no,part,from.pose,from.time),target,from.weight))
+	return target
 
 
 static func frame(stem:String,index:int)->Rect2:

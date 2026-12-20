@@ -72,9 +72,9 @@ func _ready()->void:
 	Sound.set_levels(0.,0.,0.)
 	_check_strikes()
 	_check_feet()
-	check(Frames.Sockets.PRAWN.size()==168 and Frames.Sockets.CITADEL.size()==240,"Socket count")
-	check(Frames.texture(0).get_size()==Vector2(3168,3528),"Sail bank")
-	check(Frames.texture(1).get_size()==Vector2(3600,3840),"City bank")
+	check(Frames.Sockets.PRAWN.size()==192 and Frames.Sockets.CITADEL.size()==252,"Socket count")
+	check(Frames.texture(0).get_size()==Vector2(3168,4032),"Sail bank")
+	check(Frames.texture(1).get_size()==Vector2(3600,4032),"City bank")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):proofs=arg.trim_prefix("--shots=")
 	if not proofs.is_empty() and DisplayServer.get_name()!="headless":

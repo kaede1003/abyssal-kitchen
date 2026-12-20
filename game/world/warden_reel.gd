@@ -4,6 +4,10 @@ extends RefCounted
 const Reel=preload("res://game/art/keepers/assault/strip.gd")
 const Combo=preload("res://game/world/warden_combo_pose.gd")
 const Stride=preload("res://game/world/warden_stride.gd")
+const Transition=preload("res://game/world/warden_transition.gd")
+const Motion=preload("res://game/world/warden_locomotion.gd")
+const Sickle=preload("res://game/world/warden_sickle.gd")
+const Fracture=preload("res://game/world/warden_fracture_pose.gd")
 const Folder:="res://game/art/keepers/assault/"
 const STYLES:={"shears":3,"pursue":3,"frost":8,"talons":13}
 const HEIGHTS:=[-24.,10.,48.]
@@ -17,11 +21,13 @@ static var _loading:Dictionary={}
 
 
 static func name_for(n:int,style:String,level:int=0)->String:
-	var suffix:="_"+str(level) if n==3 and STYLES.has(style) else ""
+	var variant:=(n==3 and STYLES.has(style)) or (style=="shatter" and Motion.overhead(n))
+	var suffix:="_"+str(level) if variant else ""
 	return "B%03d_"%n+style+suffix
 
 
-static func times(style:String)->PackedInt32Array:
+static func times(style:String,n:=0)->PackedInt32Array:
+	if style in Motion.MODES:return Motion.times(n,style)
 	var ticks:=PackedInt32Array()
 	if style=="fold":
 		for i in FOLD+1:ticks.append(i)
@@ -108,13 +114,17 @@ static func texture(key:String,page:int)->Texture2D:
 ## The strike phase is expressed relative to the first contact, even
 ## when an encounter delays its projectile beyond the initial charge.
 static func take(n:int,s:Dictionary,m:Dictionary)->void:
-	if not s.has("gait") or s.has("crush"):return
+	if not s.has("gait") or n==14:return
+	Motion.select(n,s,m)
+	if s.has("take"):return
 	var style:="cast"
 	var tick:=0.
 	var level:=0
 	if s.has("combo"):
 		style=s.combo.style
 		tick=60.*s.combo.clock
+		if tick< -45. and m.get("duration",0.)>.90:
+			tick=remap(tick,-60.*m.duration,-45.,-54.,-45.)
 		if n==3:level=0 if s.combo.low< -7. else (2 if s.combo.low>=29. else 1)
 	elif s.has("carapace"):
 		if s.carapace.fold>=.999:return
@@ -167,6 +177,7 @@ static func index_of(n:int,s:Dictionary)->Vector2i:
 
 
 static func phase(n:int,style:String,tick:int,level:int)->Dictionary:
+	if style in Motion.MODES:return Motion.exposure(n,style,tick,level)
 	var age:=tick/60.
 	var data:={"walk":0.,"open":0.,"q":0.,"hit":0.,"spin":0.}
 	if style=="fold":
@@ -189,6 +200,7 @@ static func phase(n:int,style:String,tick:int,level:int)->Dictionary:
 
 
 static func clock(style:String,tick:int)->float:
+	if style in Motion.MODES:return Motion.clock(style,tick)
 	# Match entry and exit breathing at the seam.
 	if style=="fold":return .42
 	var duration:=1.36
@@ -208,18 +220,32 @@ static func root(n:int,s:Dictionary,center:Vector2,face:float,tilt:bool)->Transf
 	return Transform2D(float(g.angle)+s.spin if tilt else 0.,Vector2(-face,1.)*float(g.scale),0.,anchor)
 
 
+static func frame(n:int,s:Dictionary)->Dictionary:
+	var id:=index_of(n,s)
+	if id.x<0:return s
+	var stage:=phase(n,s.take.style,id.y,s.take.level)
+	stage.gait=s.gait
+	stage.x=s.x
+	stage.height=s.height
+	if s.has("crush"):stage.crush=s.crush
+	return stage
+
+
 static func solve(n:int,r,s:Dictionary,center:Vector2,face:float)->Array[Transform2D]:
 	var id:=index_of(n,s)
 	if id.x<0:return []
 	var clip:=reel(name_for(n,s.take.style,s.take.level))
 	assert(clip.joints==r.bones.size())
 	var bones:=clip.read(id.x,root(n,s,center,face,true))
-	if not r.feet.is_empty() and n!=2:
-		var stage:=phase(n,s.take.style,id.y,s.take.level)
-		stage.gait=s.gait
-		stage.x=s.x
-		stage.height=s.height
-		Stride.plant(n,r,bones,root(n,s,center,face,false),stage,center)
+	if n==3 and s.has("crush"):
+		# The second blade can meet a different tile. Move the hinges
+		# onto the surveyed surface, then keep the projected blade rigid.
+		Fracture.align_blades(r,bones,s,center)
+		for hand in 2:
+			Sickle._rock(r,bones,s,center,hand)
+			bones[r.bones.find("barb_l" if hand==0 else "barb_r")]=bones[r.bones.find("blade_l" if hand==0 else "blade_r")]
+	if Stride.supports(n) and s.take.style!="fold":
+		Stride.plant(n,r,bones,root(n,s,center,face,false),frame(n,s),center)
 	return bones
 
 
@@ -228,16 +254,32 @@ static func draw(c:CanvasItem,n:int,r,bones:Array[Transform2D],s:Dictionary,cent
 	if id.x<0:return false
 	var key:=name_for(n,s.take.style,s.take.level)
 	var clip:=reel(key)
-	if not warm(key):return false
+	if not warm(key) or Transition.weight(s)<1.:return false
+	if n==3 and s.has("crush"):
+		var age:float=s.crush.clock-s.crush.hit
+		if age>-.128 and age<s.crush.follow+.146:return false
 	var base:=root(n,s,center,face,true)
-	if not r.feet.is_empty() and n!=2:
+	if Stride.supports(n) and s.take.style!="fold":
 		# On uneven ground only, recompose this same recorded frame with
 		# the IK contact chain. Never bend the flattened image to fit a step.
 		var recorded:=clip.read(id.x,base)
-		for limb in r.feet:
-			var toe:int=r.feet[limb][1]
+		var shift:=Vector2.ZERO
+		var pinned:=false
+		for toe in Stride.contacts(n,r):
 			var point:Vector2=r.tip[toe]
-			if (recorded[toe]*point).distance_squared_to(bones[toe]*point)>.16:return false
+			var foot:Vector2=bones[toe]*point
+			var delta:=foot-recorded[toe]*point
+			if delta.length_squared()>1.69:return false
+			if not s.gait.grounded:continue
+			var floor_y:float=center.y+Stride.ground(s.gait,foot.x-center.x)-s.height
+			if absf(foot.y-floor_y)>.05:continue
+			# Quantising the stride leaves a sub-frame horizontal remainder.
+			# Translate a flat cel only when all planted soles agree on it.
+			if pinned and shift.distance_squared_to(delta)>.0004:return false
+			if absf(delta.y)>.02 or absf(delta.x)>.82:return false
+			shift=delta
+			pinned=true
+		base.origin+=shift
 	var k:=7*id.x
 	var loc:=clip.locations
 	var sheet:=texture(key,loc[k])

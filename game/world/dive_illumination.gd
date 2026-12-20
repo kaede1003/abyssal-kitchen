@@ -228,7 +228,11 @@ func gather(d, cam: Vector2) -> void:
 		var power := .58 if kind=="lava" else .26 if block.fluid else .51
 		var origin: Vector2 = block.origin+Vector2(10,21-block.height if block.fluid else 10)
 		_source(origin,float(RADIUS.get(kind,45)),Stone.LIGHT[kind],power)
-	_source(d.actor+Vector2(d.facing*2,-6),79,Color("ffdb96"),.61)
+	if "survey_orb" in d.view and d.view.survey_orb.active:
+		var orb=d.view.survey_orb
+		_source(orb.position,79,orb.BEAM,.61)
+	else:
+		_source(d.actor+Vector2(d.facing*2,-6),79,Color("ffdb96"),.61)
 	# Light the nearby helmet, fauna and equipment with the same hue as
 	# the actual hit. Ignore events outside the visible layer.
 	if "_effects" in d.view:

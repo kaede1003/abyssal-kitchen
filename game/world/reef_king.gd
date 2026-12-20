@@ -94,6 +94,9 @@ func valid()->bool:
 	if task.claw<0 or task.claw>CLAW or task.wall<0 or task.wall>WALL:return false
 	if task.duration<=0 or task.duration>10. or task.clock<0 or task.clock>task.duration:return false
 	if task.march<0 or task.age<0 or task.x<0 or task.x>task.span:return false
+	if task.has("marching") and not task.marching is bool:return false
+	if task.has("pace"):
+		if not (task.pace is float or task.pace is int) or not is_finite(task.pace) or task.pace<0. or task.pace>1.:return false
 	if task.cut<0 or task.cut>.43 or (task.phase!="split" and task.cut>0):return false
 	if site.city==0 and (task.phase=="bell" or task.bell!=0):return false
 	if site.city==1 and (task.phase in ["orb","escort"] or task.bubble):return false
@@ -377,6 +380,7 @@ func tick(d,dt:float)->void:
 	if task.phase in ["pin","charge","ebb"]:_pressure(d,dt)
 	if d.hp<=0:return
 	task.clock=minf(task.duration,task.clock+dt)
+	var old_x:float=task.x
 	if task.phase in ["orb","escort","bell"] and task.clock<task.duration-1.24:
 		task.lock_x=d.actor.x-root_pos().x
 		task.lock_y=d.actor.y-root_pos().y
@@ -399,7 +403,13 @@ func tick(d,dt:float)->void:
 			Patterns.tick(self,d,dt)
 		"split":
 			task.x=move_toward(task.x,task.span*.62,dt*135.)
+			task.marching=false
 			return
+	task.marching=absf(task.x-old_x)>.01
+	# The deck can reverse even on a nominally stationary coil shot.
+	# Weight the walking legs by real travel, not the pattern's endpoints.
+	var speed:=absf(task.x-old_x)/maxf(.001,dt)
+	task.pace=move_toward(task.get("pace",0.),smoothstep(0.,24.,speed),dt*12.)
 	if task.clock>=task.duration:_advance(d)
 
 

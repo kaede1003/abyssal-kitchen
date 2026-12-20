@@ -27,6 +27,11 @@ static func forge_frame(m:Dictionary,motion:bool)->int:
 	# The lower fin is socket 0. Damage changes anatomy without mirroring
 	# either socket, even when the animal reverses on the guide rail.
 	var start:=36 if m.fins[0]==0 else (72 if m.fins[1]==0 else 0)
+	if motion and m.get("hard_stop",false) and m.phase in ["recover","stagger"]:
+		var elapsed:float=m.duration-m.timer
+		var recoil:=minf(.57,m.duration)
+		if elapsed<recoil:
+			return 144+int(start/3.)+_take(0,12,elapsed/recoil)
 	match m.phase:
 		"wind":return start+(_take(0,16,k) if motion else (15 if k>.91 else 9))
 		"cross":return start+(_take(26,10,k) if motion else 31)
@@ -41,6 +46,8 @@ static func forge_frame(m:Dictionary,motion:bool)->int:
 
 static func owl_frame(m:Dictionary,motion:bool)->int:
 	var k:=clampf(float(m.clock)/float(m.duration),0.,1.)
+	if motion and m.get("flyback",0.)>0. and m.clock<m.flyback:
+		return _take(58 if m.crown>0 else 100,12,m.clock/m.flyback)
 	match m.phase:
 		"pounce":
 			# The hunter leaves its perch at .51, just after the high beat.
@@ -70,6 +77,7 @@ static func owl_frame(m:Dictionary,motion:bool)->int:
 static func owl_face(m:Dictionary,frame:int)->int:
 	# A nearly frontal pair of cels straddles the turn. Do not reverse
 	# the entire flying pose on the first tick of the return.
+	if m.get("flyback",0.)>0. and m.clock<m.flyback*.75:return -m.side
 	if m.phase in ["pounce","lure","moth"] or (m.phase=="return" and frame<33):
 		return m.side
 	return -m.side

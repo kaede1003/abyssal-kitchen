@@ -152,7 +152,9 @@ func _front(c: CanvasItem, b, m: Dictionary, p: Vector2, time: float, _q: float)
 
 func draw(b, f, c: CanvasItem, t: float, m: Dictionary) -> void:
 	var cam: Vector2 = f.dive.view.cam
-	var p: Vector2 = ((m.p - cam)*3.0).round()/3.0
+	# Keep the physical root through the last transform. A rounded hip
+	# would move planted feet even on frames with exact world anchors.
+	var p:Vector2=m.p-cam
 	var y: float = b.origin.y-cam.y
 	var q: float = b.fraction if m.state=="charge" else 0.0
 	var s := Rig.cues(b,m)

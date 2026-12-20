@@ -1,6 +1,6 @@
 extends RefCounted
 ## Native cave pixels. These instruments are drawn before the survey mask,
-## so the headlamp and its warning light cannot reveal an unexplored room.
+## so the warning lights cannot reveal an unexplored room.
 const Outfit = preload("res://game/core/outfit.gd")
 const CREAM := Color("fff1bd")
 const GOLD := Color("ffbf5b")
@@ -18,8 +18,6 @@ static func draw(canvas: CanvasItem, dive, cam: Vector2) -> void:
 	var actor: Vector2 = (dive.actor - cam).round()
 	var clock := float(dive.elapsed) if Game.settings.motion else 0.0
 	if Game.Kit.current(Game.s)=="light":_collect(canvas,dive,cam)
-	if rig.lamp>0 and dive.depth>0:
-		_lamp(canvas,dive,actor,rig.lamp)
 	if rig.cap<dive.cave.depth and absf(float(dive.depth)-rig.cap)<11:
 		_barrier(canvas,dive,cam,rig.cap,clock)
 	if dive.climbing or dive.fauna.boss_active or rig.exposure.is_empty():
@@ -61,32 +59,6 @@ static func _collect(c:CanvasItem,d,cam:Vector2)->void:
 		c.draw_polyline(claw,INK,2.8)
 		c.draw_polyline(claw,MINT,1.25)
 	c.draw_circle(p+axis*4,1.2,GOLD)
-
-
-static func _lamp(c: CanvasItem,dive,at: Vector2,rank: int) -> void:
-	var source := at+Vector2(5*dive.facing,-7)
-	var aim: Vector2 = dive.aim
-	if aim.is_zero_approx() or signf(aim.x) != dive.facing:
-		aim = Vector2(dive.facing,.35).normalized()
-	var previous: Vector2
-	# Stop each ray on the near wall. The illuminated fan never bleeds
-	# into a surveyed passage behind a second, opaque layer.
-	for i in 11:
-		var ray := aim.rotated((i-5)*.049)
-		var reach := 32+21*rank
-		for distance in range(2,reach,3):
-			var cell: Vector2i = dive.tile_at(dive.actor+source-at+ray*distance)
-			if dive.cave.solid(cell.x,cell.y):
-				reach=distance+1
-				break
-		var point := source + ray*reach
-		if i>0:
-			var opacity := .025+.055*(1.0-absf(i-5.5)/5.0)
-			c.draw_colored_polygon(PackedVector2Array([source,previous,point]),Color(CREAM,opacity))
-		previous=point
-	for radius in [7,4,2]:
-		c.draw_circle(source,radius,Color(CREAM,.16))
-	c.draw_rect(Rect2(source-Vector2.ONE,Vector2(3,2)),Color.WHITE)
 
 
 static func _barrier(c:CanvasItem,dive,cam:Vector2,row:int,t:float)->void:

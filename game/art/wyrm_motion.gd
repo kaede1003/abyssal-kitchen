@@ -15,6 +15,29 @@ const PALETTES:=[Color("ffe0b2"),Color("f6a077"),Color("ffd0ae"),Color("a3bcff")
 const MANTLE:=[1.06,1.0,.95,.91,.83,.71]
 
 
+# One locomotion loop, measured in turns. Loaded stroke, free recovery,
+# reach and catch are keyed separately on opposing limbs. Angular travel,
+# dorsal lift and fore/aft slide are local to each vertebra, never to the
+# vulnerable sockets that move along the actual excavated track.
+const PAW:=[Vector2(14,22),Vector2(7,23),Vector2(0,23),Vector2(-7,23),
+	Vector2(-14,22),Vector2(-16,16),Vector2(-3,9),Vector2(13,14)]
+const FLEX:=[Vector3(-.12,1.1,1.6),Vector3(-.21,2.,.2),Vector3(-.14,1.5,-1.2),
+	Vector3(.04,.35,-2.2),Vector3(.19,-1.2,-1.8),Vector3(.24,-2.7,-.8),
+	Vector3(.06,-2.1,.9),Vector3(-.04,-.6,2.)]
+
+
+static func paw(phase:float,plate:int,index:int,near:bool)->Vector2:
+	var step:=8.*fposmod(phase-.214*plate-.06*index+(.0 if near else .5),1.)
+	var k:=floori(step)
+	return PAW[k].cubic_interpolate(PAW[(k+1)%8],PAW[(k+7)%8],PAW[(k+2)%8],step-k)
+
+
+static func flexion(phase:float,cell:int)->Vector3:
+	var step:=8.*fposmod(phase-.054*cell,1.)
+	var k:=floori(step)
+	return FLEX[k].cubic_interpolate(FLEX[(k+1)%8],FLEX[(k+7)%8],FLEX[(k+2)%8],step-k)
+
+
 static func joint(a:Vector2,b:Vector2,l1:float,l2:float,side:float)->Vector2:
 	var reach:=clampf(a.distance_to(b),absf(l1-l2)+.001,l1+l2-.001)
 	var axis:=a.direction_to(b)
@@ -46,10 +69,11 @@ static func _hinge(c:CanvasItem,name:String,base:Transform2D,a:Vector2,b:Vector2
 	_part(c,name,base*Transform2D(yaw,Vector2(width,scale),0,a),col)
 
 
-static func _claw(c:CanvasItem,base:Transform2D,plate:int,index:int,t:float,near:bool,sprint:float,col:Color)->void:
+static func _claw(c:CanvasItem,base:Transform2D,plate:int,index:int,t:float,near:bool,sprint:float,col:Color,phase:float=-1.)->void:
 	var span:=1.08-index*.16-.1*plate/5
 	var socket:=Vector2(0,5)
-	var toe:=socket+stride(plate,index,t,near,sprint)*span
+	var reach:=paw(phase,plate,index,near) if phase>=0. else stride(plate,index,t,near,sprint)
+	var toe:=socket+reach*span
 	var knee:=joint(socket,toe,14.7*span,14.8*span,1.0)
 	var coating:=col if near else col*Color("958caf")
 	var w:float=(.27 if near else .21)*span
@@ -83,9 +107,10 @@ static func _viable(w,j:int)->bool:
 	return w._disabled[j]==0 and w._current.plates[w.owners[j]]>0
 
 
-static func _tail(c:CanvasItem,base:Transform2D,t:float,col:Color)->void:
+static func _tail(c:CanvasItem,base:Transform2D,t:float,col:Color,phase:float=-1.)->void:
 	# The barbed tail follows the last intact vertebra, including after a break.
-	var socket := base * Transform2D(.15*sin(t*4.3),Vector2(-1,1),0.,Vector2(-1,0))
+	var turn:=.15*sin(t*4.3) if phase<0. else flexion(phase,24).x*1.36
+	var socket := base * Transform2D(turn,Vector2(-1,1),0.,Vector2(-1,0))
 	c.draw_set_transform_matrix(socket)
 	c.draw_texture_rect(BARB,Rect2(-6,-10,32,21),false,col)
 
@@ -98,7 +123,9 @@ static func stroke(m:Dictionary,plate:int)->Vector2:
 	if m.has("crush"):
 		age=m.crush.clock-m.crush.hit
 	elif m.state=="charge":age=-float(m.timer)
-	elif m.state=="strike":age=.26-float(m.timer)
+	elif m.state=="strike":
+		var span:float=m.duration if m.get("pattern","") in ["bore","fault"] else (.3 if m.has("field_boss") else .26)
+		age=maxf(0.,span-float(m.timer))
 	else:return Vector2.ZERO
 	var drag:=plate*.018
 	var load:=smoothstep(-.51-drag,-.146-drag,age)*(1.-smoothstep(-.105+drag,.018+drag,age))
@@ -108,6 +135,8 @@ static func stroke(m:Dictionary,plate:int)->Vector2:
 
 static func paint(w,c:CanvasItem,camera:Transform2D,t:float)->void:
 	var m:Dictionary=w._current
+	var cycle:float=m.get("glide_phase",-1.)
+	var bends:=PackedVector3Array()
 	var strokes:=PackedVector2Array()
 	for k in MANTLE.size():strokes.append(stroke(m,k))
 	var count:int=w.spine.size()
@@ -121,7 +150,12 @@ static func paint(w,c:CanvasItem,camera:Transform2D,t:float)->void:
 		var color:Color=w._ink*Color.WHITE.lerp(wash,.42).lerp(Color("ff704c"),.65*(1-condition))
 		if m.flares[owner]>.0:color=Color(1.66,1.38,1.21)
 		var beat:=strokes[owner]
-		if j%4!=1:
+		var twist:=flexion(cycle,owner*4+j%4) if cycle>=0. else Vector3.ZERO
+		bends.append(twist)
+		if cycle>=0.:
+			if j%4!=1:frame.origin+=frame.x*twist.z+frame.y*twist.y
+			frame=frame.rotated_local(twist.x*.51)
+		elif j%4!=1:
 			# Flexion only on the soft parts between targetable sockets.
 			frame.origin+=frame.y*(1.65*sin(t*4.8-j*.62)*(1.-beat.y*.7)+1.6*beat.x-2.5*beat.y)
 		frame=frame.rotated_local(.095*beat.x-.116*beat.y)
@@ -132,8 +166,8 @@ static func paint(w,c:CanvasItem,camera:Transform2D,t:float)->void:
 		var owner:int=w.owners[j]
 		var axis:=pose[j]
 		if j%2==0:
-			_claw(c,axis,owner,j%4,t,false,.27*strokes[owner].x+strokes[owner].y,shades[j])
-		if j==count-1:_tail(c,axis,t,shades[j])
+			_claw(c,axis,owner,j%4,t,false,.27*strokes[owner].x+strokes[owner].y,shades[j],cycle)
+		if j==count-1:_tail(c,axis,t,shades[j],cycle)
 		c.draw_set_transform_matrix(camera)
 		# The soft inner wall bends continuously through the sample points.
 		if j>0 and _viable(w,j-1):
@@ -147,14 +181,14 @@ static func paint(w,c:CanvasItem,camera:Transform2D,t:float)->void:
 		var k:int=w.owners[j]
 		var axis:=pose[j]
 		var scale:=_plate_scale(k,j,count)
-		var ripple:=sin(t*5.7-1.66*k-.42*(j%4))
+		var ripple:=sin(t*5.7-1.66*k-.42*(j%4)) if cycle<0. else bends[j].y*.36
 		var depth:=maxf(.196,.277*scale+.017*ripple)
 		var ring:=axis*Transform2D(.035*ripple,Vector2(.27,depth),0,Vector2.ZERO)
 		_part(c,"trunk",ring,shades[j].darkened(.19))
 		if j%4==3 or j%4==0:
 			_part(c,"heatrib",ring,Color(shades[j],.3+.5*w.heat+.16*ripple))
 		if j%2==0:
-			_claw(c,axis,k,j%4,t,true,.34*strokes[k].x+.92*strokes[k].y,shades[j])
+			_claw(c,axis,k,j%4,t,true,.34*strokes[k].x+.92*strokes[k].y,shades[j],cycle)
 	for j in range(count-1,-1,-1):
 		if not _viable(w,j):continue
 		var k:int=w.owners[j]
@@ -165,6 +199,10 @@ static func paint(w,c:CanvasItem,camera:Transform2D,t:float)->void:
 		var wave:=sin(phase)
 		var flex:=.19*strokes[k].x-.24*strokes[k].y
 		var lift:float=w.heat*(.8+.2*cos(phase))+strokes[k].x+1.55*strokes[k].y
+		if cycle>=0.:
+			wave=bends[j].y*.38
+			flex=bends[j].x
+			lift=.86-wave*1.52
 		var tint:=shades[j]
 		if slot == 1 or slot == 3:
 			var size := (35. if slot == 1 else 25.) * scale

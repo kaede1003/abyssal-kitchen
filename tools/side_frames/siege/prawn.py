@@ -34,8 +34,16 @@ STROKES = [
      [.55, 0, 0, -2, -1, .1, 18, 4, 26, 2, 30, -5, .93],
      [.83, 0, 0, 3, 2, .7, 18, 2, 24, -1, 27, -9, .6],
      OPEN],
+    # Swim up after a missed slam. Each tail snap precedes the folding
+    # clubs; the wounded and armoured versions share the same sockets.
+    [[0, *OPEN[1:]],
+     [.17, -1, 1, -7, 3, .72, 19, 3, 28, 6, 30, 1, .81],
+     [.39, 1, 4, 8, -4, -.55, 15, 6, 16, 14, 10, 21, .22],
+     [.58, 0, 1, 1, 0, -.75, 12, 1, 13, 10, 9, 16, .3],
+     [.81, -1, -2, -8, 4, .92, 20, -3, 27, -1, 22, 6, .85],
+     [1, *GATHER[1:]]],
 ]
-COUNT = [24, 28, 14, 18]
+COUNT = [24, 28, 14, 18, 12]
 SIZE = (88, 84)
 ORIGIN = 44+43j
 
@@ -78,7 +86,7 @@ def paint(index, angry):
         index -= COUNT[cycle]
         cycle += 1
     k = index/(COUNT[cycle]-1)
-    t = k*tau
+    t = k*tau + (.43 if cycle==4 else 0)
     pose = keys(STROKES[cycle], k)
     x, y, bend, lift, flare = pose[:5]
     c = Ink(*SIZE, ORIGIN)
@@ -122,7 +130,7 @@ def paint(index, angry):
             arm = keys(STROKES[0], k*.25)
         hands.append(draw_arm(c, s, head+s*6, arm, cycle==1 and .3<k, angry))
     # Dorsal plates move around the spine. The lower pair separate in recovery.
-    gape = 1 if cycle==3 else step(.28,.92,k) if cycle==2 else 0
+    gape = 1-step(.06,.37,k) if cycle==4 else 1 if cycle==3 else step(.28,.92,k) if cycle==2 else 0
     for i in range(6):
         a = spine((5-i)/5)
         breadth = 4.75+.64*i+gape

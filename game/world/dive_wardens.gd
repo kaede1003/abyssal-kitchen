@@ -122,6 +122,7 @@ func pose(d, m: Dictionary, dt: float) -> void:
 		if m.state == "charge" else (1.0 if m.state == "strike" else 0.0))
 	if no==2 and Carapace.active(m):
 		Carapace.pose(self,d,m,dt)
+		if dt>0.:Stage.Rig.Reel.Transition.advance(m,Stage.Rig.cues(self,m),dt)
 		return
 	if m.has("crush"):
 		face=m.crush.face
@@ -177,6 +178,7 @@ func pose(d, m: Dictionary, dt: float) -> void:
 	var core := Vector2(m.p) + Vector2(face * 13, 3)*scale
 	var claw := Vector2(m.p) + Vector2(face * 33, 23)*scale
 	vents = PackedVector2Array([core, claw, Vector2(m.p) + Vector2(0, -27)*scale])
+	if dt>0. and m.has("gait"):Stage.Rig.Reel.Transition.advance(m,Stage.Rig.cues(self,m),dt)
 	Combo.contacts(self,d,m,dt)
 	_silhouette(d.elapsed,m)
 	lash.clear()

@@ -83,6 +83,20 @@ static func hinges(no: int) -> bool:
 	return LEGS.has(no)
 
 
+## The mantis shares a skin with the abdomen. Its stilts already have
+## their own bones, without the extra toe plates used by quadrupeds.
+static func supports(no:int)->bool:
+	return no==3 or hinges(no)
+
+
+static func contacts(no:int,r)->PackedInt32Array:
+	var tips:=PackedInt32Array()
+	if no==3:
+		for key in ["spur_l","spur_r","heel_l","heel_r"]:tips.append(r.bones.find(key))
+	else:
+		for upper in r.feet:tips.append(r.feet[upper][1])
+	return tips
+
 static func prepare(no: int, source: Array, feet: Dictionary) -> Array:
 	var spec := source.duplicate(true)
 	if spec.size() < 4: spec.append([])
@@ -151,11 +165,34 @@ static func weights(r, skin, p: Vector2) -> void:
 
 
 static func ground(g: Dictionary, x: float) -> float:
+	if g.has("treads"):
+		var slot:=clampi(floori((x-g.edge_x)/20.),0,g.treads.size()-1)
+		return g.treads[slot]
 	var heights: Variant = g.get("feet", [])
 	if heights.size()<5: return g.floor
 	var lane := clampf(2.+2.*x/maxf(.01,g.span),0.,4.)
 	var i := mini(3,floori(lane))
 	return lerpf(heights[i],heights[i+1],lane-i)
+
+
+## A swing travels one stride in world space. Anticipate the next ledge
+## before the toe crosses its edge, and lower it only near touchdown.
+## Read the same trajectory in reverse for backpedalling.
+static func edge_height(no:int,g:Dictionary,lag:float,dx:float,face:float,lift:float)->float:
+	var here:=ground(g,dx)
+	if lift<=.0 or not g.has("treads") or not g.has("pins") or g.has("release"):return here
+	var support:float=SUPPORT[no]
+	var w:=clampf((cycle(no,g,lag)-support)/(1.-support),0.,1.)
+	var u:=w*w*w*(10.+w*(-15.+6.*w))
+	var extent:float=face*g.stride
+	var start:=dx-extent*u
+	var y0:=ground(g,start)
+	var y1:=ground(g,start+extent)
+	var highest:=minf(y0,y1)
+	for offset:float in [.25,.5,.75]:highest=minf(highest,ground(g,start+extent*offset))
+	if highest==maxf(y0,y1):return here
+	var height:=highest+(y0-highest)*(1.-smoothstep(0.,.31,w))+(y1-highest)*smoothstep(.69,1.,w)
+	return minf(height,here)
 
 
 static func twin_offsets(g: Dictionary, face: float) -> PackedVector2Array:
@@ -212,12 +249,88 @@ static func _ik(r, bones: Array[Transform2D], plane: Transform2D, upper: int, po
 ## A support foot moves backwards at exactly the speed of the root, then
 ## leaves the ground, passes the other limb and decelerates into contact.
 ## Species differ in support ratio, apex height and running cadence.
-const SUPPORT := {1:.63,2:.68,4:.55,8:.46,11:.45,111:.45,15:.62}
-const CLEAR := {1:6.,2:7.,4:13.,8:14.,11:6.,111:5.,15:12.}
+const SUPPORT := {1:.63,2:.68,3:.56,4:.55,8:.46,11:.45,111:.45,15:.62}
+const CLEAR := {1:6.,2:7.,3:11.,4:13.,8:14.,11:6.,111:5.,15:12.}
 
 
 static func cycle(no: int, g: Dictionary, lag: float) -> float:
 	return fposmod(float(g.phase)/TAU + lag + (.29 if no==111 else 0.), 1.)
+
+
+## From lift-off to the next plant, a fifth-order path matches the
+## horizontal velocity and acceleration of both stationary endpoints.
+static func step_at(no:int,g:Dictionary,lag:float)->Vector3:
+	var u:=cycle(no,g,lag)
+	var support:float=SUPPORT[no]
+	var w:=clampf((u-support)/(1.-support),0.,1.)
+	var blend:=w*w*w*(10.+w*(-15.+6.*w))
+	var direction:float=1. if g.get("signed_phase",false) else g.get("direction",1.)
+	var h:=pow(maxf(0.,sin(PI*w)),1.5)
+	var x:float=(u-support*.5-blend)*g.stride/g.scale*direction
+	var roll:=(-.18*sin(TAU*w)-.04*h)*direction
+	return Vector3(x,h,roll)
+
+
+static func step(no:int,g:Dictionary,lag:float)->Vector3:
+	var pins:Dictionary=g.get("pins",{})
+	var id:=str(no*100+roundi(lag*100.))
+	if pins.has(id):
+		var pin:Array=pins[id]
+		return Vector3(pin[0],pin[1],pin[2])
+	return step_at(no,g,lag) if g.speed>.001 else Vector3.ZERO
+
+
+## The mantis's two front stilts have a separate thigh and shin. Its
+## short hind legs are single blades with sockets tucked under the tail.
+## These are the same tip bones as in the attack rig, so existing recorded
+## attacks retain their topology, masks, and bind-pose data.
+const STILTS:=[
+	["spur_l","foot_l",-39.,.0],
+	["spur_r","foot_r",26.,.49],
+	["heel_l","",-18.,.51],
+	["heel_r","",46.,.03]]
+
+
+static func _stilts(r,bones:Array[Transform2D],plane:Transform2D,s:Dictionary,center:Vector2)->void:
+	var g:Dictionary=s.gait
+	if not g.grounded:return
+	# Only offline, stationary attack samples retain their authored stilts.
+	# A real foot remains locked after the braking pins have settled.
+	if not g.get("signed_phase",false) and g.speed<=.001 and (s.has("beat") or s.has("combo") or s.has("crush")):return
+	var inverse:=plane.affine_inverse()
+	for row in STILTS:
+		var lower:int=r.bones.find(row[0])
+		var upper:int=r.bones.find(row[1])
+		var b:Vector2=r.pivot[lower]
+		var c:Vector2=r.tip[lower]
+		var advance:=step(3,g,row[3])
+		var x:float=row[2]+advance.x
+		var dx:=plane.origin.x-center.x+plane.x.x*x
+		var y:float=(edge_height(3,g,row[3],dx,-signf(plane.x.x),advance.y)-s.height+center.y-plane.origin.y)/g.scale
+		var toe:=Vector2(x,clampf(y,40.,81.)-advance.y*CLEAR[3])
+		if upper<0:
+			var root:Vector2=b
+			var parent:=0
+			if row[0]=="heel_r":
+				# Hide the proximal end under the moving last abdominal band.
+				parent=r.bones.find("tail")
+				root=(Vector2(402,486)-r.center)*r.unit
+			var hip:Vector2=inverse*(bones[parent]*root)
+			bones[lower]=plane*_segment(b,c,hip,toe)
+			continue
+		var a:Vector2=r.pivot[upper]
+		var hip:Vector2=inverse*(bones[0]*a)
+		var axis:=hip.direction_to(toe)
+		var d:=maxf(.01,hip.distance_to(toe))
+		var l1:=a.distance_to(b)
+		var l2:=b.distance_to(c)
+		var k:=maxf(1.,d/(l1+l2)*1.01)
+		var along:=clampf((d*d+k*k*(l1*l1-l2*l2))/(2.*d),-l1*k,l1*k)
+		var side:=1. if row[0]=="spur_l" else -1.
+		var across:=sqrt(maxf(0.,l1*l1*k*k-along*along))
+		var knee:=hip+axis*along-axis.orthogonal()*(across*side)
+		bones[upper]=plane*_segment(a,b,hip,knee)
+		bones[lower]=plane*_segment(b,c,knee,toe)
 
 
 ## The painted arm is a rigid plate with a fixed shoulder-to-knuckle
@@ -252,13 +365,12 @@ static func _hammer(r,bones:Array[Transform2D],plane:Transform2D,upper:int,s:Dic
 	return rest.lerp(at,amount)
 
 static func plant(no: int,r,bones: Array[Transform2D],plane: Transform2D,s: Dictionary,center: Vector2) -> void:
+	if no==3:
+		_stilts(r,bones,plane,s,center)
+		return
 	var g: Dictionary = s.gait
 	var k: float = g.scale
 	var face := -signf(plane.x.x)
-	var support: float = SUPPORT[no]
-	var speed := smoothstep(0.,25.*k,g.speed)*(1.-smoothstep(.22,.84,g.lift))
-	var direction: float = g.get("direction",1.)
-	var span := float(g.stride)/k
 	var air: bool = not g.grounded
 	var drop := smoothstep(-96.,184.,g.vy)
 	var home: float = {1:37.,2:39.,4:54.,8:49.,11:20.,111:15.,15:61.}[no]
@@ -269,8 +381,8 @@ static func plant(no: int,r,bones: Array[Transform2D],plane: Transform2D,s: Dict
 		var front: bool = leg[5]
 		var side := -1. if front else 1.
 		var u := cycle(no,g,leg[3])
-		var sweep := maxf(0.,(u-support)/(1.-support))
-		var x: float = leg[2] + (u-support*.5-smoothstep(0.,1.,sweep))*span*speed*direction
+		var advance:=step(no,g,leg[3])
+		var x:float=leg[2]+advance.x
 		var paw_lift:=0.
 		if no==8 and s.has("combo") and not air:
 			# Alternating forelegs lead the two landings. Do this before
@@ -288,12 +400,18 @@ static func plant(no: int,r,bones: Array[Transform2D],plane: Transform2D,s: Dict
 					paw_lift+=up*(9. if offbeat else 16.)
 				else:
 					x+=push*(3.5 if offbeat else 1.8)-up*3.
+			# The stationary wind-up has its own weight shift. On a live
+			# dash the planted hooves are already driving that translation.
+			if g.has("pins"):
+				var release:=smoothstep(.15,.33,g.get("stop_time",.0))
+				var reach:=maxf(smoothstep(.0,10.,paw_lift),release)
+				x=lerpf(leg[2]+advance.x,x,reach)
 		if no==4 and s.has("beat") and front and r.bones[upper]=="far":
 			x+=9.*float(s.beat.lead)-6.*float(s.beat.wind)
 		var dx := plane.origin.x-center.x-face*x*k
-		var y := (ground(g,dx)-float(s.height)+center.y-plane.origin.y)/k
-		var curve: float = pow(maxf(0.,sin(PI*sweep)),1.45)*speed
-		var angle := -.135*sin(TAU*sweep)*speed*direction
+		var y := (edge_height(no,g,leg[3],dx,face,advance.y)-float(s.height)+center.y-plane.origin.y)/k
+		var curve:=advance.y
+		var angle:=advance.z
 		var tip: Vector2 = r.tip[leg[1]]
 		if air and g.action=="climb" and g.has("grip"):
 			# Reach for the actual wall in pairs, peel one paw at a time.
@@ -498,6 +616,46 @@ static func animate(no:int,pose:Dictionary,s:Dictionary,t:float)->void:
 			_bend(pose,"swing",.22*lag+.26*swing)
 			_bend(pose,"banner_l",-.21*reach+.14*up)
 			_bend(pose,"banner_r",-.19*lag+.14*up)
+	# Pelvis first, shoulders and head a fraction of a stride later.
+	# Compression peaks as the diagonal support pair carries the weight.
+	# Never layer a second driver over a locked attack or a wall strike.
+	if g.grounded and speed>.0 and supports(no) and not (s.has("beat") or s.has("combo") or s.has("crush") or s.has("carapace")):
+		var compress:float=cos((phase-PI*float(SUPPORT[no]))*2.)*speed
+		var rebound:float=sin((phase-PI*float(SUPPORT[no]))*2.)*speed
+		match no:
+			1,2,15:
+				height-=compress*(1.9 if no==15 else 1.23)
+				flow+=1.2*lag
+				pitch+=.038*reach
+			3:
+				height-=2.5*compress+1.4*speed
+				flow+=1.6*lag
+				pitch+=.066*reach-.05*speed
+				_bend(pose,"thorax",.068*lag-.036*rebound)
+				_bend(pose,"neck",-.068*lag+.084*reach)
+				_bend(pose,"wing_l",.17*lag-.12*compress)
+				_bend(pose,"wing_r",-.15*lag+.13*compress)
+				_bend(pose,"tail",-.105*reach+.068*rebound)
+			4:
+				height-=2.45*compress+.85*speed
+				flow+=1.65*reach
+				pitch+=.052*lag
+				_bend(pose,"chest",-.065*lag+.044*rebound)
+				_bend(pose,"crown",.089*lag-.087*reach)
+			8:
+				height-=3.25*compress+1.05*speed
+				flow+=1.68*rebound
+				pitch+=.072*reach-.034*compress
+				_bend(pose,"neck",-.108*lag-.062*rebound)
+				_bend(pose,"face",.066*lag+.078*rebound)
+				_bend(pose,"antler",.062*lag-.055*compress)
+				_bend(pose,"ear",.24*reach-.074*compress)
+				_bend(pose,"tail",-.12*reach+.058*lag)
+				_bend(pose,"tip",.17*lag)
+			11,111:
+				height-=1.5*compress
+				pitch+=.071*lag
+				_bend(pose,"muzzle",.094*lag-.108*reach)
 	var body: Array = pose.get("body",[0.,0.,0.])
 	# Feed the vertical track to the hip/leg solver. A rigid chest and
 	# the attached masks then keep their size through take-off and landing.

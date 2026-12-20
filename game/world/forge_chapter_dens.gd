@@ -38,6 +38,8 @@ func _legal(m:Dictionary)->bool:
 	if not m.get("lock") in [0,1] or not m.get("side") in [-1,1]:return false
 	if m.duration<=0 or m.timer<0 or m.timer>m.duration or m.elapsed<0:return false
 	if m.left<0 or m.right<0 or m.left>RAIL or m.right>RAIL:return false
+	if m.has("launch_y") and (not (m.launch_y is float or m.launch_y is int) or not is_finite(m.launch_y)):return false
+	if m.has("hard_stop") and not m.hard_stop is bool:return false
 	if not m.get("force") is int or m.force<=0 or not m.get("hp") is int:return false
 	if m.get("total")!=BODY+2*FIN or m.hp<=0 or m.hp>m.total:return false
 	if m.fins==[0,0]:return m.hp<=BODY and m.phase in ["blast","echo","heart","recover"]
@@ -160,6 +162,7 @@ func target_parts(m:Dictionary)->Array[Vector3]:
 
 
 func _begin(m:Dictionary,state:String,seconds:float)->void:
+	m.erase("hard_stop")
 	m.phase=state
 	m.duration=seconds
 	m.timer=seconds
@@ -230,24 +233,26 @@ func damage(f,m:Dictionary,amount:int,at:Vector2,source:Vector2)->void:
 
 func _sweep(m:Dictionary,d)->void:
 	m.lane=m.p.x
+	m.launch_y=m.p.y
 	m.side=-m.side
 	_begin(m,"cross",.62)
 	d.view.ring(m.p,HEAT,26,.26)
 	Voice.play(Voice.FORGE,"dash",m.p,d.actor,-2.)
 
 
-func _chisel(d,at:Vector2,end:Vector2,dir:int)->void:
+func _chisel(d,at:Vector2,end:Vector2,dir:int)->bool:
 	# Only supports in the hammer's travel can break. Never drill through
 	# mineral veins, ruins or the next depth seal.
-	if absf(at.x-end.x)>=HAMMER:return
+	if absf(at.x-end.x)>=HAMMER:return false
 	# _trace returns one pixel before the first occupied sample.
-	d.break_support(d.tile_at(end+Vector2(dir,0)))
+	return d.break_support(d.tile_at(end+Vector2(dir,0)))
 
 
 func _flash(f,m:Dictionary,d)->void:
 	var stroke:bool=m.phase=="wind"
 	var at:Vector2=m.target
 	var missed:=false
+	var chipped:=false
 	if stroke:
 		# The comb races left and right along the targeted depth. Solid
 		# cover blocks the wave. A winch lift of one cell evades it.
@@ -256,7 +261,7 @@ func _flash(f,m:Dictionary,d)->void:
 			var end:Vector2=f._trace(at,Vector2.RIGHT*way,HAMMER)
 			d.view.beam(at,end,HEAT,3.,.24)
 			d.view.burst(end,GLOW,8,58.)
-			_chisel(d,at,end,way)
+			if _chisel(d,at,end,way):chipped=true
 	else:
 		missed=at.distance_to(d.actor)>WIDE or not f._visible(at,d.actor)
 		d.view.ring(at,HEAT,WIDE,.27)
@@ -274,6 +279,7 @@ func _flash(f,m:Dictionary,d)->void:
 		_begin(m,"stagger" if stroke else "heart",1.56 if stroke else 1.32)
 		d.view.ring(m.p,SAFE,30,.38)
 		Voice.play(Voice.FORGE,"impact",m.p,d.actor,-5.)
+	if chipped:m.hard_stop=true
 
 
 func tick(f,dt:float,in_vault:bool)->void:
@@ -295,7 +301,10 @@ func tick(f,dt:float,in_vault:bool)->void:
 	m.timer=maxf(0.,m.timer-dt)
 	var destination:Vector2=m.home+Vector2(_end(m,m.side),m.shelf)
 	if m.phase=="cross":
-		destination.x=lerpf(m.lane,destination.x,smoothstep(.02,.98,1.-m.timer/m.duration))
+		var progress:=smoothstep(.02,.98,1.-m.timer/m.duration)
+		var approach:float=0. if m.left+m.right==0. else m.side*(1.-cos(m.elapsed*2.3))*5.
+		destination.x=lerpf(m.lane,destination.x-approach,progress)
+		destination.y=lerpf(m.get("launch_y",destination.y),destination.y+sin(m.elapsed*2.9)*4.1,progress)
 	else:
 		destination.y+=sin(m.elapsed*2.9)*4.1
 		if m.left+m.right>0:destination.x-=m.side*(1.-cos(m.elapsed*2.3))*5.

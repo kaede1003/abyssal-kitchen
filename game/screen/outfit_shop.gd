@@ -106,7 +106,7 @@ static func entry(camp) -> void:
 		return
 	Ink.backplate(camp.hud,Rect2(477,693,97,102))
 	var b:=Ink.tile(camp.hud,Rect2(486,699,79,91),"armor","防护",camp.open_device.bind("protection"),
-		"井下防护    U\n破层钻头、喷气背包、头灯和环境防护")
+		"井下防护    U\n破层钻头、喷气背包、随行探灯和环境防护")
 	b.name="Protection"
 
 

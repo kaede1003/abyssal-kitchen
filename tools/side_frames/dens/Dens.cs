@@ -20,10 +20,14 @@ public sealed class Dens {
  readonly Graphics g;
  readonly Bitmap atlas;
  readonly bool feral;
+ readonly int direction;
  readonly int f;
  float u;
  Dens(Graphics graphics,Bitmap bestiary,int kind,int frame,int x,int y){
-    g=graphics;atlas=bestiary;feral=frame>=96;f=frame%96;
+    g=graphics;atlas=bestiary;
+    direction=frame>=192?-1:1;
+    feral=direction<0?frame>=216:frame>=96;
+    f=direction<0?38+(frame-192)%24:frame%96;
     var original=g.Save();
     g.SetClip(new Rectangle(x,y,W,H));g.TranslateTransform(x+CX,y+OY[kind]);g.ScaleTransform(K,K);
     if(kind==0)Ram();else if(kind==1)Bell();else Moth();
@@ -140,16 +144,29 @@ public sealed class Dens {
     }
     if(feral&&!back){Gem(previous,2.2f,3.4f,"ffc654","ec482d");Spark(previous+V(0,-1.7f),1.4f+heat*2);}
  }
+ // Positive model X points aft. Plant each hoof with a linear stance,
+ // then fold the knee as the toe travels back over the rock. The phase
+ // offsets form a diagonal gallop, or a slow backwards walk.
+ P Gait(bool front,bool far,bool backing,float brace,out float raise){
+    float v=((f-(backing?44:32))+(far?6:0)+(front?0:5))%12/12f;
+    float contact=backing?.5f:1f/3;
+    float swing=Clamp((v-contact)/(1-contact));
+    float stride=backing?-60:96;
+    float x=stride*(v-contact*.5f-Ease(swing));
+    raise=Sin(PI*swing);
+    return V((front?-15:19)+(far?7:-2)+(front?-3:3)*brace+x,
+        17-(backing?7:13)*raise);
+ }
  void Ram(){
     float phase=f*TAU/12,walk=0,scrape=0,hit=0,brace=0,daze=0,stomp=0,down=0,flare=0,run=0;
     if(f<12){Part(0,12);stomp=Arc(.12f,1,u);flare=1-u;}
     else if(f<32){Part(12,20);brace=S(.03f,.95f,u);scrape=Arc(.11f,.72f,u);flare=Arc(0,.7f,u);}
     else if(f<44){Part(32,12);walk=run=1;phase=(f-32)*TAU/12;brace=1;}
-    else if(f<56){Part(44,12);hit=1-S(0,.38f,u);walk=.75f*Arc(.05f,1,u);phase=-TAU*u*2;flare=Arc(.06f,.62f,u);}
+    else if(f<56){Part(44,12);walk=1;phase=-(f-44)*TAU/12;flare=.28f+.24f*Cos(phase);hit=.21f+.18f*Cos(phase);}
     else if(f<74){Part(56,18);hit=1-S(0,.33f,u);flare=Arc(.13f,.90f,u);stomp=S(.72f,.97f,u);}
     else if(f<88){Part(74,14);hit=1-S(0,.28f,u);daze=Arc(.02f,1,u);stomp=Arc(0,.36f,u);}
     else{Part(88,8);down=S(0,.75f,u);flare=Arc(0,.6f,u);daze=down;}
-    float bounce=run*(.9f+1.8f*Cos(2*phase))-.43f*Sin(f*.51f);
+    float bounce=walk*(.4f+2.9f*Cos(2*phase-1.5f))-.43f*Sin(f*.51f);
     float lean=4*brace-6*run-2.4f*stomp+4.8f*hit;
     P rump=V(14+lean,-10+bounce+3*daze+6*down-2*hit);
     P neck=V(-10+lean,-12+bounce+5*brace+7*stomp+6*daze-6*flare+7*down);
@@ -162,10 +179,11 @@ public sealed class Dens {
     for(int j=0;j<2;j++){
         bool front=j%2==0,far=true;
         P hip=(front?neck:rump)+V(far?3:-1,4);
-        float step=phase+(far?PI:0)+(front?0:2.37f);
-        float raise=walk*Max(0,Sin(step));
+        float raise=0;
         float lift=front?5*hit:0;
-        P at=V((front?-15:19)+(far?7:-2)+16*Cos(step)*walk+(front?-1:1)*(3*brace+7*down),17-9*raise-lift);
+        P at=walk>0 ? Gait(front,far,run==0,brace,out raise)
+                     : V((front?-15:19)+7+(front?-1:1)*(3*brace+7*down),17-lift);
+        if(walk>0)lift=0;
         Hoof(hip,at,front,far,(front?1:-1)*(.57f*raise+lift*.025f));
     }
     // Rigid overlapping haunch and shoulder with a layered, ragged pelt.
@@ -198,11 +216,13 @@ public sealed class Dens {
     }
     for(int j=2;j<4;j++){
         bool front=j==2;
-        float stride=phase+(front?0:2.37f);
+        float raise=0;
         float lift=front?12*scrape+9*flare+5*hit:0;
-        P foot=V((front?-15:19)-2+16*Cos(stride)*walk+(front?-1:1)*(3*brace+7*down),17-9*walk*Max(0,Sin(stride))-lift);
+        P foot=walk>0 ? Gait(front,false,run==0,brace,out raise)
+                       : V((front?-15:19)-2+(front?-1:1)*(3*brace+7*down),17-lift);
+        if(walk>0)lift=0;
         P pivot=(front?neck:rump)+V(-1,8);
-        Hoof(pivot,foot,front,false,(front?1:-1)*(.57f*walk*Max(0,Sin(stride))+lift*.025f));
+        Hoof(pivot,foot,front,false,(front?1:-1)*(.67f*raise+lift*.025f));
         Orb(pivot,5.5f,5.5f,"5a649c","303562");
         Poly("9899cc",pivot+V(-3,-1),pivot+V(0,-4),pivot+V(2,0),pivot+V(-1,-2));
     }
@@ -250,7 +270,11 @@ public sealed class Dens {
     string pale=feral?"ffdfa0":"ccf9ff",aqua=feral?"ffae51":"65e3fb",span=feral?"e67852":"4d8ad5";
     string dark="352057",silk=feral?"ec89d4":"cd8aff";
     float y=-1+3*Sin(tick)-4*pull+6*dive-10*fling+3*breathe-2*drift;
-    float lean=feral?.15f*drift:0;
+    // The crown faces into the current. Delayed tentacle drag trails
+    // behind even as the bell relaxes for its second propulsion stroke.
+    float thrust=feral ? drift*(.82f+.27f*Sin(TAU*2*u-.6f)) : 0;
+    float lean=.26f*thrust;
+    y-=2.8f*thrust;
     float crown=26+7*dive-10*fling-4*breathe-17*down;
     float radius=37-8*dive+15*fling+4*breathe+4*settle+6*down;
     // Tentacles radiate from nine different attachment points, then
@@ -266,7 +290,7 @@ public sealed class Dens {
                 float curl=.43f*Sin(time)+.19f*Sin(j*4.2f+i*.76f);
                 float force=v*(.37f+1.46f*fling-.91f*pull+.25f*drift);
                 if(j==4)force=.5f*Sin(tick)*fling;
-                float angle=curl+force+.115f*i*v*settle+down*side*1.5f;
+                float angle=curl+force+.115f*i*v*settle+down*side*1.5f-thrust*(.24f+.052f*i);
                 P edge=prev+V(Sin(angle),Cos(angle))*stem;
                 float w=(j%2==0?3.1f:1.58f)-i*.096f;
                 Tube(prev,edge,w,j%2==0?silk:aqua,"563184",.62f);
@@ -417,15 +441,19 @@ public sealed class Dens {
     }else if(f<62){Part(38,24);burst=1-S(0,.28f,u);flutter=Arc(.09f,1,u);angle+=7;}
     else if(f<84){Part(62,22);burst=1-S(0,.21f,u);fall=Arc(.01f,1,u);flutter=S(.65f,1,u);}
     else{Part(84,12);down=S(.01f,1,u);fall=1;fold=down*.74f;}
-    float tilt=.093f*Sin(b)+.17f*flutter*Sin(b*1.81f)+.36f*down;
+    // Turn the body while keeping the blue dial on the left and the
+    // red one on the right. The antennae and clock hands keep their IDs.
+    float travel=flutter*(1-fall)*(1-burst)*direction;
+    if(direction<0)b+=.12f;
+    float tilt=.093f*Sin(b)+.22f*travel+.36f*down;
     P center=V(1.84f*Sin(.65f*b),2*Sin(b)+3.7f*wind-6*burst+4*fall);
     Local(center,tilt,()=>{
         for(int pass=0;pass<2;pass++){
             bool aft=pass==0;
             for(int side=-1;side<=1;side+=2){
-                float lag=b+(aft?-.89f:0)+side*.18f;
+                float lag=b+(aft?-.89f:0)+side*(.18f+.51f*travel);
                 float flaps=.35f*(1+Sin(lag))*(1-fold)*(1-burst)*(1-fall);
-                float bank=.14f+flaps+.94f*fold+.15f*fall;
+                float bank=.14f+flaps+.94f*fold+.15f*fall+.17f*side*travel;
                 float dip=.15f*Sin(lag*1.13f)+.19f*flaps+(aft?.19f:-.28f)*fold+.54f*fall+(aft?.04f:-.05f)*burst;
                 if(aft)dip-=.42f*fall+.33f*burst;
                 Wing(side,aft,bank,dip,angle,wind,down*.44f);
@@ -434,7 +462,7 @@ public sealed class Dens {
         // Six pivoting gold plates wave from the base of the abdomen.
         P at=V(0,7);
         for(int j=0;j<6;j++){
-            float a=.3f*Sin(b-.44f*j)+.14f*fall*j-.34f*wind;
+            float a=.3f*Sin(b-.44f*j)+.14f*fall*j-.34f*wind-.33f*travel;
             float r=6.9f-j*.66f;
             P tip=at+V(Sin(a),Cos(a))*4.5f;
             Orb(tip,r,r*.86f,"805184","261335",1.04f);
@@ -489,7 +517,7 @@ public sealed class Dens {
         reel.Save(System.IO.Path.Combine(dir,"den_poses.png"),ImageFormat.Png);
     }
     for(int k=0;k<3;k++) {
-        int nx=study?4:12,ny=study?4:16;
+        int nx=study?4:12,ny=study?4:(k==2?20:16);
         using var image=new Bitmap(W*nx,H*ny,PixelFormat.Format32bppArgb);
         using(var ctx=Graphics.FromImage(image)){
             ctx.SmoothingMode=SmoothingMode.AntiAlias;ctx.PixelOffsetMode=PixelOffsetMode.Half;

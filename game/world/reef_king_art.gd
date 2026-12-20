@@ -223,6 +223,7 @@ static func _citadel(c:CanvasItem,t:float,m:Dictionary,hue:Color)->void:
 
 
 static func _steps(m:Dictionary)->float:
+	if m.has("pace") and m.phase!="split":return m.pace
 	if m.phase=="pin":return smoothstep(0.,6.,m.span-19.-m.x)
 	if m.phase=="split":return smoothstep(0.,8.,absf(m.span*.62-m.x))
 	var k:float=m.clock/m.duration
@@ -245,13 +246,14 @@ static func _beast(h,c:CanvasItem,p:Vector2,t:float)->void:
 	var sockets:Array=Frames.Sockets.CITADEL[index]
 	# Keep the heavy underside above the bridge while the leg motors
 	# absorb most of the vertical motion at the vulnerable breastplate.
-	var chassis:=Vector2(0.,-7.6-sin(m.age*3.))
+	var steps:=_steps(m)
+	var stride:float=TAU*m.x/19.
+	var chassis:=Vector2(0.,-7.6-sin(m.age*3.)+steps*.94*cos(2.*stride-.8))
 	var hip:=Vector2(sockets[0],sockets[1])+chassis
 	var shell:=Vector2(sockets[2],sockets[3])+chassis
 	var tilt:float=sockets[8]
 	var axis:=Vector2(m.side,1.)
 	var floor_y:float=8.-sin(m.age*3.)*2.
-	var steps:=_steps(m)
 	var profile:=floori(index/24.)
 	var beat:=index%24
 	var hue:Color=Patterns.color(h) if m.phase=="siege" else GOLD

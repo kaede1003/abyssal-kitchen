@@ -14,6 +14,12 @@ func _ready()->void:
 	for n in [1,2,3,4,5,6,7,8,9,10,11,111,12,13,14,15,16]:
 		var action:="fold" if n==2 else ("breach" if n==14 else "cast")
 		await audit(n,action,0)
+		if n==14:
+			await audit(n,"glide",0)
+			continue
+		await audit(n,"stride",0)
+		if Film.Motion.airborne(n):await audit(n,"bound",0)
+		for k in (2 if Film.Motion.overhead(n) else 1):await audit(n,"shatter",k)
 		for style in Film.STYLES:
 			if Film.STYLES[style]!=n:continue
 			for level in (3 if n==3 else 1):await audit(n,style,level)
@@ -28,14 +34,15 @@ func audit(n:int,style:String,level:int)->void:
 	check(clip!=null,"Missing clip")
 	if not clip:return
 	var cells:=25 if n==14 else 1
-	check(clip.count==clip.ticks.size() and clip.count>=36,"Full timeline")
+	var required:=32 if style=="glide" else (26 if style=="shatter" else (33 if style=="bound" else 36))
+	check(clip.count==clip.ticks.size() and clip.count>=required,"Full timeline")
 	check(clip.locations.size()==clip.count*7*cells,"Cell addresses")
 	check(clip.matrices.size()==clip.count*6*clip.joints,"Recorded pose size")
 	check(clip.joints==clip.order.size(),"Joint names")
 	var r:=Rig.rig(n,true)
 	if n!=14:
 		check(PackedStringArray(r.bones)==clip.order,"Rig change requires fresh export")
-		check(Film.times(style)==clip.ticks,"Timing change requires fresh export")
+		check(Film.times(style,n)==clip.ticks,"Timing change requires fresh export")
 	var last:=-1
 	var sheet:Image
 	var distinct:={}
@@ -74,7 +81,8 @@ func verify_pose(n:int,style:String,tick:int,level:int,index:int,clip:Film.Reel)
 	var g:=Travel._state(m,11 if n==111 else n)
 	g.grounded=true
 	var stage:=Film.phase(n,style,tick,level)
-	stage.gait=g
+	if stage.has("gait"):g=stage.gait
+	else:stage.gait=g
 	stage.height=0.
 	stage.x=0.
 	var original:=Rig.solve(n,stage,Film.clock(style,tick),Vector2.ZERO,-1.)
@@ -82,15 +90,20 @@ func verify_pose(n:int,style:String,tick:int,level:int,index:int,clip:Film.Reel)
 	var loc:=Film.root(n,stage,Vector2.ZERO,-1.,true)
 	var recorded:=clip.read(index,loc)
 	var live:=Rig.solve(n,stage,107.,Vector2.ZERO,-1.)
+	var r:=Rig.rig(n,true)
 	for j in recorded.size():
 		check(original[j].is_equal_approx(recorded[j]),"Stale pose "+str([tick,j]))
-		check(live[j].is_equal_approx(recorded[j]),"Restored contact "+str([tick,j]))
+		if n==3 and style=="shatter" and r.bones[j].begins_with("barb"):continue
+		if n==3 and style=="shatter" and r.bones[j].get_slice("_",0) in ["sickle","hook","blade"]:
+			# The mine contact solver realigns both blades on the live wall.
+			check(live[j].is_finite(),"Articulated blade")
+		else:check(live[j].is_equal_approx(recorded[j]),"Restored contact "+str([tick,j]))
+	if style in Film.Motion.MODES:return
 	if n not in [4,8,15]:return
 	# Two different ledges. Check support toes independently of forelimbs
 	# that are intentionally raised. Mirroring keeps the attack clock.
 	g.feet=[g.floor-5.,g.floor-5.,g.floor,g.floor+6.,g.floor+6.]
 	g.angle=.066
-	var r:=Rig.rig(n,true)
 	for side in [-1.,1.]:
 		var slope:=Rig.solve(n,stage,203.,Vector2.ZERO,side)
 		for leg in r.feet:

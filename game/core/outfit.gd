@@ -4,7 +4,7 @@ extends RefCounted
 const Habitats = preload("res://game/world/habitats.gd")
 const Catalog = preload("res://game/core/catalog.gd")
 const IDS := ["bit","mask","rod","lamp","shell","jet"]
-const LABEL := {"bit":"破层钻头","mask":"防毒面具","rod":"避雷针","lamp":"探照头灯","shell":"隔热甲","jet":"喷气背包"}
+const LABEL := {"bit":"破层钻头","mask":"防毒面具","rod":"避雷针","lamp":"随行探灯","shell":"隔热甲","jet":"喷气背包"}
 const LIMIT := [19,31,43,63,84,108,132,160,192]
 const FIELD_ONLY := ["carapace","antitoxin"]
 const SOURCES := {

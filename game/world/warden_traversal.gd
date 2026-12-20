@@ -1,12 +1,13 @@
 extends RefCounted
 ## Tile contacts and travel are simulation state, not offsets applied by
 ## the renderer. The same sole line drives the root, foot IK and shadows.
+const Footfalls = preload("res://game/world/warden_footfalls.gd")
 const Motion = preload("res://game/world/warden_motion.gd")
 const KIND := ["","leap","walk","dig","knuckle","cling","slide","float","bound",
 	"swim","fly","pack","raft","fly","dig","heavy","hang"]
 const SOLE := [0.,37.,39.,61.,54.,47.,37.,75.,49.,53.,56.,20.,41.,53.,18.,61.,56.]
 const SPAN := [0.,42.,61.,43.,53.,68.,60.,38.,55.,77.,51.,64.,46.,50.,36.,43.,33.]
-const STRIDE := [0.,42.,38.,48.,57.,66.,46.,70.,70.,115.,80.,66.,65.,92.,60.,45.,66.]
+const STRIDE := [0.,42.,38.,44.,57.,66.,46.,70.,64.,115.,80.,54.,65.,92.,60.,45.,66.]
 const SPEED := [0.,145.,72.,118.,115.,139.,77.,74.,184.,89.,158.,168.,89.,198.,143.,68.,104.]
 const GAP := [0.,68.,80.,38.,53.,65.,74.,51.,78.,96.,81.,53.,78.,72.,45.,67.,66.]
 const HIGH := [0.,62.,55.,67.,69.,62.,64.,67.,82.,63.,65.,37.,68.,66.,18.,82.,42.]
@@ -139,6 +140,18 @@ static func _measure(d,m:Dictionary,g:Dictionary,no:int,dt:float) -> void:
 		# A narrow hole under the belly is supported by the two flanks.
 		if absf(feet[1]-feet[3])<12. and feet[1]>p.y+7.:bed=minf(bed,feet[1])
 	g.floor=bed
+	# Probe absolute columns for foot placement. Interpolating five
+	# body-relative samples turns a tile edge into a moving ramp.
+	if Footfalls.Stride.supports(no) and not g.wet:
+		var first:=floori((p.x-g.span-38.)/20.)
+		var last:=floori((p.x+g.span+38.)/20.)
+		g.treads=[]
+		g.edge_x=20.*first-p.x
+		for cell in range(first,last+1):
+			var surface:=_floor(d,cell*20.+10.,p)
+			g.treads.append(surface if absf(surface-bed)<21. else bed)
+	else:
+		g.erase("treads")
 	var angle:=0.
 	if absf(feet[1]-feet[3])<=21. and not g.wet and (g.grounded or no==3):
 		angle=clampf(atan2(feet[3]-feet[1],g.span),-.24,.24)
@@ -365,6 +378,7 @@ static func pose(b,d,m:Dictionary,dt:float,prev:Vector2) -> void:
 		# creature still drops it. A cramped root can stand once it clears.
 		if n not in AIR and not g.get("portal",false):
 			_drop(d,m,g,n,dt,true)
+		if Footfalls.Stride.supports(n):Footfalls.advance(n,g,m.p.x-prev.x,b.face,dt,0.)
 		g.motion=Motion.sample(n,g,d.elapsed)
 		return
 	if m.state=="rebound" or airborne_cast:
@@ -393,8 +407,13 @@ static func pose(b,d,m:Dictionary,dt:float,prev:Vector2) -> void:
 	var travel:=absf(m.p.x-prev.x)
 	if travel>.01:g.direction=signf((m.p.x-prev.x)*b.face)
 	if g.action in ["fly","climb","perch","swim"]:travel=m.p.distance_to(prev)
+	var old_speed:float=g.speed
 	g.speed=move_toward(g.speed,minf(travel/dt,260.),dt*1140.)
-	g.phase=fposmod(g.phase+TAU*travel/g.stride,TAU)
+	if Footfalls.Stride.supports(n) and g.action!="climb":
+		Footfalls.advance(n,g,m.p.x-prev.x,b.face,dt,old_speed)
+	else:
+		if g.has("pins"):Footfalls._clear(g)
+		g.phase=fposmod(g.phase+TAU*travel/g.stride,TAU)
 	g.motion=Motion.sample(n,g,d.elapsed)
 
 

@@ -42,6 +42,10 @@ func valid()->bool:
 		if not (task.get(key) is int or task.get(key) is float) or not is_finite(task[key]):return false
 	if task.age<0 or task.duration<=0 or task.duration>8 or task.clock<0 or task.clock>task.duration:return false
 	if task.aim<0 or task.aim>task.span or task.cut<0 or task.cut>.45:return false
+	if task.has("flyback") or task.has("flight_start"):
+		if phase not in ["lure","pounce"] or task.get("flyback")!=.43:return false
+		if not (task.get("flight_start") is int or task.get("flight_start") is float):return false
+		if not is_finite(task.flight_start) or task.flight_start<0. or task.flight_start>task.span:return false
 	if task.crown<0 or task.crown>CROWN or task.sac<0 or task.sac>SAC or task.bugs<0 or task.bugs>3:return false
 	if (phase in ["trail","beetles"])!=(task.bugs>0):return false
 	if phase in ["quill","sac","feed"] and task.crown>0:return false
@@ -137,6 +141,9 @@ func target()->Vector2:
 func hunter()->Vector2:
 	var k:=progress()
 	var bob:=sin(task.age*4.)*3.2
+	if task.get("flyback",0.)>0. and task.clock<task.flyback:
+		var perch:=8.+(sin(task.age*2.1)*6. if task.phase=="lure" else 0.)
+		return at(lerpf(task.flight_start,perch,smoothstep(0.,task.flyback,task.clock)),bob)
 	match task.phase:
 		"lure","moth":return at(8.+sin(task.age*2.1)*6.,bob)
 		"pounce":return at(lerpf(8.,float(task.span),smoothstep(.51,1.,k)),bob)
@@ -198,6 +205,16 @@ func tip(d,p:Vector2)->String:
 
 
 func _begin(phase:String,span:=1.)->void:
+	# The next pounce can be armed on the very next tick if the pilot
+	# stays in the scent. Continue the return on its stationary wind-up
+	# instead of jumping back across the branch in a single frame.
+	var fly:bool=phase in ["lure","pounce"] and task.phase in ATTACKS
+	var from:float=(hunter().x-base().x)*task.side if fly else 0.
+	task.erase("flyback")
+	task.erase("flight_start")
+	if fly and from>18.:
+		task.flight_start=from
+		task.flyback=.43
 	task.erase("rescued")
 	task.phase=phase
 	task.clock=0.

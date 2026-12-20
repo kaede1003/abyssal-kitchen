@@ -336,7 +336,27 @@ static func cues(b, m: Dictionary) -> Dictionary:
 ## Solve in a centre-relative frame. This also lets defeat animations use
 ## the exact gait, contact points and tilt of the final live simulation tick.
 static func solve(no: int, s: Dictionary, t: float, center: Vector2, face: float) -> Array[Transform2D]:
-	var r := skeleton(no, s)
+	var r:=skeleton(no,s)
+	var bones:=_sample_pose(no,r,s,t,center,face)
+	var amount:=Reel.Transition.weight(s)
+	if amount<1.:
+		var prev:=_outgoing(s)
+		var start:=_sample_pose(no,r,prev,t,center,face)
+		Reel.Transition.mix_pose(r,start,bones,amount)
+		if Stride.supports(no) and not s.has("carapace"):
+			var stage:=Reel.frame(no,s) if s.has("take") else s
+			Stride.plant(no,r,bones,Reel.root(no,s,center,face,false),stage,center)
+	return bones
+
+
+static func _outgoing(s:Dictionary)->Dictionary:
+	var source:Dictionary=s.gait.join.source
+	var prev:={"gait":s.gait,"x":s.x,"height":s.height,"spin":s.spin,"walk":0.,"open":s.open,"q":0.,"hit":0.}
+	if source.style!="rest":prev.take=source
+	return prev
+
+
+static func _sample_pose(no:int,r:Skeleton,s:Dictionary,t:float,center:Vector2,face:float)->Array[Transform2D]:
 	if s.has("take"):
 		var recorded:=Reel.solve(no,r,s,center,face)
 		if not recorded.is_empty():return recorded
@@ -377,12 +397,14 @@ static func solve(no: int, s: Dictionary, t: float, center: Vector2, face: float
 	if no==3 and s.has("crush"):
 		preload("res://game/world/warden_fracture_pose.gd").align_blades(r,bones,s,center)
 	if no==3:Sickle.align(r,bones,s,t,center)
-	if not r.feet.is_empty():
-		Stride.plant(no,r,bones,plane,s,center)
 	if no==2:
+		# The shell is also the socket for the hip chains. Both the
+		# original frame and a terrain replant must start at this axle.
 		var cap:=r.bones.find("shell")
 		bones[cap]=bones[cap].translated_local(CarapaceArt.SADDLE)
 		bones[0]=bones[cap]
+	if Stride.supports(no):
+		Stride.plant(no,r,bones,plane,s,center)
 	return bones
 
 
@@ -401,11 +423,24 @@ static func paint(c: CanvasItem, beast, center: Vector2, t: float, s: Dictionary
 
 
 static func paint_layers(c:CanvasItem,no:int,r:Skeleton,bones:Array[Transform2D],s:Dictionary,t:float,ink:Color)->void:
+	var amount:=Reel.Transition.weight(s)
+	var now:=t
 	if s.has("take"):
 		var id:=Reel.index_of(no,s)
 		if id.x>=0:
 			t=Reel.clock(s.take.style,id.y)
-			s=Reel.phase(no,s.take.style,id.y,s.take.level)
+			s=Reel.frame(no,s)
+	if amount<1.:
+		# Carry the viewing angle of the painted depth planes through
+		# the same pose transition as the physical pivots.
+		var prev:=_outgoing(s)
+		if prev.has("take"):
+			var past:=Reel.index_of(no,prev)
+			if past.x>=0:
+				now=Reel.clock(prev.take.style,past.y)
+				prev=Reel.frame(no,prev)
+		s=s.duplicate()
+		s.outgoing={"pose":prev,"time":now,"weight":amount}
 	if no==15 and not r.feet.is_empty():Actions.kiln_link(c,r,bones,ink)
 	if no==3:Sickle.draw(c,r,bones,s,t,ink,false)
 	for skin in r.skins:
