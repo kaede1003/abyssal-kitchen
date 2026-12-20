@@ -101,9 +101,41 @@ static func _transfer(no:int,p:Dictionary,b:Dictionary)->void:
 	p.body[2]+=shift.y
 
 
+## The free hand swings about the *moving* shoulder, not the body's
+## centre. A chest turn leads the arm. The boughs catch up after the fist
+## has already struck, then recoil in the opposite direction.
+static func _orchard(p:Dictionary,b:Dictionary)->void:
+	var a:float=b.load
+	var h:float=b.impact
+	var wind:float=b.wind
+	var lead:float=b.lead
+	var tail:float=b.follow
+	var rebound:float=b["return"]
+	var lag:float=b.lag
+	var tuck:=sin(PI*a)*(1.-h)
+	var lift:=smoothstep(.26,1.,wind)
+	var drive:=maxf(lead,tail)
+	var emphasis:=smoothstep(0.,.33,maxf(maxf(a,drive),rebound))
+	var planted:float=clampf(a-h,-1.,1.)
+	var body:Array=p.body
+	body[0]=lerpf(body[0],.128*wind-.124*lead+.061*rebound,emphasis)
+	body[1]=lerpf(body[1],6.4*wind-10.2*lead-2.4*tail+2.8*rebound,emphasis)
+	body[2]=lerpf(body[2],4.5*tuck-4.7*lift+5.7*lead+3.3*tail-3.4*rebound,emphasis)
+	var chest:Array=p.chest
+	chest[0]=lerpf(chest[0],.23*wind-.153*lead-.054*tail+.06*rebound,emphasis)
+	chest[2]=lerpf(chest[2],-2.8*lift+1.8*lead,emphasis)
+	var angles:={"neck":-.11*wind+.14*lead-.13*tail,"jaw":-.29*lag+.09*tail,
+		"crown":-.16*lag+.21*h-.18*rebound,
+		"bough_l":-.29*lag+.23*tail-.12*rebound,"bough_r":.24*lag-.25*tail+.17*rebound,
+		"fruit_l":.31*planted+.16*lag+.21*rebound,"fruit_r":-.39*lag+.44*tail-.22*rebound}
+	for key in angles:p[key]=lerpf(p[key],angles[key],emphasis)
+
 static func apply(no:int,p:Dictionary,s:Dictionary,t:float)->void:
 	if not s.has("beat"):return
 	var b:Dictionary=s.beat
+	if no==4:
+		_orchard(p,b)
+		return
 	_transfer(no,p,b)
 	var a:float=b.load
 	var h:float=b.impact
@@ -125,11 +157,6 @@ static func apply(no:int,p:Dictionary,s:Dictionary,t:float)->void:
 				"sickle_l":-.61*a+.48*h,"sickle_r":.56*z-.49*h,
 				"hook_l":.39*force,"hook_r":-.33*whip,"blade_l":-.4*force,"blade_r":.42*whip,
 				"wing_l":.31*force,"wing_r":-.34*whip,"tail":.37*whip}
-		4:
-			p.body[1]+=2.*a-6.*h
-			p.body[2]+=3.*a+2.*h
-			angles={"chest":.076*force,"neck":-.13*whip,"crown":-.18*whip,
-				"bough_l":-.28*force,"bough_r":.31*whip,"fruit_l":.53*whip,"fruit_r":-.51*whip}
 		5:
 			angles={"spine":-.16*force,"coil":.24*force,"neck":.21*force,
 				"throat":-.12*whip,"jaw":-.23*z,"antler":-.17*whip,"loop":-.49*whip,"crest":.29*force}

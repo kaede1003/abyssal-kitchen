@@ -69,37 +69,79 @@ static func _arm(pose:Dictionary,side:String,lift:Vector3,low:float,lead:float,t
 	pose["barb_"+side]=0.
 
 
-static func _mantis(pose:Dictionary,s:Dictionary,t:float,score:Array,clock:float)->void:
+## A spur is a rigid spear below its knee. Bend the lower link to the
+## sampled floor instead of letting the diagonal body drive spear it.
+## The opposite side folds up for the passing step.
+static func _spur(p:Dictionary,s:Dictionary,left:bool,step:float)->void:
+	var g:Dictionary=s.gait
+	if not g.grounded:return
+	var limb:float=p.foot_l if left else p.foot_r
+	var side:=1. if left else -1.
+	var unit:=99./558.
+	var hip:=(Vector2(-59,114) if left else Vector2(4,128))*unit
+	var thigh:=(Vector2(-79,-33) if left else Vector2(81,10))*unit
+	var shaft:=(Vector2(-87,232) if left else Vector2(111,193))*unit
+	var rotation:float=p.body[0]
+	var root:=Vector2(p.body[1],p.body[2])
+	var knee:=root+(hip+thigh.rotated(limb)).rotated(rotation)
+	var ground_y:float=(g.get("floor",s.height+61.*g.scale)-s.height)/g.scale
+	var height:=clampf(ground_y,50.,66.)-knee.y-8.7*maxf(0.,side*step)
+	# The stilt starts to change direction before it reaches full extension.
+	var a:=asin(clampf(height/shaft.length(),.24,.982))
+	var bend:float=(PI-a if left else a)-shaft.angle()-rotation-limb
+	if left:p.spur_l=bend
+	else:p.spur_r=bend
+
+static func _mantis(pose:Dictionary,s:Dictionary,_t:float,score:Array,clock:float)->void:
 	var left:=_drive(clock,score,1)
 	var right:=_drive(clock,score,2)
-	var held:=maxf(left.x,right.x)
-	var slam:=maxf(left.z,right.z)
+	var slam:=maxf(left.z*left.x,right.z*right.x)
 	var both:=minf(left.x,right.x)
 	var load:=maxf(left.x*(1.-left.y),right.x*(1.-right.y))
 	var weight:=left.x*(1.-2.*left.y)-right.x*(1.-2.*right.y)
 	var low:=clampf((float(s.combo.low)+3.)/56.,-.75,1.)
-	var breath:=sin(t*5.7)
 	var core:=transfer(clock,score)
-	pose.body=[.054*weight-.058*slam+.074*(core.x-core.y),
-		1.8*load-3.5*slam+4.*core.x-6.*core.y+2.1*core.z,
-		2.1*load+3.1*core.x+2.8*core.y-2.1*core.z+.67*breath]
-	pose.thorax=.177*weight+.09*load-.23*slam
-	pose.neck=-.16*weight-.084*load+.14*slam
-	pose.crown=.157*weight+.16*sin(11.*t)*(.3+.7*held)
-	_arm(pose,"l",left,low,0.,t)
-	_arm(pose,"r",right,low,2.,t)
-	pose.wing_l=[.14*load+.21*both-.21*slam+.061*sin(14.*t),1.4,0.]
-	pose.wing_r=-.17*load-.16*both+.27*slam-.062*sin(14.*t-.25)
-	pose.hem_l=.22*weight-.18*load
-	pose.hem_r=.23*weight+.19*load
-	pose.tail=.16*weight+.21*load-.25*slam-.19*transfer(clock-.095,score).y
-	var step:=sin(s.gait.phase)*smoothstep(18.,135.,s.gait.speed)
-	pose.foot_l=.14*step-.084*weight+.12*load
-	pose.foot_r=-.16*step+.091*weight-.15*load
-	pose.spur_l=-.1*load+.12*step
-	pose.spur_r=.11*load-.14*step
-	pose.heel_l=.09*weight+.21*step
-	pose.heel_r=-.086*weight-.17*step
+	var lag:=transfer(clock-.085,score)
+	var lunge:=0.
+	var cross:=0.
+	var step:=0.
+	# A diagonal pass, the other shoulder's riposte, then both arms
+	# accelerate through the low target. The pelvis always leads.
+	for i in score.size():
+		var entry:Array=score[i]
+		var elapsed:float=clock-entry[0]
+		var duration:float=entry[1]
+		var hand:float=1. if entry[2]==1 else (-1. if entry[2]==2 else .0)
+		var accent:=smoothstep(-.23,-.085,elapsed)*(1.-smoothstep(-.06,duration*.43,elapsed))
+		var drive:=smoothstep(-.087,duration*.52,elapsed)*(1.-smoothstep(duration*.81,duration+.21,elapsed))
+		var snap:=smoothstep(duration*.51,duration,elapsed)*(1.-smoothstep(duration+.04,duration+.27,elapsed))
+		var finisher:=i==score.size()-1
+		lunge+=drive*(1.28 if finisher else .93)
+		cross+=hand*(accent-.81*drive+.21*snap)
+		step+=(hand if hand!=0. else (-1. if finisher else .84))*(accent-.67*drive)
+	# Keep both sharp edges on the intended trajectory while transferring
+	# weight from the coiled hind legs to the planted front leg.
+	pose.body=[.066*weight-.077*slam+.086*(core.x-core.y)+.034*cross,
+		2.6*load-2.6*slam+4.7*core.x-6.8*lunge+3.6*core.z,
+		1.5*load+3.7*core.x+3.4*lunge-3.*core.z-2.2*cross]
+	pose.thorax=.164*weight+.107*load-.226*slam+.077*cross
+	pose.neck=-.18*weight-.11*load+.176*slam-.07*cross
+	pose.crown=.18*weight+.175*lag.x-.17*lag.y+.11*lag.z
+	_arm(pose,"l",left,low,0.,clock)
+	_arm(pose,"r",right,low,2.,clock)
+	pose.wing_l=[.187*load+.23*both-.27*slam+.16*lag.z+.073*cross,1.4,0.]
+	pose.wing_r=-.18*load-.19*both+.31*slam-.17*lag.z+.082*cross
+	pose.hem_l=.225*weight-.22*load+.14*lag.y
+	pose.hem_r=.238*weight+.21*load-.16*lag.y
+	pose.tail=.15*weight+.231*load-.19*slam-.215*lag.y+.128*lag.z
+	pose.foot_l=.23*step-.081*weight+.145*load
+	pose.foot_r=-.251*step+.093*weight-.14*load
+	pose.spur_l=-.125*load+.164*step-.156*lag.y
+	pose.spur_r=.116*load-.177*step+.157*lag.y
+	pose.heel_l=.085*weight+.256*step+.13*lag.y
+	pose.heel_r=-.082*weight-.22*step-.14*lag.y
+	_spur(pose,s,true,step)
+	_spur(pose,s,false,step)
 
 
 static func _strike(no:int,pose:Dictionary,s:Dictionary,t:float,score:Array,clock:float)->void:
@@ -113,19 +155,27 @@ static func _strike(no:int,pose:Dictionary,s:Dictionary,t:float,score:Array,cloc
 	var core:=transfer(clock,score)
 	var lag:=transfer(clock-.105,score)
 	if no==8:
-		# Dip the chest and sweep the extended antler through the ground
-		# before the second spring. The planted hooves are solved last.
-		pose.body=[.128*wind-.235*hit+.05*flash+.061*core.z,4.*wind-8.*core.y+2.*core.z,
-			4.*core.x+5.*hit-3.*core.z]
-		pose.neck=.16*wind-.56*hit-.18*flash
-		pose.face=-.14*wind-.12*hit
-		pose.antler=.17*wind-.35*hit
+		# The first lunge is a deliberate rear, with a long gather. The
+		# returning lunge plants the other foot and drives lower and sooner.
+		var reply:=smoothstep(.66,.919,clock)
+		var gather:=wind*(1.-core.y)
+		var stride:=sin(PI*action.y)*action.x
+		var force:=1.+.13*reply
+		var spring:=core.x+flash*.4
+		pose.body=[.17*gather-.207*hit+.09*flash+.086*core.z-.044*stride*reply,
+			6.5*gather-9.4*core.y*force+4.3*core.z,
+			2.8*spring-3.8*gather+5.4*hit+2.1*stride*reply-3.6*core.z]
+		pose.neck=.17*wind-.568*hit-.13*flash-.09*stride*reply
+		pose.face=-.12*wind-.1*hit+.053*core.z
+		pose.ear=-.31*gather+.25*lag.y-.21*lag.z
+		pose.antler=.168*wind-.346*hit+.115*lag.z-.064*stride*reply
 		pose.horn=.08*wind-.13*hit
 		var pin:=Vector2(-20.,-100.)*(125./669.)
 		var drift:Vector2=(pin.rotated(-pose.neck)-pin)*.78
-		pose.mane=[-pose.neck+.12*hit+.09*flash,drift.x,drift.y]
-		pose.tail=.26*wind+.32*lag.y-.19*lag.z+.25*flash
-		pose.tassel=-.21*hit-.27*flash+.09*sin(10.*t)
+		pose.mane=[-pose.neck+.139*hit+.11*flash,drift.x,drift.y]
+		pose.tail=.3*wind+.31*lag.y-.288*lag.z+.21*flash
+		pose.tassel=-.29*hit-.32*flash+.18*lag.z
+		pose.tip=.32*core.x-.28*lag.y+.19*lag.z
 	else:
 		var near:=_drive(clock,score,1)
 		var far:=_drive(clock,score,2)

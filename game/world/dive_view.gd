@@ -34,6 +34,7 @@ var _airborne:=false
 var _landing_at:=-1.0
 var _pilot: Lighting.Figure
 const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
+var _shards: Lighting.Pass
 var _guardian: Lighting.Pass
 var _cutout: ImageTexture
 var _last_cells:=PackedByteArray()
@@ -50,6 +51,11 @@ func setup(screen) -> void:
 	material = stage_mat
 	# Ordering is part of the game. The cable crosses the guardian, and
 	# foreground water and visibility still cover every moving sprite.
+	_shards = _light.pass_layer(self, "ContactSpray", _draw_ordnance)
+	_shards.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var spray_mat := ShaderMaterial.new()
+	spray_mat.shader = CRISP_SHADER
+	_shards.material = spray_mat
 	_guardian = _light.pass_layer(self, "Guardian", _draw_guardian)
 	_guardian.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var guardian_mat := ShaderMaterial.new()
@@ -280,6 +286,7 @@ func _draw() -> void:
 			_box(rig,-5,-14,10,3,AMBER)
 			_box(rig,-2,-11,4,4,CREAM)
 	# The immense upper coil must never hide the pilot's escape route.
+	_shards.queue_redraw()
 	_guardian.queue_redraw()
 	dive.fauna.aftermath.paint(self,cam,t)
 	dive.fauna.aftermath.remains.display(_fallen,cam)
@@ -377,9 +384,9 @@ func _terrain_mask(c:CanvasItem,enabled:bool)->void:
 		var img:=Image.create_from_data(COLS,ROWS,false,Image.FORMAT_R8,bytes)
 		if _cutout==null:
 			_cutout=ImageTexture.create_from_image(img)
-			mat.set_shader_parameter("cave_cells",_cutout)
 		else:_cutout.update(img)
 		_last_cells=bytes
+	mat.set_shader_parameter("cave_cells",_cutout)
 	var size:=Vector2(COLS,ROWS)*20.
 	var base:Vector2=cam-Vector2(grid)*20.-global_position/global_scale
 	var rate:=Vector2.ONE/(size*global_scale)
@@ -394,6 +401,35 @@ func guardian_light()->Vector3:
 	var u:=smoothstep(.0,.17,r.clock)*(1.-smoothstep(.08,.26,r.clock-r.hit-r.follow))
 	var center:Vector2=boss.p.lerp(Vector2(r.x,r.y),.34)-Vector2(0.,16.)
 	return Vector3(center.x,center.y,.89*u)
+
+
+func ordnance(at:Vector2,normal:Vector2,hue:Color,surface:String,guard:bool)->void:
+	if not Rect2(-80,-80,640,430).has_point(at-cam):return
+	var fx:=impact_options()
+	var count:=0
+	var kick:=true
+	for other in _effects:
+		if other.kind!="ordnance":continue
+		count+=1
+		if other.age<.105:kick=false
+		if other.age<.065 and other.a.distance_squared_to(at)<13.*13.:return
+	if count>=16:return
+	var size:=.74 if guard or count>=5 else 1.
+	_effects.append({"kind":"ordnance","a":at,"normal":normal,"color":hue,"surface":surface,
+		"scale":size,"age":0.,"ttl":(.36 if surface=="air" else .54)*float(fx.get("duration",1.)),
+		"sparks":clampf(float(fx.get("sparks",1.)),0.,1.75)})
+	if kick and surface!="air" and not guard and Game.settings.get("motion",true):
+		_impulse=(_impulse-normal*119.*float(fx.get("shake",1.))).limit_length(425.)
+
+
+func _draw_ordnance(c:CanvasItem)->void:
+	var masked:=false
+	for e in _effects:
+		if e.kind!="ordnance":continue
+		if not masked:
+			_terrain_mask(c,true)
+			masked=true
+		ImpactArt.ordnance(c,cam,e)
 
 
 func _draw_guardian(c: CanvasItem) -> void:

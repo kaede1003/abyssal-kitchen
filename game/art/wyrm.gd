@@ -6,6 +6,7 @@ extends RefCounted
 const Rig = preload("res://game/world/warden_rig.gd")
 const Borer = preload("res://game/world/dive_borer.gd")
 const Motion=preload("res://game/art/wyrm_motion.gd")
+const Breach=preload("res://game/art/wyrm_reel.gd")
 const Chain = preload("res://game/art/wyrm_chain.gd")
 const TEMPER := Color("ff932d")
 const FLAME := Color("ff5e37")
@@ -178,11 +179,14 @@ func draw(squad, c: CanvasItem, t: float, m: Dictionary) -> void:
 	_ink = Color("ffb2a4") if m.hurt > 0.09 else Color.WHITE
 	var head_tint := _ink
 	_ink *= Color("d9deee")
-	_plates(c, camera, t)
+	var frame:=Breach.index(m)
+	if frame>=0:Breach.body(self,c,camera,frame,t)
+	else:_plates(c, camera, t)
 	c.draw_set_transform(Vector2.ZERO)
 	_joints(squad,c,m,cam,t)
 	_ink = head_tint
-	_skull(c, camera, t)
+	if frame>=0:Breach.head(self,c,camera,frame,head_tint)
+	else:_skull(c, camera, t)
 	if m.after > 0:
 		_impact(squad, c, m, cam)
 	if m.state == "charge":

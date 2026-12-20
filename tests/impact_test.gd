@@ -122,15 +122,35 @@ func _guardians()->void:
 		var segments:int=m.lanes.size()
 		g.strike(d.fauna,m)
 		var style:String=Art.ELEMENT[number]
-		check(_count(style)>0,"Initial "+style)
-		for j in 99:
+		# A shell pass and a falling ice round have physical travel time.
+		# Neither may leave a stationary impact at its destination on release.
+		var rolling:=m.has("carapace")
+		var flying:bool=segments>0 and m.lanes[0].has("airborne")
+		var splashed:=false
+		if rolling:
+			check(m.fired==1 and m.carapace.fold==1. and d.view._shake>0. and _count(style)==0,"Shell launch")
+		elif flying:
+			check(m.lanes[0].step==0. and _count(style)==0 and not d.view._effects.any(func(e):return e.kind=="ordnance"),"No early blast "+style)
+		else:
+			check(_count(style)>0,"Initial "+style)
+		for j in ceili(m.window/DT)+2:
 			m.timer=maxf(0,m.timer-DT)
 			g.resolve(d.fauna,m)
 			d.view.tick(DT)
+			if flying and not splashed:
+				splashed=d.view._effects.any(func(e):return e.kind=="ordnance")
 			if j==8 and number in [2,4,5,8,10,13,15,16]:await _capture("guardian-"+style)
 			if m.timer==0:break
+		if rolling:
+			check(m.carapace.distance>0. and m.carapace.fold==0.,"Roll followed by recovery")
+			segments=1+m.carapace.pass_no
+		if flying:
+			check(splashed and not m.lanes.any(func(l):return l.has("airborne")),"Blast on contact "+style)
+		var effects:int=d.view._effects.size()
+		var taken:float=d.taken
+		var position_before:Vector2=m.p
 		for j in 3:g.resolve(d.fauna,m)
-		check(m.fired==(1<<segments)-1,"No duplicate "+style)
+		check(m.fired==(1<<segments)-1 and effects==d.view._effects.size() and d.taken==taken and position_before==m.p,"No duplicate "+style)
 		for i in 90:d.view.tick(DT)
 		check(d.view._effects.is_empty(),style+" fades")
 		# Whole guardians have their own timed finale. Only broken shell

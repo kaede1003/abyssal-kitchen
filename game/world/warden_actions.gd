@@ -16,6 +16,12 @@ static func texture(stem:String)->Texture2D:
 
 
 static func sample(no:int,part:String,s:Dictionary,t:float)->int:
+	if s.has("take"):
+		var track=preload("res://game/world/warden_reel.gd")
+		var id:=track.index_of(no,s)
+		if id.x>=0:
+			t=track.clock(s.take.style,id.y)
+			s=track.phase(no,s.take.style,id.y,s.take.level)
 	var name:=key(no,part)
 	var count:int=Sheet.DATA[name][0]
 	if no==14:return posmod(roundi(s.get("turn",0.)),count)

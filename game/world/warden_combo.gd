@@ -241,7 +241,7 @@ static func contacts(b,d,m:Dictionary,dt:float)->void:
 	var frames:Array=b.get_meta("combo_skin")
 	frames.append({"p":m.p,"bones":bones,"points":points,"hands":hands,
 		"time":combo.clock,"flash":combo.flash,"beat":combo.active,"t":d.elapsed,
-		"pose":{"combo":{"style":combo.style,"clock":combo.clock,"low":combo.low,"flash":combo.flash}}})
+		"pose":{"take":stage.take,"combo":{"style":combo.style,"clock":combo.clock,"low":combo.low,"flash":combo.flash}}})
 	while frames.size()>13:frames.pop_front()
 
 

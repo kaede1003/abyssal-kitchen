@@ -175,7 +175,7 @@ func paint(art, beast, f, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) 
 	if m.brace: hue = SAFE
 	for i in m.lanes.size():
 		var lane: Dictionary = m.lanes[i]
-		if lane.has("cut") or lane.has("sweep"): continue
+		if lane.has("cut") or lane.has("sweep") or lane.has("step"): continue
 		var issued: bool = (m.fired & (1 << i)) != 0
 		# Each line owns its countdown, including reverse-order clock
 		# strikes. The last half-second always looks the same to the player.

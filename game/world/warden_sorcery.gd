@@ -3,6 +3,9 @@ extends RefCounted
 ## already crossed by that head can hurt or leave a trail, even on reload.
 const PEARL:=Color("fffadd")
 const Voice=preload("res://game/world/warden_sound.gd")
+const Surface=preload("res://game/world/warden_ordnance.gd")
+const Art=preload("res://game/art/warden_projectile_art.gd")
+const MOVING:=["cap","drip","rock","shard","bone","cinder","shell","spray"]
 const GLOW:=[Color("ff86c8"),Color("afa0ff"),Color("7ffcff")]
 
 
@@ -57,77 +60,111 @@ static func prepare(b,f,m:Dictionary)->bool:
 static func _point(no:int,l:Dictionary,u:float,i:int)->Vector2:
 	var a:=Vector2(l.x,l.y)
 	var b:=Vector2(l.u,l.v)
+	if l.shape!="storm":
+		return a.lerp(b,u*(.51+.49*u) if l.shape in ["cap","rock","cinder","drip","bone"] else u)
 	var offset:=0.
 	if no==7 and i!=7:offset=sin(u*PI)*u*69.
 	if no==10:offset=sin(u*TAU*1.6)*7.*(1. if i%2 else -1.)
 	return a.lerp(b,u)+a.direction_to(b).orthogonal()*offset
 
 
-static func advance(b,f,m:Dictionary,age:float)->void:
+static func _tint(no:int,lane:Dictionary,i:int,guard:bool)->Color:
+	if guard:return Color("82ffe3")
+	if no==10:return GLOW[i%3]
+	if no==7:return Color("ef83ff")
+	if no==16:return Color("ffb849")
+	if no==15 and lane.shape=="shell":return Art.COLOR.cinder
+	return Art.COLOR.get(lane.shape,PEARL)
+
+
+static func moving(m:Dictionary,lane:Dictionary)->bool:
+	# Keep chained ground sweeps, cuttable anchors and their exact
+	# simultaneous timings separate from independent flying ammunition.
+	if m.has("tactic") or lane.has("sweep") or lane.shape not in MOVING:return false
+	return Vector2(lane.u-lane.x,lane.v-lane.y).length_squared()>100.
+
+
+static func _finish(b,f,m:Dictionary,i:int,hit:Dictionary,point:Vector2,ray:Vector2,pending:Array[Vector2i])->void:
+	m.fired|=1<<i
+	var lane:Dictionary=m.lanes[i]
+	lane.erase("airborne")
 	var d=f.dive
-	for i in m.lanes.size():
-		var l:Dictionary=m.lanes[i]
-		if m.fired&(1<<i) or age<l.delay:continue
-		var until:=clampf((age-l.delay)/l.span,0.,1.)
-		if l.step==0. and until>0.:
-			Voice.play(b.no,"attack",Vector2(l.x,l.y),d.actor,-1. if l.delay<.1 else -4.,"volley")
-		# Bound segment length independently of frame rate or catch-up.
-		while l.step<until:
-			var a:=_point(b.no,l,l.step,i)
-			l.step=minf(until,l.step+.024)
-			var end:=_point(b.no,l,l.step,i)
-			var p:Vector2=f._trace(a,end-a,a.distance_to(end))
-			var cell:Vector2i=d.tile_at(p)
-			var blocked:bool=d.cave.solid(cell.x,cell.y) or p.distance_squared_to(end)>.01
-			var near:=a if p==a else Geometry2D.get_closest_point_to_segment(d.actor,a,p)
-			if not m.grazed and not m.brace and d.actor.distance_to(near)<l.r and f._visible(near,d.actor):
+	var hue:=_tint(b.no,lane,i,m.brace)
+	var at:Vector2=hit.get("at",point)
+	var normal:Vector2=hit.get("normal",-ray)
+	if not hit.is_empty():
+		Surface.shake(d,hit,ray)
+		Voice.play(b.no,"impact",at,d.actor,-3. if i==0 else -5.,"impact")
+		# Only supports the original gate casts could already reach may
+		# break. A storm, field cast, plant or structure never digs a hole.
+		if not m.has("storm") and not m.has("field_boss") and hit.kind=="stone":
+			var cell:Vector2i=f._support_at(at-normal*.2,-normal)
+			if cell==hit.cell and cell!=d.NONE and not pending.has(cell):pending.append(cell)
+	if d.view.has_method("ordnance"):
+		d.view.ordnance(at,normal,hue,hit.get("kind","air"),m.brace)
+	elif not hit.is_empty():
+		d.view.burst(at,hue,8,59.)
+
+
+static func fly(b,f,m:Dictionary,i:int,age:float,pending:Array[Vector2i])->void:
+	var d=f.dive
+	var lane:Dictionary=m.lanes[i]
+	if not lane.has("step"):
+		# The old fired bit still records release. An extra marker owns
+		# just this moving head until contact, including a frame-zero save.
+		m.fired|=1<<i
+		lane.airborne=true
+		lane.step=0.
+		# Fit flight and recoil into the same reserved beat. In particular
+		# the second leg of a lava shell starts only after the first ends.
+		lane.span=.20 if lane.shape=="shell" and b.no==15 else .31
+		Voice.lane(b.no,m,i,Vector2(lane.x,lane.y),d.actor)
+	var until:=clampf((age-lane.delay)/lane.span,0.,1.)
+	if m.has("storm") and lane.step==0. and until>0.:
+		Voice.play(b.no,"attack",Vector2(lane.x,lane.y),d.actor,-1. if lane.delay<.1 else -4.,"volley")
+	var radius:=clampf(float(lane.r)*.79,4.,9.)
+	# Subdivide a curved flight independently of the simulation rate.
+	# Each subsegment sweeps the full body and resolves at most one face.
+	while lane.step<until:
+		var a:=_point(b.no,lane,lane.step,i)
+		var next:=minf(until,lane.step+.024)
+		var end:=_point(b.no,lane,next,i)
+		var hit:=Surface.trace(d,a,end,radius)
+		var p:Vector2=hit.get("center",end)
+		var near:=a if a.is_equal_approx(p) else Geometry2D.get_closest_point_to_segment(d.actor,a,p)
+		lane.step=next
+		if not m.grazed and not m.brace and d.actor.distance_to(near)<=lane.r:
+			if (hit.is_empty() or (d.actor-hit.at).dot(hit.normal)>=0.) and f._visible(near,d.actor):
 				b.contact(f,m,a)
-			if blocked or l.step>=1.:
-				m.fired|=1<<i
-				if blocked:d.view.burst(p,PEARL,5,41.)
-				break
+		if not hit.is_empty() or next>=1.:
+			_finish(b,f,m,i,hit,p,a.direction_to(end),pending)
+			break
 
 
-static func _wings(stage,c:CanvasItem,p:Vector2,dir:Vector2,t:float,tone:Color)->void:
-	var span:=3.4+2.2*sin(t*23.)
-	for side in [-1.,1.]:
-		var n:Vector2=dir.orthogonal()*side
-		var tip:=p+n*span+dir*3.
-		var lower:=p+n*(span*.79)-dir*4.
-		c.draw_colored_polygon(PackedVector2Array([p,tip,tip-dir*3.,p+n*1.6-dir*.7,lower,lower-n*2.]),tone)
-		c.draw_line(p,tip,Color(PEARL,.87),.84)
-	stage.glint(c,p,2.,PEARL)
+static func advance(b,f,m:Dictionary,age:float)->void:
+	var pending:Array[Vector2i]=[]
+	for i in m.lanes.size():
+		if m.fired&(1<<i) or age<m.lanes[i].delay:continue
+		fly(b,f,m,i,age,pending)
 
 
 static func paint(stage,c:CanvasItem,b,m:Dictionary,cam:Vector2,t:float)->void:
-	if m.state!="strike" or not m.has("storm"):return
+	if m.state!="strike" or m.get("lanes",[]).is_empty():return
 	for i in m.lanes.size():
 		var l:Dictionary=m.lanes[i]
-		if l.step<=0. or m.fired&(1<<i):continue
-		var hue:Color=GLOW[i%3] if b.no==10 else (Color("ffb849") if b.no==16 else Color("ef83ff"))
-		if m.brace:hue=Color("82ffe3")
+		if not l.has("step") or l.step<=0. or (m.fired&(1<<i) and not l.has("airborne")):continue
+		var hue:=_tint(b.no,l,i,m.brace)
 		var p:=_point(b.no,l,l.step,i)-cam
+		if not Rect2(-99,-103,678,476).has_point(p):continue
 		var dir:=(_point(b.no,l,l.step+.01,i)-cam-p).normalized()
 		var tail:=p
-		for j in range(1,10):
-			var u:=maxf(0.,l.step-j*.016)
+		var motion:bool=Game.settings.get("motion",true)
+		for j in range(1,10 if motion else 4):
+			var u:=maxf(0.,l.step-j*.017)
 			var at:=_point(b.no,l,u,i)-cam
-			var fade:=1.-j*.1
-			c.draw_line(tail,at,Color(hue,fade*.29),7.*fade)
-			c.draw_line(tail,at,Color(hue.lerp(PEARL,.49),fade),2.2*fade)
+			var fade:=1.-j*(.1 if motion else .25)
+			c.draw_line(tail,at,Color(hue,fade*.24),9.*fade)
+			c.draw_line(tail,at,Color(hue.lerp(PEARL,.44),fade),2.7*fade)
 			tail=at
 			if u<=0.:break
-		stage.halo(c,p,16.,hue,.68)
-		match b.no:
-			10:_wings(stage,c,p,dir,t+i,hue)
-			7:
-				for k in 4:
-					var ray:=Vector2.from_angle(t*5.+k*PI*.5+i)
-					c.draw_circle(p+ray*3.,1.9,hue)
-				c.draw_circle(p,2.,PEARL)
-			16:
-				var star:=PackedVector2Array()
-				for k in 12:
-					star.append(p+Vector2.from_angle(k*TAU/12.+t*4.)*(7. if k%2 else 3.))
-				c.draw_colored_polygon(star,hue)
-				stage.glint(c,p,5.,PEARL)
+		Art.head(c,b.no,l,p,dir,t+i,hue,motion)

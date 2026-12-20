@@ -220,6 +220,37 @@ static func cycle(no: int, g: Dictionary, lag: float) -> float:
 	return fposmod(float(g.phase)/TAU + lag + (.29 if no==111 else 0.), 1.)
 
 
+## The painted arm is a rigid plate with a fixed shoulder-to-knuckle
+## length. Rotate that lever about the chest socket even during the
+## upswing. Solve its descending arc against the sampled ground before
+## lowering the fist, instead of shortening the upper arm to reach it.
+static func _hammer(r,bones:Array[Transform2D],plane:Transform2D,upper:int,s:Dictionary,center:Vector2,rest:Vector2)->Vector2:
+	var g:Dictionary=s.gait
+	var beat:Dictionary=s.beat
+	var k:float=g.scale
+	var shoulder:Vector2=plane.affine_inverse()*(bones[r.parent[upper]]*r.pivot[upper])
+	var toe:int=r.feet[upper][1]
+	var radius:float=r.pivot[upper].distance_to(r.tip[toe])
+	var x:float=shoulder.x-32.
+	var floor_y:=rest.y
+	for j in 3:
+		var dx:=plane.origin.x-center.x+plane.x.x*x
+		floor_y=(ground(g,dx)-s.height+center.y-plane.origin.y)/k
+		var dy:=clampf(floor_y-shoulder.y,-radius,radius)
+		x=shoulder.x-sqrt(maxf(0.,radius*radius-dy*dy))
+	var plant:=Vector2(x,floor_y)
+	var raise:float=beat.load
+	var impact:float=beat.impact
+	var amount:=smoothstep(.0,.42,maxf(raise,impact))
+	var stance:=rest.lerp(plant,smoothstep(.03,.83,impact))
+	var sweep:=smoothstep(.0,1.,raise)
+	var angle:=lerpf((stance-shoulder).angle(),4.69,sweep)
+	var at:=shoulder+Vector2.from_angle(angle)*radius
+	# Hold the fist on the actual ledge after impact, including a step
+	# just outside the lever's reach. The support hand never leaves it.
+	at=at.lerp(stance,1.-smoothstep(0.,.075,raise))
+	return rest.lerp(at,amount)
+
 static func plant(no: int,r,bones: Array[Transform2D],plane: Transform2D,s: Dictionary,center: Vector2) -> void:
 	var g: Dictionary = s.gait
 	var k: float = g.scale
@@ -240,6 +271,25 @@ static func plant(no: int,r,bones: Array[Transform2D],plane: Transform2D,s: Dict
 		var u := cycle(no,g,leg[3])
 		var sweep := maxf(0.,(u-support)/(1.-support))
 		var x: float = leg[2] + (u-support*.5-smoothstep(0.,1.,sweep))*span*speed*direction
+		var paw_lift:=0.
+		if no==8 and s.has("combo") and not air:
+			# Alternating forelegs lead the two landings. Do this before
+			# sampling the floor so extended hooves find the correct ledge.
+			var clock:float=s.combo.clock
+			var near:bool=leg[3]<.28
+			for pass_no in 2:
+				var offbeat:=near==(pass_no==1)
+				var age:=clock-(1.21 if pass_no else .31)
+				var lead:=age+(.052 if offbeat else 0.)
+				var up:=smoothstep(-.37,-.12,lead)*(1.-smoothstep(.005,.151,lead))
+				var push:=smoothstep(-.07,.123,lead)*(1.-smoothstep(.249,.49,lead))
+				if front:
+					x+=(4.5 if offbeat else 6.8)*up-(4.2 if offbeat else 12.6)*push
+					paw_lift+=up*(9. if offbeat else 16.)
+				else:
+					x+=push*(3.5 if offbeat else 1.8)-up*3.
+		if no==4 and s.has("beat") and front and r.bones[upper]=="far":
+			x+=9.*float(s.beat.lead)-6.*float(s.beat.wind)
 		var dx := plane.origin.x-center.x-face*x*k
 		var y := (ground(g,dx)-float(s.height)+center.y-plane.origin.y)/k
 		var curve: float = pow(maxf(0.,sin(PI*sweep)),1.45)*speed
@@ -277,16 +327,19 @@ static func plant(no: int,r,bones: Array[Transform2D],plane: Transform2D,s: Dict
 			y = lerpf(clampf(hold.y,home-21.,home+20.),y,flight)
 		else:
 			y = clampf(y,home-21.,home+20.) - curve*float(CLEAR[no])
-			if no==4 and upper==r.bones.find("arm"):
-				# One planted fist supports the ape during its overhead swing.
-				var raise:float=s.get("beat",{}).get("load",s.q)
-				var smash:float=s.get("beat",{}).get("impact",s.hit)
-				x -= 22.*raise+28.*smash
-				y -= 48.*raise
-				angle += .38*raise-.21*smash
+			if no==4 and s.has("beat") and upper==r.bones.find("arm"):
+				var at:=_hammer(r,bones,plane,upper,s,center,Vector2(x,y))
+				var socket:Vector2=plane.affine_inverse()*(bones[r.parent[upper]]*r.pivot[upper])
+				var axis:Vector2=tip-r.pivot[upper]
+				angle=axis.angle_to(at-socket)
+				x=at.x
+				y=at.y
 			if no==1:
 				x += side*3.*float(s.q)
-			if no==8 and front:
+			if no==8 and front and s.has("combo"):
+				y-=paw_lift
+				angle+=paw_lift*.023
+			elif no==8 and front:
 				y -= 11.*float(s.q)
 				x += 4.*float(s.q)-4.*float(s.hit)
 		if s.has("crush") and front and no in [4,8]:

@@ -220,3 +220,72 @@ static func _signature(c:CanvasItem,style:String,a:Vector2,p:Vector2,col:Color,v
 				else:
 					c.draw_circle(pt,size,Color(col,.6*alpha))
 				Stage.dot(c,pt,size*.45,light)
+
+## Fragments leave the struck face. The art sits in the terrain-masked
+## combat pass so the far side of a one-tile wall stays perfectly dark.
+static func ordnance(c:CanvasItem,cam:Vector2,e:Dictionary)->void:
+	var p:Vector2=e.a-cam
+	var u:=clampf(e.age/e.ttl,0.,1.)
+	var fade:=1.-smoothstep(.14,1.,u)
+	if fade<.04:return
+	var hue:Color=e.color
+	var n:Vector2=e.normal
+	var side:=n.orthogonal()
+	var quiet:bool=not Game.settings.get("motion",true)
+	var air:bool=e.surface=="air"
+	var scale:float=e.scale
+	var spread:float=scale*(23. if air else 39.)
+	var wave:=1.-pow(1.-u,3.25)
+	var ink:=Color(hue,fade)
+	var pale:=Color(IVORY,.9*fade)
+	Stage.halo(c,p+n*2.,spread*(.76 if quiet else 1.42),hue,fade*(.38 if quiet else .7))
+	if quiet:
+		Stage.dot(c,p,2.8*scale,pale)
+		for i in 4:
+			var ray:=n.rotated((i-1.5)*.73)
+			_spike(c,p+ray*2.,ray*spread*.45,1.23*scale,ink)
+		return
+	# A short white core, then a broken pressure crest narrowing to its
+	# two tips. Atmospheric expiry has no stone or ricochet.
+	var flare:=1.-smoothstep(.04,.42,u)
+	if flare>0.:
+		Stage.glint(c,p,8.*scale*flare,pale)
+		for i in 7:
+			var dir:=n.rotated((i-3)*.51)
+			var len:=spread*flare*(.37 if i%2 else .62)
+			_spike(c,p,dir*len,2.65*scale*flare,ink)
+			_spike(c,p,dir*len*.75,1.18*scale*flare,pale)
+	if not air and u<.64:
+		var reach:=spread*(.18+wave)
+		for s:float in [-1.,1.]:
+			var last:=p+n*reach*.61
+			for i in range(1,9):
+				var v:=i*PI/17.
+				var tip:=p+n*cos(v)*reach*.61+side*s*sin(v)*reach
+				if i!=5:
+					c.draw_line(last,tip,Color(hue,(.66-i*.038)*fade),2.4-.15*i)
+					c.draw_line(last+n,tip+n,Color(IVORY,.64*fade),.85)
+				last=tip
+	var tone:Color=Color("a38889")
+	match e.surface:
+		"leaf":tone=Color("a7ea6b")
+		"wood":tone=Color("df9348")
+		"bronze":tone=Color("ffc260")
+		"crystal":tone=Color("8defff")
+	var count:=roundi((8. if air else 21.)*e.sparks*scale)
+	var seed:=fposmod(e.a.x*.032+e.a.y*.057,1.)
+	for j in count:
+		var f:=fposmod(j*.618+seed,1.)
+		var ray:=n.rotated(sin(j*39.2+seed)*(PI if air else 1.37))
+		var tip:=p+ray*(spread*(.25+f)*wave)+Vector2.DOWN*(u*u*29.*scale)
+		if not air and j%3==0:
+			var turn:=ray.rotated(u*(5.+f*12.))
+			var w:=turn.orthogonal()
+			var r:=maxf(.55,(1.6+f*1.76)*scale*fade)
+			var shape:=PackedVector2Array([tip-turn*r,tip-w*r*.88,tip+turn*r*1.64,tip+w*r*.62])
+			c.draw_colored_polygon(shape,Color(tone.darkened(.36),fade))
+			c.draw_colored_polygon(PackedVector2Array([shape[1],tip,shape[2]]),Color(tone,fade))
+			c.draw_line(shape[1],shape[2],pale,.69)
+		else:
+			_spike(c,tip,-ray*(3.+8.*f)*fade,1.18*scale*fade,ink)
+			Stage.dot(c,tip,(.54+f)*fade,pale)

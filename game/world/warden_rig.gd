@@ -9,6 +9,7 @@ const CastPose = preload("res://game/world/warden_performance.gd")
 const Stride = preload("res://game/world/warden_stride.gd")
 const CarapaceArt = preload("res://game/world/warden_shell_art.gd")
 const Actions=preload("res://game/world/warden_actions.gd")
+const Reel=preload("res://game/world/warden_reel.gd")
 const Sickle=preload("res://game/world/warden_sickle.gd")
 const KEEPER := "res://game/art/keepers/"
 const STEP := 4.2
@@ -328,6 +329,7 @@ static func cues(b, m: Dictionary) -> Dictionary:
 		s.hit=stroke.y
 	if m.has("crush"):s.crush=m.crush
 	CastPose.cues(m,s,b.fraction)
+	Reel.take(b.no,s,m)
 	return s
 
 
@@ -335,6 +337,9 @@ static func cues(b, m: Dictionary) -> Dictionary:
 ## the exact gait, contact points and tilt of the final live simulation tick.
 static func solve(no: int, s: Dictionary, t: float, center: Vector2, face: float) -> Array[Transform2D]:
 	var r := skeleton(no, s)
+	if s.has("take"):
+		var recorded:=Reel.solve(no,r,s,center,face)
+		if not recorded.is_empty():return recorded
 	var root := Transform2D(s.spin, Vector2(-face, 1), 0., center)
 	if not s.has("gait"):
 		var base:=sample(no,t,s.q,s.hit,s.open,s.walk)
@@ -390,11 +395,17 @@ static func paint(c: CanvasItem, beast, center: Vector2, t: float, s: Dictionary
 		if no==2 and CarapaceArt.sealed(s):
 			CarapaceArt.turn(c,s.carapace,center,ink)
 			continue
+		if s.has("take") and Reel.draw(c,no,r,bones,s,center,beast.face,ink):continue
 		paint_layers(c,no,r,bones,s,t,ink)
 	return bones
 
 
 static func paint_layers(c:CanvasItem,no:int,r:Skeleton,bones:Array[Transform2D],s:Dictionary,t:float,ink:Color)->void:
+	if s.has("take"):
+		var id:=Reel.index_of(no,s)
+		if id.x>=0:
+			t=Reel.clock(s.take.style,id.y)
+			s=Reel.phase(no,s.take.style,id.y,s.take.level)
 	if no==15 and not r.feet.is_empty():Actions.kiln_link(c,r,bones,ink)
 	if no==3:Sickle.draw(c,r,bones,s,t,ink,false)
 	for skin in r.skins:

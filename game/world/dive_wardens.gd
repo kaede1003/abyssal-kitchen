@@ -12,6 +12,7 @@ const Carapace = preload("res://game/world/warden_shell.gd")
 const Combo = preload("res://game/world/warden_combo.gd")
 const Voice = preload("res://game/world/warden_sound.gd")
 const Sorcery = preload("res://game/world/warden_sorcery.gd")
+const Laser = preload("res://game/world/warden_laser.gd")
 const Counter = preload("res://game/world/gate_counter.gd")
 const District = preload("res://game/world/district_ward.gd")
 const Stage = preload("res://game/world/warden_stage.gd")
@@ -116,6 +117,7 @@ func pose(d, m: Dictionary, dt: float) -> void:
 	m.counter = maxf(0, float(m.counter) - dt)
 	m.after = maxf(0, float(m.after) - dt)
 	var active: bool = m.state == "charge" or m.state == "strike"
+	if not active:m.erase("laser")
 	fraction = (clampf(1.0 - m.timer / maxf(0.01, m.duration), 0.0, 1.0)
 		if m.state == "charge" else (1.0 if m.state == "strike" else 0.0))
 	if no==2 and Carapace.active(m):
@@ -263,6 +265,7 @@ func prepare(f, m: Dictionary) -> void:
 	var d = f.dive
 	m.erase("tell")
 	m.erase("storm")
+	m.erase("laser")
 	m.pattern = PATTERNS[no]
 	m.lanes = []
 	m.fired = 0
@@ -285,7 +288,9 @@ func prepare(f, m: Dictionary) -> void:
 	if Combo.prepare(self,f,m):
 		return
 	var gate:=not m.has("field_boss")
-	if (gate and District.prepare(self,f,m)) or Tactics.prepare(self,f,m) or (gate and Pursuit.prepare(self,f,m)):
+	if (gate and District.prepare(self,f,m)) or Laser.prepare(self,f,m):
+		return
+	if Tactics.prepare(self,f,m) or (gate and Pursuit.prepare(self,f,m)):
 		return
 	if Sorcery.prepare(self,f,m):
 		return
@@ -426,6 +431,7 @@ func _support(f, lane: Dictionary, segment: Array[Vector2]) -> Vector2i:
 
 func supports(f, m: Dictionary) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
+	if m.has("laser"):return result
 	for lane in m.lanes:
 		var cell := _support(f, lane, capsule(f, lane))
 		if cell != f.dive.NONE and not result.has(cell):
@@ -486,6 +492,9 @@ func resolve(f, m: Dictionary) -> void:
 		Carapace.resolve(self,f,m)
 		return
 	if m.has("combo"):return
+	if m.has("laser"):
+		Laser.advance(self,f,m)
+		return
 	var d = f.dive
 	var time := float(m.window) - float(m.timer)
 	if m.has("storm"):
@@ -494,7 +503,10 @@ func resolve(f, m: Dictionary) -> void:
 	var pending: Array[Vector2i] = []
 	for i in m.lanes.size():
 		var lane: Dictionary = m.lanes[i]
-		if m.fired & (1 << i) or time + 0.0001 < float(lane.delay):
+		if (m.fired & (1 << i) and not lane.has("airborne")) or time + 0.0001 < float(lane.delay):
+			continue
+		if Sorcery.moving(m,lane):
+			Sorcery.fly(self,f,m,i,time,pending)
 			continue
 		m.fired |= 1 << i
 		if Tactics.resolve(self,f,m,i):continue
@@ -529,6 +541,7 @@ func finish(f, m: Dictionary) -> void:
 		return
 	m.erase("combo")
 	m.erase("storm")
+	m.erase("laser")
 	if not m.grazed:
 		m.counter = 1.2 if no in [4, 5, 9, 16] else 0.88
 		if m.has("fury"):
@@ -549,5 +562,6 @@ func draw(f, c: CanvasItem, t: float, m: Dictionary) -> void:
 	_stage.draw(self, f, c, t, m)
 	Tactics.draw(self,c,m,f.dive.view.cam,t)
 	Sorcery.paint(_stage,c,self,m,f.dive.view.cam,t)
+	if m.has("laser"):Laser.paint(_stage,c,self,f,m,f.dive.view.cam)
 	Combo.draw(self,c,m,f.dive.view.cam,t)
 	District.draw(c,m,m.p-f.dive.view.cam,t)
