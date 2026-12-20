@@ -228,10 +228,9 @@ func gather(d, cam: Vector2) -> void:
 		var power := .58 if kind=="lava" else .26 if block.fluid else .51
 		var origin: Vector2 = block.origin+Vector2(10,21-block.height if block.fluid else 10)
 		_source(origin,float(RADIUS.get(kind,45)),Stone.LIGHT[kind],power)
-	if "survey_orb" in d.view and d.view.survey_orb.active:
-		var orb=d.view.survey_orb
-		_source(orb.position,79,orb.BEAM,.61)
-	else:
+	# The raised lamp lights the actual visible pixels in the survey
+	# pass. A second omnidirectional bulb would leak through thin walls.
+	if not ("survey_orb" in d.view and d.view.survey_orb.active):
 		_source(d.actor+Vector2(d.facing*2,-6),79,Color("ffdb96"),.61)
 	# Light the nearby helmet, fauna and equipment with the same hue as
 	# the actual hit. Ignore events outside the visible layer.
@@ -330,6 +329,13 @@ func _light(actor: Figure, d, at: Vector2) -> void:
 		rgb += Vector3(color.r,color.g,color.b)*weight
 		direction += v.normalized()*weight
 		energy += weight
+	# The orb's mount has a guaranteed clear line to the backpack.
+	# Retain only the gentle enamel rim on the pilot under the visor mask.
+	if pilot and "survey_orb" in d.view and d.view.survey_orb.active:
+		var v:Vector2=d.view.survey_orb.position-at
+		direction+=v.normalized()*.49
+		rgb+=Vector3(.51,.46,.35)
+		energy+=.46
 	actor.target_axis=direction.normalized() if direction.length_squared()>.0005 else actor.previous_axis
 	var emit := rgb/maxf(.2,maxf(rgb.x,maxf(rgb.y,rgb.z)))
 	actor.target_light=Vector4(emit.x,emit.y,emit.z,minf(.94,energy))

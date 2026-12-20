@@ -8,7 +8,7 @@ const Commands=preload("res://game/replay/actions.gd")
 const Nav=preload("res://game/core/navigation.gd")
 const Shift=preload("res://game/food/shift.gd")
 const Kit=preload("res://game/core/outfit.gd")
-const Names:={0:"寻矿与采鲜",26:"镜钳岩蟹",48:"月白蚌",58:"逐金鼹王",72:"毒沼琥珀",92:"焚脉傀儡",115:"焰心果",144:"古门 · 断层吞掘者",209:"失重船坞 · 旧日回声"}
+const Names:={0:"寻矿与采鲜",26:"镜钳岩蟹",48:"月白蚌",58:"逐金鼹王",72:"毒沼琥珀",92:"焚脉傀儡",115:"焰心果",144:"古门 · 断层吞掘者",209:"夜航专列 · 潮汐信标与雷帆螳虾",223:"千门沉城 · 负城巨螯"}
 const Sections:={"intro":"胡椒号迫降","ending":"重燃引擎","credits":"制作名单与结局","space":"无尽航行 · 驶往外环","landing":"新星球着陆"}
 var source:=""
 var target:=""
@@ -181,7 +181,7 @@ func _cinema(part:Dictionary)->void:
 		"intro":part.ticks=960
 		"ending":part.ticks=336
 		"credits":
-			part.ticks=650
+			part.ticks=48*60
 			part.events.append([part.ticks,"key",[KEY_ENTER]])
 		"space":
 			var copy:Dictionary=part.state.duplicate(true)

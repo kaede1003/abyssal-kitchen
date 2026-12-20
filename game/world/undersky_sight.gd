@@ -19,6 +19,7 @@ uniform vec2 camera;
 // enable targeting through a wall, or sample unexplored pixels.
 uniform vec3 strike_light = vec3(0.0);
 uniform vec3 velvet=vec3(.025,.064,.104);
+"""+preload("res://game/world/survey_light.gd").BEAM+"""
 void fragment() {
 	vec2 world = camera + UV * vec2(480.0, 270.0);
 	vec2 bounds = vec2(textureSize(chart, 0));
@@ -52,6 +53,7 @@ void fragment() {
 			result = mix(vec3(0.027), mix(memory, source, glow), contour);
 		} else {
 			float rim = smoothstep(0.5, 0.98, transition.r);
+			if (survey_focus.x>0.0) { source=survey(source,world); }
 			result = mix(dark, mix(memory, source, rim), contour);
 		}
 	}
@@ -124,6 +126,7 @@ func project(camera: Vector2) -> bool:
 		stage.move_child(_layer, last)
 	var light:Vector3=stage.guardian_light() if stage.has_method("guardian_light") else Vector3.ZERO
 	_filter.set_shader_parameter("strike_light",light)
+	if stage.has_method("survey_light"):stage.survey_light(_filter)
 	_filter.set_shader_parameter("camera", camera.round())
 	return true
 

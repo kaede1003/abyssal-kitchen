@@ -1,19 +1,18 @@
 extends RefCounted
 ## The survey orb is a light on the tether layer, behind the pilot and
 ## beneath the exploration mask. Its position never changes fog discovery.
-const Atlas=preload("res://game/world/cavern_atlas.gd")
 const SHELL:=Color("10182d")
 const BRASS:=Color("d27b36")
 const GOLD:=Color("ffca65")
 const AQUA:=Color("5ae8de")
 const RIM:=Color("e5ffed")
-const BEAM:=Color("ffe7ad")
 const RADIUS:=Vector2(4.,4.)
 var active:=false
 var position:=Vector2.ZERO
 var axis:=Vector2.RIGHT
 var rank:=0
 var clock:=0.
+var light:=preload("res://game/world/survey_light.gd").new()
 
 
 static func fits(d,p:Vector2)->bool:
@@ -33,12 +32,11 @@ func advance(d,dt:float)->void:
 	clock=d.elapsed if moving else 0.
 	rank=d.field_kit.lamp
 	var side:=1. if d.facing>=0 else -1.
-	var look:Vector2=d.aim.normalized()
-	var working:bool=d.drill_cell!=d.NONE or d.strike_cooldown>0.
-	if look.is_zero_approx() or look.x*side<-.02 or (not working and absf(look.x)<.16):
-		look=Vector2(side,-.035).normalized()
-	# Carry a little momentum, but never sweep through the visor when
-	# changing shoulders. Aim through the same point as the equipped tool.
+	if d._cursor_valid:
+		var delta:float=d.pointer().x-d.actor.x
+		if absf(delta)>2.:side=signf(delta)
+	# Smooth only the carrier. The lens pivots in the actual cursor
+	# direction on this same frame, even while crossing shoulders.
 	var bob:=1.2*sin(3.7*clock)+.38*sin(7.4*clock)
 	var target:=Vector2(-side*16.,-15.+bob)
 	var track:bool=active and moving and position.distance_squared_to(d.actor)<45.*45.
@@ -58,45 +56,60 @@ func advance(d,dt:float)->void:
 			picked=true
 			break
 	active=picked
-	var aim:=position.direction_to(d.actor+look*(39.+21.*rank))
-	axis=Vector2.from_angle(lerp_angle(axis.angle(),aim.angle(),1.-exp(-dt*19.))) if track else aim
+	if active:aim_at(d)
+
+
+func reach()->float:
+	return 32.+21.*rank
+
+
+func aim_at(d)->void:
+	# The recorded cursor uses the same logical pixels and camera as
+	# pointer(). A keyboard or older tape without a mouse keeps tool aim.
+	var look:Vector2=d.aim.normalized()
+	var side:=1. if d.facing>=0 else -1.
+	if look.is_zero_approx() or (d.drill_cell==d.NONE and d.strike_cooldown<=0. and look.x*side<=.01):
+		look=Vector2(side,-.035).normalized()
+	var target:Vector2=d.pointer() if d._cursor_valid else d.actor+look*reach()
+	axis=position.direction_to(target)
+	if axis.is_zero_approx():axis=look
 
 
 func ray_tip(d,ray:Vector2)->Vector2:
-	var length:=32.+21.*rank
-	# All rays originate in free space. Stop at the first opaque face,
-	# including a one-tile overhang between the orb and the crosshair.
-	var step:=1.5
-	var reach:=step
-	while reach<=length:
-		var cell:Vector2i=d.tile_at(position+ray*reach)
-		if d.cave.solid(cell.x,cell.y):return position+ray*(reach-step)
-		reach+=step
-	return position+ray*length
+	# Boundary traversal matches the fragment pass, including the two
+	# neighbouring cells at a sealed diagonal. Never step over a sliver.
+	if ray.is_zero_approx():return position
+	var dir:=ray.normalized()
+	var cell:Vector2i=d.tile_at(position)
+	var step:=Vector2i(signf(dir.x),signf(dir.y))
+	var gap:=Vector2(20./maxf(absf(dir.x),.000001),20./maxf(absf(dir.y),.000001))
+	var start:=position-Vector2(cell*20)
+	var edge:=Vector2(start.x if step.x<0 else 20.-start.x,start.y if step.y<0 else 20.-start.y)*gap/20.
+	for j in 11:
+		var next:=minf(edge.x,edge.y)
+		if next>=reach():break
+		if absf(edge.x-edge.y)<.0001:
+			if d.cave.solid(cell.x+step.x,cell.y) and d.cave.solid(cell.x,cell.y+step.y):return position+dir*next
+			cell+=step
+			edge+=gap
+		elif edge.x<edge.y:
+			cell.x+=step.x
+			edge.x+=gap.x
+		else:
+			cell.y+=step.y
+			edge.y+=gap.y
+		if d.cave.solid(cell.x,cell.y):return position+dir*next
+	return position+dir*reach()
 
 
-func draw(c:CanvasItem,d,cam:Vector2)->void:
+func draw(c:CanvasItem,_d,cam:Vector2)->void:
 	if not active:return
 	var p:=position-cam
 	if not Rect2(-110,-110,700,490).has_point(p):return
-	var prev:=p
-	var prev_color:=Color(BEAM,0)
-	for i in 19:
-		var angle:=(i-9.)/9.
-		var point:=ray_tip(d,axis.rotated(angle*.258))-cam
-		var strength:=.18*pow(1.-absf(angle),.75)
-		var color:=Color(BEAM,strength)
-		if i and absf((prev-p).cross(point-p))>.001:
-			# Feather both edges and fade the far end behind the helmet.
-			c.draw_polygon(PackedVector2Array([p,prev,point]),PackedColorArray([color,Color(prev_color,.12*prev_color.a),Color(color,.12*color.a)]))
-		prev=point
-		prev_color=color
-	if Atlas.halo:
-		c.draw_texture_rect(Atlas.halo,Rect2(p-Vector2.ONE*13.,Vector2.ONE*26.),false,Color(AQUA,.24))
 	# Native output pixels. The opposing brass plates float around a dark
 	# gimbal. The small convex lens tracks the direction of the light.
 	c.draw_set_transform((p*3.).round()/3.,0.,Vector2.ONE/3.)
-	var side:=signf(axis.x)
+	var side:=1. if axis.x>=0. else -1.
 	var shift:=Vector2(side,0.)
 	var lens:=(axis*4.).round()
 	var fin:=Vector2(-side*10.,-2.)

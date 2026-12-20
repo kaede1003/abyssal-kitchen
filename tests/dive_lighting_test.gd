@@ -82,7 +82,9 @@ func _run() -> void:
 
 
 func _pool(kind: String) -> Vector2:
-	for y in range(1,47):
+	# The expanded planet places exposed magma well below the original
+	# shallow mine. Search the real shaft column down to the last layer.
+	for y in range(1,d.cave.depth):
 		for x in range(-6,7):
 			if d.cave.tile(x,y)!=kind or d.cave.tile(x,y-1)!="air":continue
 			if kind=="water" and d.cave.tile(x,y+1)!=kind:continue

@@ -224,10 +224,11 @@ static func frame(n:int,s:Dictionary)->Dictionary:
 	var id:=index_of(n,s)
 	if id.x<0:return s
 	var stage:=phase(n,s.take.style,id.y,s.take.level)
-	stage.gait=s.gait
-	stage.x=s.x
-	stage.height=s.height
-	if s.has("crush"):stage.crush=s.crush
+	# Afterimages already contain solved bones. Only live samples carry
+	# terrain and stance data; attaching the current stance would also
+	# change the silhouette of a saved pose during a turn.
+	for field in ["gait","x","height","crush"]:
+		if s.has(field):stage[field]=s[field]
 	return stage
 
 

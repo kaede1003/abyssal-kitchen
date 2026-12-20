@@ -39,7 +39,11 @@ func _ready()->void:
 	var tight:=false
 	var stopped:=false
 	var old:=d.actor as Vector2
-	if movie:Sound.set_levels(.74,0.,.84)
+	_rays(light)
+	if "--probe" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":await _pixels(light)
+	if movie:
+		Sound.set_levels(.74,0.,.84)
+		await _pan(light)
 	for i in 356:
 		var steer:=1 if i>=40 and i<133 or i>=284 else (-1 if i>=148 and i<242 else 0)
 		d.advance(DT,steer)
@@ -74,3 +78,118 @@ func _ready()->void:
 	await Sound.shutdown()
 	print("SURVEY ORB · ",checks," checks | ",failures," failed")
 	get_tree().quit(int(failures>0))
+
+
+func _point(to:Vector2)->void:
+	var event:=InputEventMouseMotion.new()
+	event.position=d.get_global_transform_with_canvas()*((to-d.view.cam)*3.)
+	d._input(event)
+
+
+func _set_cell(x:int,y:int,kind:String)->void:
+	var cave=d.cave
+	var i:int=y*cave.width+cave.half_width+x
+	cave._put(x,y,kind)
+	if kind=="air":cave.volume.cut(i)
+	else:cave.volume.place(i)
+	cave._changed(i)
+
+
+func _rays(orb:Orb)->void:
+	var prev:Vector2=orb.position
+	var remember:bool=d._cursor_valid
+	var old:Vector2=d._cursor
+	var survey:PackedByteArray=d.seen.duplicate()
+	for target:Vector2 in [d.actor+Vector2(-42,11),d.actor+Vector2(0,-59),d.actor+Vector2(62,-17),d.actor+Vector2(-112,-11)]:
+		_point(target)
+		orb.advance(d,DT)
+		check(orb.axis.is_equal_approx(orb.position.direction_to(target)),"Lens directly follows each mouse event")
+	for i in [1,2,3]:
+		orb.rank=i
+		orb.position=Vector2(10,299)
+		check(is_equal_approx(orb.ray_tip(d,Vector2(-5,0)).distance_to(orb.position),32.+21.*i),"Same range for each lamp tier")
+	orb.position=Vector2(10.85,318.32)
+	check(is_equal_approx(orb.ray_tip(d,Vector2.RIGHT).x,100.),"Exact vertical wall face")
+	check(is_equal_approx(orb.ray_tip(d,Vector2.DOWN).y,360.),"Exact ground face")
+	orb.position=Vector2(-10.,310.)
+	_set_cell(-2,15,"rock")
+	_set_cell(-1,14,"rock")
+	check(orb.ray_tip(d,Vector2(-1,-1)).is_equal_approx(Vector2(-20,300)),"Closed negative grid corner")
+	_set_cell(-1,14,"air")
+	check(is_equal_approx(orb.ray_tip(d,Vector2(-1,-1)).distance_to(orb.position),95.),"Only one wall alongside")
+	check(is_equal_approx(orb.ray_tip(d,Vector2(-1,-.999)).x,-20.),"Subpixel contact at grazing angle")
+	_set_cell(-2,15,"air")
+	check(survey==d.seen,"No change to explored territory")
+	d._cursor_valid=remember
+	d._cursor=old
+	orb.position=prev
+	orb.aim_at(d)
+
+
+func _capture(to:Vector2)->Image:
+	_point(to)
+	d.view.queue_redraw()
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	return get_viewport().get_texture().get_image()
+
+
+func _change(a:Image,b:Image,at:Vector2)->float:
+	var p:=Vector2i((at-d.view.cam)*float(a.get_width())/480.)
+	return b.get_pixelv(p).r-a.get_pixelv(p).r
+
+
+func _pixels(orb:Orb)->void:
+	d._reveal(d.tile_at(d.actor))
+	for j in 32:await RenderingServer.frame_post_draw
+	var previous:Vector2=orb.position
+	var old:Vector2=d._cursor
+	var valid:bool=d._cursor_valid
+	orb.position=Vector2(-6,334)
+	var left:=orb.position+Vector2.LEFT*90.
+	var right:=orb.position+Vector2.RIGHT*90.
+	var dim:=await _capture(left)
+	var lit:=await _capture(right)
+	var near:=_change(dim,lit,Vector2(32,334))
+	var far:=_change(dim,lit,Vector2(75,334))
+	var fringe:=_change(dim,lit,Vector2(32,323))
+	print("SHAFT ",near," far ",far," edge ",fringe)
+	check(near>.12 and far>.01 and far<near and fringe<near*.52,"Feather and distance falloff")
+	check(absf(_change(dim,lit,d.actor))<.01,"No wash over helmet")
+	_set_cell(2,16,"rock")
+	dim=await _capture(left)
+	lit=await _capture(right)
+	var face:=_change(dim,lit,Vector2(41,334))
+	var rear:=_change(dim,lit,Vector2(64,334))
+	print("STONE ",face," rear ",rear)
+	check(face>.09 and absf(rear)<.005,"Near face catches light, far side stays dark")
+	_set_cell(2,16,"air")
+	d.caches.append({"kind":"lost","x":2,"y":16,"items":{"ore":2}})
+	dim=await _capture(left)
+	lit=await _capture(right)
+	face=_change(dim,lit,Vector2(43,334))
+	rear=_change(dim,lit,Vector2(64,334))
+	print("BOX ",face," rear ",rear)
+	check(face>.05 and rear<-.005,"Lit chest and projected shadow")
+	d.caches.pop_back()
+	d._cursor=old
+	d._cursor_valid=valid
+	orb.position=previous
+	orb.aim_at(d)
+
+
+func _pan(orb:Orb)->void:
+	# These are actual mouse events with no mining or firing.
+	d.hint_time=0.
+	d.caches.append({"kind":"lost","x":2,"y":17,"items":{"ore":2}})
+	for tick in 226:
+		var u:=tick/225.
+		var angle:float=lerpf(-2.95,-.015,smoothstep(.028,.56,u))+.54*smoothstep(.66,.8,u)-1.19*smoothstep(.81,.998,u)
+		_point(d.actor+Vector2.from_angle(angle)*80.)
+		d.advance(DT)
+		check(orb.axis.is_equal_approx(orb.position.direction_to(d.pointer())),"Animated mouse and late camera agree")
+		d.view.queue_redraw()
+		d.hud.queue_redraw()
+		await RenderingServer.frame_post_draw
+	d.caches.pop_back()
+	d._cursor_valid=false

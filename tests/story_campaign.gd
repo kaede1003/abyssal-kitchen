@@ -920,7 +920,7 @@ func _check_bearings()->bool:
 	if not _check(receipts.size()==_plan().size(),"No skipped or repeated chapters"):return false
 	for index in _plan():
 		if not _check(receipts.has(str(index)),"Missing station "+str(index+1)):return false
-	var bonus:=int(receipts.has("4"))
+	var bonus:=int(receipts.has("4"))+int(Game.s.world.get("hunt_marks",{}).has("moth"))
 	if reef:bonus+=int(Game.Reef.GIFTS[3][_reef_plan()[3]].get("carapace",0))
 	var invested:=int(crossroads and relic_route)
 	if invested and not _check(Game.s.modules.has("ward") and Game.Arsenal.level(Game.s,"ward")==4 and Game.Keepsakes.slot(Game.s)==5,"Both protective items still equipped"):return false

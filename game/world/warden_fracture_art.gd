@@ -104,6 +104,11 @@ static func _chips(c:CanvasItem,r:Dictionary,cam:Vector2,tone:Color)->void:
 		var dir:Vector2=outward.rotated(sin(seed)*1.25)
 		var at:=p+dir*(14.+sin(seed*3.)*11.)*u+Vector2(0.,-28.*u+36.*u*u)
 		var arm:=Vector2.from_angle(seed+u*signf(dir.x)*5.)*(4.4+sin(seed))*(1.-u*u)
+		# At expiry the rotating chip contracts to a point. Use a fading
+		# pixel below raster size, before the four vertices coincide.
+		if arm.length_squared()<.36:
+			Stage.dot(c,at,.53,Color(tint,arm.length()/.6))
+			continue
 		var h:=arm.orthogonal()
 		var rock:=PackedVector2Array([at-arm,at+h*.88-arm*.43,at+arm,at-h*.6])
 		c.draw_colored_polygon(rock,tint.darkened(.35))
@@ -114,6 +119,7 @@ static func _chips(c:CanvasItem,r:Dictionary,cam:Vector2,tone:Color)->void:
 
 static func _flash(c:CanvasItem,p:Vector2,tone:Color,age:float,angle:float)->void:
 	var fade:=1.-smoothstep(.012,.181,age)
+	if fade<.012:return
 	Stage.halo(c,p,35.,tone,.88*fade)
 	if not Game.settings.get("motion",true):return
 	for j in 11:

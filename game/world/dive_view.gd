@@ -150,7 +150,6 @@ func _target() -> Vector2:
 
 
 func tick(dt: float) -> void:
-	survey_orb.advance(dive,dt)
 	if dive.grounded and _airborne:
 		_landing_at=dive.elapsed
 	_airborne=not dive.grounded and dive.vel.y>100 and not dive.wet()
@@ -167,6 +166,7 @@ func tick(dt: float) -> void:
 		_impulse=Vector2.ZERO
 		_kick=Vector2.ZERO
 	cam = (_focus + offset + _kick).round()
+	survey_orb.advance(dive,dt)
 	_shake = maxf(0.0, _shake - dt * 12.5)
 	for i in range(_pieces.size() - 1, -1, -1):
 		var bit: Dictionary = _pieces[i]
@@ -263,6 +263,7 @@ func slash(p: Vector2, direction: Vector2, radius: float) -> void:
 
 
 func _draw() -> void:
+	if survey_orb.active:survey_orb.aim_at(dive)
 	var t: float = dive.elapsed
 	var feet: Vector2 = dive.actor + dive.FOOT
 	dive.cave.render(self, cam, feet, t)
@@ -393,6 +394,10 @@ func _terrain_mask(c:CanvasItem,enabled:bool)->void:
 	var base:Vector2=cam-Vector2(grid)*20.-global_position/global_scale
 	var rate:=Vector2.ONE/(size*global_scale)
 	mat.set_shader_parameter("cave_mapping",Vector4(rate.x,rate.y,base.x/size.x,base.y/size.y))
+
+
+func survey_light(mat:ShaderMaterial)->void:
+	survey_orb.light.project(mat,dive,survey_orb)
 
 
 func guardian_light()->Vector3:

@@ -69,7 +69,8 @@ static func step(d,site:Dictionary)->void:
 				if released:cut=d.actor.direction_to(goal)
 				elif d.strike_cooldown<=0.:shoot=d.actor.direction_to(goal)
 	if y< -6.:walk=0.
-	if y>2.:
+	# Reel all the way back onto the ledge before trying to run sideways.
+	if y>.01:
 		walk=0.
 		lift=true
 	var steer:=signi(roundi((walk-x)*m.side)) if absf(walk-x)>3 else 0
