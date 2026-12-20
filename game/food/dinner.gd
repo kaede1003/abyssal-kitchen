@@ -14,6 +14,7 @@ const Ticket = preload("res://game/food/ticket.gd")
 const Art = preload("res://game/food/counter.gd")
 const Marks = preload("res://game/food/marks.gd")
 const Post = preload("res://game/food/convoy_post.gd")
+const BentoArt = preload("res://game/food/bento_art.gd")
 const Platter = preload("res://game/food/platter.gd")
 const Tool = preload("res://game/food/utensil.gd")
 const Sign = preload("res://game/food/style_sign.gd")
@@ -43,6 +44,7 @@ var offer: Label
 var offer_state: Label
 var bonus_line: Label
 var signboard: Sign
+var boat_slip: Button
 var style_warning: Label
 var open_help := ""
 var count: Label
@@ -94,6 +96,7 @@ func _build() -> void:
 	offer_state = null
 	bonus_line = null
 	signboard = null
+	boat_slip = null
 	style_warning = null
 	# Single surfaces per group keep distant climate effects clear of the HUD.
 	Breeze.tint(layer, Rect2(0, 508, 1440, 302), Color("100f23cb"), true)
@@ -112,7 +115,17 @@ func _build() -> void:
 		"report": _report()
 	if stage!="service":PrivateMenu.tag(layer,shift,_private_menu)
 	if stage!="service":Guestbook.tag(layer,Rect2(1167,83,250,68),_book,shift.d.report.get("letters",[]))
+	if stage!="service":boat_slip=BentoArt.tag(layer,shift,_toggle_boat)
 	_refresh()
+
+
+func _toggle_boat()->void:
+	if Shift.Bento.toggle(shift):
+		_show_selection()
+		room.queue_redraw()
+		Sound.fx("select")
+		Game.save_game()
+	else:Sound.fx("deny")
 
 
 func _private_menu()->void:
@@ -335,6 +348,7 @@ func _cycle_style(step:int)->void:
 
 
 func _show_selection() -> void:
+	BentoArt.refresh(boat_slip,shift)
 	if signboard:
 		signboard.refresh(shift)
 		var issue:=shift.style_issue()
@@ -801,6 +815,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	match stage:
 		"prep":
 			if num >= 0: _select(num)
+			elif key==KEY_B and is_instance_valid(boat_slip):_toggle_boat()
 			elif key in [KEY_LEFT, KEY_A]: _cycle(-1)
 			elif key in [KEY_RIGHT, KEY_D]: _cycle(1)
 			elif key == KEY_R: _reserve()

@@ -74,6 +74,11 @@ func _menu()->void:
 	_key(camp.overlay,KEY_2)
 	check(camp.overlay.selected==1 and camp.overlay._part()=="rope","Preview only")
 	await _photo("open")
+	_key(camp.overlay,KEY_X)
+	check(camp.overlay.selected==2 and camp.overlay.peaceful and Route.logbook(Game.s).is_empty(),"Preview the detour without activating")
+	await _photo("fork")
+	_key(camp.overlay,KEY_X)
+	check(not camp.overlay.peaceful and Game.s.credits==price,"Toggle the fight preview")
 	_key(camp.overlay,KEY_ENTER)
 	check(Game.s.world.district==Route.PORT and Game.s.site_x==Route.X and camp.modal_id=="","Move only to the winch")
 	# Receipt fixtures isolate the UI and corrupt-save tests. The live
@@ -111,6 +116,19 @@ func _menu()->void:
 	camp.close_modal()
 	book.steps[2]=1
 	check(Game.attr("hp")==max_hp+14 and Game.attr("oxygen")==max_air,"Predator route boon")
+	book.steps[2]=2
+	book.bento=Game.s.day
+	_reload()
+	book=Route.logbook(Game.s)
+	check(book.steps[2]==2 and Game.attr("hp")==max_hp+7 and Game.attr("oxygen")==max_air+10,"Balanced local detour reward")
+	_key(camp,KEY_9)
+	check(camp.overlay.peaceful and not camp.overlay.ready_to_depart,"Saved detour and recipe remain readable")
+	await _photo("echo")
+	camp.close_modal()
+	for bad in [{"steps":[1,0,3]},{"steps":[1,2,2]},{"steps":[2,0,0]},{"echo":{"arm":-15,"step":2,"rise":4}},{"bento":0},{"bento":Game.s.day+1}]:
+		var broken:=Game.s.duplicate(true)
+		broken.world.atlas.convoy.merge(bad,true)
+		check(not Route.valid(broken),"Reject impossible receipt "+str(bad))
 	var clone:=Game.s.duplicate(true)
 	clone.solar.archive={"4":{"day":1,"world":clone.world.duplicate(true)}}
 	clone.world.atlas.erase("convoy")

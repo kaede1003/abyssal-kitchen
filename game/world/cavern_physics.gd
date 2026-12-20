@@ -17,6 +17,9 @@ const GRAVITY := {"water": 150, "swamp": 67, "lava": 45}
 const SIDE := {"water": 63, "swamp": 22, "lava": 15}
 const FALL_DELAY := 8
 var falling: Dictionary = {}
+# Rebuilt from the active escort on load. Removing the net releases
+# the same blocks, with their mass and arrangement intact.
+var canopy:Dictionary={}
 var placed: Dictionary = {}
 var liquid: Dictionary = {}
 var _falls: Dictionary = {}
@@ -111,6 +114,7 @@ func protected_cells(save: Dictionary) -> Dictionary:
 
 
 func setup(field, save: Dictionary) -> void:
+	canopy.clear()
 	_width = field.width
 	_grid = field._grid
 	_sides = PackedInt32Array([_width, -1, 1, -_width])
@@ -358,6 +362,9 @@ func _drop(field) -> void:
 	moving.reverse()
 	for i in moving:
 		var b: Dictionary = falling[i]
+		if canopy.has(i) and b.kind in ["rock","dense"]:
+			b.speed=0
+			continue
 		if b.delay > 0:
 			b.delay -= 1
 			continue

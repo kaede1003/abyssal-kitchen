@@ -24,6 +24,7 @@ const COLUMNS:=[244,514,784]
 var rows:Array
 var steps:Array
 var selected:=0
+var peaceful:=false
 var clock:=0.
 var ready_to_depart:=false
 var details:Control
@@ -35,13 +36,14 @@ func _ready()->void:
 	var book:=Route.logbook(Game.s)
 	steps=book.get("steps",[])
 	selected=mini(steps.size(),2)
+	peaceful=book.has("echo") or (steps.size()==3 and steps[2]==2)
 	ready_to_depart=Route.opened(Game.s) and Route.PORT<=Route.Ports.unlocked(Game.s) and steps.size()<3 and not Game.s.evening
 	L.link(self,"Back",Rect2(127,92,205,55),"journal","深井航记",journal.emit,"回到深井航记    Esc",Ink.Fog,22)
 	Ink.key(self,Rect2(1259,91,54,50),closed.emit,"合上车票    F",func(b):
 		Ink.text(b,Vector2(0,36),"×",34,Ink.Gold if b.is_hovered() else Ink.White,52,UI.CENTER))
 	for i in 3:
 		keys.append(Ink.key(self,Rect2(COLUMNS[i]-121,357,242,111),_select.bind(i),
-			"查看"+Route.NAMES[i]+"    "+str(i+1),_station.bind(i)))
+			("查看两条路线" if i==2 else "查看"+Route.NAMES[i])+"    "+str(i+1),_station.bind(i)))
 	var bookend:=steps.size()==3
 	var travel_text:="回到航记" if bookend else "前往西 40 井"
 	if not ready_to_depart and not bookend:travel_text="等待清晨" if Game.s.evening else "等待接通"
@@ -90,15 +92,31 @@ func _select(which:int)->void:
 			elif row.cargo==1:msg="灯光能安抚幼鲸。凿通前往泊位的水道，引它入港，带回执回到井口。"
 			else:msg="收绳吊起重舱，绳发红时松开。凿通一侧泊位送货，再带回执回井。"
 		2:
-			msg=("古库有两道电刺。" if row.rail else "铸坊有一道电刺。")+"直射拦截，收放绳躲开扑击。翻身时在上方断尾，或从下方攻击心脏。"
+			if peaceful:
+				msg="青灯通往侧道。向上钻，架网挡住落石。红帘前熄灯，金环前点灯，护送至暗港。"
+			else:
+				msg=("古库有两道电刺。" if row.rail else "铸坊有一道电刺。")+"用直射或热能刃截刺，躲开扑击。翻身时断尾或击心。"
+			for side in 2:
+				var quiet:=side==0
+				var title:="回声栈道" if quiet else "裂隙截击"
+				var help:="预览绕行    X\n井下靠近末站按 L，或点青灯。" if quiet else "预览正面战斗    X\n井下靠近末站按 E，或点橙灯。"
+				var key:=Ink.link(details,Rect2(482+side*211,94,194,48),"crystal" if quiet else "blade",
+					title,_preview.bind(quiet),help,JADE if quiet==peaceful else Ink.Fog,22)
+				key.mark=quiet==peaceful
 	L.para(details,msg,Rect2(154,477,721,90),23,Ink.White)
 	var prompt:="可分段返航，完成的交接会保留"
-	if steps.size()==3:prompt="这条航线已经恢复通行"
+	if steps.size()==3:
+		prompt="夜航船饭  ·  已收录" if Route.logbook(Game.s).has("bento") else "本星特餐  ·  夜航船饭"
+	elif selected==2 and Route.opened(Game.s):
+		prompt="末站可选青灯绕行或橙灯迎战" if row.echo.is_empty() else "避难棚已接应  ·  从青灯处续程"
 	elif not Route.opened(Game.s):prompt="先完成双月星盘或余烬列车"
 	elif Game.s.evening:prompt="明晨出发"
 	elif not steps.is_empty():prompt="下次从"+Route.NAMES[steps.size()]+"继续  ·  旧井可快降"
 	var tagline:=L.label(details,prompt,154,576,720,41,21,JADE)
-	if steps.size() in [1,2]:
+	if steps.size()==3:
+		tagline.mouse_filter=Control.MOUSE_FILTER_STOP
+		UI.tip(tagline,"晚市备菜时按 B 留席。本星限供应一次。")
+	elif steps.size() in [1,2]:
 		tagline.mouse_filter=Control.MOUSE_FILTER_STOP
 		UI.tip(tagline,"在主井按住向下，沿打通的井道快降。松开或转向即退出。")
 	if _part()!="":
@@ -138,6 +156,11 @@ func _stub(book:Dictionary)->void:
 		_stamp(reward,535,19,PRINT,78)
 
 
+func _preview(quiet:bool)->void:
+	peaceful=quiet
+	_select(2)
+
+
 func _station(b:Button,i:int)->void:
 	var lit:=selected==i or b.is_hovered()
 	var tone:=TEA if lit else Ink.White
@@ -145,7 +168,7 @@ func _station(b:Button,i:int)->void:
 	b.draw_circle(position,15,NIGHT)
 	b.draw_arc(position,12,0,TAU,24,JADE if steps.size()>i else tone,3.)
 	b.draw_circle(position,6,JADE if steps.size()>i else (TEA if lit else Color("44667b")))
-	Ink.text(b,Vector2(0,64),Route.NAMES[i],25,tone,242,UI.CENTER)
+	Ink.text(b,Vector2(0,64),"裂隙岔口" if i==2 else Route.NAMES[i],25,tone,242,UI.CENTER)
 	var txt:String=Route.CHOICES[i][steps[i]] if steps.size()>i else str(rows[i].y)+" 米"
 	Ink.text(b,Vector2(0,99),txt,20,JADE if steps.size()>i else Ink.Fog,242,UI.CENTER)
 	if selected==i:b.draw_line(Vector2(80,109),Vector2(162,109),TEA,3.)
@@ -211,4 +234,5 @@ func _unhandled_input(e:InputEvent)->void:
 		KEY_D,KEY_RIGHT,KEY_E,KEY_DOWN:_select(selected+1)
 		KEY_1,KEY_2,KEY_3:_select(e.keycode-KEY_1)
 		KEY_T:_supply()
+		KEY_X:_preview(not peaceful if selected==2 else true)
 		KEY_ENTER,KEY_SPACE,KEY_KP_ENTER:_travel()

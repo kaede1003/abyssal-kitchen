@@ -8,6 +8,7 @@ const Interior = preload("res://game/food/interior.gd")
 const Shift = preload("res://game/food/shift.gd")
 const Shuttle = preload("res://game/food/shuttle.gd")
 const Post = preload("res://game/food/convoy_post.gd")
+const BentoArt = preload("res://game/food/bento_art.gd")
 const CRAFT = preload("res://game/art/vista/spacecraft.png")
 const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
 const GOLD := Color("ffb04d")
@@ -195,7 +196,8 @@ func _seated(i: int, guest: Dictionary) -> void:
 			_spark(x + 12, y + 6, Color.WHITE, 1)
 		draw_circle(Vector2(x,y), 11.5, Color("170f24ce"), true, -1, true)
 		draw_arc(Vector2(x,y),11.3,PI*.32,PI*.68,9,tint,1.3,true)
-		Cast.item(self, Vector2(x, y), guest.dish, 1.5)
+		if guest.has("bento"):BentoArt.boat(self,Vector2(x,y),guest.ingredient=="pearls")
+		else:Cast.item(self, Vector2(x, y), guest.dish, 1.5)
 		if shift.d.tea_time > 0:
 			Cast.item(self, Vector2(x + 10, y + 11 - shift.d.tea_time * 7), "heart", 1.0)
 	elif guest.state == "eat":
@@ -238,21 +240,26 @@ func _plates() -> void:
 		var state: String = guest.get("state", "")
 		if shift.d.stage == "prep":
 			if i == floori(shift.d.slots.size() * 0.5):
-				_plate(x, decor.deck - 3, shift.d.special)
+				_plate(x, decor.deck - 3, shift.d.special,false,shift.d.get("bento",""))
 			else:
 				_cup(x, decor.deck)
 		elif shift.d.stage == "report":
 			if _speaker(i) != "":
 				_cup(x + 6, decor.deck)
 		elif state == "eat":
-			_plate(x + 4, decor.deck, guest.dish)
+			_plate(x + 4, decor.deck, guest.dish,false,guest.ingredient if guest.has("bento") else "")
 		elif state == "fly":
 			var u := clampf(float(guest.time) / Shift.FLIGHT, 0.0, 1.0)
 			var h := 30.0 * sin(u * PI)
 			var draw_x := lerpf(decor.tray_x if guest.lane == "cook" else decor.fire_x, x + 4, u)
 			var y := lerpf(decor.deck - 7, decor.deck, u) - h
 			_light(draw_x, y, 17, 16, GOLD, 0.8)
-			_plate(roundi(draw_x), roundi(y), guest.dish, true)
+			if guest.has("bento"):
+				draw_x+=4.*sin(u*TAU)
+				for j in 3:
+					var curl:float=sin(u*9.+j*2.)*1.5
+					draw_arc(Vector2(draw_x-6+j*6,y+6+curl),3.2,0,PI,10,MINT,1.)
+			_plate(roundi(draw_x), roundi(y), guest.dish, true,guest.ingredient if guest.has("bento") else "")
 			for j in range(3):
 				_spark(draw_x + signf(decor.chef_x - x) * (11 + 4 * j), y + sin(t * 12 + j) * 4, GOLD, 1)
 		elif state in ["wait", "cook"]:
@@ -267,10 +274,11 @@ func _cup(x: int, y: int) -> void:
 	_steam(x, y - 5, 3)
 
 
-func _plate(x: int, y: int, id: String, flying := false) -> void:
+func _plate(x: int, y: int, id: String, flying := false,boat:="") -> void:
 	_rect(x - 10, y + 4, 20, 3, INK)
 	_rect(x - 9, y + 5, 18, 1, Color("fff3bc"))
-	Cast.item(self, Vector2(x, y - 1), id, 1.5)
+	if not boat.is_empty():BentoArt.boat(self,Vector2(x,y-3),boat=="pearls")
+	else:Cast.item(self, Vector2(x, y - 1), id, 1.5)
 	if not flying:
 		_steam(x - 1, y - 8, 5)
 

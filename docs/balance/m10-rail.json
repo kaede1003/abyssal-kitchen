@@ -1,0 +1,64 @@
+[
+  {
+    "choice": 0,
+    "first": {
+      "active": 5.867,
+      "approach": 35.417,
+      "arrival_air": 250.216,
+      "arrival_hp": 156.0,
+      "end_air": 237.468,
+      "end_hp": 118.0,
+      "total": 41.283
+    },
+    "resume": {
+      "active": 2.967,
+      "approach": 21.717,
+      "arrival_air": 297.581,
+      "arrival_hp": 210.0,
+      "end_air": 290.8,
+      "end_hp": 210.0,
+      "total": 24.683
+    },
+    "retry": {
+      "active": 8.4,
+      "approach": 21.717,
+      "arrival_air": 297.581,
+      "arrival_hp": 210.0,
+      "end_air": 279.509,
+      "end_hp": 193.0,
+      "total": 30.117
+    },
+    "seed": 42
+  },
+  {
+    "choice": 1,
+    "first": {
+      "active": 5.867,
+      "approach": 35.417,
+      "arrival_air": 250.216,
+      "arrival_hp": 156.0,
+      "end_air": 237.366,
+      "end_hp": 156.0,
+      "total": 41.283
+    },
+    "resume": {
+      "active": 3.717,
+      "approach": 21.717,
+      "arrival_air": 297.581,
+      "arrival_hp": 210.0,
+      "end_air": 289.204,
+      "end_hp": 210.0,
+      "total": 25.433
+    },
+    "retry": {
+      "active": 9.167,
+      "approach": 21.717,
+      "arrival_air": 297.581,
+      "arrival_hp": 210.0,
+      "end_air": 277.947,
+      "end_hp": 210.0,
+      "total": 30.883
+    },
+    "seed": 42
+  }
+]

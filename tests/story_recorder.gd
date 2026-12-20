@@ -29,7 +29,8 @@ var _start:=0
 func open(host:Node)->bool:
 	_owner=host
 	for arg in OS.get_cmdline_user_args():
-		if arg=="--high-res":dimensions=Vector2i(1440,810)
+		if arg=="--hd":dimensions=Vector2i(1280,720)
+		elif arg=="--high-res":dimensions=Vector2i(1440,810)
 		elif arg=="--estimate":enabled=true
 		elif arg.begins_with("--movie="):_file=arg.trim_prefix("--movie=")
 		elif arg.begins_with("--stride="):stride=clampi(int(arg.trim_prefix("--stride=")),1,5)

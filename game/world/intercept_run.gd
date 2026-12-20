@@ -12,6 +12,10 @@ const TITLE:="雷帆螳虾"
 const HP:=320
 const SPIKE:=7.5
 const RANGE:=23.
+const TAIL_RADIUS:=10.5
+const HEART_RADIUS:=9.
+const PARRY_EARLY:=.32
+const PARRY_LATE:=.072
 const PHASE:={"watch":"猎航","dive":"破舱钳","roll":"翻身"}
 var flash:=0.
 var warning:=0.
@@ -59,14 +63,14 @@ func _clear(d,p:Vector2)->bool:
 func hint()->String:
 	var aid:="舱前截刺可引雷增伤" if site.cargo==0 else "尽早截刺，鲸歌延长反击"
 	var count:="双刺" if site.rail==1 else "电刺"
-	return "直射截下"+count+"，收放绳避扑。"+aid+"。\n翻身时自上方断尾驱离，或从下方击穿心脏。"
+	return "直射或挥刃截"+count+"。"+aid+"。\n收放绳避扑，或金闪时迎钳点斩。翻身后上断尾、下击心。"
 
 
 func tip(d,p:Vector2)->String:
 	if not active():
 		return site.title+"  ·  E 护航\n"+hint() if p.distance_to(anchor)<17 and visible(d,anchor) else ""
 	if p.distance_to(head())<28 and visible(d,head()):return TITLE+"  ·  "+PHASE[task.phase]+"\n"+hint()
-	if task.phase=="watch" and p.distance_to(spike())<13 and visible(d,spike()):return "电刺  ·  直射拦截"
+	if task.phase=="watch" and p.distance_to(spike())<13 and visible(d,spike()):return "电刺  ·  直射或挥刃拦截"
 	if p.distance_to(anchor)<16 and visible(d,anchor):
 		return ("重舱  ·  近处引雷" if site.cargo==0 else "幼鲸  ·  远处鲸歌")+"\n"+hint()
 	return ""
@@ -92,14 +96,14 @@ func use(d,pointer:=Vector2.INF)->bool:
 		"hp":HP,"target":0.,"assist":false,"left":0,"plating":_shell(),"returning":false}
 	_launch(d)
 	Sound.fx("roar")
-	if not d.weapon_stats().ranged or d.weapon_stats().has("mode"):_switch(d)
+	if d.weapon_stats().has("mode"):_switch(d)
 	return true
 
 
 func _switch(d)->void:
 	if warning>0:return
 	warning=1.8
-	d.hint("V 切回直射" if d.weapon_stats().has("mode") else "Q 切换直射武器",1.6)
+	d.hint("V 切回直射，或换热能刃",1.6)
 
 
 func _begin(phase:String,span:float)->void:
@@ -139,8 +143,21 @@ func target()->Vector2:
 	return anchor+Vector2(0,task.target)
 
 
+func second()->bool:
+	return site.rail==1 and task.left==1
+
+
+func parry_window()->bool:
+	if task.phase!="dive":return false
+	var left:float=task.duration-task.clock
+	return left<=PARRY_EARLY and left>=PARRY_LATE
+
+
 func spike()->Vector2:
 	var s:=fraction()
+	# The second spine hangs back on the opposite claw before it
+	# accelerates, instead of duplicating the previous shot immediately.
+	if second():s=s*(.73+.27*s)
 	var side:=facing()*(1 if task.left==_count() else -1)
 	return anchor+Vector2(side*6.*sin(s*TAU),lerpf(-68.,0.,s))
 
@@ -154,6 +171,55 @@ func _hit(d,dir:Vector2,travel:float,p:Vector2,r:float)->float:
 	var along:=Fire.intersection(d.actor,dir,travel,p,r)
 	if along<0 or not d.fauna._visible(d.actor,d.actor+dir*along):return -1.
 	return along
+
+
+func _arc(d,axis:Vector2,reach:float,p:Vector2,radius:float)->float:
+	# Same finite sector as a normal thermal blade. Only its illuminated
+	# edge can catch a claw, never a target behind the rock or the pilot.
+	if not _clear(d,p):return -1.
+	var delta:Vector2=p-d.actor
+	var angle:=clampf(axis.angle_to(delta),-Fire.BLADE_HALF,Fire.BLADE_HALF)
+	var ray:=axis.rotated(angle)
+	var length:=clampf(delta.dot(ray),0.,reach)
+	var edge:Vector2=d.actor+ray*length
+	if delta.dot(axis)<=0 or p.distance_squared_to(edge)>radius*radius:return -1.
+	return delta.length() if d.fauna._visible(d.actor,edge) else -1.
+
+
+func on_blade(d,direction:Vector2,travel:float)->void:
+	if not active() or d.hp<=0 or d.recovering or not direction.is_finite() or direction.is_zero_approx():return
+	var gun:Dictionary=d.weapon_stats()
+	if gun.id!="blade" or travel<=0 or not is_finite(travel):return
+	var reach:=minf(travel,gun.reach)
+	var axis:=direction.normalized()
+	if task.phase=="watch":
+		var dart:=spike()
+		if _arc(d,axis,reach,dart,SPIKE)>=0:_return_spike(d,dart)
+	elif task.phase=="dive" and parry_window():
+		var claw:=head()
+		if d.actor.distance_to(target())>RANGE or _arc(d,axis,reach,claw,7.)<0:return
+		# A manual press is consumed once across all defenders in a swing.
+		# Holding the trigger or using auto-aim can never cancel the slam.
+		if not d.fauna.rhythm.spend_edge():return
+		var part:=0 if d.actor.y<claw.y else 1
+		task.target=clampf(claw.y-anchor.y,-104.,0.)
+		_open(d)
+		d.view.accent("counter",claw,axis,SUN,.36)
+		d.view.ring(claw,SUN,42,.25)
+		d.hud.float_text(claw+Vector2(-18*facing(),-15),"截钳",SUN)
+		Sound.fx("riposte")
+		var counter:=gun.duplicate()
+		counter.power=roundi(gun.power*1.5)
+		_injure(d,counter,part,axis,claw)
+	elif task.phase=="roll" and task.clock>=.30:
+		var part:=-1
+		var nearest:=INF
+		for i in 2:
+			var dist:=_arc(d,axis,reach,spot(i),TAIL_RADIUS if i==0 else HEART_RADIUS)
+			if dist>=0 and dist<nearest:
+				nearest=dist
+				part=i
+		if part!=-1:_injure(d,gun,part,axis,spot(part))
 
 
 func on_shot(d,direction:Vector2,travel:=0.)->void:
@@ -174,7 +240,7 @@ func on_shot(d,direction:Vector2,travel:=0.)->void:
 		var part:=-1
 		var closest:=INF
 		for i in 2:
-			var at:=_hit(d,ray,span,spot(i),8. if i==0 else 9.)
+			var at:=_hit(d,ray,span,spot(i),TAIL_RADIUS if i==0 else HEART_RADIUS)
 			if at>=0. and at<closest:
 				closest=at
 				part=i
@@ -195,10 +261,12 @@ func _return_spike(d,at:Vector2)->void:
 	Sound.fx("seal")
 	task.left-=1
 	if task.left>0:
-		_begin("watch",1.16 if task.hp>HP/2 else .99)
+		_begin("watch",1.23 if task.hp>HP/2 else 1.10)
+		d.view.ring(spike(),VIOLET,17,.21)
+		Sound.fx("charge")
 	else:
 		task.target=clampf(d.actor.y-anchor.y,-104.,0.)
-		_begin("dive",.96 if task.hp>HP/2 else .81)
+		_begin("dive",.96 if task.hp>HP/2 else (.93 if site.rail==1 else .81))
 		Sound.fx("whoosh")
 
 
@@ -265,8 +333,14 @@ func _slam(d)->void:
 		task.turn+=1
 		_launch(d)
 		return
+	_open(d)
+
+
+func _open(d)->void:
+	var at:=target()
 	var whale:bool=task.assist and site.cargo==1
-	_begin("roll",3.05 if whale else 2.14)
+	var respite:=.24 if site.rail==1 and task.hp<=HP/2 else 0.
+	_begin("roll",(3.05 if whale else 2.14)+respite)
 	d.view.ring(at,SONG,36,.36)
 	Sound.fx("seal")
 
@@ -280,7 +354,11 @@ func tick(d,dt:float)->void:
 	warning=maxf(0.,warning-dt)
 	flash=maxf(0.,flash-dt)
 	task.elapsed+=dt
+	var ready:=parry_window()
 	task.clock=minf(task.duration,task.clock+dt)
+	if not ready and parry_window():
+		d.view.ring(head(),SUN,18,.16)
+		Sound.fx("bell")
 	if task.clock<task.duration:return
 	match task.phase:
 		"watch":_breach(d)

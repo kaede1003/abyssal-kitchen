@@ -83,6 +83,7 @@ func _update()->void:
 	order=rows[index]
 	sample=options[cursor] if options else ""
 	issue=Chef.issue(shift,index,sample)
+	if shift.d.has("bento"):issue="首席已留给夜航船饭"
 	for j in rows.size():
 		var r:Dictionary=rows[j]
 		var button:=Ink.key(page,Rect2(221,216+73*j,435,69),_turn.bind(j),r.hint+"    "+str(j+1),_option.bind(j))

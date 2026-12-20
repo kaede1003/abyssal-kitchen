@@ -4,7 +4,7 @@ extends RefCounted
 const DT:=1./60.
 
 
-static func step(d,_site:Dictionary,choice:=0)->void:
+static func step(d,_site:Dictionary,choice:=0,error:=0.)->void:
 	var leg=d.convoy.part
 	if not leg or not leg.active():
 		d.advance(DT)
@@ -35,4 +35,4 @@ static func step(d,_site:Dictionary,choice:=0)->void:
 				var aim:Vector2=leg.spot(choice)
 				if (choice==0 and d.actor.y<aim.y-3.) or (choice==1 and d.actor.y>aim.y+3.):
 					shot=d.actor.direction_to(aim)
-	d.advance(DT,steer,down,lift,Vector2.ZERO,shot)
+	d.advance(DT,steer,down,lift,Vector2.ZERO,shot.rotated(error))

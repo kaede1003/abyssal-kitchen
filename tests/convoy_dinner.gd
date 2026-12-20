@@ -15,7 +15,7 @@ func match_service(special:bool,code:int,feed:bool)->Array:
 	Game.s.protected_sky=code<6
 	Game.s.climate=0 if code<6 else Shift.Weather.FOG
 	Game.s.stock.cap=20
-	if special:dock([code&1,(code>>1)&1,(code>>2)&1])
+	if special:dock([code&1,(code>>1)&1,code>>2])
 	check(Game.start_dinner(),"Begin comparison")
 	var shift:=Shift.new()
 	check(shift.select("soup") and shift.begin(),"Identical soup menu")
@@ -36,6 +36,7 @@ func match_service(special:bool,code:int,feed:bool)->Array:
 		check(("幼鲸" in Letter.text(book))==bool(code&1),"Cargo reflected")
 		check(("东泊" in Letter.text(book))==bool(code&2),"Destination reflected")
 		check(("不再跳" in Letter.text(book))==bool(code&4),"Encounter reflected")
+		check(("栈道下摆尾" in Letter.text(book))==bool(code&8),"Echo path keeps the tail intact")
 	return [shift.d,Game.s.credits,Game.s.stock,Game.s.rep,Game.s.stats,Game.s.get("regulars",{})]
 
 
@@ -178,7 +179,7 @@ func _ready()->void:
 			captures=arg.trim_prefix("--shots=")
 			DirAccess.make_dir_recursive_absolute(captures)
 	for kind in Shift.GUESTS:check(Letter.Names[kind]==Shift.GUESTS[kind][0],"Guest names match "+kind)
-	for code in 8:
+	for code in 12:
 		for feed in [false,true]:
 			check(match_service(false,code,feed)==match_service(true,code,feed),"Same ledger, guests, food, prices and time for route "+str(code))
 	rescued_order()

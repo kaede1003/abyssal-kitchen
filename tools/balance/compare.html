@@ -30,9 +30,24 @@ details{border-top:1px solid var(--edge);padding:14px 0}summary{cursor:pointer;c
 #daytag{color:var(--jade);font-size:14px;margin:5px 0}#activity{margin:9px 0 14px}#path{width:100%;margin-bottom:14px}
 #ride #trainTime{color:var(--gold);font-size:17px}#ride #return{border-left:2px solid var(--jade);padding-left:12px}
 @media(max-width:770px){#journey{grid-template-columns:1fr;gap:8px}#stops button{padding:5px 9px}}
+#compareChoices{display:flex;gap:8px;flex-wrap:wrap}#trialTitle{font-size:23px}#trialText{margin:8px 0 12px}
+#paired{grid-template-columns:minmax(0,1fr) minmax(0,1.32fr);align-items:center}
+#paired figure{min-width:0}#paired td,#paired th{padding:8px 5px}#riskRows td,#riskRows th{font-size:14px}
+#trialsMore select{max-width:100%}#caseDescription{margin:10px 0}
+@media(max-width:770px){#paired{grid-template-columns:1fr}#paired td,#paired th{font-size:13px}}
 </style>
 <main>
 <header><div class="cap" id="edition"></div><h1>深井航记</h1><p>从第一簇蜂群到失事前的最后一餐。对照两版航行账本，看看下潜时有多少新目标，多少次只为了补给。</p></header>
+<div id="experiments" hidden>
+<h2>同一存档，三条走法</h2>
+<p class="note">故事星第 25 天，重舱西泊。装备、货物、前两站和进入裂隙时的状态相同。秒数只计末站现场。</p>
+<div id="compareChoices"></div>
+<section id="paired"><div>
+<strong id="trialTitle"></strong><p id="trialText"></p>
+<div class="wrap"><table><thead><tr><th>路线</th><th>现场（秒）</th><th>耐久</th><th>氧气（秒）</th></tr></thead><tbody id="trialRows"></tbody></table></div>
+<p class="note">耐久和氧气取末站完成时的读数。正面路线使用熟知时机的脚本，无法据此推断真人胜率。</p></div>
+<figure><img id="trialPhoto" tabindex="0" alt="末站测试画面"><small id="shotNote"></small></figure></section>
+</div>
 <div id="ride" hidden>
 <h2>一趟专列，三次交接</h2>
 <p class="note">切换路线查看实测。配图为各现场的独立实测，晚市图展示回信样式。三站共用一趟下潜、一晚经营。</p>
@@ -120,8 +135,8 @@ if(after.localTrain){
  if(photos.intercept)document.documentElement.style.setProperty('--hero','url("'+photos.intercept+'")');
  $("ride").hidden=false;
  $("realTime").hidden=false;
- const spans=["潮汐信标","失重船坞","裂隙截击","沿旧井下行","其他八章现场"];
- const metrics=["beacon","tow","intercept","reentry","chapter"];
+ const spans=["潮汐信标","失重船坞","裂隙截击","沿旧井下行","其他八章现场","回声栈道"];
+ const metrics=["beacon","tow","intercept","reentry","chapter","echo"];
  $("observations").onchange=async e=>{
    const file=e.target.files[0];if(!file)return;
    $("visit").hidden=true;$("detail").replaceChildren();$("visit").replaceChildren();
@@ -146,7 +161,7 @@ if(after.localTrain){
    }catch{$("measured").textContent="没有找到有效的本地试玩记录。"}
  };
  const track={normal:"地层考察 · 重舱西泊",active:"主动委托 · 幼鲸东泊",relic:"遗物工坊 · 幼鲸西泊",local:"无尽 51 · 重舱西泊"};
- const days=["110 米 · 信标","125 米 · 船坞","141 米 · 截击","晚市 · 来信"];
+ const days=["110 米 · 信标","125 米 · 船坞",after.trials?"141 米 · 岔口":"141 米 · 截击","晚市 · 来信"];
  const icons=["beacon","tow","intercept","letter"];
  let leg=0;
  for(const [id,name] of Object.entries(track))$("path").add(new Option(name,id));
@@ -155,10 +170,16 @@ if(after.localTrain){
    const r=local?after.localTrain:after.routes[id].rows.find(r=>r.legs);
    leg=local&&at===3?2:at;
    [...$('stops').children].forEach((b,i)=>{b.setAttribute('aria-pressed',leg===i);b.disabled=local&&i===3});
+   const crossing=r.picks[2]===2;
+   icons[2]=crossing?"echo":"intercept";
    $('car').style.display=photos[icons[leg]]?'block':'none';if(photos[icons[leg]])$('car').src=photos[icons[leg]];
    const actions=["潮汐信标","失重船坞","雷帆螳虾","夜班乘客"];
    const result=[r.picks[0]?"接应幼鲸":"接应重舱",r.picks[1]?"东泊":"西泊",r.picks[2]?"击穿心脏":"断尾驱离",r.note?.served?"收到回信":"没赶上晚餐"];
    const tips=[r.map?"从下镜装回棱镜，再向下射穿暗锁。":"先转上镜，沿光路钻开配重。",r.picks[0]?"在灯下安抚幼鲸，清出引航通道。":"用绞盘提起重舱，松刹保住吊索。",(r.rail?"古库线有两道电刺。":"铸坊线有一道电刺。")+(r.picks[0]?"远距离截刺，借鲸歌延长反击时间。":"在重舱附近引雷，提高反击伤害。"),"捎信人是当晚实际接待的食客，来信会记住所选的货物、泊位、战斗结局和用餐结果。"];
+   if(crossing){
+     actions[2]="回声栈道";result[2]="引航避战";
+     tips[2]="在青灯处选择侧道。向上钻动棘杆架网，红帘遮光、金环亮灯，将"+(r.picks[0]?"幼鲸":"重舱")+"带回暗港。";
+   }
    $('daytag').textContent=(local?'后期装备独立试验':'第 '+(after.routes[id].rows.indexOf(r)+1)+' 天')+'   ·   花火脊西 40 井';
    $('actTitle').textContent=actions[leg]+"   /   "+result[leg];
    $('activity').textContent=tips[leg];
@@ -177,10 +198,77 @@ if(after.localTrain){
  $('ride').after($('fight'));
  $('subtotal').textContent="普通补给包含开局采集。三条路线新增一趟专列，私房菜保留原路线。最后一列汇总该版自 M8 起所有航记与专列现场操作，排除进场时间。";
  $('sites').parentElement.parentElement.previousElementSibling.textContent="旧站点按实到最深处计一次。专列只在最深段计一趟，目标探索分钟按三段实测时长分摊。点击各深度可回看原有航记和养成。";
- document.querySelector('thead tr th:last-child').textContent="航记与专列操作（秒）";
+ $('routes').closest('table').querySelector('thead tr th:last-child').textContent="航记与专列操作（秒）";
  const about=document.createElement('p');
  about.textContent="专列按一趟计失败风险和补给。故事失败后，已经交接的操作不用重做，重返时间使用故事星 42 的晨档实测。无尽用 51 号星一趟三段实测外推，不套用故事快降收益。";
  $('riskCut').after(about);
+}
+if(after.trials){
+ const {pairs,duels,gate,fall}=after.trials;
+ document.title="深渊厨房 · 回声栈道 | "+from+" 与 "+to;
+ document.querySelector('h1').textContent="回声栈道";
+ document.querySelector('header p').textContent="穿过洞顶的落石，还是迎战雷帆螳虾？在同一口井里，分别测量三种走法的时间和损耗。";
+ if(photos.cover)document.documentElement.style.setProperty('--hero','url("'+photos.cover+'")');
+ $('experiments').hidden=false;
+ $('experiments').after($('fight'));
+ $('fight').querySelector('summary').textContent='播放实机 · 护送重舱到夜航船饭';
+ $('fight').querySelector('p').textContent='同一晨档复演。井下加速，赶路和晚市进一步压缩，无声。录像额外演示一次特餐预订，标准四路对照不计特餐。';
+ $('save').download='AbyssalKitchen-Echo.mp4';
+ $('subtotal').textContent='地层考察与遗物工坊选择绕行。主动委托仍迎战，私房菜不接专列。遗物线另付费改装防护。四条策略相互独立。';
+ $('ride').querySelector('h2').textContent='护送到站后，乘客带来什么？';
+ $('ride').querySelector('.note').textContent='切换路线查看不同选择。配图取自各站测试，晚市图为独立回信示例。每条专列只增加一趟下潜、一晚经营。';
+ $('return').textContent='已完成的避难棚可续行。普通和遗物线均实测架了两段护网。下方可另查余烬列车换轨后的重试成本。';
+ const art=['intercept','danger','echo'];
+ const notes=['在橙灯处迎战。抓住电刺来袭和翻身露出弱点的时机。','横向开凿时，四块松动的岩石挤伤了主厨。','在出发点和第一座避难棚向上钻，架设两段护网。网能接住普通岩和致密岩。'];
+ function show(i){
+   $('trialTitle').textContent=pairs[i].mode;$('trialText').textContent=notes[i];
+   $('trialRows').innerHTML=pairs.map((r,j)=>line([r.mode,num(r.active,2),r.hp,num(r.air)],j===i?'highlight':'')).join('');
+   const pic=photos[art[i]];
+   $('trialPhoto').style.display=pic?'block':'none';
+   if(pic)$('trialPhoto').src=pic;
+   $('shotNote').textContent=pic?['独立截击场景 · 观察螳虾翻身','无尽 51 号星 · 未架网的栈道示意','地层考察 · 实机录像截帧'][i]+'　点击放大':'';
+   [...$('compareChoices').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ }
+ pairs.forEach((r,i)=>{const k=document.createElement('button');k.textContent=r.mode;k.onclick=()=>show(i);$('compareChoices').append(k)});
+ function zoom(n){n.onclick=()=>{$('full').firstChild.src=n.src;$('full').showModal()};n.onkeydown=e=>{if(e.key==='Enter')n.click()}}
+ zoom($('trialPhoto'));show(2);
+ const panel=document.createElement("div");panel.id="trialsMore";
+ panel.innerHTML='<h2>战斗与续程实测</h2><p class="note">选择对照条件。每组都从同一存档起步，只有输入不同。螳虾另有版本差异。</p><section><div><select id="testCase" aria-label="对照条件"></select><p id="caseDescription"></p><div class="wrap"><table><tbody id="testNumbers"></tbody></table></div></div><figure><img id="testShot" alt="战斗与续程实机图" tabindex="0"></figure></section>';
+ $('fight').after(panel);
+ const picker=$('testCase');
+ const choices=duels.map(x=>x['输入策略']+' · '+x['反应秒']+' 秒 · '+x['角偏差度']+'° · '+x['目标']).concat(['古门 · 无移动延迟','古门 · 延迟 8 帧','古门 · 延迟 16 帧','余烬列车 · 铸坊线','余烬列车 · 古库线','井道 · 坠落预警','餐厅 · 夜航船饭']);
+ choices.forEach((x,i)=>picker.add(new Option(x,i)));
+ picker.onchange=()=>{
+   const n=+picker.value;let imageKey,rows,label;
+   if(n<duels.length){
+     imageKey=n>=7?'blade':'combat';const r=duels[n];label='重舱西泊，古库双刺。动作切换后延迟输入，射偏角左右交替。只观察 20 秒。';
+     rows=[['指标',from,to],...['结果','战斗秒','剩余耐久','有效伤害次数','招架次数'].map(key=>[key,r[from+key],r[to+key]])];
+   }else if(n<12){
+     imageKey='gate';label='相同开火和走位，只改变是否在蓄力时激活棱镜。';
+     const duo=gate.slice(2*(n-9),2*(n-9)+2);
+     rows=[['指标','未偏转','开启偏转'],...['受击次数','总伤害','最终耐久','战斗时长秒','有效命中'].map(k=>[k,...duo.map(r=>r[k])])];
+   }else if(n===14){
+     imageKey='landing';label='同一绞盘下钻 50 米。分别忽略提示，或在预警 0.2 秒后按一次收绳或喷气。';
+     rows=[['操作','用时（秒）','剩余耐久'],...['off','ignore','reel','jet'].map((k,j)=>[['关闭','忽略','收绳','喷气'][j],fall[k].seconds,fall[k].hp])];
+   }else if(n===15){
+     imageKey='meal';label='本星完成护送后，备菜页按 B 预订。供首席一次，成功才收录。此为附加演示，不计入标准路线。';
+     rows=[['用料','银鳗与灯菇'],['重舱线','加星椒'],['幼鲸线','加月白蚌'],['特餐菜金','额外 58 星币']];
+   }else{
+     imageKey='rail';label='列车完成换轨后撤回。次日读同一份晨档，止于交付火种，不计经营与召回。';
+     const r=after.switchTrials[n-12];rows=[['指标','从头再来','换轨续程'],...['approach','active','total','end_hp'].map((k,j)=>[['到场秒','操作秒','合计秒','剩余耐久'][j],r.retry[k],r.resume[k]])];
+   }
+   $('caseDescription').textContent=label;
+   $('testNumbers').innerHTML=rows.map((r,i)=>line(r,!i?'highlight':'')).join('');
+   $('testShot').style.display=photos[imageKey]?'block':'none';if(photos[imageKey])$('testShot').src=photos[imageKey];
+ };
+ picker.value='7';picker.onchange();zoom($('testShot'));
+ const risk=document.createElement('div');
+ risk.innerHTML='<h2>130–159 米，哪一站容易卡住？</h2><p class="note">固定频繁折返情境。一次模拟在一处连续失败六次就停止。百分比的分母是到达该处的样本。结果依赖风险假设，不等于真人放弃率。</p><div class="wrap"><table><thead><tr><th>版本</th><th>地点</th><th>抵达</th><th>首次不成功</th><th>此处停止</th><th>占抵达比例</th></tr></thead><tbody id="riskRows"></tbody></table></div><p class="note" id="held"></p>';
+ $('realTime').before(risk);
+ $('riskRows').innerHTML=report.tables['深层重试'].filter(r=>r[1]==='频繁折返').map(r=>line([r[0],...r.slice(2,-1),r.at(-1)+'%'],r[0]===to?'highlight':'')).join('');
+ const math=report.tables['重试概率复核'].find(r=>r[0]==='频繁折返');
+ const check=report.tables['风险敏感性'].find(r=>r[0]==='频繁折返');
+ $('held').textContent='绕行没有正面战斗，主推演取消了该趟的战斗风险加成。若保留原加成，截断为 '+check[2]+' 次，按新路线分类为 '+check[3]+' 次。比较口径为每版 10,000 次。固定路线下另对玩家熟练度积分，仅算重试不算缺钱，原版 '+math[1]+'%，按路线分类为 '+math[3]+'%。以上都是模型假设。';
 }
 let scenario,wait;
 function draw(x,y){

@@ -78,6 +78,8 @@ func opening()->void:
 	if app.screen.modal_id=="chapters":
 		tap(JOY_BUTTON_LEFT_STICK)
 		check(app.screen.modal_id=="convoy","Open night train from journal")
+		tap(JOY_BUTTON_X)
+		check(app.screen.overlay.peaceful and app.screen.overlay.selected==2,"Preview the echo path via controller")
 		tap(JOY_BUTTON_A)
 		check(app.screen.modal_id=="convoy" and Game.s.world.district==0,"Locked train does not relocate")
 		tap(JOY_BUTTON_B)
@@ -212,6 +214,8 @@ func field()->void:
 func dinner()->void:
 	var dinner=app.screen
 	dinner.set_process(false)
+	app.pad._sync()
+	check(app.pad._key(JOY_BUTTON_RIGHT_STICK)==KEY_B,"Prep reserves a bowl with the right stick")
 	if not is_instance_valid(app.displayed_toast):
 		app._queue_toast("返航")
 		app._show_toast()

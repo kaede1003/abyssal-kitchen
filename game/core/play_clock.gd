@@ -10,7 +10,7 @@ var _path:=""
 # Diagnostics are subsets of the existing timer, never additional time.
 # b0..b7 use real-time depth. Action keys separate on-site work from travel.
 const BUCKETS:=["b0","b1","b2","b3","b4","b5","b6","b7"]
-const ACTIONS:=["beacon","tow","intercept","reentry","chapter"]
+const ACTIONS:=["beacon","tow","intercept","reentry","chapter","echo"]
 const EDGES:=[20,40,65,90,110,130,160]
 var _visits:Dictionary={}
 var _field:Dictionary={}
@@ -105,7 +105,7 @@ static func _key(s:Dictionary)->String:
 
 static func operation(d)->String:
 	if d.convoy.part and d.convoy.stage<3:
-		if not d.convoy.part.task.is_empty():return ACTIONS[d.convoy.stage]
+		if not d.convoy.part.task.is_empty():return "echo" if d.convoy.detour else ACTIONS[d.convoy.stage]
 		if d.express.limit>0. and d.vel.y>0 and d.rope.length<d.express.limit and absf(d.actor.x-d.rope.anchor.x)<10.:
 			return "reentry"
 	for i in d.saga.parts:
@@ -196,7 +196,7 @@ func details(s:Dictionary)->String:
 	if s.mode!="story" and story>0:text+="\n故事航程    "+duration(story)
 	var field:=diagnostics(s)
 	var train:=0.
-	for code in ["beacon","tow","intercept"]:train+=field.get(code,0.)
+	for code in ["beacon","tow","intercept","echo"]:train+=field.get(code,0.)
 	if train>0:text+="\n专列现场    "+duration(train)
 	if field.has("reentry"):text+="\n沿旧井下行    "+duration(field.reentry)
 	text+="\n暂停、失焦、闲置超过 20 秒时停计。"

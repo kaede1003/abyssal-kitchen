@@ -1,5 +1,24 @@
 # 里程碑技术验收
 
+## M10 回声栈道
+
+[同档对照和模型解释](M10回声栈道.md)记录了三种末站走法、古门偏转、九组螳虾输入和失败恢复。Godot 4.7.2 物理步长 60 Hz。以下命令在工程根运行。Python 3、Node.js 用于复算，录制另需图形环境与 ffmpeg。
+
+~~~sh
+python3 tools/balance/night.py artifacts/m10 --crossroads
+godot --headless --import
+python3 tools/balance/night.py artifacts/replay --run --logs artifacts/replay/logs --crossroads --current artifacts/replay/ledger.json
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/story_campaign.tscn -- --chapters --convoy --crossroads --checkpoints="$PWD/artifacts/mornings"
+godot --resolution 1280x720 --disable-vsync --fixed-fps 24 --audio-driver Dummy res://tests/convoy_watch.tscn -- --from=7 --until=8 --checkpoints="$PWD/artifacts/mornings" --chapters --convoy --crossroads --hd --tempo=1.65 --movie="$PWD/artifacts/path.mp4" --with-bento
+~~~
+
+复算使用 docs/balance 的 m9.json 与 m10.json。--run 重跑四种故事策略、原有两条时钟和种子 51 连续三段护送。换轨、近战、古门和坠落固定条件对照取自归档 m10-rail.json 与 m10-trials.json，独立于全程驾驶。--photos 和 --clip 可选，未传时仍能查看所有数字表。去掉 --crossroads 可重建 M8 与 M9 的旧比较。
+
+- 在同一普通第七晨档重放时，去掉 --crossroads 走正面路线，保留并加 --unbraced 走无网栈道。--with-bento 仅用于额外录像。tests/echo_path.tscn -- --recovery --trace 检查三个死亡断点，tests/rail_recovery.tscn 默认铸坊线，--right 测古库线。跨日恢复的专项测试使用测试营业结算。
+- tests/gate_reflector.tscn 需要真实古门开战前存档，按文件头两条命令先导出再传入 --door。tests/intercept_run.tscn -- --plan=4 --duel=绝对路径 读取或建立同档输入对照。tests/fall_chime.tscn 可用 --morning=绝对路径 指定 morning-07.bin。
+- tools/balance/field_trials.py 接受包含标准、无网、迎战三组完整日志、intercept.csv、偏转棱镜实测.csv 和 fall.json 的目录及目标 JSON 路径。它检查相同晨档和前两站计时，再收集控制组。脚本不会将特定输入的胜负当作总体概率。
+- 已重跑受影响的脚本编译、控制器与界面、井下物理、战斗、晚市、存档及统计场景。没有重跑每个旧场景或三平台打包测试。模拟参数没有真人数据拟合，不能据此承诺游戏时长。
+
 ## M9 夜航专列
 
 [实测和模型](M9夜航专列.md)给出了完整口径。Godot 4.7.2 运行游戏，使用 Python 3 和 Node.js 复算。所有命令从项目根运行。

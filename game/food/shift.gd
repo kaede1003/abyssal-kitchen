@@ -13,6 +13,7 @@ const Style = preload("res://game/food/service_style.gd")
 const Research = preload("res://game/core/research.gd")
 const Regulars=preload("res://game/food/regulars.gd")
 const Letter=preload("res://game/food/convoy_letter.gd")
+const Bento=preload("res://game/food/convoy_bento.gd")
 const Forage=preload("res://game/food/forage_menu.gd")
 const DISHES := ["soup", "grill", "skewer", "rice", "feast", "bread"]
 # Optional deep ingredients improve the matching main course, independently
@@ -133,6 +134,7 @@ func servings(id: String, reserve_orders := false) -> int:
 			for guest in d.slots:
 				if guest.get("state", "") in ["arrive", "wait"]:
 					count -= int(recipes[guest.dish].cost.get(item, 0))
+					if guest.has("bento") and item==guest.ingredient:count-=1
 		portions = mini(portions, floori(float(count) / float(recipes[id].cost[item])))
 	return maxi(0, portions)
 
@@ -217,6 +219,7 @@ func toggle_policy() -> void:
 
 
 func companion()->String:
+	if d.has("bento"):return ""
 	return Market.companion(self) if Chef.available(Game.s) else ""
 
 
@@ -267,12 +270,14 @@ func guest_total() -> int:
 
 
 func reserve_course(id:String,sample:="")->bool:
+	if not id.is_empty() and d.has("bento"):return false
 	return Chef.reserve(self,id,sample)
 
 
 func begin(docking_delay: float = 0.0) -> bool:
 	if d.stage != "prep" or not is_same(d,Game.s.dinner) or not style_issue().is_empty():return false
 	if not Chef.valid_booking(self):return false
+	if d.has("bento") and not Bento.issue(self).is_empty():return false
 	if d.has("duo") and d.duo!=companion():return false
 	var id := style_id()
 	if id != "normal" and not Game.pay({"yeast":Style.COST[id]}):return false
@@ -302,6 +307,7 @@ func _arrival() -> void:
 		"saved": false, "lane": "", "paid": 0, "bonus": 0
 	})
 	guest.ingredient = Chef.ingredient(guest) if guest.has("chef_order") else _ingredient(guest.dish)
+	Bento.assign(d,guest)
 	Letter.assign(Game.s,d,guest)
 	d.slots[seat] = guest
 	d.index += 1
@@ -379,6 +385,7 @@ func _cook(index: int, lane: String) -> void:
 		ingredient = ""
 	var commissioned:=guest.has("chef_order")
 	var complete:=not commissioned or not ingredient.is_empty() and Chef.chargeable(guest,cost)
+	if guest.has("bento"):complete=ingredient==d.bento
 	# Capture the origin before consuming the ingredients. This travels
 	# with the order through cooking, flight and a possible mid-shift save.
 	var fresh:=false
@@ -388,6 +395,7 @@ func _cook(index: int, lane: String) -> void:
 			fresh=true
 			guest.harvest.append(item)
 	var deep:=SPECIALTIES.has(guest.dish) and not ingredient.is_empty() and Game.local_food_count(ingredient)>0
+	if guest.has("bento") and ingredient=="spice":deep=false
 	# Starter ships supply one broth when the pantry lacks mushrooms.
 	# A regional addition is still a real resource and must be charged.
 	var broth:bool=guest.dish=="soup" and Game.s.get("backup_meal",false) and Game.count("cap")==0
@@ -397,8 +405,10 @@ func _cook(index: int, lane: String) -> void:
 		fresh=false
 		deep=false
 		ingredient = ""
+		guest.erase("bento")
 		if not broth:guest.dish = "bread"
 	elif commissioned:guest.chef_prepared=true
+	elif guest.has("bento"):guest.bento="charged"
 	if broth:Game.s.backup_meal=false
 	guest.ingredient = ingredient
 	guest.fresh=fresh
@@ -484,7 +494,7 @@ func _deliver(i: int) -> void:
 	var report: Dictionary = d.report
 	var alien := TRAVELLERS.has(guest.kind)
 	var base := price(guest.dish, d.special == guest.dish)
-	if not guest.get("ingredient","").is_empty() and specialty(guest.dish).get("item","")==guest.ingredient:
+	if not guest.has("bento") and not guest.get("ingredient","").is_empty() and specialty(guest.dish).get("item","")==guest.ingredient:
 		var upgraded := price(guest.dish, d.special == guest.dish, true)
 		var regular := _list_price(guest.dish,d.special==guest.dish,false)
 		report.rare_sales = int(report.get("rare_sales",0)) + upgraded - regular
@@ -494,7 +504,7 @@ func _deliver(i: int) -> void:
 		base = upgraded
 	# Decide per plate. The last signature order may still be on its way
 	# while a faster bread order is already reaching another seat.
-	var keep: bool = guest.dish == "bread" and keep_snacks_on_bread()
+	var keep: bool = (guest.dish=="bread" or (guest.has("bento") and d.special=="bread")) and keep_snacks_on_bread()
 	var addon: Dictionary = {} if keep else Game.field_offer()
 	var local:bool=guest.get("fresh",false)
 	var fresh_snack:=not addon.is_empty() and Game.local_food_count(addon.id)>0
@@ -527,6 +537,9 @@ func _deliver(i: int) -> void:
 	bonus += Research.gratuity(Game.s,report,guest)
 	if Game.local_haul():
 		bonus+=Forage.settle(Game.s.world.landing_catch,report,local)
+	# Charge the single fixed course after computing tips. A pearl boat
+	# cannot also earn a second pearl-rice surcharge.
+	if guest.has("bento"):base+=Bento.deliver(d,guest)
 	guest.paid = base + bonus
 	Style.receipt(report,guest)
 	guest.bonus = bonus

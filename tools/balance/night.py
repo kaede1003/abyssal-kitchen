@@ -8,7 +8,7 @@ from collect import read
 from milestone import RUNS, STANDARD, DATA, ledger, play, load, build
 
 TIMING = r"^Convoy leg (\d+) · approach ([\d.]+) · active ([\d.]+) · hp (\d+) · air ([\d.]+)$"
-RECEIPT = r"^Convoy · day (\d+) · map ([01]) · rail ([01]) · steps (\[[01], [01], [01]\]) · "
+RECEIPT = r"^Convoy · day (\d+) · map ([01]) · rail ([01]) · steps (\[[01], [01], [012]\]) · "
 M9_RUNS = {key: val+["--convoy"] if key in STANDARD else val
            for key, val in RUNS.items() if key != "frontload"}
 M9_RUNS["local51"] = ["convoy_watch", "--planet=51"]
@@ -46,15 +46,16 @@ def train(log, row=None, letter=True):
     return int(day), row
 
 
-def gather(folder, base, reentry):
+def gather(folder, base, reentry, version="M9"):
     data = {k: base[k] for k in ("shifts", "maps", "treks", "referenceRows", "localSites")}
-    data["version"] = "M9"
+    data["version"] = version
     data["routes"] = {}
     for name in M9_RUNS:
         path = folder / f"{name}.log"
         text = read(path)
         if name == "local51":
             data["localTrain"] = train(text, letter=False)[1]
+            assert (data["localTrain"]["picks"][2] == 2) == (version == "M10")
             continue
         route = ledger(path, convoy=True)
         data["routes"][name] = route
@@ -64,6 +65,9 @@ def gather(folder, base, reentry):
             n = ids[0]
             day, row = train(text, route["rows"][n])
             assert day == n+1
+            assert (row["picks"][2] == 2) == (version == "M10" and name in ("normal","relic"))
+            if version == "M10" and name == "relic":
+                assert "Rail kit · " in text and "cores 2 to 1" in text
             history = {r["goal"]:r["choice"] for r in route["rows"][:n] if "choice" in r}
             assert (history[206],history[207]) == (row["map"],row["rail"])
         else:
@@ -77,26 +81,41 @@ def gather(folder, base, reentry):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("out", type=Path)
-    cli.add_argument("--base", type=Path, default=DATA/"m8.json")
-    cli.add_argument("--current", type=Path, default=DATA/"m9.json")
+    cli.add_argument("--crossroads", action="store_true", help="Rebuild the M9/M10 pair and collect the new path")
+    cli.add_argument("--base", type=Path)
+    cli.add_argument("--current", type=Path)
     cli.add_argument("--logs", type=Path)
     cli.add_argument("--reentry", type=Path, default=DATA/"m9-reentry.json")
     cli.add_argument("--run", action="store_true")
     cli.add_argument("--photos", type=Path)
     cli.add_argument("--clip", type=Path)
     args = cli.parse_args()
+    version = "M10" if args.crossroads else "M9"
+    args.base = args.base or DATA/("m9.json" if args.crossroads else "m8.json")
+    args.current = args.current or DATA/(version.lower()+".json")
     if args.current.resolve() == args.base.resolve():
         cli.error("Keep the previous archive intact")
     if args.run and not args.logs:
         cli.error("--run requires --logs")
     if args.run:
-        play(args.logs, M9_RUNS)
+        runs = M9_RUNS.copy()
+        if args.crossroads:
+            for key in STANDARD:
+                runs[key] = runs[key]+["--crossroads"]
+            runs["local51"] = ["convoy_watch","--planet=51","--chapters","--convoy","--crossroads"]
+        play(args.logs, runs)
     base = load(args.base)
     if args.logs:
-        after = gather(args.logs, base, load(args.reentry))
+        after = gather(args.logs, base, load(args.reentry), version)
+        if args.crossroads:
+            after["switchTrials"] = load(DATA/"m10-rail.json")
         args.current.write_text(json.dumps(after, indent=1, ensure_ascii=False)+"\n", encoding="utf-8")
     else:
         after = load(args.current)
+    if args.crossroads:
+        after["trials"] = load(DATA/"m10-trials.json")
+    if after["version"] != version:
+        cli.error("The selected ledger is from another milestone")
     build(base, after, args)
 
 

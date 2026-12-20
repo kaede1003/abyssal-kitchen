@@ -220,6 +220,8 @@ func _refresh()->void:
 	var text:=str(item.note if item.done else item.hint)
 	var hint:=Game.cost_text(Game.Chapters.GIFTS[index][preview])
 	if item.done and item.has("endings"):text=item.endings[preview]
+	if index==6 and Game.s.world.atlas.has("rail_switch"):
+		text="换轨已锁定。回下层接车，上层射灯送火。想换目的地可拉下层红柄。"
 	L.para(paper,text,Rect2(778,310,535,76),21,Ink.White)
 	var main:String=ids[preview]+"   ·   "+hint
 	if item.done:

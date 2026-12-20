@@ -86,8 +86,8 @@ if(after.localTrain){
   for(const id of routes.concat("local")){
     const row=id==="local"?after.localTrain:after.routes[id].rows.find(r=>r.legs);
     if(!row)continue;
-    const titles=["潮汐信标","失重船坞","裂隙截击"];
-    const choices=[["重舱","幼鲸"],["西泊","东泊"],["断尾驱离","击穿心脏"]];
+    const titles=["潮汐信标","失重船坞",row.picks[2]===2?"回声栈道":"裂隙截击"];
+    const choices=[["重舱","幼鲸"],["西泊","东泊"],["断尾驱离","击穿心脏","引航避战"]];
     row.legs.forEach((leg,i)=>tables["专列分段"].push([names[id],titles[i],leg.depth,leg.approach,leg.active,leg.hp,leg.air,choices[i][row.picks[i]]]));
     if(id==="local")continue;
     assert.equal(P.restart(row,after.reentry,0),0);
@@ -101,6 +101,49 @@ if(after.localTrain){
     assert.equal(x.censored,z.censored);
     assert.ok(x.mean>=y.mean&&y.mean>=z.mean);
     tables["返程成本"].push([p.label,z.censored,...outcomes.map(o=>round(o.mean)),round(x.mean-z.mean)]);
+  }
+}
+if(after.version==="M10"){
+  const trials=after.trials;
+  assert.equal(trials.duels.length,9);
+  assert.equal(trials.gate.length,6);
+  tables["岔口对照"]=[["同一晨档","末段到场秒","末段操作秒","末段剩余耐久","末段剩余氧气秒"]];
+  for(const r of trials.pairs)tables["岔口对照"].push([r.mode,r.approach,r.active,r.hp,r.air]);
+  tables["重试概率复核"]=[["预设","M9 连续失败超限 %","M10 原风险 %","M10 分路线 %","差异百分点","不含现金不足"]];
+  for(const p of scenarios.filter(p=>p.route!=="local")){
+    const old=P.retryLimit(before.routes[p.route].rows,p);
+    const same=P.retryLimit(after.routes[p.route].rows,{...p,keepCombat:true});
+    const now=P.retryLimit(after.routes[p.route].rows,p);
+    const fine=P.retryLimit(after.routes[p.route].rows,p,4096);
+    assert.ok(Math.abs(now-fine)<1e-6&&now>=0&&now<=same&&same<=1);
+    tables["重试概率复核"].push([p.label,...[old,same,now,now-old].map(x=>round(x*100)),"固定路线积分"]);
+  }
+  assert.equal(P.retryLimit(after.routes.normal.rows,{risk:0,quit:0}),0);
+  const hazards={207:"余烬列车",209:"专列末站",144:"古门"};
+  tables["深层重试"]=[["版本","情境","地点","到达样本","首次失败或撤退","该处截断","抵达后截断率 %"]];
+  tables["风险敏感性"]=[["情境","M9截断","M10相同风险截断","M10按路线分类截断","相同风险中位分","按路线分类中位分"]];
+  for(const p of scenarios.filter(p=>["normal","active","relic","local"].includes(p.route))){
+    for(const [label,data] of [[from,before],[to,after]]){
+      const audit=P.run(data,p,10000,73017,true,true);
+      assert.equal(audit.p50,pair[label].cases[p.label].p50);
+      const stops=Object.entries(audit.stopsByGoal);
+      assert.equal(stops.reduce((n,[,a])=>n+a.failed,0),audit.stopped.retries[6]);
+      for(const [goal,a] of stops){
+        tables["深层重试"].push([label,p.label,hazards[goal]||goal,a.visits,a.firstLoss,a.failed,round(a.failed*100/a.visits)]);
+      }
+    }
+    // Preserve the old risk as a counterfactual. No success rate from a
+    // perfect input replay is silently applied to the population model.
+    const held=P.run(after,{...p,keepCombat:true},10000);
+    const b=pair[to].cases[p.label];
+    tables["风险敏感性"].push([p.label,pair[from].cases[p.label].censored,held.censored,b.censored,round(held.p50/60),round(b.p50/60)]);
+  }
+  tables["换轨恢复"]=[["线路","抵达换轨秒","同晨重跑秒","同晨续程秒","节省秒","原剩余耐久","续程剩余耐久"]];
+  for(const x of after.switchTrials){
+    assert.equal(x.seed,42);
+    assert.ok(x.resume.total>0&&x.resume.total<x.retry.total);
+    assert.equal(x.resume.approach,x.retry.approach);
+    tables["换轨恢复"].push([["铸坊","古库"][x.choice],x.first.total,x.retry.total,x.resume.total,round(x.retry.total-x.resume.total),x.retry.end_hp,x.resume.end_hp]);
   }
 }
 // Remove death and retreat costs without changing route or stocking policy.

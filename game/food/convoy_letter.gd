@@ -2,6 +2,7 @@ extends RefCounted
 ## One postcard at the table, retained by this planet's original atlas.
 ## Only facts are saved. The text remains derived from the actual route.
 const Recipes=preload("res://game/core/catalog.gd").RECIPES
+const Bento=preload("res://game/food/convoy_bento.gd")
 const Travellers=preload("res://game/food/shuttle.gd").TRAVELLERS
 const Names:={"moss":"叶尾小青","mole":"矿工阿砾","slug":"慢慢","pilot":"飞行员啾啾",
 	"jelly":"水母露露","lamp":"夜航灯鱼","robot":"邮差七号","merchant":"灰帽商人"}
@@ -11,11 +12,14 @@ static func valid(convoy:Dictionary)->bool:
 	if not convoy.has("note"):return true
 	if not convoy.get("paid") is bool or not convoy.paid:return false
 	if not convoy.get("steps") is Array or convoy.steps.size()!=3:return false
-	for step in convoy.steps:
-		if not step is int or step not in [0,1]:return false
+	for i in 3:
+		var step:Variant=convoy.steps[i]
+		if not step is int or step<0 or step>(2 if i==2 else 1):return false
 	var letter:Variant=convoy.note
 	if not letter is Dictionary or letter.size()!=3:return false
-	return letter.get("guest") in Names and letter.get("dish") in Recipes and letter.get("served") is bool
+	if letter.get("guest") not in Names or not letter.get("served") is bool:return false
+	if letter.get("dish")==Bento.ID:return not letter.served or convoy.get("bento")==convoy.get("day")
+	return letter.get("dish") in Recipes
 
 
 static func today(s:Dictionary)->Dictionary:
@@ -53,9 +57,9 @@ static func finish(s:Dictionary,guest:Dictionary,served:bool,fallback:String)->S
 	if not guest.get("courier",false):return fallback
 	var book:=today(s)
 	if book.is_empty() or book.has("note"):return fallback
-	book.note={"guest":guest.kind,"dish":guest.dish,"served":served}
+	book.note={"guest":guest.kind,"dish":Bento.ID if guest.has("bento") else guest.dish,"served":served}
 	if not served:return "赶船了，信放这儿。"
-	return "螳虾游远了，干杯！" if book.steps[2]==0 else "裂隙安静了，真好！"
+	return ["螳虾游远了，干杯！","裂隙安静了，真好！","栈道下还有心跳呢！"][book.steps[2]]
 
 
 static func text(convoy:Dictionary)->String:
@@ -63,7 +67,7 @@ static func text(convoy:Dictionary)->String:
 	var letter:Dictionary=convoy.note
 	var pier:="西泊" if convoy.steps[1]==0 else "东泊"
 	var news:="重舱里的人都醒了。" if convoy.steps[0]==0 else "幼鲸跟上了母鲸。"
-	var echo:="断尾的螳虾游远了。" if convoy.steps[2]==0 else "螳虾的心不再跳了。"
-	var dish:String=Recipes[letter.dish].name
+	var echo:String=["断尾的螳虾游远了。","螳虾的心不再跳了。","螳虾在栈道下摆尾。"][convoy.steps[2]]
+	var dish:String=Bento.TITLE if letter.dish==Bento.ID else Recipes[letter.dish].name
 	var last:="回程还想吃%s。"%dish if letter.served else "没赶上%s，下回早来。"%dish
 	return "%s来信 · %s\n%s%s\n%s"%[pier,Names[letter.guest],news,echo,last]

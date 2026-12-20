@@ -122,7 +122,8 @@ def build(before, after, args):
     for field, data in {"PAIR": payload, "SUMMARY": result.stdout, "MODEL": (HERE/"model.js").read_text(encoding="utf-8"),
                         "PHOTOS": json.dumps(photos), "CLIP": json.dumps(movie)}.items():
         html = html.replace("@"+field+"@", data.replace("</script>", r"<\/script>"))
-    (out/("夜航专列对比.html" if after.get("localTrain") else "深井航记对比.html")).write_text(html, encoding="utf-8")
+    report_name = {"M10": "回声栈道对比.html", "M9": "夜航专列对比.html"}.get(after["version"],"深井航记对比.html")
+    (out/report_name).write_text(html, encoding="utf-8")
     print(*comparison["tables"]["模拟分位数"], sep="\n")
 
 

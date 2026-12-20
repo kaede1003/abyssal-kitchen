@@ -6,6 +6,8 @@ var seed_id:=0
 var plan:=0
 var idle:=false
 var taken:={}
+var checkpoint:=""
+var selection:=-1
 
 
 func _record(label:String)->void:
@@ -61,6 +63,7 @@ func _flight()->void:
 			print(j," |",line,"|")
 	if not check(d.hp>0 and d.actor.distance_to(marker)<15,"Reach challenge"):return
 	check(d.convoy.tip(d,marker).contains(site.title),"Visible hint")
+	if not checkpoint.is_empty():return
 	key(KEY_E)
 	if not check(d.convoy.part.active(),"Dock active"):return
 	var first:Dictionary=d.convoy.part.task.duplicate(true)
@@ -129,6 +132,8 @@ func _ready()->void:
 	Sound.set_levels(0,0,0)
 	var args:=OS.get_cmdline_user_args()
 	for p in args:
+		if p.begins_with("--duel="):checkpoint=p.trim_prefix("--duel=")
+		if p.begins_with("--case="):selection=p.trim_prefix("--case=").to_int()
 		if p.begins_with("--seed="):seed_id=p.trim_prefix("--seed=").to_int()
 		if p.begins_with("--plan="):plan=p.trim_prefix("--plan=").to_int()
 		if p.begins_with("--shots=") and DisplayServer.get_name()!="headless":
@@ -136,7 +141,8 @@ func _ready()->void:
 			DirAccess.make_dir_recursive_absolute(shots)
 	trace="--trace" in args
 	idle="--idle" in args
-	await _flight()
+	if checkpoint.is_empty() or not FileAccess.file_exists(checkpoint):await _flight()
+	if failures==0 and not checkpoint.is_empty():await preload("res://tests/intercept_run_duel.gd").run(self,checkpoint,selection)
 	if is_instance_valid(d):d.free()
 	for path in DirAccess.get_files_at(Game.storage.folder):DirAccess.remove_absolute(Game.storage.folder.path_join(path))
 	DirAccess.remove_absolute(Game.storage.folder)

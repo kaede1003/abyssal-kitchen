@@ -11,6 +11,8 @@ func _ticket(camp)->bool:
 	await film.hold(2.)
 	_press(camp.overlay,KEY_9)
 	if not _check(camp.modal_id=="convoy","Open ticket"):return false
+	if crossroads and not Game.Convoy.logbook(Game.s).get("paid",false):
+		_press(camp.overlay,KEY_X)
 	film.mark("night train")
 	if film.enabled:
 		for frame in film.total(4.):
@@ -35,6 +37,7 @@ func _campaign()->bool:
 		Game.Arsenal.fit(Game.s,"pulse",[],3)
 	var trip:Dictionary=Game.Convoy.manifest(Game.s)[0]
 	trip.picks=[1,0,1] if relic_route else ([1,1,1] if whale else [0,0,0])
+	if crossroads:trip.picks[2]=2
 	print("TRAIN ",Game.s.seed_id," leg depths ",Game.Convoy.manifest(Game.s).map(func(row):return row.y)," picks ",trip.picks)
 	var camp=film.mount(Camp)
 	if not await _ticket(camp):

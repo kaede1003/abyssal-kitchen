@@ -74,6 +74,9 @@ class SurveyTip extends Control:
 		if "lifeboat" in dive:
 			var sos:=str(dive.lifeboat.tip(dive,p))
 			if not sos.is_empty():return sos
+		if "reflector" in dive:
+			var gate_hint:=str(dive.reflector.tip(dive,p))
+			if not gate_hint.is_empty():return gate_hint
 		if "convoy" in dive:
 			var signal_tip:=str(dive.convoy.tip(dive,p))
 			if not signal_tip.is_empty():return signal_tip

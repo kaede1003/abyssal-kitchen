@@ -321,6 +321,7 @@ func _draw_surface_fx(c: CanvasItem) -> void:
 	if "impact" in dive:dive.impact.draw(c,dive,cam)
 	preload("res://game/world/outfit_overlay.gd").draw(c,dive,cam)
 	if "saga" in dive:dive.saga.foreground(dive,c,cam,dive.elapsed)
+	if "reflector" in dive:dive.reflector.paint(dive,c,cam,dive.elapsed)
 	if "convoy" in dive:dive.convoy.foreground(dive,c,cam,dive.elapsed)
 	if "trek" in dive:dive.trek.foreground(dive,c,cam,dive.elapsed)
 	if "trials" in dive:dive.trials.foreground(dive,c,cam,dive.elapsed)
@@ -328,6 +329,7 @@ func _draw_surface_fx(c: CanvasItem) -> void:
 	if "field_build" in dive:dive.field_build.paint(dive,c,cam,dive.elapsed)
 	if dive.hover_cell != dive.NONE and not dive.recovering:
 		_reticle(c,dive.hover_cell,dive.elapsed)
+	if "fall_chime" in dive:dive.fall_chime.paint(dive,c,cam,dive.elapsed)
 
 
 func _box(origin: Vector2, x: int, y: int, w: int, h: int, color: Color) -> void:

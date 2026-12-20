@@ -203,6 +203,29 @@ static func _engine(v,c:CanvasItem,p:Vector2,t:float)->void:
 		Ink._dot(c,at,Vector2(2,2),Color(tint,1.-f))
 
 
+static func _reverse(v,d,c:CanvasItem,cam:Vector2,t:float)->void:
+	var side:int=v.retained()
+	if not side:return
+	var key:Vector2=v.reroute()
+	if not v.visible(d,key,true):return
+	var p:Vector2=(key-cam).round()
+	if not v.visible(d,key):
+		Ink._spark(c,p,FIRE)
+		return
+	Ink._halo(c,p,FIRE,13.+sin(3.*t))
+	_bar(c,p,-7,5,14,5,DARK)
+	_bar(c,p,-5,6,10,2,BRASS)
+	_bar(c,p,-5,6,10,1,GOLD)
+	var top:=p+Vector2(side*4,-4)
+	c.draw_line(p+Vector2.DOWN*5,top,DARK,4.)
+	c.draw_line(p+Vector2.DOWN*5,top,GOLD,1.5)
+	_bolt(c,p+Vector2.DOWN*5)
+	_bar(c,top,-5,-3,10,6,DARK)
+	_bar(c,top,-4,-2,8,4,Color("d34246"))
+	_bar(c,top,-3,-2,5,1,Color("ffae7f"))
+	Ink._spark(c,top-Vector2(0,6.+sin(t*3.)),FIRE)
+
+
 static func _train(v,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	for n in 2:
 		var focus:Vector2=v.top() if n else v.anchor
@@ -237,6 +260,7 @@ static func _train(v,d,c:CanvasItem,cam:Vector2,t:float)->void:
 			c.draw_line(p,position,BRASS,2.)
 			_bolt(c,p)
 			_bolt(c,position,CYAN)
+	_reverse(v,d,c,cam,t)
 	if v.task.stage in [v.CHOOSE,v.SIGNAL]:_signals(v,d,c,cam,t)
 	if v.visible(d,v.cart()):_engine(v,c,(v.cart()-cam).round(),t)
 

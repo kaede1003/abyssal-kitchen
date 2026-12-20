@@ -40,6 +40,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 		if id=="arc" and not hits.is_empty():
 			_chain(f,gun,targets,hits,lines,assisted)
 	resolve(f,gun,hits,origin)
+	if not ranged and "convoy" in d:d.convoy.on_blade(d,direction,gun.reach)
 	# Signals listen to the resolved primary ray. A non-piercing hit
 	# shortens it even when that hit killed the blocker. Side pellets
 	# and secondary lightning arcs must not switch a different track.

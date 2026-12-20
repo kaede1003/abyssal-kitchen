@@ -128,7 +128,7 @@ static func _shrimp(c:CanvasItem,p:Vector2,t:float,wind:float,open:bool,angry:bo
 		_taper(c,nose+Vector2(3.*side,-2),nose+Vector2(side,4.+wave),1.8,PEARL)
 	Marks._diamond(c,p+Vector2(0,-1),FIRE if not open else GOLD,5.4)
 	if open:
-		_lens(c,p+Vector2.UP*14,4.1,MINT)
+		_lens(c,p+Vector2.UP*14,5.8,MINT)
 		_lens(c,p+Vector2.DOWN*8,4.5,GOLD)
 	if flash>0.:
 		Light.glow(c,p,25.,PEARL,.54*flash/.13)
@@ -206,10 +206,20 @@ static func draw(leg,d,c:CanvasItem,cam:Vector2,t:float)->void:
 		_shrimp(c,p.round(),t,k if m.phase=="dive" else 0.,m.phase=="roll",m.hp<=leg.HP/2,leg.flash)
 	if m.phase=="watch" and leg.visible(d,leg.spike()):
 		var dart:Vector2=leg.spike()-cam
-		var good:bool=(m.clock>=m.duration*.47)==(leg.site.cargo==0)
+		var good:bool=(dart.y>=leg.anchor.y-cam.y-36)==(leg.site.cargo==0)
 		var tone:=MINT if leg.site.cargo==1 else GOLD
 		_spike(c,dart,t,tone if good else MAUVE)
-		if m.left>1:Marks._spark(c,dart+Vector2(0,-13),3.8,FIRE)
+		if m.left>1 and leg.visible(d,leg.head()):
+			# The opposite claw holds a second spine, already lit before
+			# the first one breaks. It springs from this side of the lane.
+			var barb:=p+Vector2(-17.*leg.facing(),7.+sin(9.*t))
+			Light.glow(c,barb,13.,MAUVE,.67)
+			_taper(c,barb-Vector2.UP*3.,barb+Vector2.UP*6.,3.,MAUVE)
+			Marks._spark(c,barb,2.7+sin(8.*t),MAUVE)
+		elif leg.second():
+			for side:float in [-1.,1.]:
+				var point:=dart+Vector2(4.*side,-8.-sin(t*13.))
+				c.draw_line(point,point+Vector2(side*2.,-4.),MAUVE,1.5)
 
 
 static func foreground(leg,d,c:CanvasItem,cam:Vector2,t:float)->void:
@@ -218,13 +228,34 @@ static func foreground(leg,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	if m.phase=="watch" and leg.visible(d,leg.spike()):
 		var p:Vector2=leg.spike()-cam
 		Marks._ring(c,p,9.1,t,1.-leg.fraction(),FIRE)
-	elif m.phase=="roll" and m.clock>.29:
+	elif m.phase=="dive" and leg.visible(d,leg.target()) and Game.s.weapon=="blade":
+		# The gold notch tracks the exact manual parry interval. Bright
+		# hooks only close on an incoming claw within the pilot's reach.
+		var point:Vector2=leg.target()-cam
+		var begin:float=(1.-leg.PARRY_EARLY/m.duration)*TAU-PI*.5
+		var end:float=(1.-leg.PARRY_LATE/m.duration)*TAU-PI*.5
+		c.draw_arc(point,leg.RANGE+3.,begin,end,20,DARK,3.8)
+		c.draw_arc(point,leg.RANGE+3.,begin,end,20,GOLD,2.)
+		var axis:=Vector2.from_angle(leg.fraction()*TAU-PI*.5)
+		Marks._diamond(c,point+axis*(leg.RANGE+3.),PEARL,3.)
+		if not leg.parry_window() or not leg.visible(d,leg.head()):return
+		if d.actor.distance_to(leg.target())>leg.RANGE or d.actor.distance_to(leg.head())>d.weapon_stats().reach+7.:return
+		for side:float in [-1.,1.]:
+			var tip:Vector2=leg.head()-cam+Vector2(side*(12.+2.*sin(23.*t)),5.)
+			Marks._spark(c,tip,4.8,GOLD)
+			c.draw_polyline(PackedVector2Array([tip+Vector2(4.*side,-4.),tip,tip+Vector2(4.*side,4.)]),GOLD,1.3)
+	elif m.phase=="roll" and m.clock>=.30:
 		for i in 2:
 			var point:Vector2=leg.spot(i)
 			if not leg.visible(d,point):continue
 			var q:=point-cam
 			var color:=MINT if i==0 else GOLD
 			var sign_y:=1. if i==1 else -1.
-			Marks._ring(c,q,8.4,t,1.-leg.fraction(),color)
-			var a:=q+Vector2(0,sign_y*(14.+sin(8.*t)))
+			var r:float=leg.TAIL_RADIUS if i==0 else leg.HEART_RADIUS
+			Marks._ring(c,q,r,t,1.-leg.fraction(),color)
+			if (d.actor.y-point.y)*sign_y>0:
+				for side:float in [-1.,1.]:
+					var tip:=q+Vector2((r+3.)*side,0)
+					c.draw_polyline(PackedVector2Array([tip+Vector2(3.*side,-2.),tip,tip+Vector2(3.*side,2.)]),PEARL,1.)
+			var a:=q+Vector2(0,sign_y*(r+5.+sin(8.*t)))
 			c.draw_polyline(PackedVector2Array([a+Vector2(-3,sign_y*3.),a,a+Vector2(3,sign_y*3.)]),color,1.3)

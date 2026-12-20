@@ -21,6 +21,10 @@ extends Node
 ## --chapters exercises the M8 stations on the same eight-band chart.
 ## --chapters --convoy adds one continuous three-stop voyage after the rail.
 ## The kitchen route keeps its separate supper story instead.
+## Add --crossroads to --chapters --convoy to exercise the M10 branches.
+## Compare the standard route at boundary 7 with and without --crossroads.
+## The relic route starts its paid loadout change at boundary 6. Resume it
+## there if switching from an older run, or keep its own boundary 7.
 ## --frontload with --chapters buys all early upgrades before exploration.
 ## --classic (the default) follows the previous itinerary for comparison.
 ## For --chapters use morning boundaries 0..10: checkpoints 1–4 as
@@ -61,6 +65,7 @@ const CHAPTER_DRIVERS:=[0,0,1,1,2,3,3,4]
 const ConvoyInputs=preload("res://tests/convoy_campaign.gd")
 var chapters:=false
 var convoy:=false
+var crossroads:=false
 var all_hands:=false
 var all_trials:=false
 var kitchen_route:=false
@@ -272,6 +277,11 @@ func _dinner(course:="")->bool:
 		var arrival=film.mount(Camp)
 		await film.hold(1.15 if _unique else .39)
 		arrival.free()
+	var special:bool=film.enabled and "--with-bento" in OS.get_cmdline_user_args() and Game.Convoy.logbook(Game.s).get("day",-1)==Game.s.day
+	if special:
+		var order:={"cap":1,"eel":1}
+		order[Shift.Bento.ingredient(Game.Convoy.logbook(Game.s))]=1
+		if not _buy(order):return false
 	var choice:=_menu()
 	if failed>0:return false
 	var old_cash:int=Game.s.credits
@@ -297,7 +307,13 @@ func _dinner(course:="")->bool:
 			if not _check(shift.d.get("private_order",{}).get("id","")==course,"Book "+course+" through dinner UI"):
 				room.free()
 				return false
-		var prep:=film.total(1.6 if _unique else .52)
+		if special:
+			film.mark("night supper")
+			_press(room,KEY_B)
+			if not _check(shift.d.has("bento"),"Reserve the special at the actual ticket"):
+				room.free()
+				return false
+		var prep:=film.total(3.5 if special else (1.6 if _unique else .52))
 		for i in prep:
 			room._process(1.48/prep)
 			await film.sample()
@@ -318,6 +334,7 @@ func _dinner(course:="")->bool:
 			_service_tick(shift,j)
 		if shift.d.stage=="report":break
 	if not _check(shift.d.stage=="report","Complete dinner service"):return false
+	if special and not _check(shift.d.report.has("bento_extra"),"Serve one night supper"):return false
 	shift_time+=shift.d.clock
 	var report:Dictionary=shift.d.report
 	if not _check(report.served>0 and Game.s.credits==old_cash+report.earned,"Restaurant income reconciles"):return false
@@ -337,7 +354,7 @@ func _dinner(course:="")->bool:
 	if film.enabled:
 		room._process(.24)
 		film.mark("bill")
-		await film.hold(1.5 if _unique else .47)
+		await film.hold(4.0 if special else (1.5 if _unique else .47))
 		_press(room,KEY_ENTER)
 		room.free()
 	else:Game.finish_dinner(report)
@@ -808,7 +825,9 @@ func _check_bearings()->bool:
 	for index in _plan():
 		if not _check(receipts.has(str(index)),"Missing station "+str(index+1)):return false
 	var bonus:=int(receipts.has("4"))
-	return _check(cores==3 and Game.s.world.elites.size()==3 and Game.count("carapace")==bonus and Game.s.repaired==3,"Three carapaces used, spare from the ray only")
+	var invested:=int(crossroads and relic_route)
+	if invested and not _check(Game.s.modules.has("ward") and Game.Arsenal.level(Game.s,"ward")==4 and Game.Keepsakes.slot(Game.s)==5,"Both protective items still equipped"):return false
+	return _check(cores==3 and Game.s.world.elites.size()==3 and Game.count("carapace")==bonus-invested and Game.s.repaired==3,"Balance three repairs and any spare ray core")
 
 
 func _jump()->bool:
@@ -1004,6 +1023,28 @@ func _steam()->bool:
 		return await _hunt(68)
 	return await _hunt(86)
 
+# Use only the ray's extra core. The three elite cores still have to be
+# paid into the hull, and the upgrade must not create a supply outing.
+func _brace_for_rail()->bool:
+	if not (crossroads and relic_route):return true
+	var morning:int=Game.s.day
+	var cash:int=Game.s.credits
+	var cores_before:=Game.count("carapace")
+	if not _check(cores_before==2 and Game.s.world.atlas.chapters.has("4"),"Spare ray core with one repair outstanding"):return false
+	if not _check(Game.Keepsakes.mount(Game,5) and Game.Keepsakes.slot(Game.s)==5,"Fit the recovered lunar damper"):return false
+	for rank in range(1,5):
+		var cost:=Game.upgrade_cost("ward")
+		var quote:=_price(cost)
+		if not _check(quote>0 and Game.s.credits>=quote+515,"Keep dinner money without a resupply trip"):return false
+		if not _buy(cost):return false
+		if not _check(Game.upgrade("ward") and Game.Arsenal.level(Game.s,"ward")==rank,"Buy the next guard plate"):return false
+		spent+=int(cost.credits)
+	if not _check(Game.Arsenal.toggle(Game.s,"ward") and Game.s.modules.has("ward"),"Mount guard plate on the real armory"):return false
+	if not _check(Game.s.day==morning and Game.count("carapace")==cores_before-1,"Pay one spare core without advancing the day"):return false
+	print("Rail kit · day ",morning," · damper 5 · guard ",Game.Arsenal.profile(Game.s).guard," · cost ",cash-Game.s.credits," · cores ",cores_before," to ",Game.count("carapace"))
+	return _save()
+
+
 func _deep_gear()->bool:
 	if not await _hunt(92):return false
 	# The ray lies above the sixth bit's gate. Its two modules and the
@@ -1052,6 +1093,7 @@ func _campaign()->bool:
 				elif not await _guardian() or not await _epilogue():return false
 			5,6:
 				if chapters:
+					if stage==6 and not await _brace_for_rail():return false
 					if not await _chapter(stage):return false
 					if stage==5 and convoy and relic_route and not await _outfit_crossing():return false
 				elif not await _jump():return false
@@ -1068,6 +1110,7 @@ func _campaign()->bool:
 func _ready()->void:
 	chapters="--chapters" in OS.get_cmdline_user_args()
 	convoy="--convoy" in OS.get_cmdline_user_args()
+	crossroads="--crossroads" in OS.get_cmdline_user_args()
 	all_hands="--all-hands" in OS.get_cmdline_user_args()
 	all_trials="--all-trials" in OS.get_cmdline_user_args()
 	kitchen_route="--kitchen-route" in OS.get_cmdline_user_args()
@@ -1079,7 +1122,8 @@ func _ready()->void:
 	Game.storage.previous=""
 	Game.storage.folder="user://story-campaign-%d-%d"%[OS.get_process_id(),Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(Game.storage.folder)
-	var passed:=_check((not convoy or chapters) and not (chapters and "--classic" in OS.get_cmdline_user_args()) and not (relic_route and kitchen_route) and not (all_hands and all_trials),"Choose one alternate route") and film.open(self) and sections.configure(film.recording,chapters)
+	var options:=(not crossroads or convoy) and (not convoy or chapters) and not (chapters and "--classic" in OS.get_cmdline_user_args())
+	var passed:=_check(options and not (relic_route and kitchen_route) and not (all_hands and all_trials),"Choose one compatible route") and film.open(self) and sections.configure(film.recording,chapters)
 	if passed:passed=await _campaign()
 	if not await film.close():_check(false,film.error)
 	if not passed and not failed:_check(false,"Campaign did not finish")

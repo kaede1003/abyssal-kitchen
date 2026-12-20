@@ -6,6 +6,7 @@ const DRIVERS:=[
 	preload("res://tests/beacon_run_inputs.gd"),
 	preload("res://tests/tow_run_inputs.gd"),
 	preload("res://tests/intercept_run_inputs.gd")]
+const EchoInputs=preload("res://tests/echo_path_inputs.gd")
 const Kit=preload("res://game/core/outfit.gd")
 const GOAL:=209
 const DT:=1.0/60
@@ -28,6 +29,7 @@ static func voyage(pilot)->bool:
 	# The commission pilot shares the supper pilot's kitchen controls but
 	# travels via the observatory. The supper-only branch never comes here.
 	site.picks=[1,0,1] if pilot.relic_route else ([1,1,1] if pilot.kitchen_route else [0,0,0])
+	if pilot.crossroads and not pilot.kitchen_route:site.picks[2]=2
 	var health:=Game.attr("hp")
 	var air:=Game.attr("oxygen")
 	if not await pilot._sortie(GOAL,site):return false
@@ -57,8 +59,16 @@ static func play(pilot,d,trip:Dictionary)->bool:
 		d.jet_held=false
 		if not await pilot._reach(d,site,true):return false
 		var arrived:float=d.elapsed
-		pilot.film.mark("convoy "+str(leg+1))
-		pilot._press(d,KEY_E)
+		var detour:bool=leg==2 and trip.picks[leg]==2
+		pilot.film.mark("echo path" if detour else "convoy "+str(leg+1))
+		if detour and pilot.film.enabled:
+			pilot.film.mark("junction")
+			await pilot.film.hold(2.4)
+		pilot._press(d,KEY_L if detour else KEY_E)
+		if detour:
+			if not pilot._check(d.convoy.detour,"Choose the echo path at the live interchange"):return false
+			part=d.convoy.part
+			site=part.site
 		if not pilot._check(not part.task.is_empty(),"Activate "+site.title+" at "+str(d.actor)):return false
 		await pilot.film.hold(.8)
 		for tick in 9000:
@@ -67,6 +77,7 @@ static func play(pilot,d,trip:Dictionary)->bool:
 			if d.oxygen<24 and Game.s.consumables.air>0:d.use_supply("air")
 			if trace and tick%180==0:print("Trace ",site.title," · ",tick," · ",d.actor," hp ",d.hp," jet ",d.jet_fuel," · ",part.task)
 			if part.task.get("returning",false):d.advance(DT)
+			elif detour:EchoInputs.step(d,site)
 			else:DRIVERS[leg].step(d,site,trip.picks[leg])
 			if pilot.film.due(DT):await pilot.film.sample()
 		if not pilot._check(d.convoy.stage==leg+1 and d.hp>0,"Finish "+site.title+" at "+str(d.actor)+" · "+str(part.task)):return false
@@ -81,6 +92,7 @@ static func receipt(pilot,site:Dictionary)->Dictionary:
 	var row:Dictionary=Game.s.world.atlas.get("convoy",{})
 	if not pilot._check(row.get("paid",false) and row.get("steps",[]).size()==3,"Three stops, one payment"):return {}
 	if not pilot._check(row.map==site.map and row.rail==site.rail and row.steps.slice(0,2)==site.picks.slice(0,2),"Committed convoy decisions"):return {}
+	if not pilot._check((row.steps[2]==2)==(site.picks[2]==2),"Bank the chosen detour or battle"):return {}
 	var goods:=Game.Convoy.goods(row.steps)
 	print("Convoy · day ",Game.s.day," · map ",row.map," · rail ",row.rail," · steps ",row.steps," · ",goods)
 	return goods

@@ -24,7 +24,7 @@ const HEART:=[".xx..xx.","xrrxxrrx","xwrrrrrx","xrrrrrrx",".xrrrrx.","..xrrx..",
 const TEAR:=["..x..",".xsx.",".xbx.","xwsbx","xsbbx","xtbbx",".xxx."]
 var whale:=false
 var happy:=false
-var cleared:=false
+var encounter:=0
 
 
 static func _stamp(c:CanvasItem,p:Vector2,pattern:Array,s:=1)->void:
@@ -64,7 +64,7 @@ func hang(parent:Control,book:Dictionary)->void:
 	name="ConvoyPost"
 	whale=book.steps[0]==1
 	happy=book.note.served
-	cleared=book.steps[2]==0
+	encounter=book.steps[2]
 	UI.place(parent,self,Rect2(24,94,388,154))
 	var lines:=words.split("\n")
 	UI.label(self,lines[0],Rect2(23,18,240,32),22,Paper.LEAF)
@@ -84,7 +84,11 @@ func _draw()->void:
 	draw_arc(Vector2(285,42),18.,0.,TAU,30,Color(Paper.OXIDE,.45),2,true)
 	for j in 3:
 		draw_arc(Vector2(274,32+6*j),14.,2.94,5.5,13,Color(Paper.OXIDE,.38),1.5,true)
-	if not cleared:draw_line(Vector2(269,58),Vector2(300,26),Color(Paper.OXIDE,.65),2,true)
+	if encounter==1:draw_line(Vector2(269,58),Vector2(300,26),Color(Paper.OXIDE,.65),2,true)
+	if encounter==2:
+		# Echo walk: the intact heart still beats beneath the bridge.
+		draw_polyline(PackedVector2Array([Vector2(261,47),Vector2(278,47),Vector2(282,37),
+			Vector2(288,52),Vector2(292,46),Vector2(301,46)]),Paper.LEAF,2,true)
 	Paper.tile(self,305,17,65,46,Color("c29977"))
 	Paper.tile(self,307,19,61,42,Color("1c4e6f") if whale else Color("85444c"))
 	for i in 8:

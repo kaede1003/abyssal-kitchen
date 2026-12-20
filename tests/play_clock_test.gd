@@ -76,6 +76,10 @@ func _ready()->void:
 	check(clock.visit(Game.s).combat==40 and clock.visit(Game.s).dinner==.25,"Round-trip restores exact seconds")
 	check(clock.visit(second)=={"dinner":1.0} and clock.visit(third)=={"explore":1.0},"Return visit has its own ledger")
 	check(clock.details(third).contains("本星历次    0 分 02 秒") and clock.details(third).contains("故事航程    1 分 00 秒"),"Planet totals exclude other seeds and modes")
+	var fake:={"convoy":{"stage":2,"detour":true,"part":{"task":{"step":1}}}}
+	check(Clock.operation(fake)=="echo","Record bypass time outside of boss combat")
+	fake.convoy.detour=false
+	check(Clock.operation(fake)=="intercept","Direct encounter time")
 	var total_before:=clock.total(clock.visit(Game.s))
 	clock.tick(Game.s,.25,"explore",true,109,"reentry")
 	clock.tick(Game.s,.5,"explore",true,110,"beacon")

@@ -45,7 +45,7 @@ def replace(file,old,new,count=1):
 replace('game/main.gd','res://game/screen/title.gd','res://review/shortcuts.gd')
 replace('project.godot','custom_user_dir_name="AbyssalKitchenTides"','custom_user_dir_name="AbyssalKitchenTidesReview"')
 replace('project.godot','深渊厨房：地心美食','深渊厨房：地心美食 · 体验档',2)
-replace('project.godot','"Abyssal Kitchen M9"','"Abyssal Kitchen M9 Review"')
+replace('project.godot','"Abyssal Kitchen M10"','"Abyssal Kitchen M10 Review"')
 replace('export_presets.cfg','game.abyssalkitchen.tides','game.abyssalkitchen.tides.review')
 replace('export_presets.cfg','extensions/*.kitchen.json','review/*.sav,review/well/*.sav,extensions/*.kitchen.json',3)
 print(project)

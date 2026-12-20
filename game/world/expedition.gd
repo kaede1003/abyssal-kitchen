@@ -93,6 +93,8 @@ var sight := Sight.new()
 var keepsake:=-1
 var tuned:=false
 var lunch_used:=false
+var fall_chime:=preload("res://game/world/fall_chime.gd").new()
+var reflector:=preload("res://game/world/gate_reflector.gd").new()
 var convoy:=preload("res://game/world/convoy.gd").new()
 var express:=preload("res://game/world/express_winch.gd").new()
 var saga:=preload("res://game/world/chapters.gd").new()
@@ -226,6 +228,7 @@ func _ready() -> void:
 	keepsake=Game.Keepsakes.slot(Game.s)
 	tuned=Game.Keepsakes.tuned(Game.s,keepsake)
 	lunch_used=saved.get("lunch_used",false)
+	reflector.setup(self,saved.get("reflector",{}))
 	convoy.setup(self,saved.get("convoy",{}))
 	express.setup(self)
 	saga.setup(self,saved.get("chapters",{}))
@@ -261,6 +264,8 @@ func sync_save() -> void:
 		"foes": fauna.packed(), "jet": jet_fuel, "fall": fall_distance, "repair_wait":repair_wait,
 	}
 	if lunch_used:Game.s.dive.lunch_used=true
+	var deflector:=reflector.packed()
+	if not deflector.is_empty():Game.s.dive.reflector=deflector
 	var journey:=convoy.packed()
 	if not journey.is_empty():Game.s.dive.convoy=journey
 	var chapters:=saga.packed()
@@ -364,7 +369,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					collect_cache()
 					get_viewport().set_input_as_handled()
 					return
-				if field_build.click(self,pointer()) or convoy.use(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
+				if reflector.use(self,pointer()) or field_build.click(self,pointer()) or convoy.use(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
 					get_viewport().set_input_as_handled()
 					return
 				if life and life.use(self, tile_at(pointer())):
@@ -381,7 +386,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # Overflow from drilling can land directly on a station. A full bag must
 # not intercept the interaction key forever. Direct clicks stay explicit.
 func _interact()->void:
-	if convoy.use(self) or saga.use(self) or lifeboat.use(self) or trials.use(self) or trek.use(self) or depth_events.use(self):return
+	if reflector.use(self) or convoy.use(self) or saga.use(self) or lifeboat.use(self) or trials.use(self) or trek.use(self) or depth_events.use(self):return
 	if _closest_cache()>=0:
 		collect_cache()
 		return
@@ -585,6 +590,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	ambience.tick(self,dt)
 	if hp > 0.0:
 		fauna.tick(dt)
+		if hp>0:reflector.tick(self,dt)
 		if hp>0:hearth.tick(self,dt)
 		if hp>0:depth_events.tick(self,dt)
 		if hp>0:lifeboat.tick(self,dt)
@@ -600,6 +606,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		return
 	_update_music()
 	view.tick(dt)
+	fall_chime.tick(self,mine,dt)
 	hud.tick(dt)
 
 
@@ -872,12 +879,15 @@ func _reveal(cell: Vector2i) -> void:
 func hurt(amount: float, source: Vector2, cause: String) -> void:
 	if invincible > 0.0 or recovering or hp <= 0.0:
 		return
+	if reflector.block(self,amount,source,cause):return
 	invincible = 0.80
 	var guard: float = weapon_stats().guard
 	if guard>0.0 and amount>0.0:
 		amount *= 1.0-guard
 		view.ring(actor,Arsenal.TINT.ward,17.0,.26)
 	suspended = false
+	if Game.test_mode and "--damage-trace" in OS.get_cmdline_user_args():
+		print("Impact ",snappedf(elapsed,.001)," · ",cause," · ",actor," · ",source," · ",amount," · ",hp)
 	hp = maxf(0.0, hp - amount)
 	if amount>0.0:
 		_damage_flash()

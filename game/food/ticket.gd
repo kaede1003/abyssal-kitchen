@@ -16,6 +16,8 @@ var state := ""
 var queued_now := false
 var alien := false
 var courier := false
+var bento := false
+var whale := false
 var ink := Art.BROWN
 var focused := false
 var fill := 0
@@ -48,6 +50,8 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 	dish = guest.get("dish", "")
 	alien = not guest.is_empty() and Shift.TRAVELLERS.has(guest.kind)
 	courier = guest.get("courier",false)
+	bento = guest.has("bento")
+	whale = bento and guest.ingredient=="pearls"
 	var heading := Shift.GUESTS[guest.kind][0] as String if not guest.is_empty() else "空座"
 	var description := "%02d 桌   %s" % [index + 1, heading]
 	if alien:
@@ -105,6 +109,9 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 		var recipe:=Shift.Chef.IDS.find(guest.chef_order.id)
 		if mark.is_empty():mark="私房"
 		description+="\n"+Shift.Chef.title(Game.s,recipe)+"  ·  另付 %d 星币"%Shift.Chef.EXTRA[recipe]
+	if bento:
+		if mark.is_empty():mark="首席"
+		description+="\n夜航船饭    另付 %d 星币"%Shift.Bento.EXTRA
 	if not ingredient.is_empty():
 		description += "\n特制   ·   "+Game.item_name(ingredient)
 	if special and dish != "bread":
@@ -116,12 +123,13 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool) -> voi
 	badge.text = mark
 	badge.add_theme_color_override("font_color", Art.LEAF if state == "eat" else Art.OXIDE)
 	meal.text = Shift.dish_name(dish,ingredient) if not dish.is_empty() else ""
+	if bento:meal.text=Shift.Bento.TITLE
 	if guest.has("chef_order") and dish!="bread":meal.text=Shift.Chef.title(Game.s,Shift.Chef.IDS.find(guest.chef_order.id))
 	condition.add_theme_color_override("font_color", ink)
 	condition.text = note
 	fill = roundi((size.x - 48) * clampf(ratio, 0, 1))
 	display.visible = not state.is_empty() and state != "leave"
-	var stamp := hash([state, dish, garnish, mark, alien, courier, fill, focused, ink, queued_now])
+	var stamp := hash([state, dish, garnish, mark, alien, courier, bento, whale, fill, focused, ink, queued_now])
 	if stamp != last_stamp:
 		last_stamp = stamp
 		queue_redraw()
@@ -135,7 +143,8 @@ func _draw() -> void:
 		if focused:
 			Art.glow(self,Vector2(x,96),Vector2(x+31,141),Color("ffb65c66"))
 		Art.paper(self, Rect2(0, 27+lift, w, 168), 619+index, focused)
-		Cast.item(self,Vector2(x,69+lift),dish,4.55)
+		if bento:preload("res://game/food/bento_art.gd").boat(self,Vector2(x,68+lift),whale,3)
+		else:Cast.item(self,Vector2(x,69+lift),dish,4.55)
 		if courier:preload("res://game/food/convoy_post.gd").envelope(self,Vector2(27,81+lift),2)
 		if not garnish.is_empty():
 			var icon:=preload("res://game/field/artwork.gd").texture(garnish)

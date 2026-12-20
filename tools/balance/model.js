@@ -67,7 +67,34 @@ const Pace = (() => {
     return credit;
   }
 
-  function run(data,p,n=5000,seed=73017,detail=false) {
+  function risks(row,p,skill){
+    // Both paths keep depth pressure. Only the detour avoids predator combat.
+    const bypass=row.goal===209 && row.picks?.[2]===2;
+    const combat=[26,58,92,144,205,209].includes(row.goal)&&(!bypass||p.keepCombat);
+    const risk=Math.min(1.45,.44+row.depth/165+(combat ? .18 : 0));
+    const pd=Math.min(.66,p.risk/100*risk*skill);
+    const pr=Math.min(.85-pd,p.quit/100*risk*skill);
+    return {pd,pr};
+  }
+
+  // Independent check on Monte Carlo noise, excluding cash stops.
+  // Integrate over the SAME player's pace across all goals. A fresh
+  // skill draw per goal would underestimate correlated failures.
+  function retryLimit(rows,p,n=2048){
+    let value=0;
+    for(let i=0;i<n;i++){
+      const z=(i+.5)*2/n-1;
+      let alive=1;
+      for(const row of rows){
+        const {pd,pr}=risks(row,p,1+.24*z);
+        alive*=1-(pd+pr)**6;
+      }
+      value+=(1-alive)*(1-Math.abs(z))*2/n;
+    }
+    return value;
+  }
+
+  function run(data,p,n=5000,seed=73017,detail=false,trackGoals=false) {
     const local=p.route==='local';
     const maps=local?data.maps.map(m=>makeLocal(data,m)):null;
     const fixed=local?null:data.routes[p.route].rows;
@@ -89,6 +116,7 @@ const Pace = (() => {
     // dinner, travel fades, extra caches and retries. Means are additive.
     const field=limits.map(()=>0);
     const stopped={retries:limits.map(()=>0),cash:0};
+    const stopsByGoal={};
     // A stress scenario is evaluated separately and never added to the
     // random sample. It is not an upper bound on an unrestricted game.
     let stress=null;
@@ -120,8 +148,10 @@ const Pace = (() => {
       };
       for(const row of rows) {
         const depth=row.depth;
-        const combat=[26,58,92,144,205,209].includes(row.goal);
-        const risk=Math.min(1.45,.44+depth/165+(combat ? .18 : 0));
+        const audit=trackGoals&&!harsh&&band(depth)===6?
+          (stopsByGoal[row.goal]??={visits:0,failed:0,firstLoss:0}):null;
+        if(audit)audit.visits++;
+
         const familiar=row.goal===0 ? .46 : 1;
         const targetSpeed=pace*(harsh?1.15:1+.15*tri());
         const travel=row.dive*Math.max(1,targetSpeed);
@@ -144,14 +174,18 @@ const Pace = (() => {
         const t=stage(row);
         const ordinary=outcomes[t][1];
         let attempts=0,saved=0;
-        const pd=Math.min(.66,p.risk/100*risk*skill);
-        const pr=Math.min(.85-pd,p.quit/100*risk*skill);
+        const {pd,pr}=risks(row,p,skill);
         for(;;) {
           const u=random();
           const death=harsh?(depth>=58 && attempts===0):u<pd;
           const retreat=harsh?(depth>=58 && attempts===1):(!death && u<pd+pr);
           if(!death&&!retreat)break;
-          if(attempts++===5){if(detail&&!harsh)stopped.retries[band(depth)]++;broke=true;break;}
+          if(audit&&attempts===0)audit.firstLoss++;
+          if(attempts++===5){
+            if(audit)audit.failed++;
+            if(detail&&!harsh)stopped.retries[band(depth)]++;
+            broke=true;break;
+          }
           if(death)d++;else r++;
           const fraction=harsh ? .93 : .35+.58*random();
           let loss=fraction*travel;
@@ -224,10 +258,10 @@ const Pace = (() => {
     for(let i=0;i<36;i++)histogram.push(0);
     for(const t of totals)histogram[Math.min(35,Math.floor(t*36/maximum))]++;
     const avg=x=>x/Math.max(1,count);
-    return {...(detail?{field:field.map(avg),stopped}:{}),n,seed,count,censored,stress,mean:avg(sum(totals)),p05:q(.05),p10:q(.10),p50:q(.5),p90:q(.90),p95:q(.95),p99:q(.99),
+    return {...(trackGoals?{stopsByGoal}:{}),...(detail?{field:field.map(avg),stopped}:{}),n,seed,count,censored,stress,mean:avg(sum(totals)),p05:q(.05),p10:q(.10),p50:q(.5),p90:q(.90),p95:q(.95),p99:q(.99),
       shortest:q(0),longest:q(1),hours10:avg(totals.filter(x=>x>=36000).length),hours10Lower:totals.filter(x=>x>=36000).length/n,
       deaths:avg(deaths),retreats:avg(retreats),extraDays:avg(reloads),lost:avg(orders),parts:parts.map(avg),histogram,maximum};
   }
-  return {run,names,presets,labels,makeLocal,band,restart};
+  return {run,names,presets,labels,makeLocal,band,restart,retryLimit};
 })();
 if(typeof module!=='undefined')module.exports=Pace;

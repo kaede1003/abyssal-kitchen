@@ -32,6 +32,12 @@ func trigger(shot:Vector2,assisted:bool) -> void:
 	held=down
 
 
+func spend_edge()->bool:
+	var edge:=_press
+	_press=false
+	return edge
+
+
 func tick(dt:float) -> void:
 	_press=false
 	if streak==0:return

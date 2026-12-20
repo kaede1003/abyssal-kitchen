@@ -2,6 +2,7 @@ extends "res://game/world/chapter_base.gd"
 ## The cut rock IS the switch. A buried mirror can't receive light and a
 ## wagon stops at the face of each solid tile until the player clears it.
 const Art=preload("res://game/world/vault_chapter_art.gd")
+const Rail=preload("res://game/world/rail_recovery.gd")
 const SITES:=[
 	{"port":13,"x":40,"y":121,"title":"双月星盘","hint":"凿通两翼，转轮让月影重合金星。近轮转一格，远轮转两格。回到主轴选留星图或拆镜。","note":"双月重合，船坞穹顶浮起一片消失百年的星海。","icon":"crystal","choices":["留星图","拆星镜"]},
 	{"port":15,"x":-60,"y":134,"title":"余烬列车","hint":"直射一侧轨灯发车，凿通轨道，到站钻开车闸。去上层换轨，射另一盏灯送火。","note":"轨道重新发烫。月轮坑的第一班列车捎来了一袋热栗子。","icon":"cinder","choices":["送铸坊","送古库"]}]
@@ -16,6 +17,22 @@ var grinding:=false
 
 func moons()->bool:
 	return site.index==5
+
+
+func matches_switch(w:Dictionary)->bool:
+	var way:=Rail.direction(w)
+	return way==0 or (task.stage>=SIGNAL and task.way==way)
+
+
+func retained()->int:
+	if moons() or task.get("returning",false):return 0
+	return Rail.direction(Game.s.world)
+
+
+func reroute()->Vector2:
+	# The player has already opened this stretch of the lower track.
+	# Keep the reset key out of the central E radius.
+	return anchor+Vector2.RIGHT*retained()*2.*TILE
 
 
 func running()->bool:
@@ -110,8 +127,9 @@ func _start(d)->bool:
 		task.goal=[(task.face[0]+a+2*b)%4,(task.face[1]+2*a+b)%4]
 		task.mask=0
 	else:
-		task.stage=CHOOSE
-		task.way=-1
+		var way:=retained()
+		task.stage=SIGNAL if way else CHOOSE
+		task.way=way if way else -1
 		task.travel=0.
 		task.charge=0.
 	d.view.ring(anchor,Art.GOLD,42,.5)
@@ -195,6 +213,20 @@ func use(d,pointer:=Vector2.INF)->bool:
 			if _touch(d,wing(side),pointer):
 				_turn(d,side)
 				return true
+	elif retained() and (not pointer.is_finite() or pointer.distance_to(reroute())<14.) and near(d,reroute(),17.):
+		# Only the lower red handle starts a new service. Repeated E at
+		# the hub and shooting the old signal must leave the route intact.
+		var handle:=reroute()
+		Game.s.world.atlas.erase(Rail.KEY)
+		task.stage=CHOOSE
+		task.way=-1
+		task.travel=0.
+		task.charge=0.
+		d.view.ring(handle,Art.FIRE,30.,.35)
+		d.view.burst(handle,Art.GOLD,12,36.)
+		d.hint("列车回到下层  ·  "+prompt(),2.)
+		Sound.fx("servo")
+		return true
 	elif task.stage==LIFT and _touch(d,top(),pointer):
 		_advance(d,top())
 		return true
@@ -320,14 +352,22 @@ func prompt()->String:
 		CHOOSE:return "射西灯送铸坊，射东灯送古库"
 		BRAKE:return "贴近车头，向"+("左" if task.way<0 else "右")+"钻开车闸"
 		LIFT:return "收绳至上方扳道机，接通升降梯"
-		SIGNAL:return "清轨后直射"+("东" if task.way<0 else "西")+"灯"
+		SIGNAL:
+			var lamp:="东" if task.way<0 else "西"
+			if retained():return "收绳上层，直射"+lamp+"灯  ·  下层红柄可重发"
+			return "清轨后直射"+lamp+"灯"
 		ARRIVED:return "到站  ·  靠近车厢交付火种"
 		_:return "凿开轨道上的障碍"
 
 
 func tip(d,p:Vector2)->String:
 	if task.get("returning",false):return ""
+	var way:=retained()
 	if p.distance_to(anchor)<=15 and visible(d,anchor):
+		if way:
+			var branch:String=site.choices[int(way>0)]
+			if task.is_empty():return site.title+"  ·  E 续程\n已换轨，"+branch+"。下层红柄可重新发车。"
+			return branch+"  ·  "+prompt()
 		return site.title+"  ·  E 接通\n"+site.hint if task.is_empty() else prompt()+"\n"+site.hint
 	if task.is_empty():return ""
 	if moons():
@@ -335,6 +375,8 @@ func tip(d,p:Vector2)->String:
 			if p.distance_to(wing(side))<=15 and visible(d,wing(side),true):
 				return "E 转动月轮\n"+prompt() if visible(d,wing(side)) else "凿开镜廊"
 	else:
+		if way and p.distance_to(reroute())<=14 and visible(d,reroute(),true):
+			return "E 重新发车\n放弃上层进度，回下层重选路线。" if visible(d,reroute()) else "凿开红色回车柄"
 		if task.stage in [CHOOSE,SIGNAL]:
 			for side:int in [-1,1]:
 				if p.distance_to(lamp_at(side))<=11 and visible(d,lamp_at(side),true):

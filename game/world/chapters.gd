@@ -4,6 +4,7 @@ extends RefCounted
 const Tide=preload("res://game/world/tide_chapter.gd")
 const Canopy=preload("res://game/world/canopy_chapter.gd")
 const Forge=preload("res://game/world/forge_chapter.gd")
+const Rail=preload("res://game/world/rail_recovery.gd")
 const Vault=preload("res://game/world/vault_chapter.gd")
 const Trench=preload("res://game/world/trench_chapter.gd")
 const Cave=preload("res://game/world/caverns.gd")
@@ -41,6 +42,7 @@ static func manifest(s:Dictionary)->Array:
 
 static func _valid_ledger(w:Dictionary,day:int,found:Dictionary)->bool:
 	if not w.get("atlas",{}) is Dictionary:return false
+	if not Rail.valid(w):return false
 	var records:Variant=w.get("atlas",{}).get("chapters",{})
 	if not records is Dictionary:return false
 	for key in records:
@@ -79,6 +81,7 @@ static func valid(s:Dictionary)->bool:
 		part.site=rows[i]
 		part.task=record
 		if not part.valid():return false
+		if i==6 and not part.matches_switch(s.world):return false
 	return true
 
 
@@ -103,6 +106,7 @@ func packed()->Dictionary:
 
 func land(game,dead:bool)->void:
 	var s:Dictionary=game.s
+	if s.phase=="dive" and parts.has(6):Rail.land(s,parts[6],dead)
 	if dead or s.phase!="dive":return
 	for i in parts:
 		var part=parts[i]
