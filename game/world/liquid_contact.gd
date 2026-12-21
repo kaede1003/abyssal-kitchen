@@ -30,8 +30,14 @@ static func _wet(s, a:int, b:int)->bool:
 	if absi(a-b)==1:
 		if a/s._width!=b/s._width:return false
 		# Two neighbouring free falls do not touch merely because their
-		# bounding cells do. A mixing front lives inside the pool.
-		return not s._jet(a) and not s._jet(b)
+		# bounding cells do. A mixing front lives inside the pool or where
+		# a substantial falling stream shears directly past a standing bank.
+		var jet_a:bool=s._jet(a)
+		var jet_b:bool=s._jet(b)
+		if jet_a and jet_b:return false
+		if jet_a:return int(s.liquid.get(a,0))>=36
+		if jet_b:return int(s.liquid.get(b,0))>=36
+		return true
 	# Vertical neighbours collide at the free surface under the jet.
 	return true
 

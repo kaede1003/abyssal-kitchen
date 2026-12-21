@@ -49,6 +49,9 @@ var _lights: Array[Block] = []
 var _land: Array[Block] = []
 var _water: Array[Block] = []
 var _rear: Array[Block] = []
+var _vis_fill: Dictionary = {}
+var _last_t := -1.0
+var _frame_dt := 0.0
 
 
 class Block:
@@ -79,11 +82,14 @@ class Block:
 
 
 func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> void:
+	_frame_dt = clampf(t - _last_t, 0.0, 0.1) if _last_t >= 0.0 and t >= _last_t else 0.0
+	_last_t = t
 	_depth.paint(c, cam, mine, player, t)
 	var clock:=t if _depth.atmosphere.motion else 0.0
 	if _sculpt.configure(_depth.atmosphere.theme,_depth.atmosphere.district):
 		_ledges.district(_sculpt.theme,_sculpt.district)
 		_cache_key=Vector2i(-1000,0)
+		_vis_fill.clear()
 	_haze(c, cam, clock, mine.biome)
 	if cam.y < 0:
 		c.draw_set_transform(Vector2(0, -206 - cam.y))
@@ -119,18 +125,31 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 		_daylight(mine, c, cam, clock)
 	for pool in _water:
 		var fill: float = mine.fluid_level(pool.cell.x, pool.cell.y)
-		pool.height = clampi(roundi(fill * TILE), 1, TILE)
-		pool.above = mine.tile(pool.cell.x, pool.cell.y - 1) != pool.kind or mine.fluid_level(pool.cell.x, pool.cell.y - 1) <= 0.10
+		var fill_above: float = mine.fluid_level(pool.cell.x, pool.cell.y - 1) if mine.tile(pool.cell.x, pool.cell.y - 1) == pool.kind else 0.0
+		var same_sides: bool = mine.tile(pool.cell.x - 1, pool.cell.y) == pool.kind and mine.tile(pool.cell.x + 1, pool.cell.y) == pool.kind
+		pool.above = fill_above <= 0.06
 		pool.cascade=mine.physics.stream(pool.cell.y*mine.width+mine.half_width+pool.cell.x)
-		if pool.cascade and pool.cascade.falling:
+		var solid_sheet: bool = fill >= 0.72 and fill_above > 0.25 and same_sides
+		var draw_fill := fill
+		if not (pool.cascade and pool.cascade.falling) or solid_sheet:
+			var prev_fill: float = _vis_fill.get(pool.cell, fill)
+			if absf(fill - prev_fill) > 0.42 or _frame_dt <= 0.0:
+				draw_fill = fill
+			else:
+				draw_fill = lerpf(prev_fill, fill, 1.0 - exp(-_frame_dt * 14.0))
+			_vis_fill[pool.cell] = draw_fill
+		else:
+			_vis_fill.erase(pool.cell)
+		pool.height = clampi(roundi(draw_fill * TILE), 1, TILE)
+		if pool.cascade and pool.cascade.falling and not solid_sheet:
 			pool.height=0
 		else:
-			pool.above=pool.above or pool.cascade!=null
+			pool.above=pool.above or (pool.cascade!=null and not solid_sheet)
 			# Bridge sub-pixel pressure vacancies inside an otherwise full pool.
 			if not pool.above and pool.height>=TILE-2:pool.height=TILE
 			_profile(mine, pool)
 			_liquid(c, pool.origin - cam, pool, t, mine)
-		if pool.cascade:
+		if pool.cascade and not solid_sheet:
 			pool.cascade.draw(c,pool.origin-cam,int(pool.origin.y),LIQUID[pool.kind],pool.kind,false)
 	_depth.atmosphere.shoal(c, cam, mine, _water, t)
 	if near_gate:_sanctum.outlets(c,mine,cam,clock)

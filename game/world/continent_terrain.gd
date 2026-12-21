@@ -62,21 +62,41 @@ func _free_box(area: Rect2i) -> bool:
 	return true
 
 
+const HALL_ARCHES := [
+	["hall", Vector2i(14, 8)],
+	["colonnade", Vector2i(20, 11)],
+	["sanctum", Vector2i(18, 12)],
+	["cloister", Vector2i(22, 10)],
+]
+
+
 func _plan_halls() -> void:
 	# Two distinct relics per biome. A room fits between winch columns;
 	# neither the survey plate nor an arena can be occupied by its shell.
+	# Use a separate RNG for archetype/destiny so cave geology RNG stays exact.
+	var arch_rng := RandomNumberGenerator.new()
+	arch_rng.seed = hash(Vector2i(seed_id, 9187))
 	var previous := {}
 	for band in 16:
-		var y := maxi(1, starts[band] + (starts[band+1] - starts[band] - 8) / 2)
+		var base_y := maxi(1, starts[band] + (starts[band + 1] - starts[band] - 8) / 2)
 		for side: int in [-1, 1]:
 			var id: int = 2 * zones[band] - (1 if side < 0 else 0)
 			if id == 1:
 				continue
+			var arch_idx := 0
+			if band >= 2:
+				var pool := [1, 2, 3, 0] if band >= 6 else [0, 1, 3, 2]
+				arch_idx = pool[arch_rng.randi_range(0, pool.size() - 1)]
+			var spec: Array = HALL_ARCHES[arch_idx]
+			var arch_name: String = spec[0]
+			var dim: Vector2i = spec[1]
 			var best := 0
+			var best_y := base_y
 			var score := -100.0
-			for slot in range(23, half-14, 20):
+			# Pick slot using original 14x8 bounds and _rng sequence first.
+			for slot in range(23, half - 14, 20):
 				var x := side * slot
-				var bounds := Rect2i(x - (13 if side < 0 else 0), y, 14, 8)
+				var bounds := Rect2i(x - (13 if side < 0 else 0), base_y, 14, 8)
 				if not _free_box(bounds):
 					continue
 				var quality := _rng.randf() - (2.0 if x == previous.get(side) else 0.0)
@@ -86,19 +106,61 @@ func _plan_halls() -> void:
 					score = quality
 					best = x
 			if best == 0:
-				# Leave a landmark intact if the same bank is extremely
-				# crowded. A second search can shift the chamber sideways.
-				for slot in range(22, half-14):
+				for slot in range(22, half - 14):
 					var x := slot * side
-					if _free_box(Rect2i(x - (13 if side < 0 else 0), y, 14, 8)):
+					if _free_box(Rect2i(x - (13 if side < 0 else 0), base_y, 14, 8)):
 						best = x
 						break
 			if best == 0:
 				continue
-			halls.append({"band":band,"x":best,"y":y,"side":side,
-				"id":id,"style":_rng.randi_range(0,3)})
+			var style := _rng.randi_range(0, 3)
+			# Upgrade to the larger archetype only when the enlarged footprint
+			# fits cleanly without colliding with reserved shafts or other halls.
+			var chosen_dim := Vector2i(14, 8)
+			var chosen_arch := "hall"
+			if arch_idx > 0 and starts[band + 1] - starts[band] >= dim.y - 2:
+				var big_y := maxi(1, starts[band] + (starts[band + 1] - starts[band] - dim.y) / 2)
+				if big_y >= starts[band] and big_y + dim.y <= depth - 1:
+					var left_x := best - (dim.x - 1 if side < 0 else 0)
+					if left_x > -half + 2 and left_x + dim.x < half - 2 and _free_box(Rect2i(left_x, big_y, dim.x, dim.y)):
+						chosen_dim = dim
+						chosen_arch = arch_name
+						best_y = big_y
+			var destiny := "quiet"
+			if best_y >= 80:
+				var roll := arch_rng.randf()
+				destiny = "boss" if roll < 0.40 else ("warp" if roll < 0.65 else "quiet")
+			halls.append({"band": band, "x": best, "y": best_y, "side": side,
+				"id": id, "style": style,
+				"w": chosen_dim.x, "h": chosen_dim.y, "arch": chosen_arch, "destiny": destiny})
 			previous[side] = best
-			_reserved.append(Rect2i(best - (13 if side < 0 else 0), y, 14, 8))
+			_reserved.append(Rect2i(best - (chosen_dim.x - 1 if side < 0 else 0), best_y, chosen_dim.x, chosen_dim.y))
+	# Guarantee deep exploration always contains at least 2 boss ruins and 1 warp ruin.
+	var deep_halls: Array[Dictionary] = []
+	var boss_count := 0
+	var warp_count := 0
+	for hall in halls:
+		if int(hall.y) >= 80:
+			deep_halls.append(hall)
+			if hall.destiny == "boss":
+				boss_count += 1
+			elif hall.destiny == "warp":
+				warp_count += 1
+	for hall in deep_halls:
+		if boss_count >= 2:
+			break
+		if hall.destiny == "quiet":
+			hall.destiny = "boss"
+			boss_count += 1
+	for hall in deep_halls:
+		if warp_count >= 1:
+			break
+		if hall.destiny == "quiet":
+			hall.destiny = "warp"
+			warp_count += 1
+	if warp_count == 0 and deep_halls.size() >= 3:
+		deep_halls[-1].destiny = "warp"
+
 
 
 func _row(band: int, x: int) -> int:
@@ -553,7 +615,7 @@ func _safe_spawn(cave, p: Vector2i, occupied: Array[Vector2i]) -> bool:
 		if p.distance_squared_to(target)<9:
 			return false
 	for other in occupied:
-		if p.distance_squared_to(other)<13:
+		if p.distance_squared_to(other)<8:
 			return false
 	return true
 
@@ -566,8 +628,10 @@ func _spawn(cave,p: Vector2i,role: String,occupied: Array[Vector2i]) -> void:
 func _pack(cave, band: int, axis: int, occupied: Array[Vector2i]) -> void:
 	var zone: int = zones[band]
 	var side := -1 if _rng.randf()>.5 else 1
-	for ordinal in 2:
-		var flank := side * (-4 if ordinal==0 else 4)
+	var pack_size := 2 if band < 4 else (3 if band < 10 else 4)
+	for ordinal in pack_size:
+		var spread := (ordinal / 2 + 1) * 4
+		var flank := side * (-spread if ordinal % 2 == 0 else spread)
 		var best := Vector2i.ZERO
 		var quality := -1000.0
 		var role := "crab"
@@ -589,12 +653,12 @@ func _pack(cave, band: int, axis: int, occupied: Array[Vector2i]) -> void:
 					candidate = "bat"
 				elif zone in [7,11,12]:
 					candidate = "slime"
-				elif ordinal==1 and (zone==15 or band>=9):
+				elif ordinal >= 1 and (zone==15 or band>=6 and (ordinal>=2 or band>=9)):
 					candidate = "golem"
 				elif cave.solid(x,y-2) or (ordinal==0 and zone in [3,10,13,14]):
 					candidate = "mole"
 				var value := _rng.randf()*2 - .72*absi(x-axis-flank)
-				if ordinal == 1 and candidate in ["bat","golem"]:
+				if ordinal >= 1 and candidate in ["bat","golem"]:
 					value += 3.0
 				if value>quality:
 					best=p
@@ -619,7 +683,11 @@ func populate(cave, day: int) -> void:
 				_spawn(cave,p,"crab",occupied)
 				break
 	for band in range(1,16):
-		for group in 3:
-			var span := half*2/3
-			var x := -half+span*group+_rng.randi_range(13,span-13)
+		var groups := 4 if band < 4 else (6 if band < 10 else 8)
+		var span := maxi(28, half*2/groups)
+		for group in groups:
+			var lo := -half + span * group + 10
+			var hi := mini(half - 10, lo + span - 20)
+			if hi <= lo:continue
+			var x := _rng.randi_range(lo, hi)
 			_pack(cave,band,x,occupied)

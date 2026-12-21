@@ -68,7 +68,7 @@ func display(sky:Dictionary)->void:
 	button.queue_redraw()
 	if not changed:return
 	var breeze:="风向东" if gust>0 else "风向西" if gust<0 else "静风"
-	var line:="当地时间  ·  "+twilight+"  ·  "+str(sky.weather)+"  ·  "+breeze
+	var line:="当地时间  %s  %s  %s"%[twilight,str(sky.weather),breeze]
 	button.accessibility_name=line
 	UI.tip(button,line+"\n"+conditions)
 

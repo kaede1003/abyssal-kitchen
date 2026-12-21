@@ -117,8 +117,17 @@ func _sand()->void:
 	check(mine.tile(16,24)!="sand" and d.debris.buried==0,"Pilot can dig free")
 	print("Sand air ",d.oxygen,"  placements ",mine.physics.placed.size(),"  buried ",d.debris.buried)
 
+func _find_spike(target_kind: String) -> Vector2i:
+	for y in range(25, mine.ceiling - 6):
+		for x in range(-mine.half_width + 4, mine.half_width - 4):
+			if mine.tile(x, y) == target_kind and mine.tile(x, y + 1) == "air" and mine.tile(x, y + 2) == "air":
+				return Vector2i(x, y)
+	return Vector2i.ZERO
+
+
 func _spikes()->void:
-	for pos in [Vector2i(-58,79),Vector2i(-45,99)]:
+	for target_kind in ["icicle", "spire"]:
+		var pos := _find_spike(target_kind)
 		var victim_y:int=pos.y+2
 		_place(Vector2i(pos.x,victim_y))
 		var kind:String=mine.tile(pos.x,pos.y)

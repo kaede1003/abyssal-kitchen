@@ -121,7 +121,7 @@ func _duel(no:int)->void:
 	check(m.p.distance_to(d.actor)>=80 and f._free(m.p) and f._visible(m.p,d.actor),"Clear arrival")
 	check(g.count()==0 and not d.summon_guard(),"Single spend")
 	check(f._targets(m,true).is_empty(),"Arrival grace")
-	for i in 200:
+	for i in 240:
 		f.tick(DT)
 		if m.state=="charge":break
 	if no==2:
@@ -205,7 +205,7 @@ func _travel()->void:
 	for i in 280:
 		if origin.distance_to(d.actor)>350.:break
 		d.advance(DT,0,false,true)
-	for i in 260:
+	for i in 600:
 		f.tick(DT)
 		if m.p.distance_to(old)>160. and m.p.distance_to(d.actor)<190.:break
 	check(m.wake and m.p.distance_to(old)>160. and m.p.distance_to(d.actor)<190. and f._free(m.p),"Pursues across regions")

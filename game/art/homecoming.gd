@@ -6,6 +6,7 @@ const LOOP:=24.0
 const PETALS:=[Color("fffbdc"),Color("ffb2ae"),Color("fff2ad"),Color("ff8c7e")]
 var chase:=preload("res://game/art/meadow_chase.gd").new()
 var glider:Button
+var prompt:="无尽航行"
 var seconds:=0.
 var sky:=preload("res://game/art/skywriting.gd").new()
 var playhead:=0.
@@ -122,6 +123,7 @@ func _spark(p:Vector2,strength:float)->void:
 
 
 func _flight(angle:float)->void:
+	if not is_instance_valid(glider):return
 	var active:=glider.is_hovered() or glider.has_focus()
 	var p:=Vector2(1365.+(6. if active else 0.),737.+sin(angle*6.)*4.)
 	var edge:=Color("143e5a")
@@ -133,7 +135,7 @@ func _flight(angle:float)->void:
 	draw_colored_polygon(path,edge)
 	draw_colored_polygon(PackedVector2Array([p+Vector2(-30,-5),p+Vector2(16,-18),p+Vector2(-15,3)]),Color("fff9de"))
 	draw_colored_polygon(PackedVector2Array([p+Vector2(-12,5),p+Vector2(16,-17),p+Vector2(-6,15)]),Color("ffcc76"))
-	var text:=L10n.t("无尽航行")
+	var text:=L10n.t(prompt)
 	var font:=sky.FONT
 	var size:=L10n.fit(font,text,145.,20)
 	var at:=p+Vector2(-48.-font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x,5.)

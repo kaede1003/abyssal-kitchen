@@ -29,7 +29,7 @@ static func _cave(c: CanvasItem, p: Vector2, i: int) -> void:
 			Pen.line(c,rope,rope+Vector2(-2,69),Color("fdac44"),3)
 			Cast.chef(c,p+Vector2(3,46),.31,1,"climb","none",4.4)
 		1:
-			Pen.icon(c,"O010",p+Vector2(41,23),Vector2(61,61))
+			Cast.item(c,p+Vector2(41,23),"crystal",4.9)
 			Cast.chef(c,p+Vector2(-16,40),.18,1,"dig","drill",4.2,.07)
 			_spark(c,p+Vector2(43,-8))
 		2:
@@ -62,7 +62,7 @@ static func _dinner(c: CanvasItem, p: Vector2, i: int) -> void:
 			_rays(c,p+Vector2(41,-29))
 		2:
 			_tea(c,p+Vector2(-12,13))
-			Pen.icon(c,"K003",p+Vector2(34,-10),Vector2(56,56))
+			_hourglass(c,p+Vector2(35,-4))
 		3:
 			Cast.item(c,p+Vector2(5,8),"yeast",6.6)
 			for j in 3:
@@ -84,7 +84,9 @@ static func _flight(c: CanvasItem, p: Vector2, i: int) -> void:
 			Pen.arrow(c,p+Vector2(-5,35),p+Vector2(-47,28),-5,Pen.GREEN)
 			Pen.arrow(c,p+Vector2(5,35),p+Vector2(47,28),5,Pen.GREEN)
 		1:
-			Pen.icon(c,String(Game.s.get("warden","B014")),p+Vector2(0,-1),Vector2(133,118))
+			var warden := String(Game.s.get("warden","B014"))
+			if warden.is_empty(): warden = "B014"
+			Pen.icon(c,warden,p+Vector2(0,-1),Vector2(133,118))
 			Pen.pin(c,p+Vector2(41,-37),Pen.CORAL)
 		2:
 			Cast.item(c,p+Vector2(0,-12),"core",6.0)
@@ -100,7 +102,7 @@ static func _flight(c: CanvasItem, p: Vector2, i: int) -> void:
 			_spark(c,p+Vector2(36,-15))
 		5:
 			Pen.arc(c,p,Vector2(60,26),Color(Pen.TEAL,.65),1.8)
-			Pen.icon(c,"X016",p+Vector2(-21,10),Vector2(67,67))
+			Cast.item(c,p+Vector2(-21,10),"gyro",5.5)
 			Hull.preview(c,Hull.selected(),Rect2(p+Vector2(-34,-45),Vector2(108,49)),0.0)
 			Pen.star(c,p+Vector2(-19,-42),8,true)
 			Pen.star(c,p+Vector2(37,31),7,true)
@@ -169,3 +171,25 @@ static func _tea(c: CanvasItem, p: Vector2) -> void:
 	Pen.line(c,p+Vector2(-27,-10),p+Vector2(23,-10),Color("d18529"),6)
 	Pen.line(c,p+Vector2(-35,27),p+Vector2(31,27),Pen.TEAL,4)
 	Pen.star(c,p+Vector2(-2,4),9,true)
+
+
+static func _hourglass(c: CanvasItem, p: Vector2) -> void:
+	# Paired in the same warm page inks as the teacup so speed/patience read together.
+	var top_glass := PackedVector2Array([p+Vector2(-15,-22),p+Vector2(15,-22),p+Vector2(11,-6),p+Vector2(2,0),p+Vector2(-2,0),p+Vector2(-11,-6)])
+	var bot_glass := PackedVector2Array([p+Vector2(-2,0),p+Vector2(2,0),p+Vector2(11,7),p+Vector2(15,22),p+Vector2(-15,22),p+Vector2(-11,7)])
+	c.draw_colored_polygon(top_glass,Color("eaf6f5"))
+	c.draw_colored_polygon(bot_glass,Color("eaf6f5"))
+	# Warm golden sand in upper neck and lower cone.
+	c.draw_colored_polygon(PackedVector2Array([p+Vector2(-9,-12),p+Vector2(9,-12),p+Vector2(2,-1),p+Vector2(-2,-1)]),Color("e9a43b"))
+	c.draw_colored_polygon(PackedVector2Array([p+Vector2(-12,20),p+Vector2(0,9),p+Vector2(12,20)]),Color("d98a2b"))
+	c.draw_line(p+Vector2(0,-1),p+Vector2(0,11),Color("f6c25b"),2.0,true)
+	c.draw_polyline(top_glass+PackedVector2Array([top_glass[0]]),Pen.BODY,2.4,true)
+	c.draw_polyline(bot_glass+PackedVector2Array([bot_glass[0]]),Pen.BODY,2.4,true)
+	# Subtle glass glint.
+	c.draw_line(p+Vector2(-9,-18),p+Vector2(-6,-9),Color("ffffffcc"),1.8,true)
+	c.draw_line(p+Vector2(-9,10),p+Vector2(-11,17),Color("ffffffcc"),1.8,true)
+	# Brass end caps.
+	for sy in [-24,20]:
+		c.draw_rect(Rect2(p+Vector2(-18,sy),Vector2(36,5)),Pen.TEAL)
+		c.draw_rect(Rect2(p+Vector2(-18,sy),Vector2(36,2)),Color("579c99"))
+		c.draw_rect(Rect2(p+Vector2(-18,sy),Vector2(36,5)),Pen.BODY,false,1.6)

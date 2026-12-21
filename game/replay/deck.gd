@@ -78,6 +78,7 @@ func open_library()->void:
 	if playing:
 		stop_playback()
 		return
+	if is_instance_valid(main.credits_view):main.close_credits()
 	if is_instance_valid(main.menu):main.close_menu()
 	if Game.play_clock:Game.play_clock.suspend()
 	main.pad.clear()

@@ -8,9 +8,12 @@ static func enter(d) -> bool:
 	var target := Vector2i.ZERO
 	var cost := INF
 	for room in d.cave.sites.rooms:
-		if room.micro or room.origin.y < 80 or room.origin.y >= d.cave.ceiling - 10:
+		var floor_row: int = room.origin.y + int(room.area.size.y) - 2
+		if room.micro or floor_row < 80 or room.origin.y >= d.cave.ceiling - 10:
 			continue
-		var door: Vector2i = room.origin + Vector2i(room.dir, 5)
+		if str(room.get("destiny", "boss")) not in ["boss", "warp"]:
+			continue
+		var door: Vector2i = room.origin + Vector2i(room.dir, maxi(2, int(room.area.size.y) - 3))
 		var span := absi(shaft - door.x) + door.y
 		if span < cost:
 			cost = span

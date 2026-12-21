@@ -25,10 +25,10 @@ const DETAIL := {
 	"shell":"隔热甲吸收高温岩层的辐射热，不能抵挡直接接触熔岩。"
 }
 const STAT := {"bit":"岩层上限","rod":"每次雷击伤害","lamp":"照明半径增量","shell":"每次辐射伤害"}
-const RISK := {"mask":"20 m 起  ·  孢林、腐地和毒沼",
-	"jet":"着地后回充  ·  空中不恢复",
-	"rod":"40 m 起  ·  鸣晶、磁脊和古械层","lamp":"照亮视野内的岩壁和通道",
-	"shell":"60 m 起  ·  熔岩地狱和星核裂隙"}
+const RISK := {"mask":"20 m 起 孢林、腐地和毒沼",
+	"jet":"着地后回充（空中不恢复）",
+	"rod":"40 m 起 鸣晶、磁脊和古械层","lamp":"照亮视野内的岩壁和通道",
+	"shell":"60 m 起 熔岩地狱和星核裂隙"}
 const MID := Vector2(669,344)
 var selected := "bit"
 var use_core:=false
@@ -103,13 +103,8 @@ static func _jet_icon(c:CanvasItem,p:Vector2,scale_px:int,t:float)->void:
 	c.draw_texture_rect(_jet,Rect2(start,Vector2(34,26)*scale_px),false)
 
 
-static func entry(camp) -> void:
-	if not Outfit.enabled(Game.s):
-		return
-	Ink.backplate(camp.hud,Rect2(477,693,97,102))
-	var b:=Ink.tile(camp.hud,Rect2(486,699,79,91),"armor","防护",camp.open_device.bind("protection"),
-		"井下防护    U\n破层钻头、喷气背包、随行探灯和环境防护")
-	b.name="Protection"
+static func entry(_camp) -> void:
+	pass
 
 
 func _ready() -> void:
@@ -197,7 +192,7 @@ func _refresh() -> void:
 		var id:String=Outfit.IDS[i]
 		owned+=int(Outfit.level(Game.s,id)>0)
 		var row:=Ink.key(frame,Rect2(55,146+90*i,322,87),_select.bind(id),
-			Outfit.LABEL[id]+"    ·    ↑ ↓\n"+DETAIL[id],_row.bind(id))
+			Outfit.LABEL[id]+"    ↑ ↓\n"+DETAIL[id],_row.bind(id))
 		if id=="jet":row.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 		row.name="Kit_"+id
 		entries[id]=row
@@ -217,8 +212,8 @@ func _refresh() -> void:
 	L.label(frame,funds,1017,45,157,59,26 if funds.length()<9 else 20,Ink.Gold)
 	if Game.s.world.get("journey",false):
 		L.action(frame,"BattleKit",Rect2(1167,39,161,72),"blade","战备",combat_requested.emit,
-			"长战整备    6  ·  手柄 Y\n探索图纸、制作与切换战备。")
-	Dial.key(frame,"close",Rect2(1337,45,56,58),handle_back,"返回营地    Esc","","plain",1.22)
+			"长战整备    6  手柄 Y\n探索图纸、制作与切换战备。")
+	Dial.key(frame,"close",Rect2(1337,45,56,58),handle_back,"返回    Esc","","plain",1.22)
 	_order()
 
 
@@ -276,7 +271,7 @@ func _ruler() -> void:
 	var world_depth:=Cave.dimensions(Game.cave_seed(),Game.s.world.continent.story).y
 	var reach:=mini(world_depth,mini(cap,rope))
 	var status:=L.label(frame,"%d m"%reach,x+169,607,w-169,44,25,Ink.Aqua,UI.RIGHT)
-	UI.tip(status,"直井估算 · 本星球深 %d m\n钻头可到 %d m，牵引绳长 %d m。绕岩会多用绳长。"%[world_depth,cap,rope])
+	UI.tip(status,"直井估算  本星球深 %d m\n钻头可到 %d m，牵引绳长 %d m。绕岩会多用绳长。"%[world_depth,cap,rope])
 	var line:=UI.layer(frame,Rect2(x,655,w,78))
 	line.draw.connect(func():
 		var tone:=Ink.Aqua
@@ -295,7 +290,7 @@ func _ruler() -> void:
 			Ink.text(line,Vector2(x1-39,56),str(end),17,shade,40,UI.RIGHT)
 		L._diamond(line,Vector2(roundi(reach*w/span)-2,17),7,Ink.Gold)
 	)
-	UI.tip(line,"直井深度   ·   单位为米\n破层钻头和牵引绳共同限制下探距离。")
+	UI.tip(line,"直井深度（米）\n破层钻头和牵引绳共同限制下探距离。")
 
 
 func _figure(lv: int) -> String:
@@ -390,7 +385,7 @@ func _order() -> void:
 		lead=_find_parts(bill)
 		if not lead.is_empty():
 			Ink.backplate(frame,Rect2(421,39,495,72),.88)
-			var station:String=lead.title+"   ·   "+Game.cost_text(lead.useful)
+			var station:String=lead.title+"  "+Game.cost_text(lead.useful)
 			var info:String=lead.method+"    F\n查看可达的材料来源，不会扣款或移动飞船。"
 			L.link(frame,"Route",Rect2(446,43,462,61),"journal",station,
 				source_requested.emit.bind(lead.index,lead.choice),info,Ink.Aqua,20)
@@ -469,11 +464,11 @@ func _material(id: String, need: int, x: int, y: int) -> void:
 		var source:Array=Game.bit_source(Outfit.level(Game.s,"bit")+1)
 		var location:=L.label(frame,source[0],x+239,y,159,46,20,Ink.Gold,UI.RIGHT)
 		var detail:="装备防毒面具后，在毒沼采集琥珀。" if id=="antitoxin" else "击败%s，次日可再战。\n掉落物可升级钻头，也可用于修船。"%source[1]
-		UI.tip(location,detail+"\n"+source[0]+"  ·  非卖品")
+		UI.tip(location,detail+"\n"+source[0]+"  非卖品")
 		UI.tip(icon,location.get_meta(&"hover_text"))
 		return
 	var total:int=Game.Catalog.ITEMS[id][4]*missing
-	var tip:="按仓库价补齐 %s ×%d    ·    %d 星币\n%s"%[Game.item_name(id),missing,total,Game.item_tip(id)]
+	var tip:="按仓库价补齐 %s ×%d    %d 星币\n%s"%[Game.item_name(id),missing,total,Game.item_tip(id)]
 	var b:=Ink.key(frame,Rect2(x+246,y,155,47),_replenish.bind(id),tip,func(row):
 		var tint:=Ink.Gold if row.is_hovered() else Ink.White
 		Ink.text(row,Vector2(12,31),"买入",20,tint,49)

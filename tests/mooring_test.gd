@@ -68,26 +68,20 @@ func _route(mode:String,seed_id:int,key:Key)->void:
 	var story:=mode=="story"
 	var ticks:=672 if story else 252
 	if story:
-		for action in ["Chapters","Wilds","Reef","Journey","Relics"]:
-			var button:Control=camp.hud.get_node(action)
-			var rect:=button.get_rect()
-			check(rect.position.y>=626. and rect.end.y<=684.,"Stay clear of robot and lower navigation strip")
+		check(not camp.can_shift_shaft(),"Story mode keeps default shaft fixed")
+		check(camp.hud.get_node_or_null("Explore")!=null,"Explore hub present in dock")
 	var first:float=camp.view.worker_x()
 	var last:=first
 	var event:=InputEventKey.new()
 	event.pressed=true
 	var click:Dictionary={36:key}
-	if story:
-		# Take the nearby eastern well, take the trolley to a remote post
-		# on the opposite side, then bring the cook back to the wreck.
-		for n in 4:click[246+4*n]=KEY_A
-		for n in 3:click[456+4*n]=KEY_D
 	for i in ticks:
 		if click.has(i):
 			event.keycode=click[i]
 			if not output.is_empty():tape.event("key",[event.keycode])
 			camp._unhandled_input(event)
-			if i==36:check(Game.s.site_x==(10 if key==KEY_D else -10),"Immediate coordinate update")
+			if i==36:
+				check(Game.s.site_x==(0 if story else -10),"Story ignores shaft switch, endless relocates")
 		camp.view._process(1./60.)
 		if not output.is_empty():tape.fixed_step(camp)
 		var shot:Mooring=camp.view.transit
@@ -96,12 +90,7 @@ func _route(mode:String,seed_id:int,key:Key)->void:
 			check(camp.view.camera==0. and camp.view.scenery_seed()==seed_id,"Stationary camera and horizon")
 			check(absf(now-last)<4.,"Continuous travel")
 			last=now
-			if shot:
-				check(shot.grounded and shot.lift==0. and shot.thrust==0. and shot.deploy==1. and shot.drift==0. and shot.opacity==0.,"No travel or folding of the ship")
-			if i==220:check(now>first+150. and not shot,"On foot to east post")
-			if i==322:check(shot!=null and shot.long_route(),"Remote well deploys rover")
-			if i==430:check(now<first-40. and not shot and Game.s.site_x==-40,"Reached west post")
-			if i==650:check(now==first and not shot and Game.s.site_x==0,"Back at base")
+			check(shot==null and now==first and Game.s.site_x==0,"Story stays at fixed default shaft")
 		elif i>=36 and i<215:
 			if not shot:
 				check(false,"Missing move on frame "+str(i))
@@ -127,9 +116,13 @@ func _boundaries()->void:
 		camp.view._process(1.5)
 		camp._drive(1)
 		camp.view._process(1.5)
-		check(Game.s.site_x==40 and camp.view.worker_site==20 and camp.view.camera==(0. if mode=="story" else 400.),"Consecutive inputs coalesce before handover")
+		if mode=="story":
+			check(Game.s.site_x==0 and camp.view.worker_site==0 and camp.view.camera==0.,"Story ignores manual _drive")
+		else:
+			check(Game.s.site_x==40 and camp.view.worker_site==20 and camp.view.camera==400.,"Consecutive inputs coalesce before handover")
 		camp.view._process(3.)
-		check(not camp.view.transit and camp.view.worker_site==40 and camp.view.camera==(0. if mode=="story" else 800.),"Queued destination arrives")
+		if mode=="endless":
+			check(not camp.view.transit and camp.view.worker_site==40 and camp.view.camera==800.,"Queued destination arrives")
 		if mode=="story":Game.s.repaired=1
 		var old:=Game.cave_seed()
 		camp.move_to_district(1)
@@ -145,18 +138,21 @@ func _boundaries()->void:
 		camp.view._process(.01)
 		check(not camp.view.transit and camp.hud.visible and camp.view.camera==0.,"Disabling motion mid-trip")
 		camp._drive(-1)
-		check(not camp.view.transit and camp.view.worker_site==-10 and camp.view.camera==(0. if mode=="story" else -200.),"Reduced motion")
+		if mode=="story":
+			check(not camp.view.transit and camp.view.worker_site==0 and camp.view.camera==0.,"Story stays fixed in reduced motion")
+		else:
+			check(not camp.view.transit and camp.view.worker_site==-10 and camp.view.camera==-200.,"Reduced motion")
 		Game.settings.motion=true
 		Game.s.evening=true
 		camp._drive(1)
 		camp.move_to_district(2)
-		check(Game.s.site_x==-10 and Game.s.world.district==1,"No move during service")
+		check(Game.s.site_x==(0 if mode=="story" else -10) and Game.s.world.district==1,"No move during service")
 		camp.free()
 
 
 func _return_from_dive()->void:
 	var camp:=_camp("story",42)
-	camp._drive(1)
+	camp._berth(10)
 	camp.view._process(3.)
 	camp.free()
 	var site:int=Game.s.site_x

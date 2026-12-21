@@ -145,12 +145,35 @@ static func stamp(c: CanvasItem, p: Vector2, word: String, truth: bool) -> void:
 
 
 static func icon(c: CanvasItem, symbol: String, center: Vector2, size: Vector2, tint := Color.WHITE, rim := false) -> void:
-	var tile := Art.texture(symbol) as AtlasTexture
-	if not tile: return
-	var region := tile.region
-	if symbol[0]=="C":
-		region = Shapes.AREAS[int(symbol.substr(1))-1]
-	_expand(c,tile.atlas,region,center,size,tint,rim)
+	if symbol.length()==4 and symbol[0]=="B":
+		var boss_tex := Art.portrait(symbol)
+		if boss_tex:
+			_expand_tex(c,boss_tex,center,size,tint,rim)
+		return
+	var raw := Art.texture(symbol)
+	if not raw: return
+	if raw is AtlasTexture:
+		var tile := raw as AtlasTexture
+		var region := tile.region
+		if symbol[0]=="C":
+			region = Shapes.AREAS[int(symbol.substr(1))-1]
+		_expand(c,tile.atlas,region,center,size,tint,rim)
+	else:
+		_expand_tex(c,raw,center,size,tint,rim)
+
+
+static func _expand_tex(c: CanvasItem, source: Texture2D, center: Vector2, size: Vector2, tint: Color, rim := false) -> void:
+	var src := source.get_size()
+	if src.x<=0 or src.y<=0: return
+	var scale := minf(size.x/src.x,size.y/src.y)
+	var span := (src*scale).round()
+	var box := Rect2((center-span*.5).round(),span)
+	if rim:
+		c.draw_texture_rect(source,Rect2(box.position+Vector2(3,5),span),false,Color("6e3f2152"))
+		for j in 8:
+			var bias := (Vector2.from_angle(TAU*j/8.0)*2.0).round()
+			c.draw_texture_rect(source,Rect2(box.position+bias,span),false,Color("fff4d855"))
+	c.draw_texture_rect(source,box,false,tint)
 
 
 static func _expand(c: CanvasItem, source: Texture2D, src: Rect2, center: Vector2, size: Vector2, tint: Color, rim := false) -> void:

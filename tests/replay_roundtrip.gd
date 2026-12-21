@@ -95,7 +95,8 @@ func _exercise()->void:
 	if not check(deck.recording,"Recording on first mount"):return
 	key(KEY_SPACE)
 	if not await wait_for("base"):return
-	click(Vector2(1365,374))
+	var pack_btn:Control=host.screen.hud.get_node("Pack")
+	click(pack_btn.get_global_rect().get_center())
 	await wait_ticks(20)
 	if not check(is_instance_valid(host.screen.overlay),"Real pack opens"):return
 	key(KEY_ESCAPE)

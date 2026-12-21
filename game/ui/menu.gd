@@ -41,17 +41,18 @@ func back() -> void:
 		owner_game.close_menu()
 
 func _pause() -> void:
-	var p := Ink.backplate(self,Rect2(466,108,508,594),.92)
+	var p := Ink.backplate(self,Rect2(466,84,508,642),.92)
 	UI.label(p,"旅程暂停",Rect2(50,24,408,64),36,UI.CREAM,UI.CENTER)
-	UI.label(p,"%s   ·   第 %d 天   /   %s" % [Game.s.planet,Game.s.day,Game.PHASE_NAMES[Game.s.phase]],Rect2(29,87,450,38),19,UI.DIM,UI.CENTER)
+	UI.label(p,"%s    第 %d 天    %s" % [Game.s.planet,Game.s.day,Game.PHASE_NAMES[Game.s.phase]],Rect2(29,87,450,38),19,UI.DIM,UI.CENTER)
 	Ink.main(p,Rect2(103,136,302,69),"ship","继续游戏",back,"返回    Esc")
 	Ink.link(p,Rect2(138,211,298,57),"journal","操作手册",draw_page.bind("help"),"打开手册    F1")
 	Ink.link(p,Rect2(138,268,298,57),"compass","录像舱",Game.menu_requested.emit.bind("replays"),"录制与回放    F8",Ink.Aqua)
 	Ink.link(p,Rect2(138,325,298,57),"options","游戏设置",draw_page.bind("settings"),"声音、画面与辅助")
-	Ink.link(p,Rect2(138,382,298,57),"ship","保存并返回标题",owner_game.return_title,"保存当前航行")
+	Ink.link(p,Rect2(138,382,298,57),"journal","制作名单",Game.menu_requested.emit.bind("credits"),"查看制作团队与开源致谢",Ink.Aqua)
+	Ink.link(p,Rect2(138,439,298,57),"ship","保存并返回标题",owner_game.return_title,"保存当前航行")
 	if not OS.has_feature("web"):
-		Ink.link(p,Rect2(138,439,298,57),"moon","退出游戏",draw_page.bind("quit"),"保存并退出",Ink.Fog)
-	UI.label(p,"存档 %02d   ·   已自动保存" % Game.slot if Game.last_save_ok else "未能保存，请检查磁盘空间",Rect2(20,515,468,40),18,UI.MINT if Game.last_save_ok else UI.RED,UI.CENTER)
+		Ink.link(p,Rect2(138,496,298,57),"moon","退出游戏",draw_page.bind("quit"),"保存并退出",Ink.Fog)
+	UI.label(p,"存档 %02d    已自动保存" % Game.slot if Game.last_save_ok else "未能保存，请检查磁盘空间",Rect2(20,568,468,40),18,UI.MINT if Game.last_save_ok else UI.RED,UI.CENTER)
 
 func _exit_dialog() -> void:
 	var p := Ink.backplate(self,Rect2(410,249,620,312),.94)
@@ -66,7 +67,7 @@ func _options() -> void:
 	var p := Ink.backplate(self,Rect2(320,35,800,740),.93)
 	UI.label(p,"游戏设置",Rect2(49,27,242,55),32)
 	var large:bool=Game.settings.get("large_text",false)
-	var reading:=UI.button(p,"读数与提示  ·  大字" if large else "读数与提示  ·  标准",Rect2(337,30,266,48),_toggle.bind("large_text"),"selected" if large else "quiet",20)
+	var reading:=UI.button(p,"字号：大字" if large else "字号：标准",Rect2(337,30,266,48),_toggle.bind("large_text"),"selected" if large else "quiet",20)
 	reading.name="ReadingSize"
 	UI.tip(reading,"调整井下耐久、氧气、深度、危险提醒和悬停提示的字号。")
 	UI.button(p,"返回",Rect2(637,30,116,48),back,"quiet")
@@ -104,7 +105,10 @@ func _options() -> void:
 		if id=="fullscreen": UI.tip(switch,"切换全屏    F11")
 	if not OS.has_feature("web"):
 		_window_size(p)
-	UI.label(p,"已加载 %d 个内容包  ·  潮汐与群星   v%s" % [Game.dlc.packs.size(),ProjectSettings.get_setting("application/config/version")],Rect2(52,684,680,33),16,UI.DIM)
+	UI.label(p,"已加载 %d 个内容包    潮汐与群星 v%s" % [Game.dlc.packs.size(),ProjectSettings.get_setting("application/config/version")],Rect2(52,684,520,33),16,UI.DIM)
+	var credits_btn:=UI.button(p,"制作名单",Rect2(598,678,150,42),Game.menu_requested.emit.bind("credits"),"quiet",19)
+	credits_btn.name="Credits"
+	UI.tip(credits_btn,"查看制作团队与开源致谢")
 
 func _languages()->void:
 	languages=UI.layer(self,UI.RECT,true)

@@ -12,6 +12,8 @@ const SOURCES := {
 	"W":[preload("res://game/field/images/icons.png"),8,64,64,32,8]
 }
 static var _cache:Dictionary={}
+static var _portrait_cache:Dictionary={}
+
 static func texture(id:String)->Texture2D:
 	if _cache.has(id):
 		return _cache[id]
@@ -42,3 +44,22 @@ static func texture(id:String)->Texture2D:
 	tex.filter_clip=true
 	_cache[id]=tex
 	return tex
+
+static func portrait(id:String)->Texture2D:
+	if id.length()==4 and id[0]=="B":
+		if _portrait_cache.has(id):
+			return _portrait_cache[id]
+		var no:=int(id.substr(1))-1
+		if no<0 or no>=int(SOURCES["B"][5]) or "B%03d"%(no+1)!=id:
+			return null
+		var sprite:Texture2D=load("res://game/art/keepers/"+id+".png")
+		var source:=sprite.get_image()
+		if source.is_compressed():source.decompress()
+		var image:=source.get_region(source.get_used_rect())
+		var factor:=minf(320./image.get_width(),280./image.get_height())
+		if factor<1.0:
+			var extent:=Vector2i((Vector2(image.get_size())*factor).round())
+			image.resize(extent.x,extent.y,Image.INTERPOLATE_LANCZOS)
+		_portrait_cache[id]=ImageTexture.create_from_image(image)
+		return _portrait_cache[id]
+	return texture(id)

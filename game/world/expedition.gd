@@ -53,7 +53,9 @@ var air_max: float
 var deepest := 0
 var depth := 0
 var exposure := "air"
+var pool_exposure := "air"
 var immersion := 0.0
+var pool_immersion := 0.0
 var wake_delay := 0.0
 var submerged := false
 var intake := "air"
@@ -437,7 +439,7 @@ func _dispatch(event: InputEvent) -> void:
 					collect_cache()
 					get_viewport().set_input_as_handled()
 					return
-				if reflector.use(self,pointer()) or field_build.click(self,pointer()) or convoy.use(self,pointer()) or reef.use(self,pointer()) or wilds.use(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
+				if fauna.free_guard.use_rift(fauna, tile_at(pointer())) or reflector.use(self,pointer()) or field_build.click(self,pointer()) or convoy.use(self,pointer()) or reef.use(self,pointer()) or wilds.use(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
 					get_viewport().set_input_as_handled()
 					return
 				if life and life.use(self, tile_at(pointer())):
@@ -454,6 +456,7 @@ func _dispatch(event: InputEvent) -> void:
 # Overflow from drilling can land directly on a station. A full bag must
 # not intercept the interaction key forever. Direct clicks stay explicit.
 func _interact()->void:
+	if fauna.free_guard.use_rift(fauna, NONE):return
 	if reflector.use(self) or convoy.use(self) or reef.use(self) or wilds.use(self) or saga.use(self) or lifeboat.use(self) or trials.use(self) or trek.use(self) or depth_events.use(self):return
 	if _closest_cache()>=0:
 		collect_cache()
@@ -854,34 +857,35 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 	winch_speed = 0.0
 	if grounded:
 		_coyote = 0.11
-	var in_fluid := wet()
-	var speed := 49.0 if exposure == "swamp" else (72.0 if in_fluid else 103.0)
+	var in_pool := pool_immersion >= 0.18
+	var speed := 49.0 if (in_pool and pool_exposure == "swamp") else (72.0 if in_pool else (88.0 if exposure == "swamp" else 103.0))
 	var desired := Game.Kit.scale_value(Game.s,"move",speed) * steer
 	if down and steer == 0:
 		# Magnetise to the centre of the shaft underfoot. Hitting S while
 		# straddling a tile edge must never leave the avatar stuck on a lip.
 		desired = clampf((center_of(tile_at(actor)).x - actor.x) * 25.0, -80.0, 80.0)
 	if not launched:vel.x = move_toward(vel.x, desired, (920.0 if grounded else 630.0) * dt)
-	if not launched and _jump_buffer > 0.0 and (_coyote > 0.0 or in_fluid):
-		vel.y = -103.0 if in_fluid else -172.0
+	var jump_scale := maxf(1.0, sqrt(cave.gravity / 392.0))
+	if not launched and _jump_buffer > 0.0 and (_coyote > 0.0 or in_pool):
+		vel.y = (-132.0 if in_pool else -172.0) * jump_scale
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		Sound.fx("jump")
 		view.burst(actor + FOOT, Color("d2cebc"), 4, 20)
-	# Displacement and drag balance near the surface. The down thruster
-	# overrides buoyancy without disabling the rope or collision response.
-	if in_fluid:
-		var drag := (10.0 if exposure=="swamp" else 6.2)*immersion
-		var lift := (580.0 if exposure=="swamp" else 740.0)*immersion
-		vel.y = (vel.y + dt*(392.0-lift)) / (1.0+dt*drag)
+	# Only standing pools provide hydrostatic buoyancy and swim drag. Falling
+	# streams push downward under gravity so the player cannot float up jets.
+	if pool_immersion > 0.0:
+		var drag := (10.0 if pool_exposure=="swamp" else 6.2)*pool_immersion
+		var lift := (580.0 if pool_exposure=="swamp" else 740.0)*pool_immersion
+		vel.y = (vel.y + dt*(cave.gravity-lift)) / (1.0+dt*drag)
 		if down:
-			vel.y = move_toward(vel.y, 43.0 if exposure=="swamp" else 81.0, 1250.0*dt)
+			vel.y = move_toward(vel.y, 43.0 if pool_exposure=="swamp" else 81.0, 1250.0*dt)
 		elif not (thrust or launched or reel) and vel.y> -45.:
 			# Magnetic terminal gantries hold boots within four pixels.
 			# Jump, winch, thrust or dive to break contact normally.
 			if lifeboat.rail(self,4.)<4. or (saga.parts.has(7) and saga.parts[7].rail(self,4.)<4.):
 				vel.y=maxf(vel.y,22.)
-		vel.y = minf(vel.y, 202.0-116.0*immersion)
+		vel.y = minf(vel.y, 202.0-116.0*pool_immersion)
 		wake_delay -= dt
 		if wake_delay<=0 and absf(vel.x)+absf(vel.y)>24.0:
 			wake_delay = .17
@@ -890,9 +894,12 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 				# Emit only after sweeping the body to its new position.
 				_wake_pending=true
 			else:
-				view.burst(actor + Vector2(0, 9.0-18.0*immersion), Color("a1edff") if exposure=="water" else Color("fac787") if exposure=="lava" else Color("acd36c"), 3, 19)
+				view.burst(actor + Vector2(0, 9.0-18.0*pool_immersion), Color("a1edff") if pool_exposure=="water" else Color("fac787") if pool_exposure=="lava" else Color("acd36c"), 3, 19)
 	else:
 		vel.y = express.descent(self,dt)
+		if immersion > 0.0 and not thrust and not reel:
+			# Falling liquid pulls slightly downward instead of floating.
+			vel.y = minf(202.0, vel.y + minf(68.0, immersion * 140.0) * dt)
 		if braking:
 			var catch_fall := vel.y > 136. and fall_distance > 52.
 			vel.y *= exp(-dt * (94. if catch_fall else 10.))
@@ -910,7 +917,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		vel.y=move_toward(vel.y,-140.0,used*1280.0)
 	# A swimmer can rest just above a one-tile passage. Follow its lip
 	# through water, without skipping a solid corner or bypassing the tether.
-	if in_fluid and steer!=0 and vel.x*steer>0 and not rope.taut:
+	if in_pool and steer!=0 and vel.x*steer>0 and not rope.taut:
 		var next:=Vector2(vel.x*dt,0)
 		if not rope.fits(actor+next):
 			var lane:=Vector2(actor.x,center_of(tile_at(actor)).y)
@@ -1055,15 +1062,24 @@ func _update_position() -> void:
 		_wake_pending=false
 		if _vent_wet:view.bubbles(actor+FOOT,cave.fluid_at(actor+FOOT))
 	exposure = "air"
+	pool_exposure = "air"
 	var volume := 0.0
+	var pool_volume := 0.0
 	for dx in [-4,0,4]:
 		for i in 7:
-			var contact := cave.fluid_at(actor + Vector2(dx, -8.75 + i*17.5/6))
+			var sample_pt := actor + Vector2(dx, -8.75 + i*17.5/6)
+			var contact := cave.fluid_at(sample_pt)
 			if contact == "air":continue
 			volume += 1.0
 			if exposure=="air" or contact=="lava" or (contact=="swamp" and exposure=="water"):
 				exposure = contact
+			var standing := cave.standing_fluid_at(sample_pt)
+			if standing != "air":
+				pool_volume += 1.0
+				if pool_exposure=="air" or standing=="lava" or (standing=="swamp" and pool_exposure=="water"):
+					pool_exposure = standing
 	immersion = volume/21.0
+	pool_immersion = pool_volume/21.0
 	if old != exposure and view != null:
 		var kind := old if exposure=="air" else exposure
 		var tint := Color("ff9050") if kind=="lava" else Color("9cc577") if kind=="swamp" else Color("82dbe0")
@@ -1337,6 +1353,10 @@ func cycle_guard() -> void:
 	fauna.free_guard.cycle(self)
 
 
+func enter_rift(room: Dictionary) -> bool:
+	return fauna.free_guard.enter_rift(fauna, room)
+
+
 func use_supply(id: String) -> void:
 	if Game.replay_sink:Track.emit(self,["supply",id])
 	if finished or recovering or not card.is_empty() or _supply_cooldown > 0.0:
@@ -1549,10 +1569,38 @@ func break_support(cell: Vector2i) -> bool:
 	return true
 
 
+func _step_caches(dt: float) -> void:
+	for entry in caches:
+		var cx := int(entry.x)
+		var cy := int(entry.y)
+		if cy < 0 or cy >= cave.depth - 1 or cave.solid(cx, cy + 1):
+			entry.erase("_fy")
+			entry.erase("_vy")
+			continue
+		var vy := minf(240.0, float(entry.get("_vy", 0.0)) + cave.gravity * dt)
+		var fy := float(entry.get("_fy", 0.0)) + vy * dt
+		entry["_vy"] = vy
+		while fy >= TILE:
+			if cy >= cave.depth - 1 or cave.solid(cx, cy + 1):
+				fy = 0.0
+				vy = 0.0
+				break
+			fy -= TILE
+			cy += 1
+		entry.y = cy
+		if cave.solid(cx, cy + 1):
+			entry.erase("_fy")
+			entry.erase("_vy")
+		else:
+			entry["_fy"] = fy
+
+
 func _step_terrain(dt: float) -> void:
 	var events := cave.step(dt)
 	debris.tick(self,dt)
 	ambience.events(self,events)
+	shops.tick(self,dt)
+	_step_caches(dt)
 	if cave.get("sites") != null:
 		cave.get("sites").tick(self,dt)
 	if events.is_empty():

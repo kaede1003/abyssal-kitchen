@@ -220,11 +220,11 @@ func add(kind: String, cell: Vector2i) -> Dictionary:
 	var depth := maxf(0.0,cell.y-8.0)*(0.68/72.0+0.32/maxf(1.0,_map_depth-8.0))
 	var reach := clampf((absi(cell.x)-22.0)/maxf(1.0,_edge-22.0),0.0,1.0)
 	var remote := maxf(0.0,depth-1.0)+reach*0.44
-	var endurance := _difficulty*(1.0+0.26*remote+depth*(0.09 if kind=="boss" else 0.33))
+	var endurance := _difficulty*(1.0+0.30*remote+depth*(0.09 if kind=="boss" else 0.52))
 	# Keep the nursery readable. Deeper formations survive more of the
 	# first volley and pursue more aggressively after a missed attack.
 	var pressure:=smoothstep(12.0,115.0,float(cell.y)) if _continental else 0.0
-	endurance*=1.0+pressure*(.22 if kind=="boss" else .29)
+	endurance*=1.0+pressure*(.22 if kind=="boss" else .48)
 	var health := roundi(float(profile[1]) * endurance)
 	# The open shaft is five tiles across. Leave a clean landing area
 	# between it and the guardian so both silhouettes read on entry.
@@ -238,13 +238,13 @@ func add(kind: String, cell: Vector2i) -> Dictionary:
 		"pattern": "bite", "round": 0, "duration": 0.0, "wake": false,
 	}
 	Hunt.initialize(m,_map_depth,_edge)
-	m.damage_scale*=1.0+0.18*remote+depth*(0.09 if kind=="boss" else 0.14)
-	m.attack_speed*=1.0+0.08*remote
-	m.speed_scale*=1.0+0.11*remote
-	m.damage_scale*=1.0+.135*pressure
+	m.damage_scale*=1.0+0.20*remote+depth*(0.09 if kind=="boss" else 0.24)
+	m.attack_speed*=1.0+0.10*remote
+	m.speed_scale*=1.0+0.13*remote
+	m.damage_scale*=1.0+.24*pressure
 	if kind!="boss":
-		m.speed_scale*=1.0+.095*pressure
-		m.attack_speed*=1.0+.055*pressure
+		m.speed_scale*=1.0+.16*pressure
+		m.attack_speed*=1.0+.12*pressure
 	Ecology.initialize(m)
 	if kind == "boss":
 		Wyrm.initialize(m)
@@ -690,7 +690,8 @@ func tick(dt: float) -> void:
 			continue
 		var stats: Array = STATS[m.kind]
 		var distance := to_player.length()
-		var notice:float=164.0 if m.elite else float(stats[5])
+		var depth_aggro := 1.0 + (0.35 * smoothstep(14.0, float(maxi(40, _map_depth - 16)), float(m.p.y / 20.0)) if _continental and not boss else 0.0)
+		var notice:float=164.0 if m.elite else float(stats[5]) * depth_aggro
 		if m.get("rematch",false) and not m.wake and distance>41:
 			# A cleared den stays quiet on later days. Projectiles can
 			# deliberately wake its occupant without a forced corridor fight.

@@ -26,6 +26,7 @@ var _ready := false
 var _partial := 0.0
 var _previous := Vector2.ZERO
 var _last_motion := Vector2.ZERO
+var _last_lateral := 6.75
 var _travel := 0.0
 
 
@@ -52,7 +53,7 @@ class Strand:
 				var j := mini(int(u * count), count - 1)
 				var f := u * count - j
 				var before := p[j].lerp(p[j + 1], f)
-				v = before - old[j].lerp(old[j + 1], f)
+				v = (before - old[j].lerp(old[j + 1], f)) * 0.5
 				pose += before - start.lerp(end, u)
 			fresh.append(pose)
 			history.append(pose - v)
@@ -64,7 +65,7 @@ class Strand:
 		straight = a.distance_to(b)
 		var n := clampi(roundi(straight / PITCH), 1 if straight < 8.0 else 2, 96)
 		var same := count > 0 and start.distance_squared_to(a) < 25.0 and end.distance_squared_to(b) < 576.0
-		if not same or (n != count and (straight / count > 10.6 or straight / count < 6.3)):
+		if not same or (n != count and (straight / count > 11.4 or straight / count < 5.6)):
 			remesh(a, b, n, same)
 		start = a
 		end = b
@@ -107,7 +108,7 @@ class Strand:
 		if pass_id == 1 or pass_id == 3:
 			# Small bending stiffness keeps the heavy jacket off sharp kinks.
 			for i in range(1, count):
-				p[i] = p[i].lerp((p[i - 1] + p[i + 1]) * 0.5, 0.082)
+				p[i] = p[i].lerp((p[i - 1] + p[i + 1]) * 0.5, 0.11)
 
 
 func reset() -> void:
@@ -120,6 +121,7 @@ func reset() -> void:
 	slack = 0.0
 	paid_out = 0.0
 	_last_motion = Vector2.ZERO
+	_last_lateral = 6.75
 
 
 static func free_at(cave, p: Vector2) -> bool:
@@ -137,12 +139,17 @@ static func free_at(cave, p: Vector2) -> bool:
 func _guides(cable, facing: int) -> void:
 	var outlet: Vector2 = cable.anchor + LEAD
 	var joint: Vector2 = cable.bends[-1]
-	# The swivel folds in toward the chassis if the backpack brushes a wall.
+	# Prefer the last valid lateral offset to avoid edge-flipping jitter.
 	mount = cable.center
-	for lateral in [6.75, 5.0, 3.0]:
+	var trials: Array[float] = [6.75, 5.0, 3.0]
+	if _last_lateral in trials:
+		trials.erase(_last_lateral)
+		trials.push_front(_last_lateral)
+	for lateral in trials:
 		var socket: Vector2 = cable.center + Vector2(-facing * lateral, -1.5)
 		if free_at(cable.cave, socket) and cable.clear(joint, socket, HALF):
 			mount = socket
+			_last_lateral = lateral
 			break
 	pins.clear()
 	pins.append(outlet)
@@ -191,6 +198,22 @@ func _feed(cable, winding: bool, brake: bool) -> void:
 		run.extra = minf(run.straight * 0.32, slack * run.weight / maxf(0.001, _travel))
 
 
+func _pull_clear(cable, guide: Vector2, q: Vector2) -> Vector2:
+	# Binary-search the closest valid pose toward the safe centerline instead
+	# of teleport-snapping all the way to the chord and causing 60 Hz jitter.
+	if free_at(cable.cave, q):
+		return q
+	var lo := 0.0
+	var hi := 1.0
+	for _step in 6:
+		var mid := (lo + hi) * 0.5
+		if free_at(cable.cave, guide.lerp(q, mid)):
+			lo = mid
+		else:
+			hi = mid
+	return guide.lerp(q, lo)
+
+
 func _resolve(cable, run: Strand) -> void:
 	var p := run.p
 	var history := run.old
@@ -207,22 +230,34 @@ func _resolve(cable, run: Strand) -> void:
 		var vertical := Vector2(prior.x, q.y)
 		if free_at(cable.cave, horizontal):
 			p[i] = horizontal
-			history[i] = horizontal.lerp(prior, 0.38)
+			history[i] = horizontal.lerp(prior, 0.22)
 		elif free_at(cable.cave, vertical):
 			p[i] = vertical
-			history[i] = vertical.lerp(prior, 0.38)
+			history[i] = vertical.lerp(prior, 0.22)
 		else:
-			p[i] = run.start.lerp(run.end, float(i) / n)
+			var guide := run.start.lerp(run.end, float(i) / n)
+			p[i] = _pull_clear(cable, guide, q)
 			history[i] = p[i]
 	# Checking points alone can miss a diagonal clipping a tile corner.
-	# Repair only the offending chain, working backward to its first clear
-	# edge. The centerline is clear by construction, so this always terminates.
+	# Ease only the offending chain back toward the clear centerline.
 	for i in range(1, n + 1):
 		if cable.clear(p[i - 1], p[i], HALF):
 			continue
 		contact_count += 1
 		if i < n:
-			p[i] = run.start.lerp(run.end, float(i) / n)
+			var g_i := run.start.lerp(run.end, float(i) / n)
+			var pulled := g_i
+			var lo := 0.0
+			var hi := 1.0
+			for _k in 5:
+				var mid := (lo + hi) * 0.5
+				var cand := g_i.lerp(p[i], mid)
+				if cable.clear(p[i - 1], cand, HALF) and free_at(cable.cave, cand):
+					pulled = cand
+					lo = mid
+				else:
+					hi = mid
+			p[i] = pulled
 			history[i] = p[i]
 		var j := i - 1
 		while j > 0 and not cable.clear(p[j], p[j + 1], HALF):
@@ -244,24 +279,27 @@ func _simulate(cable, run: Strand, impulse: Vector2, facing: int) -> void:
 	var transverse := Vector2(-axis.y, axis.x)
 	var bend := minf(30.0, sqrt(maxf(0.0, run.extra * (2.0 * run.straight + run.extra))) * 0.50 + 1.0)
 	var tug := tension * tension * 0.77
+	var pool_fn: bool = cable.cave.has_method("standing_fluid_at")
 	for i in range(1, n):
 		var x := p[i]
-		var in_liquid: String = cable.cave.fluid_at(x) if x.y >= 0 else "air"
-		var drag := 0.967
+		var in_liquid: String = (cable.cave.standing_fluid_at(x) if pool_fn else cable.cave.fluid_at(x)) if x.y >= 0 else "air"
+		var drag := 0.932
 		var gravity := GRAVITY
 		match in_liquid:
 			"water":
 				gravity = -78.0
-				drag = 0.825
+				drag = 0.78
 			"swamp":
 				gravity = -32.0
-				drag = 0.63
+				drag = 0.58
 			"lava":
 				gravity = -47.0
-				drag = 0.70
+				drag = 0.66
 		if in_liquid != "air":
 			wet_nodes += 1
 		var v := (x - history[i]) * drag
+		if v.length_squared() < 0.0025:
+			v = Vector2.ZERO
 		history[i] = x
 		if n - i < 5:
 			# Launch and landing send a transverse impulse from the shoulder

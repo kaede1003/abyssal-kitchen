@@ -4,9 +4,9 @@ extends RefCounted
 enum { CLEAR, SAND, RAIN, ICE, TIDE, THUNDER, FOG, HEAT }
 const EMERGENCY_GUESTS:=3
 const LIMITED := [
-	"", "积砂 · 炉灶用时增加 20%", "收梯避雨 · 每 3 秒进一位",
-	"外接舱结冰 · 禁止对接", "巨潮 · 只开两席", "停电 · 首单预热 2 秒",
-	"气闸轮换 · 只开一席", "高温 · 等餐耐心减少 2 秒"
+	"", "炉灶用时 +20%", "每 3 秒入座 1 位",
+	"外接舱结冰停运", "仅开 2 席", "首单预热 +2 秒",
+	"仅开 1 席", "耐心 −2 秒"
 ]
 
 static func restricted(state: Dictionary) -> int:
@@ -14,13 +14,13 @@ static func restricted(state: Dictionary) -> int:
 	return int(state.get("climate",CLEAR))
 
 static func caption(climate: int, protected: bool, continental:=true) -> String:
-	if not continental and (climate==CLEAR or (protected and climate==ICE)):return "舷梯畅通 · 正常营业"
-	if climate==CLEAR:return "首份招牌主菜 · 小费 +2"
+	if not continental and (climate==CLEAR or (protected and climate==ICE)):return "正常营业"
+	if climate==CLEAR:return "招牌主菜小费 +2"
 	if not protected:
-		return "限 %d 名本地客  ·  "%EMERGENCY_GUESTS+LIMITED[climate]
-	if climate==ICE:return "机库解冻 · 首份灯菇汤小费 +3"
-	return ["","滤砂通风 · 炉灶恢复","温室排水 · 舷梯恢复","","浮台升起 · 全席开放",
-		"导雷接地 · 免额外预热","空气净化 · 全席开放","隔热降温 · 耐心恢复"][climate]
+		return "%s（限 %d 名本地客）"%[LIMITED[climate],EMERGENCY_GUESTS]
+	if climate==ICE:return "灯菇汤小费 +3"
+	return ["","滤砂正常","排水正常","","全席开放",
+		"供电正常","全席开放","控温正常"][climate]
 
 static func prepare(state: Dictionary, d: Dictionary, locals:Array) -> void:
 	if d.has("weather"):return

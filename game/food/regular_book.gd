@@ -24,7 +24,7 @@ static func tag(host:Control,area:Rect2,open:Callable,letters:Array=[])->void:
 	var prompt:=Guests.hint(who)
 	var title:String="常客簿" if Guests.pinned().is_empty() else "已留座"
 	if not letters.is_empty():title="新来信" if Guests.rank(who)<3 else "新故事"
-	var button:=Ink.key(host,area,open,"常客簿   ·   J\n"+Guests.NAMES[who]+"   "+prompt,func(b):
+	var button:=Ink.key(host,area,open,"常客簿    J\n"+Guests.NAMES[who]+"  "+prompt,func(b):
 		var w:int=int(b.size.x)
 		b.draw_style_box(UI.box(Color("122337ed"),Color("ffd28c" if b.is_hovered() else "63878e"),14,2),Rect2(0,2,w,62))
 		b.draw_line(Vector2(56,10),Vector2(56,56),Color("74939980"),2)
@@ -51,15 +51,15 @@ func _turn(who:String)->void:
 	UI.clear(page)
 	for i in 3:
 		var k:String=Guests.IDS[i]
-		var b:=Ink.key(page,Rect2(286,257+i*99,384,94),_turn.bind(k),Guests.NAMES[k]+"   ·   "+str(i+1),_portrait.bind(k))
+		var b:=Ink.key(page,Rect2(286,257+i*99,384,94),_turn.bind(k),Guests.NAMES[k]+"    "+str(i+1),_portrait.bind(k))
 		b.name=k
-	Ink.key(page,Rect2(1133,171,49,50),closed.emit,"合上常客簿   ·   J",func(b):
+	Ink.key(page,Rect2(1133,171,49,50),closed.emit,"合上常客簿    J",func(b):
 		Ink.text(b,Vector2(0,35),"×",36,RED if b.is_hovered() else PEN,49,UI.CENTER,false))
 	var r:=Guests.rank(kind)
 	var invite:="取消留座" if Guests.pinned()==kind else "下次留座" if Game.s.dinner.get("stage")=="report" else "预留座位"
-	_action(Rect2(783,507,187,60),invite,_invite,"留座的常客优先入席   ·   Enter",TEAL)
+	_action(Rect2(783,507,187,60),invite,_invite,"留座的常客优先入席    Enter",TEAL)
 	if r==3:
-		_action(Rect2(981,507,187,60),"翻看漫画",_replay,"重读这段故事   ·   R",RED)
+		_action(Rect2(981,507,187,60),"翻看漫画",_replay,"重读这段故事    R",RED)
 		Marks.stamp(page,"知己",Rect2(1061,251,84,42))
 	else:
 		var wish:=Guests.request(kind)
@@ -93,7 +93,7 @@ func _draw()->void:
 	draw_rect(UI.RECT,Color("080f21bc"))
 	draw_texture_rect(BOOK,Rect2(189,109,1062,598),false)
 	_line(294,229,"深夜常客",37,TEAL)
-	_line(292,595,"飞船餐厅   ·   来客簿",21,FADED)
+	_line(292,595,"飞船餐厅 来客簿",21,FADED)
 	_line(782,221,Guests.NAMES[kind],34,PEN)
 	var entry:=Guests.memory(kind)
 	var n:=Guests.rank(kind)

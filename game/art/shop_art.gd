@@ -217,12 +217,130 @@ func machine()->void:
 	glow(77,57,38,color)
 	c.draw_texture_rect(Art.texture("C137"),Rect2(96,94+roundi(sin(clock*3)),46,41),false)
 
-func draw(canvas:CanvasItem,foot:Vector2,code:int,t:float,factor:float)->void:
+func _smoke_and_sparks(sx:float,sy:float,age:float)->void:
+	# Continuous thin dark smoke plumes + intermittent short-circuit sparks.
+	for i in 4:
+		var u:=fposmod(age*.72+i*.27,1.0)
+		var px:=sx+(i-1.5)*6.0+sin(age*2.2+i*1.9)*5.0*u
+		var py:=sy-u*42.0
+		var r:=5.0+u*7.0
+		c.draw_circle(Vector2(px,py),r,Color(Color("241e2e"),(1.0-u)*0.52))
+	var burst:=fposmod(age*2.3,1.0)
+	if burst<0.24:
+		var k:=burst/0.24
+		glow(roundi(sx),roundi(sy+6),18,Color("7ef0ff"))
+		for j in 5:
+			var ang:=-PI*0.85+j*0.5+sin(age*7.0)*0.3
+			var dist:=6.0+k*22.0
+			var sp:=Vector2(sx,sy+6)+Vector2.from_angle(ang)*dist
+			box(sp.x-1.5,sp.y-1.5,3,3,Color("fff7b0") if j%2==0 else Color("6defff"))
+	if age<0.65:
+		# Impact debris flash and flying glass/wood shards.
+		var p:=age/0.65
+		var flash_a:=maxf(0.0,1.0-p*2.6)
+		if flash_a>0.01:
+			c.draw_circle(Vector2(80,82),44.0*(0.4+p*0.8),Color(Color("ffda8c"),flash_a*0.65))
+		for j in 10:
+			var ang:=j*TAU/10.0+0.35
+			var vx:=cos(ang)*(38.0+float(j%3)*20.0)
+			var vy:=sin(ang)*32.0-52.0
+			var dx:=80.0+vx*p
+			var dy:=82.0+vy*p+95.0*p*p
+			var sz:=5.0*(1.0-p*0.5)
+			var shard_col:=Color("7ecfe6") if kind in [0,2,5] else (color if j%2 else WOOD)
+			box(dx,dy,sz,sz,shard_col)
+
+
+func _broken_machine(age:float)->void:
+	var ink:=Color("1b1b2d")
+	var steel:=Color("313a4d")
+	box(39,14,82,117,INK)
+	box(35,20,90,104,INK)
+	box(38,22,84,100,steel)
+	box(40,18,74,104,color.darkened(.52))
+	box(42,19,69,3,color.darkened(.26))
+	# Dented corner and scorch streaks.
+	box(40,18,16,12,INK)
+	box(44,24,18,3,steel)
+	for s in [52,69,88]:
+		box(s,40,6,34,Color("16132180"))
+	# Broken dark screen + jagged glass shards.
+	box(45,42,54,44,INK)
+	box(47,44,50,40,Color("0f1e2e"))
+	# Tumbled goods slumped at bottom corner.
+	item(Vector2(57,74),"med" if kind!=2 else "air",0.9)
+	item(Vector2(79,76),GOODS[kind][1],0.85)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(47,44),Vector2(66,44),Vector2(53,58)]),Color("88c9d655"))
+	c.draw_colored_polygon(PackedVector2Array([Vector2(97,44),Vector2(97,62),Vector2(82,48)]),Color("88c9d64a"))
+	c.draw_line(Vector2(53,58),Vector2(76,79),Color("d6f7ff88"),1.6)
+	c.draw_line(Vector2(68,54),Vector2(92,80),Color("101120"),2.0)
+	# Dead marquee & blinking red fault LED.
+	box(51,22,52,12,INK)
+	box(53,24,48,8,Color("1d2630"))
+	var led_on:=fposmod(age*4.5,1.0)<0.42
+	for j in 3:
+		var lcol:=Color("ff5a4a") if (j==0 and led_on) else Color("4a2026")
+		box(104,60+j*6,5,3,lcol)
+	if led_on:
+		glow(106,61,15,Color("ff4433"))
+	# Bent legs & fallen hatch.
+	box(42,122,17,11,INK)
+	box(100,124,18,9,INK)
+	box(48,97,46,20,ink)
+	box(51,103,40,11,Color("232535"))
+	_smoke_and_sparks(74,36,age)
+
+
+func _broken_stall(age:float)->void:
+	# Collapsed crooked counter and sagging striped awning.
+	box(14,48,132,82,INK)
+	box(18,52,124,70,Color("241522"))
+	for side in [20,132]:
+		box(side,50,7,76,POST.darkened(.3))
+	# Cracked, tilted wooden planks.
+	c.draw_line(Vector2(14,104),Vector2(146,118),INK,30)
+	c.draw_line(Vector2(16,104),Vector2(144,117),WOOD.darkened(.35),20)
+	c.draw_line(Vector2(70,96),Vector2(82,128),INK,4)
+	# Fallen striped awning sagging across front.
+	for j in 8:
+		var x:=6+j*18
+		var sag:=roundf(sin(j*0.48)*14.0)
+		var tone:=color.darkened(.38) if j%2==0 else CREAM.darkened(.42)
+		box(x-1,38+sag,19,16,INK)
+		box(x,40+sag,17,12,tone)
+	# Dark dangling broken lantern.
+	c.draw_line(Vector2(18,46),Vector2(24,70),INK,2)
+	box(19,69,10,12,INK)
+	box(21,71,6,8,Color("4f2d28"))
+	# Scattered broken goods on top.
+	item(Vector2(48,96),GOODS[kind][0],1.15)
+	item(Vector2(106,102),GOODS[kind][2],1.05)
+	_smoke_and_sparks(80,58,age)
+
+
+func draw(canvas:CanvasItem,foot:Vector2,code:int,t:float,factor:float,broken_t:float=-1.0)->void:
 	c=canvas
 	kind=code
 	color=PAINT[code]
 	clock=t
-	base=Transform2D(0.0,Vector2.ONE*factor,0.0,(foot-Vector2(80,137)*factor).round())
+	var origin:=(foot-Vector2(80,137)*factor).round()
+	if broken_t>=0.0:
+		var settle:=clampf(broken_t/0.35,0.0,1.0)
+		var tilt:=(0.19 if code%2==0 else -0.17)*settle+sin(broken_t*38.0)*0.08*maxf(0.0,1.0-broken_t/0.45)
+		var sx:=1.0+0.12*sin(settle*PI)*maxf(0.0,1.0-broken_t/0.45)
+		var sy:=1.0-0.14*sin(settle*PI)*maxf(0.0,1.0-broken_t/0.45)
+		var pivot:=foot
+		var local_shift:=Transform2D(0.0,Vector2(-80*factor,-137*factor))
+		base=Transform2D(tilt,Vector2(sx*factor,sy*factor),0.0,pivot)*Transform2D(0.0,Vector2(-80,-137))
+		var _unused:=origin
+		var _unused2:=local_shift
+		c.draw_set_transform_matrix(base)
+		if kind in [0,2,5]:_broken_machine(broken_t)
+		else:_broken_stall(broken_t)
+		c.draw_set_transform(Vector2.ZERO)
+		c=null
+		return
+	base=Transform2D(0.0,Vector2.ONE*factor,0.0,origin)
 	c.draw_set_transform_matrix(base)
 	if kind in [0,2,5]:machine()
 	else:stall()

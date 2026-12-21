@@ -40,7 +40,7 @@ static func station(camp)->void:
 	var facts:=D.survey(s)
 	var order:=Meals.request(s)
 	var supper_ready:bool=not order.is_empty() and int(order.get("left",1))==0
-	var blurb:="深井记录   ·   M\n四处井口到达 14 米，取得三类发现，上桌一单当日鲜味。"
+	var blurb:="深井记录    M\n四处井口到达 14 米，取得三类发现，上桌一单当日鲜味。"
 	if supper_ready:
 		blurb+="\n深井饭盒就绪：今晚供应当日鲜味「%s」可收来信。"%Game.recipes()[order.dish].name
 	if available==0:blurb+="\n修好舱体后可前往其他矿区。"
@@ -69,7 +69,7 @@ static func station(camp)->void:
 func _ready()->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	mouse_exited.connect(_clear_hover)
-	Ink.key(self,Rect2(1217,86,67,63),closed.emit,"合上手记   ·   Esc",func(b):
+	Ink.key(self,Rect2(1217,86,67,63),closed.emit,"合上手记    Esc",func(b):
 		Ink.text(b,Vector2(7,48),"×",42,RED if b.is_hovered() else INK,55,UI.CENTER,false))
 	for k in FILTERS.size():
 		var fb:=Ink.key(self,Rect2(1018+k*60,118,56,28),_set_filter.bind(k),FILTER_TIPS[k],func(b):

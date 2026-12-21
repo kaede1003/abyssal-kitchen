@@ -71,12 +71,87 @@ static func active(d,site:Dictionary)->bool:
 	var p:=center(site)
 	return d.surveyed(p) and d.cave.tile(p.x,p.y)=="air" and d.cave.tile(p.x,p.y-1)=="air" and d.cave.falling_at(p.x,p.y)=="air"
 
-func find(d,cell:Vector2i)->Dictionary:
+static func usable(d,site:Dictionary)->bool:
+	return active(d,site) and not site.get("broken",false) and not site.get("falling",false)
+
+static func _supported(cave,site:Dictionary)->bool:
+	var x:=int(site.x)
+	var y:=int(site.y)
+	if y>=cave.depth-1:return true
+	if site.kind in VEND:
+		return cave.solid(x,y+1)
+	# A 3-wide stall stays up on its centre or both flanking legs.
+	return cave.solid(x,y+1) or (cave.solid(x-1,y+1) and cave.solid(x+1,y+1))
+
+func tick(d,dt:float)->void:
+	if sites.is_empty():return
+	var cave=d.cave
+	for site in sites:
+		if site.get("broken",false):
+			site.crash_t=float(site.get("crash_t",1.2))+dt
+		var falling:bool=site.get("falling",false)
+		if not falling and not _supported(cave,site):
+			falling=true
+			site.falling=true
+			site.fall_start_y=int(site.y)
+			site.fy=0.0
+			site.vy=0.0
+			if absi(int(site.x)-d.tile_at(d.actor).x)<20 and absi(int(site.y)-d.tile_at(d.actor).y)<14:
+				Sound.fx("break")
+		if not falling:continue
+		var vy:=minf(260.0,float(site.get("vy",0.0))+cave.gravity*dt)
+		var fy:=float(site.get("fy",0.0))+vy*dt
+		site.vy=vy
+		while fy>=d.TILE:
+			if _supported(cave,site) or cave.solid(int(site.x),int(site.y)+1):
+				fy=0.0
+				break
+			fy-=d.TILE
+			site.y=int(site.y)+1
+			if is_instance_valid(d.view) and Game.settings.motion:
+				d.view.burst(d.center_of(center(site))+Vector2(0,8),Color("d2b48c"),2,18.0)
+		site.fy=fy
+		if _supported(cave,site) or int(site.y)>=cave.depth-1:
+			site.falling=false
+			site.fy=0.0
+			site.vy=0.0
+			var drop_tiles:=int(site.y)-int(site.get("fall_start_y",site.y))
+			site.erase("fall_start_y")
+			var p:Vector2=d.center_of(center(site))
+			var near_cam:bool=absf(p.x-d.actor.x)<280.0 and absf(p.y-d.actor.y)<180.0
+			if drop_tiles>=2 and not site.get("broken",false):
+				site.broken=true
+				site.crash_t=0.0
+				if d.card=="shop" and is_same(current,site):
+					d.show_card("")
+				if near_cam:
+					d.view.quake(2.6)
+					d.view.burst(p+Vector2(0,4),Color("ffe29c") if site.kind in VEND else Color("d88f54"),16,74.0)
+					d.view.ring(p,Color("ff8c5a"),28.0,0.42)
+					d.hud.float_text(p+Vector2.UP*16,"已损毁",Color("ff7a66"))
+					Sound.fx("break")
+			elif near_cam and drop_tiles>=1:
+				d.view.quake(0.9)
+				d.view.burst(p+Vector2(0,8),Color("c2b3a3"),7,34.0)
+				Sound.fx("step")
+
+func find_any(d,cell:Vector2i)->Dictionary:
 	for site in sites:
 		var p:=center(site)
 		if absi(cell.x-p.x)>int(site.kind not in VEND) or cell.y>p.y or cell.y<p.y-1:continue
 		if active(d,site):return site
 	return {}
+
+func find(d,cell:Vector2i)->Dictionary:
+	var site:=find_any(d,cell)
+	return site if not site.is_empty() and usable(d,site) else {}
+
+func tip(d,cell:Vector2i)->String:
+	var site:=find_any(d,cell)
+	if site.is_empty() or site.get("falling",false):return ""
+	if site.get("broken",false):
+		return site.name+"   ·   已损毁\n从高处坠落，无法使用"
+	return site.name+"   ·   E 交易"
 
 func use(d,cell:Vector2i)->bool:
 	if d.fauna.boss_active or d.hp<=0 or d.recovering:return false
@@ -86,8 +161,18 @@ func use(d,cell:Vector2i)->bool:
 			if near(d,booth):
 				site=booth
 				break
+		if site.is_empty():
+			for booth in sites:
+				if booth.get("broken",false) and active(d,booth) and d.actor.distance_squared_to(d.center_of(center(booth)))<=44*44:
+					d.hint(booth.name+"已损毁，无法使用",1.8)
+					return true
 	else:
-		site=find(d,cell)
+		site=find_any(d,cell)
+		if not site.is_empty() and site.get("broken",false):
+			d.hint(site.name+"已损毁，无法使用",1.8)
+			return true
+		if not site.is_empty() and site.get("falling",false):
+			return true
 		if not site.is_empty() and not near(d,site):
 			d.hint("再靠近一点")
 			return true
@@ -98,7 +183,7 @@ func use(d,cell:Vector2i)->bool:
 
 func near(d,site:Dictionary)->bool:
 	var p:Vector2=d.center_of(center(site))
-	return d.actor.distance_squared_to(p)<=44*44 and active(d,site) and d.rope.clear(d.actor,p,Vector2.ONE*.45)
+	return d.actor.distance_squared_to(p)<=44*44 and usable(d,site) and d.rope.clear(d.actor,p,Vector2.ONE*.45)
 
 
 var _art:=preload("res://game/art/shop_art.gd").new()
@@ -106,21 +191,21 @@ var _art:=preload("res://game/art/shop_art.gd").new()
 func paint(c:CanvasItem,d,cam:Vector2,t:float)->void:
 	for site in sites:
 		var cell:=center(site)
-		var foot:Vector2=(d.center_of(cell)+Vector2(0,10)-cam).round()
-		if not Rect2(-40,-6,560,336).has_point(foot) or not active(d,site):continue
-		# A counter is fixed to the back wall. Show the brackets if the
-		# player has dug out the rock shelf underneath.
+		var drop_px:=float(site.get("fy",0.0))
+		var foot:Vector2=(d.center_of(cell)+Vector2(0,10+drop_px)-cam).round()
+		if not Rect2(-40,-24,560,360).has_point(foot) or not active(d,site):continue
 		var scale:=.29 if site.kind in VEND else .34
-		var radius:=14 if site.kind in VEND else 25
-		if not d.cave.solid(cell.x,cell.y+1):
-			c.draw_rect(Rect2(foot-Vector2(radius,1),Vector2(2*radius,3)),Color("3e3140"))
-			for x in [-8,8]:
-				for k in 5:c.draw_rect(Rect2(foot+Vector2(x+signi(x)*k,6-k),Vector2(2,1)),Color("d18254"))
-		var hue:Color=_art.PAINT[site.kind]
-		for k in 6:c.draw_circle(foot-Vector2(0,20),35-k*4,Color(hue,.04))
-		_art.draw(c,foot,site.kind,t if Game.settings.motion else 0.0,scale)
-		var coin:=foot-Vector2(0,roundf(137*scale)+5+(roundf(sin(t*2)) if Game.settings.motion else 0))
-		c.draw_circle(coin,6,Color("202236"))
-		for k in 3:
-			c.draw_rect(Rect2(coin+Vector2(-3+k,1+k),Vector2(7-k*2,1)),Color("ffe087"))
-		c.draw_rect(Rect2(coin-Vector2(3,3),Vector2(7,2)),Color("f2985d"))
+		var broken:bool=site.get("broken",false)
+		var broken_t:float=float(site.get("crash_t",1.2)) if broken else -1.0
+		if site.get("falling",false) and Game.settings.motion:
+			foot.x+=roundf(sin(t*45.0)*1.2)
+		if not broken:
+			var hue:Color=_art.PAINT[site.kind]
+			for k in 6:c.draw_circle(foot-Vector2(0,20),35-k*4,Color(hue,.04))
+		_art.draw(c,foot,site.kind,t if Game.settings.motion else 0.0,scale,broken_t)
+		if not broken and not site.get("falling",false):
+			var coin:=foot-Vector2(0,roundf(137*scale)+5+(roundf(sin(t*2)) if Game.settings.motion else 0))
+			c.draw_circle(coin,6,Color("202236"))
+			for k in 3:
+				c.draw_rect(Rect2(coin+Vector2(-3+k,1+k),Vector2(7-k*2,1)),Color("ffe087"))
+			c.draw_rect(Rect2(coin-Vector2(3,3),Vector2(7,2)),Color("f2985d"))

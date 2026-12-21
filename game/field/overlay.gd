@@ -9,10 +9,19 @@ signal navigate(section:String)
 var dive
 var panel:Control
 var page:String
+var _tween:Tween
 
 func setup(source, which:String) -> void:
 	dive=source
 	page=which
+
+func _stop_tween()->void:
+	if _tween and _tween.is_valid():
+		_tween.kill()
+	_tween=null
+
+func _exit_tree()->void:
+	_stop_tween()
 
 func _ready() -> void:
 	match page:
@@ -52,9 +61,9 @@ func _ready() -> void:
 			open.name="TideConch"
 	if Game.settings.motion:
 		panel.pivot_offset=UI.RECT.get_center()
-		var t:=create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		t.tween_property(panel,"scale",Vector2.ONE,.23).from(Vector2(.94,.94))
-		t.tween_property(panel,"modulate:a",1.0,.15).from(.35)
+		_tween=create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		_tween.tween_property(panel,"scale",Vector2.ONE,.23).from(Vector2(.94,.94))
+		_tween.tween_property(panel,"modulate:a",1.0,.15).from(.35)
 
 func _summons()->void:
 	if not dive or dive.card!="pack":return
@@ -83,6 +92,7 @@ func _use(id:String)->void:
 	expedition.use_supply(id)
 
 func _close()->void:
+	_stop_tween()
 	if dive:
 		dive.show_card("")
 	else:

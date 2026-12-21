@@ -484,8 +484,13 @@ func _flow(field) -> void:
 	cells.sort()
 	if _frame%2:cells.reverse()
 	for i:int in cells:
-		if not liquid.has(i) or _jet(i):continue
+		if not liquid.has(i):continue
 		var kind:=_grid[i]
+		var is_falling:=_jet(i)
+		# A thick or pressurized falling column spills outward into open air
+		# instead of freezing as a vertical plug; thin ribbons stay clean.
+		if is_falling and int(liquid[i]) < FULL - 30:
+			continue
 		var dx:=1 if (_frame+i)%2 else -1
 		var edges:=0
 		var sides:=PackedInt32Array()
@@ -494,25 +499,70 @@ func _flow(field) -> void:
 			sides.append(n)
 			if _accepts(n+_width,kind) and int(liquid.get(n+_width,0))<FULL:
 				edges+=1
+		if sides.is_empty():continue
 		var incoming:int=strikes.get(i,0)
 		# Local normal momentum is turned outwards at a cliff. Divide
-		# the sheet between the open edges before ordinary levelling.
+		# the sheet symmetrically between the open edges before levelling.
 		if incoming>0 and edges>0 and not _accepts(i+_width,kind):
 			var budget:=maxi(0,int(liquid[i])-mini(26,2+incoming/6))
+			var per_edge:=budget/edges
 			for n:int in sides:
 				if not _accepts(n+_width,kind) or int(liquid.get(n+_width,0))>=FULL:continue
-				_transfer(field,i,n,mini(budget/edges,FULL-int(liquid.get(n,0))))
+				_transfer(field,i,n,mini(per_edge,FULL-int(liquid.get(n,0))))
+		# Distribute excess symmetrically across both open sides to avoid
+		# alternating left-right surface flickering under continuous pouring.
+		var cur:=int(liquid.get(i,0))
+		if cur<=0:continue
+		var cap:=mini(int(SIDE[kind]),cur)
+		if incoming>0:
+			cap=maxi(cap,mini(cur,roundi(float(SIDE[kind])*1.35)))
+		if is_falling:
+			cap=mini(cap,maxi(0,cur-int(GRAVITY[kind])))
+			if cap<=0:continue
+		var wants:Array[int]=[]
+		var total_want:=0
+		var open_sides:Array[int]=[]
 		for n:int in sides:
-			if not liquid.has(i):break
-			var diff:=int(liquid[i])-int(liquid.get(n,0))
+			var n_amt:=int(liquid.get(n,0))
+			var diff:=cur-n_amt
 			if diff==1 and not liquid.has(n) and _accepts(n+_width,kind) and int(liquid.get(n+_width,0))<FULL:
-				_transfer(field,i,n,1)
-				break
+				open_sides.append(n)
+				wants.append(1)
+				total_want+=1
+				continue
 			if diff<2:continue
-			var capacity:=maxi(int(SIDE[kind]),incoming)
+			var share:=diff/2
 			if liquid.has(n) and _jet(n):
-				capacity=mini(capacity,maxi(0,GRAVITY[kind]-int(liquid[n])))
-			_transfer(field,i,n,mini(diff/2,capacity))
+				share=mini(share,maxi(0,int(GRAVITY[kind])-n_amt))
+			if share>0:
+				open_sides.append(n)
+				wants.append(share)
+				total_want+=share
+		if total_want<=0:continue
+		var count:=open_sides.size()
+		var share_scale:=minf(1.0,float(cap if count==1 else maxi(cap,total_want/count*2))/float(total_want))
+		for k in count:
+			if not liquid.has(i):break
+			var n:int=open_sides[k]
+			var amt:=maxi(1 if wants[k]==1 and not liquid.has(n) else 0, mini(wants[k], floori(wants[k]*share_scale)))
+			amt=mini(amt,mini(int(liquid[i]),FULL-int(liquid.get(n,0))))
+			if amt<=0 and wants[k]>=1 and int(liquid[i])>int(liquid.get(n,0))+1:
+				amt=1
+			if amt>0:
+				_transfer(field,i,n,amt)
+	# Heal any transient empty pockets trapped beneath same-kind liquid during
+	# large surges so continuous waterfalls never render horizontal black holes.
+	var heal:=_awake.keys()
+	heal.sort()
+	for i:int in heal:
+		if not liquid.has(i):continue
+		var kind:=_grid[i]
+		var down:=i+_width
+		if down>=_grid.size() or _grid[down]!="air" or falling.has(down):continue
+		var below2:=down+_width
+		if below2<_grid.size() and (_grid[below2]==kind or _grid[down-1 if down%_width>0 else down]==kind or _grid[down+1 if down%_width<_width-1 else down]==kind):
+			var drop:=mini(int(liquid[i]),int(GRAVITY[kind]))
+			if drop>0:_transfer(field,i,down,drop)
 
 
 func _pressure(field) -> void:

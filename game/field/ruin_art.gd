@@ -417,14 +417,25 @@ static func spill(c:CanvasItem, p:Vector2, culture:int, kind:String, state:int, 
 			_glow(c,pos,23,source,.20+.04*glow)
 		return
 	if kind=="core":
-		if not room.is_empty():pos.y-=3.0
+		var span_x:=260.0
+		var span_y:=124.0
+		if not room.is_empty():
+			var sz:Vector2=Vector2(room.area.size)*20.0
+			pos=p+Vector2(sz.x*0.5,minf(72.0,sz.y*0.46))
+			span_x=maxf(120.0,sz.x-40.0)
+			span_y=sz.y
+		var destiny:String=str(room.get("destiny","quiet")) if not room.is_empty() else "quiet"
 		var lamp_color: Color = [Color("ffb468"),Color("68eddd"),Color("ffbc62"),Color("6dcffe")][u]
 		var flame: Color = [Color("54f6de"),Color("b3ffcc"),Color("ffbb64"),Color("44b9ff")][u]
-		_radiate(c,pos,115,flame,(.55+.15*glow) if active else .12)
+		if destiny=="boss":
+			flame=Color("ff6a52").lerp(Color("ffd06e"),0.35+0.25*glow)
+		elif destiny=="warp":
+			flame=Color("8c7cff").lerp(Color("5cf0ff"),0.45+0.25*glow)
+		_radiate(c,pos,115,flame,(.55+.15*glow) if active else (.28 if destiny!="quiet" else .12))
 		if active:
 			_glow(c,pos,73,flame,.10+.05*glow)
 		for side in [-1,1]:
-			var torch:=p+Vector2(10+110*side,-9)
+			var torch:=p+Vector2(span_x*0.5+side*(span_x*0.5-10.0),-9)
 			_radiate(c,torch,81,lamp_color,.88+.06*sin(3.8*t+side))
 			_glow(c,torch,41,lamp_color,.15+.06*glow)
 		return
@@ -481,70 +492,121 @@ static func fringe(c:CanvasItem,rect:Rect2,culture:int,t:float,room:Dictionary={
 	var u:=clampi(culture,0,3)
 	var ground:=Color("567b9c")
 	var rock_ceiling:=ground
+	var w: int = int(room.area.size.x) if live else 14
+	var h: int = int(room.area.size.y) if live else 8
 	if live:
-		var bed:=SitesHabitat.zone_at(origin.x+7,origin.y+8,cave.seed_id,cave.biome)
-		var rock:=SitesHabitat.zone_at(origin.x+7,origin.y,cave.seed_id,cave.biome)
-		ground=Rock.TERRAIN[bed]
-		rock_ceiling=Rock.TERRAIN[rock]
-	if live and "_art" in cave and cave._art!=null and cave._art.has_method("_vertex_tint"):
-		ground=cave._art._vertex_tint(origin+Vector2i(7,int(room.area.size.y)-1),cave.seed_id)
-		rock_ceiling=cave._art._vertex_tint(origin+Vector2i(7,0),cave.seed_id)
-	var cold:=Color(ground,.77)
-	for i in 14:
-		var x:=a.x+20*i
-		var var_id:=posmod(i*7+style+u*2,4)
-		var current:=origin+Vector2i(i,int(room.area.size.y)-1 if live else 7)
-		var roof:=origin+Vector2i(i,0)
-		var tile: String="site_wall" if not live else cave.tile(current.x,current.y)
-		if tile=="site_wall":
-			var bottom:String="rock" if not live else cave.tile(current.x,current.y+1)
-			var anchor:=bottom=="rock"
-			var rise:int=[12,10,8,3,4,1,3,1,6,4,7,10,8,7][i]
-			var left_ok:bool=i>0 and (not live or (cave.tile(current.x-1,current.y)=="site_wall" and cave.tile(current.x-1,current.y+1)=="rock"))
-			var right_ok:bool=i<13 and (not live or (cave.tile(current.x+1,current.y)=="site_wall" and cave.tile(current.x+1,current.y+1)=="rock"))
-			if anchor and i in [1,3,6,9,12]:
-				var west:=14.0 if left_ok else 0.0
-				var east:=17.0 if right_ok else 0.0
-				var span:=20+west+east
-				# 地基压住承重石，只有石头仍在场才延伸到下一行。
-				crag(c,Rect2(x-west,floor_y+6-rise,span,17+rise),var_id,cold)
-			if i in [0,4,8,13] and anchor:
-				var flip:=1 if i<7 else -1
-				crag(c,Rect2(x-2,floor_y+3,24*flip,20),8+var_id,cold)
-			if i in [0,13] and anchor:
-				var side:= -1 if i==0 else 1
-				var outside:bool=live and cave.tile(current.x+side,current.y)=="rock"
+		var mid_u := w / 2
+		var bed := SitesHabitat.zone_at(origin.x + mid_u, origin.y + h, cave.seed_id, cave.biome)
+		var rock := SitesHabitat.zone_at(origin.x + mid_u, origin.y, cave.seed_id, cave.biome)
+		ground = Rock.TERRAIN[bed]
+		rock_ceiling = Rock.TERRAIN[rock]
+	if live and "_art" in cave and cave._art != null and cave._art.has_method("_vertex_tint"):
+		ground = cave._art._vertex_tint(origin + Vector2i(w / 2, h - 1), cave.seed_id)
+		rock_ceiling = cave._art._vertex_tint(origin + Vector2i(w / 2, 0), cave.seed_id)
+	var cold := Color(ground, .77)
+	var rise_table := [12, 10, 8, 3, 4, 1, 3, 1, 6, 4, 7, 10, 8, 7]
+	for i in w:
+		var x := a.x + 20 * i
+		var var_id := posmod(i * 7 + style + u * 2, 4)
+		var current := origin + Vector2i(i, h - 1)
+		var roof := origin + Vector2i(i, 0)
+		var ri := clampi(roundi(float(i) * 13.0 / float(maxi(1, w - 1))), 0, 13)
+		var tile: String = "site_wall" if not live else cave.tile(current.x, current.y)
+		if tile == "site_wall":
+			var bottom: String = "rock" if not live else cave.tile(current.x, current.y + 1)
+			var anchor := bottom == "rock"
+			var rise: int = rise_table[ri]
+			var left_ok: bool = i > 0 and (not live or (cave.tile(current.x - 1, current.y) == "site_wall" and cave.tile(current.x - 1, current.y + 1) == "rock"))
+			var right_ok: bool = i < w - 1 and (not live or (cave.tile(current.x + 1, current.y) == "site_wall" and cave.tile(current.x + 1, current.y + 1) == "rock"))
+			if anchor and (i == 1 or i == w - 2 or i % 3 == 0):
+				var west := 14.0 if left_ok else 0.0
+				var east := 17.0 if right_ok else 0.0
+				crag(c, Rect2(x - west, floor_y + 6 - rise, 20 + west + east, 17 + rise), var_id, cold)
+			if anchor and (i == 0 or i == w - 1 or i % 4 == 0):
+				var flip := 1 if i < w / 2 else -1
+				crag(c, Rect2(x - 2, floor_y + 3, 24 * flip, 20), 8 + var_id, cold)
+			if anchor and (i == 0 or i == w - 1):
+				var side := -1 if i == 0 else 1
+				var outside: bool = live and cave.tile(current.x + side, current.y) == "rock"
 				if outside:
-					crag(c,Rect2(x+(-21 if i==0 else -1),floor_y-8,-side*42,35),2,cold)
-		if i in [0,1,2,4,8,11,12,13]:
-			var wall:bool=not live or cave.tile(roof.x,roof.y)=="site_wall"
-			if not wall:continue
-			var cover:bool=not live or cave.solid(roof.x,roof.y-1)
-			var z:=1 if i<7 else -1
-			var width:float=[54,32,24,0,22,0,0,0,24,0,0,23,34,58][i]
-			var h:=39.0 if i in [0,13] else (28.0 if i in [1,12] else 17.0)
+					crag(c, Rect2(x + (-21 if i == 0 else -1), floor_y - 8, -side * 42, 35), 2, cold)
+		if i in [0, 1, 2, 4, w - 3, w - 2, w - 1] or (w >= 18 and i == w / 2):
+			var wall: bool = not live or cave.tile(roof.x, roof.y) == "site_wall"
+			if not wall:
+				continue
+			var cover: bool = not live or cave.solid(roof.x, roof.y - 1)
+			var z := 1 if i < w / 2 else -1
+			var width := 54.0 if (i == 0 or i == w - 1) else (32.0 if (i == 1 or i == w - 2) else 23.0)
+			var rh := 39.0 if (i == 0 or i == w - 1) else (28.0 if (i == 1 or i == w - 2) else 17.0)
 			if not cover:
-				h*=.67
-				width=minf(19,width)
-			var left:=x+10-width*.5
+				rh *= .67
+				width = minf(19, width)
+			var left := x + 10 - width * .5
 			if live:
-				var east:=left+width
-				if not cave.solid(roof.x-1,roof.y):left=maxf(x,left)
-				if not cave.solid(roof.x+1,roof.y):east=minf(x+20,east)
-				width=east-left
-			crag(c,Rect2(left,a.y-h*.24 if cover else a.y,width*z,h),4+var_id,Color(rock_ceiling,.94))
+				var east := left + width
+				if not cave.solid(roof.x - 1, roof.y):
+					left = maxf(x, left)
+				if not cave.solid(roof.x + 1, roof.y):
+					east = minf(x + 20, east)
+				width = east - left
+			crag(c, Rect2(left, a.y - rh * .24 if cover else a.y, width * z, rh), 4 + var_id, Color(rock_ceiling, .94))
 	if live and "sites" in cave and cave.sites:
-		_weather(c,a,cave,room,ground,rock_ceiling,t)
-	# A lamp has a single seat on its own narrow rib. Cross the pillar
-	# with a mounting plate and keep the flame inside its bay, including
-	# when both neighbouring roof cells have turned into rubble.
+		_weather(c, a, cave, room, ground, rock_ceiling, t)
 	if live:
-		for side in [-1,1]:
-			var lamp_x:int=1 if side<0 else 12
-			var lamp:=origin+Vector2i(lamp_x,2)
-			var body:String=cave.tile(lamp.x,lamp.y)
-			if body not in ["site_wall","air"]:continue
-			_lantern(c,a+Vector2(140+side*110,0),u,t,side)
+		for side in [-1, 1]:
+			var lamp_x: int = 1 if side < 0 else (w - 2)
+			var lamp := origin + Vector2i(lamp_x, 2)
+			var body: String = cave.tile(lamp.x, lamp.y)
+			if body not in ["site_wall", "air"]:
+				continue
+			var lx := a.x + (30.0 if side < 0 else float(w - 2) * 20.0 + 10.0)
+			_lantern(c, Vector2(lx, a.y), u, t, side)
+
+
+static func draw_destiny(c: CanvasItem, rect: Rect2, room: Dictionary, t: float, cam: Vector2, front: bool) -> void:
+	if room.get("micro", false):
+		return
+	var destiny: String = str(room.get("destiny", "quiet"))
+	var center := rect.position + Vector2(rect.size.x * 0.5, minf(68.0, rect.size.y * 0.44))
+	if not front:
+		if destiny == "boss":
+			var pulse := 0.5 + 0.5 * sin(t * 2.4)
+			var red := Color("ff6548")
+			var gold := Color("ffd16a")
+			_glow(c, center, 44.0 + pulse * 6.0, red, 0.16 + pulse * 0.08)
+			c.draw_arc(center, 27.0, 0.0, TAU, 36, Color(red, 0.42 + pulse * 0.2), 1.6, true)
+			c.draw_arc(center, 22.0, -t * 0.5, -t * 0.5 + PI * 1.4, 24, Color(gold, 0.55), 1.0, true)
+			for k in 4:
+				var ang := t * 0.7 + k * PI * 0.5
+				var p := center + Vector2.from_angle(ang) * 27.0
+				_spot(c, p - Vector2.ONE, Color(gold, 0.85), 2.0)
+		elif destiny == "quiet":
+			var calm := Color("80c7ff")
+			_glow(c, center, 26.0, calm, 0.09 + 0.03 * sin(t * 1.4))
+			c.draw_arc(center, 15.0, 0.0, TAU, 24, Color(calm, 0.22), 0.9, true)
+		return
+	if destiny == "warp" and room.has("rift"):
+		var rift_pos: Vector2 = Vector2(room.rift) * 20.0 + Vector2(10, 4) - cam
+		draw_portal(c, rift_pos, t, Color("7b6cff"), Color("55f6ff"), not room.state.get("rift_cleared", false))
+
+
+static func draw_portal(c: CanvasItem, at: Vector2, t: float, outer_col: Color, inner_col: Color, active: bool) -> void:
+	var pulse := 0.5 + 0.5 * sin(t * 3.8)
+	var r := 16.0 if active else 12.0
+	_glow(c, at, r * 2.2, outer_col, 0.28 + pulse * 0.12 if active else 0.12)
+	c.draw_circle(at, r, Color("09061a", 0.92))
+	if active:
+		c.draw_arc(at, r + 2.0, t * 1.6, t * 1.6 + PI * 1.45, 28, outer_col, 2.0, true)
+		c.draw_arc(at, r - 1.5, -t * 2.3, -t * 2.3 + PI * 1.35, 24, inner_col, 1.5, true)
+		c.draw_arc(at, r * 0.58, t * 3.4, t * 3.4 + PI * 1.15, 18, Color("e6ffff", 0.85), 1.1, true)
+		for k in 8:
+			var ang := t * 2.1 + k * TAU / 8.0
+			var dist := r * (1.28 - fposmod(t * 0.75 + k * 0.125, 1.0) * 0.95)
+			var mp := at + Vector2.from_angle(ang) * dist
+			_spot(c, mp - Vector2(0.8, 0.8), inner_col if k % 2 == 0 else Color("f6eaff"), 1.6)
+	else:
+		c.draw_arc(at, r, 0.0, TAU, 24, Color(outer_col, 0.45), 1.2, true)
+
 
 
 static func _lantern(c:CanvasItem,base:Vector2,u:int,t:float,side:int)->void:

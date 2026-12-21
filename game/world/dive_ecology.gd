@@ -45,7 +45,7 @@ static func populate(squad) -> void:
 		if depth < 13 or depth > d.cave.depth-3 or (depth>=d.cave.gate.y-5 and depth<=d.cave.vault.y+2 and absi(spawn.x-d.cave.gate.x)<15):
 			continue
 		var band := 0 if depth < 24 else (1 if depth < 40 else 2+(depth-40)/28)
-		if counts.get(band,0) >= maxi(2,d.cave.width/54):
+		if counts.get(band,0) >= maxi(3,d.cave.width/36+band):
 			continue
 		for dx in [-4, 4, -3, 3]:
 			var x := int(spawn.x) + int(dx)

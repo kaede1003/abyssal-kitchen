@@ -37,12 +37,15 @@ var bookmarks: Array[Button] = []
 var active_tab := -1
 var _motion: Tween
 var _pencil: ShaderMaterial
+var _crisp: ShaderMaterial
 
 
 func _ready() -> void:
 	size=UI.RECT.size
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	_crisp=ShaderMaterial.new()
+	_crisp.shader=preload("res://game/art/pixel_crisp.gdshader")
 	_pencil=ShaderMaterial.new()
 	_pencil.shader=Shader.new()
 	_pencil.shader.code="""
@@ -321,6 +324,8 @@ func _refresh() -> void:
 		cell.name="Entry_"+entry.id
 		if not Records.encountered(entry.id):
 			_silhouette(cell,entry,Vector2(53,33),Vector2(74,54))
+		else:
+			_specimen_cell(cell,entry)
 	var pages:=maxi(1,ceili(float(matches.size())/SIZE))
 	_arrow("Previous",Vector2(523,589),-1,_jump.bind(-1),"上一页    ←",page>0)
 	_arrow("Next",Vector2(682,589),1,_jump.bind(1),"下一页    →",page<pages-1)
@@ -381,6 +386,31 @@ func _silhouette(host: Control,entry: Dictionary,mid:Vector2,span:Vector2) -> vo
 	mask.draw.connect(Pen.specimen.bind(mask,entry,mid,span))
 
 
+func _specimen_cell(host: Button, entry: Dictionary) -> void:
+	var art:=UI.layer(host,Rect2(Vector2.ZERO,host.size))
+	art.name="SpecimenArt"
+	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	art.material=_crisp if entry.id[0]!="B" else null
+	art.draw.connect(func():
+		var hot:=host.is_hovered()
+		var lit:bool=entry.id==pick
+		var center:=Vector2(53,33-(2 if hot else 0))
+		var span:=Vector2(79,59) if hot or lit else Vector2(74,54)
+		Pen.specimen(art,entry,center,span)
+	)
+	var fg:=UI.layer(host,Rect2(Vector2.ZERO,host.size))
+	fg.name="CellMarks"
+	fg.draw.connect(func():
+		if _known(entry.id):
+			fg.draw_circle(Vector2(12,9),6,Pen.GREEN)
+			fg.draw_polyline(PackedVector2Array([Vector2(9,9),Vector2(11,11),Vector2(15,6)]),Pen.PAPER,2,true)
+		if Game.s.book.stars.has(entry.id):
+			Pen.star(fg,Vector2(92,12),9,true,Pen.CORAL)
+	)
+	host.mouse_entered.connect(art.queue_redraw)
+	host.mouse_exited.connect(art.queue_redraw)
+
+
 func _draw_cell(b: Button,e: Dictionary) -> void:
 	var hot := b.is_hovered()
 	var lit: bool = e.id==pick
@@ -388,17 +418,15 @@ func _draw_cell(b: Button,e: Dictionary) -> void:
 	var center := Vector2(53,33-(2 if hot else 0))
 	if lit or hot:
 		Pen.splash(b,center,Vector2(43,31),Color("ffae388e") if lit else Color("649f994b"),int(e.id.substr(1)))
-	if Records.encountered(e.id):
-		var size := Vector2(79,59) if hot or lit else Vector2(74,54)
-		Pen.specimen(b,e,center,size)
 	if lit:
 		Pen.arc(b,center,Vector2(46,31),Pen.CORAL,1.7)
 		Pen.line(b,Vector2(23,89),Vector2(78,87),Pen.CORAL)
-	if known:
-		b.draw_circle(Vector2(12,9),6,Pen.GREEN)
-		b.draw_polyline(PackedVector2Array([Vector2(9,9),Vector2(11,11),Vector2(15,6)]),Pen.PAPER,2,true)
-	if Game.s.book.stars.has(e.id):
-		Pen.star(b,Vector2(92,12),9,true,Pen.CORAL)
+	if not Records.encountered(e.id):
+		if known:
+			b.draw_circle(Vector2(12,9),6,Pen.GREEN)
+			b.draw_polyline(PackedVector2Array([Vector2(9,9),Vector2(11,11),Vector2(15,6)]),Pen.PAPER,2,true)
+		if Game.s.book.stars.has(e.id):
+			Pen.star(b,Vector2(92,12),9,true,Pen.CORAL)
 	var col := Pen.CORAL if lit else Pen.GREEN if known or hot else Pen.BODY
 	var title := _display(e)
 	if group==5 and Records.encountered(e.id):title=_display(Data.row(e.target))
@@ -452,11 +480,9 @@ func _favorite(c: Button, marked: bool) -> void:
 func _connection(c: Button, e: Dictionary, label: String, current: bool) -> void:
 	var w := c.size.x
 	var hot := c.is_hovered()
-	var mid := Vector2(w*.5,54-(3 if hot else 0))
 	var color := Pen.CORAL if hot or current else Pen.TEAL
 	if Records.encountered(e.id):
 		Pen.text(c,Vector2(1,18),label,w-2,16,Pen.FADED,UI.CENTER)
-		Pen.specimen(c,e,mid,Vector2(74,61))
 	Pen.text(c,Vector2(1,109),_display(e),w-2,19,color,UI.CENTER)
 	if current or hot:
 		Pen.line(c,Vector2(19,117),Vector2(w-19,114),Color(color,.66),2)
@@ -483,6 +509,17 @@ func _chain(items: Array) -> void:
 		btn.name="Link_"+row.id
 		if not Records.encountered(row.id):
 			_silhouette(btn,row,Vector2(77,54),Vector2(74,61))
+		else:
+			var art:=UI.layer(btn,Rect2(Vector2.ZERO,btn.size))
+			art.name="LinkArt"
+			art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+			art.material=_crisp if row.id[0]!="B" else null
+			art.draw.connect(func():
+				var mid:=Vector2(btn.size.x*.5,54-(3 if btn.is_hovered() else 0))
+				Pen.specimen(art,row,mid,Vector2(74,61))
+			)
+			btn.mouse_entered.connect(art.queue_redraw)
+			btn.mouse_exited.connect(art.queue_redraw)
 		if same:btn.mouse_default_cursor_shape=Control.CURSOR_HELP
 
 
@@ -589,9 +626,7 @@ func _detail(e: Dictionary) -> void:
 	image.draw.connect(_plate.bind(image,e,v.note_title))
 	var plate_art:=UI.layer(paper)
 	plate_art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	var crisp:=ShaderMaterial.new()
-	crisp.shader=preload("res://game/art/pixel_crisp.gdshader")
-	plate_art.material=crisp
+	plate_art.material=_crisp if e.id[0]!="B" else null
 	plate_art.draw.connect(func():Pen.specimen(plate_art,e,Vector2(913,270),Vector2(249,203),Color.WHITE,true))
 	var heading: String=e.id+"    ·    "+v.kind
 	if Data.field_item(e.id):

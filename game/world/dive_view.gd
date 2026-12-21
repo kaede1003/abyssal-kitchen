@@ -283,6 +283,7 @@ func _draw() -> void:
 	if "hearth" in dive:dive.hearth.paint(dive,self,cam,t)
 	if "depth_events" in dive:dive.depth_events.paint(dive,self,cam,t)
 	if "shops" in dive:dive.shops.paint(self,dive,cam,t)
+	if "free_guard" in dive.fauna:dive.fauna.free_guard.paint_rift(self,dive,cam,t)
 	var rig: Vector2 = (dive.rope.anchor + dive.FOOT - cam).round()
 	if rig.y > -1 and rig.y < 372:
 		if is_zero_approx(dive.rope.anchor.y+dive.FOOT.y):
@@ -445,12 +446,19 @@ func _draw_ordnance(c:CanvasItem)->void:
 
 func _draw_guardian(c: CanvasItem) -> void:
 	var f = dive.fauna
-	_terrain_mask(c,not f.free_guard.active.is_empty())
+	var forming_boss: bool = not f.free_guard.active.is_empty() and float(f.free_guard.active.get("forming", 0.0)) > 0.0
+	_terrain_mask(c, not f.free_guard.active.is_empty() and not forming_boss)
 	if not f.free_guard.active.is_empty():
 		var field: Dictionary = f.free_guard.active
 		# The terrain shader occludes only covered pixels. A blocked ray to
 		# the trunk must not hide the antlers or feet in an open passage.
 		if not Rect2(cam-Vector2(120,100),Vector2(720,470)).has_point(field.p):return
+		if forming_boss:
+			var total := maxf(0.1, float(field.get("forming_total", 2.4)))
+			var prog := clampf(1.0 - float(field.get("forming", 0.0)) / total, 0.0, 1.0)
+			c.self_modulate = Color(0.68 + 0.32 * prog, 0.82 + 0.18 * prog, 1.0, clampf(0.30 + 0.70 * pow(prog, 1.15), 0.30, 1.0))
+			_beast(field.p - cam, dive.elapsed, field, c)
+			return
 		c.self_modulate = Color.WHITE
 		_beast(field.p - cam, dive.elapsed, field, c)
 		return
@@ -474,7 +482,7 @@ func _draw_cable(c: CanvasItem) -> void:
 	_tether(c,dive.elapsed)
 	survey_orb.draw(c,dive,cam)
 	for cache in dive.caches:
-		var p: Vector2 = dive.cache_pos(cache) - cam
+		var p: Vector2 = dive.cache_pos(cache) + Vector2(0, float(cache.get("_fy", 0.0))) - cam
 		if SCREEN.has_point(p):
 			_cache(c,p,dive.elapsed,cache)
 
@@ -523,6 +531,40 @@ func _draw_surface_fx(c: CanvasItem) -> void:
 	if dive.hover_cell != dive.NONE and not dive.recovering:
 		_reticle(c,dive.hover_cell,dive.elapsed)
 	if "fall_chime" in dive:dive.fall_chime.paint(dive,c,cam,dive.elapsed)
+	_draw_coalescing(c)
+
+
+func _draw_coalescing(c: CanvasItem) -> void:
+	if not ("free_guard" in dive.fauna) or dive.fauna.free_guard.active.is_empty():
+		return
+	var field: Dictionary = dive.fauna.free_guard.active
+	var forming_left := float(field.get("forming", 0.0))
+	if forming_left <= 0.0:
+		return
+	var at: Vector2 = field.p - cam
+	if not Rect2(-120, -120, 720, 510).has_point(at):
+		return
+	var total := maxf(0.1, float(field.get("forming_total", 2.4)))
+	var prog := clampf(1.0 - forming_left / total, 0.0, 1.0)
+	var outer_col := Color("8b7dff") if field.get("rift_arena", false) else Color("84f6e7")
+	var core_col := Color("ffe084") if prog > 0.62 else Color("7efaff")
+	var stage = preload("res://game/world/warden_stage.gd")
+	var t: float = dive.elapsed
+	var beam_a := sin(prog * PI) * 0.30
+	c.draw_rect(Rect2(at - Vector2(22.0 * (1.0 - prog * 0.5), 115.0), Vector2(44.0 * (1.0 - prog * 0.5), 170.0)), Color(outer_col, beam_a * 0.52))
+	stage.halo(c, at, 76.0 - 24.0 * prog, outer_col, 0.38 + 0.24 * prog)
+	c.draw_arc(at, 54.0 - 20.0 * prog, t * 2.1, t * 2.1 + PI * 1.55, 36, outer_col, 2.2, true)
+	c.draw_arc(at, 39.0 - 14.0 * prog, -t * 3.0, -t * 3.0 + PI * 1.4, 30, Color("ff7a5e"), 1.6, true)
+	c.draw_arc(at, 22.0 * (0.35 + 0.65 * prog), t * 4.4, t * 4.4 + PI * 1.3, 24, core_col, 1.4, true)
+	for k in 24:
+		var ang := t * 2.6 + float(k) * TAU / 24.0 + prog * 3.2
+		var travel := fposmod(prog * 2.2 + float(k) * 0.09, 1.0)
+		var radius := (1.0 - travel) * (74.0 - 18.0 * prog)
+		var mp := at + Vector2.from_angle(ang) * radius
+		var sz := 1.6 + 1.6 * travel
+		c.draw_rect(Rect2(mp - Vector2.ONE * (sz * 0.5), Vector2.ONE * sz), Color(core_col if k % 3 == 0 else outer_col, 0.42 + 0.58 * travel))
+	if prog > 0.86:
+		stage.halo(c, at, 46.0, Color("fff8dc"), (prog - 0.86) / 0.14 * 0.7)
 
 
 func _box(origin: Vector2, x: int, y: int, w: int, h: int, color: Color) -> void:
@@ -635,9 +677,8 @@ func _tether(c: CanvasItem, t: float) -> void:
 	var line := PackedVector2Array()
 	var light := PackedVector2Array()
 	for point in hose.points:
-		# Half-pixel quantization preserves the pixel-metal edge at low speed.
-		var v: Vector2 = ((point - cam) * 2.0).round() * 0.5
-		if not line.is_empty() and line[-1].distance_squared_to(v) < 0.16:
+		var v: Vector2 = point - cam
+		if not line.is_empty() and line[-1].distance_squared_to(v) < 0.09:
 			continue
 		line.append(v)
 		light.append(v - Vector2(0.39, 0.39))

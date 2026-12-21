@@ -17,7 +17,7 @@ func _init_trial(area:=0)->void:
 	check(Trials.routes(Game.s)==d.fauna.dens.dens,"Persistent plan")
 	for den in d.fauna.dens.dens:
 		var chamber:Dictionary=d.hearth.rooms[den.room]
-		check(chamber.origin.y>=80 and chamber.area.size==Vector2i(14,8) and den.y==chamber.chest.y and den.y>=86,"Deep, full-size den")
+		check(chamber.origin.y>=80 and chamber.area.size.x>=14 and chamber.area.size.y>=8 and den.y==chamber.chest.y and den.y>=86,"Deep, full-size den")
 		check(d.fauna.dens._glyph(d,chamber).y>=80*d.TILE,"Deep seal")
 
 

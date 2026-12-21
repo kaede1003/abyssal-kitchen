@@ -69,7 +69,8 @@ func setup(d)->void:
 	if not "sites" in d.cave or not d.cave.sites:return
 	for r in d.cave.sites.rooms:
 		if r.micro or r.mode=="district" or cleared(Game.s.world,r):continue
-		for v in range(1,7):
+		var iv:int=int(r.area.size.y)-2
+		for v in range(1,iv+1):
 			var y:int=r.origin.y+v
 			rooms.get_or_add(y,[]).append(r)
 
@@ -88,11 +89,12 @@ func check_entry(f,dt:float)->void:
 	if not rooms.has(p.y) or absi(p.x-Game.s.site_x)<4 or d.major_combat():return
 	for r in rooms[p.y]:
 		var u:int=(p.x-r.origin.x)*r.dir
+		var iv:int=int(r.area.size.y)-2
 		if u<(5 if r.mode=="step" else 4) or u>9 or r.state.open or cleared(Game.s.world,r):continue
 		for body in f.mobs:
 			if body.get("keeper")==r.id:return
 		for dx in [6,5,7,8,4,9]:
-			var q:Vector2i=r.origin+Vector2i(dx*r.dir,6)
+			var q:Vector2i=r.origin+Vector2i(dx*r.dir,iv)
 			if absi(dx-u)<2 or not f._free(d.center_of(q)):continue
 			summon(f,r.id,q)
 			return

@@ -16,6 +16,8 @@ var pending_look:=0
 var requested_mode := "story"
 var clock := 0.0
 var cursor: Control
+var _picker_choice := 0
+var _picker_cards: Array[Button] = []
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -33,10 +35,10 @@ func _ready() -> void:
 	UI.place(self,shade,Rect2(0,0,852,810))
 	var mark := Mark.new()
 	UI.place(self,mark,Rect2(69,106,556,160))
-	Instruments.label(self,"地 心 美 食",Rect2(172,258,341,60),36,UI.CREAM,UI.CENTER,9)
-	for x in [121,467]:
-		UI.swatch(self,Rect2(x-3,286,106,7),Color("2c273d"))
-		UI.swatch(self,Rect2(x,288,100,3),Color("ffe092"))
+	Instruments.label(self,"地 心 美 食",Rect2(150,258,386,60),36,UI.CREAM,UI.CENTER,9)
+	for x in [58,548]:
+		UI.swatch(self,Rect2(x-3,286,88,7),Color("2c273d"))
+		UI.swatch(self,Rect2(x,288,82,3),Color("ffe092"))
 	var last_time := -1
 	for i in range(1,4):
 		slots[i] = Game.storage.load_slot(i)
@@ -53,27 +55,26 @@ func _menu() -> void:
 	var items := []
 	if most_recent>0:
 		items.append(["继续旅程",_continue])
-	items.append(["故事模式" if not most_recent else "新的旅程",_story])
-	items.append(["无尽航行",_free])
+	var unlocked := Game.endless_unlocked()
+	items.append(["新的旅程" if (most_recent>0 or unlocked) else "故事模式",_new_journey])
 	if most_recent>0:
 		items.append(["航行存档",_slots])
 	items.append(["录像舱",Game.menu_requested.emit.bind("replays")])
 	items.append(["游戏设置",_settings])
+	items.append(["制作名单",_credits])
 	if not OS.has_feature("web"):
 		items.append(["退出游戏",_quit])
-	var y0 := 337 if most_recent else 354
-	var step := 52 if most_recent else 65
-	var h := 49 if most_recent else 57
+	var y0 := 334 if most_recent else 352
+	var step := 50 if most_recent else 58
+	var h := 44 if most_recent else 50
+	var fsize := 31 if most_recent else 35
 	for i in range(items.size()):
-		var b:=UI.button(layer,items[i][0],Rect2(169,y0+i*step,287,h),items[i][1],"bare",36)
+		var b:=UI.button(layer,items[i][0],Rect2(169,y0+i*step,287,h),items[i][1],"bare",fsize)
 		b.add_theme_font_override("font",Instruments.TYPE)
 		b.add_theme_constant_override("outline_size",9)
-		UI.tip(b,{"录像舱":"录制与回放    F8","故事模式":"从迫降开始","新的旅程":"从迫降开始","航行存档":"读取存档","无尽航行":"自由探索星系","游戏设置":"画面与声音","退出游戏":"退出","继续旅程":"读取最近的存档"}.get(items[i][0],""))
+		UI.tip(b,{"录像舱":"录制与回放    F8","故事模式":"从迫降开始","新的旅程":"选择模式" if unlocked else "从迫降开始","航行存档":"读取存档","游戏设置":"画面与声音","制作名单":"查看制作团队与开源致谢","退出游戏":"退出","继续旅程":"读取最近的存档"}.get(items[i][0],""))
 		b.mouse_entered.connect(_select.bind(i))
 		buttons.append(b)
-	if most_recent:
-		var entry: Dictionary = slots[most_recent]
-		UI.outline(UI.label(layer,"%s    第 %d 天    ·    %s" % [entry.planet,entry.day,Game.PHASE_NAMES[entry.phase]],Rect2(84,706,495,35),18,UI.CREAM,UI.CENTER),6)
 	cursor=UI.icon(layer,"arrow",Vector2(-60,0),3.5)
 	_select(0,false)
 
@@ -97,11 +98,48 @@ func _continue() -> void:
 	if not Game.read_slot(most_recent):
 		Game.notice("找不到可恢复的记录，请选择其他存档")
 
-func _story() -> void:
-	_start_mode("story")
+func _new_journey() -> void:
+	if Game.endless_unlocked():
+		_mode_picker()
+	else:
+		_start_mode("story")
 
-func _free() -> void:
-	_start_mode("endless")
+func _mode_picker() -> void:
+	_discard_modal()
+	_picker_choice = 0
+	_picker_cards = []
+	modal = UI.layer(self,UI.RECT,true)
+	modal.set_meta("mode_picker",true)
+	UI.swatch(modal,UI.RECT,Color("040918c9"))
+	var card := UI.panel(modal,Rect2(340,210,760,390))
+	UI.label(card,"新的旅程",Rect2(44,28,500,52),32)
+	UI.button(card,"返回",Rect2(614,32,106,46),handle_back,"quiet",19)
+	var specs := [
+		["story","ship","故事模式","从迫降开始",UI.AMBER],
+		["endless","compass","无尽航行","自由探索星系",UI.MINT],
+	]
+	for i in 2:
+		var sp:Array = specs[i]
+		var box := UI.button(card,"",Rect2(44+i*348,112,324,228),_start_mode.bind(sp[0]),"quiet")
+		box.name = "Mode_" + str(sp[0])
+		UI.icon(box,sp[1],Vector2(162,74),6.2)
+		UI.label(box,sp[2],Rect2(16,130,292,46),28,sp[4],UI.CENTER)
+		UI.label(box,sp[3],Rect2(16,176,292,36),18,UI.DIM,UI.CENTER)
+		box.mouse_entered.connect(_focus_mode.bind(i))
+		_picker_cards.append(box)
+	_focus_mode(0,false)
+	Sound.fx("open")
+
+func _focus_mode(index:int, sound:bool=true) -> void:
+	if _picker_cards.is_empty():return
+	if index != _picker_choice and sound:
+		Sound.fx("select")
+	_picker_choice = posmod(index,_picker_cards.size())
+	for i in _picker_cards.size():
+		var on := i == _picker_choice
+		var rim := (UI.AMBER if i==0 else UI.MINT) if on else Color("324962")
+		var bg := Color("1f324d") if on else Color("152338d9")
+		_picker_cards[i].add_theme_stylebox_override("normal",UI.box(bg,rim,10,3 if on else 2))
 
 func _start_mode(mode: String) -> void:
 	requested_mode = mode
@@ -126,7 +164,7 @@ func _slots(overwrite: bool=false) -> void:
 		var row := UI.panel(card,Rect2(42,y,738,116),UI.PANEL,UI.BORDER)
 		UI.chip(row, Rect2(20,32,52,47),"%02d" % (j+1),UI.BLUE,20)
 		if not entry.is_empty():
-			UI.label(row,"%s   ·   第 %d 天    %s" % [entry.planet,entry.day,Game.PHASE_NAMES[entry.phase]],Rect2(94,14,470,43),24)
+			UI.label(row,"%s    第 %d 天    %s" % [entry.planet,entry.day,Game.PHASE_NAMES[entry.phase]],Rect2(94,14,470,43),24)
 			UI.label(row,"%s   /   第 %d 站   /   已游玩 %d 分钟" % ["故事模式" if entry.mode=="story" else "无尽航行",entry.visited,int(entry.get("play_seconds",0)/60)],Rect2(94,58,476,40),18,UI.DIM)
 		else:
 			UI.label(row,"存档损坏" if Game.storage.exists(j+1) else "尚未启航",Rect2(94,0,455,116),21,UI.DIM)
@@ -151,6 +189,7 @@ func _overwrite() -> void:
 	_outfit()
 
 func _discard_modal()->void:
+	_picker_cards = []
 	if is_instance_valid(modal):
 		remove_child(modal)
 		modal.queue_free()
@@ -181,19 +220,40 @@ func _embark(hull:int)->void:
 func _settings() -> void:
 	Game.menu_requested.emit("settings")
 
+func _credits() -> void:
+	Game.menu_requested.emit("credits")
+
 func _quit() -> void:
 	Game.menu_requested.emit("quit")
 
 func handle_back() -> bool:
 	if is_instance_valid(modal):
 		if modal.has_method("handle_back") and modal.handle_back():return true
-		modal.queue_free()
-		modal = null
+		_discard_modal()
 		return true
 	return false
 
 func _unhandled_input(e: InputEvent) -> void:
-	if not e is InputEventKey or not e.pressed or e.echo or is_instance_valid(modal):
+	if not e is InputEventKey or not e.pressed or e.echo:
+		return
+	if is_instance_valid(modal):
+		if modal.has_meta("mode_picker") and not _picker_cards.is_empty():
+			match e.keycode:
+				KEY_LEFT, KEY_A:
+					_focus_mode(_picker_choice-1)
+				KEY_RIGHT, KEY_D:
+					_focus_mode(_picker_choice+1)
+				KEY_ENTER, KEY_SPACE:
+					get_viewport().set_input_as_handled()
+					_picker_cards[_picker_choice].pressed.emit()
+					return
+				KEY_ESCAPE:
+					get_viewport().set_input_as_handled()
+					handle_back()
+					return
+				_:
+					return
+			get_viewport().set_input_as_handled()
 		return
 	match e.keycode:
 		KEY_W, KEY_UP:

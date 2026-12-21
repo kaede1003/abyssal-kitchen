@@ -70,7 +70,21 @@ func _gauge_at(cell:Vector2i)->Vector2i:
 	return foot if foot!=r.switches[2] else cell
 
 
+func _rift_at(cell: Vector2i) -> Dictionary:
+	for room in rooms:
+		if room.get("destiny", "quiet") == "warp" and room.has("rift"):
+			var rp: Vector2i = room.rift
+			if absi(cell.x - rp.x) <= 1 and absi(cell.y - rp.y) <= 1:
+				return room
+	return {}
+
+
 func tip(cell:Vector2i) -> String:
+	var rift_room := _rift_at(cell)
+	if not rift_room.is_empty():
+		var cleared := bool(rift_room.state.get("rift_cleared", false))
+		return "%s  ·  未知裂隙%s\n%s" % [rift_room.title, "（已平息）" if cleared else "",
+			"按 E 或左键再次传送至未知区域首领战" if cleared else "按 E 或左键传送至未知区域并触发首领战"]
 	cell=_gauge_at(cell)
 	if not pieces.has(cell):return ""
 	var cave=_owner.get_ref()
@@ -90,6 +104,12 @@ func tip(cell:Vector2i) -> String:
 	var title:String=room.title
 	if part.role=="plug":
 		return "裂纹石塞  ·  向上凿开放水" if room.mode=="sluice" else "承重插销  ·  凿断后重岩坠落"
+	var destiny_note := ""
+	if not room.micro and room.origin.y >= 80:
+		match str(room.get("destiny", "quiet")):
+			"boss": destiny_note = "\n[首领共鸣遗迹 · 可吹响唤潮螺]"
+			"warp": destiny_note = "\n[裂隙遗迹 · 内部藏有未知传送门]"
+			_: destiny_note = "\n[沉寂遗迹 · 无法召唤首领]"
 	match part.kind:
 		"pot":return title+"  ·  陶罐\n左键敲碎，取出封存食材"
 		"crate":return title+"  ·  补给箱\n左键凿开，回收旧物资"
@@ -99,7 +119,7 @@ func tip(cell:Vector2i) -> String:
 				var clue:=preload("res://game/world/gems.gd").ruin_hint(cave._world,cell.y)
 				if not clue.is_empty():
 					note=clue if room.state.open else "先解开机关可得印记\n"+clue
-			return title+"  ·  宝箱\n"+note
+			return title+"  ·  宝箱\n"+note+destiny_note
 		"lever":
 			if status==1:return "扳杆已锁定  ·  "+title
 			if room.micro and cave.solid(room.entry.x,room.entry.y):return "拉杆被陶罐挡住了  ·  先打碎陶罐"
@@ -107,7 +127,7 @@ func tip(cell:Vector2i) -> String:
 			if room.mode=="sluice":return "放水扳杆  ·  E 打开水闸"
 			if room.mode=="lamps":return "引灯  ·  按 E 点亮两处火种"
 			return "石龛扳杆  ·  E 开门"
-		"plate","rotor","tablet","door":return title+"  ·  "+("石门已开" if status==1 else MESSAGES[room.mode])
+		"plate","rotor","tablet","door":return title+"  ·  "+("石门已开" if status==1 else MESSAGES[room.mode])+destiny_note
 	return title+"  ·  遗迹石墙\n左键开凿，可绕过机关"
 
 
@@ -144,7 +164,13 @@ func _candidate(dive,cell:Vector2i) -> bool:
 
 
 func use(dive,cell:Vector2i) -> bool:
-	if cell!=dive.NONE:cell=_gauge_at(cell)
+	if cell != dive.NONE:
+		var clicked_rift := _rift_at(cell)
+		if not clicked_rift.is_empty():
+			var rp: Vector2 = dive.center_of(clicked_rift.rift)
+			if dive.actor.distance_to(rp) <= RANGE and dive.has_method("enter_rift"):
+				return dive.enter_rift(clicked_rift)
+		cell=_gauge_at(cell)
 	if cell==dive.NONE:
 		var best:=INF
 		var current:Vector2i=dive.tile_at(dive.actor)
@@ -156,6 +182,11 @@ func use(dive,cell:Vector2i) -> bool:
 				if d<best:
 					best=d
 					cell=choice
+		if cell == dive.NONE:
+			var near_rift := _rift_at(current)
+			if not near_rift.is_empty() and dive.has_method("enter_rift"):
+				if dive.actor.distance_to(dive.center_of(near_rift.rift)) <= RANGE:
+					return dive.enter_rift(near_rift)
 	if not _candidate(dive,cell):return false
 	var part:Dictionary=pieces[cell]
 	var room:Dictionary=rooms[part.which]
@@ -252,10 +283,62 @@ func _open(dive,room:Dictionary) -> void:
 		else:dive.hint("%s  ·  石门开启"%room.title,1.9)
 
 
+func _drop_parts(dive,dt:float)->void:
+	var cave=dive.cave
+	for room in rooms:
+		if room.micro or room.mode == "mirror":continue
+		for part in room.parts:
+			if part.tile!="" or part.kind not in ["lever","plate","rotor","tablet"]:continue
+			if part.role in ["source","sink","memory","marker"]:continue
+			var p:Vector2i=part.p
+			if p.y>=cave.depth-1 or cave.solid(p.x,p.y+1):
+				part.erase("_fy")
+				part.erase("_vy")
+				continue
+			if cave.tile(p.x,p.y+1)!="air":
+				continue
+			var vy:=minf(240.0,float(part.get("_vy",0.0))+cave.gravity*dt)
+			var fy:=float(part.get("_fy",0.0))+vy*dt
+			part["_vy"]=vy
+			var moved:=false
+			while fy>=TILE:
+				if p.y>=cave.depth-1 or cave.solid(p.x,p.y+1) or cave.tile(p.x,p.y+1)!="air":
+					fy=0.0
+					vy=0.0
+					break
+				var next:=p+Vector2i.DOWN
+				if pieces.has(next):
+					var occ:Dictionary=pieces[next]
+					if occ.tile=="" or _alive(cave,occ):
+						fy=0.0
+						vy=0.0
+						break
+				pieces.erase(p)
+				var sw_idx:int=room.switches.find(p)
+				if sw_idx>=0:room.switches[sw_idx]=next
+				if not part.role.is_empty() and room.get(part.role)==p:
+					room[part.role]=next
+				part.p=next
+				pieces[next]=part
+				p=next
+				fy-=TILE
+				moved=true
+			if cave.solid(p.x,p.y+1):
+				part.erase("_fy")
+				part.erase("_vy")
+				if moved and dive.actor.distance_squared_to(dive.center_of(p))<260.0*260.0:
+					dive.view.burst(dive.center_of(p)+Vector2(0,8),Color("d2c3a3"),5,28.0)
+					var sound = dive.get_node_or_null("/root/Sound")
+					if sound: sound.fx("step")
+			else:
+				part["_fy"]=fy
+
+
 func tick(dive,_dt:float) -> void:
 	# Every room responds to the real simulation, even when the opening is
 	# off-screen. Latching on the first valid physical contact prevents a
 	# door from closing on a player or intersecting an existing tether.
+	_drop_parts(dive,_dt)
 	for room in rooms:
 		if room.state.open:continue
 		if room.mode=="district":
@@ -286,7 +369,9 @@ func backdrop(c:CanvasItem,cam:Vector2,t:float) -> void:
 		var rect:=_rect(room,cam)
 		if not HORIZON.intersects(rect):continue
 		if room.micro:Art.shrine(c,rect,room.culture,t,room.state.open)
-		else:Art.backdrop(c,rect,room.culture,t,room.state.open,room)
+		else:
+			Art.backdrop(c,rect,room.culture,t,room.state.open,room)
+			Art.draw_destiny(c,rect,room,t,cam,false)
 
 
 func _links(c:CanvasItem,cam:Vector2,room:Dictionary,t:float) -> void:
@@ -338,7 +423,7 @@ func paint(c:CanvasItem,cam:Vector2,t:float) -> void:
 		for part in room.parts:
 			var status:=_status(cave,room,part)
 			if status<0:continue
-			var p:=Vector2(part.p)*TILE-cam
+			var p:=Vector2(part.p)*TILE+Vector2(0,float(part.get("_fy",0.0)))-cam
 			if (regional or district) and part.kind=="lever":continue
 			Art.draw_piece(c,p,room.culture,part.kind,status,t)
 			if part.role=="plug" and status==1:
@@ -347,7 +432,9 @@ func paint(c:CanvasItem,cam:Vector2,t:float) -> void:
 				c.draw_line(p+Vector2(10,11),p+Vector2(13,7),color,1.5)
 		if district:District.paint(c,cave,cam,room,t)
 		if regional:Planet.paint(c,cave,cam,room,t)
-		if not room.micro:Art.fringe(c,rect,room.culture,t,room,cave)
+		if not room.micro:
+			Art.fringe(c,rect,room.culture,t,room,cave)
+			Art.draw_destiny(c,rect,room,t,cam,true)
 
 
 func spill(c:CanvasItem,cam:Vector2,t:float) -> void:

@@ -96,7 +96,14 @@ static func draw(c:CanvasItem,route:Mooring,x:float,goal:float,t:float,homebound
 		if riding:rise=smoothstep(.09,.46,route.time)-smoothstep(2.48,2.91,route.time)
 	var pos:=Vector2(x,FLOOR_Y).snapped(Vector2.ONE/3.)
 	var winch:=pos+Vector2(-18.,0.)
-	_beacon(c,goal,t,1.-smoothstep(0.,25.,absf(x-goal)))
+	if route!=null or absf(x-HOME)>=1.0:
+		_beacon(c,goal,t,1.-smoothstep(0.,25.,absf(x-goal)))
+	else:
+		c.draw_set_transform(Vector2(goal,FLOOR_Y))
+		c.draw_rect(Rect2(-11,-1,22,4),INK)
+		for i in 5:
+			c.draw_rect(Rect2(-10+i*4,0,2,1),AMBER if i%2 else STEEL)
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	c.draw_rect(Rect2(winch-Vector2(8,0),Vector2(32,2)),Color("1c133975"))
 	var feet:=pos-Vector2(0,rise*7.)
 	# Give the tether slack when stopped. Keep it outside the crawl deck.

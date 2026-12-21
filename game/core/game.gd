@@ -43,6 +43,7 @@ var storage := Storage.new()
 var dlc := Expansions.new()
 var last_save_ok: bool = true
 var last_slot: int = 0
+var story_cleared: bool = false
 
 func _ready() -> void:
 	dlc.scan()
@@ -54,11 +55,25 @@ func _ready() -> void:
 			if typeof(value) == typeof(settings[key]):
 				settings[key] = clampf(value,0,1) if value is float else value
 		last_slot = clampi(int(cfg.get_value("profile", "last", 0)),0,3)
+		story_cleared = bool(cfg.get_value("profile", "story_cleared", false))
 		var found:Variant=cfg.get_value("profile","fleet",{})
 		if found is Dictionary:
 			for k in ["F02","F03","F04","F05"]:
 				if found.get(k,false)==true:fleet[k]=true
 	_import_prior()
+
+func endless_unlocked() -> bool:
+	if story_cleared:
+		return true
+	for i in range(1,4):
+		var entry := storage.load_slot(i)
+		if entry.is_empty():
+			continue
+		if bool(entry.get("story_complete",false)) or (entry.get("achievements",{}).has("departure") and int(entry.get("repaired",0))>=3):
+			story_cleared = true
+			save_settings()
+			return true
+	return false
 
 func save_settings() -> void:
 	if test_mode or replay_playing:
@@ -68,6 +83,7 @@ func save_settings() -> void:
 		cfg.set_value("options",k,settings[k])
 	cfg.set_value("profile","last",last_slot)
 	cfg.set_value("profile","fleet",fleet)
+	cfg.set_value("profile","story_cleared",story_cleared)
 	cfg.save(SETTINGS_PATH)
 
 func apply_levels() -> void:
@@ -199,6 +215,8 @@ func read_slot(save_slot: int) -> bool:
 	if not loaded.has("story_complete") and loaded.achievements.has("departure") and loaded.repaired==3:
 		defaults.story_complete=true
 	s = defaults
+	if s.story_complete:
+		story_cleared = true
 	# Existing M4 continental charts keep the old departure contract.
 	# Adding local stations does not reseed the already excavated ground.
 	if s.world.has("continent") and not s.world.has("atlas"):Districts.start(s,false,false)
@@ -449,6 +467,7 @@ func _mark_landing(dead:bool)->void:
 func finish_dive(dead: bool, depth: int) -> void:
 	if s.phase!="dive":
 		return
+	s.world.erase("rift_arena")
 	Rig.land(s)
 	_mark_landing(dead)
 	Districts.landed(s,dead,depth)
@@ -812,6 +831,8 @@ func launch() -> bool:
 		s.prepaid=3
 		s.fuel-=3
 		s.story_complete=true
+		story_cleared=true
+		save_settings()
 		log_line("古门之火再次点亮%s。我们自由了。"%s.ship_name)
 		achieve("departure")
 	prepare_routes()
@@ -825,6 +846,8 @@ func finish_takeoff() -> void:
 func finish_credits() -> void:
 	if s.phase=="credits":
 		s.mode="endless"
+		story_cleared=true
+		save_settings()
 		refresh_collection()
 		go("space")
 

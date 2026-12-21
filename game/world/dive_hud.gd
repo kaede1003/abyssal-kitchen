@@ -166,9 +166,12 @@ class SurveyTip extends Control:
 			var vent_tip:String=dive.ambience.tip(dive,tile)
 			if not vent_tip.is_empty():return vent_tip
 		if "shops" in dive:
-			var shop:Dictionary=dive.shops.find(dive,tile)
-			if not shop.is_empty():return shop.name+"   ·   E 交易"
+			var shop_tip:String=dive.shops.tip(dive,tile)
+			if not shop_tip.is_empty():return shop_tip
 		if "harvest" in dive and not dive.harvest.tip(tile).is_empty():return dive.harvest.tip(tile)
+		if "free_guard" in dive.fauna:
+			var rtip: String = dive.fauna.free_guard.rift_tip(dive, tile)
+			if not rtip.is_empty(): return rtip
 		if dive.cave.get("sites") != null:
 			var note: String = dive.cave.sites.tip(tile)
 			if not note.is_empty():

@@ -280,6 +280,18 @@ func fluid_at(p: Vector2) -> String:
 	return tile(x, y) if p.y >= (y + 1 - fill) * TILE else "air"
 
 
+func standing_fluid_at(p: Vector2) -> String:
+	var x := floori(p.x / TILE)
+	var y := floori(p.y / TILE)
+	var fill := fluid_level(x, y)
+	if fill <= 0.0:
+		return "air"
+	var flow := physics.stream(y * width + half_width + x)
+	if flow and flow.falling:
+		return "air"
+	return tile(x, y) if p.y >= (y + 1 - fill) * TILE else "air"
+
+
 func falling_at(x: int, y: int) -> String:
 	if absi(x) > half_width or y < 0 or y > depth:
 		return "air"
@@ -608,9 +620,10 @@ func _spawn_life() -> void:
 				break
 	var fauna := [["crab", "crab", "bat"], ["slime", "slime", "crab"], ["bat", "crab", "bat"]]
 	for floor_y in range(6, depth, 6):
-		for column in range(-47, 46, 12):
+		var col_step := 8 if floor_y >= 18 else 11
+		for column in range(-47, 46, col_step):
 			for trial in range(12):
-				var x := _rng.randi_range(column, column + 9)
+				var x := _rng.randi_range(column, column + col_step - 2)
 				var y := _rng.randi_range(floor_y - 1, floor_y + 4)
 				if y >= ceiling - 2 and y <= vault.y and absi(x - vault.x) <= 9:
 					continue
@@ -621,10 +634,10 @@ func _spawn_life() -> void:
 				if not solid(x, y + 1) or (solid(x - 1, y) and solid(x + 1, y)):
 					continue
 				var kind: String = fauna[biome][_rng.randi_range(0, 2)]
-				if y >= 30 and _rng.randf() < 0.49:
+				if y >= 28 and _rng.randf() < 0.56:
 					kind = "golem"
-				elif y >= 20 and y < 30:
-					kind = "slime"
+				elif y >= 18 and y < 28:
+					kind = "slime" if _rng.randf() < 0.72 else "bat"
 				elif y < 12:
 					kind = "crab"
 				spawns.append({"x": x, "y": y, "kind": kind})

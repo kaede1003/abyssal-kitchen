@@ -233,7 +233,7 @@ func _origin(i: int) -> Vector2:
 
 func _draw_sketches(c: Control, fine: bool) -> void:
 	for i in 6:
-		var reduced := (chapter==0 and i<2) or (chapter==1 and i==0) or (chapter==2 and i in [0,1,5]) or (chapter==3 and i==0)
+		var reduced := (chapter==0 and i<2) or (chapter==1 and i==0) or (chapter==2 and i==0) or (chapter==3 and i==0)
 		if reduced==fine:
 			Sketch.draw(c,_origin(i)+Vector2(-82,32),chapter,i)
 

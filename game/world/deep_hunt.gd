@@ -71,14 +71,15 @@ static func routes(s:Dictionary)->Array:
 	# chart can still host a voluntary hunt in a fully looted deep station.
 	if options.size()<IDS.size():options.append_array(stations)
 	var bottom:=MIN_CHEST
-	for row in options:bottom=maxi(bottom,int(row[2])+CHEST_ROW)
+	for row in options:
+		bottom=maxi(bottom,int(row[2])+_chest_row(row))
 	var result:=[]
 	for j in IDS.size():
 		var depth:=roundi(lerpf(MIN_CHEST+4,bottom-5,j*0.5))+rng.randi_range(-4,4)
 		var best:=[]
 		var score:=INF
 		for row in options:
-			var gap:=absf(row[2]+CHEST_ROW-depth)+rng.randf()*4.5
+			var gap:=absf(row[2]+_chest_row(row)-depth)+rng.randf()*4.5
 			if gap<score:
 				score=gap
 				best=row
@@ -88,12 +89,20 @@ static func routes(s:Dictionary)->Array:
 		var k:=IDS.find(id)
 		var mark:="R%03d"%int(best[0])
 		var variant:=rng.randi_range(0,2)
-		var target_x:=int(best[1])+12*int(best[3])
+		var target_x:=int(best[1])+_chest_u(best)*int(best[3])
 		result.append({"id":id,"rank":j,"title":TITLES[k],"room":mark,"variant":variant,
-			"x":target_x,"y":int(best[2])+CHEST_ROW,"hint":TACTICS[k],
+			"x":target_x,"y":int(best[2])+_chest_row(best),"hint":TACTICS[k],
 			"trait":TRAITS[k][variant],"reward":REWARDS[j]+" · "+TREATS[k],
 			"done":w.get("hunt_marks",{}).has(id)})
 	return result
+
+
+static func _chest_row(row:Array)->int:
+	return (int(row[6])-2) if row.size()>=7 and int(row[6])>=8 else CHEST_ROW
+
+
+static func _chest_u(row:Array)->int:
+	return (int(row[5])-2) if row.size()>=6 and int(row[5])>=14 else 12
 
 
 func setup(f)->void:

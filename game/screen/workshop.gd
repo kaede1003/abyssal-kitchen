@@ -15,7 +15,7 @@ const Cast = preload("res://game/art/cast.gd")
 const Freight=preload("res://game/core/freight.gd")
 const Research=preload("res://game/core/research.gd")
 const RigBench=preload("res://game/screen/rig_bench.gd")
-const NAV := ["装备强化","餐厅设施","仓库补给","维修船坞","航行日志"]
+const NAV := ["装备","餐厅","仓库","船坞","日志"]
 const SYMBOLS := ["drill","stove","pack","repair","journal"]
 const SUBPAGES := ["quest","log","trophies"]
 const EDGE := 68
@@ -74,6 +74,8 @@ func key_pressed(code: Key) -> void:
 		_swap()
 	elif code==KEY_X and page==0:
 		_armory()
+	elif code==KEY_U and preload("res://game/core/outfit.gd").enabled(Game.s):
+		_open("protection")
 	elif code==KEY_T and page==0 and Research.available(Game.s):
 		_open("research")
 	elif code==KEY_G and page==0:
@@ -142,12 +144,18 @@ func _refresh(offset := Vector2.ZERO) -> void:
 		L.shade(frame,1235,830,.14)
 	else:
 		L.shade(frame,945 if page in [2,3,4] else 828,878,.10)
+	var has_prot:=preload("res://game/core/outfit.gd").enabled(Game.s)
+	var step:=166 if has_prot else 188
+	var tab_w:=156 if has_prot else 175
 	for i in NAV.size():
-		var b := L.tab(frame,Rect2(EDGE+i*188,32,175,70),SYMBOLS[i],NAV[i],select.bind(i),"%s    %d" % [NAV[i],i+1],page==i)
+		var b := L.tab(frame,Rect2(EDGE+i*step,32,tab_w,70),SYMBOLS[i],NAV[i],select.bind(i),"%s    %d" % [NAV[i],i+1],page==i)
 		b.name = "Tab_%d" % i
 		b.mark = (i==4 and Game.s.new_quest) or (i==3 and Game.can_leave() and page!=3)
+	if has_prot:
+		var pb := L.tab(frame,Rect2(EDGE+5*step,32,tab_w,70),"armor","防护",_open.bind("protection"),"井下防护    U",false)
+		pb.name = "Tab_5"
 	_credits(frame)
-	Dial.key(frame,"close",Rect2(1320,29,70,72),closed.emit,"返回营地    Esc", "", "plain",1.35)
+	Dial.key(frame,"close",Rect2(1320,29,70,72),closed.emit,"返回    Esc", "", "plain",1.35)
 	var content := UI.layer(frame)
 	content.name = "Content"
 	match page:
@@ -214,6 +222,8 @@ func _upgrades(host: Control) -> void:
 		L.link(host,"Profile",Rect2(EDGE,695,165,64),"cook","主厨机体",_open.bind("chef"),"人物装备    C\n"+stats,Ink.Fog,21)
 		L.link(host,"Swap",Rect2(254,695,217,64),other,"换用"+Game.item_name(other),_swap,"切换主武器    Q")
 		L.link(host,"Armory",Rect2(492,695,209,64),"scatter","武器与配件",_armory,"打开武装台    X",Ink.Gold)
+		if preload("res://game/core/outfit.gd").enabled(s):
+			L.link(host,"Protection",Rect2(492,625,209,64),"armor","井下防护",_open.bind("protection"),"破层钻头与环境防护    U",Ink.Aqua)
 		if Research.available(s):
 			L.link(host,"Research",Rect2(721,695,206,64),"chip","舰载工艺",_open.bind("research"),"工艺研究    T\n已完成 %d 处矿区，研究随船保留。"%Research.progress(s),Ink.Aqua)
 		if RigBench.Rig.enabled(s):
@@ -221,7 +231,7 @@ func _upgrades(host: Control) -> void:
 	else:
 		var seats: int = s.base_seats+s.shop.seats
 		var summary := "%d 席    机库 %d 级    厨师 %d 级    保安 %d 级" % [seats,s.shop.hangar,s.shop.cook,s.shop.guard]
-		L.link(host,"Ship",Rect2(EDGE,667,365,59),"ship","%s    ·    第 %d 站" % [s.ship_name,s.visited],_open.bind("hangar"),"查看舰队与防护",Ink.Aqua)
+		L.link(host,"Ship",Rect2(EDGE,667,365,59),"ship","%s  第 %d 站" % [s.ship_name,s.visited],_open.bind("hangar"),"查看舰队与防护",Ink.Aqua)
 		L.label(host,summary,EDGE+4,725,520,43,19,Ink.Fog)
 
 
@@ -252,7 +262,7 @@ func _upgrade_detail(host: Control, chosen: String, level: int, equipment: bool)
 		if equipment and Game.s.world.get("continent",{}).has("relief"):
 			var depth:int=preload("res://game/world/assay.gd").LOW[level-1]
 			var local:bool=cost.credits<C.GEAR[chosen][2][level-1].credits
-			var text:="本地工艺  −8%" if local else "矿样 ×%d  ·  %d m+"%[level,depth]
+			var text:="本地工艺  −8%" if local else "矿样 ×%d  %d m+"%[level,depth]
 			var tag:=L.label(host,text,RIGHT,433,WIDTH,34,18,Ink.Aqua if local else Ink.Gold)
 			UI.tip(tag,"离井横向至少五格，手钻闪光矿脉，带矿返航。每种生境取样一次，含一份指定深度矿样可省材料。")
 	var verb := "强化" if equipment else ("升级" if level>0 else "安装")
@@ -473,7 +483,7 @@ func _dock(host: Control) -> void:
 		elif s.mode=="story" and not Game.Districts.home_clear(s):
 			status="着陆坡古门守卫还在"
 		elif Game.Districts.needs_route(s):
-			status="黑匣子 · "+Game.Journey.TITLES[Game.Journey.missing(s)]
+			status="黑匣子 "+Game.Journey.TITLES[Game.Journey.missing(s)]
 		elif s.mode=="story" and s.clues<3:
 			status = "还缺 %d 条古门情报" % (3-s.clues)
 		else:
@@ -486,7 +496,7 @@ func _dock(host: Control) -> void:
 		source=Game.Journey.HINTS[Game.Journey.missing(s)]+"   地表按 P 查看线索。"
 		L.link(host,"Journey",Rect2(RIGHT+212,624,194,56),"repair","黑匣子",_open.bind("journey"),source,Ink.Gold,21)
 	if s.world.has("atlas"):
-		L.link(host,"Beacons",Rect2(RIGHT,624,210,56),"signal","航灯记录",_open.bind("district"),"打开深井记录 · 查看 24 区进度与井口    M",Ink.Aqua,21)
+		L.link(host,"Beacons",Rect2(RIGHT,624,210,56),"signal","航灯记录",_open.bind("district"),"打开深井记录（查看 24 区进度与井口）    M",Ink.Aqua,21)
 	var hint := "查看转让与航行费用" if ready else source
 	L.action(host,"Leave",Rect2(1092,692,282,73),"ship","收舱启航" if s.mode=="story" else "打开星图",_leave,hint,ready)
 
@@ -555,7 +565,7 @@ func _journal(host: Control) -> void:
 func _quest(host: Control) -> void:
 	var s := Game.s
 	L.label(host,"古门情报",EDGE,247,262,61,31)
-	L.label(host,"%d / 3" % s.clues,EDGE+285,247,148,62,25,Ink.Aqua,UI.RIGHT)
+	L.label(host,"%d / %d" % [s.clues,3],EDGE+285,247,148,62,25,Ink.Aqua,UI.RIGHT)
 	for i in 3:
 		var y := 331+106*i
 		var found: bool = i<s.clues
@@ -567,7 +577,7 @@ func _quest(host: Control) -> void:
 		if i<2: L.rule(host,EDGE+67,y+91,359)
 	var place := "当地食客也许知道飞船需要什么。"
 	if s.clues>0:
-		place = "横坐标  %+d     ·     古门深度  %d m" % [Cave.vault_column(Game.cave_seed(),s.world.has("continent")),Game.gate_depth()]
+		place = "横坐标 %+d    古门深度 %d m" % [Cave.vault_column(Game.cave_seed(),s.world.has("continent")),Game.gate_depth()]
 	L.label(host,place,EDGE,680,553,54,21,Ink.Aqua)
 	if s.boss_dead:
 		L.label(host,"古门守卫已击败",EDGE,730,373,50,21,Ink.Gold)
@@ -582,7 +592,7 @@ func _quest(host: Control) -> void:
 	L.label(host,"交付 %d 份%s" % [s.quest.qty,Game.item_name(key)],RIGHT+104,396,285,52,25)
 	L.label(host,"已有 %d 份" % Game.count(key),RIGHT+105,453,288,43,21,Ink.Fog)
 	L.rule(host,RIGHT,539,WIDTH)
-	L.label(host,"赏金 %d 星币    ·    口碑 +3" % s.quest.reward,RIGHT,558,WIDTH,55,22,Ink.Gold)
+	L.label(host,"赏金 %d 星币    口碑 +3" % s.quest.reward,RIGHT,558,WIDTH,55,22,Ink.Gold)
 	L.action(host,"Deliver",Rect2(1102,692,272,73),key,"交付物资",_deliver,"从仓库交付委托物资",Game.count(key)>=s.quest.qty)
 
 
@@ -602,12 +612,12 @@ func _logs(host: Control) -> void:
 		if idx>=entries.size(): break
 		var event: Dictionary = entries[idx]
 		var y := 240+68*i
-		L.label(host,"%s   ·   第 %d 天" % [event.planet,event.day],EDGE,y,315,52,20,L.BLUE)
+		L.label(host,"%s  第 %d 天" % [event.planet,event.day],EDGE,y,315,52,20,L.BLUE)
 		var message := L.label(host,event.text,392,y,959,52,21)
 		UI.tip(message,event.text)
 		if i<5: L.rule(host,EDGE,y+61,1296)
 	var s := Game.s
-	var summary := "停靠 %d 站    ·    最深 %d 米    ·    招待 %d 位食客" % [s.visited,s.stats.get("deepest",0),s.stats.get("served",0)]
+	var summary := "停靠 %d 站    最深 %d 米    招待 %d 位食客" % [s.visited,s.stats.get("deepest",0),s.stats.get("served",0)]
 	L.label(host,summary,EDGE,692,820,65,21,Ink.Fog)
 	_pager(host,log_page,ceili(entries.size()/6.0))
 
@@ -622,7 +632,7 @@ func _trophies(host: Control) -> void:
 		var id: String = keys[i]
 		var gift: Array = C.REWARDS[id]
 		var earned := awarded.has(id)
-		var info := "%s  ·  %s\n%s" % [gift[0],"第 %d 天" % awarded[id] if earned else "未点亮",gift[1]]
+		var info := "%s  %s\n%s" % [gift[0],"第 %d 天" % awarded[id] if earned else "未点亮",gift[1]]
 		L.token(host,Rect2(52+132*(i%5),302+124*(i/5),130,105),gift[2],gift[0],-1,id==award,earned,_view_badge.bind(id),info).name = "Award_"+id
 	var selected: Array = C.REWARDS[award]
 	L.display(host,Vector2(RIGHT+WIDTH/2,324),selected[2])

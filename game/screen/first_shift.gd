@@ -25,8 +25,6 @@ static func offer(host:Control)->void:
 		cue._choose("hangar","装机库，迎接星际食客","2",host.open_book.bind(1,"hangar"))
 	elif s.gear.rope==1 and s.stats.get("dives",0)>=2:
 		cue._choose("rope","加长绞绳，去更深处","1",host.open_book.bind(0,"rope"))
-	elif s.site_x==0 and s.stats.get("dives",0)==1:
-		cue._choose("compass","换个井口找新矿脉","A  D",host._drive.bind(1))
 	elif s.get("protection",{}).get("bit",0)==0:
 		cue._choose("armor","检查破层钻头","U",host.open_device.bind("protection"))
 	else:
