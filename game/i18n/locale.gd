@@ -45,9 +45,14 @@ func _ready()->void:
 	if FileAccess.file_exists(PATH):
 		var cfg:=FileAccess.open(PATH,FileAccess.READ)
 		if cfg and cfg.get_length()<=30:language=cfg.get_line().strip_edges()
+	var headless:=DisplayServer.get_name()=="headless"
+	if language.is_empty() and not headless and Steam and Steam.initialized:
+		var steam_loc:String=Steam.preferred_locale()
+		if steam_loc in CODES:
+			language=steam_loc
 	get_tree().node_added.connect(_watch)
 	get_tree().node_removed.connect(_forget)
-	_activate(resolve(OS.get_locale(),language,DisplayServer.get_name()=="headless"))
+	_activate(resolve(OS.get_locale(),language,headless))
 
 
 func _exit_tree()->void:

@@ -635,6 +635,7 @@ func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 		boss_active = false
 		Voice.play(Voice.number(m),"death",m.p,dive.actor)
 		Game.achieve("boss")
+		Steam.mark_timeline_event(L10n.t("古门守卫击破"), str(m.get("title", "")), "steam_combat", 85)
 		dive.hint("获得地心焰", 2.8)
 	# A full pack leaves the drop on the cleared tile. This includes the
 	# unique core, which remains on the map even after leaving the planet's shaft.

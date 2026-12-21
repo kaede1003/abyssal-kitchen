@@ -1,0 +1,36 @@
+{
+  "app_id": "",
+  "build_mode": "dev",
+  "require_steam_restart_in_shipping": true,
+  "enable_cloud_saves": true,
+  "enable_rich_presence": true,
+  "enable_timeline": true,
+  "overlay_notification_position": 3,
+  "achievements": {
+    "first_dive": "ACH_FIRST_DIVE",
+    "first_meal": "ACH_FIRST_MEAL",
+    "clone": "ACH_CLONE",
+    "recover": "ACH_RECOVER",
+    "relic": "ACH_RELIC",
+    "deep": "ACH_DEEP_40M",
+    "perfect": "ACH_PERFECT_NIGHT",
+    "security": "ACH_SECURITY",
+    "alien": "ACH_ALIEN_GUEST",
+    "quest": "ACH_QUEST",
+    "artisan": "ACH_ARTISAN",
+    "boss": "ACH_GATE_BOSS",
+    "departure": "ACH_STORY_CLEAR",
+    "traveler": "ACH_TRAVELER",
+    "constellation": "ACH_CONSTELLATION_100"
+  },
+  "stats": {
+    "dives": "STAT_DIVES",
+    "served": "STAT_GUESTS_SERVED",
+    "deepest": "STAT_DEEPEST_M",
+    "kills": "STAT_KILLS",
+    "earned": "STAT_CREDITS_EARNED",
+    "nights": "STAT_NIGHTS",
+    "interventions": "STAT_GUARD_INTERVENTIONS"
+  },
+  "dlc_packs": {}
+}

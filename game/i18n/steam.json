@@ -1,0 +1,134 @@
+{
+  "Steam 已连接": [
+    "Steam 已連線",
+    "Steam Connected",
+    "Steam 接続済み",
+    "Steam 연결됨",
+    "Steam connecté",
+    "Steam verbunden",
+    "Steam conectado",
+    "Steam conectado",
+    "Steam подключён"
+  ],
+  "Steam 已连接 · %s": [
+    "Steam 已連線 · %s",
+    "Steam Connected · %s",
+    "Steam 接続済み · %s",
+    "Steam 연결됨 · %s",
+    "Steam connecté · %s",
+    "Steam verbunden · %s",
+    "Steam conectado · %s",
+    "Steam conectado · %s",
+    "Steam подключён · %s"
+  ],
+  "Steam 待配置 App ID": [
+    "Steam 待設定 App ID",
+    "Steam App ID Pending",
+    "Steam App ID 未設定",
+    "Steam App ID 미설정",
+    "Steam App ID en attente",
+    "Steam-App-ID ausstehend",
+    "Steam App ID pendiente",
+    "Steam App ID pendente",
+    "Steam App ID не задан"
+  ],
+  "Steam 离线模式": [
+    "Steam 離線模式",
+    "Steam Offline",
+    "Steam オフライン",
+    "Steam 오프라인",
+    "Steam hors ligne",
+    "Steam Offline",
+    "Steam sin conexión",
+    "Steam offline",
+    "Steam не в сети"
+  ],
+  "Steam 未加载": [
+    "Steam 未載入",
+    "Steam Unavailable",
+    "Steam 未読込",
+    "Steam 미로드",
+    "Steam indisponible",
+    "Steam nicht geladen",
+    "Steam no disponible",
+    "Steam indisponível",
+    "Steam не загружен"
+  ],
+  "Steam 未启用": [
+    "Steam 未啟用",
+    "Steam Inactive",
+    "Steam 無効",
+    "Steam 비활성",
+    "Steam inactif",
+    "Steam inaktiv",
+    "Steam inactivo",
+    "Steam inativo",
+    "Steam не активен"
+  ],
+  "Steam 成就": [
+    "Steam 成就",
+    "Steam Achievements",
+    "Steam 実績",
+    "Steam 도전 과제",
+    "Succès Steam",
+    "Steam-Errungenschaften",
+    "Logros de Steam",
+    "Conquistas Steam",
+    "Достижения Steam"
+  ],
+  "打开 Steam 成就界面": [
+    "開啟 Steam 成就介面",
+    "Open Steam Achievements overlay",
+    "Steam 実績オーバーレイを開く",
+    "Steam 도전 과제 오버레이 열기",
+    "Ouvrir les succès Steam",
+    "Steam-Errungenschaften öffnen",
+    "Abrir logros de Steam",
+    "Abrir conquistas no Steam",
+    "Открыть достижения Steam"
+  ],
+  "成就解锁": [
+    "成就解鎖",
+    "Achievement Unlocked",
+    "実績解除",
+    "도전 과제 달성",
+    "Succès débloqué",
+    "Errungenschaft freigeschaltet",
+    "Logro desbloqueado",
+    "Conquista desbloqueada",
+    "Достижение получено"
+  ],
+  "船体修复": [
+    "船體修復",
+    "Hull Repaired",
+    "船体修復",
+    "선체 수리",
+    "Coque réparée",
+    "Rumpf repariert",
+    "Casco reparado",
+    "Casco reparado",
+    "Корпус отремонтирован"
+  ],
+  "重燃启航": [
+    "重燃啟航",
+    "Engine Reignited",
+    "エンジン再点火",
+    "엔진 재점화",
+    "Moteur rallumé",
+    "Triebwerk gezündet",
+    "Motor reencendido",
+    "Motor religado",
+    "Двигатель запущен"
+  ],
+  "古门守卫击破": [
+    "古門守衛擊破",
+    "Gate Guardian Defeated",
+    "古門の守護者を撃破",
+    "고대 문 수호자 처치",
+    "Gardien de la Porte vaincu",
+    "Torwächter besiegt",
+    "Guardián derrotado",
+    "Guardião derrotado",
+    "Страж врат повержен"
+  ]
+}

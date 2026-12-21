@@ -42,9 +42,11 @@ func _credits()->void:
 func request_exit()->void:
 	if _exiting:return
 	_exiting=true
+	# DEV_REPLAY_BEGIN
 	if Game.replay_playing:
 		_finish_exit()
 		return
+	# DEV_REPLAY_END
 	Sound.fx("back" if standalone else "click")
 	var duration:=0.40 if Game.settings.motion else 0.05
 	var tw:=create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)

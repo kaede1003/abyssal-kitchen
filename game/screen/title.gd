@@ -59,7 +59,7 @@ func _menu() -> void:
 	items.append(["新的旅程" if (most_recent>0 or unlocked) else "故事模式",_new_journey])
 	if most_recent>0:
 		items.append(["航行存档",_slots])
-	items.append(["录像舱",Game.menu_requested.emit.bind("replays")])
+	items.append(["录像舱",Game.menu_requested.emit.bind("replays")]) # DEV_REPLAY
 	items.append(["游戏设置",_settings])
 	items.append(["制作名单",_credits])
 	if not OS.has_feature("web"):
@@ -72,7 +72,11 @@ func _menu() -> void:
 		var b:=UI.button(layer,items[i][0],Rect2(169,y0+i*step,287,h),items[i][1],"bare",fsize)
 		b.add_theme_font_override("font",Instruments.TYPE)
 		b.add_theme_constant_override("outline_size",9)
+		# DEV_REPLAY_BEGIN
 		UI.tip(b,{"录像舱":"录制与回放    F8","故事模式":"从迫降开始","新的旅程":"选择模式" if unlocked else "从迫降开始","航行存档":"读取存档","游戏设置":"画面与声音","制作名单":"查看制作团队与开源致谢","退出游戏":"退出","继续旅程":"读取最近的存档"}.get(items[i][0],""))
+		# DEV_REPLAY_ELSE
+		# UI.tip(b,{"故事模式":"从迫降开始","新的旅程":"选择模式" if unlocked else "从迫降开始","航行存档":"读取存档","游戏设置":"画面与声音","制作名单":"查看制作团队与开源致谢","退出游戏":"退出","继续旅程":"读取最近的存档"}.get(items[i][0],""))
+		# DEV_REPLAY_END
 		b.mouse_entered.connect(_select.bind(i))
 		buttons.append(b)
 	cursor=UI.icon(layer,"arrow",Vector2(-60,0),3.5)

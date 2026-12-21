@@ -45,13 +45,21 @@ func _pause() -> void:
 	UI.label(p,"旅程暂停",Rect2(50,24,408,64),36,UI.CREAM,UI.CENTER)
 	UI.label(p,"%s    第 %d 天    %s" % [Game.s.planet,Game.s.day,Game.PHASE_NAMES[Game.s.phase]],Rect2(29,87,450,38),19,UI.DIM,UI.CENTER)
 	Ink.main(p,Rect2(103,136,302,69),"ship","继续游戏",back,"返回    Esc")
-	Ink.link(p,Rect2(138,211,298,57),"journal","操作手册",draw_page.bind("help"),"打开手册    F1")
-	Ink.link(p,Rect2(138,268,298,57),"compass","录像舱",Game.menu_requested.emit.bind("replays"),"录制与回放    F8",Ink.Aqua)
-	Ink.link(p,Rect2(138,325,298,57),"options","游戏设置",draw_page.bind("settings"),"声音、画面与辅助")
-	Ink.link(p,Rect2(138,382,298,57),"journal","制作名单",Game.menu_requested.emit.bind("credits"),"查看制作团队与开源致谢",Ink.Aqua)
-	Ink.link(p,Rect2(138,439,298,57),"ship","保存并返回标题",owner_game.return_title,"保存当前航行")
+	var row_y := 211
+	Ink.link(p,Rect2(138,row_y,298,57),"journal","操作手册",draw_page.bind("help"),"打开手册    F1")
+	row_y += 57
+	# DEV_REPLAY_BEGIN
+	Ink.link(p,Rect2(138,row_y,298,57),"compass","录像舱",Game.menu_requested.emit.bind("replays"),"录制与回放    F8",Ink.Aqua)
+	row_y += 57
+	# DEV_REPLAY_END
+	Ink.link(p,Rect2(138,row_y,298,57),"options","游戏设置",draw_page.bind("settings"),"声音、画面与辅助")
+	row_y += 57
+	Ink.link(p,Rect2(138,row_y,298,57),"journal","制作名单",Game.menu_requested.emit.bind("credits"),"查看制作团队与开源致谢",Ink.Aqua)
+	row_y += 57
+	Ink.link(p,Rect2(138,row_y,298,57),"ship","保存并返回标题",owner_game.return_title,"保存当前航行")
+	row_y += 57
 	if not OS.has_feature("web"):
-		Ink.link(p,Rect2(138,496,298,57),"moon","退出游戏",draw_page.bind("quit"),"保存并退出",Ink.Fog)
+		Ink.link(p,Rect2(138,row_y,298,57),"moon","退出游戏",draw_page.bind("quit"),"保存并退出",Ink.Fog)
 	UI.label(p,"存档 %02d    已自动保存" % Game.slot if Game.last_save_ok else "未能保存，请检查磁盘空间",Rect2(20,568,468,40),18,UI.MINT if Game.last_save_ok else UI.RED,UI.CENTER)
 
 func _exit_dialog() -> void:
@@ -105,7 +113,13 @@ func _options() -> void:
 		if id=="fullscreen": UI.tip(switch,"切换全屏    F11")
 	if not OS.has_feature("web"):
 		_window_size(p)
-	UI.label(p,"已加载 %d 个内容包    潮汐与群星 v%s" % [Game.dlc.packs.size(),ProjectSettings.get_setting("application/config/version")],Rect2(52,684,520,33),16,UI.DIM)
+	var steam_note := ("  ·  " + Steam.status_label()) if Steam else ""
+	var ver_text := "v%s%s" % [ProjectSettings.get_setting("application/config/version"), steam_note]
+	var ver_lbl := UI.label(p, ver_text, Rect2(52,684,388,33), 16, UI.DIM)
+	ver_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	if Steam and Steam.initialized:
+		var ach_btn := UI.button(p, "Steam 成就", Rect2(446,678,144,42), Steam.open_achievements_overlay, "quiet", 18)
+		UI.tip(ach_btn, "打开 Steam 成就界面")
 	var credits_btn:=UI.button(p,"制作名单",Rect2(598,678,150,42),Game.menu_requested.emit.bind("credits"),"quiet",19)
 	credits_btn.name="Credits"
 	UI.tip(credits_btn,"查看制作团队与开源致谢")

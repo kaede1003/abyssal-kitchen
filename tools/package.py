@@ -38,8 +38,9 @@ def include(path):
 def add_source(archive):
     files = [ROOT / f for f in ('project.godot','export_presets.cfg','.gitignore','README.md',
                                  'DESIGN.md','PRODUCT.md','.impeccable/design.json')]
-    for folder in ('game','docs','tests','tools','extensions'):
-        files.extend(p for p in (ROOT / folder).rglob('*') if include(p))
+    for folder in ('game','docs','tests','tools','extensions','native'):
+        if (ROOT / folder).exists():
+            files.extend(p for p in (ROOT / folder).rglob('*') if include(p))
     for path in sorted(files):
         put(archive, LABEL+'/'+path.relative_to(ROOT).as_posix(),path.read_bytes(),path.suffix=='.sh')
     require(LABEL+'/game/main.tscn' in archive.namelist(), 'Source missing main scene')
@@ -79,7 +80,7 @@ def replay_files(root):
     return files
 
 
-def build_zip(stage, dest, target, replays=None):
+def build_zip(stage, dest, target, replays=None, shipping=False):
     filename = f"{LABEL}-{target}.zip"
     final = dest / filename
     tmp = final.with_suffix('.zip.tmp')
@@ -95,26 +96,34 @@ def build_zip(stage, dest, target, replays=None):
                             put(out,folder+z.filename,mac.read(z),bool(z.external_attr>>16 & 0o111))
             elif target == 'Linux-x64':
                 put(out, folder+'AbyssalKitchen.x86_64', (stage/'Linux/AbyssalKitchen.x86_64').read_bytes(), True)
+                for so in ('libabyssal_steam.linux.x86_64.so', 'libsteam_api.so'):
+                    put(out, folder+so, (stage/'Linux'/so).read_bytes(), True)
             elif target == 'Windows-x64':
-                for ext in ['exe','pck']:
-                    name = 'AbyssalKitchen.'+ext
-                    put(out,folder+name,(stage/'Windows'/name).read_bytes())
+                for name in ('AbyssalKitchen.exe', 'AbyssalKitchen.pck',
+                             'abyssal_steam.windows.x86_64.dll', 'steam_api64.dll'):
+                    put(out, folder+name, (stage/'Windows'/name).read_bytes())
             else:
                 raise ValueError(target)
-            note_path = 'docs/体验说明.txt' if LABEL.endswith('-Review') else 'docs/试玩说明.txt'
-            note = (ROOT/note_path).read_text(encoding='utf-8').replace('\n','\r\n')
-            put(out,folder+'试玩说明.txt',note.encode('utf-8-sig'))
+            if not shipping:
+                note_path = 'docs/体验说明.txt' if LABEL.endswith('-Review') else 'docs/试玩说明.txt'
+                note = (ROOT/note_path).read_text(encoding='utf-8').replace('\n','\r\n')
+                put(out,folder+'试玩说明.txt',note.encode('utf-8-sig'))
             legal = sorted((ROOT/'game/assets/legal').glob('*.txt'))
             require({'Godot.txt', 'Apache-2.0.txt', 'Noto-OFL.txt', 'ArkPixel-OFL.txt', 'Voices.txt'}
                     <= {p.name for p in legal if p.stat().st_size}, 'Incomplete license notices')
             for f in legal:
                 put(out,folder+'Licenses/'+f.name,f.read_bytes())
-            for name, path in (replays or {}).items():
-                put(out, folder+name, path.read_bytes())
+            if not shipping:
+                for name, path in (replays or {}).items():
+                    put(out, folder+name, path.read_bytes())
     with ZipFile(tmp) as archive:
         require(archive.testzip() is None, f"CRC check failed on {filename}")
         if target=='Linux-x64':
             require(archive.getinfo(LABEL+'/AbyssalKitchen.x86_64').external_attr>>16 & 0o111, 'Not executable')
+        if shipping:
+            names = archive.namelist()
+            require(not any('Replays/' in n or n.endswith('.akrep') or n.endswith('steam_appid.txt') for n in names),
+                    f'Shipping archive leaked dev/replay files: {names}')
     tmp.replace(final)
     print(f"OK    {filename}    {final.stat().st_size:,} bytes", flush=True)
 
@@ -133,8 +142,16 @@ if __name__=='__main__':
     args.add_argument('--platform',nargs='+',choices=PLATFORMS,default=PLATFORMS)
     args.add_argument('--replay',type=Path,help='Copy .akrep files and an optional readme to Replays/ beside the game')
     args.add_argument('--review',action='store_true')
+    args.add_argument('--shipping',action='store_true',help='Verify and package a store shipping build (zero replay code/files)')
     opts=args.parse_args()
-    if opts.review:
+    if opts.review and opts.shipping:
+        args.error('--review and --shipping cannot be combined')
+    if opts.shipping:
+        if opts.replay:
+            args.error('--replay is forbidden in --shipping builds')
+        LABEL += '-Shipping'
+        opts.only = 'desktop'
+    elif opts.review:
         LABEL += '-Review'
         opts.only='desktop'
     opts.out.mkdir(exist_ok=True,parents=True)
@@ -142,10 +159,10 @@ if __name__=='__main__':
         args.error('--replay requires desktop packaging')
     if opts.only!='source':
         selected = tuple(dict.fromkeys(opts.platform))
-        tracks = replay_files(opts.replay)
-        check_exports(opts.stage,opts.review,selected)
+        tracks = {} if opts.shipping else replay_files(opts.replay)
+        check_exports(opts.stage,opts.review,selected,opts.shipping)
         for platform in selected:
-            build_zip(opts.stage,opts.out,SUFFIXES[platform],tracks)
+            build_zip(opts.stage,opts.out,SUFFIXES[platform],tracks,opts.shipping)
     if opts.only!='desktop':
         build_zip(opts.stage,opts.out,'Source')
     sums(opts.out)

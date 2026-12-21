@@ -34,8 +34,8 @@ var s: Dictionary
 var settings := {"master":0.9,"music":0.8,"fx":1.0,"fullscreen":false,"window_width":0,"motion":true,"hints":true,"large_text":false,"autopause":true}
 var slot: int = 0
 var test_mode: bool = false
-var replay_sink = null
-var replay_playing := false
+var replay_sink = null # DEV_REPLAY
+var replay_playing := false # DEV_REPLAY
 var playing: bool = false
 const PlanetSky=preload("res://game/core/planet_sky.gd")
 const PlayClock=preload("res://game/core/play_clock.gd")
@@ -46,7 +46,16 @@ var last_save_ok: bool = true
 var last_slot: int = 0
 var story_cleared: bool = false
 
+func _sync_cloud_saves() -> void:
+	if test_mode or not Steam or not Steam.cloud_available():
+		return
+	Steam.cloud_pull_if_newer("settings.cfg", SETTINGS_PATH)
+	for i in range(1, 4):
+		var fname := "voyage-%d.sav" % i
+		Steam.cloud_pull_if_newer(fname, storage._path(i), storage.validate_bytes)
+
 func _ready() -> void:
+	_sync_cloud_saves()
 	dlc.scan()
 	s = _initial("story",42)
 	var cfg := ConfigFile.new()
@@ -77,15 +86,21 @@ func endless_unlocked() -> bool:
 	return false
 
 func save_settings() -> void:
+	# DEV_REPLAY_BEGIN
 	if test_mode or replay_playing:
 		return
+	# DEV_REPLAY_ELSE
+	# if test_mode:
+	# 	return
+	# DEV_REPLAY_END
 	var cfg := ConfigFile.new()
 	for k in settings:
 		cfg.set_value("options",k,settings[k])
 	cfg.set_value("profile","last",last_slot)
 	cfg.set_value("profile","fleet",fleet)
 	cfg.set_value("profile","story_cleared",story_cleared)
-	cfg.save(SETTINGS_PATH)
+	if cfg.save(SETTINGS_PATH) == OK and Steam and Steam.cloud_available():
+		Steam.cloud_upload_file("settings.cfg", SETTINGS_PATH)
 
 func apply_levels() -> void:
 	Sound.set_levels(settings.master,settings.music,settings.fx)
@@ -208,7 +223,7 @@ func _start_run(mode:String,seed_id:int,save_slot:int,look:int,hull:int,full_map
 	phase_changed.emit(s.phase)
 
 func read_slot(save_slot: int) -> bool:
-	if replay_playing:return false
+	if replay_playing:return false # DEV_REPLAY
 	var loaded := storage.load_slot(save_slot)
 	if loaded.is_empty():
 		return false
@@ -249,17 +264,27 @@ func read_slot(save_slot: int) -> bool:
 	last_save_ok = true
 	if play_clock and not test_mode:play_clock.begin(slot,false)
 	save_settings()
+	Steam.sync_state_achievements_and_stats(s, true)
+	Steam.update_presence(s.phase, s)
 	phase_changed.emit(s.phase)
 	if fallback:
 		notice("主存档异常，已从最近的有效备份恢复")
 	return true
 
 func save_game(replace: bool=false) -> bool:
+	# DEV_REPLAY_BEGIN
 	if test_mode or not playing or replay_playing:
+	# DEV_REPLAY_ELSE
+	# if test_mode or not playing:
+	# DEV_REPLAY_END
 		return true
 	s.saved_at = int(Time.get_unix_time_from_system())
 	var ok := storage.write(slot,s,replace)
-	if not ok and last_save_ok:
+	if ok:
+		Steam.sync_state_achievements_and_stats(s)
+		if Steam.cloud_available():
+			Steam.cloud_upload_file("voyage-%d.sav" % slot, storage._path(slot))
+	elif last_save_ok:
 		notice("保存失败，请检查磁盘空间和目录权限")
 	last_save_ok = ok
 	return ok
@@ -270,6 +295,7 @@ func go(phase: String) -> void:
 		return
 	s.phase = phase
 	save_game()
+	Steam.update_presence(phase, s)
 	phase_changed.emit(phase)
 
 func notice(message: String) -> void:
@@ -282,8 +308,10 @@ func log_line(message: String) -> void:
 
 func inc(key: String, amount: int=1) -> void:
 	s.stats[key] = int(s.stats.get(key,0))+amount
-	if key=="served" and s.stats[key]>=100:
-		achieve("constellation")
+	if key=="served":
+		Steam.report_achievement_progress("constellation", int(s.stats[key]), 100)
+		if s.stats[key]>=100:
+			achieve("constellation")
 
 func achieve(id: String) -> void:
 	if id in s.achievements or not id in Catalog.REWARDS:
@@ -293,6 +321,7 @@ func achieve(id: String) -> void:
 	notice("成就解锁   ·   "+title)
 	Sound.fx("achievement")
 	log_line("达成「%s」" % title)
+	Steam.unlock_achievement(id)
 
 func item_name(id: String) -> String:
 	if id in Arsenal.LABELS:return Arsenal.LABELS[id]
@@ -523,10 +552,13 @@ func finish_dive(dead: bool, depth: int) -> void:
 		log_line("安全返航，本次最深 %d 米。" % depth)
 	if depth>=40:
 		achieve("deep")
+	else:
+		Steam.report_achievement_progress("deep", depth, 40)
 	Research.open_night(s,not dead and (depth>=14 or local_food_count()>0))
 	s.bag = {}
 	s.dive = {}
 	refresh_collection()
+	Steam.sync_state_achievements_and_stats(s)
 	go("base")
 
 func start_dinner(force: bool=false) -> bool:
@@ -806,6 +838,7 @@ func repair() -> bool:
 		return false
 	s.repaired+=1
 	log_line("船坞维修  "+work[0])
+	Steam.mark_timeline_event(L10n.t("船体修复"), str(work[0]), "steam_star", 65)
 	return _done(work[0]+"完成","upgrade")
 
 func craft_rover() -> bool:
@@ -909,6 +942,7 @@ func launch() -> bool:
 		save_settings()
 		log_line("古门之火再次点亮%s。我们自由了。"%s.ship_name)
 		achieve("departure")
+		Steam.mark_timeline_event(L10n.t("重燃启航"), s.ship_name, "steam_star", 90)
 	prepare_routes()
 	go("ending")
 	return true

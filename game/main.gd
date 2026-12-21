@@ -27,12 +27,13 @@ var last_save := 0.0
 var changing := false
 var running := false
 # Focus suspension owns only the pause it acquired. Never dismiss the
-# player's own menu, settings, or a replay transport on focus return.
+# player's own menu or settings on focus return.
 var focus_hold:=false
 var focus_indicator:Control
 var away_seconds:=0.
 var save_on_suspend:=false
-var replay
+var steam_overlay_hold:=false
+var replay # DEV_REPLAY
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -51,18 +52,23 @@ func _ready() -> void:
 	Game.phase_changed.connect(transition)
 	Game.menu_requested.connect(show_menu)
 	Game.toast.connect(_queue_toast)
+	if Steam:
+		Steam.overlay_toggled.connect(_steam_overlay_toggled)
+		Steam.steam_shutdown.connect(quit_game.bind(true))
 	curtain = UI.swatch(self,UI.RECT,Color("0b1121"))
 	curtain.z_index = 90
 	curtain.visible = false
 	add_child(pad)
 	_mount("title")
 	running = true
+	# DEV_REPLAY_BEGIN
 	replay=preload("res://game/replay/deck.gd").new()
 	add_child(replay)
 	replay.setup(self)
+	# DEV_REPLAY_END
 
 func _mount(to: String) -> void:
-	if replay:replay.mounting(to)
+	if replay:replay.mounting(to) # DEV_REPLAY
 	if is_instance_valid(screen):
 		remove_child(screen)
 		screen.queue_free()
@@ -77,12 +83,19 @@ func _mount(to: String) -> void:
 	UI.place(self,screen,UI.RECT)
 	move_child(screen,0)
 	last_save = 0.0
-	if replay:replay.mounted()
+	if replay:replay.mounted() # DEV_REPLAY
 	Sound.music("space" if phase in ["ending","landing"] else phase)
+	if Steam:
+		Steam.update_presence(phase, Game.s if Game.playing else {})
 
 func transition(to: String) -> void:
+	# DEV_REPLAY_BEGIN
 	if Game.replay_playing or changing:
 		return
+	# DEV_REPLAY_ELSE
+	# if changing:
+	# 	return
+	# DEV_REPLAY_END
 	_focus_returned()
 	changing = true
 	if Game.play_clock:Game.play_clock.flush()
@@ -111,8 +124,13 @@ func _done() -> void:
 		transition(Game.s.phase)
 
 func _queue_toast(message: String) -> void:
+	# DEV_REPLAY_BEGIN
 	if message.is_empty() or Game.replay_playing:
 		return
+	# DEV_REPLAY_ELSE
+	# if message.is_empty():
+	# 	return
+	# DEV_REPLAY_END
 	if queue.size()>3:
 		queue.pop_front()
 	queue.push_back(message)
@@ -138,7 +156,7 @@ func _show_toast() -> void:
 	tw.tween_callback(displayed_toast.queue_free)
 
 func checkpoint() -> bool:
-	if Game.replay_playing:return true
+	if Game.replay_playing:return true # DEV_REPLAY
 	if Game.play_clock:Game.play_clock.flush()
 	if not Game.playing:
 		return true
@@ -150,14 +168,19 @@ func checkpoint() -> bool:
 # Captured chapters and normal play both advance in fixed steps. Sitting
 # at a shaft is still planet time, pausing the game stops the sky.
 func _physics_process(_dt:float)->void:
+	# DEV_REPLAY_BEGIN
 	if Game.playing and not Game.replay_playing and not get_tree().paused and phase==Game.s.phase:
 		Game.PlanetSky.advance(Game.s)
+	# DEV_REPLAY_ELSE
+	# if Game.playing and not get_tree().paused and phase==Game.s.phase:
+	# 	Game.PlanetSky.advance(Game.s)
+	# DEV_REPLAY_END
 
 
 func _process(delta: float) -> void:
 	if focus_hold or save_on_suspend:
 		_tick_focus(delta,get_window().has_focus())
-	if Game.replay_playing:return
+	if Game.replay_playing:return # DEV_REPLAY
 	if Game.play_clock:Game.play_clock.frame(self)
 	if changing or get_tree().paused:
 		return
@@ -177,11 +200,13 @@ func _process(delta: float) -> void:
 		_show_toast()
 
 func show_menu(id: String="pause") -> void:
-	if Game.replay_playing:return
+	if Game.replay_playing:return # DEV_REPLAY
 	_focus_returned()
+	# DEV_REPLAY_BEGIN
 	if id=="replays" and replay:
 		replay.open_library()
 		return
+	# DEV_REPLAY_END
 	if id=="credits":
 		open_credits()
 		return
@@ -201,8 +226,13 @@ func show_menu(id: String="pause") -> void:
 	Sound.fx("open")
 
 func open_credits() -> void:
+	# DEV_REPLAY_BEGIN
 	if Game.replay_playing or changing or is_instance_valid(credits_view):
 		return
+	# DEV_REPLAY_ELSE
+	# if changing or is_instance_valid(credits_view):
+	# 	return
+	# DEV_REPLAY_END
 	if not get_tree().paused:
 		get_tree().paused = true
 		credits_owns_pause = true
@@ -224,13 +254,23 @@ func close_credits() -> void:
 		credits_view = null
 	if credits_owns_pause:
 		credits_owns_pause = false
-		if not is_instance_valid(menu) and not (replay and replay.opened):
+		# DEV_REPLAY_BEGIN
+		if not is_instance_valid(menu) and not steam_overlay_hold and not (replay and replay.opened):
 			get_tree().paused = false
+		# DEV_REPLAY_ELSE
+		# if not is_instance_valid(menu) and not steam_overlay_hold:
+		# 	get_tree().paused = false
+		# DEV_REPLAY_END
+	# DEV_REPLAY_BEGIN
 	if not Game.replay_playing:
 		Sound.music("space" if phase in ["ending","landing"] else phase)
+	# DEV_REPLAY_ELSE
+	# Sound.music("space" if phase in ["ending","landing"] else phase)
+	# DEV_REPLAY_END
 
 func close_menu() -> void:
-	get_tree().paused = false
+	if not steam_overlay_hold:
+		get_tree().paused = false
 	if is_instance_valid(menu):
 		remove_child(menu)
 		menu.queue_free()
@@ -247,18 +287,27 @@ func return_title() -> void:
 	transition("title")
 
 func quit_game(force: bool=false) -> void:
+	# DEV_REPLAY_BEGIN
 	if replay:
 		replay.stop_playback(false)
 		replay.autosave()
+	# DEV_REPLAY_END
 	if not force and not checkpoint():
 		show_menu("failed")
 		return
+	if Steam:
+		Steam.shutdown()
 	await Sound.shutdown()
 	get_tree().quit()
 
 func _input(event: InputEvent) -> void:
+	# DEV_REPLAY_BEGIN
 	if not running or Game.replay_playing or (replay and replay.opened):
 		return
+	# DEV_REPLAY_ELSE
+	# if not running:
+	# 	return
+	# DEV_REPLAY_END
 	if changing:
 		get_viewport().set_input_as_handled()
 		return
@@ -287,7 +336,7 @@ func _input(event: InputEvent) -> void:
 		elif event.keycode==KEY_F1:
 			show_menu("help")
 		elif screen.has_method("handle_back") and screen.handle_back():
-			if replay and replay.recording:replay.recorder.event("back",[])
+			if replay and replay.recording:replay.recorder.event("back",[]) # DEV_REPLAY
 			Sound.fx("back")
 		elif phase!="title":
 			show_menu()
@@ -309,8 +358,26 @@ func _notification(what: int) -> void:
 		if not Game.test_mode:_focus_lost(what==NOTIFICATION_APPLICATION_PAUSED)
 
 
+func _steam_overlay_toggled(active: bool) -> void:
+	if not running:
+		return
+	if active:
+		if Game.play_clock:
+			Game.play_clock.suspend()
+		if Game.playing and not changing:
+			checkpoint()
+		if Game.playing and phase in ["base", "dive", "dinner"] and not get_tree().paused:
+			steam_overlay_hold = true
+			get_tree().paused = true
+	else:
+		if steam_overlay_hold:
+			steam_overlay_hold = false
+			if not is_instance_valid(menu) and not is_instance_valid(credits_view) and not focus_hold:
+				get_tree().paused = false
+
+
 func _focus_lost(suspending:=false)->void:
-	if Game.replay_playing or (replay and replay.opened):return
+	if Game.replay_playing or (replay and replay.opened):return # DEV_REPLAY
 	if Game.play_clock:Game.play_clock.suspend()
 	if not Game.playing or changing:return
 	# Short-lived screenshot overlays used to synchronously serialize an
@@ -340,7 +407,11 @@ func _tick_focus(delta:float,focused:bool)->void:
 		UI.label(focus_indicator,"已暂停 · 切回游戏自动继续",Rect2(10,0,420,45),20,UI.MINT,UI.CENTER)
 	if save_on_suspend and away_seconds>=1.:
 		save_on_suspend=false
+		# DEV_REPLAY_BEGIN
 		if Game.playing and not changing and not Game.replay_playing:checkpoint()
+		# DEV_REPLAY_ELSE
+		# if Game.playing and not changing:checkpoint()
+		# DEV_REPLAY_END
 
 
 func _focus_returned()->void:
@@ -352,5 +423,9 @@ func _focus_returned()->void:
 		focus_indicator.hide()
 		focus_indicator.queue_free()
 		focus_indicator=null
-	if Game.replay_playing or (replay and replay.opened) or is_instance_valid(menu):return
+	# DEV_REPLAY_BEGIN
+	if Game.replay_playing or (replay and replay.opened) or is_instance_valid(menu) or steam_overlay_hold:return
+	# DEV_REPLAY_ELSE
+	# if is_instance_valid(menu) or steam_overlay_hold:return
+	# DEV_REPLAY_END
 	get_tree().paused=false

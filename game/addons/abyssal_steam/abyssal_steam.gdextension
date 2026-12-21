@@ -1,0 +1,24 @@
+[configuration]
+entry_symbol = "abyssal_steam_init"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+linux.debug.x86_64 = "res://game/addons/abyssal_steam/bin/libabyssal_steam.linux.x86_64.so"
+linux.release.x86_64 = "res://game/addons/abyssal_steam/bin/libabyssal_steam.linux.x86_64.so"
+windows.debug.x86_64 = "res://game/addons/abyssal_steam/bin/abyssal_steam.windows.x86_64.dll"
+windows.release.x86_64 = "res://game/addons/abyssal_steam/bin/abyssal_steam.windows.x86_64.dll"
+
+[dependencies]
+linux.debug.x86_64 = {
+"res://game/addons/abyssal_steam/bin/libsteam_api.so": ""
+}
+linux.release.x86_64 = {
+"res://game/addons/abyssal_steam/bin/libsteam_api.so": ""
+}
+windows.debug.x86_64 = {
+"res://game/addons/abyssal_steam/bin/steam_api64.dll": ""
+}
+windows.release.x86_64 = {
+"res://game/addons/abyssal_steam/bin/steam_api64.dll": ""
+}

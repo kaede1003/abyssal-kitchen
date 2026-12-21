@@ -115,6 +115,7 @@ func animate(dt: float) -> void:
 	queue_redraw()
 
 
+# DEV_REPLAY_BEGIN
 # Never advance service, arrivals, sound or saves from a partial replay
 # tick. This offset is read only when drawing. A frame with no committed
 # ticks must still redraw moving figures, and pausing retains the offset.
@@ -122,6 +123,7 @@ func present_replay(seconds: float) -> void:
 	var rate := float(shift.d.speed) if shift.d.stage == "service" else 1.0
 	_fraction = seconds * rate
 	queue_redraw()
+# DEV_REPLAY_END
 
 
 func pose() -> Dictionary:

@@ -196,6 +196,10 @@ func _camp(part:Dictionary)->bool:
 		pending.title="地表采伐 · 砍倒巨木"
 		_step(["chop"],64)
 		return true
+	if action=="surface_hunt":
+		pending.title="地表生态 · 野外作战"
+		_step(["surface_hunt"],88)
+		return true
 	_step(["book",action,id],40 if action=="buy" else 88)
 	match action:
 		"buy":_step(["trade",id,extra.args[1]],28)

@@ -220,6 +220,21 @@ func _read_file(path: String) -> Dictionary:
 		value.flight.duration=float(value.flight.get("duration",0.0))
 	return value
 
+
+func validate_bytes(raw: PackedByteArray) -> bool:
+	if raw.is_empty() or raw.size() > 32 * 1024 * 1024:
+		return false
+	var text := raw.get_string_from_utf8()
+	var nl := text.find("\n")
+	if nl <= 0:
+		return false
+	var digest := text.substr(0, nl).strip_edges()
+	var body := text.substr(nl + 1)
+	if body.sha256_text() != digest:
+		return false
+	var value: Variant = _as_ints(JSON.parse_string(body))
+	return _valid(value)
+
 func load_slot(slot: int) -> Dictionary:
 	recovered = false
 	var path := _path(slot)

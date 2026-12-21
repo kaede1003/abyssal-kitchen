@@ -86,9 +86,14 @@ func _ready() -> void:
 	add_child(room)
 	layer = UI.layer(self)
 	if shift.d.stage == "prep":
+		# DEV_REPLAY_BEGIN
 		shift.begin(0.0 if Game.replay_playing else room.docking_delay())
 		if not Game.replay_playing:
 			Game.save_game()
+		# DEV_REPLAY_ELSE
+		# shift.begin(room.docking_delay())
+		# Game.save_game()
+		# DEV_REPLAY_END
 	_build()
 
 

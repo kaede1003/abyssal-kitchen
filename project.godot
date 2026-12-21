@@ -9,7 +9,7 @@ config/name_localized={
 }
 config/use_custom_user_dir=true
 config/custom_user_dir_name="AbyssalKitchenTides"
-config/version="0.19.0"
+config/version="0.20.0"
 config/icon="res://game/assets/mark.svg"
 run/main_scene="res://game/main.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
@@ -17,6 +17,7 @@ boot_splash/show_image=false
 boot_splash/bg_color=Color(0.039,0.059,0.114,1)
 
 [autoload]
+Steam="*res://game/core/steam.gd"
 L10n="*res://game/i18n/locale.gd"
 Game="*res://game/core/game.gd"
 Sound="*res://game/audio/sound.gd"

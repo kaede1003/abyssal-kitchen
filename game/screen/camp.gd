@@ -10,6 +10,8 @@ const Device = preload("res://game/field/overlay.gd")
 const Ink = preload("res://game/ui/breeze.gd")
 const Art = preload("res://game/field/artwork.gd")
 const SurfaceWorld = preload("res://game/world/surface_world.gd")
+const SurfaceCombat = preload("res://game/world/surface_combat.gd")
+const Arsenal = preload("res://game/world/arsenal.gd")
 const Market = preload("res://game/screen/market.gd")
 
 var view: Node2D
@@ -18,9 +20,11 @@ var overlay: Control
 var dialogue_box: Control
 var modal_id := ""
 var nav_stack: Array[Dictionary] = []
+var combat := SurfaceCombat.new()
 
 var _held_left := false
 var _held_right := false
+var _held_attack := false
 var _time_acc := 0.0
 var _hazard_cd := 0.0
 var _stall_warned := false
@@ -29,7 +33,10 @@ var _hud_sig := ""
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	SurfaceWorld.ensure(Game.s, Game.cave_seed())
+	combat.sync_stats()
+	combat.ensure_foes(Game.cave_seed(), SurfaceWorld.limit(Game.s))
 	view = Surface.new()
+	view.combat = combat
 	add_child(view)
 	hud = UI.layer(self)
 	view.instruments.connect(_show_instruments)
@@ -53,22 +60,61 @@ func _hud_signature() -> String:
 	var mins := int(surf.minutes) / 5
 	var rhp := int(roundf(float(rover.hp) / 5.0))
 	var rfuel := int(roundf(float(rover.fuel) / 5.0))
-	return "%s|%s|%d|%d|%s|%s|%d|%d|%s" % [
-		z.id, str(near), dist / 2, mins, str(rover.owned), str(rover.mounted), rhp, rfuel, str(rover.broken)
+	var wep := str(Game.s.get("weapon", "blade"))
+	var mag := Arsenal.Magazines.counter(Game.s, wep)
+	var med_q := int(Game.s.get("consumables", {}).get("med", 0))
+	var bomb_q := int(Game.s.get("consumables", {}).get("bomb", 0))
+	var tgt := combat.active_target()
+	var t_sig := "%s:%d" % [str(tgt.get("id", "")), ceili(float(tgt.get("hp", 0.0)))] if not tgt.is_empty() else ""
+	var prompt_sig := str(view.nearby.get("prompt", "")) if is_instance_valid(view) else ""
+	return "%s|%s|%d|%d|%s|%s|%d|%d|%s|%d|%s|%s|%d|%d|%s|%s" % [
+		z.id, str(near), dist / 2, mins, str(rover.owned), str(rover.mounted), rhp, rfuel, str(rover.broken),
+		ceili(combat.hp), wep, mag, med_q, bomb_q, t_sig, prompt_sig
 	]
+
+func _mouse_world_x() -> float:
+	if not is_instance_valid(view):
+		return NAN
+	var mpos := get_local_mouse_position()
+	return float(view.cam_x) + (mpos.x / 3.0 - 240.0) / float(Surface.TILE_PX)
+
+func _combat_swap_weapon() -> void:
+	combat.swap_weapon()
+	rebuild()
+
+func _combat_use_supply(id: String) -> void:
+	if combat.use_supply(id, self):
+		rebuild()
+
+func combat_attack(aim_wx: float = NAN) -> bool:
+	var ok := combat.attack(self, aim_wx)
+	if ok:
+		rebuild()
+	return ok
 
 func _process(dt: float) -> void:
 	if Game.s.phase != "base" or is_instance_valid(overlay):
 		if is_instance_valid(view):
 			view.moving = false
+		_held_attack = false
 		return
 	var left := _held_left
 	var right := _held_right
+	var fire_held := _held_attack
+	# DEV_REPLAY_BEGIN
 	if not Game.replay_playing:
 		left = left or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
 		right = right or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+		fire_held = fire_held or Input.is_key_pressed(KEY_K)
+	# DEV_REPLAY_ELSE
+	# left = left or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
+	# right = right or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+	# fire_held = fire_held or Input.is_key_pressed(KEY_K)
+	# DEV_REPLAY_END
 	var dir := int(right) - int(left)
 	step_surface(dir, dt)
+	if fire_held and combat.is_combat_zone():
+		combat.attack(self, _mouse_world_x() if _held_attack else NAN)
 
 func step_surface(dir: int, dt: float) -> void:
 	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
@@ -108,31 +154,19 @@ func step_surface(dir: int, dt: float) -> void:
 	else:
 		view.moving = false
 		_stall_warned = false
+	combat.tick(self, dt)
 	view.nearby = SurfaceWorld.nearby_interactable(Game.s, Game.cave_seed(), view.t)
 	var sig := _hud_signature()
 	if sig != _hud_sig:
 		_hud_sig = sig
 		rebuild()
 
-func _check_surface_hazards(surf: Dictionary, rover: Dictionary, dir: int) -> void:
+func _check_surface_hazards(surf: Dictionary, rover: Dictionary, _dir: int) -> void:
 	if _hazard_cd > 0.0:
 		return
 	var px := float(surf.player_x)
 	var layout := SurfaceWorld.build_layout(Game.cave_seed(), SurfaceWorld.limit(Game.s))
 	var mounted := bool(rover.owned and rover.mounted and not rover.broken)
-	for w in layout.wildlife:
-		if not w.hostile:
-			continue
-		var wx := SurfaceWorld.creature_x(w, view.t)
-		if absf(px - wx) <= (2.4 if mounted else 1.7):
-			_hazard_cd = 1.5
-			if mounted:
-				_damage_rover(rover, 14.0, "遭%s撞击，车辆耐久下降" % str(w.name))
-			else:
-				surf.player_x = clampf(px - float(dir) * 2.2, -SurfaceWorld.limit(Game.s), SurfaceWorld.limit(Game.s))
-				Game.notice("被地表生物%s撞开了！" % str(w.name))
-				Sound.fx("hit")
-			return
 	if mounted:
 		for hz in layout.hazards:
 			if absf(px - float(hz.x)) <= 1.35:
@@ -831,9 +865,19 @@ func handle_back() -> bool:
 	return true
 
 func _unhandled_input(e: InputEvent) -> void:
+	var in_wild: bool = (not is_instance_valid(overlay)) and Game.s.phase == "base" and combat.is_combat_zone()
 	if e is InputEventMouseButton:
 		var me := e as InputEventMouseButton
-		if me.pressed and me.button_index == MOUSE_BUTTON_LEFT and not is_instance_valid(overlay) and Game.s.phase == "base" and is_instance_valid(view):
+		if me.button_index == MOUSE_BUTTON_RIGHT:
+			if not me.pressed:
+				_held_attack = false
+			elif in_wild and is_instance_valid(view):
+				_held_attack = true
+				combat_attack(_mouse_world_x())
+				var vp_rm := get_viewport()
+				if vp_rm: vp_rm.set_input_as_handled()
+				return
+		elif me.pressed and me.button_index == MOUSE_BUTTON_LEFT and not is_instance_valid(overlay) and Game.s.phase == "base" and is_instance_valid(view):
 			var click_sx: float = me.position.x / 3.0
 			var click_wx: float = float(view.cam_x) + (click_sx - 240.0) / float(Surface.TILE_PX)
 			var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
@@ -842,6 +886,12 @@ func _unhandled_input(e: InputEvent) -> void:
 				if not prop.is_empty() and _chop_flora(prop, 1, false):
 					var vp_m := get_viewport()
 					if vp_m: vp_m.set_input_as_handled()
+					return
+			# Outside ship safe zone, left-clicking in the wilds also fires/swings equipped weapon!
+			if in_wild and me.position.y > 106.0 and me.position.y < 690.0:
+				if combat_attack(click_wx):
+					var vp_atk := get_viewport()
+					if vp_atk: vp_atk.set_input_as_handled()
 					return
 	if not e is InputEventKey:
 		return
@@ -874,6 +924,34 @@ func _unhandled_input(e: InputEvent) -> void:
 			if vp: vp.set_input_as_handled()
 			overlay.key_pressed(e.keycode)
 		return
+	# Combat hotkeys when roaming outside the ship's safe apron
+	if in_wild:
+		match e.keycode:
+			KEY_K:
+				if vp: vp.set_input_as_handled()
+				combat_attack()
+				return
+			KEY_SPACE:
+				if vp: vp.set_input_as_handled()
+				combat.jump()
+				return
+			KEY_Q:
+				if vp: vp.set_input_as_handled()
+				_combat_swap_weapon()
+				return
+			KEY_R:
+				if vp: vp.set_input_as_handled()
+				if combat.reload_weapon():
+					rebuild()
+				return
+			KEY_1:
+				if vp: vp.set_input_as_handled()
+				_combat_use_supply("med")
+				return
+			KEY_3:
+				if vp: vp.set_input_as_handled()
+				_combat_use_supply("bomb")
+				return
 	if e.keycode >= KEY_1 and e.keycode <= KEY_5:
 		if vp: vp.set_input_as_handled()
 		open_book(e.keycode - KEY_1)

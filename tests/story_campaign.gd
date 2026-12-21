@@ -1157,6 +1157,10 @@ func _jump()->bool:
 	for job in Game.Records.db().jobs:
 		if job.type=="访古" and Game.s.book.seen.has(job.id):grants+=int(job.credit)
 	grants+=_commission_income()
+	var surface_bounty:int=int(Game.s.get("surface",{}).get("bounty",0))
+	if surface_bounty==0 and Game.s.get("surface",{}).get("talked",{}).size()>0:
+		surface_bounty=12
+	grants+=surface_bounty
 	print("Commissions ",grants," plain supply dives ",days_mined," objective dives ",Game.s.stats.dives-days_mined," · ",Game.s.get("discoveries",{}))
 	if not _check(Game.s.credits==initial+sales+grants-spent and sales==Game.s.stats.earned,"No outside capital"):return false
 	if not _check(dishes.size()>=5 and dishes.get("bread",0)*2<Game.s.stats.served,"A varied menu without relying on emergency bread"):return false
@@ -1255,6 +1259,28 @@ func _surface_showcase()->bool:
 		_note("chop")
 		camp.view.move_to(roundi(float(prop.x))-1)
 		_check(camp.chop_nearest_tree() and camp.chop_nearest_tree(),"Chop stylized breakable surface tree")
+	# Engage and defeat the nearest territorial surface beast outside the ship safe zone
+	camp.combat.ensure_foes(Game.cave_seed(),SurfaceWorld.limit(Game.s))
+	var foe:Dictionary={}
+	var best_d:=9999.0
+	for f in camp.combat.foes:
+		if bool(f.alive) and absf(float(f.wx))<best_d:
+			best_d=absf(float(f.wx))
+			foe=f
+	if not foe.is_empty():
+		_note("surface_hunt")
+		var stand_x:int=roundi(float(foe.wx)-(2.2 if float(foe.wx)>0.0 else -2.2))
+		camp.view.move_to(stand_x)
+		camp.rebuild()
+		for _i in 24:
+			if not bool(foe.alive):break
+			var cur_px:float=float(SurfaceWorld.ensure(Game.s,Game.cave_seed()).player_x)
+			if absf(float(foe.wx)-cur_px)>2.4:
+				camp.view.move_to(roundi(float(foe.wx)-(1.8 if float(foe.wx)>0.0 else -1.8)))
+			camp.combat.attack_cd=0.0
+			camp.combat.attack(camp,float(foe.wx))
+			camp.combat.tick(camp,0.12)
+		_check(not bool(foe.alive),"Defeat surface territorial beast in field combat")
 	camp.free()
 	return failed==0
 

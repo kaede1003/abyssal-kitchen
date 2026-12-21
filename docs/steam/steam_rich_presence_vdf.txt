@@ -1,0 +1,55 @@
+"lang"
+{
+	"schinese"
+	{
+		"tokens"
+		{
+			"#Status_Title"		"在主菜单整备航程"
+			"#Status_Story"		"正在观看星际航行剧情"
+			"#Status_Credits"	"正在浏览制作名单"
+			"#Status_Base"		"{#planet} · 第 {#day} 天 · 地表营地"
+			"#Status_Dive"		"{#planet} · 第 {#day} 天 · 深入地心（最深 {#depth} 米）"
+			"#Status_Dinner"	"{#planet} · 第 {#day} 天 · 餐馆晚市营业中"
+			"#Status_Space"		"正在星图规划下一颗星球"
+		}
+	}
+	"tchinese"
+	{
+		"tokens"
+		{
+			"#Status_Title"		"在主選單整備航程"
+			"#Status_Story"		"正在觀看星際航行劇情"
+			"#Status_Credits"	"正在瀏覽製作名單"
+			"#Status_Base"		"{#planet} · 第 {#day} 天 · 地表營地"
+			"#Status_Dive"		"{#planet} · 第 {#day} 天 · 深入地心（最深 {#depth} 公尺）"
+			"#Status_Dinner"	"{#planet} · 第 {#day} 天 · 餐館晚市營業中"
+			"#Status_Space"		"正在星圖規劃下一顆星球"
+		}
+	}
+	"english"
+	{
+		"tokens"
+		{
+			"#Status_Title"		"Preparing voyage on Title Screen"
+			"#Status_Story"		"Watching expedition cutscene"
+			"#Status_Credits"	"Viewing Credits"
+			"#Status_Base"		"{#planet} - Day {#day} - Surface Camp"
+			"#Status_Dive"		"{#planet} - Day {#day} - Abyssal Dive ({#depth}m)"
+			"#Status_Dinner"	"{#planet} - Day {#day} - Evening Kitchen Service"
+			"#Status_Space"		"Charting the next planet in orbit"
+		}
+	}
+	"japanese"
+	{
+		"tokens"
+		{
+			"#Status_Title"		"タイトル画面で航海準備中"
+			"#Status_Story"		"航行ストーリーを再生中"
+			"#Status_Credits"	"クレジットを閲覧中"
+			"#Status_Base"		"{#planet}・{#day}日目・地表キャンプ"
+			"#Status_Dive"		"{#planet}・{#day}日目・深淵採掘（最深 {#depth}m）"
+			"#Status_Dinner"	"{#planet}・{#day}日目・夜の食堂営業中"
+			"#Status_Space"		"星図で次の惑星を選定中"
+		}
+	}
+}

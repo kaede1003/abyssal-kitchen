@@ -31,7 +31,7 @@ static func accepts(phase:String,data:Array)->bool:
 			return data.size()==2 and data[1] is int and data[1] in [0,1]
 		"merchant_buy":
 			return data.size()==4 and data[1] is int and data[1] in [0,1] and data[2] is String and data[3] is int and data[3] in range(1,20)
-		"rover_craft","rover_mount","chop","talk":
+		"rover_craft","rover_mount","chop","talk","surface_hunt":
 			return data.size()==1
 		"report","redeem":
 			return data.size()==2 and data[1] is String and preload("res://game/core/commissions.gd").REPORTS.any(func(r):return r[0]==data[1])
@@ -118,6 +118,29 @@ static func _base(camp,data:Array)->bool:
 			var r1:bool=camp.chop_nearest_tree()
 			var r2:bool=camp.chop_nearest_tree()
 			return r1 and r2
+		"surface_hunt":
+			if is_instance_valid(camp.overlay):camp.close_modal(false)
+			camp.combat.ensure_foes(Game.cave_seed(),SurfaceWorld.limit(Game.s))
+			var foe:Dictionary={}
+			var best_d:=9999.0
+			for f in camp.combat.foes:
+				if bool(f.alive) and absf(float(f.wx))<best_d:
+					best_d=absf(float(f.wx))
+					foe=f
+			if foe.is_empty():return false
+			var stand_x:int=roundi(float(foe.wx)-(2.2 if float(foe.wx)>0.0 else -2.2))
+			camp.view.move_to(stand_x)
+			camp.rebuild()
+			for _i in 24:
+				if not bool(foe.alive):break
+				var cur_px:float=float(SurfaceWorld.ensure(Game.s,Game.cave_seed()).player_x)
+				if absf(float(foe.wx)-cur_px)>2.4:
+					camp.view.move_to(roundi(float(foe.wx)-(1.8 if float(foe.wx)>0.0 else -1.8)))
+				camp.combat.attack_cd=0.0
+				camp.combat.attack(camp,float(foe.wx))
+				camp.combat.tick(camp,0.12)
+			camp.rebuild()
+			return not bool(foe.alive)
 		"well":
 			if Game.s.evening:return false
 			var x:int=clampi(int(data[1]),-int(SurfaceWorld.limit(Game.s)),int(SurfaceWorld.limit(Game.s)))
