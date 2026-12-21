@@ -86,7 +86,7 @@ def aggregate(trials):
     )
 
 
-def report(trials, root):
+def report(trials, root, repeat=None):
     root.mkdir(parents=True, exist_ok=True)
     summary = {}
     paired = {k: {v for v in (16, 17) if any(t["goal"] == k[0] and t["relief"] == k[1] and t["version"] == v and t["receipt"]
@@ -133,6 +133,11 @@ def report(trials, root):
     page = Path(__file__).with_name("chart.html").read_text(encoding="utf-8")
     text = json.dumps(trials, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     page = page.replace("@@TRIALS@@", text).replace("@@GOALS@@", json.dumps(GOALS, ensure_ascii=False))
+    note = ""
+    if repeat is not None:
+        identical = sum(not r["changed"] for r in repeat)
+        note = f"终章已按发布版本同策略重测，{identical} / 8 趟记录与初测逐项一致，此页采用复核值。"
+    page = page.replace("@@FROZEN@@", note)
     (root / "Blind.html").write_text(page, encoding="utf-8")
     for key, rows in summary.items():
         for version, stats in rows.items():
@@ -144,10 +149,41 @@ def report(trials, root):
                   "161+ median peak width", stats["bands"]["161+"].get("span_median"))
 
 
+def check_frozen(trials, repeated):
+    """Keep the first measurement immutable. Prefer final terminal controls if their outcomes differ."""
+    keys = set(product((208, 181), SEEDS))
+    before = {(t["goal"], t["relief"]): t for t in trials if t["goal"] in (208, 181) and t["version"] == 17}
+    after = {(t["goal"], t["relief"]): t for t in repeated if t["version"] == 17}
+    if set(before) != keys or set(after) != keys or len(repeated) != len(keys):
+        raise ValueError("Repeat requires 8 M17 terminal trials, one per original goal and geology")
+    check = []
+    for goal, seed in sorted(keys):
+        a = before[goal, seed]
+        b = after[goal, seed]
+        if a["source"] != b["source"] or a.keys() != b.keys():
+            raise ValueError(f"Mismatched input or schema in repeat {goal}/{seed}")
+        changed = [k for k in a if a[k] != b[k]]
+        check.append({"goal": goal, "relief": seed, "changed": changed})
+    measured = [after[t["goal"], t["relief"]] if t["version"] == 17 and t["goal"] in (208, 181) else t for t in trials]
+    return measured, check
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("files", type=Path, nargs="+")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--partial", action="store_true", help="Permit incomplete development data for diagnosis")
+    p.add_argument("--frozen", type=Path, help="Recheck eight final M17 terminal trials and preserve the original measurements")
     args = p.parse_args()
-    report(load_trials(args.files, args.partial), args.out)
+    initial = load_trials(args.files, args.partial)
+    if args.frozen:
+        fresh = load_trials([args.frozen], partial=True)
+        final, diff = check_frozen(initial, fresh)
+        report(final, args.out, diff)
+        (args.out / "frozen-check.json").write_text(json.dumps(diff, indent=2), encoding="utf-8")
+        for name, stream in (("original", initial), ("frozen", fresh)):
+            lines = "".join(json.dumps(t, ensure_ascii=False, separators=(",", ":")) + "\n" for t in stream)
+            (args.out / (name + ".jsonl")).write_text(lines, encoding="utf-8")
+        print("Terminal repeat", sum(not d["changed"] for d in diff), "of 8 identical")
+    else:
+        report(initial, args.out)

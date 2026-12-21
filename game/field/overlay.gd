@@ -43,11 +43,25 @@ func _ready() -> void:
 		panel.connect("navigate", _move)
 	panel.connect("closed",_close)
 	UI.place(self,panel,UI.RECT,Control.MOUSE_FILTER_STOP)
+	if page=="pack" and dive and "fauna" in dive and "free_guard" in dive.fauna:
+		var guard=dive.fauna.free_guard
+		if guard.unlocked() and guard.active.is_empty() and not dive.major_combat():
+			var open:=preload("res://game/ui/breeze.gd").link(panel,Rect2(246,648,258,46),"signal",
+				L10n.t("唤潮螺")+"  ×"+str(guard.count()),_summons,
+				"4  唤潮螺  ·  在地下召唤守卫\n5  切换召唤目标",Color("ffe4a9"),20)
+			open.name="TideConch"
 	if Game.settings.motion:
 		panel.pivot_offset=UI.RECT.get_center()
 		var t:=create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 		t.tween_property(panel,"scale",Vector2.ONE,.23).from(Vector2(.94,.94))
 		t.tween_property(panel,"modulate:a",1.0,.15).from(.35)
+
+func _summons()->void:
+	if not dive or dive.card!="pack":return
+	var expedition=dive
+	expedition.show_card("")
+	expedition.hud.reveal_guard()
+
 
 func _move(dest:String)->void:
 	if dive:

@@ -1,0 +1,9 @@
+--- a/tests/routes_pilot.gd
++++ b/tests/routes_pilot.gd
+@@ -45,0 +46,6 @@
++	# When the instrument indicates that we have surfaced above a rail,
++	# lower the diver first. If a ledge appeared directly below us, clear
++	# it by hand before touching the horizontal movement control.
++	if compass.y>0:
++		if o.solid.get(Vector2i.DOWN,false):return {"mine":Vector2.DOWN}
++		return {"down":o.wet and o.vy<5.}

@@ -1,0 +1,14 @@
+--- a/tests/terminal_pilot.gd
++++ b/tests/terminal_pilot.gd
+@@ -9,0 +10 @@
++var off_deck:=0
+@@ -63,0 +65,9 @@
++	# Buoyancy can carry us beneath a platform while breaking through
++	# a lip. Follow the height lamp first. A sideways pull on a bent
++	# tether will not lift the operator through a solid ceiling.
++	if v.phase in ["wheel","relay"] and dir.y<0 and absf(o.x-start_x)>8.:
++		off_deck+=1
++		if off_deck>=9:
++			return {"mine":Vector2.UP,"jet":o.jet>.1 and o.vy> -55.,
++				"jump":o.jet<=.1 and o.vy>=0 and (o.grounded or o.wet)}
++	else:off_deck=0

@@ -8,6 +8,7 @@ var patterns:={}
 
 func _ready()->void:
 	Game.test_mode=true
+	Game.settings.motion=false
 	Sound.set_levels(0,0,0)
 	Game.storage.folder="user://field-%d"%OS.get_process_id()
 	DirAccess.make_dir_recursive_absolute(Game.storage.folder)
@@ -42,6 +43,10 @@ func _ready()->void:
 func _click(id:String)->void:
 	var target:Control=d.hud._regions[id]
 	check(target.is_visible_in_tree(),"Conch button visible "+id)
+	_click_control(target)
+
+
+func _click_control(target:Control)->void:
 	var p:=target.get_global_rect().get_center()
 	for held in [true,false]:
 		var button:=InputEventMouseButton.new()
@@ -54,6 +59,17 @@ func _click(id:String)->void:
 
 
 func _tape()->void:
+	var hud=d.hud
+	check(not hud._regions.conch.visible and not hud._regions.conch_target.visible,"Free play has no summoning HUD")
+	check(not d.hint_text.contains("选守卫"),"No unsolicited control toast")
+	d.show_card("pack")
+	var tool=hud.find_child("TideConch",true,false)
+	if not check(is_instance_valid(tool),"Find conch in the backpack"):return
+	_click_control(tool)
+	check(d.card.is_empty() and hud._regions.conch.visible,"Pack opens the selector on demand")
+	hud._guard_tools(3.5)
+	check(not hud._regions.conch.visible,"Summon controls retract")
+	hud.reveal_guard()
 	d.sync_save()
 	var baseline:Dictionary=Game.s.duplicate(true)
 	var capture:=Capture.new()

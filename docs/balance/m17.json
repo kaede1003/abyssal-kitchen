@@ -1,0 +1,256 @@
+{
+ "version": "0.17.0",
+ "baseline": "bee40ec",
+ "automation": true,
+ "recording": {
+  "sha256": "fb0df29280f63d299897e953bab002bc32a747eaf5c60c9d2efd746b06406f05",
+  "chapters": 220,
+  "last": "无尽 · 第二天的清晨",
+  "ticks": 390654,
+  "terrain": 42,
+  "next_world": 41851641,
+  "departure": {
+   "assays": {
+    "1": [
+     "stone",
+     8
+    ],
+    "10": [
+     "ore",
+     118
+    ],
+    "11": [
+     "stone",
+     118
+    ],
+    "12": [
+     "ore",
+     45
+    ],
+    "13": [
+     "ore",
+     131
+    ],
+    "14": [
+     "crystal",
+     166
+    ],
+    "15": [
+     "crystal",
+     166
+    ],
+    "2": [
+     "ore",
+     8
+    ],
+    "3": [
+     "stone",
+     11
+    ],
+    "4": [
+     "crystal",
+     38
+    ],
+    "8": [
+     "ore",
+     51
+    ],
+    "9": [
+     "ore",
+     79
+    ]
+   },
+   "boosts": {
+    "1": 1,
+    "2": 1
+   },
+   "chapters": {
+    "0": {
+     "choice": 0,
+     "day": 2
+    },
+    "1": {
+     "choice": 0,
+     "day": 6
+    },
+    "2": {
+     "choice": 0,
+     "day": 11
+    },
+    "3": {
+     "choice": 0,
+     "day": 18
+    },
+    "4": {
+     "choice": 1,
+     "day": 28
+    },
+    "5": {
+     "choice": 0,
+     "day": 29
+    },
+    "6": {
+     "choice": 0,
+     "day": 30
+    },
+    "7": {
+     "choice": 1,
+     "day": 45
+    }
+   },
+   "clues": 3,
+   "cores": {
+    "0": 8,
+    "1": 27,
+    "2": 45,
+    "3": 75,
+    "4": 86,
+    "5": 118,
+    "6": 134,
+    "8": 166
+   },
+   "crew": {
+    "captain": 46,
+    "doctor": 9,
+    "engineer": 19,
+    "lookout": 26
+   },
+   "day": 47,
+   "inlays": {
+    "1": {
+     "day": 5,
+     "depth": 7,
+     "district": 0,
+     "room": "R002",
+     "via": "key"
+    },
+    "10": {
+     "day": 38,
+     "depth": 106,
+     "district": 0,
+     "room": "R019",
+     "via": "key"
+    },
+    "12": {
+     "day": 36,
+     "depth": 76,
+     "district": 0,
+     "room": "R024",
+     "via": "key"
+    },
+    "4": {
+     "day": 37,
+     "depth": 36,
+     "district": 0,
+     "room": "R007",
+     "via": "key"
+    }
+   },
+   "money": 16000,
+   "parts": 3,
+   "rig": {
+    "0": 1,
+    "1": 1,
+    "2": 1
+   },
+   "stats": {
+    "aliens": 125,
+    "deepest": 181,
+    "den_victories": 3,
+    "dives": 46,
+    "earned": 42037,
+    "kills": 109,
+    "mined": 1537,
+    "nights": 46,
+    "served": 472,
+    "upgrades": 48
+   },
+   "traces": {
+    "elite/26": 7,
+    "elite/58": 14,
+    "elite/92": 21,
+    "event/cargo": 23,
+    "event/fossil": 10,
+    "event/jet": 20,
+    "event/lens": 25,
+    "event/rescue": 3,
+    "guardian/B014": 44,
+    "harvest/antitoxin": 16,
+    "harvest/cinder": 43,
+    "harvest/pearls": 12,
+    "hunt/bell": 36,
+    "hunt/moth": 38,
+    "hunt/ram": 37,
+    "ruin/R002": 5,
+    "ruin/R007": 37,
+    "ruin/R019": 38,
+    "ruin/R024": 36
+   }
+  },
+  "dive": 47,
+  "dinner": 47,
+  "maps": 12,
+  "gate": {
+   "air": 0,
+   "cause": "",
+   "core": 1,
+   "damage": 126000,
+   "dps": 94.9,
+   "effective": 955.68,
+   "elapsed": 1327.7,
+   "fixed": false,
+   "hits": 3982,
+   "hp": 224.0,
+   "hp_min": 190.0,
+   "initial": 126000,
+   "left": 0,
+   "med": 0,
+   "opening_air": 272.607462047896,
+   "opening_hp": 224.0,
+   "other": 163,
+   "oxygen": 342.660704861949,
+   "oxygen_min": 271.531649975346,
+   "peak": 83.025634765625,
+   "pressure": 2.16666666666666,
+   "shields": 149,
+   "shots": 5110,
+   "travel": 100040.015142001,
+   "victory": true,
+   "warden": "B014"
+  }
+ },
+ "coverage": {
+  "paired": "blind17/brief.json",
+  "raw": "blind17/trials.jsonl",
+  "survey": "forage17/Forage.json",
+  "excluded": [
+   "story recording",
+   "fixture and load tests",
+   "controller corrections"
+  ]
+ },
+ "ledger": {
+  "source": "m17-supply.json",
+  "story_dives": 46,
+  "incoming": [
+   88,
+   56,
+   11
+  ],
+  "spent": [
+   58,
+   39,
+   10
+  ],
+  "remaining": [
+   30,
+   17,
+   1
+  ],
+  "report_items": [
+   13,
+   4,
+   0
+  ]
+ }
+}

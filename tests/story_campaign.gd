@@ -744,7 +744,10 @@ func _chapter(index:int)->bool:
 	if not _check(rows.size()==8 and not rows[index].done,"Unclaimed station "+str(index+1)):return false
 	var site:Dictionary=rows[index].duplicate(true)
 	site.id="chapter_"+str(index+1)
-	site.choice=int((index==7 and kitchen_route) or (index in [5,6] and convoy and relic_route))
+	# In the all-crew reel intentionally catch the yeast and cook the
+	# final supper. The kitchen can also transmit the alarm at the ring.
+	var supper:=kitchen_route or (all_hands and Strata.enabled(Game.s))
+	site.choice=int((index==7 and supper) or (index in [5,6] and convoy and relic_route))
 	var port:int=site.port
 	if not _check(port<=Regions.unlocked(Game.s) and Game.attr("rope")>site.y and Kit.depth_limit(Game.s)>site.y,"Equipped for "+site.title):return false
 	if port!=Game.s.world.district and not _check(Game.move_district(port),"Berth in "+Regions.NAMES[port]):return false

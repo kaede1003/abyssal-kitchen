@@ -72,7 +72,7 @@ func home(c:Control,hot:bool,pressed:bool)->void:
 
 
 func paint(c:Control)->void:
-	if not visible or not Game.settings.hints:return
+	if not visible or step==Step.RETURN or not Game.settings.hints:return
 	var caption:="移动"
 	var icon:="drill"
 	match step:
@@ -82,9 +82,6 @@ func paint(c:Control)->void:
 		Step.CARGO:
 			caption="矿样已收好" if sample else "物资已装入背包"
 			icon="pack"
-		Step.RETURN:
-			caption="绳索将尽，收绳返航" if short_line else "返航带回物资"
-			if low_air:caption="缺氧"
 	# The strip is drawn directly on the HUD. It cannot steal a drill click.
 	var center:=Vector2(720,758)
 	var brief:=step==Step.MOVE
@@ -98,8 +95,5 @@ func paint(c:Control)->void:
 		_key(c,center+Vector2(32,-1),"S",false)
 		Dial.readout(c,center+Vector2(134,0),"按住下钻",L10n.fit(UI.FONT,L10n.t("按住下钻"),149,c.figure_px(20)))
 	else:
-		if step==Step.RETURN:
-			_key(c,center+Vector2(-158,-1),"R",true)
-		else:
-			Cast.item(c,center-Vector2(158,0),icon,3.1)
+		Cast.item(c,center-Vector2(158,0),icon,3.1)
 		Dial.readout(c,center+Vector2(22,0),caption,L10n.fit(UI.FONT,L10n.t(caption),307,c.figure_px(21)),Dial.SEA if step==Step.CARGO else Dial.PAPER)

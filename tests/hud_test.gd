@@ -108,6 +108,19 @@ func _regions() -> void:
 	check(regions.pack.tooltip_text.contains("B") and not regions.pack.tooltip_text.contains("Tab"), "B belongs to the pack")
 	check(regions.map.tooltip_text.contains("Tab") and regions.minimap.tooltip_text.contains("Tab"), "Both map actions advertise Tab")
 	check(regions.position.tooltip_text.contains("Tab") and regions.map.tooltip_text.contains("M"), "Both survey keys are discoverable")
+	check(d.hud.SHORTCUTS==["J","Q","1","2","3"],"Belt badges match real controls")
+	check(regions.drill.tooltip_text.contains("×%.2f"%Game.attr("drill")),"Current drilling multiplier on hover")
+	for i in d.hud.TOOLS.size():
+		var id:String=d.hud.TOOLS[i]
+		var control:Dive.Hud.RoundTarget=regions[id]
+		check(control.tooltip_text.contains(d.hud.SHORTCUTS[i]),"Hover identifies the shortcut for "+id)
+		check(control._has_point(Vector2(58,58)) and control._has_point(Vector2(6,10)),"Key and count stay inside "+id+" hit area")
+		var detail=control._make_custom_tooltip(control.tooltip_text)
+		check(detail is Label and detail.text==L10n.t(control.tooltip_text),"Localised hover for "+id)
+		if detail:detail.free()
+		_move(_center(id)+Vector2(20,20))
+		check(d.hud._active==id,"Visible key belongs to the correct belt slot "+id)
+	_move(Vector2(440,100))
 
 
 func _interact() -> void:

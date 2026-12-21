@@ -15,13 +15,15 @@ const WINCH := Vector2(1171, 163)
 const MINI := Rect2(1224, 111, 191, 106)
 const HEALTH := Rect2(1032, 12, 306, 39)
 const AIR := Rect2(1032, 51, 306, 40)
-const MAGAZINE := Rect2(20, 109, 160, 39)
+const MAGAZINE := Rect2(20, 96, 160, 39)
 const BOSS := Rect2(394, 709, 652, 84)
 const FACE := Vector2(1384, 52)
-const MEDALS := Vector2(1237, 758)
-const BAG := Vector2(1305, 758)
+const MEDALS := Vector2(1150, 758)
+const LoadMeter = preload("res://game/world/dive_load_meter.gd")
 const MAP := Vector2(52, 758)
 const TOOLS := ["drill", "weapon", "med", "air", "bomb"]
+# Hold J to drill, Q swaps the weapon exactly as clicking its slot does.
+const SHORTCUTS := ["J", "Q", "1", "2", "3"]
 const SUPPLY := ["med", "air", "bomb"]
 const ALERT := Color("ff817e")
 
@@ -40,21 +42,29 @@ var _opponent:Dictionary={}
 var _trailing := 0.0
 var _health_tail := 0.0
 var _battle_key := ""
-var _weapon_label := ""
 var _volley_index := 0
 var _lesson := Lesson.new()
+var _shell_time:=0.
 
 
 # Round controls use their drawn footprint. Their corners remain interactive
 # with the world underneath, including when the active tool is raised.
 class RoundTarget extends Button:
 	var radius := 0.0
-	var lower_label := false
+	var belt_slot := false
+	var owner_dive
+
+	func _make_custom_tooltip(for_text:String)->Object:
+		if not belt_slot or not is_instance_valid(owner_dive):return null
+		var focus:Vector2=(owner_dive.actor-owner_dive.view.cam)*3.0
+		return UI.Hover.new(self,L10n.t(for_text),true,focus)
 
 	func _has_point(at: Vector2) -> bool:
 		var offset := at - Vector2(radius, radius)
-		if lower_label and offset.x > 0.0 and offset.x < 96.0 and absf(offset.y) < 18.0:
-			return true
+		if belt_slot:
+			# Key and stack corners belong to this control, never the rock behind it.
+			var edge:=offset.abs()
+			return edge.x<=radius and edge.y<=radius and edge.x+edge.y<=radius*2.-6.
 		return offset.length_squared() <= radius * radius
 
 
@@ -203,7 +213,7 @@ func setup(screen) -> void:
 	UI.place(_rail, survey, UI.RECT, Control.MOUSE_FILTER_PASS)
 	_last_weapon = Game.s.weapon
 	_target("health", HEALTH)
-	if "support" in dive and dive.support.kit>=0:_target("aux",Rect2(20,109,233,39))
+	if "support" in dive and dive.support.kit>=0:_target("aux",Rect2(20,96,233,39))
 	_target("air_stat", AIR)
 	_round("chef", FACE, 42, dive.toggle_card.bind("chef"))
 	_target("position", Rect2(1218, 223, 203, 39), dive.toggle_card.bind("map"))
@@ -213,7 +223,8 @@ func setup(screen) -> void:
 	_target("return", Lesson.HOME, dive.toggle_card.bind("return"))
 	_regions["return"].accessibility_name = "返航"
 	_round("medals", MEDALS, 30, dive.toggle_card.bind("medals"))
-	_round("pack", BAG, 33, dive.toggle_card.bind("pack"), true)
+	_target("pack", LoadMeter.AREA, dive.toggle_card.bind("pack"))
+	_regions.pack.accessibility_name = "背包"
 	for i in TOOLS.size():
 		var id: String = TOOLS[i]
 		var activate: Callable
@@ -243,12 +254,11 @@ func _swap() -> void:
 	dive.swap_weapon()
 	_hand = "weapon"
 	_sample = 0.0
-	_weapon_label = dive.weapon_stats().get("mode", Game.item_name(Game.s.weapon))
 	queue_redraw()
 
 
 func _tool_at(i: int) -> Vector2:
-	return Vector2(51 + 68 * i, 68)
+	return Vector2(51 + 68 * i, 54)
 
 
 func _register(id: String, target: Control) -> void:
@@ -266,18 +276,17 @@ func _target(id: String, area: Rect2, action := Callable()) -> void:
 	_register(id, target)
 
 
-func _round(id: String, center: Vector2, radius: float, action: Callable, label := false) -> void:
+func _round(id: String, center: Vector2, radius: float, action: Callable) -> void:
 	var button := RoundTarget.new()
 	button.radius = radius
-	button.lower_label = label
+	button.belt_slot = id in TOOLS
+	if button.belt_slot:button.owner_dive = dive
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	button.pressed.connect(UI._click.bind(action))
 	var area := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2)
-	if label:
-		area.size.x += 54
 	UI.place(_rail, button, area, Control.MOUSE_FILTER_STOP)
 	_register(id, button)
 
@@ -297,7 +306,7 @@ func _tooltips() -> void:
 		_regions.conch_target.tooltip_text = "5  切换召唤目标"
 	_regions.chef.tooltip_text = "主厨机器人    ·    C 人物装备"
 	_regions.medals.tooltip_text = "星港勋章    ·    H 成就"
-	_regions.drill.tooltip_text = "冲击钻    ·    按住朝前钻\n鼠标左键凿岩，J 加方向键定向开凿。"
+	_regions.drill.tooltip_text = "冲击钻    ·    按住朝前钻\n鼠标左键凿岩，J 加方向键定向开凿。\n钻速 ×%.2f" % Game.attr("drill")
 	if _regions.has("aux"):
 		var unit=dive.support
 		_regions.aux.tooltip_text=unit.NAMES[unit.kit]+"　"+unit.summary()+"\n"+unit.tip(unit.kit,unit.level)
@@ -332,8 +341,7 @@ func _tooltips() -> void:
 		_regions.med.tooltip_text += "\n冷却剩余 %.1f 秒"%dive.repair_wait if dive.repair_wait>0 else "\n冷却 %.1f 秒"%dive.REPAIR_WAIT
 	_regions.air.tooltip_text = "2   氧气罐    ·    补充 60% 氧气"
 	_regions.bomb.tooltip_text = "3   爆破弹    ·    炸开附近岩层"
-	_regions.pack.tooltip_text = "B 背包    ·    E 拾取\n负重 %s / %d 千克     容量 %d / %d 格" % [
-		str(Game.weight()), int(Game.attr("weight")), Game.volume(), int(Game.attr("volume"))]
+	_regions.pack.tooltip_text = LoadMeter.tip()
 	_regions.map.tooltip_text = "Tab / M  ·  洞穴图与回收信标"
 	_regions["return"].tooltip_text = "R 收绳返航    ·    结束当天探索"
 	_regions.boss.tooltip_text = _title()
@@ -383,6 +391,30 @@ func _fraction() -> float:
 	return clampf(float(m.hp)/maxi(1,m.total),0.0,1.0)
 
 
+# Summoning is a deliberate action. A new shell never creates a
+# permanent target row or an invisible hit box over the world.
+func reveal_guard()->void:
+	if not _regions.has("conch") or _in_battle or dive.recovering:return
+	_shell_time=3.25
+	_guard_tools(0.)
+	queue_redraw()
+
+
+func _guard_tools(dt:float)->void:
+	if not _regions.has("conch"):return
+	if _in_battle or dive.recovering or not dive.card.is_empty():
+		_shell_time=0.
+	elif _active not in ["conch","conch_target"]:
+		_shell_time=maxf(0.,_shell_time-dt)
+	var shown:bool=_shell_time>0. and dive.fauna.free_guard.unlocked()
+	var y:=96.
+	if _regions.magazine.visible or dive.fauna.rhythm.left>0.:y+=46.
+	if _regions.has("aux"):y+=46.
+	for id in ["conch","conch_target"]:
+		_regions[id].visible=shown
+		_regions[id].position.y=y
+
+
 func tick(dt: float) -> void:
 	if "reef" in dive:_rail.visible=dive.card.is_empty() and dive.reef.performance()==null
 	var previous := _hand
@@ -395,18 +427,11 @@ func tick(dt: float) -> void:
 	_regions.magazine.visible=Game.Arsenal.Magazines.FEEDS.has(Game.s.weapon)
 	if _regions.has("aux"):
 		var busy: bool = _regions.magazine.visible or dive.fauna.rhythm.left > 0.
-		_regions.aux.position.y = 155.0 if busy else 109.0
+		_regions.aux.position.y = 142.0 if busy else 96.0
 	_opponent = _encounter()
 	_in_battle = _has_boss()
 	_lesson.tick(dive,dt,_in_battle)
-	if _regions.has("conch"):
-		var shown: bool = dive.fauna.free_guard.unlocked() and not _in_battle and not dive.recovering
-		var y := 110.
-		if _regions.magazine.visible or dive.fauna.rhythm.left > 0.: y += 46.
-		if _regions.has("aux"): y += 46.
-		for id in ["conch","conch_target"]:
-			_regions[id].visible = shown
-			_regions[id].position.y = y
+	_guard_tools(dt)
 	# Meter snapshots from the reef/convoy are new dictionaries every
 	# frame. Identity must survive a phase change, but never a new foe.
 	var key := BossDial.identity(_opponent) if _in_battle else ""
@@ -430,7 +455,6 @@ func tick(dt: float) -> void:
 	if _sample <= 0.0:
 		_sample = 0.16
 		_regions.boss.visible = _has_boss()
-		_weapon_label = dive.weapon_stats().get("mode", Game.item_name(Game.s.weapon))
 		_tooltips()
 	queue_redraw()
 
@@ -491,7 +515,7 @@ func _rhythm() -> void:
 		return
 	var ratio := clampf(r.left / r.GRACE, 0.0, 1.0)
 	var tone: Color = r.FINISH if r.streak >= 2 else r.COUNTER
-	var box := Rect2(188 if _regions.magazine.visible else 20, 110, 167, 36)
+	var box := Rect2(188 if _regions.magazine.visible else 20, 97, 167, 36)
 	var at := box.position + Vector2(0, 18)
 	Dial.cut(self, box, Color("081526e2"), 7)
 	Dial.caption(self, at + Vector2(33, 0), "连击", 15, Color("cde2ec"), 2)
@@ -562,7 +586,9 @@ func _bearing() -> void:
 func _tool(id: String, icon: String, at: Vector2, size: float, selected := false) -> void:
 	var hot := _active == id
 	Enamel.tile(self, at, selected, hot, id not in TOOLS)
-	Cast.item(self, at, icon, (size + (2.0 if hot else 0.0)) / 12.0)
+	# Preserve the lower-right key cap without hiding the edge of the weapon.
+	var center:=at-Vector2(3,3) if id in ["drill","weapon"] else at
+	Cast.item(self, center, icon, (size + (2.0 if hot else 0.0)) / 12.0)
 
 
 func _magazine() -> void:
@@ -591,25 +617,35 @@ func _magazine() -> void:
 		ALERT if slot.loaded==0 and slot.wait<=0 else Dial.WHITE)
 
 
+func _shortcut(at:Vector2, index:int, selected:bool)->void:
+	var center:=at+Vector2(20,20)
+	var key_rect:=Rect2(center-Vector2(11,11),Vector2(22,22))
+	var tint:=Enamel.GOLD if selected else Dial.PAPER
+	Dial.cut(self,key_rect.grow(1.),Enamel.INK,5.)
+	Dial.cut(self,key_rect,Enamel.BRASS if selected else Enamel.EDGE,4.)
+	Dial.cut(self,key_rect.grow(-1.),Color("251b1d") if selected else Enamel.INK,3.)
+	Dial.caption(self,center,SHORTCUTS[index],mini(18,figure_px(16)),tint)
+
+
 func _equipment() -> void:
 	_magazine()
-	var label := _weapon_label if _hand == "weapon" else "冲击钻"
-	var px := L10n.fit(UI.FONT, L10n.t(label), 326, figure_px(18))
-	Dial.caption(self, Vector2(187, 17), label, px, Enamel.GOLD, 5)
 	for i in TOOLS.size():
 		var id: String = TOOLS[i]
 		var key: String = Game.s.weapon if id == "weapon" else id
 		var at := _tool_at(i)
-		_tool(id, key, at, 49 if _hand == id else 42, _hand == id)
+		_tool(id, key, at, 46 if _hand == id else 41, _hand == id)
 		if id in SUPPLY:
 			if id=="med" and dive.repair_wait>0.0:
 				draw_arc(at,29.0,-PI*.5,-PI*.5+TAU*dive.repair_wait/dive.REPAIR_WAIT,40,ALERT,3,true)
 			var count := int(Game.s.consumables.get(id, 0))
-			Dial.readout(self, at + Vector2(17, 17), str(count), figure_px(18), Dial.WHITE if count > 0 else Color("b5bdc4"))
+			var number:=str(count)
+			var px:=L10n.fit(UI.FONT,number,38,mini(22,figure_px(18)))
+			Dial.readout(self,at+Vector2(-25,-18),number,px,Dial.WHITE if count>0 else Color("b5bdc4"),HORIZONTAL_ALIGNMENT_LEFT)
 		elif id == "weapon" and dive.strike_cooldown > 0:
 			var speed := maxf(.05,dive.strike_interval)
 			var fraction := clampf(dive.strike_cooldown / speed, 0.0, 1.0)
 			draw_arc(at, 31.0, -PI / 2.0, -PI / 2.0 + TAU * fraction, 48, Dial.CYAN, 2.5, true)
+		_shortcut(at,i,_hand==id)
 	for i in Game.s.modules.size():
 		var part:String=Game.s.modules[i]
 		var point:=_tool_at(1)+Vector2(22-44*i,-22)
@@ -620,20 +656,12 @@ func _equipment() -> void:
 	_tool("map", "map", MAP, 43)
 	_lesson.home(self, _active == "return", _regions["return"].button_pressed)
 	_tool("medals", "achievement", MEDALS, 44)
-	_tool("pack", "pack", BAG, 45)
+	LoadMeter.paint(self, _active == "pack", _regions.pack.button_pressed)
 	for cache in dive.caches:
 		if cache.kind == "lost" or cache.items.has("core"):
 			draw_circle(MAP + Vector2(18, -17), 6.0, Dial.BLACK)
 			draw_circle(MAP + Vector2(18, -17), 4.2, Dial.WARM if cache.items.has("core") else ALERT)
 			break
-	var weight: float = Game.weight() / Game.attr("weight")
-	var volume: int = Game.volume()
-	var capacity: int = int(Game.attr("volume"))
-	var full: bool = weight >= 1.0 or volume >= capacity
-	if weight >= 0.75:
-		draw_arc(BAG, 33, -0.98 * PI, -0.98 * PI + 0.96 * PI * weight, 32, ALERT if full else Dial.WARM, 3, true)
-	Dial.readout(self, Vector2(1374, 758), str(volume), 24, ALERT if full else Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(1376, 759), "/%d" % capacity, 19, Dial.FG, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _guardian() -> void:
@@ -811,6 +839,7 @@ func rebuild_card() -> void:
 	UI.clear(_dialogs)
 	var active: bool = not dive.card.is_empty()
 	_dialogs.visible = active
+	if active:_guard_tools(0.)
 	_rail.visible = not active
 	_active = ""
 	queue_redraw()

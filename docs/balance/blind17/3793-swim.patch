@@ -1,0 +1,10 @@
+--- a/tests/terminal_pilot.gd
++++ b/tests/terminal_pilot.gd
+@@ -68,2 +68,5 @@
+-			return {"steer":dir.x,"down":o.wet or o.grounded,"mine":Vector2.DOWN if o.grounded else Vector2(dir.x,0)}
+-		if dir.y<0 and o.vy>=0 and o.jet>.1:return {"jet":true}
++			return {"steer":dir.x,"down":o.wet and o.vy<3.,"mine":Vector2.DOWN if o.grounded else Vector2(dir.x,0)}
++		if dir.y<0 and o.vy>=0:
++			if o.jet>.1:return {"jet":true}
++			if o.wet or o.grounded:return {"jump":true,"mine":Vector2.UP}
++			return {"reel":true}

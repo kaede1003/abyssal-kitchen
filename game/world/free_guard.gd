@@ -49,12 +49,9 @@ func hint() -> String:
 	return "打断发光节甲后击头。横冲前上喷或收绳。"
 
 
-func grant(d) -> void:
+func grant(_d) -> void:
 	if not enabled or count()>=LIMIT:return
-	var first := not unlocked()
 	Game.s.tide_shell=count()+1
-	d.hud.float_text(d.actor+Vector2.UP*23,"唤潮螺 +1",TIDE)
-	if first:d.hint("获得唤潮螺  ·  5 选守卫，4 召唤",4.)
 	Sound.fx("pickup")
 
 
@@ -64,7 +61,7 @@ func cycle(d) -> void:
 		d.hint("下潜至 12 米可获得唤潮螺")
 		return
 	Game.s.tide_target=int(_key().substr(1))%16+1
-	d.hint("唤潮螺  ·  "+selection(),1.6)
+	d.hud.reveal_guard()
 
 
 func _reserved(f) -> bool:

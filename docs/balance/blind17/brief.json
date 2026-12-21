@@ -1,0 +1,478 @@
+{
+  "engine": "4.7.2",
+  "hz": 60,
+  "baseline": "bee40ec",
+  "planet": 42,
+  "seeds": [
+    107,
+    923,
+    3793,
+    7617
+  ],
+  "policies": [
+    {
+      "path": "tests/blind17/runner.gd",
+      "sha256": "74b11f75a4733b1100dd48ba34c62a234b323d4ddbb0804d4862f00a9cabf97b"
+    },
+    {
+      "path": "tests/blind17/approach.gd",
+      "sha256": "696ab39dda21c030a903aeb368aed9856ac5ec5cabd66a6816e152ff74d0cc97"
+    },
+    {
+      "path": "tests/blind17/observe.gd",
+      "sha256": "5420ff48010778aeab97351948ab8d90064a65f9cb2d1079160da7c5052aed47"
+    },
+    {
+      "path": "tests/blind17/meter.gd",
+      "sha256": "dd7b5e1f9a12ec80263d3ea9cefebadd73e3d339d9a29a1e462599d0002cfcc6"
+    },
+    {
+      "path": "tests/blind17/legacy.gd",
+      "sha256": "d2319f1828806f17bc5beb04fe342132002d71d7434df4be31af6f3190af4227"
+    },
+    {
+      "path": "tests/routes_pilot.gd",
+      "sha256": "962d4f0f792c1910ab17e85a6475bfd8b1edade6e3ef5a6f5f538cf37f413878"
+    },
+    {
+      "path": "tests/routes_legacy.gd",
+      "sha256": "6241d532bcf7b91802a4ffab69320b5f4e33ed42ba3c6a8bfb2a3698c9c3b4e1"
+    },
+    {
+      "path": "tests/terminal_pilot.gd",
+      "sha256": "57021cce4c64017a50b0620a07298dd9e488b235d2ef057edb1b0b8815042c25"
+    }
+  ],
+  "groups": {
+    "terminal": {
+      "from": 161,
+      "16": {
+        "count": 8,
+        "success": 8,
+        "returned": 8,
+        "statuses": {
+          "done": 8
+        },
+        "seconds": 687.42,
+        "selected": {
+          "count": 8,
+          "visited": 8,
+          "straight_pct": 85.835,
+          "coverage_pct": 3.847,
+          "span_median": 1.11,
+          "dig": 4017,
+          "straight": 3448,
+          "new": 2988,
+          "prior": 0,
+          "area": 77672,
+          "frames": 5625,
+          "active": 1917,
+          "walk": 42.06553955078125
+        }
+      },
+      "17": {
+        "count": 8,
+        "success": 7,
+        "returned": 8,
+        "statuses": {
+          "done": 7,
+          "task timeout": 1
+        },
+        "seconds": 932.88,
+        "selected": {
+          "count": 8,
+          "visited": 8,
+          "straight_pct": 26.698,
+          "coverage_pct": 7.966,
+          "span_median": 43.62,
+          "dig": 12514,
+          "straight": 3341,
+          "new": 6187,
+          "prior": 0,
+          "area": 77672,
+          "frames": 20451,
+          "active": 16743,
+          "walk": 705.6574462890586
+        }
+      }
+    },
+    "matched.terminal": {
+      "from": 161,
+      "16": {
+        "count": 7,
+        "success": 7,
+        "returned": 7,
+        "statuses": {
+          "done": 7
+        },
+        "seconds": 609.43,
+        "selected": {
+          "count": 7,
+          "visited": 7,
+          "straight_pct": 84.911,
+          "coverage_pct": 3.839,
+          "span_median": 2.23,
+          "dig": 3771,
+          "straight": 3202,
+          "new": 2643,
+          "prior": 0,
+          "area": 68847,
+          "frames": 5003,
+          "active": 1542,
+          "walk": 42.06546630859375
+        }
+      },
+      "17": {
+        "count": 7,
+        "success": 7,
+        "returned": 7,
+        "statuses": {
+          "done": 7
+        },
+        "seconds": 761.58,
+        "selected": {
+          "count": 7,
+          "visited": 7,
+          "straight_pct": 30.55,
+          "coverage_pct": 8.122,
+          "span_median": 43.8,
+          "dig": 10131,
+          "straight": 3095,
+          "new": 5592,
+          "prior": 0,
+          "area": 68847,
+          "frames": 14204,
+          "active": 10743,
+          "walk": 653.8776306152329
+        }
+      }
+    },
+    "stations": {
+      "from": 101,
+      "16": {
+        "count": 8,
+        "success": 7,
+        "returned": 8,
+        "statuses": {
+          "done": 7,
+          "task timeout": 1
+        },
+        "seconds": 587.88,
+        "selected": {
+          "count": 8,
+          "visited": 8,
+          "straight_pct": 59.486,
+          "coverage_pct": 3.874,
+          "span_median": 13.76,
+          "dig": 10189,
+          "straight": 6061,
+          "new": 6785,
+          "prior": 0,
+          "area": 175144,
+          "frames": 17067,
+          "active": 9983,
+          "walk": 225.6867553710937
+        }
+      },
+      "17": {
+        "count": 8,
+        "success": 5,
+        "returned": 8,
+        "statuses": {
+          "done": 5,
+          "task timeout": 3
+        },
+        "seconds": 877.23,
+        "selected": {
+          "count": 8,
+          "visited": 8,
+          "straight_pct": 21.999,
+          "coverage_pct": 6.266,
+          "span_median": 46.82,
+          "dig": 27551,
+          "straight": 6061,
+          "new": 10975,
+          "prior": 0,
+          "area": 175144,
+          "frames": 34428,
+          "active": 27344,
+          "walk": 773.9099258422652
+        }
+      }
+    },
+    "matched.stations": {
+      "from": 101,
+      "16": {
+        "count": 4,
+        "success": 4,
+        "returned": 4,
+        "statuses": {
+          "done": 4
+        },
+        "seconds": 245.7,
+        "selected": {
+          "count": 4,
+          "visited": 4,
+          "straight_pct": 60.722,
+          "coverage_pct": 3.815,
+          "span_median": 13.87,
+          "dig": 4850,
+          "straight": 2945,
+          "new": 3341,
+          "prior": 0,
+          "area": 87572,
+          "frames": 5538,
+          "active": 2124,
+          "walk": 113.47231445312492
+        }
+      },
+      "17": {
+        "count": 4,
+        "success": 4,
+        "returned": 4,
+        "statuses": {
+          "done": 4
+        },
+        "seconds": 329.05,
+        "selected": {
+          "count": 4,
+          "visited": 4,
+          "straight_pct": 30.958,
+          "coverage_pct": 5.534,
+          "span_median": 47.22,
+          "dig": 9513,
+          "straight": 2945,
+          "new": 4846,
+          "prior": 0,
+          "area": 87572,
+          "frames": 10539,
+          "active": 7125,
+          "walk": 358.0972320556673
+        }
+      }
+    },
+    "126": {
+      "from": 101,
+      "16": {
+        "count": 4,
+        "success": 4,
+        "returned": 4,
+        "statuses": {
+          "done": 4
+        },
+        "seconds": 212.1,
+        "selected": {
+          "count": 4,
+          "visited": 4,
+          "straight_pct": 99.562,
+          "coverage_pct": 4.19,
+          "span_median": 0.14,
+          "dig": 2740,
+          "straight": 2728,
+          "new": 2283,
+          "prior": 0,
+          "area": 54484,
+          "frames": 3097,
+          "active": 124,
+          "walk": 16.300152587890626
+        }
+      },
+      "17": {
+        "count": 4,
+        "success": 4,
+        "returned": 4,
+        "statuses": {
+          "done": 4
+        },
+        "seconds": 212.1,
+        "selected": {
+          "count": 4,
+          "visited": 4,
+          "straight_pct": 99.562,
+          "coverage_pct": 4.19,
+          "span_median": 0.14,
+          "dig": 2740,
+          "straight": 2728,
+          "new": 2283,
+          "prior": 0,
+          "area": 54484,
+          "frames": 3097,
+          "active": 124,
+          "walk": 16.300152587890626
+        }
+      }
+    }
+  },
+  "failures": [
+    {
+      "version": 16,
+      "goal": 206,
+      "relief": 923,
+      "status": "task timeout",
+      "returned": true,
+      "frames": 8649
+    },
+    {
+      "version": 17,
+      "goal": 206,
+      "relief": 3793,
+      "status": "task timeout",
+      "returned": true,
+      "frames": 8754
+    },
+    {
+      "version": 17,
+      "goal": 207,
+      "relief": 107,
+      "status": "task timeout",
+      "returned": true,
+      "frames": 9580
+    },
+    {
+      "version": 17,
+      "goal": 207,
+      "relief": 3793,
+      "status": "task timeout",
+      "returned": true,
+      "frames": 9689
+    },
+    {
+      "version": 17,
+      "goal": 208,
+      "relief": 3793,
+      "status": "task timeout",
+      "returned": true,
+      "frames": 10278
+    }
+  ],
+  "diagnostics": [
+    {
+      "case": "旧版井口预试",
+      "version": 16,
+      "goal": 208,
+      "relief": 107,
+      "status": "done",
+      "returned": true,
+      "frames": 3574
+    },
+    {
+      "case": "旧版井口预试",
+      "version": 16,
+      "goal": 181,
+      "relief": 107,
+      "status": "done",
+      "returned": true,
+      "frames": 3734
+    },
+    {
+      "case": "旧版接近时限预试",
+      "version": 16,
+      "goal": 208,
+      "relief": 107,
+      "status": "approach timeout",
+      "returned": true,
+      "frames": 6000
+    },
+    {
+      "case": "旧版发行模板核对",
+      "version": 16,
+      "goal": 206,
+      "relief": 107,
+      "status": "done",
+      "returned": true,
+      "frames": 3410
+    },
+    {
+      "case": "厨房向上破障复测",
+      "version": 17,
+      "goal": 208,
+      "relief": 3793,
+      "status": "task timeout",
+      "returned": true,
+      "frames": 10278
+    },
+    {
+      "case": "厨房水中调平复测",
+      "version": 17,
+      "goal": 208,
+      "relief": 3793,
+      "status": "done",
+      "returned": true,
+      "frames": 6267
+    },
+    {
+      "case": "星盘纠偏复测",
+      "version": 17,
+      "goal": 206,
+      "relief": 3793,
+      "status": "done",
+      "returned": true,
+      "frames": 4355
+    },
+    {
+      "case": "列车纠偏复测",
+      "version": 17,
+      "goal": 207,
+      "relief": 107,
+      "status": "done",
+      "returned": true,
+      "frames": 4804
+    },
+    {
+      "case": "列车回程复测",
+      "version": 17,
+      "goal": 207,
+      "relief": 3793,
+      "status": "done",
+      "returned": true,
+      "frames": 5385
+    }
+  ],
+  "frozen": {
+    "version": "0.17.0",
+    "commit": "87bde97",
+    "identical": 8,
+    "repeat": [
+      {
+        "goal": 181,
+        "relief": 107,
+        "changed": []
+      },
+      {
+        "goal": 181,
+        "relief": 923,
+        "changed": []
+      },
+      {
+        "goal": 181,
+        "relief": 3793,
+        "changed": []
+      },
+      {
+        "goal": 181,
+        "relief": 7617,
+        "changed": []
+      },
+      {
+        "goal": 208,
+        "relief": 107,
+        "changed": []
+      },
+      {
+        "goal": 208,
+        "relief": 923,
+        "changed": []
+      },
+      {
+        "goal": 208,
+        "relief": 3793,
+        "changed": []
+      },
+      {
+        "goal": 208,
+        "relief": 7617,
+        "changed": []
+      }
+    ]
+  }
+}

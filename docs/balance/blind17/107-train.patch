@@ -1,0 +1,5 @@
+--- a/tests/routes_pilot.gd
++++ b/tests/routes_pilot.gd
+@@ -23 +23 @@
+-		if absf(o.x-station_x)<9.:return {"reel":true}
++		if (not x or o.sign.phase!="track") and absf(o.x-station_x)<9.:return {"reel":true}

@@ -1,0 +1,3878 @@
+{
+  "items": [
+    "crystal",
+    "chip",
+    "relic"
+  ],
+  "offer_count": 23,
+  "old_ceiling": [
+    89,
+    53,
+    9
+  ],
+  "new_ceiling": [
+    35,
+    17,
+    3
+  ],
+  "fixed_orders": {
+    "野外": {
+      "bag": [
+        7,
+        9,
+        2
+      ],
+      "stages": [
+        {
+          "day": 3,
+          "seed": 42,
+          "digest": "5e3dc48cfe916a8f7f4fc2e23ac9812ecb1ace32d30124d85baf520f97598e2d",
+          "paid": [],
+          "old": [
+            0,
+            0,
+            0
+          ],
+          "new": [
+            0,
+            0,
+            0
+          ],
+          "stock": [
+            2,
+            1,
+            0
+          ],
+          "projected": [
+            2,
+            1,
+            0
+          ],
+          "without_reports": [
+            2,
+            1,
+            0
+          ]
+        },
+        {
+          "day": 8,
+          "seed": 42,
+          "digest": "aeac195f70ff8a038afaf8f3ea783115330aa8356349851166f5500d28553412",
+          "paid": [],
+          "old": [
+            0,
+            0,
+            0
+          ],
+          "new": [
+            0,
+            0,
+            0
+          ],
+          "stock": [
+            3,
+            1,
+            0
+          ],
+          "projected": [
+            3,
+            1,
+            0
+          ],
+          "without_reports": [
+            3,
+            1,
+            0
+          ]
+        },
+        {
+          "day": 17,
+          "seed": 42,
+          "digest": "75d62a5701d09be5b468b2350f9db24f7871d96a3798c9705317f6d861418da0",
+          "paid": [
+            "event/rescue",
+            "event/tune",
+            "event/fossil",
+            "elite/26",
+            "harvest/pearls"
+          ],
+          "old": [
+            13,
+            2,
+            0
+          ],
+          "new": [
+            8,
+            2,
+            0
+          ],
+          "stock": [
+            1,
+            3,
+            0
+          ],
+          "projected": [
+            -4,
+            3,
+            0
+          ],
+          "without_reports": [
+            -12,
+            1,
+            0
+          ]
+        },
+        {
+          "day": 21,
+          "seed": 42,
+          "digest": "a87abe50e3522df0a790582d59d572b386c044325c2e7dccdf635e6dc7bb431a",
+          "paid": [
+            "event/rescue",
+            "event/tune",
+            "event/fossil",
+            "elite/26",
+            "harvest/pearls",
+            "elite/58",
+            "event/forge",
+            "harvest/antitoxin"
+          ],
+          "old": [
+            26,
+            10,
+            0
+          ],
+          "new": [
+            14,
+            5,
+            0
+          ],
+          "stock": [
+            1,
+            6,
+            0
+          ],
+          "projected": [
+            -11,
+            1,
+            0
+          ],
+          "without_reports": [
+            -25,
+            -4,
+            0
+          ]
+        },
+        {
+          "day": 28,
+          "seed": 42,
+          "digest": "8a8a2d76421634a694e23ce7a409ebad867fd2fc1428634886c26148931f8bf8",
+          "paid": [
+            "event/rescue",
+            "event/tune",
+            "event/fossil",
+            "elite/26",
+            "harvest/pearls",
+            "elite/58",
+            "event/forge",
+            "harvest/antitoxin",
+            "event/pollinate",
+            "event/jet",
+            "event/cargo",
+            "event/lens",
+            "elite/92"
+          ],
+          "old": [
+            49,
+            27,
+            2
+          ],
+          "new": [
+            22,
+            10,
+            1
+          ],
+          "stock": [
+            1,
+            16,
+            2
+          ],
+          "projected": [
+            -26,
+            -1,
+            1
+          ],
+          "without_reports": [
+            -48,
+            -11,
+            0
+          ]
+        }
+      ]
+    },
+    "厨房": {
+      "bag": [
+        6,
+        5,
+        2
+      ],
+      "stages": [
+        {
+          "day": 3,
+          "seed": 42,
+          "digest": "891c91a8e00d1ad8818d074ad1a30ece7f9a2dec95ec05f43019cfa0c51d6f66",
+          "paid": [],
+          "old": [
+            0,
+            0,
+            0
+          ],
+          "new": [
+            0,
+            0,
+            0
+          ],
+          "stock": [
+            2,
+            1,
+            0
+          ],
+          "projected": [
+            2,
+            1,
+            0
+          ],
+          "without_reports": [
+            2,
+            1,
+            0
+          ]
+        },
+        {
+          "day": 7,
+          "seed": 42,
+          "digest": "80488801f733043f4784224788eb8ebef196c0febd68b61e17ebb848164d7acc",
+          "paid": [
+            "event/rescue",
+            "dish/dawn",
+            "elite/26"
+          ],
+          "old": [
+            5,
+            0,
+            0
+          ],
+          "new": [
+            5,
+            0,
+            0
+          ],
+          "stock": [
+            8,
+            1,
+            0
+          ],
+          "projected": [
+            8,
+            1,
+            0
+          ],
+          "without_reports": [
+            3,
+            1,
+            0
+          ]
+        },
+        {
+          "day": 15,
+          "seed": 42,
+          "digest": "e9efceecee91247e84c9a83d5edbea3d2456b25c3c5c6449a9ee47d05a58f8e3",
+          "paid": [
+            "event/rescue",
+            "dish/dawn",
+            "elite/26",
+            "event/tune",
+            "event/fossil",
+            "event/pollinate",
+            "harvest/pearls",
+            "dish/shell",
+            "elite/58"
+          ],
+          "old": [
+            23,
+            7,
+            2
+          ],
+          "new": [
+            13,
+            4,
+            1
+          ],
+          "stock": [
+            11,
+            7,
+            2
+          ],
+          "projected": [
+            1,
+            4,
+            1
+          ],
+          "without_reports": [
+            -12,
+            0,
+            0
+          ]
+        },
+        {
+          "day": 18,
+          "seed": 42,
+          "digest": "d00acabd4dc03269bba7ee1fa3bc2cc15b45fbea3a1ee63015d54121c6104ad8",
+          "paid": [
+            "event/rescue",
+            "dish/dawn",
+            "elite/26",
+            "event/tune",
+            "event/fossil",
+            "event/pollinate",
+            "harvest/pearls",
+            "dish/shell",
+            "elite/58",
+            "harvest/antitoxin"
+          ],
+          "old": [
+            28,
+            10,
+            2
+          ],
+          "new": [
+            15,
+            5,
+            1
+          ],
+          "stock": [
+            2,
+            4,
+            2
+          ],
+          "projected": [
+            -11,
+            -1,
+            1
+          ],
+          "without_reports": [
+            -26,
+            -6,
+            0
+          ]
+        },
+        {
+          "day": 24,
+          "seed": 42,
+          "digest": "978e408491205de6c32822fce3172720811dad2b7e5aadb957f01eff817ad03e",
+          "paid": [
+            "event/rescue",
+            "dish/dawn",
+            "elite/26",
+            "event/tune",
+            "event/fossil",
+            "event/pollinate",
+            "harvest/pearls",
+            "dish/shell",
+            "elite/58",
+            "harvest/antitoxin",
+            "event/jet",
+            "elite/92",
+            "event/cargo",
+            "harvest/cinder",
+            "dish/ember"
+          ],
+          "old": [
+            55,
+            30,
+            2
+          ],
+          "new": [
+            23,
+            10,
+            1
+          ],
+          "stock": [
+            6,
+            15,
+            2
+          ],
+          "projected": [
+            -26,
+            -5,
+            1
+          ],
+          "without_reports": [
+            -49,
+            -15,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "story": {
+    "M16": {
+      "seed": 42,
+      "dives": 51,
+      "earned": [
+        104,
+        71,
+        25
+      ],
+      "spent": [
+        52,
+        24,
+        2
+      ],
+      "stock": [
+        52,
+        47,
+        23
+      ],
+      "totals": {
+        "haul": [
+          36,
+          24,
+          21
+        ],
+        "guards": [
+          30,
+          15,
+          0
+        ],
+        "assays": [
+          1,
+          0,
+          0
+        ],
+        "cores": [
+          0,
+          0,
+          0
+        ],
+        "inlays": [
+          21,
+          11,
+          1
+        ],
+        "chapters": [
+          16,
+          19,
+          3
+        ],
+        "districts": [
+          0,
+          2,
+          0
+        ],
+        "reports": [
+          0,
+          0,
+          0
+        ],
+        "equipment": [
+          47,
+          23,
+          1
+        ],
+        "ship": [
+          3,
+          0,
+          1
+        ],
+        "reef": [
+          2,
+          1,
+          0
+        ],
+        "rig": [
+          0,
+          0,
+          0
+        ],
+        "boost": [
+          0,
+          0,
+          0
+        ]
+      },
+      "guards": [
+        "B001",
+        "B002",
+        "B003",
+        "B004",
+        "B005",
+        "B006",
+        "B007",
+        "B008",
+        "B009",
+        "B010",
+        "B011",
+        "B012",
+        "B013",
+        "B015",
+        "B016"
+      ],
+      "cores": {},
+      "samples": {
+        "40": {
+          "day": 11,
+          "stock": [
+            11,
+            2,
+            4
+          ],
+          "reports": [
+            0,
+            0,
+            0
+          ]
+        },
+        "80": {
+          "day": 20,
+          "stock": [
+            12,
+            6,
+            8
+          ],
+          "reports": [
+            0,
+            0,
+            0
+          ]
+        },
+        "100": {
+          "day": 26,
+          "stock": [
+            1,
+            4,
+            8
+          ],
+          "reports": [
+            0,
+            0,
+            0
+          ]
+        },
+        "120": {
+          "day": 27,
+          "stock": [
+            6,
+            9,
+            11
+          ],
+          "reports": [
+            0,
+            0,
+            0
+          ]
+        },
+        "140": {
+          "day": 30,
+          "stock": [
+            12,
+            17,
+            16
+          ],
+          "reports": [
+            0,
+            0,
+            0
+          ]
+        },
+        "160": {
+          "day": 50,
+          "stock": [
+            52,
+            47,
+            23
+          ],
+          "reports": [
+            0,
+            0,
+            0
+          ]
+        },
+        "180": {
+          "day": 51,
+          "stock": [
+            52,
+            47,
+            23
+          ],
+          "reports": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "orders": [],
+      "old_quotes": [
+        0,
+        0,
+        0
+      ],
+      "without_orders_gap": [
+        0,
+        0,
+        0
+      ],
+      "entries": [
+        {
+          "part": 2,
+          "day": 1,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            2,
+            0,
+            0
+          ]
+        },
+        {
+          "part": 7,
+          "day": 2,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              1
+            ],
+            "inlays": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            5,
+            0,
+            1
+          ]
+        },
+        {
+          "part": 13,
+          "day": 3,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            5,
+            0,
+            1
+          ]
+        },
+        {
+          "part": 18,
+          "day": 4,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            5,
+            0,
+            1
+          ]
+        },
+        {
+          "part": 23,
+          "day": 5,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            5,
+            0,
+            1
+          ]
+        },
+        {
+          "part": 32,
+          "day": 6,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            7,
+            1,
+            1
+          ]
+        },
+        {
+          "part": 38,
+          "day": 7,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              1
+            ],
+            "inlays": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            10,
+            1,
+            2
+          ]
+        },
+        {
+          "part": 49,
+          "day": 8,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            10,
+            1,
+            2
+          ]
+        },
+        {
+          "part": 58,
+          "day": 9,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              1,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            9,
+            0,
+            2
+          ]
+        },
+        {
+          "part": 60,
+          "day": 9,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              2,
+              1,
+              2
+            ],
+            "inlays": [
+              2,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            13,
+            3,
+            4
+          ]
+        },
+        {
+          "part": 67,
+          "day": 10,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            15,
+            3,
+            4
+          ]
+        },
+        {
+          "part": 72,
+          "day": 11,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            13,
+            3,
+            4
+          ]
+        },
+        {
+          "part": 73,
+          "day": 11,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            11,
+            2,
+            4
+          ]
+        },
+        {
+          "part": 75,
+          "day": 11,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            11,
+            2,
+            4
+          ]
+        },
+        {
+          "part": 81,
+          "day": 12,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              0,
+              1
+            ]
+          },
+          "stock": [
+            11,
+            2,
+            5
+          ]
+        },
+        {
+          "part": 86,
+          "day": 13,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            9,
+            2,
+            5
+          ]
+        },
+        {
+          "part": 89,
+          "day": 13,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            7,
+            2,
+            5
+          ]
+        },
+        {
+          "part": 90,
+          "day": 13,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            6,
+            2,
+            5
+          ]
+        },
+        {
+          "part": 92,
+          "day": 13,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              1
+            ],
+            "inlays": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            10,
+            2,
+            6
+          ]
+        },
+        {
+          "part": 98,
+          "day": 14,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              1,
+              1
+            ],
+            "inlays": [
+              0,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            10,
+            5,
+            7
+          ]
+        },
+        {
+          "part": 107,
+          "day": 15,
+          "action": "dive",
+          "lines": {
+            "assays": [
+              1,
+              0,
+              0
+            ],
+            "chapters": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            14,
+            5,
+            7
+          ]
+        },
+        {
+          "part": 113,
+          "day": 16,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            14,
+            5,
+            7
+          ]
+        },
+        {
+          "part": 118,
+          "day": 17,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            13,
+            5,
+            7
+          ]
+        },
+        {
+          "part": 122,
+          "day": 17,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            11,
+            5,
+            7
+          ]
+        },
+        {
+          "part": 123,
+          "day": 17,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            10,
+            5,
+            7
+          ]
+        },
+        {
+          "part": 125,
+          "day": 17,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            8,
+            5,
+            7
+          ]
+        },
+        {
+          "part": 127,
+          "day": 17,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            8,
+            6,
+            7
+          ]
+        },
+        {
+          "part": 134,
+          "day": 18,
+          "action": "repair",
+          "lines": {
+            "ship": [
+              1,
+              0,
+              1
+            ]
+          },
+          "stock": [
+            7,
+            6,
+            6
+          ]
+        },
+        {
+          "part": 136,
+          "day": 18,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              3,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            4,
+            5,
+            6
+          ]
+        },
+        {
+          "part": 138,
+          "day": 18,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            2,
+            5,
+            6
+          ]
+        },
+        {
+          "part": 140,
+          "day": 18,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              1
+            ],
+            "inlays": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            6,
+            5,
+            7
+          ]
+        },
+        {
+          "part": 146,
+          "day": 19,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              1
+            ],
+            "inlays": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            9,
+            5,
+            8
+          ]
+        },
+        {
+          "part": 153,
+          "day": 20,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              3,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            12,
+            6,
+            8
+          ]
+        },
+        {
+          "part": 159,
+          "day": 21,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            12,
+            6,
+            8
+          ]
+        },
+        {
+          "part": 166,
+          "day": 22,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            10,
+            5,
+            8
+          ]
+        },
+        {
+          "part": 167,
+          "day": 22,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              3,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            7,
+            4,
+            8
+          ]
+        },
+        {
+          "part": 168,
+          "day": 22,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            6,
+            4,
+            8
+          ]
+        },
+        {
+          "part": 169,
+          "day": 22,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            6,
+            3,
+            8
+          ]
+        },
+        {
+          "part": 170,
+          "day": 22,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            4,
+            2,
+            8
+          ]
+        },
+        {
+          "part": 171,
+          "day": 22,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              1,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            3,
+            1,
+            8
+          ]
+        },
+        {
+          "part": 173,
+          "day": 22,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              0,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            3,
+            3,
+            8
+          ]
+        },
+        {
+          "part": 180,
+          "day": 23,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            3,
+            3,
+            8
+          ]
+        },
+        {
+          "part": 186,
+          "day": 24,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            3,
+            3,
+            8
+          ]
+        },
+        {
+          "part": 193,
+          "day": 25,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            4,
+            3,
+            8
+          ]
+        },
+        {
+          "part": 197,
+          "day": 25,
+          "action": "dinner",
+          "lines": {
+            "districts": [
+              0,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            4,
+            5,
+            8
+          ]
+        },
+        {
+          "part": 198,
+          "day": 26,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              0,
+              2,
+              1
+            ]
+          },
+          "stock": [
+            4,
+            3,
+            7
+          ]
+        },
+        {
+          "part": 199,
+          "day": 26,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              3,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            2,
+            7
+          ]
+        },
+        {
+          "part": 201,
+          "day": 26,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              0,
+              2,
+              1
+            ]
+          },
+          "stock": [
+            1,
+            4,
+            8
+          ]
+        },
+        {
+          "part": 207,
+          "day": 27,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              0,
+              3,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            1,
+            8
+          ]
+        },
+        {
+          "part": 210,
+          "day": 27,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              5,
+              3,
+              3
+            ],
+            "inlays": [
+              0,
+              5,
+              0
+            ]
+          },
+          "stock": [
+            6,
+            9,
+            11
+          ]
+        },
+        {
+          "part": 216,
+          "day": 28,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              4,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            2,
+            7,
+            11
+          ]
+        },
+        {
+          "part": 218,
+          "day": 28,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              1
+            ],
+            "inlays": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            5,
+            8,
+            12
+          ]
+        },
+        {
+          "part": 224,
+          "day": 29,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              5,
+              1
+            ],
+            "inlays": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            7,
+            13,
+            13
+          ]
+        },
+        {
+          "part": 231,
+          "day": 30,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              5,
+              3,
+              2
+            ],
+            "inlays": [
+              0,
+              1,
+              1
+            ]
+          },
+          "stock": [
+            12,
+            17,
+            16
+          ]
+        },
+        {
+          "part": 236,
+          "day": 31,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            12,
+            16,
+            16
+          ]
+        },
+        {
+          "part": 237,
+          "day": 31,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            10,
+            15,
+            16
+          ]
+        },
+        {
+          "part": 238,
+          "day": 31,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              3,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            7,
+            14,
+            16
+          ]
+        },
+        {
+          "part": 239,
+          "day": 31,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            7,
+            13,
+            16
+          ]
+        },
+        {
+          "part": 241,
+          "day": 31,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            7,
+            14,
+            16
+          ]
+        },
+        {
+          "part": 248,
+          "day": 32,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              1,
+              0
+            ],
+            "chapters": [
+              0,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            7,
+            17,
+            16
+          ]
+        },
+        {
+          "part": 255,
+          "day": 33,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              0,
+              1,
+              2
+            ]
+          },
+          "stock": [
+            7,
+            18,
+            18
+          ]
+        },
+        {
+          "part": 262,
+          "day": 34,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              0,
+              3,
+              0
+            ]
+          },
+          "stock": [
+            7,
+            21,
+            18
+          ]
+        },
+        {
+          "part": 270,
+          "day": 35,
+          "action": "dive",
+          "lines": {
+            "guards": [
+              6,
+              3,
+              0
+            ],
+            "haul": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            13,
+            25,
+            18
+          ]
+        },
+        {
+          "part": 277,
+          "day": 36,
+          "action": "dive",
+          "lines": {
+            "guards": [
+              6,
+              3,
+              0
+            ],
+            "haul": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            22,
+            28,
+            18
+          ]
+        },
+        {
+          "part": 284,
+          "day": 37,
+          "action": "dive",
+          "lines": {
+            "guards": [
+              6,
+              3,
+              0
+            ],
+            "haul": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            31,
+            31,
+            18
+          ]
+        },
+        {
+          "part": 292,
+          "day": 38,
+          "action": "dive",
+          "lines": {
+            "guards": [
+              6,
+              3,
+              0
+            ],
+            "haul": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            40,
+            34,
+            18
+          ]
+        },
+        {
+          "part": 298,
+          "day": 39,
+          "action": "dive",
+          "lines": {
+            "guards": [
+              6,
+              3,
+              0
+            ],
+            "haul": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            49,
+            37,
+            18
+          ]
+        },
+        {
+          "part": 306,
+          "day": 40,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              0,
+              1
+            ]
+          },
+          "stock": [
+            49,
+            37,
+            19
+          ]
+        },
+        {
+          "part": 312,
+          "day": 41,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              1,
+              1
+            ]
+          },
+          "stock": [
+            50,
+            38,
+            20
+          ]
+        },
+        {
+          "part": 320,
+          "day": 42,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              1,
+              1
+            ]
+          },
+          "stock": [
+            51,
+            39,
+            21
+          ]
+        },
+        {
+          "part": 328,
+          "day": 43,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            53,
+            40,
+            21
+          ]
+        },
+        {
+          "part": 334,
+          "day": 44,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              2,
+              0
+            ],
+            "chapters": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            55,
+            43,
+            21
+          ]
+        },
+        {
+          "part": 339,
+          "day": 44,
+          "action": "dinner",
+          "lines": {
+            "reef": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            53,
+            42,
+            21
+          ]
+        },
+        {
+          "part": 341,
+          "day": 45,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              0
+            ],
+            "chapters": [
+              0,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            54,
+            44,
+            21
+          ]
+        },
+        {
+          "part": 347,
+          "day": 46,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              1,
+              0
+            ],
+            "chapters": [
+              2,
+              3,
+              0
+            ]
+          },
+          "stock": [
+            56,
+            48,
+            21
+          ]
+        },
+        {
+          "part": 355,
+          "day": 47,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              0,
+              1
+            ]
+          },
+          "stock": [
+            56,
+            48,
+            22
+          ]
+        },
+        {
+          "part": 363,
+          "day": 48,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              1,
+              1
+            ],
+            "inlays": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            59,
+            49,
+            23
+          ]
+        },
+        {
+          "part": 371,
+          "day": 49,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            59,
+            50,
+            23
+          ]
+        },
+        {
+          "part": 378,
+          "day": 50,
+          "action": "repair",
+          "lines": {
+            "ship": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            57,
+            50,
+            23
+          ]
+        },
+        {
+          "part": 379,
+          "day": 50,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              5,
+              3,
+              0
+            ]
+          },
+          "stock": [
+            52,
+            47,
+            23
+          ]
+        },
+        {
+          "part": 381,
+          "day": 50,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            52,
+            47,
+            23
+          ]
+        },
+        {
+          "part": 388,
+          "day": 51,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            52,
+            47,
+            23
+          ]
+        }
+      ]
+    },
+    "M17": {
+      "seed": 42,
+      "dives": 46,
+      "earned": [
+        88,
+        56,
+        11
+      ],
+      "spent": [
+        58,
+        39,
+        10
+      ],
+      "stock": [
+        30,
+        17,
+        1
+      ],
+      "totals": {
+        "haul": [
+          24,
+          18,
+          7
+        ],
+        "guards": [
+          3,
+          2,
+          0
+        ],
+        "assays": [
+          3,
+          2,
+          1
+        ],
+        "cores": [
+          21,
+          7,
+          0
+        ],
+        "inlays": [
+          8,
+          2,
+          0
+        ],
+        "chapters": [
+          16,
+          19,
+          3
+        ],
+        "districts": [
+          0,
+          2,
+          0
+        ],
+        "reports": [
+          13,
+          4,
+          0
+        ],
+        "equipment": [
+          47,
+          23,
+          1
+        ],
+        "ship": [
+          3,
+          0,
+          1
+        ],
+        "reef": [
+          2,
+          1,
+          0
+        ],
+        "rig": [
+          0,
+          11,
+          6
+        ],
+        "boost": [
+          6,
+          4,
+          2
+        ]
+      },
+      "guards": [
+        "B001",
+        "B002",
+        "B003",
+        "B004",
+        "B005",
+        "B006",
+        "B007",
+        "B008",
+        "B009",
+        "B010",
+        "B011",
+        "B012",
+        "B013",
+        "B015",
+        "B016"
+      ],
+      "cores": {
+        "0": {
+          "day": 1,
+          "depth": 8
+        },
+        "2": {
+          "day": 11,
+          "depth": 45
+        },
+        "1": {
+          "day": 13,
+          "depth": 27
+        },
+        "3": {
+          "day": 17,
+          "depth": 75
+        },
+        "4": {
+          "day": 24,
+          "depth": 86
+        },
+        "5": {
+          "day": 29,
+          "depth": 118
+        },
+        "6": {
+          "day": 30,
+          "depth": 134
+        },
+        "8": {
+          "day": 45,
+          "depth": 166
+        }
+      },
+      "samples": {
+        "40": {
+          "day": 9,
+          "stock": [
+            7,
+            0,
+            1
+          ],
+          "reports": [
+            0,
+            0,
+            0
+          ]
+        },
+        "80": {
+          "day": 15,
+          "stock": [
+            3,
+            3,
+            1
+          ],
+          "reports": [
+            3,
+            1,
+            0
+          ]
+        },
+        "100": {
+          "day": 22,
+          "stock": [
+            1,
+            4,
+            1
+          ],
+          "reports": [
+            11,
+            3,
+            0
+          ]
+        },
+        "120": {
+          "day": 26,
+          "stock": [
+            2,
+            3,
+            2
+          ],
+          "reports": [
+            11,
+            3,
+            0
+          ]
+        },
+        "140": {
+          "day": 41,
+          "stock": [
+            30,
+            14,
+            1
+          ],
+          "reports": [
+            13,
+            4,
+            0
+          ]
+        },
+        "160": {
+          "day": 45,
+          "stock": [
+            33,
+            16,
+            2
+          ],
+          "reports": [
+            13,
+            4,
+            0
+          ]
+        },
+        "180": {
+          "day": 46,
+          "stock": [
+            30,
+            17,
+            1
+          ],
+          "reports": [
+            13,
+            4,
+            0
+          ]
+        }
+      },
+      "orders": [
+        "event/fossil",
+        "event/rescue",
+        "elite/26",
+        "elite/58",
+        "harvest/pearls",
+        "event/jet",
+        "event/cargo"
+      ],
+      "old_quotes": [
+        27,
+        11,
+        0
+      ],
+      "without_orders_gap": [
+        13,
+        3,
+        0
+      ],
+      "entries": [
+        {
+          "part": 2,
+          "day": 1,
+          "action": "dive",
+          "lines": {
+            "cores": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            0,
+            0
+          ]
+        },
+        {
+          "part": 7,
+          "day": 2,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            1,
+            0,
+            0
+          ]
+        },
+        {
+          "part": 12,
+          "day": 3,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            1,
+            0,
+            0
+          ]
+        },
+        {
+          "part": 18,
+          "day": 4,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            1,
+            0,
+            0
+          ]
+        },
+        {
+          "part": 27,
+          "day": 5,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              1
+            ],
+            "inlays": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            4,
+            0,
+            1
+          ]
+        },
+        {
+          "part": 35,
+          "day": 6,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            6,
+            1,
+            1
+          ]
+        },
+        {
+          "part": 45,
+          "day": 7,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            6,
+            1,
+            1
+          ]
+        },
+        {
+          "part": 55,
+          "day": 8,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              1,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            5,
+            0,
+            1
+          ]
+        },
+        {
+          "part": 59,
+          "day": 8,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            7,
+            0,
+            1
+          ]
+        },
+        {
+          "part": 65,
+          "day": 9,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            7,
+            0,
+            1
+          ]
+        },
+        {
+          "part": 71,
+          "day": 10,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              0,
+              1
+            ]
+          },
+          "stock": [
+            7,
+            0,
+            2
+          ]
+        },
+        {
+          "part": 77,
+          "day": 11,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            5,
+            0,
+            2
+          ]
+        },
+        {
+          "part": 80,
+          "day": 11,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            3,
+            0,
+            2
+          ]
+        },
+        {
+          "part": 81,
+          "day": 11,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            2,
+            0,
+            2
+          ]
+        },
+        {
+          "part": 84,
+          "day": 11,
+          "action": "dive",
+          "lines": {
+            "cores": [
+              3,
+              1,
+              0
+            ],
+            "assays": [
+              1,
+              0,
+              0
+            ],
+            "chapters": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            9,
+            1,
+            2
+          ]
+        },
+        {
+          "part": 90,
+          "day": 12,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            9,
+            1,
+            2
+          ]
+        },
+        {
+          "part": 95,
+          "day": 13,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            7,
+            1,
+            2
+          ]
+        },
+        {
+          "part": 96,
+          "day": 13,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            5,
+            0,
+            2
+          ]
+        },
+        {
+          "part": 97,
+          "day": 13,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            4,
+            0,
+            2
+          ]
+        },
+        {
+          "part": 103,
+          "day": 13,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            2,
+            0,
+            2
+          ]
+        },
+        {
+          "part": 105,
+          "day": 13,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "part": 109,
+          "day": 13,
+          "action": "dive",
+          "lines": {
+            "cores": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            3,
+            1,
+            2
+          ]
+        },
+        {
+          "part": 114,
+          "day": 14,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            1,
+            2
+          ]
+        },
+        {
+          "part": 116,
+          "day": 14,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            2,
+            2
+          ]
+        },
+        {
+          "part": 123,
+          "day": 15,
+          "action": "repair",
+          "lines": {
+            "ship": [
+              1,
+              0,
+              1
+            ]
+          },
+          "stock": [
+            0,
+            2,
+            1
+          ]
+        },
+        {
+          "part": 124,
+          "day": 15,
+          "action": "materials",
+          "lines": {
+            "reports": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            2,
+            3,
+            1
+          ]
+        },
+        {
+          "part": 125,
+          "day": 15,
+          "action": "materials",
+          "lines": {
+            "reports": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            3,
+            3,
+            1
+          ]
+        },
+        {
+          "part": 126,
+          "day": 15,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              3,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            0,
+            2,
+            1
+          ]
+        },
+        {
+          "part": 128,
+          "day": 15,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              3,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            3,
+            3,
+            1
+          ]
+        },
+        {
+          "part": 134,
+          "day": 16,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            3,
+            1
+          ]
+        },
+        {
+          "part": 136,
+          "day": 16,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            1,
+            3,
+            1
+          ]
+        },
+        {
+          "part": 144,
+          "day": 17,
+          "action": "dive",
+          "lines": {
+            "cores": [
+              3,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            4,
+            4,
+            1
+          ]
+        },
+        {
+          "part": 151,
+          "day": 18,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            2,
+            3,
+            1
+          ]
+        },
+        {
+          "part": 152,
+          "day": 18,
+          "action": "materials",
+          "lines": {
+            "reports": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            4,
+            3,
+            1
+          ]
+        },
+        {
+          "part": 153,
+          "day": 18,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              3,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            2,
+            1
+          ]
+        },
+        {
+          "part": 155,
+          "day": 18,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              0,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            4,
+            1
+          ]
+        },
+        {
+          "part": 160,
+          "day": 19,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            0,
+            4,
+            1
+          ]
+        },
+        {
+          "part": 161,
+          "day": 19,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            0,
+            3,
+            1
+          ]
+        },
+        {
+          "part": 162,
+          "day": 19,
+          "action": "materials",
+          "lines": {
+            "reports": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            2,
+            4,
+            1
+          ]
+        },
+        {
+          "part": 163,
+          "day": 19,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            0,
+            3,
+            1
+          ]
+        },
+        {
+          "part": 164,
+          "day": 19,
+          "action": "materials",
+          "lines": {
+            "reports": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            2,
+            3,
+            1
+          ]
+        },
+        {
+          "part": 165,
+          "day": 19,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              1,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            2,
+            1
+          ]
+        },
+        {
+          "part": 167,
+          "day": 19,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            1,
+            2,
+            1
+          ]
+        },
+        {
+          "part": 175,
+          "day": 20,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            4,
+            1
+          ]
+        },
+        {
+          "part": 181,
+          "day": 21,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            2,
+            4,
+            1
+          ]
+        },
+        {
+          "part": 187,
+          "day": 22,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              0,
+              2,
+              1
+            ]
+          },
+          "stock": [
+            2,
+            2,
+            0
+          ]
+        },
+        {
+          "part": 188,
+          "day": 22,
+          "action": "materials",
+          "lines": {
+            "reports": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            4,
+            3,
+            0
+          ]
+        },
+        {
+          "part": 189,
+          "day": 22,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              3,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            2,
+            0
+          ]
+        },
+        {
+          "part": 191,
+          "day": 22,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              0,
+              2,
+              1
+            ]
+          },
+          "stock": [
+            1,
+            4,
+            1
+          ]
+        },
+        {
+          "part": 197,
+          "day": 23,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              0,
+              3,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "part": 199,
+          "day": 23,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              0,
+              1
+            ]
+          },
+          "stock": [
+            1,
+            1,
+            2
+          ]
+        },
+        {
+          "part": 205,
+          "day": 24,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              0
+            ],
+            "cores": [
+              3,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            5,
+            2,
+            2
+          ]
+        },
+        {
+          "part": 211,
+          "day": 25,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              4,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "part": 213,
+          "day": 25,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              2,
+              0
+            ],
+            "assays": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            3,
+            2
+          ]
+        },
+        {
+          "part": 218,
+          "day": 26,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            2,
+            2
+          ]
+        },
+        {
+          "part": 220,
+          "day": 26,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            2,
+            3,
+            2
+          ]
+        },
+        {
+          "part": 226,
+          "day": 27,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            0,
+            2,
+            2
+          ]
+        },
+        {
+          "part": 228,
+          "day": 27,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            1,
+            2,
+            2
+          ]
+        },
+        {
+          "part": 234,
+          "day": 28,
+          "action": "materials",
+          "lines": {
+            "reports": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            3,
+            3,
+            2
+          ]
+        },
+        {
+          "part": 235,
+          "day": 28,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              3,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            0,
+            2,
+            2
+          ]
+        },
+        {
+          "part": 237,
+          "day": 28,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              1,
+              0
+            ],
+            "chapters": [
+              0,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            0,
+            5,
+            2
+          ]
+        },
+        {
+          "part": 242,
+          "day": 29,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            0,
+            4,
+            2
+          ]
+        },
+        {
+          "part": 244,
+          "day": 29,
+          "action": "dive",
+          "lines": {
+            "cores": [
+              3,
+              1,
+              0
+            ],
+            "assays": [
+              1,
+              0,
+              0
+            ],
+            "chapters": [
+              0,
+              1,
+              2
+            ]
+          },
+          "stock": [
+            4,
+            6,
+            4
+          ]
+        },
+        {
+          "part": 252,
+          "day": 30,
+          "action": "dive",
+          "lines": {
+            "cores": [
+              3,
+              1,
+              0
+            ],
+            "assays": [
+              0,
+              1,
+              0
+            ],
+            "chapters": [
+              0,
+              3,
+              0
+            ]
+          },
+          "stock": [
+            7,
+            11,
+            4
+          ]
+        },
+        {
+          "part": 260,
+          "day": 31,
+          "action": "dive",
+          "lines": {
+            "guards": [
+              1,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            8,
+            11,
+            4
+          ]
+        },
+        {
+          "part": 268,
+          "day": 32,
+          "action": "dive",
+          "lines": {
+            "guards": [
+              0,
+              1,
+              0
+            ],
+            "haul": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            11,
+            12,
+            4
+          ]
+        },
+        {
+          "part": 275,
+          "day": 33,
+          "action": "dive",
+          "lines": {
+            "guards": [
+              1,
+              0,
+              0
+            ],
+            "haul": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            15,
+            12,
+            4
+          ]
+        },
+        {
+          "part": 281,
+          "day": 34,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            18,
+            12,
+            4
+          ]
+        },
+        {
+          "part": 289,
+          "day": 35,
+          "action": "dive",
+          "lines": {
+            "guards": [
+              1,
+              1,
+              0
+            ],
+            "haul": [
+              3,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            22,
+            13,
+            4
+          ]
+        },
+        {
+          "part": 296,
+          "day": 36,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              0,
+              2
+            ],
+            "inlays": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            25,
+            13,
+            6
+          ]
+        },
+        {
+          "part": 303,
+          "day": 37,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              3,
+              1
+            ],
+            "inlays": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            28,
+            17,
+            7
+          ]
+        },
+        {
+          "part": 310,
+          "day": 38,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              1,
+              1,
+              1
+            ],
+            "inlays": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            31,
+            19,
+            8
+          ]
+        },
+        {
+          "part": 314,
+          "day": 38,
+          "action": "dinner",
+          "lines": {
+            "districts": [
+              0,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            31,
+            21,
+            8
+          ]
+        },
+        {
+          "part": 315,
+          "day": 39,
+          "action": "rig",
+          "lines": {
+            "rig": [
+              0,
+              4,
+              2
+            ]
+          },
+          "stock": [
+            31,
+            17,
+            6
+          ]
+        },
+        {
+          "part": 316,
+          "day": 39,
+          "action": "rig",
+          "lines": {
+            "rig": [
+              0,
+              3,
+              2
+            ]
+          },
+          "stock": [
+            31,
+            14,
+            4
+          ]
+        },
+        {
+          "part": 317,
+          "day": 39,
+          "action": "rig",
+          "lines": {
+            "rig": [
+              0,
+              4,
+              2
+            ]
+          },
+          "stock": [
+            31,
+            10,
+            2
+          ]
+        },
+        {
+          "part": 318,
+          "day": 39,
+          "action": "rig",
+          "lines": {
+            "boost": [
+              3,
+              2,
+              1
+            ]
+          },
+          "stock": [
+            28,
+            8,
+            1
+          ]
+        },
+        {
+          "part": 320,
+          "day": 39,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            30,
+            9,
+            1
+          ]
+        },
+        {
+          "part": 327,
+          "day": 40,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              1,
+              0
+            ],
+            "chapters": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            32,
+            11,
+            1
+          ]
+        },
+        {
+          "part": 331,
+          "day": 40,
+          "action": "dinner",
+          "lines": {
+            "reef": [
+              2,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            30,
+            10,
+            1
+          ]
+        },
+        {
+          "part": 333,
+          "day": 41,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              2,
+              0
+            ],
+            "chapters": [
+              0,
+              2,
+              0
+            ]
+          },
+          "stock": [
+            30,
+            14,
+            1
+          ]
+        },
+        {
+          "part": 339,
+          "day": 42,
+          "action": "dive",
+          "lines": {
+            "chapters": [
+              2,
+              3,
+              0
+            ]
+          },
+          "stock": [
+            32,
+            17,
+            1
+          ]
+        },
+        {
+          "part": 347,
+          "day": 43,
+          "action": "dive",
+          "lines": {},
+          "stock": [
+            32,
+            17,
+            1
+          ]
+        },
+        {
+          "part": 355,
+          "day": 44,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              1,
+              0
+            ]
+          },
+          "stock": [
+            32,
+            18,
+            1
+          ]
+        },
+        {
+          "part": 362,
+          "day": 45,
+          "action": "repair",
+          "lines": {
+            "ship": [
+              2,
+              0,
+              0
+            ]
+          },
+          "stock": [
+            30,
+            18,
+            1
+          ]
+        },
+        {
+          "part": 363,
+          "day": 45,
+          "action": "upgrade",
+          "lines": {
+            "equipment": [
+              5,
+              3,
+              0
+            ]
+          },
+          "stock": [
+            25,
+            15,
+            1
+          ]
+        },
+        {
+          "part": 365,
+          "day": 45,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              4,
+              0,
+              0
+            ],
+            "cores": [
+              3,
+              1,
+              0
+            ],
+            "assays": [
+              1,
+              0,
+              1
+            ]
+          },
+          "stock": [
+            33,
+            16,
+            2
+          ]
+        },
+        {
+          "part": 371,
+          "day": 46,
+          "action": "rig",
+          "lines": {
+            "boost": [
+              3,
+              2,
+              1
+            ]
+          },
+          "stock": [
+            30,
+            14,
+            1
+          ]
+        },
+        {
+          "part": 373,
+          "day": 46,
+          "action": "dive",
+          "lines": {
+            "haul": [
+              0,
+              3,
+              0
+            ]
+          },
+          "stock": [
+            30,
+            17,
+            1
+          ]
+        }
+      ]
+    }
+  }
+}

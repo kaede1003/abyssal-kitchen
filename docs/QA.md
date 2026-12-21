@@ -1,5 +1,62 @@
 # 里程碑技术验收
 
+## M17 · 横穿深渊
+
+Godot 4.7.2，Python 3。从主线开始到无尽第二天，采用同一存档连续取证。操作录像用于确认玩家可以完成各阶段。它含有定向战斗、菜单、选井、寻敌脚本，不参与盲测覆盖率统计。既有三场巢穴讨伐可在途中开箱，但没有专程收镶片的下潜。输出目录必须为空。
+
+~~~sh
+set -eu
+work=$(mktemp -d "$PWD/../m17-XXXXXXXX")
+mkdir -p "$work/data" "$work/mornings" "$work/dens" "$work/Replays"
+export XDG_DATA_HOME="$work/data"
+scene_run() {
+    target="$1"
+    shift
+    godot --headless --audio-driver Dummy --fixed-fps 60 "res://tests/$target.tscn" -- "$@"
+}
+campaign_run() {
+    target="$1"
+    shift
+    scene_run "$target" --geology=42 --chapters --convoy --crossroads --wilds --all-hands --reef "$@"
+}
+godot --headless --audio-driver Dummy --import
+for scene in first_shift dinner_checkout dive_lesson hud_test bag_meter free_guard pulse_ledge rig rock_core_test jet_test inlays rare_trade ruin_keepers inlay_map inlay_book sky_meter replay_service weather_service_test replay_ui; do
+    scene_run "$scene"
+done
+r="$work/Replays"
+scene_run planet_sky --output="$r/02-八颗行星.akrep"
+scene_run dining_reel --output="$r/03-五舰晚市.akrep"
+scene_run mooring_test --output="$r/04-基地与远行.akrep"
+campaign_run story_trace --until=7 --checkpoints="$work/mornings" --trace-to="$work/start"
+campaign_run long_conches --from=7 --checkpoints="$work/mornings" --out="$work/field"
+campaign_run long_side --from=7 --until=8 --den-order=102 --checkpoints="$work/field/after" --trace-to="$work/dens/trace" --after="$work/dens/after"
+campaign_run complete_voyage --from=7 --checkpoints="$work/dens/after" --trace-to="$work/late"
+python3 tools/review/voyage_trace.py "$work/joined" "$work/start" "$work/field/trace" "$work/dens/trace" "$work/late"
+movie="$r/01-横穿深渊.akrep"
+scene_run story_pack --trace-to="$work/joined" --output="$movie"
+scene_run voyage_index --reel="$movie" --index="$work/index.json"
+python3 tools/review/voyage_guide.py "$work/index.json" "$work" "$r"
+scene_run tape_test --imports="$r"
+scene_run story_playback --reel="$movie"
+~~~
+
+桌面导出使用已安装 Godot 4.7.2 模板的用户目录。运行下列命令前恢复原有 XDG_DATA_HOME 或在新的 shell 中指定上述 work。
+
+~~~sh
+bash tools/export.sh Linux Windows macOS
+python3 tools/package.py --only desktop --replay "$work/Replays"
+python3 tools/verify_replays.py build/Linux/AbyssalKitchen.x86_64 "$work/Replays" --timeout 7200
+~~~
+
+### 盲测与复现
+
+- 原任务新旧配对参见 [盲测说明](../tests/blind17/README.md)。两版本同装备、同井口、同一地质配对，保留超时。只读控制器自身状态、目前可见的通行性，以及玩家在面板上能看见的信号。控制器不知道矿石、掉落、敌人或宝箱位置。
+- 自由采样和同图连续探险参见 [盲探说明](../tests/forage17/README.md)。区分角色实际踩过的格子和解除黑雾的格子。按格深或 HUD 深度分组时保留各自口径。分开报告独立库存试验与连续存档产出。
+- 供需明细使用 tools/balance/supply17.py。对应的原始晨档与长卷输入是本地验收工件，不含玩家存档。保持同一顺序时，删除委托的最大短缺量是反事实估算。实际玩家可以改变升级顺序。
+- 单独校验一段长卷时，先用 story_pack 的 --prefix=原始片段数 生成一份从开头开始的临时录像。用 voyage_index 的 --match=0:临时录像绝对路径 将存档、帧数与指令逐章比对。在 Linux 发行版中，tools/verify_replays.py 的 --chapter 参数从 1 开始。
+- 实机复查时，开启失焦暂停，分别在井下和晚市打开截图程序，再切回游戏。确认暂停期间无耗氧、无人走单，切回后恢复。手动按 Esc 再切出，返回后应保留菜单。关闭失焦暂停再测，游戏应保持运行。
+- 在带左右黑边的窗口启动 tests/dinner_checkout.tscn，检查按钮四周、鼠标按下后切换提示、重复点击与第一帧回车。tests/pulse_ledge.tscn 校验左右射角、不可见目标、遮挡和旧存档。tests/first_shift.tscn 校验提示、点击、临时暂停归属和未收到应用级聚焦事件时的恢复。
+
 ## M16 · 穿过十六层
 
 以下命令在 0.16.0 仓库根目录执行。使用 Godot 4.7.2 和 Python 3。录制采用独立存档，主路线使用故事编号 42、地质种子 42。长战保持实际装备与耐久，模拟消耗时间较长。测试只接受正常游戏输入触发的胜利与返航结算。

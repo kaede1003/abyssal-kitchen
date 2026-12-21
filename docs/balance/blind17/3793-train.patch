@@ -1,0 +1,27 @@
+--- a/tests/routes_pilot.gd
++++ b/tests/routes_pilot.gd
+@@ -9,0 +10,3 @@
++var outer_x:=0.
++var inspect:=false
++var waiting:=0
+@@ -23 +26 @@
+-		if absf(o.x-station_x)<9.:return {"reel":true}
++		if (not x or o.sign.phase!="track") and absf(o.x-station_x)<9.:return {"reel":true}
+@@ -49,0 +53,17 @@
++	# The cart may stall after the operator has already returned to the
++	# central shaft. Revisit the track travelled, clearing the carriage
++	# lane by hand. No knowledge of the current location of the cart.
++	if o.sign.phase=="track":outer_x=o.x
++	if o.sign.phase=="back":
++		if absf(o.x-station_x)<12.:waiting+=1
++		if waiting>50:
++			inspect=true
++			waiting=0
++		var dx:=signi(roundi((outer_x if inspect else station_x)-o.x))
++		if inspect and absf(o.x-outer_x)<8.:
++			inspect=false
++			dx=signi(roundi(station_x-o.x))
++		if arrow.y>0 and o.solid.get(Vector2i.DOWN,false):
++			return {"mine":Vector2.DOWN}
++		if absf(o.x-station_x)>6. or inspect:
++			return {"steer":dx,"mine":Vector2(dx,0),"down":arrow.y>0,"jet":arrow.y<0 and o.jet>.15}
