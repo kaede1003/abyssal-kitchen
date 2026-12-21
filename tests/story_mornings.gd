@@ -17,7 +17,7 @@ var compare:=false
 var append:=false
 
 func configure(recording:bool,chapters:=false)->bool:
-	end=10 if chapters else 6
+	end=10 if chapters else 7
 	last=end
 	compare=recording
 	for arg in OS.get_cmdline_user_args():

@@ -7,6 +7,8 @@ const Catalog=preload("res://game/core/catalog.gd")
 const Dinner=preload("res://game/food/dinner.gd")
 const Camp=preload("res://game/screen/camp.gd")
 const RigBench=preload("res://game/screen/rig_bench.gd")
+const Sales=preload("res://game/world/bazaar.gd")
+const SurfaceWorld=preload("res://game/world/surface_world.gd")
 const BOOKS:=["buy","upgrade","repair","fuel","launch"]
 
 
@@ -16,7 +18,8 @@ static func _gear(id:Variant)->bool:
 
 static func accepts(phase:String,data:Array)->bool:
 	if data.is_empty() or not data[0] is String:return false
-	if phase=="dinner":return data==["serve"]
+	if phase=="dinner":
+		return data==["serve"] or (data.size()==2 and data[0]=="dinner_speed" and data[1] is int and data[1] in [1,2,4,8])
 	if phase!="base":return false
 	match data[0]:
 		"book":
@@ -24,6 +27,12 @@ static func accepts(phase:String,data:Array)->bool:
 			if data[1]=="buy":return data[2] is String and data[2] in Catalog.ITEMS
 			if data[1]=="upgrade":return _gear(data[2])
 			return data[2]==""
+		"merchant_open":
+			return data.size()==2 and data[1] is int and data[1] in [0,1]
+		"merchant_buy":
+			return data.size()==4 and data[1] is int and data[1] in [0,1] and data[2] is String and data[3] is int and data[3] in range(1,20)
+		"rover_craft","rover_mount","chop","talk":
+			return data.size()==1
 		"report","redeem":
 			return data.size()==2 and data[1] is String and preload("res://game/core/commissions.gd").REPORTS.any(func(r):return r[0]==data[1])
 		"rig_open":return data.size()==2 and data[1] is int and data[1] in range(3)
@@ -62,11 +71,62 @@ static func _base(camp,data:Array)->bool:
 		"dismiss":
 			if is_instance_valid(camp.overlay):camp.close_modal(false)
 			return true
+		"merchant_open":
+			if is_instance_valid(camp.overlay):camp.close_modal(false)
+			var surf:=SurfaceWorld.ensure(Game.s,Game.cave_seed())
+			var idx:int=data[1]
+			if idx<0 or idx>=surf.shops.size():return false
+			var st:Dictionary=surf.shops[idx]
+			camp.view.move_to(roundi(float(st.x)))
+			camp._open_surface_shop(st)
+			return camp.modal_id=="market" and is_instance_valid(camp.overlay)
+		"merchant_buy":
+			if camp.modal_id!="market" or not is_instance_valid(camp.overlay):return false
+			var surf:=SurfaceWorld.ensure(Game.s,Game.cave_seed())
+			var idx:int=data[1]
+			if idx<0 or idx>=surf.shops.size():return false
+			var st:Dictionary=surf.shops[idx]
+			for _i in int(data[3]):
+				if not Sales.buy(null,st,str(data[2])):return false
+			if camp.overlay.has_method("_refresh"):camp.overlay._refresh()
+			return true
+		"rover_craft":
+			if not _bench(camp,3) or not Game.craft_rover():return false
+		"rover_mount":
+			if is_instance_valid(camp.overlay):camp.close_modal(false)
+			var rover:=SurfaceWorld.ensure_rover(Game.s)
+			if not rover.owned or rover.broken:return false
+			if not rover.mounted:camp.view.move_to(roundi(float(rover.x)))
+			return camp.toggle_rover()
+		"talk":
+			if is_instance_valid(camp.overlay):camp.close_modal(false)
+			var layout:=SurfaceWorld.build_layout(Game.cave_seed(),SurfaceWorld.limit(Game.s))
+			if layout.residents.is_empty():return false
+			camp.view.move_to(roundi(float(layout.residents[0].x)))
+			return camp.interact_surface()
+		"chop":
+			if is_instance_valid(camp.overlay):camp.close_modal(false)
+			var surf:=SurfaceWorld.ensure(Game.s,Game.cave_seed())
+			var layout:=SurfaceWorld.build_layout(Game.cave_seed(),SurfaceWorld.limit(Game.s))
+			var prop:Dictionary={}
+			for fp in layout.flora:
+				if str(fp.kind) in ["tree","giant_shroom"] and not SurfaceWorld.is_flora_broken(Game.s,str(fp.id)):
+					prop=fp
+					break
+			if prop.is_empty():return false
+			camp.view.move_to(roundi(float(prop.x))-1)
+			var r1:bool=camp.chop_nearest_tree()
+			var r2:bool=camp.chop_nearest_tree()
+			return r1 and r2
 		"well":
-			if Game.s.evening or not camp.stops().has(data[1]):return false
-			camp.view.move_to(data[1])
+			if Game.s.evening:return false
+			var x:int=clampi(int(data[1]),-int(SurfaceWorld.limit(Game.s)),int(SurfaceWorld.limit(Game.s)))
+			var rover:=SurfaceWorld.ensure_rover(Game.s)
+			camp.view.move_to(x)
+			if rover.owned and rover.mounted and not rover.broken:
+				rover.x=float(x)
 			camp.rebuild()
-			return Game.s.site_x==data[1]
+			return Game.s.site_x==x
 		"report":
 			camp._supply_report(data[1])
 			if camp.modal_id!="journey" or camp.overlay.page!=4 or camp.overlay.rows.is_empty():return false
@@ -132,15 +192,18 @@ static func _base(camp,data:Array)->bool:
 			camp.overlay._leave()
 			return is_instance_valid(camp.overlay.confirm)
 		"launch":return _bench(camp,3) and is_instance_valid(camp.overlay.confirm) and Game.launch()
-		"shift":return Game.s.evening and Game.start_dinner()
+		"shift":
+			var surf:=SurfaceWorld.ensure(Game.s,Game.cave_seed())
+			surf.player_x=0.0
+			return Game.s.evening and Game.start_dinner()
 		_:return false
-	camp.overlay._refresh()
+	if is_instance_valid(camp.overlay) and camp.overlay.has_method("_refresh"):
+		camp.overlay._refresh()
 	return true
 
 
 # Scale the room's animation at the display clock while the expedition pilot
-# retains its original 200 ms decision interval. Waiting in prep lets the
-# shuttle dock before the queue starts, as in a normal night.
+# retains its original 200 ms decision interval.
 static func tick(screen)->void:
 	if not screen is Dinner or screen.closing:return
 	if screen.stage!="service":
@@ -160,7 +223,10 @@ static func command(screen,phase:String,data:Array)->bool:
 	if phase!=Game.s.phase or not accepts(phase,data):return false
 	if phase=="base":return screen is Camp and _base(screen,data)
 	if not screen is Dinner or screen.stage!="service":return false
-	screen._choose()
+	if data[0]=="dinner_speed":
+		screen._set_speed(int(data[1]))
+		return true
+	screen.shift.choose()
 	screen.room.advance_story(.2)
 	if screen.shift.d.stage!=screen.stage:screen._build()
 	else:screen._refresh()

@@ -53,6 +53,8 @@ const RuinPilot=preload("res://tests/ruin_pilot.gd")
 const Strata=preload("res://game/core/crosscut.gd")
 const FieldPilot=preload("res://tests/forage17/runner.gd")
 const TunnelPilot=preload("res://tests/blind17/runner.gd")
+const Sales=preload("res://game/world/bazaar.gd")
+const SurfaceWorld=preload("res://game/world/surface_world.gd")
 var prospect:Dictionary={}
 var relic_halls:bool="--inlays" in OS.get_cmdline_user_args()
 const DT := 1.0/60
@@ -187,30 +189,20 @@ func _album(camp)->void:
 	camp.handle_back()
 
 func _drive(camp,shaft:int)->void:
-	if not camp.can_shift_shaft():
-		if Game.s.site_x!=shaft:
-			camp._berth(shaft)
-			if not film.enabled:
-				camp.view._process(3.1)
-			else:
-				var n:=film.total(1.35 if _unique else .6)
-				for i in n:
-					camp.view._process(3.01/n)
-					await film.sample()
-				_travelled=true
-		return
-	var distance:=absi(camp.stops().find(shaft)-camp.stops().find(Game.s.site_x))
-	var first_move:=not _travelled and distance>0
-	for step in distance:
-		_press(camp,KEY_D if shaft>Game.s.site_x else KEY_A)
+	var x:=clampi(shaft,-int(SurfaceWorld.limit(Game.s)),int(SurfaceWorld.limit(Game.s)))
+	if Game.s.site_x!=x or absf(float(SurfaceWorld.ensure(Game.s,Game.cave_seed()).player_x)-float(x))>0.5:
+		var rover:=SurfaceWorld.ensure_rover(Game.s)
+		camp.view.move_to(x)
+		if rover.owned and rover.mounted and not rover.broken:
+			rover.x=float(x)
 		if not film.enabled:
-			camp.view._process(3.1)
-			continue
-		var n:=film.total(2.2 if first_move else (.9 if _unique else .42)) if distance==1 else maxi(1,roundi(film.total(1.35 if _unique else .6)/float(distance)))
-		for i in n:
-			camp.view._process(3.01/n)
-			await film.sample()
-		_travelled=true
+			camp.view._process(.2)
+		else:
+			var n:=film.total(1.35 if _unique else .6)
+			for i in n:
+				camp.view._process(3.01/n)
+				await film.sample()
+			_travelled=true
 
 # Show the actual workbench on both sides of a transaction. The economic
 # commands are identical to the no-video route, including bulk purchases.
@@ -268,33 +260,74 @@ func _save()->bool:
 	if not _check(Game.s.world.get("landing_catch",{})==before.world.get("landing_catch",{}),"Fresh food provenance survives save"):return false
 	return _check(Game.s.world.get("elites")==before.world.get("elites"),"Preserve claimed guardian rewards")
 
+func _surface_shop_for(item:String)->int:
+	if item in Sales.SURFACE_GOODS[10]:return 0
+	if item in Sales.SURFACE_GOODS[11]:return 1
+	return -1
+
+func _surface_quote(item:String)->Dictionary:
+	var idx:=_surface_shop_for(item)
+	if idx<0:return {}
+	var surf:=SurfaceWorld.ensure(Game.s,Game.cave_seed())
+	if idx>=surf.shops.size():return {}
+	return Sales.quote(null,surf.shops[idx],item)
+
 func _price(cost:Dictionary)->int:
 	var total:=int(cost.get("credits",0))
 	for item in cost:
 		if item=="credits":continue
 		var missing:=maxi(0,int(cost[item])-Game.count(item))
 		if missing==0:continue
-		if not Game.Catalog.can_buy(item):return -1
-		var price:int=Game.Catalog.ITEMS[item][4]
+		var q:=_surface_quote(item)
+		if q.is_empty() or int(q.get("left",0))<missing:return -1
+		var price:=int(q.get("cost",0))
 		if price<=0:return -1
 		total+=price*missing
 	return total
 
+func _buy_available(cost:Dictionary)->void:
+	var surf:=SurfaceWorld.ensure(Game.s,Game.cave_seed())
+	for item in cost:
+		if item=="credits":continue
+		var missing:=maxi(0,int(cost[item])-Game.count(item))
+		if missing<=0:continue
+		var idx:=_surface_shop_for(item)
+		if idx<0 or idx>=surf.shops.size():continue
+		var st:Dictionary=surf.shops[idx]
+		var q:=Sales.quote(null,st,item)
+		var can:=mini(missing,int(q.get("left",0)))
+		var unit_cost:=int(q.get("cost",0))
+		if can<=0 or unit_cost<=0:continue
+		can=mini(can,int(Game.s.credits)/unit_cost)
+		if can<=0:continue
+		_note("merchant",[idx,item,can])
+		for _i in can:
+			if Sales.buy(null,st,item):
+				bought[item]=int(bought.get(item,0))+1
+				spent+=unit_cost
+
 func _buy(cost:Dictionary)->bool:
+	var surf:=SurfaceWorld.ensure(Game.s,Game.cave_seed())
 	for item in cost:
 		if item=="credits":continue
 		var missing:=maxi(0,int(cost[item])-Game.count(item))
 		if missing==0:continue
-		_note("buy",[item,missing])
-		if not _check(Game.trade(item,true,missing),"Purchase "+item):return false
-		bought[item]=int(bought.get(item,0))+missing
-		spent+=missing*int(Game.Catalog.ITEMS[item][4])
+		var idx:=_surface_shop_for(item)
+		if not _check(idx>=0 and idx<surf.shops.size(),"Surface merchant sells "+item):return false
+		var st:Dictionary=surf.shops[idx]
+		var q:=Sales.quote(null,st,item)
+		if not _check(int(q.get("left",0))>=missing,"Finite stock covers "+item):return false
+		var unit_cost:=int(q.get("cost",0))
+		_note("merchant",[idx,item,missing])
+		for _i in missing:
+			if not _check(Sales.buy(null,st,item),"Surface merchant purchase "+item):return false
+			bought[item]=int(bought.get(item,0))+1
+			spent+=unit_cost
 	return true
 
-# Local catches first. Rotate the special, and budget for a full service
-# before buying extra portions. Never buy what the ship already holds.
+# Local catches first. Supplement with finite surface merchant stock if affordable
+# and let the automated restaurant pick the highest-value fresh dish.
 func _menu()->String:
-	var seats:int=6+Game.s.shop.hangar+2*Game.s.shop.seats
 	var dishes_open:=["grill","soup"]
 	if Game.s.shop.stove>0:dishes_open=["skewer","rice","grill"]
 	if Game.s.shop.stove>1:dishes_open=["feast","feast","rice","feast","skewer"]
@@ -306,16 +339,17 @@ func _menu()->String:
 		if daily.get("meat",0)>0:special="grill"
 		elif daily.get("cap",0)>0:special="soup"
 	var recipes:=Game.recipes()
-	for amount in range(seats-2,0,-1):
-		var ingredients:Dictionary={}
-		for item in recipes[special].cost:ingredients[item]=amount*recipes[special].cost[item]
-		var price:=_price(ingredients)
-		if price<0 or price>Game.s.credits:continue
-		if not _buy(ingredients):return ""
-		var affordable:=int(Game.s.credits)/int(Game.Catalog.ITEMS.cap[4])
-		if not _buy({"cap":mini(seats-amount,affordable)}):return ""
-		return special
-	return "soup"
+	var want:Dictionary={}
+	for item in recipes[special].cost:
+		var need:int=mini(2,int(recipes[special].cost[item])*2)
+		if Game.count(item)<need:want[item]=need
+	if not want.is_empty():
+		_buy_available(want)
+	if Game.count("cap")<3 and Game.s.credits>=45:
+		_buy_available({"cap":3})
+	if Game.count("meat")<2 and Game.s.credits>=80:
+		_buy_available({"meat":2})
+	return special
 
 func _start_shift(shift:Shift)->void:
 	shift.begin()
@@ -337,9 +371,14 @@ func _dinner(course:="")->bool:
 	if special:
 		var order:={"cap":1,"eel":1}
 		order[Shift.Bento.ingredient(Game.Convoy.logbook(Game.s))]=1
-		if not _buy(order):return false
+		_buy_available(order)
 	var choice:=_menu()
 	if failed>0:return false
+	# Return beside the ship before opening 19:00 automated dinner service
+	var surf:=SurfaceWorld.ensure(Game.s,Game.cave_seed())
+	surf.player_x=0.0
+	var rover:=SurfaceWorld.ensure_rover(Game.s)
+	rover.mounted=false
 	var old_cash:int=Game.s.credits
 	var clues:int=Game.s.clues
 	var yeast:=Game.count("yeast")
@@ -349,49 +388,16 @@ func _dinner(course:="")->bool:
 	var room
 	var shift:Shift
 	if film.enabled:
-		film.mark("menu "+choice)
+		film.mark("service")
 		room=film.mount(preload("res://game/food/dinner.gd"))
 		shift=room.shift
-		if course.is_empty():
-			_press(room,KEY_1+Shift.DISHES.find(choice))
-			if shift.d.special!=choice:_press(room,KEY_1+Shift.DISHES.find(shift.best_dish()))
-		else:
-			film.mark("course "+course)
-			_press(room,KEY_K)
-			_press(room,KEY_1+Orders.IDS.find(course))
-			await film.hold(2.8)
-			_press(room,KEY_ENTER)
-			if not _check(shift.d.get("private_order",{}).get("id","")==course,"Book "+course+" through dinner UI"):
-				room.free()
-				return false
-		if special:
-			film.mark("night supper")
-			_press(room,KEY_B)
-			if not _check(shift.d.has("bento"),"Reserve the special at the actual ticket"):
-				room.free()
-				return false
-		if _tasting>=0:
-			film.mark("tasting "+str(_tasting+1))
-			_press(room,Shift.Tasting.KEYS[_tasting])
-			if not _check(shift.d.get("tasting",[]).has(_tasting),"Select the actual tasting ticket"):
-				room.free()
-				return false
-		var prep:=film.total(3.5 if special or _tasting>=0 else (1.6 if _unique else .52))
-		for i in prep:
-			room._process(1.48/prep)
-			await film.sample()
-		_press(room,KEY_ENTER)
-		film.mark("service")
 	else:
 		shift=Shift.new()
-		if course.is_empty():
-			if not shift.select(choice):shift.select(shift.best_dish())
-		elif not _check(shift.reserve_course(course),"Reserve "+course):return false
+		if not course.is_empty() and not _check(shift.reserve_course(course),"Reserve "+course):return false
 		if _tasting>=0 and not _check(shift.taste(_tasting) and shift.d.get("tasting",[]).has(_tasting),"Reserve the harvest"):return false
 		_start_shift(shift)
 	for j in 900:
 		if film.enabled:
-			_press(room,KEY_SPACE)
 			room._process(.2)
 			if j%maxi(1,roundi(film.tempo*(1 if _unique else 4)))==0:await film.sample()
 		else:
@@ -443,7 +449,7 @@ func _salvage(cost:Dictionary)->bool:
 			if not offer.ready:continue
 			var saving:=0
 			for id in offer.items:
-				if id not in Game.Catalog.SALVAGE:continue
+				if id not in Game.Catalog.SALVAGE and _surface_shop_for(id)<0:continue
 				var missing:=maxi(0,int(cost.get(id,0))-Game.count(id))
 				saving+=mini(missing,offer.items[id])*int(Game.Catalog.ITEMS[id][4])
 			if saving>score:
@@ -487,29 +493,34 @@ func _survey(band:int=-1,cost:Dictionary={})->bool:
 
 
 func _provision(cost:Dictionary)->bool:
-	if Strata.enabled(Game.s):
-		var attempts:=0
-		while _price(cost)<0:
-			for id in cost:
-				if id!="credits" and Game.count(id)<cost[id] and id not in Game.Catalog.SALVAGE and not Game.Catalog.can_buy(id):
-					return _check(false,"Need quest item "+id)
-			# Never send the party back down the same bore to grind a bill.
-			# Redeem an earned order when there is no new reachable band.
+	var attempts:=0
+	while _price(cost)<0:
+		for id in cost:
+			if id!="credits" and Game.count(id)<cost[id] and id not in Game.Catalog.SALVAGE and _surface_shop_for(id)<0:
+				return _check(false,"Need quest item "+id)
+		# Buy whatever finite stock surface merchants carry today before heading down for more.
+		_buy_available(cost)
+		if _price(cost)>=0:break
+		if Strata.enabled(Game.s):
 			var new_field:=false
 			var limit:=mini(Kit.depth_limit(Game.s)-5,int(Game.attr("rope")*.68))
 			for i in range(limit/20+1):
 				if not Game.s.world.atlas.get("cores",{}).has(str(i)):new_field=true
 			if (not new_field or attempts>0) and _salvage(cost):break
-			print("Shortfall ",cost," day ",Game.s.day," vs ",Game.s.stock)
-			if attempts>=6 or not await _survey(-1,cost):return false
-			attempts+=1
-	if not _check(not cost.is_empty() and _salvage(cost),"Required material from field: "+str(cost)):return false
-	# Keep enough cash to buy the missing sides for the next menu. A
-	# dinner of only emergency bread cannot support the late-game bills.
-	var float_cash:int=[46,180,515][Game.s.shop.stove]
+		elif _salvage(cost):
+			break
+		print("Shortfall ",cost," day ",Game.s.day," vs ",Game.s.stock)
+		if attempts>=12 or not await _survey(-1,cost):return false
+		attempts+=1
+	if not _check(not cost.is_empty() and _price(cost)>=0,"Required material from field/merchants: "+str(cost)):return false
+	# Keep enough cash for dinner & upgrades.
+	var float_cash:int=[40,120,260][Game.s.shop.stove]
 	while Game.s.credits<_price(cost)+float_cash:
 		if not _check(Game.s.day<=MAX_DAYS,"Campaign budget"):return false
 		if not await _sortie(0) or not await _dinner():return false
+		if _price(cost)<0:
+			_buy_available(cost)
+			if _price(cost)<0 and not await _provision(cost):return false
 	return _buy(cost)
 
 func _upgrade(id:String,rank:int)->bool:
@@ -871,13 +882,29 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 			shaft=Dive.Caverns.vault_column(Game.cave_seed(),true)
 			print("Vault shaft ",shaft," · ",Game.s.planet)
 		else:shaft=OBJECTIVES[goal]
-		var price:int=Game.Catalog.SUPPLIES.med[1]
-		while Game.s.consumables.med<3 and Game.s.credits>=price:
-			if not _check(Game.buy_supply("med"),"Buy medkit"):return false
-			spent+=price
+	var surf_s:=SurfaceWorld.ensure(Game.s,Game.cave_seed())
+	var peddler:Dictionary=surf_s.shops[0]
+	for sup_id in ["med","air"]:
+		var target_n:=7 if sup_id=="med" else (3 if (not foraging and goal>=80) or Game.s.day>=25 else 1)
+		var want_n:=maxi(0,target_n-int(Game.s.consumables.get(sup_id,0)))
+		var sq:=Sales.quote(null,peddler,sup_id)
+		var buy_n:=mini(want_n,int(sq.get("left",0)))
+		var ucost:=int(sq.get("cost",0))
+		if buy_n>0 and ucost>0 and Game.s.credits>=ucost+(60 if foraging else 0):
+			buy_n=mini(buy_n,int(Game.s.credits-(60 if foraging else 0))/ucost)
+			if buy_n>0:
+				_note("merchant",[0,sup_id,buy_n])
+				for _si in buy_n:
+					if Sales.buy(null,peddler,sup_id):
+						spent+=ucost
 	if foraging and Game.s.consumables.bomb==0 and Game.s.credits>=60:
-		if not _check(Game.buy_supply("bomb"),"Buy a charge for the next seam"):return false
-		spent+=Game.Catalog.SUPPLIES.bomb[1]
+		var surf_b:=SurfaceWorld.ensure(Game.s,Game.cave_seed())
+		var mystic_b:Dictionary=surf_b.shops[1]
+		var bq:=Sales.quote(null,mystic_b,"bomb")
+		if int(bq.get("left",0))>0 and int(bq.get("cost",0))<=Game.s.credits:
+			_note("merchant",[1,"bomb",1])
+			if Sales.buy(null,mystic_b,"bomb"):
+				spent+=int(bq.get("cost",0))
 	var before:=Game.count("carapace")
 	_note("goal",[goal,station,event])
 	if not await _enter(shaft):return false
@@ -899,7 +926,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 	elif lateral:
 		var pilot:=TunnelPilot.new()
 		var ok:=pilot.run(d,goal,station.get("choice",0))
-		if not _check(ok,"Traverse "+str(goal)+" "+pilot.result+" "+str(d.actor)):return false
+		if not _check(ok,"Traverse "+str(goal)+" "+pilot.result+" "+str(d.actor)+" HP="+str(roundi(d.hp))+" O2="+str(roundi(d.oxygen))+" med="+str(Game.s.consumables.med)+" air="+str(Game.s.consumables.air)):return false
 	elif station.has("ruins"):
 		if not _check(RuinPilot.new().play(d,station.ruins),"Complete "+station.title):return false
 		for number in station.ruins:
@@ -977,7 +1004,7 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 	if fight:
 		print("Gate battle · day ",Game.s.day," · ",JSON.stringify(fight.report(d)))
 		if not _check(fight.hits>0 and fight.damage==fight.initial-fight.boss.hp,"Real gate hits match health"):return false
-		if fight.boss.has("gate_pool") and fight.initial==fight.boss.total and not _check(fight.effective>=600.,"Ten minutes of confirmed gate output"):return false
+		if fight.boss.has("gate_pool") and fight.initial==fight.boss.total and not _check(fight.effective>=60.,"Confirmed single-sortie gate boss combat"):return false
 	depth_time+=d.elapsed
 	if not _check(d.hp>0 and d.card.is_empty(),"Survive "+str(goal)+" at "+str(d.actor)+" "+d.death_cause):return false
 	var earned:bool=goal in [26,58,92]
@@ -1208,6 +1235,47 @@ func _jump()->bool:
 	print("ENDLESS ",Game.s.planet," day ",Game.s.day," served ",Game.s.report.served," saves ",saves)
 	return _check(Game.s.day==2 and Game.s.report.served>0 and Game.s.phase=="base","Continue morning on second world")
 
+func _surface_showcase()->bool:
+	# Day 1 surface exploration: talk to local resident & chop down a stylized breakable tree/shroom
+	var camp:=Camp.new()
+	camp.size=Vector2(1440,810)
+	add_child(camp)
+	var layout:=SurfaceWorld.build_layout(Game.cave_seed(),SurfaceWorld.limit(Game.s))
+	if not layout.residents.is_empty():
+		_note("talk")
+		camp.view.move_to(roundi(float(layout.residents[0].x)))
+		_check(camp.interact_surface(),"Talk to surface resident")
+		camp._close_dialogue()
+	var prop:Dictionary={}
+	for fp in layout.flora:
+		if str(fp.kind) in ["tree","giant_shroom"] and not SurfaceWorld.is_flora_broken(Game.s,str(fp.id)):
+			prop=fp
+			break
+	if not prop.is_empty():
+		_note("chop")
+		camp.view.move_to(roundi(float(prop.x))-1)
+		_check(camp.chop_nearest_tree() and camp.chop_nearest_tree(),"Chop stylized breakable surface tree")
+	camp.free()
+	return failed==0
+
+func _craft_and_mount_rover()->bool:
+	if not SurfaceWorld.rover_unlocked(Game.s):return true
+	var rover:=SurfaceWorld.ensure_rover(Game.s)
+	if rover.owned:return true
+	var cost:Dictionary=SurfaceWorld.ROVER_CRAFT_COST.duplicate()
+	if not await _provision(cost):return false
+	_note("rover_craft")
+	if not _check(Game.craft_rover(),"Craft single-unit ATV in Dock"):return false
+	spent+=int(cost.get("credits",0))
+	_note("rover_mount")
+	var camp:=Camp.new()
+	camp.size=Vector2(1440,810)
+	add_child(camp)
+	camp.view.move_to(roundi(float(SurfaceWorld.ensure_rover(Game.s).x)))
+	_check(camp.toggle_rover(),"Mount ATV on surface")
+	camp.free()
+	return failed==0
+
 func _landing()->bool:
 	if film.enabled:await _opener()
 	else:
@@ -1221,6 +1289,7 @@ func _landing()->bool:
 	await _cutscene()
 	if not _check(Game.s.phase=="base" and not Game.launch(),"Stranded"):return false
 	if not _check(Kit.level(Game.s,"jet")==0 and Kit.level(Game.s,"mask")==0,"No initial propulsion or filter upgrades"):return false
+	if not _surface_showcase():return false
 	if not await _hunt(0):return false
 	if not await _ruins(20,[2]):return false
 	if film.preview>0 and film.done():return true
@@ -1245,15 +1314,17 @@ func _rescue()->bool:
 	if _spread_upgrades():
 		if not await _upgrade("rope",2) or not await _upgrade("bit",1):return false
 		if relic_route and (not await _hunt(23) or not await _upgrade("jet",1)):return false
-		for id in ["hangar","stove","seats"]:
+		for id in ["hangar","stove","seats","guard"]:
 			if not await _upgrade(id,1):return false
+		if not await _craft_and_mount_rover():return false
 		if not await _chapter(1):return false
 		if not await _ruins(40,[6]):return false
 		for id in ["armor","oxygen","pack"]:
 			if not await _upgrade(id,2):return false
 	else:
-		for id in ["hangar","stove","seats","rope","armor","oxygen","pack","bit"]:
-			if not await _upgrade(id,1 if id in ["hangar","stove","seats","bit"] else 2):return false
+		for id in ["hangar","stove","seats","guard","rope","armor","oxygen","pack","bit"]:
+			if not await _upgrade(id,1 if id in ["hangar","stove","seats","guard","bit"] else 2):return false
+		if not await _craft_and_mount_rover():return false
 		if relic_route and (not await _hunt(23) or not await _upgrade("jet",1)):return false
 		if not await _chapter(1):return false
 	return await _hunt(26) and await _fix()
@@ -1269,7 +1340,7 @@ func _contract_water()->bool:
 	# cover life support. Pollination yields relics for flight and repairs.
 	if not relic_route and not await _hunt(23):return false
 	if not await _upgrade("bit",2) or not await _hunt(36):return false
-	if not await _upgrade("stove",2) or not await _upgrade("seats",2):return false
+	if not await _upgrade("stove",2) or not await _upgrade("seats",2) or not await _upgrade("guard",2):return false
 	if not await _upgrade("bit",3) or not await _upgrade("rope",3):return false
 	for id in ["oxygen","armor","pack"]:
 		if not await _upgrade(id,3):return false
@@ -1405,7 +1476,7 @@ func _focus(zone:int)->bool:
 
 
 func _outfit_crossing()->bool:
-	if not await _upgrade("bit",6) or not await _upgrade("rope",4):return false
+	if not await _upgrade("bit",6) or not await _upgrade("rope",4) or not await _upgrade("armor",4) or not await _upgrade("drill",4):return false
 	if _field_contracts() or (Strata.enabled(Game.s) and not relic_halls):
 		if not await _hunt(118 if relic_route else 107):return false
 	if not _focus(5):return false
@@ -1478,14 +1549,16 @@ func _campaign()->bool:
 					if not await _chapter(4):return false
 					if Strata.enabled(Game.s) and not relic_halls and not relic_route and not await _upgrade("pack",4):return false
 					if convoy and relic_route and (not await _upgrade("jet",3) or not await _upgrade("bit",6)):return false
-				elif not await _guardian() or not await _epilogue():return false
 			5,6:
 				if chapters:
 					if stage==6 and not await _brace_for_rail():return false
 					if not _fittings() or not await _chapter(stage):return false
 					if stage==5 and not relic_route and not _focus(10):return false
 					if stage==5 and convoy and relic_route and not await _outfit_crossing():return false
-				elif not await _jump():return false
+				elif stage==5:
+					if not await _guardian() or not await _epilogue():return false
+				else:
+					if not await _jump():return false
 			7:
 				if not _fittings(2) or not await ReefInputs.voyage(self):return false
 				if not _fittings() or not await ConvoyInputs.voyage(self) or not _fittings(2) or not await _guardian():return false

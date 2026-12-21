@@ -114,14 +114,85 @@ static func main(host:Control,r:Rect2,symbol:String,word:String,click:Callable,t
 	)
 
 
-static func backplate(parent:Control,r:Rect2,alpha:float=.80)->Panel:
-	var panel:=Panel.new()
-	var style:=UI.box(Color(Color("091727"),alpha),Color("a0cddc9c"),18,2)
+class ConsolePlate extends Panel:
+	var accent:=Color("74b8c8")
+	var brass:=Color("e8b96d")
+	var corner_trim:=true
+	func _draw()->void:
+		var r:=Rect2(Vector2.ZERO,size)
+		if r.size.x<24 or r.size.y<24:return
+		# Subtle inner top specular sheen & bottom depth glaze
+		draw_rect(Rect2(14,2,r.size.x-28,2),Color("d4f6ff40"))
+		draw_rect(Rect2(10,r.size.y-4,r.size.x-20,2),Color("02060f88"))
+		# Recessed hairline frame
+		draw_rect(r.grow(-5),Color(accent,0.16),false,1.0)
+		if not corner_trim or r.size.x<90 or r.size.y<54:return
+		# Machined brass corner L-brackets & micro-rivets
+		var arm:=minf(18.0,minf(r.size.x,r.size.y)*0.22)
+		var inset:=6.0
+		var col:=Color(brass,0.82)
+		# Top-left
+		draw_line(Vector2(inset,inset+arm),Vector2(inset,inset),col,2.0,true)
+		draw_line(Vector2(inset,inset),Vector2(inset+arm,inset),col,2.0,true)
+		# Top-right
+		draw_line(Vector2(r.size.x-inset-arm,inset),Vector2(r.size.x-inset,inset),col,2.0,true)
+		draw_line(Vector2(r.size.x-inset,inset),Vector2(r.size.x-inset,inset+arm),col,2.0,true)
+		# Bottom-left
+		draw_line(Vector2(inset,r.size.y-inset-arm),Vector2(inset,r.size.y-inset),col,2.0,true)
+		draw_line(Vector2(inset,r.size.y-inset),Vector2(inset+arm,r.size.y-inset),col,2.0,true)
+		# Bottom-right
+		draw_line(Vector2(r.size.x-inset-arm,r.size.y-inset),Vector2(r.size.x-inset,r.size.y-inset),col,2.0,true)
+		draw_line(Vector2(r.size.x-inset,r.size.y-inset),Vector2(r.size.x-inset,r.size.y-inset-arm),col,2.0,true)
+		for pt in [Vector2(inset+5,inset+5),Vector2(r.size.x-inset-5,inset+5),Vector2(inset+5,r.size.y-inset-5),Vector2(r.size.x-inset-5,r.size.y-inset-5)]:
+			draw_circle(pt,1.7,Color(brass,0.68))
+
+
+static func console_frame(c:CanvasItem,r:Rect2,alpha:float=0.95,accent:=Color("6eb2c2"),brass:=Color("e8b96d"))->void:
+	var st:=UI.box(Color(Color("0a1728"),alpha),Color(accent,0.72),16,2)
+	st.anti_aliasing=true
+	st.corner_detail=8
+	st.shadow_color=Color("02071288")
+	st.shadow_offset=Vector2(0,6)
+	st.shadow_size=10
+	c.draw_style_box(st,r)
+	c.draw_rect(Rect2(r.position.x+16,r.position.y+2,r.size.x-32,2),Color("d4f6ff45"))
+	c.draw_rect(r.grow(-6),Color(accent,0.20),false,1.0)
+	var arm:=22.0
+	var ins:=8.0
+	var col:=Color(brass,0.88)
+	var x0:=r.position.x+ins
+	var y0:=r.position.y+ins
+	var x1:=r.end.x-ins
+	var y1:=r.end.y-ins
+	c.draw_line(Vector2(x0,y0+arm),Vector2(x0,y0),col,2.2,true)
+	c.draw_line(Vector2(x0,y0),Vector2(x0+arm,y0),col,2.2,true)
+	c.draw_line(Vector2(x1-arm,y0),Vector2(x1,y0),col,2.2,true)
+	c.draw_line(Vector2(x1,y0),Vector2(x1,y0+arm),col,2.2,true)
+	c.draw_line(Vector2(x0,y1-arm),Vector2(x0,y1),col,2.2,true)
+	c.draw_line(Vector2(x0,y1),Vector2(x0+arm,y1),col,2.2,true)
+	c.draw_line(Vector2(x1-arm,y1),Vector2(x1,y1),col,2.2,true)
+	c.draw_line(Vector2(x1,y1),Vector2(x1,y1-arm),col,2.2,true)
+	for pt in [Vector2(x0+6,y0+6),Vector2(x1-6,y0+6),Vector2(x0+6,y1-6),Vector2(x1-6,y1-6)]:
+		c.draw_circle(pt,2.0,Color(brass,0.75))
+
+
+static func pill(c:CanvasItem,r:Rect2,caption:String,tint:Color=Aqua,fs:int=16)->void:
+	var st:=UI.box(Color(tint,0.16),Color(tint,0.72),8,1)
+	st.anti_aliasing=true
+	st.corner_detail=6
+	c.draw_style_box(st,r)
+	text(c,Vector2(r.position.x,r.position.y+r.size.y*0.5+fs*0.34),caption,fs,tint,r.size.x,UI.CENTER,false)
+
+
+static func backplate(parent:Control,r:Rect2,alpha:float=.86,trim:bool=true)->Panel:
+	var panel:=ConsolePlate.new()
+	panel.corner_trim=trim
+	var style:=UI.box(Color(Color("0a1729"),alpha),Color("7ab2c4a8"),15,2)
 	style.anti_aliasing=true
 	style.corner_detail=8
-	style.shadow_color=Color("030a1868")
-	style.shadow_offset=Vector2(0,4)
-	style.shadow_size=6
+	style.shadow_color=Color("02081478")
+	style.shadow_offset=Vector2(0,5)
+	style.shadow_size=8
 	panel.add_theme_stylebox_override("panel",style)
 	UI.place(parent,panel,r)
 	return panel

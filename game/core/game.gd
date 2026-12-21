@@ -26,6 +26,7 @@ const Arsenal = preload("res://game/world/arsenal.gd")
 const Storage = preload("res://game/core/storage.gd")
 const Expansions = preload("res://game/core/expansions.gd")
 const Records = preload("res://game/field/records.gd")
+const SurfaceWorld = preload("res://game/world/surface_world.gd")
 var fleet:Dictionary={"F01":true}
 const PHASE_NAMES := {"intro":"序章","base":"地表营地","dive":"井下探索","dinner":"夜间营业","credits":"制作名单","space":"星际航图","ending":"引擎点火","landing":"降落"}
 const SETTINGS_PATH := "user://settings.cfg"
@@ -136,6 +137,10 @@ func set_fullscreen(flag: bool) -> void:
 func _planet_title(seed_id: int, biome: int) -> String:
 	var choices: Array = Catalog.PREFIXES[biome] + dlc.names[biome]
 	return "%s · %02d" % [choices[(seed_id/100)%choices.size()], seed_id%100]
+
+func planet_name(raw: String = "") -> String:
+	var src := raw if not raw.is_empty() else str(s.get("planet", ""))
+	return src.get_slice("·", 0).strip_edges()
 
 func _initial(mode: String, seed_id: int) -> Dictionary:
 	var biome := posmod(seed_id,3)
@@ -321,7 +326,11 @@ func give(id: String, n: int=1) -> void:
 	elif id in Catalog.ITEMS:
 		s.stock[id] = maxi(0,count(id)+n)
 	elif Records.field_item(id):
-		s.field_stock[id]=maxi(0,count(id)+n)
+		var next_qty:=maxi(0,count(id)+n)
+		if next_qty<=0:
+			s.field_stock.erase(id)
+		else:
+			s.field_stock[id]=next_qty
 		if n>0:Records.award(s,id)
 
 	# Selling, serving and handing in today's harvest spend its origin
@@ -417,6 +426,8 @@ const Rig=preload("res://game/core/rig.gd")
 func start_dive() -> bool:
 	if s.phase!="base" or s.evening:
 		return false
+	var rover:=SurfaceWorld.ensure_rover(s)
+	rover.mounted=false
 	s.dive = {}
 	s.harvest = {}
 	s.bag = {}
@@ -468,6 +479,11 @@ func finish_dive(dead: bool, depth: int) -> void:
 	if s.phase!="dive":
 		return
 	s.world.erase("rift_arena")
+	if not bool(s.get("boss_dead", false)):
+		s.world.erase("guardian_hp")
+		s.world.erase("guardian_pool")
+		s.world.erase("guardian_body")
+		s.world.erase("guardian_ward")
 	Rig.land(s)
 	_mark_landing(dead)
 	Districts.landed(s,dead,depth)
@@ -478,6 +494,12 @@ func finish_dive(dead: bool, depth: int) -> void:
 	s.debrief = {"dead":dead, "depth":depth, "haul":{} if dead else s.bag.duplicate()}
 	PlanetSky.settle(s,false)
 	s.evening = true
+	var surf:=SurfaceWorld.ensure(s,cave_seed())
+	surf.minutes=maxi(int(surf.minutes),SurfaceWorld.OPEN_MINUTES)
+	var lim:=SurfaceWorld.limit(s)
+	surf.player_x=0.0 if dead else clampf(float(s.site_x),-lim,lim)
+	var rover:=SurfaceWorld.ensure_rover(s)
+	rover.mounted=false
 	inc("dives")
 	if dead:
 		inc("deaths")
@@ -507,9 +529,14 @@ func finish_dive(dead: bool, depth: int) -> void:
 	refresh_collection()
 	go("base")
 
-func start_dinner() -> bool:
+func start_dinner(force: bool=false) -> bool:
 	if s.phase!="base":
 		return false
+	if not force and not test_mode and not SurfaceWorld.near_ship(s):
+		notice("需返回飞船旁才能营业（距飞船 %d m）"%SurfaceWorld.ship_distance(s))
+		return false
+	var rover:=SurfaceWorld.ensure_rover(s)
+	rover.mounted=false
 	PlanetSky.settle(s,false)
 	if not s.evening:Research.open_night(s,false)
 	elif local_food_count()>0:Research.open_night(s,true)
@@ -552,6 +579,9 @@ func finish_dinner(report: Dictionary) -> void:
 	s.day += 1
 	s.total_days += 1
 	s.evening = false
+	var surf:=SurfaceWorld.ensure(s,cave_seed())
+	surf.player_x=0.0
+	surf.minutes=SurfaceWorld.DAWN_MINUTES
 	inc("nights")
 	refresh_collection()
 	go("base")
@@ -758,15 +788,15 @@ func buy_supply(id: String) -> bool:
 	return _done("%s   ×%d" % [item_name(id),s.consumables[id]])
 
 func trade(id: String, buying: bool, amount: int=1) -> bool:
+	if buying:
+		return false
 	if not id in Catalog.ITEMS or amount<1 or amount>999:
 		return false
-	if buying and not Catalog.can_buy(id):
+	var price: int = Catalog.ITEMS[id][3]
+	if price<=0 or not pay({id:amount}):
 		return false
-	var price: int = Catalog.ITEMS[id][4 if buying else 3]
-	if price<=0 or not pay({"credits":price*amount} if buying else {id:amount}):
-		return false
-	give(id if buying else "credits",amount if buying else amount*price)
-	return _done(("购入" if buying else "售出")+" %s ×%d" % [item_name(id),amount],"cash")
+	give("credits",amount*price)
+	return _done("售出 %s ×%d" % [item_name(id),amount],"cash")
 
 func repair() -> bool:
 	if s.repaired>=3 or s.mode!="story":
@@ -775,8 +805,52 @@ func repair() -> bool:
 	if not pay(work[2]):
 		return false
 	s.repaired+=1
-	log_line("船坞维修 · "+work[0])
+	log_line("船坞维修  "+work[0])
 	return _done(work[0]+"完成","upgrade")
+
+func craft_rover() -> bool:
+	if s.phase!="base" or not SurfaceWorld.rover_unlocked(s):
+		return false
+	var r:=SurfaceWorld.ensure_rover(s)
+	if r.owned and not r.broken:
+		return false
+	if not pay(SurfaceWorld.ROVER_CRAFT_COST):
+		return false
+	var reforged:bool=r.owned and r.broken
+	r.owned=true
+	r.broken=false
+	r.mounted=false
+	r.x=6.0
+	r.hp=r.hp_max
+	r.fuel=r.fuel_max
+	log_line("船坞重铸全地形车。" if reforged else "船坞铸造全地形车，地表探索提速。")
+	return _done("全地形车已重新铸造" if reforged else "全地形车已铸造完成","upgrade")
+
+func repair_rover() -> bool:
+	if s.phase!="base":
+		return false
+	var r:=SurfaceWorld.ensure_rover(s)
+	if not r.owned or (not r.broken and r.hp>=r.hp_max-0.5):
+		return false
+	if not pay(SurfaceWorld.ROVER_REPAIR_COST):
+		return false
+	r.broken=false
+	r.mounted=false
+	r.hp=r.hp_max
+	r.x=6.0
+	log_line("机库修复全地形车并拖回飞船旁。")
+	return _done("全地形车已修复并停靠船旁","upgrade")
+
+func refuel_rover() -> bool:
+	if s.phase!="base":
+		return false
+	var r:=SurfaceWorld.ensure_rover(s)
+	if not r.owned or r.broken or r.fuel>=r.fuel_max-0.5:
+		return false
+	if not pay(SurfaceWorld.ROVER_REFUEL_COST):
+		return false
+	r.fuel=r.fuel_max
+	return _done("全地形车燃料已加满","upgrade")
 
 func make_fuel(source: String="yeast") -> bool:
 	if s.fuel>=s.max_fuel:
@@ -1084,17 +1158,29 @@ func claim_job(id:String)->bool:
 	log_line("%s收货，付了%d星币。"%[task.client,task.credit])
 	return _done("委托完成  ·  +%d 星币"%task.credit,"cash")
 
-func field_offer()->Dictionary:
-	# Pick fresh garnishes first, then price within the same harvest.
+func field_offer(exclude_ids:Array=[])->Dictionary:
+	# Pick crafted fresh garnishes (P***) first, then crafted stocked garnishes,
+	# then raw fresh/stocked wild ingredients (D*** kind=="食材") so wild harvest
+	# ingredients are actually cooked and consumed during restaurant service.
 	var winner:Dictionary={}
 	var best:=-1
+	var regional_item:String=Forage.native(s).get("item","")
 	for k in s.field_stock:
-		if k.begins_with("P") and s.field_stock[k]>0:
+		if int(s.field_stock[k])<=0 or k in exclude_ids:continue
+		if k.begins_with("P"):
 			var dish:=Records.row(k)
 			if dish.get("kind","")!="料理":continue
-			var priority:=int(local_food_count(k)>0)
+			var priority:=3 if local_food_count(k)>0 else 2
 			if priority>best or (priority==best and float(dish.sell)>float(winner.get("sell",0))):
 				winner=dish
+				best=priority
+		elif k.begins_with("D"):
+			if k in ["D021","D038","D079"]:continue
+			var raw:=Records.row(k)
+			if raw.get("kind","")!="食材" or int(raw.get("sell",0))<=0:continue
+			var priority:=1 if local_food_count(k)>0 else 0
+			if priority>best or (priority==best and float(raw.sell)>float(winner.get("sell",0))):
+				winner=raw
 				best=priority
 	return winner
 

@@ -82,13 +82,15 @@ static func action(host: Control, key: String, rect: Rect2, icon: String, captio
 		button = Ink.main(host,rect,icon,caption,call,hint)
 	else:
 		button = Ink.key(host,rect,Callable(),hint,func(b):
-			var width := UI.FONT.get_string_size(caption,0,-1,24).x
-			Ink.text(b,Vector2(b.size.x-151,45),caption,24,Ink.Fog,134,UI.RIGHT)
-			# Closed padlock on unavailable launch and upgrade actions.
-			var grip := Vector2(b.size.x-36-width,36)
-			b.draw_arc(grip-Vector2(0,3),6,PI,TAU,13,BLUE,3,true)
-			b.draw_rect(Rect2(grip-Vector2(8,2),Vector2(16,14)),BLUE)
-			b.draw_circle(grip+Vector2(0,4),2,SHADOW)
+			var st := UI.box(Color("0d1928c0"),Color("45617866"),11,1)
+			st.anti_aliasing = true
+			st.corner_detail = 6
+			b.draw_style_box(st,Rect2(2,5,b.size.x-4,b.size.y-10))
+			var grip := Vector2(28,b.size.y*0.5)
+			b.draw_arc(grip-Vector2(0,4),5.5,PI,TAU,13,BLUE,2.6,true)
+			b.draw_rect(Rect2(grip-Vector2(7.5,2.5),Vector2(15,13)),BLUE)
+			b.draw_circle(grip+Vector2(0,3.5),2,SHADOW)
+			Ink.text(b,Vector2(48,b.size.y*0.5+8),caption,21,Ink.Fog,b.size.x-62,UI.CENTER,false)
 		)
 		button.disabled = true
 		button.mouse_default_cursor_shape = Control.CURSOR_ARROW
@@ -98,7 +100,22 @@ static func action(host: Control, key: String, rect: Rect2, icon: String, captio
 
 static func link(host: Control, key: String, rect: Rect2, icon: String, caption: String,
 		call: Callable, hint: String, tint := Ink.Aqua, fs := 22, active := true) -> Button:
-	var button := Ink.link(host,rect,icon,caption,call,hint,tint,fs)
+	var button := Ink.key(host,rect,call,hint,func(b):
+		var hot: bool = b.is_hovered() and not b.disabled
+		var dy := 1.0 if b.button_pressed else 0.0
+		var card := Rect2(0,4,b.size.x,b.size.y-8)
+		var bg := Color("1a334cc8") if hot else Color("0d1e3298")
+		var rim := Color(tint,0.82) if hot else Color("5c869866")
+		var st := UI.box(bg,rim,10,2 if hot else 1)
+		st.anti_aliasing = true
+		st.corner_detail = 6
+		b.draw_style_box(st,card)
+		var mid := Vector2(24,b.size.y*.5+dy)
+		if not icon.is_empty():
+			Cast.item(b,mid,icon,2.75 if hot else 2.55)
+		var start := 12 if icon.is_empty() else 48
+		Ink.text(b,Vector2(start,mid.y+fs*.35),caption,fs,Ink.Gold if hot else tint,b.size.x-start-10)
+	)
 	button.name = key
 	return enable(button,active)
 
@@ -129,15 +146,23 @@ static func tab(host: Control, rect: Rect2, icon: String, title: String, click: 
 		tip: String, chosen: bool, fs := 23) -> Button:
 	var button := Ink.key(host,rect,click,tip,func(b):
 		var hot: bool = b.is_hovered()
-		var dy := 1 if b.button_pressed else (-2 if hot else 0)
+		var dy := 1 if b.button_pressed else (-1 if hot else 0)
+		var card := Rect2(2,4,b.size.x-4,b.size.y-8)
+		var bg := Color("1d3650f0") if chosen else (Color("152a42d8") if hot else Color("0b1a2dc0"))
+		var rim := Ink.Gold if chosen else (Color("8bc7d6b0") if hot else Color("4a6e827a"))
+		var st := UI.box(bg,rim,11,2 if chosen else 1)
+		st.anti_aliasing = true
+		st.corner_detail = 6
+		b.draw_style_box(st,card)
+		if chosen:
+			b.draw_rect(Rect2(14,5,b.size.x-28,2),Color("ffe5a399"))
 		var mid: float = b.size.y*.5+dy
 		var tone := Ink.Gold if chosen or hot else Ink.Fog
-		Cast.item(b,Vector2(23,mid),icon,3.25 if chosen else 2.88)
-		Ink.text(b,Vector2(51,mid+.36*fs),title,fs,tone,b.size.x-51)
+		Cast.item(b,Vector2(27,mid),icon,3.15 if chosen else 2.8)
+		Ink.text(b,Vector2(52,mid+.36*fs),title,fs,tone,b.size.x-58)
 		if chosen:
-			var bar: float = minf(b.size.x-12,51+UI.FONT.get_string_size(title,0,-1,fs).x)
-			b.draw_line(Vector2(9,b.size.y-3),Vector2(bar,b.size.y-3),Ink.Gold,3)
-			_diamond(b,Vector2(5,b.size.y-3),4,Ink.Gold)
+			b.draw_line(Vector2(14,b.size.y-6),Vector2(b.size.x-14,b.size.y-6),Ink.Gold,3,true)
+			_diamond(b,Vector2(10,b.size.y-6),3.5,Ink.Gold)
 	)
 	button.accessibility_name = title
 	return button
@@ -147,20 +172,27 @@ static func row(host: Control, rect: Rect2, id: String, title: String, value: St
 		chosen: bool, affordable: bool, equipped: bool, pick: Callable, tip: String) -> Button:
 	var button := Ink.key(host,rect,pick,tip,func(b):
 		var hot: bool = b.is_hovered()
-		var dy := 1 if b.button_pressed else (-2 if hot else 0)
+		var dy := 1 if b.button_pressed else (-1 if hot else 0)
+		var card := Rect2(4,3,b.size.x-8,b.size.y-6)
+		var bg := Color("1b344ee8") if chosen else (Color("14283fd4") if hot else Color("0d1c2ea8"))
+		var rim := Ink.Gold if chosen else (Color("7ec2d499") if hot else Color("3f607368"))
+		var st := UI.box(bg,rim,10,2 if chosen else 1)
+		st.anti_aliasing = true
+		st.corner_detail = 6
+		b.draw_style_box(st,card)
+		if chosen:
+			b.draw_rect(Rect2(5,10,4,b.size.y-20),Ink.Gold)
 		var mid: float = floorf(b.size.y*.5)+dy
 		var tone := Ink.Gold if chosen else (Ink.White if hot else Ink.Fog)
 		if hot or chosen:
-			_glow(b,Vector2(37,mid),36,Color("46e3e84d") if not chosen else Color("ffb8545f"))
-		if chosen:
-			_diamond(b,Vector2(0,mid),6,Ink.Gold)
-		Cast.item(b,Vector2(40,mid),id,3.91 if chosen or hot else 3.33)
-		Ink.text(b,Vector2(84,mid+8),title,23,tone,149)
+			_glow(b,Vector2(42,mid),34,Color("46e3e83d") if not chosen else Color("ffb85455"))
+		Cast.item(b,Vector2(42,mid),id,3.75 if chosen or hot else 3.25)
+		Ink.text(b,Vector2(84,mid+8),title,22,tone,149)
 		if equipped:
-			Ink.text(b,Vector2(184,mid+7),"主武",17,Ink.Aqua,65)
-		Ink.text(b,Vector2(225,mid+7),value,20,tone if chosen else BLUE,116,UI.RIGHT)
+			Ink.pill(b,Rect2(178,mid-12,52,24),"主武",Ink.Aqua,14)
+		Ink.text(b,Vector2(226,mid+7),value,19,tone if chosen else BLUE,114,UI.RIGHT)
 		if affordable:
-			b.draw_circle(Vector2(359,mid),4,Ink.Aqua)
+			b.draw_circle(Vector2(357,mid),4.5,Ink.Aqua)
 	)
 	button.name = "Entry_"+id
 	return button
@@ -170,22 +202,29 @@ static func token(host: Control, box: Rect2, id: String, caption: String, count:
 		chosen: bool, owned: bool, click: Callable, tip: String) -> Button:
 	var button := Ink.key(host,box,click,tip,func(b):
 		var hot: bool = b.is_hovered()
-		var dy := 1 if b.button_pressed else (-3 if hot else 0)
-		var c := Vector2(b.size.x*.5,b.size.y*.39+dy)
+		var dy := 1 if b.button_pressed else (-2 if hot else 0)
+		var card := Rect2(4,4,b.size.x-8,b.size.y-8)
+		var bg := Color("1c354ee8") if chosen else (Color("142940d4") if hot else Color("0d1c2eb8"))
+		var rim := Ink.Gold if chosen else (Color("7bc0d299") if hot else Color("3b5c7066"))
+		var st := UI.box(bg,rim,11,2 if chosen else 1)
+		st.anti_aliasing = true
+		st.corner_detail = 6
+		b.draw_style_box(st,card)
+		var c := Vector2(b.size.x*.5,b.size.y*.40+dy)
 		var gear := count>=0
-		var p := c-Vector2(21 if gear else 0,0)
+		var p := c-Vector2(18 if gear else 0,0)
 		if chosen or hot:
-			_glow(b,c,51,Color("f5ab5a52") if chosen else Color("88e5ed4b"))
+			_glow(b,c,44,Color("f5ab5a44") if chosen else Color("88e5ed38"))
 		if owned or hot or chosen:
-			Cast.item(b,p,id,5.14 if hot or chosen else 4.46)
+			Cast.item(b,p,id,4.6 if hot or chosen else 4.1)
 		else:
-			Cast.item(b,p,id,4.16,Color("90a9c7b9"))
+			Cast.item(b,p,id,3.8,Color("90a9c7a8"))
 		if gear:
-			Ink.text(b,Vector2(c.x+18,c.y+11),str(count),20,Ink.White if owned else BLUE,b.size.x*.5-18)
+			Ink.text(b,Vector2(c.x+16,c.y+10),str(count),19,Ink.White if owned else BLUE,b.size.x*.5-22)
 		var tint := Ink.Gold if chosen or hot else (Ink.White if owned else BLUE)
-		Ink.text(b,Vector2(0,b.size.y-16+dy),caption,20 if gear else 18,tint,b.size.x,UI.CENTER)
+		Ink.text(b,Vector2(6,b.size.y-16+dy),caption,18 if gear else 17,tint,b.size.x-12,UI.CENTER)
 		if chosen:
-			b.draw_line(Vector2(c.x-22,b.size.y-6),Vector2(c.x+22,b.size.y-6),Ink.Gold,2,true)
+			b.draw_line(Vector2(c.x-22,b.size.y-7),Vector2(c.x+22,b.size.y-7),Ink.Gold,2.5,true)
 	)
 	button.name = "Entry_"+id
 	return button

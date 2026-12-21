@@ -83,7 +83,7 @@ func setup(first_departure:bool,allow_origin:=false) -> void:
 	_skies=Data.db().skies
 	selected=0 if at_title else clampi(int(Game.s.get("hull",0)),0,4)
 	climate=0 if at_title else clampi(int(Game.s.get("climate",0)),0,7)
-	if is_node_ready():_refresh()
+	if not _buttons.is_empty():_refresh()
 
 
 func _ready() -> void:
@@ -232,7 +232,8 @@ func _refresh() -> void:
 	for j in 8:
 		var item:Dictionary=_skies[j]
 		_hint("climate%d"%j,("首站大气  Q / E\n" if choose_origin else "")+"%s  %s\n%s\n%s"%[item.name,item.planet,item.preview,Weather.caption(j,_fitted(j),Game.s.get("world",{}).has("continent"))])
-	_labels.fleet.text="可用 %d / 5"%owned
+	_labels.fleet.text=""
+	_labels.fleet.visible=false
 	_labels.coins.text="" if at_title else "%d 星币"%int(Game.s.credits)
 	if choose_origin:
 		_labels.coins.text="随机首站" if departure_seed==0 else Game.Catalog.BIOMES[departure_seed%3]

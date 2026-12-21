@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/verify_v19_overhaul.gd" id="1"]
+
+[node name="VerifyV19" type="Node"]
+script = ExtResource("1")

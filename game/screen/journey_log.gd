@@ -124,7 +124,6 @@ func _enter()->void:
 	if page==0:
 		if local:
 			if selected==2:bench.emit()
-			elif not Game.s.evening and rows[selected].has("x"):berth.emit(_next_mark())
 			else:_open(1)
 		elif selected>=5:_open(5,selected-5)
 		elif selected==4:_open(2)
@@ -133,12 +132,6 @@ func _enter()->void:
 				if "event/"+events[k].id in Book.TRACKS[selected]:
 					_open(1,k)
 					break
-	elif page in [5,6,7] and not Game.s.evening and not rows.is_empty():
-		var r:Dictionary=rows[selected]
-		if r.done or r.get("locked",false) or not r.has("port") or r.port>D.unlocked(Game.s):return
-		if r.port!=Game.s.world.district and not Game.move_district(r.port):return
-		berth.emit(r.get("x",Game.s.site_x))
-	elif page in [1,2] and rows.size() and not Game.s.evening:berth.emit(_next_mark())
 	elif page==3:closed.emit()
 
 
@@ -204,24 +197,14 @@ func _refresh()->void:
 					return
 				label="查看考察" if local or selected!=4 else "追踪巢穴"
 				if local and selected==2:label="遗物工坊"
-				elif local and not Game.s.evening and r.has("x"):label="前往"+_location(_next_mark())
 				hint=label+"    Enter"
-			1,2:
-				if not Game.s.evening:
-					var site:=_next_mark()
-					label=("已在"+_location(site) if site==Game.s.site_x else "前往"+_location(site))
-					hint="前往最近的井口，不耗燃料    Enter"
 			3:
 				label="回到地表"
-				hint="晚市备菜时预约"
+				hint="前往地表准备营业"
 			4:
 				if r.ready:
 					Ink.main(deck,Rect2(837,604,208,74),"pack","收物资",_claim.bind(false),"只领物资，放弃星币    X")
 					Ink.main(deck,Rect2(1062,604,209,74),"coin","收星币",_claim.bind(true),"只领星币，放弃物资    R")
-			5,6,7:
-				if not r.done and not r.get("locked",false) and r.has("port") and not Game.s.evening and r.port<=D.unlocked(Game.s):
-					label="前往"+D.NAMES[r.port]
-					hint=("前往"+_location(r.x) if r.has("x") else "前往目的地")+"    Enter"
 		if not label.is_empty():Ink.main(deck,Rect2(911,612,307,76),"compass" if page!=3 else "dinner",label,_enter,hint)
 	queue_redraw()
 
@@ -308,17 +291,13 @@ func _shaft()->void:
 	for i in 3:draw_circle(end,48-10*i,Color("72f5ea0e"))
 	draw_arc(end,39+sin(elapsed*2)*3,0,TAU,36,Color("aaf9f18f"),1.5)
 	Cast.chef(self,end+Vector2(0,23),elapsed,1,"idle","drill",2.2)
-	_text(114,728,"深度  ·  米",18,FOG,220,UI.CENTER)
+	_text(114,728,"深度（米）",18,FOG,220,UI.CENTER)
 
 
 func _draw()->void:
-	draw_rect(UI.RECT,Color("050918ce"))
-	var ring:=PackedVector2Array([Vector2(75,109),Vector2(108,76),Vector2(466,76),Vector2(485,65),Vector2(961,65),Vector2(981,76),Vector2(1309,76),Vector2(1363,125),Vector2(1363,691),Vector2(1321,748),Vector2(115,748),Vector2(75,705)])
-	draw_colored_polygon(ring,Color("101e30"))
-	ring.append(ring[0])
-	draw_polyline(ring,Color("09121f"),11)
-	draw_polyline(ring,Color("77959b"),3)
-	for yy in [154,700]:draw_line(Vector2(105,yy),Vector2(1330,yy),STITCH,2)
+	draw_rect(UI.RECT,Color("050918d6"))
+	Ink.console_frame(self,Rect2(75,65,1288,683),0.96,Color("6bb0c2"),Color("e8b96d"))
+	for yy in [154,700]:draw_line(Vector2(105,yy),Vector2(1330,yy),Color("6bb0c248"),1.5)
 	_text(120,132,D.NAMES[Game.s.world.district],31,GOLD,250)
 	_shaft()
 	draw_line(Vector2(799,184),Vector2(799,675),STITCH,2)
@@ -327,7 +306,7 @@ func _draw()->void:
 	if rows.size()>8:
 		draw_rect(Rect2(777,232,3,448),STITCH)
 		draw_rect(Rect2(776,232+int(448.0*first/rows.size()),5,int(448.0*8/rows.size())),TEAL)
-	_text(395,729,Game.s.planet+"    ·    "+("暮色" if Game.s.evening else "白昼"),19,FOG,627)
+	_text(395,729,Game.planet_name()+"  "+("暮色" if Game.s.evening else "白昼"),19,FOG,627)
 	if rows.is_empty():
 		if page==2 and Game.s.world.get("sites",{}).has("layout"):
 			_paragraph(344,L10n.t("本区没有深层巢穴。可到其他矿区追猎。"),FOG)
@@ -350,15 +329,15 @@ func _draw()->void:
 	if page==0:
 		if local:
 			y=_paragraph(y,data.hint)
-			y=_paragraph(y+14,data.get("guide","行星特征   ·   "+local.name),TEAL)
-			_paragraph(y+9,"随船建议   ·   "+local.gear,GOLD)
+			y=_paragraph(y+14,data.get("guide","行星特征  "+local.name),TEAL)
+			_paragraph(y+9,"随船建议  "+local.gear,GOLD)
 		else:
 			y=_paragraph(y,Book.SIGNALS[selected] if data.done else data.hint)
 			if selected in [0,1,2]:_paragraph(y+28,"获得图纸后，%d 级破层钻头可改用模组替代甲核。"%[2,4,6][selected],TEAL)
 			elif selected>=5:
 				var other:Dictionary=Trials.manifest(Game.s)[selected-5]
 				var crew:Dictionary=Boats.manifest(Game.s)[selected-5]
-				_paragraph(y+14,"%s %d 米   或   %s %d 米"%[D.NAMES[crew.port],crew.y,D.NAMES[other.port],other.y],TEAL)
+				_paragraph(y+14,"%s %d 米  或  %s %d 米"%[D.NAMES[crew.port],crew.y,D.NAMES[other.port],other.y],TEAL)
 			elif selected==4:_paragraph(y+24,L10n.t("在 80 米以下的大型遗迹开箱，再按 N 或点封印。"),TEAL)
 			else:_paragraph(y+24,"深层观测能找出穿越碎石带的时机。",TEAL)
 			_text(846,571,"记忆已修复" if data.done else "尚未解读",21,GOLD)
@@ -368,23 +347,23 @@ func _draw()->void:
 		y=_paragraph(y+7,data.hint)
 		if not data.locked:_paragraph(y+8,data.reward,GOLD)
 	elif page==6:
-		_text(847,350,D.NAMES[data.port]+"  ·  "+_location(data.x)+"  ·  "+str(data.y)+" 米",22,TEAL)
+		_text(847,350,D.NAMES[data.port]+"  "+_location(data.x)+"  "+str(data.y)+" 米",22,TEAL)
 		y=_paragraph(397,data.note if data.done else data.hint)
-		_paragraph(y+10,("已带回  ·  " if data.done else "回礼  ·  ")+data.reward,GOLD)
+		_paragraph(y+10,("已带回 " if data.done else "回礼 ")+data.reward,GOLD)
 		if not data.done:
 			if data.port>D.unlocked(Game.s):_text(847,572,"修复船体后可前往",21,FOG)
 			elif Rig.depth_limit(Game.s)<=data.get("max_y",data.y) or Game.attr("rope")<data.get("reach",data.y+1):
-				_text(847,572,"建议绳长 %d 米  ·  钻头需穿过 %d 米"%[data.get("reach",data.y+1),data.get("max_y",data.y)],20,GOLD)
+				_text(847,572,"建议绳长 %d 米  钻头需穿过 %d 米"%[data.get("reach",data.y+1),data.get("max_y",data.y)],20,GOLD)
 			elif Game.s.evening:_text(847,618,"清晨可出发",21,FOG)
 	elif page==5:
-		_text(847,350,D.NAMES[data.port]+"  ·  "+_location(data.x)+"  ·  "+str(data.y)+" 米",22,TEAL)
+		_text(847,350,D.NAMES[data.port]+"  "+_location(data.x)+"  "+str(data.y)+" 米",22,TEAL)
 		y=_paragraph(394,data.name+"   "+(Boats.NOTES[selected] if data.done else data.hint))
 		_paragraph(y+9,data.perk,GOLD)
 		if data.done:_text(847,624,"已登船",23,TEAL)
 		elif data.port>D.unlocked(Game.s):_text(847,624,"修复船体后可前往",21,FOG)
 		elif Game.s.evening:_text(847,624,"清晨可出发",21,FOG)
 	elif page==4:
-		_text(848,348,data["from"]+"   ·   "+("回报已领" if data.done else "首次发现"),21,TEAL)
+		_text(848,348,data["from"]+"  "+("回报已领" if data.done else "首次发现"),21,TEAL)
 		if data.ready and Game.Commissions.SALVAGE.any(func(id):return data["items"].has(id)):
 			y=_paragraph(391,"在巢里找到了坠船残骸。选物资就把缺件送到船坞，选星币仍可去找地层首领。")
 		elif data.ready or data.done:y=_paragraph(391,data.note)
@@ -392,16 +371,16 @@ func _draw()->void:
 		if data.done:_text(847,527,"已收星币" if Game.s.commissions[data.key]=="cash" else "已收物资",23,GOLD)
 		else:
 			_paragraph(497,Game.cost_text(data["items"]),GOLD)
-			_text(847,565,"或  %d 星币    ·    仅选一份"%data.price,20,FOG)
+			_text(847,565,"或  %d 星币（仅选一份）"%data.price,20,FOG)
 	elif page==3:
 		y=_paragraph(y,data.hint)
-		y=_paragraph(y+12,"随行餐  ·  "+data.bonus,TEAL)
-		_paragraph(y+18,"备菜时预约，招待这位客人。" if not data.done else "可在备菜或收摊时携带。",GOLD)
+		y=_paragraph(y+12,"随行餐  "+data.bonus,TEAL)
+		_paragraph(y+18,"开店招待这位客人即可解锁。" if not data.done else "已收录至随行餐清单。",GOLD)
 	else:
-		_text(846,353,_location(data.x)+"     ·     地下 %d 米"%data.y,23,TEAL)
+		_text(846,353,_location(data.x)+"  地下 %d 米"%data.y,23,TEAL)
 		y=_paragraph(406,data.hint)
 		if page==2:
-			y=_paragraph(y+6,L10n.t("开箱后按 N 或点封印")+"  ·  "+data.trait,TEAL)
+			y=_paragraph(y+6,L10n.t("开箱后按 N 或点封印")+"  "+data.trait,TEAL)
 			var part:=Game.Commissions.wreck_part(Game.s,data.id)
 			if part!="" and Game.s.world.district==0:
 				_text(846,618,"委托物资可换"+Game.item_name(part),20,TEAL)

@@ -13,7 +13,14 @@ const UI = preload("res://game/ui/ui.gd")
 const Ink = preload("res://game/ui/breeze.gd")
 const L = preload("res://game/ui/ledger.gd")
 const Dial = preload("res://game/ui/instruments.gd")
-const ICON := {"bit":"P015","mask":"P113","rod":"P130","lamp":"P083","shell":"P143"}
+const HD_ICON := {
+	"bit": preload("res://game/art/protection/bit.png"),
+	"mask": preload("res://game/art/protection/mask.png"),
+	"rod": preload("res://game/art/protection/rod.png"),
+	"lamp": preload("res://game/art/protection/lamp.png"),
+	"shell": preload("res://game/art/protection/shell.png"),
+	"jet": preload("res://game/art/protection/jet.png"),
+}
 const ACCENT := {"bit":Color("ffbb68"),"mask":Color("b3eb7c"),"rod":Color("b7a7ff"),
 	"lamp":Color("ffe5a0"),"shell":Color("ff8f77"),"jet":Color("7befe9")}
 const DETAIL := {
@@ -40,67 +47,6 @@ var stock := {}
 var clock := 0.0
 var plate: Control
 var leaving := false
-
-
-# Mirrored twin tanks and a pressure dial. The blue exhaust below each
-# nozzle is drawn separately so the idle preview can breathe.
-const JET_PALETTE:={
-	"#":Color("161930"),"d":Color("23345a"),"b":Color("375380"),"a":Color("779aca"),
-	"w":Color("fcfbec"),"i":Color("b6dbff"),"o":Color("e97631"),"g":Color("ffbb48"),
-	"y":Color("ffe588"),"r":Color("a03831"),"s":Color("703047"),"m":Color("78ffff"),
-	"t":Color("20c4cb"),"v":Color("2b6b95")}
-const JET_SHELL:=[
-	"            #####",
-	"           #awwii",
-	"    ####   #ib###",
-	"   #wiib#  #d#ggg",
-	"  #wyggor##dgoyyy",
-	" #yggoorrs#gowyyg",
-	" #ywgoorrs#ggoggo",
-	"##bbdddbb##rr##dd",
-	"#wwiaaaaa#gg#aiww",
-	"#wiabaaab#oo#a#dd",
-	"#wibdabad#og#d#m#",
-	"#iidmdabd#go#d#tm",
-	"#aibmdabd#oo#d#vt",
-	"#aibtdabd#or#b###",
-	"#aibvdabd#ro#bbai",
-	"#aabddabd#rsr#ddd",
-	"#babbbbdd#sroorrs",
-	"##yggggoor#dd##rr",
-	" #gorrrorr#aibddd",
-	"###dddddd##abbwww",
-	"#wiiaaabd#bbbdbaa",
-	"##ddbbddd####dddb",
-	" #maaaavv#   ####",
-	"#iimmtttv#       ",
-	"##bbbbbd##       ",
-	"  ######         "]
-static var _jet:ImageTexture
-
-
-static func _jet_icon(c:CanvasItem,p:Vector2,scale_px:int,t:float)->void:
-	if _jet==null:
-		var sheet:=Image.create(34,26,false,Image.FORMAT_RGBA8)
-		for y in JET_SHELL.size():
-			var row:String=JET_SHELL[y]
-			for x in row.length():
-				var key:=row[x]
-				if key==" ":continue
-				sheet.set_pixel(x,y,JET_PALETTE[key])
-				sheet.set_pixel(33-x,y,JET_PALETTE[key])
-		_jet=ImageTexture.create_from_image(sheet)
-	var start:Vector2=(p-Vector2(17,16)*scale_px).round()
-	for side:int in [5,29]:
-		var nozzle:=start+Vector2(side,25)*scale_px
-		var height:=6+roundi(sin(t*14+side)*1.2)
-		for y in height:
-			var w:=maxi(1,roundi(4.*(height-y)/height))
-			var pos:=nozzle+Vector2(0,y*scale_px)
-			c.draw_rect(Rect2(pos-Vector2.RIGHT*w*scale_px,Vector2(2*w,1)*scale_px),Color("2ebaff"))
-			if y<height-2:
-				c.draw_rect(Rect2(pos-Vector2.RIGHT*(w-1)*scale_px,Vector2(2*w-2,1)*scale_px),Color("b1fff2"))
-	c.draw_texture_rect(_jet,Rect2(start,Vector2(34,26)*scale_px),false)
 
 
 static func entry(_camp) -> void:
@@ -168,12 +114,6 @@ func _buy() -> void:
 	_refresh()
 
 
-func _replenish(id: String) -> void:
-	if not Outfit.restock(selected,id,use_core):
-		Sound.fx("deny")
-	_refresh()
-
-
 func _refresh() -> void:
 	if is_instance_valid(frame):
 		remove_child(frame)
@@ -183,17 +123,17 @@ func _refresh() -> void:
 	stock.clear()
 	lead={}
 	L.shade(frame,742,887,.26)
-	Ink.backplate(frame,Rect2(34,39,364,732),.86)
-	Ink.backplate(frame,Rect2(939,39,466,73),.86)
-	Ink.backplate(frame,Rect2(939,128,466,643),.87)
+	Ink.backplate(frame,Rect2(34,39,364,732),.90)
+	Ink.backplate(frame,Rect2(939,39,466,73),.90,false)
+	Ink.backplate(frame,Rect2(939,128,466,643),.90)
 	L.label(frame,"井下防护",67,65,208,61,32,Ink.White)
 	var owned:=0
 	for i in Outfit.IDS.size():
 		var id:String=Outfit.IDS[i]
 		owned+=int(Outfit.level(Game.s,id)>0)
-		var row:=Ink.key(frame,Rect2(55,146+90*i,322,87),_select.bind(id),
+		var row:=Ink.key(frame,Rect2(50,144+90*i,332,84),_select.bind(id),
 			Outfit.LABEL[id]+"    ↑ ↓\n"+DETAIL[id],_row.bind(id))
-		if id=="jet":row.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+		row.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 		row.name="Kit_"+id
 		entries[id]=row
 	L.label(frame,"已装 %d 项"%owned,255,71,109,54,21,Ink.Aqua,UI.RIGHT)
@@ -203,7 +143,7 @@ func _refresh() -> void:
 	L.label(frame,"绳长",123,704,105,56,22,Ink.Fog)
 	L.label(frame,"%d m"%Game.attr("rope"),225,704,137,56,25,Ink.Gold,UI.RIGHT)
 	plate=UI.layer(frame,Rect2(414,103,510,476))
-	if selected=="jet":plate.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	plate.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	plate.draw.connect(_instrument)
 	UI.tip(plate,DETAIL[selected]+("\n按住 F 喷气。" if selected=="jet" else ""))
 	_ruler()
@@ -221,44 +161,48 @@ func _row(b: Button, id: String) -> void:
 	var on:=id==selected
 	var hot:=b.is_hovered()
 	var c:Color=ACCENT[id]
+	var card:=Rect2(3,2,b.size.x-6,b.size.y-4)
+	var bg:=Color("1b334ce8") if on else (Color("14283fd4") if hot else Color("0d1c2ea8"))
+	var rim:=c if on else (Color("7bc0d299") if hot else Color("3b5c7066"))
+	var st:=UI.box(bg,rim,10,2 if on else 1)
+	st.anti_aliasing=true
+	st.corner_detail=6
+	b.draw_style_box(st,card)
+	if on:
+		b.draw_rect(Rect2(4,10,4,b.size.y-20),c)
 	var p:=Vector2(48,42)
 	if hot:
-		p.y-=2
+		p.y-=1
 	if on or hot:
-		L._glow(b,p,48,Color(c,.42 if on else .18))
-		if on:
-			L._diamond(b,Vector2(4,47),5,c)
-	if id=="jet":
-		_jet_icon(b,p,2,0.)
-	else:b.draw_texture_rect(Art.texture(ICON[id]),Rect2(p-Vector2(36,36),Vector2(72,72)),false)
+		L._glow(b,p,42,Color(c,.38 if on else .18))
+	b.draw_texture_rect(HD_ICON[id],Rect2(p-Vector2(34,34),Vector2(68,68)),false)
 	var lv:=Outfit.level(Game.s,id)
-	Ink.text(b,Vector2(101,46),Outfit.LABEL[id],25,c if on else Ink.White,157)
-	Ink.text(b,Vector2(248,46),"%d 级"%lv,21,Ink.Fog,59,UI.RIGHT)
+	Ink.text(b,Vector2(98,42),Outfit.LABEL[id],24,c if on else Ink.White,160)
+	Ink.text(b,Vector2(252,42),"%d 级"%lv,20,Ink.Fog,62,UI.RIGHT)
 	var n:int=Outfit.PRICES[id].size()
-	var w:=floori(206.0/n)
+	var w:=floori(212.0/n)
 	for i in n:
-		b.draw_rect(Rect2(102+i*w,64,w-4,5),c if lv>i else Color("3b5066"))
+		b.draw_rect(Rect2(98+i*w,61,w-4,6),c if lv>i else Color("2a3d52"))
 
 
 func _instrument() -> void:
 	var p:=MID-plate.position
 	var c:Color=ACCENT[selected]
 	L._glow(plate,p,255,Color("05182adf"))
-	plate.draw_circle(p,168,Color("08182bd0"),true,-1,true)
-	plate.draw_arc(p,167,.0,TAU,92,Color("8ec5da8e"),2.0,true)
-	plate.draw_arc(p,137,.0,TAU,92,Color(c,.27),1.0,true)
+	plate.draw_circle(p,172,Color("08182bd8"),true,-1,true)
+	plate.draw_arc(p,171,.0,TAU,92,Color("e8b96d88"),2.2,true)
+	plate.draw_arc(p,164,.0,TAU,92,Color("8ec5da7a"),1.5,true)
+	plate.draw_arc(p,137,.0,TAU,92,Color(c,.29),1.2,true)
 	for i in 48:
 		var d:=Vector2.from_angle(PI*2*i/48.0)
 		plate.draw_line(p+d*(150.0 if i%4==0 else 156.0),p+d*161,Color(c,.68 if i%4==0 else .36),2.0,true)
 	for i in 4:
 		var a:=i*PI*.5+clock*.16
-		plate.draw_arc(p,176,a,a+.82,24,c,2.0,true)
-		L._diamond(plate,p+Vector2.from_angle(a)*176,5,c)
-	L._glow(plate,p,136,Color(c,.29))
+		plate.draw_arc(p,179,a,a+.82,24,c,2.2,true)
+		L._diamond(plate,p+Vector2.from_angle(a)*179,5,c)
+	L._glow(plate,p,142,Color(c,.31))
 	var bob:=roundf(3.0*sin(clock*1.9))
-	if selected=="jet":
-		_jet_icon(plate,p+Vector2(0,bob),6,clock)
-	else:plate.draw_texture_rect(Art.texture(ICON[selected]),Rect2(p+Vector2(-126,-126+bob),Vector2(252,252)),false)
+	plate.draw_texture_rect(HD_ICON[selected],Rect2(p+Vector2(-126,-126+bob),Vector2(252,252)),false)
 
 
 func _ruler() -> void:
@@ -467,13 +411,5 @@ func _material(id: String, need: int, x: int, y: int) -> void:
 		UI.tip(location,detail+"\n"+source[0]+"  非卖品")
 		UI.tip(icon,location.get_meta(&"hover_text"))
 		return
-	var total:int=Game.Catalog.ITEMS[id][4]*missing
-	var tip:="按仓库价补齐 %s ×%d    %d 星币\n%s"%[Game.item_name(id),missing,total,Game.item_tip(id)]
-	var b:=Ink.key(frame,Rect2(x+246,y,155,47),_replenish.bind(id),tip,func(row):
-		var tint:=Ink.Gold if row.is_hovered() else Ink.White
-		Ink.text(row,Vector2(12,31),"买入",20,tint,49)
-		UI.Cast.item(row,Vector2(78,23),"coin",2.15)
-		Ink.text(row,Vector2(92,31),str(total),21,Ink.Gold,60,UI.RIGHT)
-	)
-	b.name="Restock_"+id
-	stock[id]=L.enable(b,Game.s.credits>=total)
+	var source_hint:=L.label(frame,"探索 / 商店获取",x+239,y,159,46,19,Ink.Fog,UI.RIGHT)
+	UI.tip(source_hint,"通过探索、商人、商店与贩卖机获取\n"+Game.item_tip(id))

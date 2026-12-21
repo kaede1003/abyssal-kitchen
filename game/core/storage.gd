@@ -116,6 +116,8 @@ func _ledger_valid(value: Dictionary) -> bool:
 	if not solar is Dictionary or not solar.get("contacts",{}) is Dictionary:return false
 	for code in solar.get("contacts",{}):
 		if not code is String or solar.contacts[code] not in [0,1,2]:return false
+	if value.has("surface") and not value.surface is Dictionary:return false
+	if value.has("rover") and not value.rover is Dictionary:return false
 	return true
 
 

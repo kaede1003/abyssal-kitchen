@@ -1,8 +1,8 @@
 extends RefCounted
 ## Permanent ledges host supply lockers and returning local merchants.
 ## Stock and the once-per-day ledger follow each planet's world snapshot.
-const NAMES := ["井道补给机","露芽药铺","冰泉冷柜","钳匠工坊","星铃商队","旧舰密库"]
-const NESTS := [Vector2i(12,11),Vector2i(-34,24),Vector2i(43,41),Vector2i(-63,59),Vector2i(62,86),Vector2i(-71,119)]
+const NAMES := ["井道补给机","露芽药铺","冰泉冷柜","钳匠工坊","星铃商队","旧舰密库","神秘商人"]
+const NESTS := [Vector2i(12,11),Vector2i(-34,24),Vector2i(43,41),Vector2i(-63,59),Vector2i(62,86),Vector2i(-71,119),Vector2i(24,32)]
 const VEND := [0,2,5]
 var sites:Array=[]
 var current:Dictionary={}
@@ -21,6 +21,18 @@ func setup(d)->void:
 		world.shops={"sites":sites}
 	else:
 		sites=world.shops.sites
+		var has_mystic:=false
+		for st in sites:
+			if int(st.get("kind",-1))==6:
+				has_mystic=true
+				break
+		if not has_mystic:
+			var occupied:={}
+			for specimen in d.life.actors:occupied[specimen.home]=true
+			for mob in d.fauna.mobs:occupied[d.tile_at(mob.p)]=true
+			var mcell:=_find_site(d,6,occupied)
+			if mcell!=d.NONE:
+				sites.append({"x":mcell.x,"y":mcell.y,"kind":6,"name":NAMES[6],"day":Game.s.day,"sold":{}})
 	for site in sites:
 		if site.day!=Game.s.day:
 			site.day=Game.s.day
@@ -150,8 +162,8 @@ func tip(d,cell:Vector2i)->String:
 	var site:=find_any(d,cell)
 	if site.is_empty() or site.get("falling",false):return ""
 	if site.get("broken",false):
-		return site.name+"   ·   已损毁\n从高处坠落，无法使用"
-	return site.name+"   ·   E 交易"
+		return site.name+"  已损毁\n从高处坠落，无法使用"
+	return site.name+"  [E] 交易"
 
 func use(d,cell:Vector2i)->bool:
 	if d.fauna.boss_active or d.hp<=0 or d.recovering:return false

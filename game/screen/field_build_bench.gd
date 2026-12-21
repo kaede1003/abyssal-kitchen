@@ -78,7 +78,7 @@ func _refresh()->void:
 	var kind:="主件" if selected<3 else "辅件"
 	var status:="已装配" if on else ("已入库" if have else ("图纸齐备" if ready else "未解锁"))
 	L.label(panel,Parts.NAMES[selected],998,168,314,54,34,Ink.White)
-	L.label(panel,kind+"  ·  "+status,1001,217,315,41,21,tone)
+	L.label(panel,kind+"  "+status,1001,217,315,41,21,tone)
 	L.para(panel,Parts.ACTIONS[selected],Rect2(902,284,443,86),23,Ink.White)
 	L.rule(panel,902,373,440)
 	if have:
@@ -103,7 +103,7 @@ func _refresh()->void:
 			var x:float=903+226*(k%2)
 			var enough:bool=Game.count(item)>=charge[item]
 			var icon:=UI.icon(panel,item,Vector2(x+18,y+19),2.94)
-			UI.tip(icon,Game.item_name(item)+"  ·  库存 "+str(Game.count(item)))
+			UI.tip(icon,Game.item_name(item)+"  库存 "+str(Game.count(item)))
 			var text:String=("星币" if item=="credits" else Game.item_name(item))+" ×"+str(charge[item])
 			L.label(panel,text,x+47,y-4,174,46,20,Ink.Fog if enough else Ink.Pink)
 			k+=1
@@ -223,12 +223,12 @@ func _dial()->void:
 
 
 func _draw()->void:
-	draw_rect(UI.RECT,Color("07101edb"))
-	draw_style_box(UI.box(Color("0a172bf7"),Color("486478"),25,2),Rect2(47,43,1346,724))
-	draw_line(Vector2(88,119),Vector2(1351,119),Color("7e9db251"),2)
-	draw_line(Vector2(857,153),Vector2(857,718),Color("7e9db251"),2)
+	draw_rect(UI.RECT,Color("050d1ce0"))
+	Ink.console_frame(self,Rect2(47,43,1346,724),0.96,Color("6bb0c2"),Color("e8b96d"))
+	draw_line(Vector2(88,119),Vector2(1351,119),Color("6bb0c248"),1.5)
+	draw_line(Vector2(857,153),Vector2(857,718),Color("6bb0c248"),1.5)
 	Cast.item(self,Vector2(115,80),"repair",3.52)
-	Ink.text(self,Vector2(156,95),"遗物工坊",32,Ink.White,197)
+	Ink.text(self,Vector2(156,95),"遗物工坊",32,Ink.Gold,197)
 	Ink.text(self,Vector2(350,93),Game.s.ship_name,22,DIM,295)
 	Cast.item(self,Vector2(1136,81),"credits",3.0)
 	Ink.text(self,Vector2(1165,92),str(Game.s.credits),23,BRASS,140)

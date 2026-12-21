@@ -3,9 +3,9 @@ extends RefCounted
 ## larger shell. Neither the loadout nor elapsed time changes its health.
 const Chain=preload("res://game/art/wyrm_chain.gd")
 const Voice=preload("res://game/world/warden_sound.gd")
-const BASE:=126000
-const MAIN_RATE:=168.
-const CONDUIT_RATE:=30.
+const BASE:=16800
+const MAIN_RATE:=180.
+const CONDUIT_RATE:=36.
 const RANGE:=24.
 const WARNING:=2.30
 const CRUSH:=3.60
@@ -19,7 +19,7 @@ const RESET:={"press_age":0.,"press_x":0.,"press_y":0.,"press_cool":0.,"press_ec
 
 
 static func pool(old:int)->int:
-	return BASE+clampi(old-645,0,720)*25
+	return BASE+clampi(old-645,0,720)*4
 
 
 static func _scaled(have:int,old:int,total:int)->int:
@@ -47,22 +47,13 @@ static func _rebase(m:Dictionary,old:int,total:int)->void:
 
 static func install(d,m:Dictionary,restoring:bool)->void:
 	if not d.cave.continental or not d.combat_tuning.is_empty():return
-	var world:Dictionary=Game.s.world
 	var old:=int(m.total)
-	var previous:=int(m.get("gate_pool",0)) if restoring else int(world.get("guardian_pool",0))
+	var previous:=int(m.get("gate_pool",0)) if restoring else 0
 	m.merge(RESET)
-	if not restoring and world.has("guardian_hp") and previous>0:
-		# A surface save does not contain a full boss. Recover the exact
-		# maximum from the original encounter, even after travelling.
-		m.total=previous
-	elif previous<=0:
+	if previous<=0:
 		m.total=pool(old)
 		_rebase(m,old,m.total)
 	m.gate_pool=m.total
-	if world.has("guardian_hp"):
-		world.guardian_pool=m.total
-		world.guardian_hp=m.hp
-		if m.has("plates"):world.guardian_body=Chain.world_state(m)
 
 
 static func pressure(raw:int,interval:float,primary:bool)->int:

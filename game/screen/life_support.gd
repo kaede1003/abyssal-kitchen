@@ -28,11 +28,12 @@ var from_bench:=false
 func _ready()->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	selected=maxi(0,Support.slot(Game.s))
-	L.shade(self,885,925,.19)
-	L.label(self,"战备",102,43,170,66,36,Ink.White)
+	L.shade(self,885,925,.24)
+	Ink.backplate(self,Rect2(38,34,1364,84),.90,false)
+	L.label(self,"战备",102,43,170,66,36,Ink.Gold)
 	UI.icon(self,"blade",Vector2(69,76),4.1)
 	L.link(self,"Protection",Rect2(1124,45,186,60),"armor","井下防护",protection.emit,
-		"返回井下防护    U  ·  手柄 Y",Ink.Fog,23)
+		"返回井下防护    U",Ink.Fog,23)
 	Dial.key(self,"close",Rect2(1328,44,57,59),handle_back,
 		"返回防护台    Esc" if from_bench else "返回营地    Esc","","plain",1.22)
 	station=UI.layer(self,Rect2(0,122,683,418))
@@ -40,7 +41,7 @@ func _ready()->void:
 	skin.shader=preload("res://game/art/pixel_crisp.gdshader")
 	station.material=skin
 	station.draw.connect(_display)
-	Ink.backplate(self,Rect2(683,135,697,612),.89)
+	Ink.backplate(self,Rect2(683,135,697,612),.92)
 	details=UI.layer(self)
 	for i in 3:
 		var b:=Ink.key(self,Rect2(58+202*i,536,196,203),_select.bind(i),Support.NAMES[i],_module.bind(i))
@@ -161,7 +162,7 @@ func _module(b:Button,i:int)->void:
 		L._diamond(b,p-Vector2(0,53),5,tone)
 	Cast.item(b,p,Support.ICONS[i],6.5 if on else 5.55)
 	Ink.text(b,Vector2(0,138),Support.NAMES[i],25,tone if on or hot else Ink.White,196,UI.CENTER)
-	Ink.text(b,Vector2(0,174),RANKS[rank]+("  ·  使用中" if active else ""),20,
+	Ink.text(b,Vector2(0,174),RANKS[rank]+("  使用中" if active else ""),20,
 		Ink.Aqua if active else Ink.Fog,196,UI.CENTER)
 	if on:
 		b.draw_line(Vector2(35,196),Vector2(161,196),tone,2.)
@@ -176,7 +177,7 @@ func _refresh()->void:
 	var rank:=Support.rank(Game.s,selected)
 	var active:=Support.slot(Game.s)
 	var tone:Color=COLORS[selected]
-	var word:String="仅可装配一件" if active<0 else "使用中    "+Support.NAMES[active]+"  ·  "+RANKS[Support.rank(Game.s,active)]
+	var word:String="仅可装配一件" if active<0 else "使用中  "+Support.NAMES[active]+" "+RANKS[Support.rank(Game.s,active)]
 	var socket:=L.label(details,word,225,47,435,62,22,Ink.Aqua)
 	socket.name="Socket"
 	UI.tip(socket,"任一时刻只装一件。切换免费，保留所有已制作的战备。")
@@ -194,7 +195,7 @@ func _refresh()->void:
 		var y:int=241+69*(tier-1)
 		var phase:String=RANKS[tier]
 		var tint:Color=tone if rank==tier else (Ink.Gold if rank+1==tier else Ink.Fog)
-		if rank==tier:phase="当前  ·  "+phase
+		if rank==tier:phase="当前 "+phase
 		elif tier==2:phase="改装二阶"
 		elif rank==0:phase="制作一阶"
 		var effect:=L.label(details,phase,730,y,128,60,21,tint)
@@ -212,7 +213,7 @@ func _refresh()->void:
 		var hint:="卸下战备    X" if on else "免费装配    X\n替换当前战备，保留其他装备。"
 		var label:="卸下" if on else "装配"
 		if rank==2:
-			hint+="\nEnter  ·  手柄 A"
+			hint+="\nEnter"
 			equip_button=L.action(details,"Switch",Rect2(899,636,267,72),Support.ICONS[selected],label,_toggle,hint)
 		else:
 			equip_button=L.link(details,"Switch",Rect2(729,644,228,58),Support.ICONS[selected],label,_toggle,hint,tone,24)
@@ -223,7 +224,7 @@ func _recipe(rank:int,tone:Color)->void:
 	var bill:=Support.cost(Game.s,selected)
 	var ready:=need.is_empty() and Game.has(bill)
 	var level:="制作" if rank==0 else "改装"
-	var hint:=level+"并装配    Enter  ·  手柄 A\n"+Game.cost_text(bill)
+	var hint:=level+"并装配    Enter\n"+Game.cost_text(bill)
 	var caption:=level+"并装配"
 	if not need.is_empty():
 		hint=need
@@ -253,7 +254,7 @@ func _recipe(rank:int,tone:Color)->void:
 		var icon:=UI.icon(details,item,Vector2(x+20,574),3.15)
 		var title:=L.label(details,caption_item,x+51,528,147,57,22,Ink.White)
 		var status:=L.label(details,"还缺 "+str(missing) if missing else "已备齐",x+51,576,148,33,19,Ink.Pink if missing else Ink.Aqua)
-		var tooltip:=caption_item+"    ·    持有 "+str(Game.count(item))
+		var tooltip:=caption_item+"  持有 "+str(Game.count(item))
 		if item!="credits":tooltip+="\n"+Game.item_tip(item)
 		for node in [icon,title,status]:UI.tip(node,tooltip)
 		k+=1

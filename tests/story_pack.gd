@@ -149,7 +149,7 @@ func _camp(part:Dictionary)->bool:
 		pending.ticks=225
 		return _flush()
 	if action.is_empty():return true
-	var id:String=extra.args[0] if not extra.args.is_empty() else ""
+	var id:String=str(extra.args[0]) if not extra.args.is_empty() else ""
 	if action=="rig":
 		pending.title=("过载 · " if extra.args[1] else "改装 · ")+Game.Rig.NAMES[int(id)]
 		_step(["rig_open",int(id)],122)
@@ -167,6 +167,34 @@ func _camp(part:Dictionary)->bool:
 		_step(["report",id],106)
 		_step(["redeem",id],64)
 		_step(["dismiss"],12)
+		return true
+	if action=="merchant":
+		var shop_idx:int=int(extra.args[0])
+		var item_id:String=str(extra.args[1])
+		var qty:int=int(extra.args[2])
+		pending.title="地表商贩 · "+Game.item_name(item_id)
+		_step(["merchant_open",shop_idx],48)
+		_step(["merchant_buy",shop_idx,item_id,qty],34)
+		_step(["dismiss"],16)
+		return true
+	if action=="rover_craft":
+		pending.title="船坞 · 铸造全地形车"
+		_step(["book","repair",""],58)
+		_step(["rover_craft"],66)
+		_step(["dismiss"],16)
+		return true
+	if action=="rover_mount":
+		pending.title="驾驶全地形车"
+		_step(["rover_mount"],54)
+		return true
+	if action=="talk":
+		pending.title="地表见闻 · 居民对话"
+		_step(["talk"],96)
+		_step(["dismiss"],16)
+		return true
+	if action=="chop":
+		pending.title="地表采伐 · 砍倒巨木"
+		_step(["chop"],64)
 		return true
 	_step(["book",action,id],40 if action=="buy" else 88)
 	match action:
@@ -218,23 +246,12 @@ func _meal(part:Dictionary)->bool:
 	var dish:String=info.selected
 	info["driver"]="story"
 	part.title="晚市 · "+Game.Catalog.RECIPES[dish].name
-	var prep:=113
-	if not info.course.is_empty():
-		var chef:=Shift.Chef.IDS.find(info.course)
-		if chef<0:return false
-		part.events.append([20,"key",[KEY_K]])
-		part.events.append([75,"key",[KEY_1+chef]])
-		part.events.append([205,"key",[KEY_ENTER]])
-		prep=258
-	else:
-		part.events.append([26,"key",[KEY_1+Shift.DISHES.find(dish)]])
-	if info.tasting>=0:
-		part.events.append([prep-20,"key",[Shift.Tasting.KEYS[info.tasting]]])
-		prep+=65
-	part.events.append([prep,"key",[KEY_ENTER]])
+	# Automated restaurant enters service directly; demonstrate 4x speed console on screen.
+	var lead:=24
+	part.events.append([12,"story",["dinner_speed",4]])
 	for tick in range(0,part.ticks,12):
-		part.events.append([prep+tick+1,"story",["serve"]])
-	part.ticks+=prep+123
+		part.events.append([lead+tick,"story",["serve"]])
+	part.ticks+=lead+120
 	return true
 
 

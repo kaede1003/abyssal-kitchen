@@ -72,20 +72,21 @@ func _refresh()->void:
 	var level:=Rig.rank(s,selected)
 	var charge:=Rig.power(s)
 	var tint:Color=TINT[selected]
+	Ink.backplate(panel,Rect2(46,24,1348,86),.90,false)
+	Ink.backplate(panel,Rect2(46,126,446,646),.90)
+	Ink.backplate(panel,Rect2(860,126,534,646),.90)
 	UI.icon(panel,Rig.ICONS[selected],Vector2(678,364),13.)
-	L.label(panel,"深井改装",78,29,363,70,37,Ink.White)
+	L.label(panel,"深井改装",78,29,363,70,35,Ink.Gold)
 	for i in 4:
 		var key:String=["chip","relic","crystal","credits"][i]
 		var icon:=UI.icon(panel,"coin" if key=="credits" else key,Vector2(739+145*i,64),3.1)
 		UI.tip(icon,Game.item_name(key))
 		L.label(panel,str(Game.count(key)),770+145*i,41,103,46,23,Ink.Gold)
-	L.rule(panel,78,114,1284)
 	for i in 3:
 		var title:=str(Rig.NAMES[i])+"    "+str(i+1)
-		var row:=Ink.key(panel,Rect2(78,190+146*i,402,114),_pick.bind(i),title+_route_tip(i),_branch.bind(i))
+		var row:=Ink.key(panel,Rect2(68,166+154*i,402,126),_pick.bind(i),title+_route_tip(i),_branch.bind(i))
 		row.name="Part%d"%i
-		if i<2:L.rule(panel,90,320+146*i,358)
-	L.link(panel,"Back",Rect2(78,675,305,72),"","‹    装备强化",closed.emit,"返回    Esc",Ink.Fog,23)
+	L.link(panel,"Back",Rect2(68,684,305,68),"","‹  装备强化",closed.emit,"返回    Esc",Ink.Fog,23)
 	L.label(panel,Rig.NAMES[selected],889,145,470,62,34,tint)
 	L.label(panel,STATS[selected],891,225,285,47,23,Ink.Fog)
 	L.label(panel,_stat(selected,level) if level>0 else "未安装",1178,225,180,47,24,Ink.White,UI.RIGHT)
@@ -128,19 +129,27 @@ func _bill(cost:Dictionary,cy:int)->void:
 
 func _branch(b:Button,i:int)->void:
 	var chosen:=selected==i
+	var hot:=b.is_hovered()
 	var tint:Color=TINT[i]
 	var s:=Game.s
 	var lv:=Rig.rank(s,i)
-	var tone:=tint if chosen or b.is_hovered() else Ink.Fog
+	var tone:=tint if chosen or hot else Ink.Fog
+	var card:=Rect2(2,2,b.size.x-4,b.size.y-4)
+	var bg:=Color("1b334ce8") if chosen else (Color("14283fd4") if hot else Color("0d1c2eb8"))
+	var rim:=tint if chosen else (Color("7bc0d299") if hot else Color("3b5c7066"))
+	var st:=UI.box(bg,rim,11,2 if chosen else 1)
+	st.anti_aliasing=true
+	st.corner_detail=6
+	b.draw_style_box(st,card)
 	if chosen:
-		L._glow(b,Vector2(44,57),65,Color(tint,.21))
-		L._diamond(b,Vector2(0,57),5,tint)
-	UI.Cast.item(b,Vector2(48,57),Rig.ICONS[i],4.9 if chosen else 4.25)
-	Ink.text(b,Vector2(101,49),Rig.NAMES[i],25,tone,239)
-	Ink.text(b,Vector2(101,84),STATS[i],18,L.BLUE,235)
+		b.draw_rect(Rect2(4,12,4,b.size.y-24),tint)
+		L._glow(b,Vector2(50,63),54,Color(tint,.24))
+	UI.Cast.item(b,Vector2(52,63),Rig.ICONS[i],4.8 if chosen else 4.2)
+	Ink.text(b,Vector2(104,54),Rig.NAMES[i],24,tone,234)
+	Ink.text(b,Vector2(104,88),STATS[i],18,L.BLUE,230)
 	for n in 2:
-		L._diamond(b,Vector2(347+20*n,42),7,tint if lv>n else Color("344f67"))
-	if Rig.power(s)==i:UI.Cast.item(b,Vector2(358,78),"crystal",2.5)
+		L._diamond(b,Vector2(347+20*n,46),7,tint if lv>n else Color("344f67"))
+	if Rig.power(s)==i:UI.Cast.item(b,Vector2(358,82),"crystal",2.5)
 
 
 func _process(delta:float)->void:

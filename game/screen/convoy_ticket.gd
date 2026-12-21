@@ -45,25 +45,12 @@ func _ready()->void:
 		keys.append(Ink.key(self,Rect2(COLUMNS[i]-121,357,242,111),_select.bind(i),
 			("查看两条路线" if i==2 else "查看"+Route.NAMES[i])+"    "+str(i+1),_station.bind(i)))
 	var bookend:=steps.size()==3
-	var travel_text:="回到航记" if bookend else "前往西 40 井"
-	if not ready_to_depart and not bookend:travel_text="等待清晨" if Game.s.evening else "等待接通"
-	var hint:="前往井口后，自行下潜。三站可连走，交接进度保留。    Enter"
-	if not ready_to_depart:
-		hint="回到深井航记" if bookend else ("明早出发" if Game.s.evening else "先在双月星盘或余烬列车完成一次交接")
-	L.action(self,"Board",Rect2(588,621,287,72),"journal" if bookend else "compass",travel_text,_travel,hint,bookend or ready_to_depart)
+	if bookend:
+		L.action(self,"Board",Rect2(588,621,287,72),"journal","回到航记",journal.emit,"回到深井航记    Enter",true)
 	_stub(book)
 	details=UI.layer(self)
 	_select(selected)
 	L.appear(self,Vector2(0,10),.12)
-
-
-func _travel()->void:
-	if steps.size()==3:
-		journal.emit()
-		return
-	if not ready_to_depart or Game.s.evening:return
-	if Game.s.world.district!=Route.PORT and not Game.move_district(Route.PORT):return
-	berth.emit(Route.X)
 
 
 func _part()->String:
@@ -106,16 +93,15 @@ func _select(which:int)->void:
 	L.para(details,msg,Rect2(154,477,721,90),23,Ink.White)
 	var prompt:="可分段返航，完成的交接会保留"
 	if steps.size()==3:
-		prompt="夜航船饭  ·  已收录" if Route.logbook(Game.s).has("bento") else "本星特餐  ·  夜航船饭"
+		prompt="夜航船饭  已收录" if Route.logbook(Game.s).has("bento") else "本星特餐  夜航船饭"
 	elif selected==2 and Route.opened(Game.s):
-		prompt="末站可选青灯绕行或橙灯迎战" if row.echo.is_empty() else "避难棚已接应  ·  从青灯处续程"
+		prompt="末站可选青灯绕行或橙灯迎战" if row.echo.is_empty() else "避难棚已接应  从青灯处续程"
 	elif not Route.opened(Game.s):prompt="先完成双月星盘或余烬列车"
-	elif Game.s.evening:prompt="明晨出发"
-	elif not steps.is_empty():prompt="下次从"+Route.NAMES[steps.size()]+"继续  ·  旧井可快降"
+	elif not steps.is_empty():prompt="下次从"+Route.NAMES[steps.size()]+"继续（旧井可快降）"
 	var tagline:=L.label(details,prompt,154,576,720,41,21,JADE)
 	if steps.size()==3:
 		tagline.mouse_filter=Control.MOUSE_FILTER_STOP
-		UI.tip(tagline,"晚市备菜时按 B 留席。本星限供应一次。")
+		UI.tip(tagline,"晚市自动供应。本星限供应一次。")
 	elif steps.size() in [1,2]:
 		tagline.mouse_filter=Control.MOUSE_FILTER_STOP
 		UI.tip(tagline,"在主井按住向下，沿打通的井道快降。松开或转向即退出。")
@@ -125,7 +111,7 @@ func _select(which:int)->void:
 		L.link(details,"Gear",Rect2(155,630,319,54),"repair","整备"+("牵引绳" if id=="rope" else "破层钻头"),
 			_supply,"查看下一阶    T\n"+Game.cost_text(bill),TEA)
 	else:
-		L.label(details,"花火脊   ·   西 40 井",154,630,400,50,23,TEA)
+		L.label(details,"花火脊  西 40 井",154,630,400,50,23,TEA)
 	for key in keys:key.queue_redraw()
 	queue_redraw()
 
@@ -139,18 +125,18 @@ func _stamp(text:String,top:int,fs:=21,tint:=PRINT,h:=43)->Label:
 func _stub(book:Dictionary)->void:
 	var paid:=steps.size()==3
 	_stamp("沿 岸 夜 车",196,29,RUST)
-	_stamp("花火脊    ·    第 %02d 天"%int(book.get("day",Game.s.day)),243,19)
-	_stamp(("星图" if rows[0].map==0 else "棱镜")+"   /   "+("铸坊线" if rows[0].rail==0 else "古库线"),304,22)
+	_stamp("花火脊  第 %02d 天"%int(book.get("day",Game.s.day)),243,19)
+	_stamp(("星图" if rows[0].map==0 else "棱镜")+"  /  "+("铸坊线" if rows[0].rail==0 else "古库线"),304,22)
 	if paid:
-		_stamp(Route.CHOICES[0][steps[0]]+"  ·  "+Route.CHOICES[1][steps[1]],351)
+		_stamp(Route.CHOICES[0][steps[0]]+"  "+Route.CHOICES[1][steps[1]],351)
 		_stamp(Route.BOONS[steps[2]],399,19,RUST,60)
 		var note:=Letter.text(book)
 		if note.is_empty():note="夜班乘客会把回信带来。" if Game.s.day==book.day else "那夜没有回信，只留下一枚泊位的邮戳。"
 		_stamp(note,467,18,PRINT,146)
 	else:
-		_stamp("七阶破层钻  ·  四级绳索",351,20)
+		_stamp("七阶破层钻  四级绳索",351,20)
 		_stamp("接应对象",416,18,RUST)
-		_stamp(Route.CHOICES[0][steps[0]] if steps.size() else "重舱  /  幼鲸",449,23)
+		_stamp(Route.CHOICES[0][steps[0]] if steps.size() else "重舱 / 幼鲸",449,23)
 		var reward:=Game.cost_text(Route.goods(steps)) if steps.size()>1 else "重舱带回模组与蓝晶，幼鲸带回月白蚌与银鳗。"
 		_stamp("安全返航",503,18,RUST)
 		_stamp(reward,535,19,PRINT,78)
@@ -182,12 +168,8 @@ func _process(dt:float)->void:
 
 func _draw()->void:
 	if rows.is_empty():return
-	draw_rect(UI.RECT,Color("030b1acb"))
-	var plate:=PackedVector2Array([Vector2(103,112),Vector2(142,77),Vector2(1298,77),Vector2(1337,112),Vector2(1337,691),Vector2(1298,730),Vector2(142,730),Vector2(103,691)])
-	draw_colored_polygon(plate,NIGHT)
-	plate.append(plate[0])
-	draw_polyline(plate,Color("071423"),12.)
-	draw_polyline(plate,Color("53758a"),2.)
+	draw_rect(UI.RECT,Color("030b1ad4"))
+	Ink.console_frame(self,Rect2(103,77,1234,653),0.96,Color("6bb0c2"),Color("e8b96d"))
 	var sz:=VaultSky.get_size()*.5
 	var strip:=Rect2(132,154,790,214)
 	draw_texture_rect_region(VaultSky,strip,Rect2(sz.x,sz.y*.18,sz.x,sz.x*214./790.),Color(.85,.92,1))
@@ -197,7 +179,7 @@ func _draw()->void:
 		var pos:=Vector2(144+fposmod(61*i+clock*6.,764.),165+fposmod(41*i+cos(clock+i)*5.,172.))
 		draw_rect(Rect2(pos,Vector2.ONE*(1+i%3)),Color(TEA,.52+.36*sin(clock+i)))
 	Ink.text(self,Vector2(161,236),"夜航专列",50,Ink.White,490)
-	Ink.text(self,Vector2(164,280),Game.s.planet+"   ·   地下货运线",21,TEA,512)
+	Ink.text(self,Vector2(164,280),Game.planet_name()+"  地下货运线",21,TEA,512)
 	draw_line(Vector2(132,375),Vector2(922,375),Color("487482"),5)
 	var stop:=mini(steps.size(),2)
 	draw_line(Vector2(132,375),Vector2(COLUMNS[stop],375),JADE,4)
@@ -235,4 +217,5 @@ func _unhandled_input(e:InputEvent)->void:
 		KEY_1,KEY_2,KEY_3:_select(e.keycode-KEY_1)
 		KEY_T:_supply()
 		KEY_X:_preview(not peaceful if selected==2 else true)
-		KEY_ENTER,KEY_SPACE,KEY_KP_ENTER:_travel()
+		KEY_ENTER,KEY_SPACE,KEY_KP_ENTER:
+			if steps.size()==3:journal.emit()

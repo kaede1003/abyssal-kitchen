@@ -53,10 +53,15 @@ func _train(o:Dictionary,arrow:Vector2i)->Dictionary:
 	var aimed:int=o.sign.aim.x
 	match o.sign.phase:
 		"dispatch","signal":
-			if arrow.x or arrow.y:return _walk(o,arrow.x,arrow.y)
 			var way:=aimed if aimed else (1 if o.choice else -1)
 			var direction:=Vector2(way,0)
-			if o.solid.get(Vector2i(way,0),false):return {"mine":direction}
+			if arrow.x or arrow.y:
+				var move:=_walk(o,arrow.x,arrow.y)
+				if arrow.x==0 and o.solid.get(Vector2i(way,0),false):
+					move.mine=direction
+				return move
+			if o.solid.get(Vector2i(way,0),false):
+				return {"mine":direction,"jet":not o.grounded and o.jet>0 and o.vy> -10.}
 			return {"shot":direction}
 		"brake","track","deliver":
 			if o.sign.use:return {"use":true}
@@ -76,8 +81,9 @@ func step(o:Dictionary)->Dictionary:
 		station_x=floorf(o.x/20.)*20.+10.
 		previous_hp=o.hp
 	if o.hp<previous_hp-1.:
+		if cooldown>0:hit_dir=-hit_dir
+		else:hit_dir=last_dir if last_dir!=0 else o.face
 		cooldown=140 if o.goal==107 else 40
-		hit_dir=last_dir if last_dir!=0 else o.face
 	previous_hp=o.hp
 	if cooldown>0:cooldown-=1
 	var compass:Vector2i=o.sign.get("compass",Vector2i.ZERO)
@@ -89,8 +95,9 @@ func step(o:Dictionary)->Dictionary:
 				if compass.x:return _walk(o,compass.x,0,false)
 				return {"reel":true}
 			if cooldown>0:
-				var aim:int=hit_dir if cooldown>40 else -hit_dir
-				return {"shot":Vector2(aim,0)}
+				var slot:int=(cooldown/18)%6
+				var dirs:=[Vector2(hit_dir,0.0),Vector2(-hit_dir,0.0),Vector2(hit_dir,0.32),Vector2(-hit_dir,0.32),Vector2(hit_dir,-0.32),Vector2(-hit_dir,-0.32)]
+				return {"shot":(dirs[slot] as Vector2).normalized()}
 			if o.sign.use:return {"use":true}
 			return _walk(o,compass.x,compass.y)
 		118:

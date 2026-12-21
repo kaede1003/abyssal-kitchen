@@ -133,8 +133,8 @@ static func _paint(b:Switch) -> void:
 	else:
 		var has_text:=not b.legend.is_empty()
 		var x:=22.0 if has_text else center.x
-		if hot and not has_text:
-			b.draw_circle(center,20,Color("162334db"))
+		if hot and not has_text and not b.symbol.is_empty():
+			b.draw_arc(center,22.0,0.0,TAU,32,Color("ffcf7e80"),2.0,true)
 		if not b.symbol.is_empty():
 			mark(b,b.symbol,Vector2(x,center.y),tint,b.icon_factor)
 		if has_text:

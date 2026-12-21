@@ -51,68 +51,109 @@ func _turn(who:String)->void:
 	UI.clear(page)
 	for i in 3:
 		var k:String=Guests.IDS[i]
-		var b:=Ink.key(page,Rect2(286,257+i*99,384,94),_turn.bind(k),Guests.NAMES[k]+"    "+str(i+1),_portrait.bind(k))
+		var b:=Ink.key(page,Rect2(218,210+i*116,442,104),_turn.bind(k),"查看"+Guests.NAMES[k]+"心愿",_portrait.bind(k))
 		b.name=k
-	Ink.key(page,Rect2(1133,171,49,50),closed.emit,"合上常客簿    J",func(b):
-		Ink.text(b,Vector2(0,35),"×",36,RED if b.is_hovered() else PEN,49,UI.CENTER,false))
+	Ink.key(page,Rect2(1196,108,54,54),closed.emit,"合上常客簿    Esc",func(b):
+		Ink.text(b,Vector2(0,38),"×",36,Ink.Gold if b.is_hovered() else Ink.Fog,54,UI.CENTER))
 	var r:=Guests.rank(kind)
-	var invite:="取消留座" if Guests.pinned()==kind else "下次留座" if Game.s.dinner.get("stage")=="report" else "预留座位"
-	_action(Rect2(783,507,187,60),invite,_invite,"留座的常客优先入席    Enter",TEAL)
+	var pinned:=Guests.pinned()
+	var is_pinned:=(pinned==kind)
+	var invite:String
+	var btn_tint:Color
+	var btn_tip:String
+	if is_pinned:
+		invite="取消留座"
+		btn_tint=Color("b64a3a")
+		btn_tip="已为"+Guests.NAMES[kind]+"预留今夜座位，点击取消    Enter"
+	elif not pinned.is_empty():
+		invite="改留此客"
+		btn_tint=Color("1e6e78")
+		btn_tip="当前已为"+Guests.NAMES[pinned]+"留座，点击改留给"+Guests.NAMES[kind]+"    Enter"
+	else:
+		invite="下次留座" if Game.s.dinner.get("stage")=="report" else "预留座位"
+		btn_tint=Color("1e6e78")
+		btn_tip="每晚可为一位常客优先留座    Enter"
+	_action(Rect2(726,560,210,60),invite,_invite,btn_tip,btn_tint)
 	if r==3:
-		_action(Rect2(981,507,187,60),"翻看漫画",_replay,"重读这段故事    R",RED)
-		Marks.stamp(page,"知己",Rect2(1061,251,84,42))
+		_action(Rect2(954,560,210,60),"翻看漫画",_replay,"重读这段故事    R",Color("9f4a2f"))
 	else:
 		var wish:=Guests.request(kind)
-		UI.icon(page,wish[0],Vector2(816,388),4.2)
-		if wish[1]!="":UI.icon(page,wish[1],Vector2(858,410),2.6)
-		if Guests.pinned()==kind:Marks.stamp(page,"留座",Rect2(1061,251,84,42))
+		UI.icon(page,wish[0],Vector2(768,412),4.3)
+		if wish[1]!="":UI.icon(page,wish[1],Vector2(812,434),2.6)
 	queue_redraw()
 
 
 func _action(area:Rect2,title:String,press:Callable,tip:String,tint:Color)->void:
 	Ink.key(page,area,press,tip,func(b):
-		b.draw_style_box(UI.box(tint.lightened(.1) if b.is_hovered() else tint,tint.darkened(.2),7,2),Rect2(Vector2.ZERO,b.size))
-		Ink.text(b,Vector2(0,39),title,24,Ink.White,b.size.x,UI.CENTER,false))
+		var hot:bool=b.is_hovered()
+		var st:=UI.box(tint.lightened(.12) if hot else tint,Ink.Gold if hot else tint.lightened(.3),10,2)
+		st.anti_aliasing=true
+		st.corner_detail=6
+		b.draw_style_box(st,Rect2(Vector2.ZERO,b.size))
+		Ink.text(b,Vector2(0,39),title,23,Ink.White,b.size.x,UI.CENTER,false))
 
 
 func _portrait(b:Control,k:String)->void:
-	var y:=69.0
-	if k==kind or b.is_hovered():
-		b.draw_rect(Rect2(0,6,384,82),Color("d19b5834"))
-		b.draw_rect(Rect2(0,6,5,82),RED)
-	b.draw_line(Vector2(0,93),Vector2(384,93),Color("98573135"),2)
-	Cast.guest(b,Vector2(53,y+8),clock,k,1,"idle",2.35)
-	Ink.text(b,Vector2(111,55),Guests.NAMES[k],26,RED if k==kind else PEN,166,HORIZONTAL_ALIGNMENT_LEFT,false)
-	for i in 3:
-		var p:=Vector2(286+31*i,46)
-		b.draw_circle(p,10,RED if i<Guests.rank(k) else Color("c299754d"))
-		if i<Guests.rank(k):b.draw_circle(p,4,Color("ffe7b5"))
+	var hot:bool=(k==kind or b.is_hovered())
+	var card:=Rect2(2,4,b.size.x-4,b.size.y-8)
+	var bg:=Color("1b344ee8") if k==kind else (Color("14283fd4") if b.is_hovered() else Color("0d1c2eb8"))
+	var rim:=Ink.Gold if k==kind else (Color("7bc0d299") if b.is_hovered() else Color("3b5c7066"))
+	var st:=UI.box(bg,rim,11,2 if k==kind else 1)
+	st.anti_aliasing=true
+	st.corner_detail=6
+	b.draw_style_box(st,card)
+	if k==kind:
+		b.draw_rect(Rect2(3,12,4,b.size.y-24),Ink.Gold)
+	Cast.guest(b,Vector2(52,82),clock,k,1,"idle",2.35)
+	Ink.text(b,Vector2(106,44),Guests.NAMES[k],25,Ink.Gold if hot else Ink.White,180)
+	var rk:=Guests.rank(k)
+	var stars:=""
+	for s_i in 3:
+		stars+="★" if s_i<rk else "☆"
+	Ink.text(b,Vector2(106,76),"心愿 "+stars,17,Ink.Gold if rk>0 else Ink.Fog,160)
+	if Guests.pinned()==k:
+		Ink.pill(b,Rect2(b.size.x-104,32,88,30),"已留座",Ink.Aqua,15)
+	elif rk>=3:
+		Ink.pill(b,Rect2(b.size.x-88,32,72,30),"知己",Ink.Gold,15)
 
 
 func _draw()->void:
-	draw_rect(UI.RECT,Color("080f21bc"))
-	draw_texture_rect(BOOK,Rect2(189,109,1062,598),false)
-	_line(294,229,"深夜常客",37,TEAL)
-	_line(292,595,"飞船餐厅 来客簿",21,FADED)
-	_line(782,221,Guests.NAMES[kind],34,PEN)
+	draw_rect(UI.RECT,Color("050c1ad4"))
+	Ink.console_frame(self,Rect2(174,88,1092,634),0.96,Color("6bb0c2"),Color("e8b96d"))
+	draw_line(Vector2(214,174),Vector2(1226,174),Color("6bb0c248"),1.5)
+	draw_line(Vector2(688,200),Vector2(688,676),Color("6bb0c238"),1.5)
+	Cast.item(self,Vector2(246,133),"dinner",3.4)
+	Ink.text(self,Vector2(280,145),"常客簿",32,Ink.Gold,240)
+	var pinned:=Guests.pinned()
+	var status_txt:String="当前留座："+str(Guests.NAMES[pinned]) if not pinned.is_empty() else "当前未留座（随到随坐）"
+	Ink.pill(self,Rect2(726,115,310,38),status_txt,Ink.Aqua if not pinned.is_empty() else Ink.Fog,17)
+	Ink.text(self,Vector2(226,658),"每晚最多预留 1 位常客优先入席",18,Ink.Fog,430)
+	# Right detail console
+	Ink.text(self,Vector2(726,238),Guests.NAMES[kind],34,Ink.White,300)
+	if Guests.pinned()==kind:
+		Ink.pill(self,Rect2(1064,208,116,36),"已留座",Ink.Aqua,18)
+	elif Guests.rank(kind)>=3:
+		Ink.pill(self,Rect2(1080,208,100,36),"知己",Ink.Gold,18)
 	var entry:=Guests.memory(kind)
 	var n:=Guests.rank(kind)
-	if entry.is_empty():_line(784,274,"第一张便笺",21,RED)
-	else:_line(784,274,"来过 %d 晚   ·   上次点了%s"%[entry.visits,Game.item_name(entry.last_dish)],20,FADED)
-	draw_line(Vector2(784,295),Vector2(1166,295),Color("b88b6599"),2)
+	var sub:="初次来访" if entry.is_empty() else "来过 %d 晚  上次点了%s"%[entry.visits,Game.item_name(entry.last_dish)]
+	Ink.text(self,Vector2(726,282),sub,19,Ink.Fog,470)
+	draw_line(Vector2(726,304),Vector2(1210,304),Color("6bb0c248"),1.5)
 	if n>=3:
-		_line(784,352,"《"+Guests.STORIES[kind]+"》",30,TEAL)
-		_line(784,412,"“给我留个老位子吧。”",24,PEN)
-		_line(784,465,"留座时多带一壶茶",21,RED)
+		Ink.text(self,Vector2(726,366),"《"+Guests.STORIES[kind]+"》",30,Ink.Aqua,470)
+		Ink.text(self,Vector2(726,422),"“给我留个老位子吧。”",23,Ink.White,470)
+		Ink.text(self,Vector2(726,474),"留座时额外赠送一壶热茶",20,Ink.Gold,470)
 	else:
 		var wish:=Guests.request(kind)
-		_line(784,339,"“"+wish[2]+"”",21,PEN)
-		_line(895,400,Guests.dish(kind),29,TEAL)
+		Ink.text(self,Vector2(726,350),"“"+wish[2]+"”",21,Ink.White,480)
+		Ink.text(self,Vector2(856,422),Guests.dish(kind),29,Ink.Aqua,350)
 		if wish[1]!="":
-			_line(784,455,"当天采回   "+Game.item_name(wish[1]),23,RED)
-			_line(784,489,Game.item_tip(wish[1]).get_slice("。",0),18,FADED)
-		else:_line(784,458,"今晚的心愿",21,FADED)
-	_line(786,597,"已留座   ·   "+Guests.NAMES[Guests.pinned()] if not Guests.pinned().is_empty() else "随到随坐",19,FADED)
+			Ink.text(self,Vector2(726,482),"需要当日采回  "+Game.item_name(wish[1]),22,Ink.Gold,470)
+			Ink.text(self,Vector2(726,518),Game.item_tip(wish[1]).get_slice("。",0),18,Ink.Fog,480)
+		else:
+			Ink.text(self,Vector2(726,486),"今晚心愿菜品",20,Ink.Fog,470)
+	var foot:="心愿进度  %d / 3"%n
+	Ink.text(self,Vector2(726,658),foot,18,Ink.Fog,320)
 
 
 func _line(x:int,y:int,s:String,font:int,tint:Color)->void:

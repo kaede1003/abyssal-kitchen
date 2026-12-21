@@ -5,6 +5,7 @@ const SPEED:=280.
 const MAX_GAP:=36.
 var _on:Dictionary={}
 var _next:=0
+var _steer:=0
 var _tiles:={}
 var prepared:=false
 var _briefed:=false
@@ -18,10 +19,27 @@ var _brace:=0.
 const PASSABLE:=["air","water","swamp"]
 
 
+static func local_side(entry:Array)->int:
+	var route:Dictionary=entry[0]
+	var idx:int=int(entry[1])
+	var cells:Array=route.cells
+	if idx<0 or idx+1>=cells.size():
+		return int(route.side)
+	var origin_x:int=cells[idx].x
+	for k in range(idx+1,mini(cells.size(),idx+5)):
+		var dx:int=cells[k].x-origin_x
+		if dx!=0:return signi(dx)
+	for k in range(idx+5,cells.size()):
+		var dx:int=cells[k].x-origin_x
+		if dx!=0:return signi(dx)
+	return int(route.side)
+
+
 func setup(d,saved:Dictionary)->void:
 	_tiles.clear()
 	prepared=Game.s.dive.get("prepared",false)
 	_on={}
+	_steer=0
 	for arc in d.cave.hollows:
 		for i in range(arc.cells.size()-1):
 			var cell:Vector2i=arc.cells[i]
@@ -35,6 +53,7 @@ func setup(d,saved:Dictionary)->void:
 			_on=arc
 			_next=saved.next
 			_brace=saved.get("brace",0.)
+			_steer=int(saved.get("steer",local_side([arc,maxi(0,saved.next-1)])))
 
 
 # A section of rock from the flank can calibrate the current installation.
@@ -72,7 +91,7 @@ func riding()->bool:
 
 
 func packed()->Dictionary:
-	return {"x":_on.mouth.x,"y":_on.mouth.y,"next":_next,"brace":_brace} if riding() else {}
+	return {"x":_on.mouth.x,"y":_on.mouth.y,"next":_next,"brace":_brace,"steer":_steer} if riding() else {}
 
 
 # Active machinery has its own vertical cable guide. A rope threaded
@@ -114,15 +133,18 @@ func near(d)->Array:
 		var next:Vector2i=route.cells[entry[1]+1]
 		var k:int=next.y*d.cave.width+next.x+d.cave.half_width
 		if k>=d.sight.visible.size() or not d.sight.visible[k] or d.cave.tile(next.x,next.y) not in PASSABLE or d.cave.tile(p.x,p.y) not in PASSABLE:continue
+		var dir:=local_side(entry)
+		var next_pt:Vector2=d.center_of(next)
+		if (next_pt.x-d.actor.x)*dir<-4.0:continue
 		var point:Vector2=d.center_of(p)
 		if d.actor.distance_to(point)<27. and d.rope.clear(d.actor,point):return entry
 	return []
 
 
 func flow(d)->int:
-	if riding():return _on.side
+	if riding():return _steer if _steer!=0 else int(_on.side)
 	var entry:=near(d)
-	return 0 if entry.is_empty() else entry[0].side
+	return 0 if entry.is_empty() else local_side(entry)
 
 
 func step(d,dt:float,steer:int,down:bool,reel:bool,mine:Vector2,shot:Vector2)->bool:
@@ -130,16 +152,28 @@ func step(d,dt:float,steer:int,down:bool,reel:bool,mine:Vector2,shot:Vector2)->b
 			d.impact_lock>0. or d.debris.buried>0. or d._jump_buffer>0. or d.jet_held or \
 			d.jet_burst>0. or (d.pad and d.pad.jet) or d.exposure=="lava":
 		_on={}
+		_steer=0
 		return false
 	if not riding():
 		if not mine.is_zero_approx():return false
 		var offer:=near(d)
-		if offer.is_empty() or offer[0].side!=steer:return false
+		if offer.is_empty():return false
+		var dir:=local_side(offer)
+		if dir!=steer:return false
 		_brace=0.
 		_on=offer[0]
-		_next=offer[1]
-	if steer!=_on.side:
+		_steer=steer
+		var start_idx:int=int(offer[1])
+		# Never yank backward to an earlier cell center behind the player's steer direction.
+		if start_idx+1<_on.cells.size():
+			var c0:Vector2=d.center_of(_on.cells[start_idx])
+			var c1:Vector2=d.center_of(_on.cells[start_idx+1])
+			if (c0.x-d.actor.x)*steer<-2.0 and d.rope.clear(d.actor,c1):
+				start_idx+=1
+		_next=start_idx
+	if steer!=_steer:
 		_on={}
+		_steer=0
 		return false
 	# Brace briefly against a real face. The ordinary drill must still
 	# break it, with the same range, pressure lock, inventory and hazards.
@@ -149,6 +183,7 @@ func step(d,dt:float,steer:int,down:bool,reel:bool,mine:Vector2,shot:Vector2)->b
 			d.vel=Vector2.ZERO
 			return true
 		_on={}
+		_steer=0
 		return false
 	_brace=0.
 	d.rope.taut=false
@@ -160,6 +195,7 @@ func step(d,dt:float,steer:int,down:bool,reel:bool,mine:Vector2,shot:Vector2)->b
 		var gap:float=d.actor.distance_to(target)
 		if gap>MAX_GAP or d.cave.tile(_on.cells[_next].x,_on.cells[_next].y) not in PASSABLE:
 			_on={}
+			_steer=0
 			break
 		# Smooth a stair-step only if the full body can clear the corner.
 		if gap<10. and _next+1<_on.cells.size() and d.rope.clear(d.actor,d.center_of(_on.cells[_next+1])):
@@ -169,12 +205,14 @@ func step(d,dt:float,steer:int,down:bool,reel:bool,mine:Vector2,shot:Vector2)->b
 		var dy:float=dest.y-d.actor.y
 		if (d.field_kit and d.field_kit.descent(d,dy)<dy) or not d.rope.glide(dest):
 			_on={}
+			_steer=0
 			break
 		budget-=gap
 		if gap>0. and not dest.is_equal_approx(target):break
 		_next+=1
 		if _next>=_on.cells.size():
 			_on={}
+			_steer=0
 			break
 	if before==d.actor:return false
 	d.vel=((d.actor-before)/dt).limit_length(99.) if riding() else Vector2.ZERO

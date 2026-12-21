@@ -98,7 +98,9 @@ func _run(part:Dictionary)->bool:
 				if recall:Dive.recall(view)
 				elif not motion.is_empty():Dive.step(view,motion)
 				else:return false
-			"base":view.view._process(1./60.)
+			"base":
+				view._process(1./60.)
+				view.view._process(1./60.)
 			"dinner":Story.tick(view)
 			_:view._process(1./60.)
 	if next!=events.size():return false

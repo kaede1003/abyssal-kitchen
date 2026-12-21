@@ -409,7 +409,7 @@ func _draw()->void:
 	for y in [203,333,580]:
 		draw_line(Vector2(202,y),Vector2(674,y),Color("955d3638"),2)
 	line(211,144,D.NAMES[i],39,TEAL)
-	line(214,185,Bio.NAMES[w.theme]+"    ·    "+s.planet,22,FADE)
+	line(214,185,Bio.NAMES[w.theme]+"  "+Game.planet_name(),22,FADE)
 	for k in 3:
 		var at:=Vector2(563+37*k,138)
 		draw_circle(at,14,Color("d8af7d"))

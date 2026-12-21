@@ -65,12 +65,15 @@ var seat_tags: Array[Label] = []
 var seat_buttons: Array[Button] = []
 var payments: Array[Label] = []
 var guidance:Hint
-var checkout:Tool
+var checkout: Tool
 var serve: Tool
 var tea: Tool
 var speed: Tool
+var speed_buttons: Array[Button] = []
+var fast_btn: Tool
 var speech: Control
 var speech_left := 0.0
+const SPEEDS := [1, 2, 4, 8]
 
 
 func _ready() -> void:
@@ -82,6 +85,10 @@ func _ready() -> void:
 	room = Room.new(shift)
 	add_child(room)
 	layer = UI.layer(self)
+	if shift.d.stage == "prep":
+		shift.begin(0.0 if Game.replay_playing else room.docking_delay())
+		if not Game.replay_playing:
+			Game.save_game()
 	_build()
 
 
@@ -93,6 +100,11 @@ func _build() -> void:
 	cards.clear()
 	seat_tags.clear()
 	seat_buttons.clear()
+	speed_buttons.clear()
+	fast_btn = null
+	serve = null
+	tea = null
+	speed = null
 	room.focus_index = -1
 	speech = null
 	speech_left = 0.0
@@ -121,18 +133,20 @@ func _build() -> void:
 		"prep": _prep()
 		"service": _service()
 		"report": _report()
-	if stage!="service":PrivateMenu.tag(layer,shift,_private_menu)
-	if stage!="service":Guestbook.tag(layer,Rect2(1167,83,250,68),_book,shift.d.report.get("letters",[]))
-	if stage!="service":boat_slip=BentoArt.tag(layer,shift,_toggle_boat)
-	if stage!="service" and Shift.Tasting.available(Game.s):
-		var y:=132
-		if stage=="report":y=260 if layer.has_node("ConvoyPost") else 96
-		if is_instance_valid(boat_slip):y=int(boat_slip.position.y)+113
-		tray=WildTray.new()
-		tray.attach(layer,shift,y,_taste)
-	guidance=Hint.new()
-	var action:=_begin if stage=="prep" else _finish if stage=="report" else _choose
-	guidance.attach(layer,is_instance_valid(signboard),action)
+	if stage != "service": PrivateMenu.tag(layer, shift, _private_menu)
+	if stage != "service": Guestbook.tag(layer, Rect2(1167, 83, 250, 68), _book, shift.d.report.get("letters", []))
+	if stage != "service": boat_slip = BentoArt.tag(layer, shift, _toggle_boat)
+	if stage != "service" and Shift.Tasting.available(Game.s):
+		var y := 132
+		if stage == "report": y = 260 if layer.has_node("ConvoyPost") else 96
+		if is_instance_valid(boat_slip): y = int(boat_slip.position.y) + 113
+		tray = WildTray.new()
+		tray.attach(layer, shift, y, _taste)
+	guidance = Hint.new()
+	var action := _begin if stage == "prep" else _finish if stage == "report" else _fast_forward
+	guidance.attach(layer, is_instance_valid(signboard), action)
+	if stage == "service":
+		guidance.visible = false
 	_refresh()
 
 
@@ -469,22 +483,33 @@ func _begin() -> void:
 
 
 func _service() -> void:
-	serve = Tool.new().make(layer, "serve", "接单", TOOL_AREA, _choose, "优先招待最着急的客人   ·   空格\n正在烹饪时可预排下一份。")
-	_expand_action(serve)
-	var seconds:=11 if shift.d.report.get("tasting_style")==0 else 8
-	tea = Tool.new().make(layer, "tea", "", Rect2(1143, 611, 118, 57), _tea, "敬茶   ·   T\n等餐的客人耐心增加 %d 秒，每晚一次。"%seconds)
-	speed = Tool.new().make(layer, "speed", "", Rect2(1273, 611, 118, 57), _speed, "切换营业速度   ·   X    1 / 2 / 3 倍")
+	# Hands-free automated service console: speed pills (1x/2x/4x/8x) + instant fast-forward
+	Breeze.label(layer, "全自动经营中", Rect2(1136, 588, 274, 28), 18, Breeze.Aqua, UI.CENTER)
+	for k in SPEEDS.size():
+		var rate: int = SPEEDS[k]
+		var bx := 1136 + k * 69
+		var b := Breeze.key(layer, Rect2(bx, 622, 63, 42), _set_speed.bind(rate), "运营速度 %d 倍  (%d / X)" % [rate, k + 1], func(btn: Button):
+			var active := int(shift.d.speed) == rate
+			var hot := btn.is_hovered()
+			var bg := Color("244a62ee") if active else (Color("183044d8") if hot else Color("0d1c2dc8"))
+			var rim := Breeze.Gold if active else (Breeze.Aqua if hot else Color("547d9677"))
+			var st := UI.box(bg, rim, 8, 2 if active else 1)
+			btn.draw_style_box(st, Rect2(Vector2.ZERO, btn.size))
+			Breeze.text(btn, Vector2(0, 29), "%dx" % rate, 19, Breeze.Gold if active else Breeze.White, btn.size.x, UI.CENTER, false)
+		)
+		b.name = "Speed_%dx" % rate
+		speed_buttons.append(b)
+	var fast_b := Breeze.main(layer, Rect2(1136, 686, 274, 80), "dinner", "快进结算", _fast_forward, "快速完成本场经营并直接结算  Space / Enter")
+	fast_b.name = "FastForward"
 	for i in range(shift.d.slots.size()):
 		var card := Ticket.new()
-		card.setup(layer, i, shift.d.slots.size(), _choose.bind(i))
+		card.setup(layer, i, shift.d.slots.size(), Callable())
+		card.button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cards.append(card)
 		var pos := room.seat(i).round()
 		var tag := UI.label(layer, str(i + 1), Rect2(pos - Vector2(13, 14), Vector2(26, 28)), 17, UI.CREAM, UI.CENTER)
 		seat_tags.append(Art.soft(tag))
-		var area := room.hit_area(i)
-		var target := UI.button(layer, "", area, _choose.bind(i), "bare")
-		seat_buttons.append(target)
-		var amount := UI.label(layer, "", Rect2(pos - Vector2(36,126), Vector2(72,34)), 24, Art.BRIGHT, UI.CENTER)
+		var amount := UI.label(layer, "", Rect2(pos - Vector2(36, 126), Vector2(72, 34)), 24, Art.BRIGHT, UI.CENTER)
 		payments.append(Art.soft(amount, .9))
 
 
@@ -492,32 +517,42 @@ func _menu(page: String) -> void:
 	Game.menu_requested.emit(page)
 
 
-func _leaving()->bool:
-	return stage=="service" and shift.d.report.served+shift.d.report.lost>=shift.d.report.total
+func _leaving() -> bool:
+	return stage == "service" and shift.d.report.served + shift.d.report.lost >= shift.d.report.total
 
 
-func _choose(index := -1) -> void:
-	if stage != "service":
-		return
-	if _leaving():
-		guidance.feedback()
-		_refresh()
-		return
-	if shift.choose(index):
-		_refresh()
-	elif index >= 0:
-		Sound.fx("deny")
+func _choose(_index := -1) -> void:
+	pass
 
 
 func _tea() -> void:
-	if not shift.tea():
-		Sound.fx("deny")
-	_refresh()
+	pass
+
+
+func _set_speed(rate: int) -> void:
+	if rate in SPEEDS:
+		shift.d.speed = rate
+		Sound.fx("select")
+		_refresh()
 
 
 func _speed() -> void:
-	shift.d.speed = int(shift.d.speed)%3+1
+	var idx := SPEEDS.find(int(shift.d.speed))
+	shift.d.speed = SPEEDS[(idx + 1) % SPEEDS.size()]
+	Sound.fx("select")
 	_refresh()
+
+
+func _fast_forward() -> void:
+	if stage != "service" or closing:
+		return
+	Sound.fx("select")
+	shift.fast_finish()
+	if shift.d.stage != stage:
+		_build()
+		Game.save_game()
+	else:
+		_refresh()
 
 
 func _orders() -> void:
@@ -525,50 +560,23 @@ func _orders() -> void:
 	for i in range(cards.size()):
 		var guest: Dictionary = shift.d.slots[i]
 		var waiting: bool = guest.get("state") == "wait"
-		seat_buttons[i].visible = waiting
-		var focus := waiting and (seat_buttons[i].is_hovered() or cards[i].button.is_hovered())
-		if focus:
-			room.focus_index = i
-		var queued: bool = i == shift.d.ticket
-		cards[i].refresh(guest, queued, guest.get("dish", "") == shift.d.special, focus)
-		if waiting and seat_buttons[i].tooltip_text != cards[i].button.tooltip_text:
-			seat_buttons[i].tooltip_text = cards[i].button.tooltip_text
-		seat_tags[i].modulate = UI.MINT if queued else UI.AMBER if waiting else UI.DIM
+		var brawling: bool = guest.get("state") == "brawl"
+		cards[i].refresh(guest, false, guest.get("dish", "") == shift.d.special, false)
+		seat_tags[i].modulate = UI.RED if brawling else (UI.AMBER if waiting else UI.DIM)
 		payments[i].visible = guest.get("state") == "eat"
 		if payments[i].visible:
 			_figure(payments[i], "+%d" % guest.paid, 24)
 			payments[i].position.y = room.seat(i).y - 114 - roundf(minf(1.0, guest.time) * 17)
-			if guest.get("courier",false):payments[i].position.y = maxf(264,payments[i].position.y-41)
-	var next := shift.urgent()
-	var booked: bool = shift.d.ticket >= 0
-	if shift.all_seats_clear() and shift.d.shuttle.phase != "away":
-		var phase: String = shift.d.shuttle.phase
-		var status := "登舰" if phase == "docked" else "起飞" if phase == "lift" else "关舱"
-		serve.update(status, false)
-		serve.caption.modulate = Art.GLASS
-		serve.figure.modulate = Color.WHITE
-		var symbol := serve.figure as UI.PixelIcon
-		if symbol.key != "shuttle":
-			symbol.key = "shuttle"
-			symbol.queue_redraw()
-			UI.tip(serve.button,"接驳艇离港后自动结账。")
-		serve.button.accessibility_name = status
-	elif _leaving():
-		serve.update("送客",false)
-		serve.caption.modulate=Art.GLASS
-		serve.button.accessibility_name="送客"
-		UI.tip(serve.button,"客人离席后自动结账")
-	else:
-		serve.update("已接" if booked else "接单", next < 0 or booked)
-	tea.update("×%d" % shift.d.tea, next < 0 or shift.d.tea < 1)
-	speed.update("%d 倍" % shift.d.speed, false, shift.d.speed > 1)
+			if guest.get("courier", false): payments[i].position.y = maxf(264, payments[i].position.y - 41)
+	for b in speed_buttons:
+		b.queue_redraw()
 
 
 func _report() -> void:
 	var r: Dictionary = shift.d.report
 	var route:=Shift.Letter.today(Game.s)
 	if route.has("note"):Post.new().hang(layer,route)
-	var perfect: bool = r.served == r.total
+	var perfect: bool = r.served == r.total and int(r.get("riots", 0)) == 0
 	var snacks := int(r.get("bonus_dishes",0))
 	var extra := int(r.get("rare_sales",0))+int(r.get("course_surcharge",0))
 	var kit:=int(r.get("kit_bonus",0))
@@ -589,16 +597,16 @@ func _report() -> void:
 			caption = "小吃 +%d    特制 +%d" % [snack_total,extra] if snacks else "含特制加价    +%d" % extra
 		var sold := PackedStringArray()
 		if r.has("course"):
-			sold.append(Shift.Chef.title(Game.s,Shift.Chef.IDS.find(r.course))+"  ·  私房菜金 +"+str(r.course_surcharge))
+			sold.append(Shift.Chef.title(Game.s,Shift.Chef.IDS.find(r.course))+"  私房菜金 +"+str(r.course_surcharge))
 		if kit>0:
 			caption="%s +%d"%[r.kit_name,kit]
 			if snacks or extra:caption+="   菜品加价 +%d"%(snack_total+extra)
-			sold.append("%s  +%d · 已计入小费"%[r.kit_name,kit])
+			sold.append("%s  +%d  已计入小费"%[r.kit_name,kit])
 		if craft>0:
 			caption="%s +%d"%[r.research_name,craft]
 			if kit:caption+="   %s +%d"%[r.kit_name,kit]
 			elif snacks or extra:caption+="   菜品加价 +%d"%(snack_total+extra)
-			sold.append("%s   %d 单  +%d · 已计入小费"%[r.research_name,r.research_orders,craft])
+			sold.append("%s   %d 单  +%d  已计入小费"%[r.research_name,r.research_orders,craft])
 			if snacks or extra:sold.append("小吃 +%d    特制 +%d"%[snack_total,extra])
 		if tasting>0:
 			sold.append("风味小费合计 +%d"%tasting)
@@ -632,7 +640,7 @@ func _report() -> void:
 		var trade := UI.layer(layer, Rect2(1134, 586, 276, 40))
 		UI.icon(trade, "fuel", Vector2(26, 20), 2.3)
 		Art.soft(UI.label(trade, "明早黑市", Rect2(56, 3, 214, 34), 20, Art.BRIGHT))
-		UI.tip(trade, "灰帽商人将在营地出售少量燃料。")
+		UI.tip(trade, "灰帽商人将在西侧神秘商人处限量出售燃料。")
 		var banner := UI.layer(layer, Rect2(1134, 625, 276, 40))
 		banner.name = "ShoreReceipt"
 		UI.icon(banner, m5.icon, Vector2(26, 20), 2.3)
@@ -643,7 +651,7 @@ func _report() -> void:
 		var trade := UI.layer(layer,Rect2(1140,610,252,56))
 		UI.icon(trade,"fuel",Vector2(56,30),3.0)
 		Art.soft(UI.label(trade,"明早黑市",Rect2(85,6,150,46),23,Art.BRIGHT))
-		UI.tip(trade,"灰帽商人将在营地出售少量燃料。")
+		UI.tip(trade,"灰帽商人将在西侧神秘商人处限量出售燃料。")
 	elif not m5.is_empty():
 		var banner := UI.layer(layer, Rect2(1134, 608, 276, 56))
 		banner.name = "ShoreReceipt"
@@ -651,7 +659,7 @@ func _report() -> void:
 		var heading := Art.soft(UI.label(banner, "", Rect2(58, 6, 214, 46), 21, m5.color))
 		_figure(heading, m5.title, 21)
 		UI.tip(banner, m5.tip)
-	checkout=Tool.new().make(layer,"close","收摊",TOOL_AREA,_finish,"进入第 %d 天   ·   Enter" % (int(Game.s.day)+1))
+	checkout=Tool.new().make(layer,"close","收摊",TOOL_AREA,_finish,"进入第 %d 天  Enter" % (int(Game.s.day)+1))
 	_expand_action(checkout)
 
 
@@ -684,23 +692,23 @@ func _m5_receipt(r: Dictionary) -> Dictionary:
 			var j := int(order.stage)
 			var story: Array = Suppers.TALES.LETTERS[int(w.district)]
 			var gift: Array = Suppers.REWARDS[j]
-			title = "深井来信 · %s" % story[0]
+			title = "深井来信  %s" % story[0]
 			short = "深井来信"
 			icon = gift[0]
 			color = Art.BRIGHT
-			notes.append("%s来信（第 %d / 4 封）· 回礼 %s ×%d" % [story[1], j + 1, Game.item_name(gift[0]), gift[1]])
+			notes.append("%s来信（第 %d / 4 封）回礼 %s ×%d" % [story[1], j + 1, Game.item_name(gift[0]), gift[1]])
 	var preview:Dictionary=D.supper_preview(s,r,Game.local_haul())
 	if preview.upgraded:
 		var tier:int=preview.scan.tier
 		var label:String=["","信标点亮","工坊复苏","全境修复"][tier]
-		var place:String=D.NAMES[w.district]+" · "+label
+		var place:String=D.NAMES[w.district]+"  "+label
 		if title.is_empty():
 			title=place
 			short=label
 			icon="signal" if tier==1 else ("chip" if tier==2 else "carapace")
 			color=Art.GLASS if tier==1 else Art.BRIGHT
 		for id in preview.rewards:
-			place+=" · %s ×%d"%[Game.item_name(id),preview.rewards[id]]
+			place+="  %s ×%d"%[Game.item_name(id),preview.rewards[id]]
 		notes.append(place+"（收摊后结算）")
 	if notes.is_empty():
 		return {}
@@ -708,22 +716,20 @@ func _m5_receipt(r: Dictionary) -> Dictionary:
 
 
 func _notes(r: Dictionary) -> void:
-	var note := UI.layer(layer, Rect2(619, 610, 448, 95))
+	var note := UI.layer(layer, Rect2(619, 602, 448, 74))
 	if r.clue > 0:
 		var who: String = Shift.GUESTS[shift.d.informant][0]
 		var clue := Game.clue_text(int(r.clue))
 		var message := clue
-		# The second clue names this planet's guardian. Give its title
-		# a place beside the speaker so the full tactic fits the receipt.
 		if int(r.clue) == 2 and "·" in clue:
-			who += "   ·   " + clue.get_slice("·", 0).strip_edges()
+			who += "  " + clue.get_slice("·", 0).strip_edges()
 			message = clue.get_slice("·", 1).strip_edges()
-		UI.icon(note, "signal", Vector2(19, 22), 2.65)
-		var speaker := UI.label(note, "", Rect2(44, 0, 265, 41), 21, Art.OXIDE)
-		_figure(speaker, who, 21)
-		UI.label(note, "%d / 3" % r.clue, Rect2(310, 0, 118, 41), 24, Art.OXIDE, UI.RIGHT)
-		var detail := UI.label(note, "", Rect2(2, 34, 446, 58), 20, Art.PRINT)
-		_figure(detail, message.get_slice("。", 0) + "。", 20)
+		UI.icon(note, "signal", Vector2(18, 18), 2.4)
+		var speaker := UI.label(note, "", Rect2(42, 0, 265, 32), 19, Art.OXIDE)
+		_figure(speaker, who, 19)
+		UI.label(note, "%d / 3" % r.clue, Rect2(310, 0, 118, 32), 21, Art.OXIDE, UI.RIGHT)
+		var detail := UI.label(note, "", Rect2(2, 32, 446, 40), 18, Art.PRINT)
+		_figure(detail, message.get_slice("。", 0) + "。", 18)
 		UI.tip(note, clue)
 	else:
 		var best := ""
@@ -731,25 +737,55 @@ func _notes(r: Dictionary) -> void:
 			if best.is_empty() or r.dishes[id] > r.dishes[best]:
 				best = id
 		if best.is_empty():
-			UI.label(note, "今夜无客用餐", Rect2(8, 24, 320, 44), 22, Art.BROWN)
+			UI.label(note, "今夜无客用餐", Rect2(8, 20, 320, 36), 21, Art.BROWN)
 		else:
-			UI.icon(note, best, Vector2(42, 48), 5.3)
-			UI.label(note, "本夜最畅销", Rect2(96, 9, 290, 35), 18, Art.BROWN)
-			UI.label(note, "%s    ×%d" % [Game.item_name(best), r.dishes[best]], Rect2(96, 42, 335, 40), 24, Art.PRINT)
+			UI.icon(note, best, Vector2(36, 36), 4.5)
+			UI.label(note, "本夜最畅销", Rect2(84, 4, 290, 28), 16, Art.BROWN)
+			UI.label(note, "%s  ×%d" % [Game.item_name(best), r.dishes[best]], Rect2(84, 32, 335, 34), 22, Art.PRINT)
 		UI.tip(note, "每晚至少招待三位客人可获得一条情报。\n最后一条需要招待星际客人。")
-	var task := UI.layer(layer, Rect2(619, 711, 447, 51))
-	if not Game.s.quest.is_empty():
+	# Consumed ingredients summary placed cleanly above the dashed separator
+	var consumed: Dictionary = r.get("consumed", {})
+	var spent_parts := PackedStringArray()
+	for cid in consumed:
+		spent_parts.append("%s×%d" % [Game.item_name(str(cid)), int(consumed[cid])])
+	var spent_line := "消耗食材：" + ("  ".join(spent_parts) if not spent_parts.is_empty() else "无（应急烤饼）")
+	var spent_lbl := UI.label(layer, "", Rect2(621, 676, 446, 26), 15, Art.OXIDE)
+	_figure(spent_lbl, spent_line, 15)
+	UI.tip(spent_lbl, "本场经营实际消耗的仓库与野生食材：\n" + ("\n".join(spent_parts) if not spent_parts.is_empty() else "无"))
+
+	# Security / brawl outcome OR active quest strip cleanly below dashed separator
+	var task := UI.layer(layer, Rect2(619, 718, 447, 44))
+	var riots := int(r.get("riots", 0))
+	var saves := int(r.get("interventions", 0))
+	var brawl_loss := int(r.get("brawl_loss", 0))
+	var stolen: Dictionary = r.get("stolen", {})
+	if riots > 0 and (brawl_loss > 0 or not stolen.is_empty()):
+		UI.icon(task, "guard", Vector2(20, 22), 2.4)
+		var loss_txt := "闹事损失 -%d 星币" % brawl_loss
+		if not stolen.is_empty():
+			var lost_names := PackedStringArray()
+			for sid in stolen:
+				lost_names.append("%s×%d" % [Game.item_name(str(sid)), int(stolen[sid])])
+			loss_txt += "  遗失 " + " ".join(lost_names)
+		var warn := UI.label(task, "", Rect2(44, 3, 400, 38), 18, Art.CORAL)
+		_figure(warn, loss_txt, 18)
+		UI.tip(task, "后期餐馆常有闹事者。在「餐厅」雇佣或升级保安可平息骚乱，保护营收与仓库物资。")
+	elif saves > 0:
+		UI.icon(task, "guard", Vector2(20, 22), 2.4)
+		var ok_lbl := UI.label(task, "保安平息闹事 ×%d（零损失）" % saves, Rect2(44, 3, 400, 38), 18, Art.LEAF)
+		UI.tip(ok_lbl, "保安成功拦下闹事客人，保住了营业额与仓库道具。")
+	elif not Game.s.quest.is_empty():
 		var q: Dictionary = Game.s.quest
-		UI.icon(task, q.item, Vector2(24, 26), 2.8)
+		UI.icon(task, q.item, Vector2(20, 22), 2.5)
 		var title := "新委托" if r.quest else "委托"
-		var task_name := UI.label(task,"",Rect2(51,0,276,50),21,Art.PRINT)
-		_figure(task_name,"%s   %s ×%d" % [title,Game.item_name(q.item),q.qty],21)
-		UI.icon(task, "coin", Vector2(350, 25), 2.1)
-		var reward := UI.label(task,"",Rect2(370,0,78,50),24,Art.BROWN)
-		_figure(reward,"+%d" % q.reward,24)
-		UI.tip(task, q.client + "   ·   " + Game.quest_text())
+		var task_name := UI.label(task, "", Rect2(46, 0, 280, 40), 19, Art.PRINT)
+		_figure(task_name, "%s  %s ×%d" % [title, Game.item_name(q.item), q.qty], 19)
+		UI.icon(task, "coin", Vector2(348, 22), 2.0)
+		var reward := UI.label(task, "", Rect2(368, 0, 78, 40), 21, Art.BROWN)
+		_figure(reward, "+%d" % q.reward, 21)
+		UI.tip(task, q.client + "  " + Game.quest_text())
 	else:
-		UI.label(task, "流失 %d 位" % r.lost, Rect2(8, 0, 315, 49), 20, Art.BROWN)
+		UI.label(task, "流失 %d 位" % r.lost, Rect2(8, 3, 315, 38), 18, Art.BROWN)
 
 
 func _finish() -> void:
@@ -817,7 +853,8 @@ func _refresh() -> void:
 	if stage == "service":
 		yeast.text = "+%d" % r.yeast
 		_orders()
-	guidance.update(stage,shift,_leaving())
+	if stage != "service":
+		guidance.update(stage,shift,_leaving())
 
 
 func _process(delta: float) -> void:
@@ -828,8 +865,9 @@ func _process(delta: float) -> void:
 		hints=Game.settings.hints
 		UI.refresh_hints(layer)
 		_refresh()
-	guidance.advance(delta,stage,shift,_leaving())
-	var elapsed := minf(delta, 0.25) * (float(shift.d.speed) if stage == "service" else 1.0)
+	if stage != "service":
+		guidance.advance(delta,stage,shift,_leaving())
+	var elapsed := minf(delta, 0.12) * (float(shift.d.speed) if stage == "service" else 1.0)
 	stage_time += elapsed
 	room.animate(elapsed)
 	if stage != "service":
@@ -889,12 +927,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]: _begin()
 			else: return
 		"service":
-			if num >= 0 and num < cards.size(): _choose(num)
-			elif key == KEY_SPACE: _choose()
-			elif key == KEY_T: _tea()
+			if num >= 0 and num < SPEEDS.size(): _set_speed(SPEEDS[num])
 			elif key == KEY_X: _speed()
+			elif key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]: _fast_forward()
 			else: return
 		"report":
-			if key in [KEY_ENTER, KEY_KP_ENTER]: _finish()
+			if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]: _finish()
 			else: return
 	get_viewport().set_input_as_handled()

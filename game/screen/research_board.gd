@@ -189,18 +189,18 @@ func _effect(id: String, n: int) -> String:
 	match id:
 		"torque":return "钻速 +%d%%    载重 +%d kg"%[n*3,n*2]
 		"oxygen":return "供氧 +%d 秒    容积 +%d 格"%[n*7,n]
-		"griddle":return "前六份鲜味家常菜  ·  每份 +%d"%(n*3)
-		_:return "前三份鲜味深层特餐  ·  每份 +%d"%(n*5)
+		"griddle":return "前六份鲜味家常菜  每份 +%d"%(n*3)
+		_:return "前三份鲜味深层特餐  每份 +%d"%(n*5)
 
 
 func _draw() -> void:
-	draw_rect(UI.RECT,Color("07101cd6"))
-	draw_style_box(UI.box(NAVY,Color("486478"),25,2),Rect2(47,43,1346,724))
-	draw_line(Vector2(87,119),Vector2(1354,119),Color("7e9db251"),2)
-	draw_line(Vector2(863,156),Vector2(863,704),Color("7e9db251"),2)
-	draw_line(Vector2(906,443),Vector2(1355,443),Color("7e9db251"),2)
+	draw_rect(UI.RECT,Color("050c1ad8"))
+	Ink.console_frame(self,Rect2(47,43,1346,724),0.96,Color("6bb0c2"),Color("e8b96d"))
+	draw_line(Vector2(87,119),Vector2(1354,119),Color("6bb0c248"),1.5)
+	draw_line(Vector2(863,156),Vector2(863,704),Color("6bb0c248"),1.5)
+	draw_line(Vector2(906,443),Vector2(1355,443),Color("6bb0c248"),1.5)
 	UI.Cast.item(self,Vector2(116,81),"chip",3.7)
-	Ink.text(self,Vector2(159,95),"舰载工艺",32,Ink.White,215)
+	Ink.text(self,Vector2(159,95),"舰载工艺",32,Ink.Gold,215)
 	Ink.text(self,Vector2(348,92),Game.s.ship_name,23,STEEL,254)
 	Ink.text(self,Vector2(608,92),"研究进度  %d 点"%Lab.progress(Game.s),22,AQUA,278)
 	UI.Cast.item(self,Vector2(990,81),"yeast",3)
@@ -222,7 +222,7 @@ func _draw() -> void:
 	if level<Lab.MAX_RANK:
 		var need:=int(Lab.REQUIRED[level])-Lab.progress(Game.s)
 		var gate:="研究还差 %d 点"%need if need>0 else "研究条件已达成"
-		Ink.text(self,Vector2(918,402),"升至 %d 级   ·   "%next+gate,21,Ink.Pink if need>0 else Ink.White,438)
+		Ink.text(self,Vector2(918,402),"升至 %d 级  "%next+gate,21,Ink.Pink if need>0 else Ink.White,438)
 	else:
 		Ink.text(self,Vector2(918,402),"本项工艺已达最高等级",21,Ink.White,438)
 		var center:=Vector2(1125,550)

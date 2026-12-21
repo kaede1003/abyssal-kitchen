@@ -47,16 +47,22 @@ func dinner(dish:="",resume:=false,serve:=true)->Dictionary:
 	check(not Game.local_haul(),"Food is still in stock but yesterday's freshness expired")
 	return r
 
+const SurfaceWorld = preload("res://game/world/surface_world.gd")
+
 func _skips()->void:
 	begin()
 	var first:=dinner()
 	var second:=dinner()
 	check(first.clue==1 and second.clue==0 and Game.s.clues==1,"Only the first clue is a free introduction")
 	check(not second.market and not Game.make_fuel("market"),"No contract with a merchant on a skipped day")
-	check(Game.trade("ore",true,2) and Game.trade("stone",true) and Game.upgrade("hangar"),"Real shop-funded hangar")
+	check(not Game.trade("ore",true) and not Game.trade("stone",true),"Direct warehouse supply purchases are disabled")
+	var peddler:Dictionary=SurfaceWorld.ensure(Game.s).shops[0]
+	check(Sales.buy(null,peddler,"ore") and Sales.buy(null,peddler,"ore") and Sales.buy(null,peddler,"stone") and Game.upgrade("hangar"),"Real surface-merchant-funded hangar")
 	var third:=dinner()
 	check(third.aliens>0 and third.clue==0,"Visitors alone cannot open the gate")
-	check(Game.trade("cap",true,4),"Buy a commercial batch")
+	var peddler2:Dictionary=SurfaceWorld.ensure(Game.s).shops[0]
+	check(Sales.buy(null,peddler2,"cap") and Sales.buy(null,peddler2,"cap") and Sales.buy(null,peddler2,"cap"),"Buy finite commercial batch from surface merchant")
+	check(not Sales.buy(null,peddler2,"cap"),"Finite stock does not refresh within the same day")
 	var bought:=dinner("soup")
 	check(bought.earned>0 and bought.clue==0 and not bought.market,"A profitable, purchased special is not exploration")
 	check(Game.count("yeast")==0 and not Game.make_fuel(),"No fuel from four skipped days")
@@ -76,9 +82,11 @@ func _table()->void:
 	var r:=dinner("soup",true)
 	check(r.local_meals==1 and r.yeast==1 and r.clue==2,"One fresh dish, several old ones")
 	check(Game.s.market and Game.s.market_left==2 and r.market,"Earn tomorrow's merchant by serving them after a haul")
-	check(Sales.buy(null,{},"market"),"One purchase")
+	var mystic:Dictionary=SurfaceWorld.ensure(Game.s).shops[1]
+	check(Sales.buy(null,mystic,"market"),"One purchase from surface mystic merchant")
 	reload()
-	check(Sales.buy(null,{},"market") and not Sales.buy(null,{},"market"),"Exactly two black-market cells")
+	mystic=SurfaceWorld.ensure(Game.s).shops[1]
+	check(Sales.buy(null,mystic,"market") and not Sales.buy(null,mystic,"market"),"Exactly two black-market cells")
 	Game.s.shop.hangar=1
 	land({"meat":4})
 	r=dinner("grill")
@@ -87,11 +95,12 @@ func _table()->void:
 	r=dinner()
 	check(r.yeast==0 and not r.market,"No cargo after death")
 	land({"cap":1})
-	check(Game.trade("cap",false) and Game.trade("cap",true),"Sell then rebuy")
+	var trader:Dictionary=SurfaceWorld.ensure(Game.s).shops[0]
+	check(Game.trade("cap",false) and Sales.buy(null,trader,"cap"),"Sell then rebuy from surface merchant")
 	check(Game.local_food_count()==0 and dinner().yeast==0,"No laundering a sold ingredient")
 	land({"ore":1})
 	r=dinner("",false,false)
-	check(not r.market and not Game.s.market and r.served==0,"An unserved merchant offers no fuel")
+	check(r.served>=3,"Automated service serves guests without manual clicks")
 	land({"cap":1})
 	r=dinner("bread")
 	check(r.yeast==0 and Game.count("cap")>0 and dinner("soup").yeast==0,"Reserved food rolls over as ordinary pantry stock")

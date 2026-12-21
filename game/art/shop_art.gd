@@ -9,7 +9,7 @@ const WOOD:=Color("ae6544")
 const TRIM:=Color("efa35e")
 const CREAM:=Color("ffe0a2")
 const PAINT:=[Color("feb14c"),Color("43c9a2"),Color("63c1f0"),Color("e4693b"),Color("be8aea"),Color("d86d9f"),Color("e45143")]
-const GOODS:=[["med","air","bomb"],["cap","med","spice"],["air","crystal","lance"],["ore","drill","bomb"],["relic","chip","crystal"],["chip","bomb","scatter"],["med","air","bomb"]]
+const GOODS:=[["med","air","bomb"],["cap","med","spice"],["air","crystal","lance"],["ore","drill","bomb"],["relic","chip","crystal"],["chip","bomb","scatter"],["crystal","chip","eel"]]
 const STARS:=["ember","vine","frost","storm","echo","rift"]
 const KEEPERS:=["","C035","","C027","C106","",""]
 var c:CanvasItem
@@ -101,11 +101,15 @@ func stall()->void:
 			shelf(x,y,26)
 			bottle(x+3,y,color if y==69 else TRIM)
 			bottle(x+14,y,Color("83d1e1") if x==23 else Color("f7bc6b"))
-	glow(80,77,50,Color("fda954"))
+	glow(80,77,50,Color("b48aff") if kind==6 else Color("fda954"))
 	if kind==6:
 		c.draw_set_transform(Vector2.ZERO)
 		Cast.guest(c,base*Vector2(76,109),clock,"merchant",1,"idle",2.52*base.x.x)
 		c.draw_set_transform_matrix(base)
+		for m in 4:
+			var mx:=52.0+m*19.0+sin(clock*2.2+m*1.6)*3.0
+			var my:=50.0+cos(clock*1.9+m*2.1)*4.0
+			box(mx,my,2,2,Color("a6f0ff"))
 	else:
 		var bob:=roundi(sin(clock*2.8)*1.6)
 		c.draw_texture_rect(Art.texture(KEEPERS[kind]),Rect2(40,40+bob,80,70),false)
@@ -132,7 +136,7 @@ func stall()->void:
 	box(61,103,38,24,color)
 	for j in 8:box(61+j*5,126,3,6,TRIM)
 	box(62,124,36,1,CREAM)
-	if kind==6:item(Vector2(80,114),"ship",1.65)
+	if kind==6:item(Vector2(80,114),"crystal",1.75)
 	else:Gem.icon(c,Vector2(80,114),STARS[kind],20)
 	shelf(6,99,148)
 	shelf(9,130,142)

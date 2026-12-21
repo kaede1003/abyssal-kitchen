@@ -190,16 +190,16 @@ func setup(screen, saved: Array, restoring: bool) -> void:
 	dens.setup(self)
 	if not Game.s.boss_dead:
 		guardian = add("boss", dive.cave.vault)
-		guardian.hp = Game.s.world.get("guardian_hp", guardian.total)
+		guardian.hp = guardian.total
 		if wyrm is Wyrm:
 			guardian.erase("plates")
 			guardian.erase("skull_hp")
 			guardian.erase("posed")
-			Chain.setup(guardian,Game.s.world.get("guardian_body",{}))
-		guardian.ward=int(Game.s.world.get("guardian_ward",2 if guardian.hp*2<=guardian.total and not Game.s.world.has("guardian_body") else 0))
-		guardian.ward_flip=guardian.ward==2
-		Endurance.install(dive,guardian,false)
-		wyrm.pose(dive,guardian,0.0)
+			Chain.setup(guardian, {})
+		guardian.ward = 0
+		guardian.ward_flip = false
+		Endurance.install(dive, guardian, false)
+		wyrm.pose(dive, guardian, 0.0)
 
 
 func packed() -> Array:

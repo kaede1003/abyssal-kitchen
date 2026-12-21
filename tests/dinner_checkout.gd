@@ -66,50 +66,27 @@ func launch(outpost:bool)->Dictionary:
 	s.shop.hangar=2 if outpost else 0
 	s.stock.cap=4
 	var d:=mount(s)
+	if not check(d.stage=="service","Automated restaurant starts directly in service"):return {}
 	if not outpost:
-		check(d.guidance.visible and d.guidance.shortcut=="Enter","Guide opening")
+		check(d.speed_buttons.size()==4,"Speed selector buttons 1x/2x/4x/8x mounted")
 		Game.settings.hints=false
 		d._process(.01)
 		check(not d.guidance.visible,"Hide tutorial with hints")
 		Game.settings.hints=true
 		d._process(.01)
-		check(d.guidance.visible,"Restore hints without rebuilding")
-		await picture("prep")
-	click(Vector2(1240,715))
-	if not check(d.stage=="service","Open at the bell"):return {}
+		await picture("service")
 	var start:int=Game.s.credits
-	var calls:=0
-	var watched:=false
-	var drain:=false
+	d._set_speed(4)
+	check(int(d.shift.d.speed)==4,"Switch operating speed multiplier")
 	var cruise:=false
 	for i in 1000:
 		if d.stage=="report":break
-		if d.shift.urgent()>=0 and d.shift.d.ticket<0:
-			if not watched:
-				if not outpost:
-					check(d.guidance.visible and d.guidance.shortcut=="空格","Guide taking orders")
-					await picture("service")
-				watched=true
-			click(Vector2(1290,725))
-			calls+=1
-		elif d.shift.all_seats_clear() and d.shift.d.shuttle.phase!="away":
-			if not cruise:
-				cruise=true
-				click(Vector2(1290,725))
-				check(Game.s.phase=="dinner" and not d.closing,"Cannot close before shuttle flight")
-				check(d.guidance.visible and d.guidance.flash>0. and d.guidance.symbol=="shuttle","Explain shuttle wait")
-		elif d.shift.d.report.served==d.shift.d.report.total:
-			if not drain:
-				drain=true
-				click(Vector2(1290,725))
-				check(Game.s.phase=="dinner" and not d.closing,"Guest is still leaving")
-				check(d.guidance.visible and d.guidance.flash>0. and d.serve.caption.text=="送客","Explain departure wait")
-				if not outpost:await picture("departure")
+		if outpost and d.shift.d.shuttle.phase!="away":
+			cruise=true
 		d._process(.1)
-	if not check(d.stage=="report","End service after all departures"):return {}
+	if not check(d.stage=="report","End service automatically after all departures"):return {}
 	var r:Dictionary=d.shift.d.report
-	check(watched and drain and calls>=r.total,"Visited orders and last table")
-	check(not outpost or cruise,"Watched the shuttle")
+	check(not outpost or cruise or r.aliens>0,"Watched shuttle visitors in outpost")
 	check(d.shift.all_seats_clear() and d.shift.d.shuttle.phase=="away","All guests gone")
 	check(r.lost==0 and r.total==r.served and r.earned==Game.s.credits-start,"Everyone paid once")
 	print("SHIFT served=",r.served," earned=",r.earned," trips=",r.aliens," clock=",d.shift.d.clock)

@@ -785,8 +785,8 @@ class Cargo extends Control:
 			if which >= 0:
 				var id := ids[page * PER_PAGE + which]
 				var amount := int(cargo[id])
-				detail = "%s × %d\n%.2f kg    ·    %d 格" % [Game.item_name(id), amount,
-					Game.unit_weight(id) * amount, Game.unit_volume(id) * amount]
+				detail = "%s × %d\n%.2f kg" % [Game.item_name(id), amount,
+					Game.unit_weight(id) * amount]
 			queue_redraw()
 
 	func _get_tooltip(_at: Vector2) -> String:

@@ -168,7 +168,10 @@ func _ready() -> void:
 
 
 func _portrait(icon: Button) -> void:
-	Cast.chef(icon, Vector2(36, 53 if icon.is_hovered() else 56), 0, 1, "idle", "none", 2.1)
+	var hot := icon.is_hovered()
+	if hot:
+		icon.draw_arc(Vector2(36, 36), 28.0, 0.0, TAU, 36, Color("ffcf7e90"), 2.0, true)
+	Cast.chef(icon, Vector2(36, 53 if hot else 56), 0, 1, "idle", "none", 2.1)
 
 
 func _jump(section: String) -> void:
@@ -330,8 +333,8 @@ func _refresh_items(follow: bool) -> void:
 		if row.id == selection:
 			picked = i
 		var detail := "%s   × %d" % [row.name, row.qty]
-		if row.mass > 0 or row.volume > 0:
-			detail += "\n%s kg   ·   %d 格" % [_kg(row.mass * row.qty), row.volume * row.qty]
+		if row.mass > 0:
+			detail += "\n%s kg" % _kg(row.mass * row.qty)
 		elif row.supply:
 			detail += "\n" + row.detail
 		UI.tip(target, detail)
@@ -628,9 +631,9 @@ func _paper() -> void:
 	_rule(875,458,262,RULE)
 	_text("来源", Rect2(875,469,65,32), 20, COPPER)
 	_text(current.origin, Rect2(938,469,199,32), 20, PRINT, UI.RIGHT)
-	var packed: bool = current.mass > 0 or current.volume > 0
-	var label := "单份" if packed else "持有" if current.supply else "库存"
-	var value := "%s kg · %d 格" % [_kg(current.mass), current.volume] if packed else "%d / 9" % current.qty if current.supply else "%d 份" % current.qty
+	var packed: bool = current.mass > 0
+	var label := "单重" if packed else "持有" if current.supply else "库存"
+	var value := "%s kg" % _kg(current.mass) if packed else "%d / 9" % current.qty if current.supply else "%d 份" % current.qty
 	_text(label, Rect2(875,501,65,32), 20, COPPER)
 	_text(value, Rect2(938,501,199,32), 20, PRINT, UI.RIGHT)
 	_rule(875,543,262,RULE)

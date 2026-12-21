@@ -61,48 +61,33 @@ func _route(mode:String,seed_id:int,key:Key)->void:
 	var camp:=_camp(mode,seed_id)
 	if not output.is_empty():
 		check(tape.begin("base"),tape.failed)
-		tape.part.title="主厨出勤 · 飞船留守" if mode=="story" else "自由航行 · 起飞与降落"
+		tape.part.title="地表自由漫游 · 随时下井" if mode=="story" else "自由航行 · 地表勘探"
 	var fuel:int=Game.s.fuel
 	var income:int=Game.s.credits
 	if mode=="story":check(not Game.launch(),"Crash site launch blocked")
-	var story:=mode=="story"
-	var ticks:=672 if story else 252
-	if story:
-		check(not camp.can_shift_shaft(),"Story mode keeps default shaft fixed")
-		check(camp.hud.get_node_or_null("Explore")!=null,"Explore hub present in dock")
-	var first:float=camp.view.worker_x()
-	var last:=first
-	var event:=InputEventKey.new()
-	event.pressed=true
-	var click:Dictionary={36:key}
-	for i in ticks:
-		if click.has(i):
-			event.keycode=click[i]
-			if not output.is_empty():tape.event("key",[event.keycode])
-			camp._unhandled_input(event)
-			if i==36:
-				check(Game.s.site_x==(0 if story else -10),"Story ignores shaft switch, endless relocates")
+	check(camp.hud.get_node_or_null("Explore")!=null,"Explore hub present in dock")
+	var start_x:float=float(Game.s.surface.player_x)
+	var down:=InputEventKey.new()
+	down.pressed=true
+	down.keycode=key
+	var up:=InputEventKey.new()
+	up.pressed=false
+	up.keycode=key
+	for i in 120:
+		if i==10:
+			if not output.is_empty():tape.event("key",[down.keycode,true])
+			camp._unhandled_input(down)
+		if i==80:
+			if not output.is_empty():tape.event("key",[up.keycode,false])
+			camp._unhandled_input(up)
+		camp._process(1./60.)
 		camp.view._process(1./60.)
 		if not output.is_empty():tape.fixed_step(camp)
-		var shot:Mooring=camp.view.transit
-		if story:
-			var now:float=camp.view.worker_x()
-			check(camp.view.camera==0. and camp.view.scenery_seed()==seed_id,"Stationary camera and horizon")
-			check(absf(now-last)<4.,"Continuous travel")
-			last=now
-			check(shot==null and now==first and Game.s.site_x==0,"Story stays at fixed default shaft")
-		elif i>=36 and i<215:
-			if not shot:
-				check(false,"Missing move on frame "+str(i))
-				break
-			check(not shot.grounded,"Free flight")
-			if shot.time<1.5 and shot.opacity>0.:check(shot.lift>245.,"Entire vessel leaves before fade")
-			if shot.time>1.40 and shot.time<1.65:check(shot.opacity==1. and not camp.hud.visible,"Blackout covers HUD")
-			if shot.time>1.66 and shot.time<2.01:check(shot.lift>50. and shot.lift<57.,"Stable hover")
-			if shot.time>2.50:check(shot.lift==0.,"Gear touches down")
 		if film and i%2==1:await get_tree().process_frame
+	var end_x:float=float(Game.s.surface.player_x)
+	check((end_x>start_x+5.0) if key==KEY_D else (end_x<start_x-5.0),"Free-roam surface walking moves player smoothly")
+	check(Game.s.site_x==roundi(end_x),"Dig-anywhere shaft coordinates track current surface position")
 	check(camp.hud.visible and camp.hud.modulate.a==1.,"HUD restored")
-	check(not camp.view.transit and camp.view.camera==Game.ship_x()*20.,"Arrived at selected shaft")
 	check(Game.s.fuel==fuel and Game.s.credits==income,"No local fuel or credit charge")
 	if not output.is_empty():check(tape.seal(),tape.failed)
 	camp.free()
@@ -111,18 +96,6 @@ func _route(mode:String,seed_id:int,key:Key)->void:
 func _boundaries()->void:
 	for mode in ["story","endless"]:
 		var camp:=_camp(mode,123)
-		camp._drive(1)
-		camp._drive(1)
-		camp.view._process(1.5)
-		camp._drive(1)
-		camp.view._process(1.5)
-		if mode=="story":
-			check(Game.s.site_x==0 and camp.view.worker_site==0 and camp.view.camera==0.,"Story ignores manual _drive")
-		else:
-			check(Game.s.site_x==40 and camp.view.worker_site==20 and camp.view.camera==400.,"Consecutive inputs coalesce before handover")
-		camp.view._process(3.)
-		if mode=="endless":
-			check(not camp.view.transit and camp.view.worker_site==40 and camp.view.camera==800.,"Queued destination arrives")
 		if mode=="story":Game.s.repaired=1
 		var old:=Game.cave_seed()
 		camp.move_to_district(1)
@@ -137,38 +110,28 @@ func _boundaries()->void:
 		Game.settings.motion=false
 		camp.view._process(.01)
 		check(not camp.view.transit and camp.hud.visible and camp.view.camera==0.,"Disabling motion mid-trip")
-		camp._drive(-1)
-		if mode=="story":
-			check(not camp.view.transit and camp.view.worker_site==0 and camp.view.camera==0.,"Story stays fixed in reduced motion")
-		else:
-			check(not camp.view.transit and camp.view.worker_site==-10 and camp.view.camera==-200.,"Reduced motion")
 		Game.settings.motion=true
 		Game.s.evening=true
-		camp._drive(1)
 		camp.move_to_district(2)
-		check(Game.s.site_x==(0 if mode=="story" else -10) and Game.s.world.district==1,"No move during service")
+		check(Game.s.world.district==1,"No district move during evening closure")
 		camp.free()
 
 
 func _return_from_dive()->void:
 	var camp:=_camp("story",42)
-	camp._berth(10)
-	camp.view._process(3.)
+	Game.s.surface.player_x=24.0
+	Game.s.site_x=24
 	camp.free()
 	var site:int=Game.s.site_x
-	check(site==10 and Game.start_dive(),"Leave from chosen well")
+	check(site==24 and Game.start_dive(),"Leave from chosen surface position")
 	Game.finish_dive(false,1)
-	var receipt:=Camp.new()
-	receipt.theme=UI.make_theme()
-	receipt.size=UI.RECT.size
-	add_child(receipt)
-	receipt.view.set_process(false)
-	receipt.view._process(1.)
-	check(receipt.view.worker_site==10 and receipt.view.transit.time==0.,"Await debrief")
-	receipt.close_modal()
-	receipt.view._process(3.)
-	check(receipt.view.worker_site==0 and receipt.view.camera==0. and Game.s.site_x==site,"Walk back without changing the selected well")
-	receipt.free()
+	check(absf(float(Game.s.surface.player_x)-24.0)<0.5,"Emerge back at drill spot after dive")
+	Game.test_mode=false
+	check(not Game.start_dinner(),"Cannot open restaurant while far away from ship")
+	Game.s.surface.player_x=0.0
+	check(Game.start_dinner(),"Can open restaurant once back beside ship")
+	Game.test_mode=true
+	Game.finish_dinner({"served":3,"earned":30,"base":30,"tips":0,"lost":0,"yeast":0,"clue":0,"aliens":0,"market":false})
 
 
 func _orbit()->void:

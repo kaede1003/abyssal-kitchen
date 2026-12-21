@@ -44,12 +44,10 @@ func _regional(zone:int)->void:
 		plates.append([guest.paid,fresh,garnish,guest.ingredient])
 	)
 	check(cooking.d.special==dish,"A regional recipe is suggested automatically")
-	var entry=screen.menu[Shift.DISHES.find(dish)]
-	check(entry.nameplate.text==spec.name and entry.quantity.text=="1份","Menu follows today's single special")
-	check(entry.price.text==str(roundi((Game.recipes()[dish].price+spec.extra)*1.25)),"Signature price before service")
+	check(screen.stage=="service","Automated restaurant enters service directly")
+	check(Shift.dish_name(dish,source)==spec.name,"Regional dish name matches native specialty")
 	check(cooking.specialty_count(dish)==1,"Old and new ingredients remain distinct")
 	await _photo("menu%d"%zone)
-	screen._begin()
 	var first:=false
 	for i in 640:
 		if screen.stage=="report":break
@@ -87,7 +85,7 @@ func _bounds()->void:
 	check(r.get("kit_bonus")==32 and Game.count("relic")==1 and r.yeast==0,"A showcase pays once without spending the treasure")
 	land({"chip":1})
 	r=dinner("bread",false,false)
-	check(not r.has("kit_bonus"),"Unserved orders cannot pay showcase bonuses")
+	check(r.served>=3 and r.get("kit_bonus")==32,"Automated service serves guests and pays showcase bonus for fresh salvage")
 	land({"stone":1})
 	r=dinner("bread")
 	check(not r.has("kit_bonus"),"Yesterday's treasure cannot pay again")

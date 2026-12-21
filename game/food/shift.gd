@@ -44,6 +44,8 @@ const FLIGHT := 0.65
 const LEAVING := 1.25
 const ARRIVAL_GAP := 1.7
 const EATING := 2.4
+const BRAWL_TIME := 1.55
+const PROTECTED_STOCK := ["core", "carapace", "antitoxin", "servo", "gyro", "igniter", "pearls", "cinder", "yeast"]
 
 var d: Dictionary
 var recipes: Dictionary
@@ -88,6 +90,10 @@ func _new_shift() -> Dictionary:
 	var arrivals := 2 * capacity + hangar + (1 if hull == 4 else 0)
 	if storm!=Weather.CLEAR:
 		arrivals=Weather.EMERGENCY_GUESTS
+	var late_game: bool = int(Game.s.day) >= 4 or int(Game.s.total_days) >= 4 or int(Game.s.clues) >= 2 or (str(Game.s.mode) == "story" and int(Game.s.repaired) >= 1)
+	var brawl_quota := 0
+	if late_game and storm == Weather.CLEAR and arrivals >= 5:
+		brawl_quota = 2 if (int(Game.s.day) >= 8 or (str(Game.s.mode) == "story" and int(Game.s.repaired) >= 2)) else 1
 	for i in range(arrivals):
 		var kind: String
 		if i == 1 and int(Game.s.day) % 2 == 0:
@@ -105,16 +111,33 @@ func _new_shift() -> Dictionary:
 			patience += 3.0
 		if storm==Weather.HEAT:patience-=2.0
 		line.append({"kind": kind, "impatient": impatient, "limit": snappedf(patience, 0.1)})
+	for b_i in brawl_quota:
+		var tier := 1
+		if int(Game.s.day) >= 9 or (Game.s.mode == "story" and int(Game.s.repaired) >= 2):
+			tier = 2 + (rng.randi() % 2)
+		elif int(Game.s.day) >= 6 or (Game.s.mode == "story" and int(Game.s.repaired) >= 1):
+			tier = 1 + (rng.randi() % 2)
+		var b_kind: String = REGULARS[rng.randi() % REGULARS.size()]
+		var insert_at := mini(line.size(), maxi(2, line.size() - 1 - b_i * 2))
+		line.insert(insert_at, {"kind": b_kind, "impatient": true, "limit": 12.0, "rowdy": true, "brawl_power": tier})
+	var chosen := best_dish()
+	if Game.s.world.has("atlas"):
+		var order := preload("res://game/core/shore_suppers.gd").request(Game.s)
+		if not order.is_empty() and int(order.get("left", 1)) == 0:
+			var od := str(order.get("dish", ""))
+			if servings(od) > 0 and local_recipe(od):
+				chosen = od
 	return {
-		"weather":storm,"stage": "prep", "clock": 0.0, "speed": 1, "special": best_dish(),
+		"weather":storm,"stage": "prep", "clock": 0.0, "speed": 1, "special": chosen,
 		"reserve": false, "bread_only": false, "queue": line, "index": 0, "next": 0.0,
 		"slots": slots, "ticket": -1, "tea": 1, "tea_time": 0.0,
 		"assistant": 3.5, "rep_start": int(Game.s.rep),
 		"informant": "",
-		"report": {"total": line.size(), "served": 0, "lost": 0, "earned": 0,
+		"report": {"total": arrivals, "served": 0, "lost": 0, "earned": 0,
 			"bonus_dishes":0, "bonus_sales":0,
 			"base": 0, "tips": 0, "rep_delta": 0, "clue": 0, "yeast": 0,
 			"market": false, "quest": false, "aliens": 0, "dishes": {},
+			"consumed": {}, "brawl_loss": 0, "stolen": {},
 			"riots": 0, "interventions": 0}
 	}
 
@@ -258,7 +281,7 @@ func style_issue(id := "") -> String:
 func style_tip(id: String) -> String:
 	if id not in Style.IDS:return ""
 	var title: String = Style.LABEL[id]
-	if id != "normal":title += "  ·  开张消耗 %d 星酵" % Style.COST[id]
+	if id != "normal":title += "  开张消耗 %d 星酵" % Style.COST[id]
 	var detail := title + "\n" + Style.description(id,level("cook"),level("guard"))
 	var issue := style_issue(id) if d.stage=="prep" else ""
 	return detail if issue.is_empty() else detail+"\n"+issue
@@ -376,6 +399,15 @@ func choose(index := -1) -> bool:
 	return true
 
 
+func _record_consumed(cost: Dictionary) -> void:
+	if not d.report.has("consumed"):
+		d.report.consumed = {}
+	for item in cost:
+		var qty := int(cost[item])
+		if qty > 0:
+			d.report.consumed[item] = int(d.report.consumed.get(item, 0)) + qty
+
+
 func _cook(index: int, lane: String) -> void:
 	var guest: Dictionary = d.slots[index]
 	if d.ticket == index:
@@ -414,8 +446,10 @@ func _cook(index: int, lane: String) -> void:
 		ingredient = ""
 		guest.erase("bento")
 		if not broth:guest.dish = "bread"
-	elif commissioned:guest.chef_prepared=true
-	elif guest.has("bento"):guest.bento="charged"
+	else:
+		_record_consumed(cost)
+		if commissioned:guest.chef_prepared=true
+		elif guest.has("bento"):guest.bento="charged"
 	if broth:Game.s.backup_meal=false
 	guest.ingredient = ingredient
 	guest.fresh=fresh
@@ -442,6 +476,57 @@ func tea() -> bool:
 			guest.wait += TEA_SECONDS+(3. if d.report.get("tasting_style")==0 else 0.)
 	cue.emit("tea", -1, "")
 	return true
+
+
+func _resolve_brawl(i: int) -> void:
+	var guest: Dictionary = d.slots[i]
+	var guard_lv := level("guard")
+	var threat := clampi(int(guest.get("brawl_power", 1)), 1, 3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(Game.s.seed_id) * 5113 + int(Game.s.day) * 97 + i * 31 + int(d.clock * 10.0)
+	var won := false
+	if guard_lv >= 2:
+		won = true if threat <= 2 else (rng.randf() < 0.82)
+	elif guard_lv == 1:
+		won = true if threat <= 1 else (rng.randf() < (0.72 if threat == 2 else 0.35))
+	if won:
+		d.report.interventions = int(d.report.get("interventions", 0)) + 1
+		Game.inc("interventions")
+		Game.achieve("security")
+		Shuttle.leave(d, guest)
+		cue.emit("guard", i, "保安出手平息了闹事！")
+		return
+	# No guard or guard overpowered: revenue loss + small chance of losing 1 non-quest warehouse item
+	d.report.riots = int(d.report.get("riots", 0)) + 1
+	Game.inc("riots")
+	var base_loss := maxi(12, roundi(maxi(40, int(d.report.earned)) * 0.22))
+	var actual_loss := mini(mini(int(Game.s.credits), int(d.report.earned)), base_loss)
+	Game.s.credits = maxi(0, int(Game.s.credits) - actual_loss)
+	Game.s.stats.earned = maxi(0, int(Game.s.stats.earned) - actual_loss)
+	d.report.earned = maxi(0, int(d.report.earned) - actual_loss)
+	d.report.brawl_loss = int(d.report.get("brawl_loss", 0)) + actual_loss
+	Game.s.rep = maxi(0, int(Game.s.rep) - 2)
+	var stolen_item := ""
+	var candidates: Array[String] = []
+	for k in Game.s.stock:
+		if k in PROTECTED_STOCK:
+			continue
+		if int(Game.s.stock[k]) > 0:
+			candidates.append(str(k))
+	if not candidates.is_empty() and rng.randf() < 0.22:
+		stolen_item = candidates[rng.randi() % candidates.size()]
+		Game.give(stolen_item, -1)
+		if not d.report.has("stolen"):
+			d.report.stolen = {}
+		d.report.stolen[stolen_item] = int(d.report.stolen.get(stolen_item, 0)) + 1
+	guest.state = "mad"
+	guest.time = 0.0
+	if not stolen_item.is_empty():
+		cue.emit("angry", i, "闹事打翻柜台！损失 %d 星币，遗失%s×1！" % [actual_loss, Game.item_name(stolen_item)])
+	elif guard_lv > 0:
+		cue.emit("angry", i, "保安不敌闹事者！营业额损失 %d 星币！" % actual_loss)
+	else:
+		cue.emit("angry", i, "无人阻拦闹事！营业额损失 %d 星币！" % actual_loss)
 
 
 func _lose_patience(i: int) -> void:
@@ -518,10 +603,11 @@ func _deliver(i: int) -> void:
 	var fresh_snack:=not addon.is_empty() and Game.local_food_count(addon.id)>0
 	var garnish:=""
 	if not addon.is_empty() and Game.pay({addon.id:1}):
+		_record_consumed({addon.id: 1})
 		garnish=addon.id
 		local=local or fresh_snack
 		var extra:=int(addon.sell)
-		if Game.s.get("hull",0)==1 and Game.Records.row("C"+str(addon.id).substr(1)).body=="水生":
+		if Game.s.get("hull",0)==1 and Game.Records.row("C"+str(addon.id).substr(1)).get("body","")=="水生":
 			extra=roundi(extra*1.12)
 		base+=extra
 		report.bonus_dishes=int(report.get("bonus_dishes",0))+1
@@ -617,6 +703,10 @@ func _tick(i: int, dt: float) -> void:
 		"arrive":
 			if guest.time >= guest.duration:
 				guest.time = 0.0
+				if guest.get("rowdy", false) and not guest.get("courier", false):
+					guest.state = "brawl"
+					cue.emit("angry", i, "喝高了！把好货都交出来！")
+					return
 				guest.state = "wait"
 				var greeting: String = GUESTS[guest.kind][2]
 				if guest.kind=="merchant" and Game.s.world.has("continent"):
@@ -628,6 +718,9 @@ func _tick(i: int, dt: float) -> void:
 				if guest.get("courier",false) and not Letter.today(Game.s).is_empty():
 					greeting=Letter.greeting(Letter.today(Game.s))
 				cue.emit("sit", i, greeting)
+		"brawl":
+			if guest.time >= BRAWL_TIME:
+				_resolve_brawl(i)
 		"wait":
 			guest.wait -= dt
 			if time_left(guest) <= 0:
@@ -671,8 +764,18 @@ func advance(seconds: float, before_step := Callable()) -> void:
 		_arrival()
 		for i in range(d.slots.size()):
 			_tick(i, dt)
-		if d.ticket >= 0 and active("chef") == -1:
-			_cook(int(d.ticket), "chef")
+		# Fully automated chef service & automatic tea when a diner gets impatient
+		if active("chef") == -1:
+			if d.ticket >= 0 and d.slots[int(d.ticket)].get("state") == "wait":
+				_cook(int(d.ticket), "chef")
+			else:
+				var next_pick := urgent()
+				if next_pick != -1:
+					_cook(next_pick, "chef")
+		if d.tea > 0:
+			var rush := urgent()
+			if rush != -1 and time_left(d.slots[rush]) <= 6.5:
+				tea()
 		if level("cook") > 0 and d.assistant <= 0 and active("cook") == -1:
 			var index := urgent(true)
 			if index != -1:
@@ -681,9 +784,18 @@ func advance(seconds: float, before_step := Callable()) -> void:
 		if d.shuttle.phase == "away" and all_seats_clear():
 			d.stage = "report"
 			d.report.rep_delta = int(Game.s.rep) - int(d.rep_start)
-			if d.report.served == d.report.total:
+			if d.report.served == d.report.total and int(d.report.get("riots", 0)) == 0:
 				Game.achieve("perfect")
 			cue.emit("close", -1, "")
+
+
+func fast_finish() -> void:
+	if d.stage == "prep":
+		begin(0.0)
+	var guard_steps := 0
+	while d.stage == "service" and guard_steps < 12000:
+		advance(0.15)
+		guard_steps += 1
 
 
 func all_seats_clear() -> bool:

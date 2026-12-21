@@ -106,8 +106,6 @@ func select(index: int, section: String="") -> void:
 	if page==4:
 		Game.s.new_quest = false
 	_refresh(Vector2(0,14) if first else Vector2(direction*23,0))
-	if section=="market":
-		_supplies()
 
 
 func _open(dest: String) -> void:
@@ -141,18 +139,38 @@ func _refresh(offset := Vector2.ZERO) -> void:
 	if logs:
 		L.shade(frame,1630,480,.53)
 	elif page==4 and pick[4]=="trophies":
-		L.shade(frame,1235,830,.14)
+		L.shade(frame,1235,830,.18)
 	else:
-		L.shade(frame,945 if page in [2,3,4] else 828,878,.10)
+		L.shade(frame,945 if page in [2,3,4] else 828,878,.14)
+	# Unified Deep-Sea Brass & Enamel Console plates around top bar and flanking panels
+	Ink.backplate(frame,Rect2(40,22,1360,88),.90,false)
+	if logs:
+		Ink.backplate(frame,Rect2(40,122,1360,664),.90)
+	elif page==4 and pick[4]=="trophies":
+		Ink.backplate(frame,Rect2(40,122,690,664),.90)
+		Ink.backplate(frame,Rect2(944,122,456,664),.90)
+	elif page==2:
+		Ink.backplate(frame,Rect2(34,122,476,664),.90)
+		Ink.backplate(frame,Rect2(944,122,456,664),.90)
+	elif page==3:
+		Ink.backplate(frame,Rect2(40,122,520,664),.90)
+		Ink.backplate(frame,Rect2(944,122,456,664),.90)
+	elif page==4:
+		Ink.backplate(frame,Rect2(40,122,520,664),.90)
+		Ink.backplate(frame,Rect2(944,122,456,664),.90)
+	else:
+		Ink.backplate(frame,Rect2(40,122,434,548),.90)
+		Ink.backplate(frame,Rect2(944,122,456,664),.90)
+		Ink.backplate(frame,Rect2(40,680,892,106),.88,false)
 	var has_prot:=preload("res://game/core/outfit.gd").enabled(Game.s)
-	var step:=166 if has_prot else 188
-	var tab_w:=156 if has_prot else 175
+	var step:=164 if has_prot else 186
+	var tab_w:=154 if has_prot else 174
 	for i in NAV.size():
-		var b := L.tab(frame,Rect2(EDGE+i*step,32,tab_w,70),SYMBOLS[i],NAV[i],select.bind(i),"%s    %d" % [NAV[i],i+1],page==i)
+		var b := L.tab(frame,Rect2(EDGE-12+i*step,32,tab_w,68),SYMBOLS[i],NAV[i],select.bind(i),"%s    %d" % [NAV[i],i+1],page==i)
 		b.name = "Tab_%d" % i
 		b.mark = (i==4 and Game.s.new_quest) or (i==3 and Game.can_leave() and page!=3)
 	if has_prot:
-		var pb := L.tab(frame,Rect2(EDGE+5*step,32,tab_w,70),"armor","防护",_open.bind("protection"),"井下防护    U",false)
+		var pb := L.tab(frame,Rect2(EDGE-12+5*step,32,tab_w,68),"armor","防护",_open.bind("protection"),"井下防护    U",false)
 		pb.name = "Tab_5"
 	_credits(frame)
 	Dial.key(frame,"close",Rect2(1320,29,70,72),closed.emit,"返回    Esc", "", "plain",1.35)
@@ -192,7 +210,7 @@ func _upgrades(host: Control) -> void:
 	var equipment := page==0
 	var group: Dictionary = C.GEAR if equipment else C.SHOP
 	var levels: Dictionary = Game.s.gear if equipment else Game.s.shop
-	var step := 68 if equipment else 92
+	var step := 66 if equipment else 92
 	var chosen: String = pick[page]
 	var s := Game.s
 	for i in group.size():
@@ -211,9 +229,7 @@ func _upgrades(host: Control) -> void:
 			tip += "\n材料齐备，可以升级"
 		else:
 			tip += "\n还缺  "+Game.cost_text(cost,true)
-		L.row(host,Rect2(EDGE+4,158+i*step,378,step-4),id,Game.item_name(id),badge,chosen==id,possible,id==s.weapon,_pick.bind(id),tip)
-		if i!=group.size()-1:
-			L.rule(host,EDGE+58,155+(i+1)*step,308)
+		L.row(host,Rect2(EDGE-12,148+i*step,382,step-4),id,Game.item_name(id),badge,chosen==id,possible,id==s.weapon,_pick.bind(id),tip)
 	_upgrade_detail(host,chosen,int(levels[chosen]),equipment)
 	if equipment:
 		var other: String = Game.Arsenal.spare(s)
@@ -337,27 +353,25 @@ func _warehouse(host: Control) -> void:
 	for i in mini(11,keys.size()-start):
 		var id: String = keys[i+start]
 		var n := Game.count(id)
-		L.token(host,Rect2(44+150*(i%3),147+122*(i/3),143,117),id,Game.item_name(id),n,key==id,n>0,_pick.bind(id),Game.item_tip(id))
-	L.link(host,"CargoPage",Rect2(60,637,350,45),"pack","特殊物资   ›" if start==0 else "‹   常用物资",_pick.bind(keys[11] if start==0 else keys[0]),"切换库存页",Ink.Aqua,20)
+		L.token(host,Rect2(44+150*(i%3),142+122*(i/3),143,117),id,Game.item_name(id),n,key==id,n>0,_pick.bind(id),Game.item_tip(id))
+	L.link(host,"CargoPage",Rect2(56,635,346,48),"pack","特殊物资  ›" if start==0 else "‹  常用物资",_pick.bind(keys[11] if start==0 else keys[0]),"切换库存页",Ink.Aqua,20)
 	var item: Array = C.ITEMS[key]
 	L.display(host,Vector2(RIGHT+61,208),key)
 	L.label(host,item[0],RIGHT+148,159,260,60,36)
-	L.label(host,"库存   ×%d" % Game.count(key),RIGHT+150,214,233,42,22,Ink.Gold)
+	L.label(host,"库存  ×%d" % Game.count(key),RIGHT+150,214,233,42,22,Ink.Gold)
 	L.para(host,Game.item_tip(key).replace("。","。\n").strip_edges(),Rect2(RIGHT,290,WIDTH,85),21)
-	L.label(host,"单件    %s kg    /    %d 格" % [L.number(item[1]),item[2]],RIGHT,384,WIDTH,47,21,L.BLUE)
+	L.label(host,"单重  %s kg" % L.number(item[1]),RIGHT,384,WIDTH,47,21,L.BLUE)
 	L.rule(host,RIGHT,454,WIDTH)
 	if item[3]>0:
 		if key in C.SALVAGE:
 			Salvage.draw(host,key,Rect2(RIGHT,475,WIDTH,61),report_requested)
-		for i in 2:
-			var buying := i==0
-			if buying and not C.can_buy(key):continue
-			var price: int = item[4 if buying else 3]
-			var available: bool = Game.s.credits>=price if buying else Game.count(key)>0
-			var caption := "买入 1 份" if buying else "卖出 1 份"
-			var hint: String = (caption+item[0]) if available else ("星币不足" if buying else "仓库中没有"+item[0])
-			if not buying and key in C.SALVAGE:hint+="\n售出后无法买回。"
-			_price(host,"TradeBuy" if buying else "TradeSell",Rect2(RIGHT,475+i*72,WIDTH,61),caption,price,_trade.bind(key,buying),hint,available,not buying)
+		var price: int = item[3]
+		var available: bool = Game.count(key)>0
+		var caption := "卖出 1 份"
+		var hint: String = (caption+item[0]) if available else ("仓库中没有"+item[0])
+		if key in C.SALVAGE:hint+="\n售出后无法买回。"
+		_price(host,"TradeSell",Rect2(RIGHT,547 if key in C.SALVAGE else 475,WIDTH,61),caption,price,_trade.bind(key,false),hint,available,true)
+		L.para(host,"材料通过井下探索、地表与井下商人、商店及贩卖机获取。",Rect2(RIGHT,620,WIDTH,66),18,Ink.Fog)
 	elif key in ["carapace","antitoxin"] and Game.s.world.has("continent"):
 		L.link(host,"DeepRig",Rect2(RIGHT,475,WIDTH,59),"drill","井下防护",_open.bind("protection"),"打造钻头    U")
 		if key=="carapace":L.link(host,"Dock",Rect2(RIGHT,545,WIDTH,59),"repair","修理飞船",select.bind(3),"与钻头共用首领甲核")
@@ -368,12 +382,10 @@ func _warehouse(host: Control) -> void:
 	var stock: Dictionary = Game.s.consumables
 	for i in C.SUPPLIES.size():
 		var supply: String = C.SUPPLIES.keys()[i]
-		var icon := UI.icon(host,supply,Vector2(EDGE+18+110*i,726),3)
+		var icon := UI.icon(host,supply,Vector2(EDGE+8+116*i,730),3)
 		UI.tip(icon,Game.item_name(supply))
-		L.label(host,"×%d" % stock[supply],EDGE+43+110*i,695,62,62,21)
-	L.link(host,"AllStock",Rect2(409,695,202,62),"pack","全部库存",_open.bind("pack"),"查看物资与采集品    B",Ink.Fog)
-	var market := "补给与黑市" if Game.s.market else "补给站"
-	L.action(host,"Supplies",Rect2(1071,692,303,73),"med",market,_supplies,"购买消耗品和黑市燃料")
+		L.label(host,"×%d" % stock[supply],EDGE+32+116*i,700,66,60,21)
+	L.link(host,"AllStock",Rect2(RIGHT,695,WIDTH,66),"pack","查看全部仓库物资",_open.bind("pack"),"查看物资与采集品    B",Ink.Aqua)
 
 
 func _price(host: Control, key: String, rect: Rect2, caption: String, amount: int, call: Callable,
@@ -381,20 +393,28 @@ func _price(host: Control, key: String, rect: Rect2, caption: String, amount: in
 	var b := Ink.key(host,rect,call,tip,func(button):
 		var hot: bool = button.is_hovered() and not button.disabled
 		var shift := 2 if button.button_pressed else (-1 if hot else 0)
+		var card := Rect2(0,4,rect.size.x,rect.size.y-8)
+		var bg := Color("1c354ee8") if hot else Color("0d1e32b8")
+		var rim := Ink.Gold if hot else (Ink.Aqua if selling and not button.disabled else Color("48697c66"))
+		var st := UI.box(bg,rim,10,2 if hot else 1)
+		st.anti_aliasing = true
+		st.corner_detail = 6
+		button.draw_style_box(st,card)
 		var y := rect.size.y*.5+shift
 		var tint := Ink.Gold if hot else Ink.Aqua if selling else Ink.White
-		Ink.text(button,Vector2(1,y+8),caption,23,tint,155)
-		Cast.item(button,Vector2(rect.size.x-116,y),"coin",2.6)
-		Ink.text(button,Vector2(rect.size.x-98,y+8),("+" if selling else "−")+str(amount),23,Ink.Gold,90,UI.RIGHT)
-		if hot:
-			button.draw_line(Vector2(0,y+21),Vector2(rect.size.x-7,y+21),Ink.Gold,2)
+		Ink.text(button,Vector2(18,y+8),caption,22,tint,155)
+		Cast.item(button,Vector2(rect.size.x-120,y),"coin",2.6)
+		Ink.text(button,Vector2(rect.size.x-100,y+8),("+" if selling else "−")+str(amount),22,Ink.Gold,84,UI.RIGHT)
 	)
 	b.name = key
 	L.enable(b,active)
 
 
 func _trade(id: String, buy: bool) -> void:
-	_submit(Game.trade(id,buy))
+	if buy:
+		_submit(false)
+		return
+	_submit(Game.trade(id,false))
 
 
 func _popup(title: String, width: float, animate: bool, right:=332.0) -> void:
@@ -409,19 +429,6 @@ func _popup(title: String, width: float, animate: bool, right:=332.0) -> void:
 	Dial.key(confirm,"close",Rect2(1320,29,70,72),handle_back,"取消    Esc","","plain",1.35)
 	if animate:
 		L.appear(confirm,Vector2(-12,0))
-
-
-func _supplies(animate := true)->void:
-	if is_instance_valid(confirm):handle_back()
-	frame.hide()
-	var market:=preload("res://game/screen/market.gd").new()
-	market.setup(null,{})
-	market.closed.connect(handle_back)
-	market.changed.connect(_refresh)
-	confirm=market
-	confirm.name="Choice"
-	UI.place(self,confirm,UI.RECT,Control.MOUSE_FILTER_STOP)
-	if animate:L.appear(confirm,Vector2(-10,0))
 
 
 func _dock(host: Control) -> void:
@@ -496,9 +503,87 @@ func _dock(host: Control) -> void:
 		source=Game.Journey.HINTS[Game.Journey.missing(s)]+"   地表按 P 查看线索。"
 		L.link(host,"Journey",Rect2(RIGHT+212,624,194,56),"repair","黑匣子",_open.bind("journey"),source,Ink.Gold,21)
 	if s.world.has("atlas"):
-		L.link(host,"Beacons",Rect2(RIGHT,624,210,56),"signal","航灯记录",_open.bind("district"),"打开深井记录（查看 24 区进度与井口）    M",Ink.Aqua,21)
+		L.link(host,"Beacons",Rect2(RIGHT,624,210,56),"signal","航灯记录",_open.bind("district"),"打开深井记录（查看 24 区进度与井口）  M",Ink.Aqua,21)
 	var hint := "查看转让与航行费用" if ready else source
 	L.action(host,"Leave",Rect2(1092,692,282,73),"ship","收舱启航" if s.mode=="story" else "打开星图",_leave,hint,ready)
+	_rover_bay(host)
+
+
+func _rover_bay(host: Control) -> void:
+	var SW := preload("res://game/world/surface_world.gd")
+	var s := Game.s
+	var unlocked := SW.rover_unlocked(s)
+	var r := SW.ensure_rover(s)
+	var bay := UI.layer(host, Rect2(576, 468, 352, 318))
+	Ink.backplate(bay, Rect2(Vector2.ZERO, bay.size), .92)
+	L.label(bay, "全地形车机库", 18, 14, 190, 34, 22, Ink.Gold)
+	var status_txt := "未解锁"
+	var status_col := Ink.Fog
+	if unlocked:
+		if not r.owned:
+			status_txt = "未铸造 · 限 1 辆"
+			status_col = Ink.Aqua
+		elif r.broken:
+			status_txt = "已损毁"
+			status_col = Ink.Pink
+		else:
+			status_txt = "待命（按 F 驾驶）"
+			status_col = Ink.Aqua
+	L.label(bay, status_txt.replace(" · ", "  "), 176, 17, 160, 28, 16, status_col, UI.RIGHT)
+	# HD ATV preview
+	var preview := TextureRect.new()
+	preview.texture = preload("res://game/art/surface/atv_broken.png") if (r.owned and r.broken) else preload("res://game/art/surface/atv_intact.png")
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	if not unlocked or not r.owned:
+		preview.modulate = Color(0.28, 0.34, 0.42, 0.72)
+	UI.place(bay, preview, Rect2(76, 52, 200, 108))
+	if not unlocked:
+		L.para(bay, "升级飞船机库、完成任意修船或更换舰体后解锁全地形车。", Rect2(20, 174, 312, 86), 17, Ink.Fog)
+		return
+	if not r.owned:
+		L.para(bay, "地表高速载具（同时仅限 1 辆）\n所需  " + Game.cost_text(SW.ROVER_CRAFT_COST), Rect2(20, 166, 312, 66), 16, Ink.Fog)
+		var can_craft := Game.has(SW.ROVER_CRAFT_COST)
+		L.action(bay, "CraftRover", Rect2(36, 240, 280, 62), "repair", "铸造全地形车", _craft_rover, "铸造成本  " + Game.cost_text(SW.ROVER_CRAFT_COST), can_craft)
+		return
+	# Owned ATV gauges
+	var gauges := UI.layer(bay, Rect2(20, 166, 312, 58))
+	gauges.draw.connect(func():
+		var hp_pct := clampf(float(r.hp) / maxf(1.0, float(r.hp_max)), 0.0, 1.0)
+		var fu_pct := clampf(float(r.fuel) / maxf(1.0, float(r.fuel_max)), 0.0, 1.0)
+		Ink.text(gauges, Vector2(0, 18), "耐久", 15, Ink.Fog, 48, HORIZONTAL_ALIGNMENT_LEFT, false)
+		gauges.draw_rect(Rect2(50, 5, 202, 16), Color("0a1424dd"))
+		gauges.draw_rect(Rect2(51, 6, 200.0 * hp_pct, 14), Color("5fe3a8") if hp_pct > 0.35 else Color("f07a72"))
+		gauges.draw_rect(Rect2(50, 5, 202, 16), Color("5a849e88"), false, 1.0)
+		Ink.text(gauges, Vector2(258, 18), "%d%%" % roundi(hp_pct * 100.0), 15, Ink.White, 54, UI.RIGHT, false)
+		Ink.text(gauges, Vector2(0, 44), "燃料", 15, Ink.Fog, 48, HORIZONTAL_ALIGNMENT_LEFT, false)
+		gauges.draw_rect(Rect2(50, 31, 202, 16), Color("0a1424dd"))
+		gauges.draw_rect(Rect2(51, 32, 200.0 * fu_pct, 14), Color("ffd46b") if fu_pct > 0.25 else Color("f07a72"))
+		gauges.draw_rect(Rect2(50, 31, 202, 16), Color("5a849e88"), false, 1.0)
+		Ink.text(gauges, Vector2(258, 44), "%d%%" % roundi(fu_pct * 100.0), 15, Ink.White, 54, UI.RIGHT, false)
+	)
+	if r.broken:
+		var can_rep := Game.has(SW.ROVER_REPAIR_COST)
+		var can_re := Game.has(SW.ROVER_CRAFT_COST)
+		L.link(bay, "RepairRover", Rect2(18, 240, 152, 60), "repair", "修复", _repair_rover, "机库修复  " + Game.cost_text(SW.ROVER_REPAIR_COST), Ink.Aqua, 20, can_rep)
+		L.link(bay, "ReforgeRover", Rect2(180, 240, 154, 60), "drill", "重铸", _craft_rover, "重新铸造  " + Game.cost_text(SW.ROVER_CRAFT_COST), Ink.Gold, 20, can_re)
+	else:
+		var need_rep := float(r.hp) < float(r.hp_max) - 0.5
+		var need_fuel := float(r.fuel) < float(r.fuel_max) - 0.5
+		L.link(bay, "RepairRover", Rect2(18, 240, 152, 60), "repair", "机库修复" if need_rep else "车体完好", _repair_rover, "修复  " + Game.cost_text(SW.ROVER_REPAIR_COST), Ink.Aqua, 18, need_rep and Game.has(SW.ROVER_REPAIR_COST))
+		L.link(bay, "RefuelRover", Rect2(180, 240, 154, 60), "fuel", "加满燃料" if need_fuel else "油箱已满", _refuel_rover, "20 星币加满燃料", Ink.Gold, 18, need_fuel and Game.has(SW.ROVER_REFUEL_COST))
+
+
+func _craft_rover() -> void:
+	_submit(Game.craft_rover())
+
+
+func _repair_rover() -> void:
+	_submit(Game.repair_rover())
+
+
+func _refuel_rover() -> void:
+	_submit(Game.refuel_rover())
 
 
 func _refine(id: String) -> void:

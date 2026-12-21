@@ -199,7 +199,6 @@ func key_pressed(key:Key)->void:
 		KEY_TAB:_next_deep()
 		KEY_T:_equipment()
 		KEY_X:_tune()
-		KEY_ENTER,KEY_SPACE,KEY_KP_ENTER:_travel()
 
 
 func _refresh()->void:
@@ -207,7 +206,7 @@ func _refresh()->void:
 	var row:=bands[selected]
 	var paths:Array=row.routes
 	var zone:int=row.zone
-	var tip:=L10n.t("精调")+"   ·   "+L10n.t(Inlays.enhanced(zone))+"     X\n"+L10n.t("带回镶片并完成任务，可免费精调一枚。")
+	var tip:=L10n.t("精调")+"  "+L10n.t(Inlays.enhanced(zone))+"    X\n"+L10n.t("带回镶片并完成任务，可免费精调一枚。")
 	var tune:=B.key(paper,Rect2(631,423,660,48),_tune,tip,_draw_tune.bind(zone))
 	tune.name="Tune"
 	if not Inlays.ready(Game.s,zone):tune.mouse_default_cursor_shape=Control.CURSOR_HELP
@@ -223,9 +222,6 @@ func _refresh()->void:
 			var tool:String=Kit.LABEL.bit if missing=="bit" else "牵引绳"
 			B.link(paper,Rect2(635,646,242,54),"repair","整备"+tool,_equipment,
 				"整备"+tool+"     T",B.Gold,22)
-		L.action(paper,"Depart",Rect2(997,634,294,71),"compass",
-			"清晨可出发" if Game.s.evening else "前往井口",_travel,
-			"前往井口后，自行下潜    Enter",not Game.s.evening)
 	for button in rows:button.queue_redraw()
 	queue_redraw()
 

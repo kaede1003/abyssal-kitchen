@@ -37,7 +37,7 @@ static func prompt(d)->Dictionary:
 	var medium:String=d.cave.tile(cell.x,cell.y)
 	var exposure:String=d.exposure
 	if exposure=="swamp" or medium=="air":medium=exposure
-	return {"cell":cell,"side":entry[0].side,"medium":medium}
+	return {"cell":cell,"side":Current.local_side(entry),"medium":medium}
 
 
 static func tip(d,world:Vector2)->String:

@@ -104,14 +104,29 @@ func _draw_card(b:Button,idx:int)->void:
 	var item:Dictionary=_cards[idx]
 	var hot:=b.is_hovered() or idx==_focus_idx
 	var accent:Color=item.tint
-	var bg:=Color("1b334e") if hot else Color("102236")
-	var rim:=accent if hot else Color("5c7f9188")
-	b.draw_style_box(UI.box(bg,rim,12,2 if hot else 1),Rect2(Vector2.ZERO,b.size))
-	Cast.item(b,Vector2(b.size.x*0.5,48),str(item.icon),4.1 if hot else 3.7)
+	var bg:=Color("1a334df0") if hot else Color("0f2136d8")
+	var rim:=accent if hot else Color("5c869888")
+	var st:=UI.box(bg,rim,13,2 if hot else 1)
+	st.anti_aliasing=true
+	st.corner_detail=6
+	b.draw_style_box(st,Rect2(Vector2.ZERO,b.size))
+	b.draw_rect(Rect2(14,2,b.size.x-28,2),Color(accent,0.55 if hot else 0.16))
+	if hot:
+		var arm:=12.0
+		var col:=Color("e8b96dcc")
+		b.draw_line(Vector2(6,6+arm),Vector2(6,6),col,2.0,true)
+		b.draw_line(Vector2(6,6),Vector2(6+arm,6),col,2.0,true)
+		b.draw_line(Vector2(b.size.x-6-arm,b.size.y-6),Vector2(b.size.x-6,b.size.y-6),col,2.0,true)
+		b.draw_line(Vector2(b.size.x-6,b.size.y-6),Vector2(b.size.x-6,b.size.y-6-arm),col,2.0,true)
+	var cx:=b.size.x*0.5
+	b.draw_circle(Vector2(cx,46),28.0,Color("081526d4"),true,-1,true)
+	b.draw_arc(Vector2(cx,46),28.0,0.0,TAU,36,Color(accent,0.75 if hot else 0.34),1.8,true)
+	Cast.item(b,Vector2(cx,46),str(item.icon),3.9 if hot else 3.55)
 	Ink.text(b,Vector2(10,98),str(item.title),21,Ink.Gold if hot else Ink.White,b.size.x-20,UI.CENTER)
 	var badge:String=str(item.badge)
 	if not badge.is_empty():
-		Ink.text(b,Vector2(10,122),badge,15,accent,b.size.x-20,UI.CENTER)
+		var bw:=clampf(UI.FONT.get_string_size(badge,0,-1,14).x+22.0,56.0,b.size.x-28.0)
+		Ink.pill(b,Rect2(cx-bw*0.5,104,bw,22),badge,accent,14)
 	var k:=str(item.key)
 	if not k.is_empty():
 		b.draw_style_box(UI.box(Color("0b1828cc"),Color("6f93a477"),5,1),Rect2(b.size.x-34,8,26,22))

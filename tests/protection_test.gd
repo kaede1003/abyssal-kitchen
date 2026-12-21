@@ -83,11 +83,11 @@ func _camp() -> void:
 	await _photo("02-start")
 	var cash:int=Game.s.credits
 	check(not Outfit.purchase("bit") and Game.s.credits==cash,"Insufficient stock costs nothing")
-	Game.s.credits=180
+	Game.s.credits=150
 	shop._refresh()
-	shop.stock.ore.pressed.emit()
-	check(Game.count("ore")==1 and Game.s.credits==150,"Buy only the missing part at warehouse rates")
-	check(not Outfit.restock("bit","ore") and Game.s.credits==150,"No extra units charged")
+	check(not shop.stock.has("ore") and not Outfit.restock("bit","ore"),"No direct warehouse restock button; materials come from exploration or finite shops")
+	Game.give("ore",1)
+	shop._refresh()
 	_key(KEY_ENTER)
 	check(Outfit.level(Game.s,"bit")==1 and Game.s.credits==105,"Buy and equip the next grade")
 	check(Outfit.depth_limit(Game.s)==31 and Game.count("ore")==0,"Correct depth and stock")
@@ -186,7 +186,9 @@ func _buy_all() -> void:
 						Game.give("antitoxin")
 				else:
 					var n:=Outfit.shortage(id,key)
-					if n>0:check(Outfit.restock(id,key),"Common part available before upgrade")
+					if n>0:
+						check(not Outfit.restock(id,key) and not Game.trade(key,true),"Direct warehouse restock disabled for "+key)
+						Game.give(key,n)
 			var before:Dictionary={}
 			for key in cost:before[key]=Game.count(key)
 			if id=="bit" and i in [6,7]:

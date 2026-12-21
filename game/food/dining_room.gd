@@ -104,10 +104,11 @@ func animate(dt: float) -> void:
 	if shift.level("guard") > 0:
 		var target := 0.0
 		for guest in shift.d.slots:
-			if guest.get("saved", false) and guest.get("state") == "wait":
+			var st := str(guest.get("state", ""))
+			if st == "brawl" or (guest.get("saved", false) and st == "wait"):
 				target = 1.0
 		_guard_goal = target
-		security = move_toward(security, target, 1.25 * dt)
+		security = move_toward(security, target, 1.8 * dt)
 	if gestures-last_sky>=(1.0/30.0 if Game.settings.motion else .5)-1e-6:
 		last_sky = gestures
 		scenery.queue_redraw()
@@ -241,12 +242,18 @@ func _seated(i: int, guest: Dictionary) -> void:
 	var action := "sit"
 	match guest.state:
 		"eat": action = "eat"
-		"mad": action = "mad"
-	Cast.guest(self, Vector2(x, decor.floor_y), _draw_gestures + i * 2.13, guest.kind, 1 if x < decor.chef_x else -1, action, decor.guest_size)
-	if guest.state == "mad":
-		_light(x, decor.deck - 20, 22, 18, HOT, 0.36)
-		for j in range(4):
-			_rect(x + sin(_draw_time * 12 + j * 2.3) * 8, decor.order_y + 4 - j * 3, 2, 2, HOT)
+		"mad", "brawl": action = "mad"
+	var jitter := sin(_draw_time * 32.0 + i) * 1.4 if guest.state == "brawl" else 0.0
+	Cast.guest(self, Vector2(x + jitter, decor.floor_y), _draw_gestures + i * 2.13, guest.kind, 1 if x < decor.chef_x else -1, action, decor.guest_size)
+	if guest.state in ["mad", "brawl"]:
+		_light(x, decor.deck - 20, 26 if guest.state == "brawl" else 22, 20, HOT, 0.52 if guest.state == "brawl" else 0.36)
+		for j in range(5):
+			_rect(x + sin(_draw_time * 14 + j * 2.1) * 10, decor.order_y + 4 - j * 3, 2, 2, GOLD if j % 2 == 0 else HOT)
+		if guest.state == "brawl":
+			draw_circle(Vector2(x, decor.order_y - 2), 9.0, Color("381018e0"))
+			draw_arc(Vector2(x, decor.order_y - 2), 9.0, 0, TAU, 16, HOT, 1.5)
+			_rect(x - 1, decor.order_y - 7, 2, 6, GOLD)
+			_rect(x - 1, decor.order_y + 1, 2, 2, GOLD)
 	elif guest.state == "wait":
 		var tint := MINT if view.ticket == i else HOT if Shift.time_left(guest) < 5 else GOLD
 		var y := decor.order_y + roundi(sin(_draw_time * 2.6 + i))
