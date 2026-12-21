@@ -234,7 +234,7 @@ static func paint(rig,d,c:CanvasItem,cam:Vector2,t:float)->void:
 		var q:Vector2=w-cam
 		var live:bool=bool(task.stars&(1<<i))
 		_cog(c,q,9.,t*(1. if i%2==0 else -1.),live)
-		if i<3 and rig.visible(d,rig.wheel(i+1)) and d.fauna._visible(w,rig.wheel(i+1)):
+		if not rig.loom and i<3 and rig.visible(d,rig.wheel(i+1)) and d.fauna._visible(w,rig.wheel(i+1)):
 			for sign_ in [-1,1]:
 				var a:=q+Vector2(sign_*8,-8)
 				_line(c,a,a+Vector2(0,-44),EDGE,2.)
@@ -262,6 +262,19 @@ static func foreground(rig,d,c:CanvasItem,cam:Vector2,t:float)->void:
 			var at:Vector2=target+Vector2.from_angle(TAU*k/8.+t*2.)*f*32.
 			Ink._spark(c,at,Color(col,1.-f))
 		return
+	if rig.loom:
+		var signs:Dictionary=rig.signal_view(d)
+		rig.loom.pointer(c,body,t,signs,MINT if signs.phase=="line" else BRASS)
+		if task.stars!=rig.FULL:
+			for i in 4:
+				var at:=body+Vector2((i-1.5)*8,-34)
+				c.draw_circle(at,4.3,EDGE)
+				if signs.stars&(1<<i):_star(c,at,MINT,3.5)
+				else:c.draw_arc(at,2.4,0,TAU,9,BRASS,1.)
+				if signs.gear>=0 and absi(i-signs.gear)<=1:
+					Ink._dot(c,at+Vector2(0,5),Vector2(8,1),HONEY)
+					if i==signs.gear:_pointer(c,at-Vector2(0,5),Vector2.DOWN,HONEY)
+			return
 	if task.stars!=rig.FULL:
 		if body.distance_to(p)>300:return
 		# A worn linear repeater at the pilot's shoulder mirrors all four

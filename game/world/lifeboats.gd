@@ -1,5 +1,8 @@
 extends RefCounted
 ## Optional story rescues. Board the passenger only after a living return.
+const Loom=preload("res://game/world/trench_loom.gd")
+const RELAY_HINT:="接回前三位船员。循脉冲凿开两翼，在中继器旁转身面朝救生舱接线，再回舱。"
+var loom:Loom
 const Cast=preload("res://game/art/cast.gd")
 const PORTS:=[0,2,9,23]
 const X:=[80,-60,80,-60]
@@ -34,7 +37,8 @@ static func manifest(s:Dictionary)->Array:
 	if not s.world.get("journey",false) or not s.world.get("atlas",{}).get("required",false):return []
 	var rows:=[]
 	for i in 4:
-		rows.append({"title":TITLES[i],"name":NAMES[i],"y":Y[i],"x":X[i],"hint":HOW[i],"done":s.get("crew",{}).has(IDS[i]),"perk":PERKS[i],"port":PORTS[i]})
+		var hint:String=RELAY_HINT if i==3 and s.world.atlas.get("crosscut",false) else HOW[i]
+		rows.append({"title":TITLES[i],"name":NAMES[i],"y":Y[i],"x":X[i],"hint":hint,"done":s.get("crew",{}).has(IDS[i]),"perk":PERKS[i],"port":PORTS[i]})
 	return rows
 
 
@@ -55,6 +59,7 @@ static func valid(s:Dictionary)->bool:
 		if not save.get(key) is int or save[key]<0:return false
 	if not (save.get("next",0) is int or save.get("next") is float):return false
 	if save.spent>=8 or not save.get("rising") is bool or not save.get("return") is bool:return false
+	if save.has("loom") and (not Loom.valid(save.loom) or save.phase==0 or s.world.get("district",-1)!=PORTS[3]):return false
 	if save.phase==0:return not save["return"] and not save.rising
 	var i:=PORTS.find(s.world.get("district",-1))
 	if i<0 or not s.world.get("atlas",{}).get("required",false) or s.phase!="dive":return false
@@ -77,10 +82,15 @@ func setup(d,save:Dictionary)->void:
 	lifted=save.get("rising",false)
 	returning=save.get("return",false)
 	next_shot=clampf(save.get("next",0),0,.6)
+	if index==3 and Game.s.world.atlas.get("crosscut",false) and (not phase or save.has("loom")):
+		loom=Loom.new(d,anchor,save.get("loom",[]))
+		if loom.layout.is_empty():loom=null
 
 
 func packed()->Dictionary:
-	return {"phase":phase,"spent":spent,"rising":lifted,"return":returning,"next":next_shot}
+	var data:={"phase":phase,"spent":spent,"rising":lifted,"return":returning,"next":next_shot}
+	if loom and phase:data.loom=loom.layout.duplicate()
+	return data
 
 
 func land(game,dead:bool)->void:
@@ -92,7 +102,13 @@ func land(game,dead:bool)->void:
 	game.notice(NAMES[index]+"登船")
 
 
+func rail(d,drop:float)->float:
+	if not loom or not phase:return drop
+	return loom.rail(d,drop)
+
+
 func marker()->Vector2:
+	if loom and phase in [1,2]:return loom.stop(loom.layout[0]*(1 if phase==1 else -1))
 	if index==3:
 		if phase==1:return anchor+Vector2(-40,-40)
 		if phase==2:return anchor+Vector2(40,-60)
@@ -107,9 +123,29 @@ func _seen(d,at:Vector2)->bool:
 	return k>=0 and k<d.sight.visible.size() and d.sight.visible[k]!=0
 
 
+func _inward()->int:
+	return int(signf(anchor.x-marker().x))
+
+
+func signal_view(d)->Dictionary:
+	if not loom or not phase:return {}
+	if returning:return loom.repeater(d,anchor,"done",false)
+	var at:=marker()
+	var close:bool=d.actor.distance_to(at)<=26 and _seen(d,at) and d.fauna._visible(d.actor,at)
+	var lamps:=loom.repeater(d,at,"return" if phase==3 else "relay",close)
+	if close and phase<3 and d.facing!=_inward():
+		lamps.use=false
+		lamps.aim=Vector2i(_inward(),0)
+	return lamps
+
+
 func _stage()->String:
 	if returning:return "护送中  ·  安全返航即可登船"
 	if phase==0:return "接通救生舱"
+	if loom:
+		if phase==3:return "两翼已接通  ·  返回救生舱"
+		var side:="西翼" if marker().x<anchor.x else "东翼"
+		return side+"中继  ·  转身朝舱接线，按下穿过磁轨"
 	match index:
 		0:return "再次接通  ·  转移 35 秒氧气"
 		1:return "向下穿过涡轮" if lifted else "喷气升高两米"
@@ -121,7 +157,7 @@ func tip(d,p:Vector2)->String:
 	if index<0 or returning:return ""
 	for at:Vector2 in [anchor,marker()]:
 		if at.distance_to(p)<16 and _seen(d,at):
-			return NAMES[index]+"  ·  E  "+_stage()+"\n"+HOW[index]
+			return NAMES[index]+"  ·  E  "+_stage()+"\n"+(RELAY_HINT if loom else HOW[index])
 	return ""
 
 
@@ -144,6 +180,9 @@ func use(d,pointer:=Vector2.INF)->bool:
 		d.oxygen-=35
 		_rescue(d)
 	elif index==3:
+		if loom and phase<3 and d.facing!=_inward():
+			d.hint("转身面朝救生舱  ·  接通回路",1.8)
+			return true
 		if phase==3:_rescue(d)
 		else:
 			phase+=1
@@ -202,8 +241,26 @@ func on_shot(d,direction:Vector2)->void:
 func paint(d,c:CanvasItem,cam:Vector2,t:float)->void:
 	if index<0:return
 	var p:Vector2=(anchor-cam).round()
-	if not Rect2(-72,-72,624,414).has_point(p):return
 	var tint:Color=COLORS[index]
+	if loom and phase:
+		loom.deck(d,c,cam,t,tint)
+		loom.pointer(c,d.actor-cam,t,signal_view(d),tint)
+		for j in 2:
+			var head:=loom.stop(loom.layout[0]*(1 if j==0 else -1))
+			if not _seen(d,head):continue
+			var pos:=(head-cam).round()
+			var live:=phase>j+1
+			var lamp:=Color("62ffe1") if live else Color("ffb46a")
+			c.draw_rect(Rect2(pos+Vector2(-7,5),Vector2(14,5)),Loom.EDGE)
+			c.draw_rect(Rect2(pos+Vector2(-5,6),Vector2(10,2)),tint)
+			c.draw_line(pos+Vector2(0,6),pos+Vector2(0,-7),Loom.EDGE,5.)
+			c.draw_line(pos+Vector2(0,6),pos+Vector2(0,-7),lamp,1.)
+			for side in [-1,1]:
+				var a:=PI if side==-1 else 0.
+				for band in 2:
+					c.draw_arc(pos+Vector2(0,-5),5.+band*3.,a-.72,a+.72,6,lamp,1.3)
+			c.draw_circle(pos+Vector2(0,-5),2.,lamp)
+	elif not Rect2(-72,-72,624,414).has_point(p):return
 	if _seen(d,anchor):
 		var ink:=Color("122134")
 		c.draw_circle(p,24,Color(tint,.10))

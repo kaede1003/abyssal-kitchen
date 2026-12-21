@@ -4,6 +4,8 @@ extends RefCounted
 const VERSION := 1
 const PHASES := ["intro","base","dive","dinner","credits","space","ending","landing"]
 const Catalog = preload("res://game/core/catalog.gd")
+const Inlays = preload("res://game/core/inlays.gd")
+const Outfit = preload("res://game/core/outfit.gd")
 const Freight = preload("res://game/core/freight.gd")
 const Arsenal = preload("res://game/world/arsenal.gd")
 var folder: String = "user://"
@@ -142,7 +144,7 @@ func _valid(value: Variant) -> bool:
 	for field in ["jet","jet_delay"]:
 		var reading:Variant=value.dive.get(field,0.)
 		if not (reading is float or reading is int) or not is_finite(reading):return false
-		if reading<0. or reading>(1.5 if field=="jet" else .38):return false
+		if reading<0. or (field=="jet_delay" and reading>.38):return false
 	if not value.get("protection",{}) is Dictionary:return false
 	for part in value.get("protection",{}):
 		var tier:Variant=value.protection[part]
@@ -172,7 +174,12 @@ func _valid(value: Variant) -> bool:
 		for id in value[k]:
 			if not value[k][id] is int or value[k][id]<0:
 				return false
-	return value.get("planet") is String and value.get("log") is Array and Arsenal.valid(value) and _ledger_valid(value)
+	if not value.get("planet") is String or not value.get("log") is Array:return false
+	if not Arsenal.valid(value) or not _ledger_valid(value):return false
+	# Early saves had a fixed 1.5 s tank. Only the validated ratchet inlay
+	# can exceed that amount, up to the same limit used when diving.
+	var grade:=Outfit.level(value,"jet") if Outfit.enabled(value) else 3
+	return value.dive.get("jet",0.)<=maxf(1.5,Inlays.jet_capacity(value,Outfit.JET[grade]))
 
 func _read_file(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):

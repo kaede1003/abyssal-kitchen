@@ -86,6 +86,8 @@ func example(item:Dictionary,planet:=0)->void:
 		Game.new_game("endless",planet)
 		print("Regional ",item.title," · ",planet," ",item.clue)
 	else:Game.new_game("story",42)
+	# Regression for the short M16 layouts retained by old saves.
+	Game.s.world.atlas.erase("crosscut")
 	Game.go("base")
 	Game.s.site_x=item.shaft
 	Game.s.protection={"bit":8,"lamp":3,"rod":3,"shell":3,"mask":3}

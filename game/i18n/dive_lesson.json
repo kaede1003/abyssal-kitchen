@@ -1,0 +1,10 @@
+{
+  "移动": ["移動", "Move", "移動", "이동", "Bouger", "Laufen", "Mover", "Mover", "Ходьба"],
+  "按住下钻": ["按住下鑽", "Hold to drill ↓", "長押しで下掘り", "길게 눌러 굴착", "Maintenir pour forer ↓", "Halten zum Bohren ↓", "Mantén para cavar ↓", "Segure para cavar ↓", "Удерживать для бурения ↓"],
+  "按住左键钻取矿脉": ["按住左鍵鑽取礦脈", "Hold left click on an ore vein", "鉱脈に左クリック長押し", "광맥에 왼쪽 버튼 길게 누르기", "Clic gauche maintenu sur le filon", "Linksklick auf Erzader halten", "Mantén clic izquierdo en la veta", "Segure o botão esquerdo no veio", "Удерживайте ЛКМ на жиле"],
+  "矿样已收好": ["礦樣已收好", "Sample secured", "鉱石サンプルを採取", "광물 표본 확보", "Échantillon prélevé", "Probe gesichert", "Muestra recogida", "Amostra coletada", "Образец получен"],
+  "物资已装入背包": ["物資已裝入背包", "Supplies in your pack", "物資をバッグに収納", "배낭에 물자 보관", "Ressources dans le sac", "Vorräte im Rucksack", "Recursos en la mochila", "Recursos na mochila", "Припасы в рюкзаке"],
+  "绳索将尽，收绳返航": ["繩索將盡，收繩返航", "Tether running short · Reel in", "ロープ残りわずか · 帰還", "로프 부족 · 줄 감고 귀환", "Câble presque à bout · Remonter", "Seil fast zu Ende · Einholen", "Queda poco cable · Recoge", "Cabo no limite · Recolher", "Трос на исходе · Подъём"],
+  "返航带回物资": ["返航帶回物資", "Bring your haul back to the ship", "物資を船に持ち帰る", "물자를 싣고 귀환", "Rapporter les prises à bord", "Fracht zurück zum Schiff bringen", "Lleva el botín a la nave", "Leve a carga para a nave", "Вернуться с добычей"],
+  "R 收绳返航    ·    结束当天探索": ["R 收繩返航    ·    結束當天探索", "R Reel in · End today's dive", "R 巻き上げ帰還 · 本日の探索終了", "R 줄 감고 귀환 · 오늘 탐사 종료", "R Remonter · Terminer la plongée du jour", "R Seil einholen · Heutigen Tauchgang beenden", "R Volver · Acaba la exploración de hoy", "R Voltar · Encerre a exploração de hoje", "R Подъём · Завершить вылазку"]
+}

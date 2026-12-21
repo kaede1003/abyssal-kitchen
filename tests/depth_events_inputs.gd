@@ -58,10 +58,23 @@ static func step(d,item:Dictionary)->void:
 			if active.native and task.stage==1:
 				down=true
 				reel=false
-			elif d.jet_fuel>.1:
-				reel=false
-				down=false
-				d.jet_tap()
+			else:
+				# Reel along the open shaft. Save thrust for the two
+				# visible rings, even after a detour depleted the pack.
+				var offset:float=p.y-40.*(task.stage+1)
+				if d.jet_fuel<=0.:
+					reel=false
+					down=not d.grounded and p.y> -64.
+				elif offset< -8.:
+					reel=true
+					down=false
+				elif offset>7.:
+					reel=false
+					down=true
+				else:
+					reel=false
+					down=false
+					d.jet_tap()
 		"lens":
 			var goal:=1 if active.native else 0
 			var direction:=-1 if task.a!=goal else 1

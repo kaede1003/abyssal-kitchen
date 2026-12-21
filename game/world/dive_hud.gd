@@ -1,6 +1,6 @@
 extends Control
 ## Cockpit instruments and belt, in desktop coordinates. The world remains
-## interactive beneath SurveyTip. Shortcuts live exclusively in tooltips.
+## interactive beneath SurveyTip. Return has a dedicated labelled control.
 
 const UI = preload("res://game/ui/ui.gd")
 const Cast = preload("res://game/art/cast.gd")
@@ -8,6 +8,7 @@ const Dial = preload("res://game/world/dive_instruments.gd")
 const Journal = preload("res://game/world/dive_journal.gd")
 const Overlay = preload("res://game/field/overlay.gd")
 const Enamel = preload("res://game/world/dive_enamel.gd")
+const Lesson = preload("res://game/world/dive_lesson.gd")
 const ShellDock = preload("res://game/world/shell_dock.gd")
 const BossDial = preload("res://game/world/encounter_meter.gd")
 const WINCH := Vector2(1171, 163)
@@ -20,7 +21,6 @@ const FACE := Vector2(1384, 52)
 const MEDALS := Vector2(1237, 758)
 const BAG := Vector2(1305, 758)
 const MAP := Vector2(52, 758)
-const HOME := Vector2(120, 758)
 const TOOLS := ["drill", "weapon", "med", "air", "bomb"]
 const SUPPLY := ["med", "air", "bomb"]
 const ALERT := Color("ff817e")
@@ -42,6 +42,7 @@ var _health_tail := 0.0
 var _battle_key := ""
 var _weapon_label := ""
 var _volley_index := 0
+var _lesson := Lesson.new()
 
 
 # Round controls use their drawn footprint. Their corners remain interactive
@@ -209,7 +210,8 @@ func setup(screen) -> void:
 	_target("minimap", MINI.grow(6), dive.toggle_card.bind("map"))
 	_round("rope", WINCH, 39, dive.jet_tap)
 	_round("map", MAP, 30, dive.toggle_card.bind("map"))
-	_round("return", HOME, 30, dive.toggle_card.bind("return"))
+	_target("return", Lesson.HOME, dive.toggle_card.bind("return"))
+	_regions["return"].accessibility_name = "返航"
 	_round("medals", MEDALS, 30, dive.toggle_card.bind("medals"))
 	_round("pack", BAG, 33, dive.toggle_card.bind("pack"), true)
 	for i in TOOLS.size():
@@ -396,6 +398,7 @@ func tick(dt: float) -> void:
 		_regions.aux.position.y = 155.0 if busy else 109.0
 	_opponent = _encounter()
 	_in_battle = _has_boss()
+	_lesson.tick(dive,dt,_in_battle)
 	if _regions.has("conch"):
 		var shown: bool = dive.fauna.free_guard.unlocked() and not _in_battle and not dive.recovering
 		var y := 110.
@@ -450,6 +453,7 @@ func _draw() -> void:
 		_guardian()
 	elif "hearth" in dive:dive.hearth.meter(self)
 	_status()
+	_lesson.paint(self)
 
 
 func _support()->void:
@@ -614,7 +618,7 @@ func _equipment() -> void:
 		if part=="siphon" and dive.siphon_timer>0:
 			draw_arc(point,10,-PI/2,-PI/2+TAU*dive.siphon_timer/Game.Arsenal.REPAIR_DELAY,20,Dial.CYAN,1.7)
 	_tool("map", "map", MAP, 43)
-	_tool("return", "ship", HOME, 45)
+	_lesson.home(self, _active == "return", _regions["return"].button_pressed)
 	_tool("medals", "achievement", MEDALS, 44)
 	_tool("pack", "pack", BAG, 45)
 	for cache in dive.caches:

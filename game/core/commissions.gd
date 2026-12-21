@@ -3,7 +3,23 @@ extends RefCounted
 ## Tradable supplies cost more than cash and resell for less. Crash debris
 ## replaces the trade bundle only for missing story parts. It cannot be sold.
 const Book=preload("res://game/core/journey.gd")
+const Catalog=preload("res://game/core/catalog.gd")
 const SALVAGE:=["servo","gyro","igniter"]
+# Old campaigns keep the original manifests below. New ones receive
+# samples, keeping the rest of each upgrade tied to the field. A dish made
+# from a discovery should not grant a second copy of its mining reward.
+const SAMPLE_LIMITS:={"crystal":2,"chip":1,"relic":1}
+const TASTING_SUPPLIES:={
+	"dish/shell":{"crystal":1,"cap":4,"eel":2},
+	"dish/smoke":{"chip":1,"ore":4,"meat":3},
+	"dish/prism":{"crystal":1,"ore":6,"spice":3},
+	"dish/ember":{"chip":1,"ore":7,"eel":3},
+	"dish/star":{"crystal":1,"chip":1,"spice":4}}
+# Eight field supply drops for distinct guardians per planet. These are
+# pack items, not a replacement for the gatekeeper's key or a ship part.
+const FIELD_DROPS:={
+	1:{"crystal":1},3:{"spice":2},5:{"chip":1},7:{"eel":1},
+	9:{"crystal":1},11:{"meat":2},13:{"chip":1},15:{"crystal":1}}
 const REPORTS:=[
 	["event/rescue","引路的灯雀","救护站","灯雀不肯松开你的帽檐。下次别忘了给它留盏小灯。",115,{"ore":3,"stone":4,"crystal":1}],
 	["event/tune","听潮古钟","测潮人","钟声对应着涨潮。今晚渡口可以多开一班船了。",145,{"chip":1,"ore":3,"crystal":1}],
@@ -37,14 +53,36 @@ static func wreck_part(s:Dictionary,id:String)->String:
 	return SALVAGE[stage]
 
 
+static func field_drop(s:Dictionary,guardian:String)->Dictionary:
+	var atlas:Dictionary=s.get("world",{}).get("atlas",{})
+	if not atlas.get("crosscut",false):return {"chip":1,"crystal":2}
+	if not Book.known_key("guardian/"+guardian):return {}
+	var seen:Dictionary=atlas.get_or_add("field_guardians",{})
+	if seen.has(guardian):return {}
+	seen[guardian]=true
+	return FIELD_DROPS.get(seen.size(),{}).duplicate()
+
+
 static func offers(s:Dictionary)->Array:
 	if not s.get("world",{}).get("journey",false):return []
 	var paid:Dictionary=s.get("commissions",{})
 	var facts:Dictionary=s.get("discoveries",{})
+	var prospecting:bool=s.world.get("atlas",{}).get("crosscut",false)
 	var entries:=[]
 	for row in REPORTS:
 		var id:String=row[0]
-		var items:Dictionary=row[5].duplicate()
+		var price:int=row[4]
+		var items:Dictionary=row[5]
+		if prospecting:
+			items=TASTING_SUPPLIES.get(id,items).duplicate()
+			# Cash is worth at most 80% of the reduced bundle's appraisal,
+			# rounded down to five. Selling the bundle pays less than cash.
+			var value:=0
+			for item in items:
+				if SAMPLE_LIMITS.has(item):items[item]=mini(items[item],SAMPLE_LIMITS[item])
+				value+=Catalog.ITEMS[item][4]*items[item]
+			price=mini(price,5*floori(value*.8/5.))
+		else:items=items.duplicate()
 		if id.begins_with("hunt/"):
 			var species:=id.trim_prefix("hunt/")
 			var part:=wreck_part(s,species)
@@ -52,7 +90,7 @@ static func offers(s:Dictionary)->Array:
 				items={part:1}
 				# The deepest den already awards a core with the trophy.
 				if part!=SALVAGE[2]:items.carapace=1
-		entries.append({"key":id,"title":row[1],"from":row[2],"note":row[3],"price":row[4],
+		entries.append({"key":id,"title":row[1],"from":row[2],"note":row[3],"price":price,
 			"items":items,"ready":facts.has(id) and not paid.has(id),"claimed":paid.has(id)})
 	return entries
 
@@ -77,7 +115,24 @@ static func take(game,id:String,cash:bool)->bool:
 	return false
 
 
+static func _valid_drops(world:Dictionary)->bool:
+	var atlas:Variant=world.get("atlas",{})
+	if not atlas is Dictionary:return false
+	var seen:Variant=atlas.get("field_guardians",{})
+	if not seen is Dictionary or seen.size()>16:return false
+	for guardian in seen:
+		if not is_same(atlas.get("crosscut",false),true) or not guardian is String:return false
+		if not Book.known_key("guardian/"+guardian) or not is_same(seen[guardian],true):return false
+	return true
+
+
 static func valid(s:Dictionary)->bool:
+	if not _valid_drops(s.get("world",{})):return false
+	var archive:Variant=s.get("solar",{}).get("archive",{})
+	if not archive is Dictionary:return false
+	for entry in archive.values():
+		if not entry is Dictionary or not entry.get("world",{}) is Dictionary:return false
+		if not _valid_drops(entry.get("world",{})):return false
 	var paid:Variant=s.get("commissions",{})
 	if not paid is Dictionary:return false
 	for id in paid:

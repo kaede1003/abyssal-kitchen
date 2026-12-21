@@ -1,0 +1,104 @@
+extends RefCounted
+## Permanent expedition gear and a single, explicitly purchased,
+## one-dive charge. The three passive upgrades never spend inventory.
+const NAMES:=["侧切钻冠","复绕绞盘","均压气阀"]
+const ICONS:=["drill","rope","oxygen"]
+const LIMIT:=[100,140]
+const BILLS:=[
+	[{"chip":4,"relic":2,"credits":310},{"chip":7,"relic":3,"credits":670}],
+	[{"chip":3,"relic":2,"credits":280},{"chip":6,"relic":3,"credits":610}],
+	[{"chip":4,"relic":2,"credits":300},{"chip":6,"relic":3,"credits":650}]]
+const BOOST:={"chip":2,"relic":1,"crystal":3}
+const KEY:="deep_rig"
+const CUT:=[0,27,50,85]
+const LENGTH:=[0,12,24,42]
+const SAVING:=[0,15,27,42]
+
+
+static func enabled(s:Dictionary)->bool:
+	return s.get("world",{}).get("atlas",{}).get("crosscut",false)
+
+
+static func rank(s:Dictionary,i:int)->int:
+	if i<0 or i>=NAMES.size() or not enabled(s):return 0
+	return int(s.get(KEY,{}).get(str(i),0))
+
+
+static func power(s:Dictionary)->int:
+	if not enabled(s):return -1
+	return int(s.get(KEY,{}).get("charge",-1))
+
+
+static func ready(s:Dictionary,i:int)->bool:
+	if not enabled(s) or i<0 or i>=NAMES.size():return false
+	var lv:=rank(s,i)
+	return lv<LIMIT.size() and s.get("stats",{}).get("deepest",0)>=LIMIT[lv]
+
+
+static func cost(s:Dictionary,i:int)->Dictionary:
+	if not enabled(s) or i<0 or i>=NAMES.size():return {}
+	var lv:=rank(s,i)
+	return BILLS[i][lv].duplicate() if lv<LIMIT.size() else {}
+
+
+static func build(game,i:int)->bool:
+	var s:Dictionary=game.s
+	if s.phase!="base" or not ready(s,i) or not game.pay(cost(s,i)):return false
+	var level:=rank(s,i)+1
+	s.get_or_add(KEY,{})[str(i)]=level
+	game.inc("upgrades")
+	return game._done(NAMES[i]+"  "+("Ⅱ" if level==2 else "Ⅰ"),"upgrade")
+
+
+static func boost(game,i:int)->bool:
+	var s:Dictionary=game.s
+	if s.phase!="base" or rank(s,i)<=0 or power(s)!=-1 or not game.pay(BOOST):return false
+	s[KEY].charge=i
+	return game._done(NAMES[i]+"  ·  已过载","servo")
+
+
+static func depart(s:Dictionary)->void:
+	if power(s)>=0:s[KEY].active=true
+
+
+static func land(s:Dictionary)->void:
+	if not s.get(KEY,{}).get("active",false):return
+	s[KEY].erase("active")
+	s[KEY].erase("charge")
+
+
+static func effective(s:Dictionary,i:int)->int:
+	var lv:=rank(s,i)
+	if lv>0 and power(s)==i:return 3
+	return lv
+
+
+static func extra_rope(s:Dictionary)->int:
+	return LENGTH[effective(s,1)]
+
+
+static func cutter(s:Dictionary,aim:Vector2)->float:
+	if absf(aim.x)<=absf(aim.y):return 1.
+	return 1.+.01*CUT[effective(s,0)]
+
+
+static func regulator(s:Dictionary,depth:int)->float:
+	if depth<=100:return 1.
+	return 1.-.01*SAVING[effective(s,2)]
+
+
+static func valid(s:Dictionary)->bool:
+	var atlas:Variant=s.get("world",{}).get("atlas",{})
+	if not atlas is Dictionary or not atlas.get("crosscut",false) is bool:return false
+	if not s.has(KEY):return true
+	var rig:Variant=s[KEY]
+	if not rig is Dictionary:return false
+	for key in rig:
+		if key in ["0","1","2"]:
+			if not rig[key] is int or rig[key] not in [1,2]:return false
+		elif key=="charge":
+			if not rig[key] is int or rig[key] not in range(3) or not rig.has(str(rig[key])):return false
+		elif key=="active":
+			if not rig[key] is bool or not rig[key] or s.get("phase")!="dive" or not rig.has("charge"):return false
+		else:return false
+	return s.get("phase")!="dive" or not rig.has("charge") or rig.has("active")

@@ -95,12 +95,17 @@ func _duel(d,m:Dictionary)->bool:
 
 func _call_guard(d,number:int)->bool:
 	var g=d.fauna.free_guard
-	for i in 1800:
-		if d.hp<=0. or not d.card.is_empty() or d.actor.y<=245.:break
+	# A random guardian may intercept a return along the winch. Respect
+	# the pursuit prompt and its second-key confirmation before calling
+	# the scheduled one. A different arrival must never count as a win.
+	for i in 2400:
+		if d.hp<=0. or not d.card.is_empty():break
+		if d.actor.y<=245. and g.active.is_empty():break
 		_supply(d)
+		if g.active.get("field_chasing",false) and i%8==0:_press(d,KEY_4)
 		var shot:=_shoot(d)
-		d.advance(DT,0,false,true,Vector2.ZERO,shot,not shot.is_zero_approx())
-	if not _check(d.actor.y<=245. and g.active.is_empty(),"Reach the open shaft"):return false
+		d.advance(DT,0,false,d.actor.y>155.,Vector2.ZERO,shot,not shot.is_zero_approx())
+	if not _check(d.actor.y<=245. and g.active.is_empty(),"Reach the open shaft at %s, HP %.1f, guard %s, card %s"%[d.actor,d.hp,g.active.get("warden",""),d.card]):return false
 	for i in 16:
 		if Game.s.get("tide_target",1)==number:break
 		_press(d,KEY_5)

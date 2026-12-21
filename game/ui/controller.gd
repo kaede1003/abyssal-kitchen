@@ -36,6 +36,11 @@ func _ready()->void:
 	z_index=95
 	mouse_filter=MOUSE_FILTER_IGNORE
 	Input.joy_connection_changed.connect(_connection)
+	get_window().focus_entered.connect(_resume_input)
+
+
+func _resume_input()->void:
+	_focused=true
 
 
 func _context()->String:

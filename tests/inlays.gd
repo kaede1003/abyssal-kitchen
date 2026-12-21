@@ -79,6 +79,7 @@ func _ready()->void:
 	Game.new_game("story",42)
 	Game.go("base")
 	Game.s.protection={"bit":6}
+	Game.s.world.atlas.cores={"1":26,"2":58,"4":92,"5":107}
 	_pattern(10,100)
 	Inlays.bank(Game,false)
 	check(not Kit.requirement(Game.s,"bit").is_empty(),"100m boundary")

@@ -14,6 +14,7 @@ const Cave = preload("res://game/world/caverns.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Freight=preload("res://game/core/freight.gd")
 const Research=preload("res://game/core/research.gd")
+const RigBench=preload("res://game/screen/rig_bench.gd")
 const NAV := ["装备强化","餐厅设施","仓库补给","维修船坞","航行日志"]
 const SYMBOLS := ["drill","stove","pack","repair","journal"]
 const SUBPAGES := ["quest","log","trophies"]
@@ -48,15 +49,18 @@ func _exit_tree() -> void:
 func handle_back() -> bool:
 	if not is_instance_valid(confirm):
 		return false
+	var rig:=confirm is RigBench
 	remove_child(confirm)
 	confirm.queue_free()
 	confirm = null
 	frame.show()
+	if rig:_refresh()
 	return true
 
 
 func key_pressed(code: Key) -> void:
 	if is_instance_valid(confirm):
+		if confirm is RigBench:confirm.key_pressed(code)
 		return
 	if code>=KEY_1 and code<=KEY_5:
 		select(code-KEY_1)
@@ -72,6 +76,8 @@ func key_pressed(code: Key) -> void:
 		_armory()
 	elif code==KEY_T and page==0 and Research.available(Game.s):
 		_open("research")
+	elif code==KEY_G and page==0:
+		_rig()
 	elif code==KEY_M and page==3 and Game.s.world.has("atlas"):
 		_open("district")
 	elif code==KEY_F and page==4:
@@ -210,6 +216,8 @@ func _upgrades(host: Control) -> void:
 		L.link(host,"Armory",Rect2(492,695,209,64),"scatter","武器与配件",_armory,"打开武装台    X",Ink.Gold)
 		if Research.available(s):
 			L.link(host,"Research",Rect2(721,695,206,64),"chip","舰载工艺",_open.bind("research"),"工艺研究    T\n已完成 %d 处矿区，研究随船保留。"%Research.progress(s),Ink.Aqua)
+		if RigBench.Rig.enabled(s):
+			L.link(host,"RigBench",Rect2(721,625,206,64),"relic","深井改装",_rig,"深井改装    G",Ink.Gold)
 	else:
 		var seats: int = s.base_seats+s.shop.seats
 		var summary := "%d 席    机库 %d 级    厨师 %d 级    保安 %d 级" % [seats,s.shop.hangar,s.shop.cook,s.shop.guard]
@@ -279,6 +287,16 @@ func _costs(host: Control, cost: Dictionary, y: int) -> void:
 
 func _upgrade(id: String) -> void:
 	_submit(Game.upgrade(id))
+
+
+func _rig()->void:
+	if is_instance_valid(confirm) or not RigBench.Rig.enabled(Game.s):return
+	var bench:=RigBench.new()
+	confirm=bench
+	frame.hide()
+	bench.closed.connect(handle_back)
+	UI.place(self,bench,UI.RECT,Control.MOUSE_FILTER_STOP)
+	Sound.fx("open")
 
 
 func _armory() -> void:

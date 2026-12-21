@@ -14,6 +14,9 @@ const ROCKS:={
 static func hint(id:String)->String:
 	# Legacy caves retain their earlier ore distribution.
 	if not Game.s.world.get("continent",{}).has("relief"):return Game.item_tip(id)
+	if Game.s.world.get("atlas",{}).get("crosscut",false):
+		if id=="crystal":return ROCKS[id]+"\n远离井口横钻取岩芯，每层返航提炼一次。"
+		if id=="chip":return "采集 38 米以下的机械矿，或带回 20 米起的岩芯。\n本星击败的第 5、13 种野外守卫各掉一枚。"
 	return ROCKS[id]
 
 

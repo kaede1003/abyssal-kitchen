@@ -220,7 +220,7 @@ func _ready() -> void:
 	_take_up = clampf(saved.get("take_up", 0.), 0., .067)
 	repair_wait=clampf(saved.get("repair_wait",0.0),0.0,REPAIR_WAIT)
 	if field_kit:jet_grade=Outfit.level(s,"jet")
-	JET_CAPACITY=Outfit.JET[jet_grade]+((.4 if Inlays.tuned(s,14) else .18) if Inlays.has(s,14) else 0.)
+	JET_CAPACITY=Inlays.jet_capacity(s,Outfit.JET[jet_grade])
 	jet_delay=clampf(saved.get("jet_delay",0.),0.,Outfit.SETTLE[jet_grade])
 	jet_fuel = clampf(saved.get("jet", JET_CAPACITY),0.0,JET_CAPACITY)
 	fall_distance = maxf(0.0,saved.get("fall",0.0))
@@ -845,6 +845,11 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		vel.y = (vel.y + dt*(392.0-lift)) / (1.0+dt*drag)
 		if down:
 			vel.y = move_toward(vel.y, 43.0 if exposure=="swamp" else 81.0, 1250.0*dt)
+		elif not (thrust or launched or reel) and vel.y> -45.:
+			# Magnetic terminal gantries hold boots within four pixels.
+			# Jump, winch, thrust or dive to break contact normally.
+			if lifeboat.rail(self,4.)<4. or (saga.parts.has(7) and saga.parts[7].rail(self,4.)<4.):
+				vel.y=maxf(vel.y,22.)
 		vel.y = minf(vel.y, 202.0-116.0*immersion)
 		wake_delay -= dt
 		if wake_delay<=0 and absf(vel.x)+absf(vel.y)>24.0:
@@ -888,6 +893,8 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 	var floor_step:=step
 	if not down and step>0:
 		step=clampf(saga.rail(self,step),0.0,step)
+		step=clampf(depth_events.rail(self,step),0.0,step)
+		step=clampf(lifeboat.rail(self,step),0.0,step)
 		step=clampf(wilds.rail(self,step),0.0,step)
 		step=clampf(reef.rail(self,step),0.0,step)
 		step=clampf(convoy.rail(self,step),0.0,step)
@@ -963,6 +970,7 @@ func _breathe(dt: float) -> void:
 		var drain := 1.0 + maxf(0.0, depth - 25.0) * 0.006
 		if cave.continental:
 			drain = air_rate(depth,Game.s.gear.oxygen)
+			if depth>100:drain=lerpf(air_rate(100,Game.s.gear.oxygen),drain,Game.Rig.regulator(Game.s,depth))
 		if submerged:
 			# Only the fluid at the intake governs breathing. Boots can be
 			# immersed in a different liquid, and molten contact still burns.
@@ -1213,16 +1221,17 @@ func _drill(dt: float) -> void:
 			hint("基岩坚不可摧", 1.2)
 		return
 	if absf(aim.x)>.70 and Inlays.has(Game.s,10):duration/=1.45 if Inlays.tuned(Game.s,10) else 1.2
+	if kind!="gate":duration/=Game.Rig.cutter(Game.s,aim)
 	drill_part+=dt/duration
 	if drill_part>=1.0:
-		_excavate(target, false)
+		_excavate(target, false, aim)
 		rope.polish()
 		drill_cell = NONE
 		hover_cell = NONE
 		drill_part = 0.0
 
 
-func _excavate(cell: Vector2i, blast: bool) -> void:
+func _excavate(cell: Vector2i, blast: bool, aim:=Vector2.ZERO) -> void:
 	if field_kit and not field_kit.allows(self,cell,blast):
 		return
 	var kind := cave.tile(cell.x, cell.y)
@@ -1241,6 +1250,7 @@ func _excavate(cell: Vector2i, blast: bool) -> void:
 		if cave.get("sites") != null:
 			cave.get("sites").mined(self, cell, blast)
 		cave.dig(cell.x, cell.y)
+		if not blast:preload("res://game/core/crosscut.gd").drill(self,cell,kind,aim)
 		if kind in Caverns.DEPOSITS:
 			var previous:=Game.count(kind,true)
 			award(kind, 1, pos)

@@ -5,6 +5,7 @@ const UI = preload("res://game/ui/ui.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Dial = preload("res://game/world/dive_instruments.gd")
 const INNER := Color("101927")
+const Cores=preload("res://game/core/crosscut.gd")
 const ETCH := Color("34435a")
 const GEARS := ["rope", "drill", "oxygen", "armor", "blade", "pulse"]
 
@@ -891,13 +892,31 @@ static func _map(root: Control, d) -> void:
 		signal_tip += "\n" + _coordinate(d.cave.gate.x, d.cave.gate.y)
 	UI.tip(UI.layer(info, Rect2(0, row_y - 3, tail, row_step)), signal_tip)
 	row_y += row_step
-	B.label(info, "回收信标", Rect2(0, row_y, 200, 44), 21, B.Fog)
-	B.label(info, str(survey.losses.size()), Rect2(tail - 105, row_y - 3, 105, 47), 25,
-			B.Pink if not survey.losses.is_empty() else B.White, UI.RIGHT)
+	if not survey.losses.is_empty() or not Cores.enabled(Game.s):
+		B.label(info, "回收信标", Rect2(0, row_y, 200, 44), 21, B.Fog)
+		B.label(info, str(survey.losses.size()), Rect2(tail - 105, row_y - 3, 105, 47), 25,
+				B.Pink if not survey.losses.is_empty() else B.White, UI.RIGHT)
 	if not survey.losses.is_empty():
 		var where: Vector2i = survey.losses.front()
 		B.label(info, _coordinate(where.x, where.y), Rect2(0, row_y + 42, 300, 34), 18, B.Pink)
 		UI.tip(UI.layer(info, Rect2(0, row_y - 2, tail, 82)), "接近信标后按 E 取回遗失物资。")
+	elif Cores.enabled(Game.s):
+		var band:=clampi(tile.y/Cores.WIDTH,0,Cores.END)
+		var banked:Dictionary=Game.s.world.atlas.get("cores",{})
+		var fresh:Dictionary=Game.s.world.get("core_bag",{})
+		var held:=fresh.has(str(band))
+		var found:=banked.has(str(band))
+		var offset:=absi(tile.x-Game.s.site_x)
+		var target:=Cores.span(band)
+		var status:="◆" if found else "◇" if held else "↔ %d m"%target
+		if not held and not found and tile.y<5:status="↓ 5 m"
+		B.label(info,L10n.t("岩芯")+"  ×%d"%banked.size(),Rect2(0,row_y+1,150,40),20,B.Fog)
+		B.label(info,"%d–%d m   "%[maxi(5,band*20),mini(192,band*20+19)]+status,Rect2(107,row_y,216,42),19,
+			B.Aqua if held or found else B.Gold if tile.y>=5 and offset>=target else B.White,UI.RIGHT)
+		var details:="▤  %d m   ·   ↔ %d m\n"%[tile.y,offset]+L10n.t("每 20 米一层，每层只取一次。离井横钻岩壁，存活返航后提炼。")
+		if not held and not found:details+="\n"+L10n.t("岩芯 · %d 米层，离井 %d 米横钻")%[maxi(5,band*20),target]
+		if held:details+="\n"+L10n.t("岩芯入钻 · 返航提炼")
+		UI.tip(UI.layer(info,Rect2(0,row_y,tail,42)),details)
 	if modern:
 		var stored:Dictionary=Game.s.world.atlas.get("assays",{})
 		var fresh:Dictionary=Game.s.world.get("field_samples",{})
@@ -981,6 +1000,13 @@ static func _leave(root: Control, d, dead: bool) -> void:
 		detail = "遗失包   " + _coordinate(int(lost.x), int(lost.y))
 	elif not dead:
 		detail = "本次收获将存入餐厅仓库"
+		if not Game.s.world.get("core_bag",{}).is_empty():
+			var stock:={}
+			for band in Game.s.world.core_bag:
+				var goods:=Cores.yield_for(int(band))
+				for id in goods:stock[id]=int(stock.get(id,0))+goods[id]
+			detail=L10n.t("岩芯提炼")
+			for id in stock:detail+="   "+Game.item_name(id)+" +"+str(stock[id])
 	if not detail.is_empty():
 		var label := B.label(root, detail, Rect2(235, origin + 116, 970, 38), 20, B.Fog, UI.CENTER)
 		if dead:

@@ -72,6 +72,18 @@ func clear(a: Vector2, b: Vector2, half: Vector2 = HALF) -> bool:
 		var previous := a
 		a = b
 		b = previous
+	return _sweep(a,b,half,false)==1.0
+
+
+# Clip in firing order. The earliest contact may be on either axis.
+# Stop slightly short of a blocked face so endpoint effects remain visible.
+func clip(a:Vector2,b:Vector2,half:Vector2)->Vector2:
+	var fraction:=_sweep(a,b,half,true)
+	return b if fraction==1.0 else a.lerp(b,fraction)
+
+
+func _sweep(a:Vector2,b:Vector2,half:Vector2,clip_at_wall:bool)->float:
+	var fraction:=1.0
 	for axis in 2:
 		var delta := b[axis] - a[axis]
 		if absf(delta) < EPS:
@@ -88,8 +100,11 @@ func clear(a: Vector2, b: Vector2, half: Vector2 = HALF) -> bool:
 			var hi := floori((offset + half[other] - EPS) / TILE)
 			for cross in range(lo, hi + 1):
 				if _wall(cell if axis == 0 else cross, cross if axis == 0 else cell, half==HALF):
-					return false
-	return true
+					if not clip_at_wall:return 0.
+					fraction=minf(fraction,maxf(0.,(boundary-edge-direction*EPS)/delta))
+					break
+			if fraction<1.0 and (boundary-edge)/delta>=fraction:break
+	return fraction
 
 
 func _remove_last() -> void:

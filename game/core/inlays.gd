@@ -31,6 +31,10 @@ static func pending(s:Dictionary,zone:int)->bool:
 	return s.get("world",{}).get(CARRY,{}).has(str(zone))
 
 
+static func jet_capacity(s:Dictionary,base:float)->float:
+	return base+((.4 if tuned(s,14) else .18) if has(s,14) else 0.)
+
+
 static func value(s:Dictionary,key:String,base:float)->float:
 	match key:
 		"volume":return base+(5 if tuned(s,1) else 2) if has(s,1) else base

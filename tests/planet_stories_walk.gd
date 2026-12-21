@@ -28,8 +28,9 @@ func _walk(family:int)->void:
 	mount()
 	var item:Dictionary=d.depth_events.nodes.filter(func(x):return x.id==Events.NATIVES[family])[0]
 	check(item.native and item.y==info.y and item.shaft==info.x,"Marker matches local variant")
-	var good:=approach(item)
-	if good:
+	if item.id=="lens" and Game.s.world.atlas.get("crosscut",false):
+		check(preload("res://tests/blind17/runner.gd").play(d,118),"Follow both native mirror needles")
+	elif approach(item):
 		for n in 1000:
 			if d.depth_events.task.is_empty() or d.hp<=0:break
 			Pilot.step(d,item)

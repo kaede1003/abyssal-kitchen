@@ -64,6 +64,8 @@ func route(index:int)->void:
 	at=index
 	if planet_id:Game.new_game("endless",planet_id)
 	else:Game.new_game("story",42)
+	# Regression for the short M16 layouts retained by old saves.
+	Game.s.world.atlas.erase("crosscut")
 	Game.go("base")
 	Game.s.repaired=3 if planet_id else 2
 	Game.s.protection={"bit":at+1,"lamp":3,"rod":3,"shell":3,"mask":3}

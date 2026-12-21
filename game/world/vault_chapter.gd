@@ -1,6 +1,7 @@
 extends "res://game/world/chapter_base.gd"
 ## The cut rock IS the switch. A buried mirror can't receive light and a
 ## wagon stops at the face of each solid tile until the player clears it.
+const Paths=preload("res://game/world/crosscut_paths.gd")
 const Art=preload("res://game/world/vault_chapter_art.gd")
 const Rail=preload("res://game/world/rail_recovery.gd")
 const SITES:=[
@@ -20,6 +21,7 @@ func moons()->bool:
 
 
 func matches_switch(w:Dictionary)->bool:
+	if not w.get("atlas",{}).get("crosscut",false) and maxi(task.arms[0],task.arms[1])>9:return false
 	var way:=Rail.direction(w)
 	return way==0 or (task.stage>=SIGNAL and task.way==way)
 
@@ -43,18 +45,28 @@ func valid()->bool:
 	if task.is_empty():return true
 	if not task.get("returning") is bool:return false
 	if not task.get("arms") is Array or task.arms.size()!=2:return false
+	var raised:=moons() and task.has("lift")
+	var max_width:=Paths.MAX_RUN if raised or not moons() else 7
 	for width in task.arms:
-		if not width is int or width<2 or width>(7 if moons() else 9):return false
+		if not width is int or width<2 or width>max_width:return false
+	if raised:
+		if not task.lift is int or task.lift not in range(3,7):return false
+		if not task.get("conduit") is Array or task.conduit.size()!=2:return false
+		for i in 2:
+			if not task.conduit[i] is int or task.conduit[i]<0 or task.conduit[i]>task.arms[i]:return false
 	if task.returning:
 		if not task.get("choice") is int or task.choice not in [0,1]:return false
 	elif task.has("choice"):return false
-	if task.size()!=(5 if moons() else 7)+int(task.returning):return false
+	if task.size()!=(5 if moons() else 7)+int(task.returning)+2*int(raised):return false
 	if moons():
 		for key in ["face","goal"]:
 			if not task.get(key) is Array or task[key].size()!=2:return false
 			for phase in task[key]:
 				if not phase is int or phase<0 or phase>3:return false
 		if not task.get("mask") is int or task.mask not in range(4):return false
+		if raised:
+			for i in 2:
+				if task.mask&(1<<i) and task.conduit[i]!=task.arms[i]:return false
 		return not task.returning or aligned()
 	if not task.get("stage") is int or task.stage not in range(ARRIVED+1):return false
 	if not task.get("lift") is int or task.lift not in range(3,7):return false
@@ -68,14 +80,6 @@ func valid()->bool:
 
 # Fit one contiguous span on each side of the existing shaft. Do not carve
 # the terrain or occupy a ruin simply to make this side route possible.
-static func _span(c,pos:Vector2i,side:int,limit:int)->int:
-	for i in range(1,limit+1):
-		var x:=pos.x+side*i
-		if absi(x)>=c.half_width-1 or c.sites.pieces.has(Vector2i(x,pos.y)):return i-1
-		if c.tile(x,pos.y)=="gate" or (c.solid(x,pos.y) and c.hardness(x,pos.y)<=0):return i-1
-	return limit
-
-
 static func layout(c,pos:Vector2i,discs:bool)->Dictionary:
 	var plan:={}
 	var best:=-INF
@@ -84,8 +88,8 @@ static func layout(c,pos:Vector2i,discs:bool)->Dictionary:
 		var score:float=-height
 		for side:int in [-1,1]:
 			var limit:=7 if discs else 9
-			var length:=_span(c,pos,side,limit)
-			if height:length=mini(length,_span(c,pos+Vector2i.UP*height,side,limit))
+			var length:=Paths.span(c,pos,side,limit)
+			if height:length=mini(length,Paths.span(c,pos+Vector2i.UP*height,side,limit))
 			arms.append(length)
 			score+=length*5.
 			if height:
@@ -112,11 +116,15 @@ func near(d,p:Vector2,radius:=28.)->bool:
 
 
 func _start(d)->bool:
-	task=layout(d.cave,Vector2i(site.x,site.y),moons())
+	var hub:=Vector2i(site.x,site.y)
+	if Game.s.world.get("atlas",{}).get("crosscut",false):
+		task=Paths.vault(d.cave,hub,moons())
+	if task.is_empty():task=layout(d.cave,hub,moons())
 	if task.is_empty():
 		d.hint("井道两侧仍被封锁",1.3)
 		return true
 	if moons():
+		if task.has("lift"):task.conduit=[0,0]
 		var rng:=RandomNumberGenerator.new()
 		rng.seed=hash(Vector2i(Game.s.seed_id,1428))
 		# Matrix [[1,2],[2,1]] is its own inverse modulo four. Both
@@ -139,7 +147,7 @@ func _start(d)->bool:
 
 
 func wing(side:int,upper:=false)->Vector2:
-	return anchor+Vector2(side*task.arms[int(side>0)],-task.lift if upper else 0)*TILE
+	return anchor+Vector2(side*task.arms[int(side>0)],-task.get("lift",0) if upper or moons() else 0)*TILE
 
 
 func aligned()->bool:
@@ -161,7 +169,24 @@ func _open(d,a:Vector2,b:Vector2)->bool:
 
 
 func channel(d,side:int)->bool:
+	if moons() and task.has("lift"):
+		var index:=int(side>0)
+		return task.conduit[index]==task.arms[index]
 	return _open(d,anchor,wing(side))
+
+
+# The raised bridge lays a light guide as each exposed span is crossed.
+# Falling sand behind the player must not extinguish an installed guide.
+func _lay_conduit(d)->void:
+	var p:=top()
+	if absf(d.actor.y-p.y)>TILE:return
+	for side:int in [-1,1]:
+		var i:=int(side>0)
+		var through:float=(d.actor.x-p.x)*side+28.
+		while task.conduit[i]<task.arms[i] and (task.conduit[i]+1)*TILE<=through:
+			var next:=p+Vector2(side*TILE*(task.conduit[i]+1),0)
+			if not visible(d,next):break
+			task.conduit[i]+=1
 
 
 func can_roll(d,distance:float)->bool:
@@ -174,7 +199,7 @@ func _turn(d,side:int)->void:
 	var i:=int(side>0)
 	var where:=wing(side)
 	if not channel(d,side):
-		d.hint("光路被挡住了，凿通镜廊",1.8)
+		d.hint(L10n.t("光路被挡住了，凿通镜廊"),1.8)
 		Sound.fx("deny")
 		return
 	task.mask|=1<<i
@@ -239,13 +264,11 @@ func use(d,pointer:=Vector2.INF)->bool:
 # Boots rest on the top of the rail. Holding down passes through both
 # decks. Leave the planks intact after delivery until the player returns.
 func rail(d,drop:float)->float:
-	if moons() or task.is_empty() or drop<=0.:return drop
+	if not task.has("lift") or drop<=0.:return drop
 	var x:float=d.actor.x-anchor.x
 	if x< -task.arms[0]*TILE-8 or x>task.arms[1]*TILE+8:return drop
-	for level:float in [anchor.y,top().y]:
-		var gap:float=level+TILE*.5-d.FOOT.y-d.actor.y
-		if gap>=-.012 and gap<drop:drop=maxf(0.,gap)
-	return drop
+	if not moons() or absf(x)<=9.:drop=Paths.rail(d,anchor,drop)
+	return Paths.rail(d,top(),drop)
 
 
 func top()->Vector2:
@@ -332,7 +355,10 @@ func on_drill(d,aim:Vector2,dt:float)->void:
 
 func tick(d,dt:float)->void:
 	flare=maxf(0.,flare-dt)
-	if not running() or moons():return
+	if not running():return
+	if moons():
+		if task.has("conduit"):_lay_conduit(d)
+		return
 	if task.stage==BRAKE and not grinding:task.charge=maxf(0.,task.charge-2.*dt)
 	grinding=false
 	if not travelling():return
@@ -347,6 +373,7 @@ func prompt()->String:
 	if task.returning:return "安全返航"
 	if moons():
 		if aligned():return "回主轴  ·  朝左留星图，朝右拆星镜"
+		if task.has("lift"):return L10n.t("向上收绳，两翼凿通  ·  近轮转一格，远轮转两格")
 		return "月影对齐金星  ·  近轮一格，远轮两格"
 	match task.stage:
 		CHOOSE:return "射西灯送铸坊，射东灯送古库"
@@ -387,9 +414,45 @@ func tip(d,p:Vector2)->String:
 
 
 func paint(d,c:CanvasItem,cam:Vector2,t:float)->void:
-	if absf(anchor.x-cam.x-240)<550 and absf(anchor.y-cam.y-135)<360:
+	if absf(anchor.x-cam.x-240)<Paths.MAX_RUN*TILE+300 and absf(anchor.y-cam.y-135)<360:
 		Art.paint(self,d,c,cam,t)
 
 
 func foreground(d,c:CanvasItem,cam:Vector2,t:float)->void:
 	if running():Art.foreground(self,d,c,cam,t)
+
+
+# The instrument is also read by the controller for automated play. It
+# reports painted lamps only, never a distance, terrain, seed or entity.
+func signal_view(d)->Dictionary:
+	if task.is_empty():return {}
+	if task.returning:return {"done":true}
+	var dial:={"phase":"dial","compass":Vector2i.ZERO,"use":false,"aim":Vector2i.ZERO}
+	if moons():
+		var junction:=top() if task.has("lift") else anchor
+		dial.compass=Paths.bearing(d.actor,junction)
+		for point:Vector2 in [anchor,wing(-1),wing(1)]:
+			if near(d,point,35.):
+				dial.stars=task.face[0]+4*task.face[1]+16*task.goal[0]+64*task.goal[1]
+				if point!=anchor:
+					dial.aim=Vector2i(signf(point.x-anchor.x),0)
+					dial.use=near(d,point) and channel(d,dial.aim.x)
+				break
+		if aligned():
+			dial.phase="home"
+			if dial.compass.x==0:dial.compass=Paths.bearing(d.actor,anchor)
+			dial.use=near(d,anchor) and channel(d,-1) and channel(d,1)
+		return dial
+	dial.phase=["dispatch","track","brake","back","switch","lift","signal","track","deliver"][task.stage]
+	var upper:bool=task.stage>=LIFT
+	var hub:=top() if upper else anchor
+	dial.compass=Paths.bearing(d.actor,hub)
+	if task.stage==LIFT:dial.use=near(d,top())
+	if task.stage in [OUTBOUND,BRAKE,INBOUND,ARRIVED]:
+		var side:int=task.way if task.stage<RETURN else -task.way
+		dial.aim=Vector2i(side,0)
+		if visible(d,cart()):dial.compass=Paths.bearing(d.actor,cart(),11.)
+		else:dial.compass.x=side
+		if task.stage==ARRIVED:dial.use=near(d,cart())
+	elif task.stage==SIGNAL:dial.aim=Vector2i(-task.way,0)
+	return dial

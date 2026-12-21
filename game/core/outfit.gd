@@ -95,7 +95,10 @@ static func cost(state: Dictionary, id: String, core:=false) -> Dictionary:
 # Blueprints come from field evidence. No second core, repeated gathering,
 # or unspent quest item is required. Older small caves lack these encounters.
 static func requirement(state:Dictionary,id:String)->String:
-	if id=="bit":return preload("res://game/core/inlays.gd").bit_hint(state,level(state,id)+1)
+	if id=="bit":
+		var core:=preload("res://game/core/crosscut.gd").hint(state,level(state,id)+1)
+		if not core.is_empty():return core
+		return preload("res://game/core/inlays.gd").bit_hint(state,level(state,id)+1)
 	if id not in ["mask","jet"] or not state.world.get("journey",false):return ""
 	var facts:Dictionary=state.get("discoveries",{})
 	var native:Dictionary=state.world.atlas.get("wilds",{})

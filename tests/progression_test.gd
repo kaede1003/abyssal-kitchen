@@ -20,6 +20,8 @@ func morning()->void:
 
 func hunt(depth:int)->void:
 	check(Outfit.depth_limit(Game.s)>depth and Game.attr("rope")>depth,"Reachable before upgrade")
+	# This purchase fixture assumes a wall sample on each hunting trip.
+	Game.s.world.atlas.get_or_add("cores",{})[str(depth/20)]=depth
 	var n:=Game.count("carapace")
 	Elite.reward({"elite":depth})
 	check(Game.count("carapace")==n+1,"Earn a core")
@@ -86,6 +88,7 @@ func _ready()->void:
 		check(Outfit.purchase("bit") and Game.upgrade("rope"),"132m")
 		morning()
 		hunt(92)
+		Game.s.get_or_add("discoveries",{})["event/cargo"]=42
 		check(Outfit.purchase("bit") and Outfit.depth_limit(Game.s)>Game.gate_depth(),"Gate reachable")
 		check(not Game.repair(),"Final encounter required")
 		Game.s.boss_dead=true

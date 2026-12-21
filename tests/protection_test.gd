@@ -160,6 +160,7 @@ func _research(shop:Shop)->void:
 
 func _buy_all() -> void:
 	_new()
+	Game.s.world.atlas.cores={"1":26,"2":58,"4":92,"5":107}
 	Game.s.discoveries={"event/rescue":42,"elite/26":42,"harvest/pearls":42,"harvest/antitoxin":42,"elite/92":42}
 	Game.s.credits=12000
 	var original:Dictionary=Game.s.gear.duplicate(true)
@@ -414,6 +415,7 @@ func _amber_run() -> void:
 	# earlier elite drops. Do not move the actor, edit terrain or clear foes.
 	_new()
 	Game.s.discoveries={"elite/26":42}
+	Game.s.world.atlas.cores={"1":26,"2":58}
 	Game.s.site_x=80
 	Game.s.credits=5000
 	for id in ["stone","ore","crystal","chip"]:

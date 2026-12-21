@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>原任务盲测 · 深渊厨房</title>
+<style>
+:root{color-scheme:dark;--paper:#0b1925;--border:#314350;--light:#fff3df;--ink:#d0e3e8;--muted:#a1b8c6;--v16:#f3b770;--v17:#72dec8}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1140px;padding:40px 30px 64px;background:var(--paper);color:var(--ink);font:16px/1.64 "Microsoft Yahei","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{border-bottom:1px solid var(--border);padding-bottom:20px}header span{letter-spacing:2px;color:var(--v17);font-size:14px}h1,h2,b{color:var(--light)}h1,h2,p{margin:0}h1{font-size:clamp(29px,5vw,42px);line-height:1.4;margin:10px 0 6px}h2{font-size:23px;margin:30px 0 10px}p,li{max-width:65em}p{color:var(--muted)}
+form{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin:22px 0}label{display:flex;align-items:center;gap:8px;font-size:15px}select{font:inherit;border:1px solid #566f7f;border-radius:5px;padding:6px;background:#102331}input{accent-color:var(--v17);width:18px;height:18px}input:focus-visible,select:focus-visible{outline:2px solid var(--v16)}
+.results{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:10px 0 15px;border-block:1px solid var(--border)}.results p{font-size:14px;margin:3px 0}
+strong{font-size:clamp(18px,1.9vw,23px);line-height:1.5}small{font-size:13px;color:var(--muted)}
+.v16{color:var(--v16)}.v17{color:var(--v17)}#caption{color:var(--ink);font-size:16px;margin:12px 0}
+.row{display:grid;grid-template-columns:96px 1fr 158px 140px 163px;align-items:center;gap:16px;text-align:right;font-size:15px;padding:8px 0;border-bottom:1px solid #213647}
+.row>*:first-child{text-align:left;color:var(--muted)}.row>div:nth-child(2){display:grid;grid-template-rows:auto auto;gap:6px}.row>div:nth-child(2)>i{background:currentColor;display:block;height:8px;border-radius:0 4px 4px 0}
+.head{font-size:13px;color:var(--muted);background:#122736}.head span:nth-child(2){text-align:left}.row.mark{background:#11283b}
+.scroll{overflow:auto;margin:12px 0 8px}table{border-collapse:collapse;text-align:right;width:100%;font-size:14px;white-space:nowrap}
+th,td{padding:9px 11px;border-bottom:1px solid var(--border)}th{text-align:inherit;color:var(--muted);background:#122736}th:first-child,td:first-child{text-align:left;padding-left:3px}tr.failure{background:#391f28}tr.failure td:nth-child(4){color:#ffab91}li{font-size:15px;margin-bottom:6px}ul{padding-left:21px}
+@media(max-width:800px){body{padding:26px 16px}.results{grid-template-columns:1fr 1fr}.row{grid-template-columns:68px 1fr 121px;gap:6px;font-size:13px}.row>*:nth-child(n+4){display:none}.head{font-size:12px}label{font-size:14px}h2{font-size:20px}}
+@media(max-width:400px){.results{gap:10px}.results p{font-size:12px}strong{font-size:17px}small{font-size:12px}body{padding:20px 12px}}
+</style>
+<header>
+<span>深渊厨房 · 地心美食　/　M16 → M17</span>
+<h1>主线盲测 · 横向走了多远？</h1>
+<p>同一井口、相同装备、四种地质。机器人只看到自身状态、照亮的通路和任务信号，收不到怪物、矿床、掉落或宝箱的位置。每次只做原任务，失败也计入。</p>
+</header>
+<form>
+<label>任务<select id="missions" aria-label="选择原任务">
+<option value="terminal">终章两项</option><option value="208">昨日的餐桌</option><option value="181">最后的领航员</option>
+<option value="middle">星盘与列车</option><option value="206">双月星盘</option><option value="207">余烬列车</option>
+<option value="126">盲区（保留原题）</option><option value="all">全部任务</option>
+</select></label>
+<label>地质号<select id="seeds" aria-label="选择地质号"><option value="0">全部</option><option>107</option><option>923</option><option>3793</option><option>7617</option></select></label>
+<label>深度<select id="depth" aria-label="选择最低深度"><option value="160">161 米起</option><option value="100">101 米起</option><option value="0">全程</option></select></label>
+<label><input type="checkbox" id="pairs">仅看两版都完成的配对</label>
+</form>
+<section aria-live="polite"><div id="headline" class="results"></div><p id="caption"></p><p class="v16" id="loss"></p></section>
+<h2>每 20 米的新增视野</h2>
+<p><span class="v16">上条 M16</span>　<span class="v17">下条 M17</span>　蓝底标出所选深度。色条长度表示新增可见格占该层总格数的比例。</p>
+<div id="profile"></div><small id="scale"></small>
+<h2>逐趟核验</h2>
+<p>直挖、钻掘、新增视野及跨度统计所选深度。激活时间、总耗时、余氧和交付结果统计整次下潜。</p>
+<div class="scroll" tabindex="0">
+<table><thead><tr><th>任务</th><th>地质号</th><th>版本</th><th>返航回执</th><th>直挖 / 钻掘帧</th><th>新增 / 总格</th><th>跨度（米）</th><th>激活（秒）</th><th>总耗时（秒）</th><th>余氧</th></tr></thead><tbody id="records"></tbody></table>
+</div>
+<h2>如何理解结果</h2>
+<ul>
+<li>每个采样点来自 M16 故事星球 42 的未进入矿区。两组独立从同一出发存档开始，地质改变，装备与补给不变。原角色已有 15 或 16 枚镶片，未安装新版深井改装。终章、星盘、列车的正式对照在斜射碰撞调整前启动。盲区组在调整后复核。此实验只测路线，不能据此推断新档通关时长。</li>
+<li>每个深度段至多试探一个已见岔口。受击时只向自身朝向短射。接通任务后按仪表、悬停文字、可操作状态及方向灯求解。接近上限 120 秒，接通后上限 100 秒。井口到停止尝试的操作按每秒 60 帧计，不含返航动画。</li>
+<li>直挖帧指钻头正朝下且未向左右移动的输入帧。比例也会因增加横向钻掘而下降，因此同时列出绝对帧数。未开钻时显示横杠。</li>
+<li>新增可见格扣除出发时已见部分，分母包含未到达的深度和所有不可挖岩层。每张地图独立计数，先加总再相除。角色的照明范围超出实际足迹。</li>
+<li>每段跨度取该段足迹的最东点与最西点之差。每趟取各段最大跨度，再用中位数汇总。反复折返不会扩大已有跨度。</li>
+</ul>
+<script>
+"use strict";
+const trials=@@TRIALS@@;
+const titles=@@GOALS@@;
+const group={terminal:[208,181],middle:[206,207],all:Object.keys(titles).map(Number)};
+const $=key=>document.getElementById(key);
+const display=n=>n.toLocaleString('zh-CN',{maximumFractionDigits:0});
+const pct=(n,d)=>d?(100*n/d).toFixed(2)+'%':'—';
+const add=(rows,k)=>rows.reduce((n,r)=>n+Number(r[k]),0);
+function mid(list){
+ list.sort((a,b)=>a-b);
+ const j=Math.floor(list.length/2);
+ return list.length%2?list[j]:(list[j-1]+list[j])/2;
+}
+function summary(rows,min,max=1000){
+ const eligible=b=>b.start>=min&&b.start<max;
+ const b=rows.flatMap(t=>t.bands.filter(eligible));
+ const s={};
+ for(const k of ["area","new","dig","straight","frames","active"])s[k]=add(b,k);
+ s.span=mid(rows.map(t=>Math.max(0,...t.bands.filter(eligible).map(k=>k.span))));
+ s.success=add(rows,"receipt");
+ s.n=rows.length;
+ return s;
+}
+function swap(a,b){return '<span class="v16">'+a+'</span> → <span class="v17">'+b+'</span>';}
+const states={"approach timeout":"未接通","task timeout":"超时","lost signal":"信号中断","death or recovery":"遇险","missing bank receipt":"未入库"};
+function paint(){
+ const set=group[$("missions").value]||[+$("missions").value],low=+$("depth").value,seed=+$("seeds").value;
+ const pairs=trials.filter(t=>t.version===16&&set.includes(t.goal)&&(!seed||t.relief===seed))
+   .map(a=>[a,trials.find(b=>b.version===17&&b.goal===a.goal&&b.relief===a.relief)]).filter(p=>p[1]&&(!$("pairs").checked||p.every(t=>t.receipt)));
+ if(!pairs.length){
+  $("headline").textContent="没有双方均完成的配对，请取消勾选。";
+  for(const id of ["profile","records","caption","scale","loss"])$(id).textContent="";
+  return;
+ }
+ const both=[0,1].map(i=>pairs.map(p=>p[i]));
+ const pair=(a,b,fn)=>swap(fn(a),fn(b));
+ const [a,b]=both.map(t=>summary(t,low));
+ const stat=(label,fn,sub)=>'<div><p>'+label+'</p><strong>'+pair(a,b,fn)+'</strong><br><small>'+sub+'</small></div>';
+ $("headline").innerHTML=stat("新增覆盖",r=>pct(r.new,r.area),display(a.area)+" 格 / 版本")
+    +stat("直挖占比",r=>pct(r.straight,r.dig),"直挖帧占钻掘帧比例")
+    +stat("跨度中位数",r=>r.span.toFixed(1)+" m","每趟取分段峰值")
+    +stat("整趟完成",r=>r.success+" / "+r.n,"返航后核对任务记录");
+ const equal=pairs.filter(([x,y])=>x.activation>=0&&x.activation===y.activation).length;
+ $("caption").innerHTML=(low?(low+1)+" 米起":"全程")+"，直挖帧数 "+pair(a,b,r=>display(r.straight))+"，总钻掘帧数 "+pair(a,b,r=>display(r.dig))+"。"+equal+" / "+pairs.length+" 对在同一帧接通任务。<br>"+
+   "每趟在所选深度停留的平均时间，接通任务前 "+pair(a,b,r=>((r.frames-r.active)/r.n/60).toFixed(1))+" 秒，接通后 "+pair(a,b,r=>(r.active/r.n/60).toFixed(1))+" 秒。";
+ const missed=pairs.filter(p=>!p.every(t=>t.receipt)).length;
+ $("loss").textContent=missed?("有 "+missed+" 对未能在两版中都完成。偏航也可能扩大覆盖，请勾选上方选项核对成功样本。"):"";
+ const height=1+Math.max(...pairs.flat().flatMap(t=>t.bands.map(k=>k.end)));
+ const bands=Array.from({length:Math.ceil(height/20)},(_,i)=>both.map(t=>summary(t,20*i,20*i+20)));
+ const top=Math.max(5,...bands.flat().map(r=>5*Math.ceil(20*r.new/(r.area||1))));
+ let output='<div class="row head"><span>深度（米）</span><span>新增覆盖</span><span>M16 → M17</span><span>新增格数</span><span>直挖占比</span></div>';
+ for(const [i,[x,y]] of bands.entries()){
+  const bar=(r,v)=>'<i class="v'+v+'" style="width:'+(10000*r.new/(r.area||1)/top)+'%"></i>';
+  output+='<div class="row '+(20*i>=low?"mark":"")+'"><span>'+(20*i+1)+'–'+Math.min((i+1)*20,height)+'</span><div>'+bar(x,16)+bar(y,17)+'</div><span>'+pair(x,y,r=>pct(r.new,r.area))+'</span><span>'+pair(x,y,r=>display(r.new))+'</span><span>'+pair(x,y,r=>pct(r.straight,r.dig))+'</span></div>';
+ }
+ $("profile").innerHTML=output;
+ $("scale").textContent="图表横轴 0–"+top+"%。末层按实际图高截取。";
+ $("records").innerHTML=pairs.flat().map(t=>{
+   const r=summary([t],low);
+   return '<tr class="'+(t.receipt?'':'failure')+'"><td>'+titles[t.goal]+'</td><td>'+t.relief+'</td><td class="v'+t.version+'">M'+t.version+'</td><td>'+(t.receipt?'已交付':states[t.status]||'未交付')+'</td><td>'+r.straight+' / '+r.dig+'</td><td>'+r.new+' / '+r.area+'</td><td>'+r.span.toFixed(1)+'</td><td>'+(t.activation>=0?(t.activation/60).toFixed(1):'—')+'</td><td>'+(t.frames/60).toFixed(1)+'</td><td>'+t.oxygen.toFixed(1)+'</td></tr>';
+ }).join("");
+}
+$("missions").onchange=()=>{
+ const key=$("missions").value;
+ $("depth").value=key==="all"?0:["terminal","208","181"].includes(key)?160:100;
+ paint();
+};
+for(const k of ["seeds","pairs","depth"])$(k).onchange=paint;
+paint();
+</script>
+</html>

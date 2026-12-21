@@ -14,6 +14,8 @@ var meals:=0
 var tabs:=0
 var flight:=false
 var focus_seen:={}
+var installed:={}
+var boosted:={}
 var had_table:=false
 var next_tick:={}
 var latest_phase:=""
@@ -62,14 +64,26 @@ func _inspect()->bool:
 			if next_tick.has(s.seed_id) and latest_phase!="dinner" and t<next_tick[s.seed_id]:return false
 			next_tick[s.seed_id]=t+p.ticks
 			latest_phase=p.phase
-		if p.phase=="dive":harvests+=1
+		if p.phase=="dive":
+			harvests+=1
+			# The three optional den bosses share ordinary ruins, so their
+			# chests may award an inlay on the original expedition. A new
+			# dedicated inlay sortie would bias the route and is forbidden.
+			if Game.Rig.enabled(s) and int(p.extra.get("goal",-1))>=500:return false
 		if p.phase=="dinner":meals+=1
 		if p.phase=="credits":
 			if s.repaired!=3 or not s.story_complete or not s.boss_dead:return false
 			end_stats={"day":s.day,"stats":s.stats,"parts":s.repaired,"clues":s.clues,"money":s.credits,
 				"assays":s.world.atlas.get("assays",{}),"crew":s.crew,"inlays":s.world.atlas.get("inlays",{}),
 				"chapters":s.world.atlas.get("chapters",{}),"traces":s.world.atlas.get("traces",{})}
-			if end_stats.inlays.size()!=16 or end_stats.chapters.size()!=8 or s.stats.get("den_victories",0)<3:return false
+			if end_stats.chapters.size()!=8 or s.stats.get("den_victories",0)<3:return false
+			if Game.Rig.enabled(s):
+				end_stats["cores"]=s.world.atlas.get("cores",{})
+				end_stats["rig"]=s.get("deep_rig",{})
+				if end_stats.cores.size()<4:return false
+				for i in 3:
+					if Game.Rig.rank(s,i)!=installed.get(str(i),0) or Game.Rig.rank(s,i)==0:return false
+			elif end_stats.inlays.size()!=16:return false
 		if index==reel.info.parts.size()-1 and (is_story or p.phase!="base" or s.day!=2 or s.visited<2):return false
 		var map_at:=-1
 		for event in p.events:
@@ -79,6 +93,9 @@ func _inspect()->bool:
 				tabs+=1
 				map_at=event[0]
 			if event[1]=="story" and a[0]=="pattern":had_table=true
+			if event[1]=="story" and a[0]=="rig_fit":
+				var rows:Dictionary=boosted if a[2] else installed
+				rows[str(a[1])]=int(rows.get(str(a[1]),0))+1
 			if event[1]=="story" and a[0]=="tune":focus_seen[str(a[1])]=true
 			if event[1]=="story" and a[0]=="well" and not is_story and a[1]!=s.site_x and p.ticks-event[0]>=180:flight=true
 		chapters.append([index+1,Shelf.duration(elapsed),p.title,mode,s.day,p.phase,p.ticks,s.seed_id,geo,
@@ -86,7 +103,10 @@ func _inspect()->bool:
 		elapsed+=int(p.ticks)
 	for match_reel in prior:
 		if match_reel.start<0 or match_reel.start+match_reel.source.info.parts.size()>chapters.size():return false
-	if not focus_seen.has_all(["5","10"]) or not had_table:return false
+	if end_stats.has("rig"):
+		if boosted.is_empty():return false
+		end_stats.boosts=boosted
+	elif not focus_seen.has_all(["5","10"]) or not had_table:return false
 	if harvests!=meals or not flight or tabs<3 or elapsed!=reel.info.total or end_stats.is_empty():return false
 	var out:=FileAccess.open(args.index,FileAccess.WRITE)
 	if not out:return false

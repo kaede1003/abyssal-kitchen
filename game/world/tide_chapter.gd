@@ -258,6 +258,19 @@ func tip(d,p:Vector2)->String:
 	return ""
 
 
+# The exposed intake is also a one-way walkway. The previously drawn
+# duct had no collision, so a natural fissure could swallow the operator.
+func rail(d,drop:float)->float:
+	if garden() or not live() or drop<=0. or not Game.Rig.enabled(Game.s):return drop
+	var along:float=(d.actor.x-anchor.x)*task.side
+	if along< -10. or along>task.span*20.+10.:return drop
+	var gap:float=anchor.y+9.-d.FOOT.y-d.actor.y
+	if gap<-.01 or gap>=drop:return drop
+	var wall:=obstruction(d)
+	if wall!=d.NONE and along>(absi(wall.x-site.x)-.5)*20.:return drop
+	return maxf(0.,gap)
+
+
 func paint(d,c:CanvasItem,cam:Vector2,t:float)->void:
 	Art.paint(self,d,c,cam,t)
 

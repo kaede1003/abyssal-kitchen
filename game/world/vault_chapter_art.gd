@@ -108,17 +108,33 @@ static func _pair(v,c:CanvasItem,p:Vector2,t:float)->void:
 
 
 static func _moons(v,d,c:CanvasItem,cam:Vector2,t:float)->void:
+	var raised:bool=v.task.has("lift")
+	var center:Vector2=v.top() if raised else v.anchor
+	if raised:
+		for j in range(v.task.lift+1):
+			var cell:Vector2=v.anchor-Vector2(0,j*20)
+			if not v.visible(d,cell):continue
+			var at:Vector2=(cell-cam).round()
+			var half:=10 if j in [0,v.task.lift] else 20
+			var offset:=0 if j==v.task.lift else -10
+			_bar(c,at,-2,offset,4,half,DARK)
+			_bar(c,at,-1,offset,2,half,CYAN)
+			if j==v.task.lift:
+				_track(c,at,true,1,t)
+				_bolt(c,at,CYAN)
+			if j==0:_track(c,at,false,1,t)
 	for side:int in [-1,1]:
 		var k:=int(side>0)
 		var live:bool=v.channel(d,side)
 		for i in range(1,v.task.arms[k]+1):
-			var world:Vector2=v.anchor+Vector2(side*20*i,0)
+			var world:Vector2=center+Vector2(side*20*i,0)
 			if not v.visible(d,world,true):continue
 			var p:Vector2=(world-cam).round()
 			if not v.visible(d,world):
 				Ink._dot(c,p,Vector2(4,1),BRASS)
 				if sin(3.*t-i)>.35:Ink._spark(c,p,CYAN)
 				continue
+			if raised:_track(c,p,i<=v.task.conduit[k],side,t)
 			_bar(c,p,-10,-2,20,4,Color(DARK,.79))
 			_bar(c,p,-10,-2,20,1,BRASS)
 			_bar(c,p,-10,0,20,1,CYAN if live else RUST)
@@ -277,6 +293,8 @@ static func paint(v,d,c:CanvasItem,cam:Vector2,t:float)->void:
 
 
 static func foreground(v,d,c:CanvasItem,cam:Vector2,t:float)->void:
+	if Game.s.world.atlas.get("crosscut",false):
+		v.Paths.display(c,d.actor-cam,v.signal_view(d),t,CYAN if v.moons() else FIRE)
 	if v.moons():
 		for point:Vector2 in [v.anchor,v.wing(-1),v.wing(1)]:
 			if v.near(d,point,35.):

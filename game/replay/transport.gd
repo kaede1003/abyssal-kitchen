@@ -12,7 +12,9 @@ const SPEEDS:=[.25,.5,1.,2.,4.,8.]
 const FRAME:=Rect2(305,695,830,99)
 const TAB:=Rect2(597,778,246,31)
 const RECORD:=Rect2(970,96,146,38)
-const DIVE_TAB:=Rect2(155,766,230,31)
+# Keep the folded player just above the labelled return button. During a
+# replay the status line and the central guardian meter stay unobstructed.
+const DIVE_TAB:=Rect2(90,688,224,31)
 const DIVE_RAISE:=100.
 var host
 var bar:Control

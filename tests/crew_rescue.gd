@@ -1,6 +1,9 @@
 extends "res://tests/depth_events.gd"
 ## Only the hull and tools are pre-configured. Play through the actual
 ## drill columns: no edited terrain, temporary winches or disabled damage.
+const Legacy=preload("res://tests/blind17/legacy.gd")
+const Observe=preload("res://tests/blind17/observe.gd")
+const Runner=preload("res://tests/blind17/runner.gd")
 const Boats=preload("res://game/world/lifeboats.gd")
 const Camp=preload("res://game/screen/camp.gd")
 const UI=preload("res://game/ui/ui.gd")
@@ -50,6 +53,7 @@ func recover(index:int)->bool:
 		d.advance(DT,0,false,false,Vector2.ZERO,Vector2.RIGHT)
 		d.advance(DT,0,false,false,Vector2.ZERO,Vector2.UP)
 		check(d.firing>0 and d.lifeboat.phase==1,"Aiming up after a horizontal shot cannot break a jammer")
+	var relays:=Legacy.new()
 	for tick in 960:
 		var pod=d.lifeboat
 		if pod.returning or d.hp<=0:break
@@ -61,9 +65,11 @@ func recover(index:int)->bool:
 				if absf(p.y-d.actor.y)>18:settle(p)
 				else:d.advance(DT,0,false,false,Vector2.ZERO,Vector2.UP)
 			3:
-				var aim:Vector2=pod.marker()
-				if d.actor.distance_to(aim)<23:key(KEY_E)
-				settle(pod.marker())
+				# A side overhang can trap the old horizontal drill and
+				# winch loop. Follow the two M16 panel hints and aim up
+				# through the lip, just as on the campaign route.
+				var screen:=Observe.screen(d,181,0,Boats.Y[index],Observe.legacy(d,181))
+				Runner.apply(d,relays.step(screen))
 		if trace and tick%90==0:print(tick," phase ",pod.phase," at ",d.actor," mark ",pod.marker()," ",d.exposure)
 	print("Rescued ",index," phase ",d.lifeboat.phase," actor ",d.actor," air ",d.oxygen," hp ",d.hp)
 	if not check(d.lifeboat.returning,"Mechanical release "+str(index)):return false
@@ -116,6 +122,9 @@ func _ready()->void:
 			shots=arg.trim_prefix("--shots=")
 			DirAccess.make_dir_recursive_absolute(shots)
 	Game.new_game("story",42)
+	# Preserve the M16 straight-shaft save and its original controls.
+	# The alternate layouts and blind inputs run in terminal_crosscut.
+	Game.s.world.atlas.erase("crosscut")
 	Game.go("base")
 	Game.s.repaired=3
 	Game.s.protection={"bit":8,"lamp":3,"rod":3,"shell":3,"mask":3}

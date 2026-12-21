@@ -226,8 +226,8 @@ func defeat(f,m:Dictionary) -> void:
 	# Use normal pack capacity and leave overflow where the pilot can
 	# collect it. No key, mission receipt or free replacement conch.
 	d.issue_ammo("elite",d.actor)
-	d.award("chip",1,d.actor)
-	d.award("crystal",2,d.actor)
+	var drop:Dictionary=Game.Commissions.field_drop(Game.s,m.warden)
+	for id in drop:d.award(id,drop[id],d.actor)
 
 
 func _leave(f) -> void:

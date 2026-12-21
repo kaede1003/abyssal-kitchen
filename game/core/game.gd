@@ -394,12 +394,15 @@ func carry(id: String, n: int=1) -> int:
 		if Records.field_item(id):Records.award(s,id)
 	return maxi(0,added)
 
+const Rig=preload("res://game/core/rig.gd")
+
 func start_dive() -> bool:
 	if s.phase!="base" or s.evening:
 		return false
 	s.dive = {}
 	s.harvest = {}
 	s.bag = {}
+	Rig.depart(s)
 	go("dive")
 	return true
 
@@ -446,9 +449,11 @@ func _mark_landing(dead:bool)->void:
 func finish_dive(dead: bool, depth: int) -> void:
 	if s.phase!="dive":
 		return
+	Rig.land(s)
 	_mark_landing(dead)
 	Districts.landed(s,dead,depth)
 	preload("res://game/world/assay.gd").bank(self,dead)
+	preload("res://game/core/crosscut.gd").bank(self,dead)
 	preload("res://game/core/inlays.gd").bank(self,dead)
 	s.stats.deepest = maxi(int(s.stats.get("deepest",0)),depth)
 	s.debrief = {"dead":dead, "depth":depth, "haul":{} if dead else s.bag.duplicate()}
@@ -1092,7 +1097,7 @@ func gate_depth()->int:
 	return preload("res://game/world/caverns.gd").dimensions(cave_seed(),s.world.continent.story).y-24
 
 func rope_range(level:int)->int:
-	return [24,52,100,220][level-1] if s.world.has("continent") else Catalog.ATTRS.rope[level-1]
+	return [24,52,100,220][level-1]+Rig.extra_rope(s) if s.world.has("continent") else Catalog.ATTRS.rope[level-1]
 
 const PARTS:={26:"servo",58:"gyro",92:"igniter"}
 const BOUNTIES:={26:"镜钳岩蟹  ·  西 24，深 26 m",58:"逐金鼹王  ·  东 36，深 58 m",92:"焚脉傀儡  ·  西 52，深 92 m"}

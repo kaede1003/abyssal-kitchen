@@ -132,6 +132,7 @@ static func collect(game,dinner:=false)->void:
 
 
 static func valid_field(w:Dictionary)->bool:
+	if not preload("res://game/core/crosscut.gd").valid(w):return false
 	if not preload("res://game/world/assay.gd").valid(w):return false
 	if not preload("res://game/core/planet_sky.gd").valid(w):return false
 	if not preload("res://game/world/ruin_keepers.gd").valid(w):return false
@@ -179,6 +180,7 @@ static func known_key(key:String)->bool:
 
 
 static func valid(s:Dictionary)->bool:
+	if not preload("res://game/core/rig.gd").valid(s):return false
 	if not preload("res://game/world/ruin_keepers.gd").valid_save(s):return false
 	if not valid_field(s.world) or s.world.get("law_seed",s.seed_id)!=s.seed_id:return false
 	var a:Variant=s.world.get("atlas",{})

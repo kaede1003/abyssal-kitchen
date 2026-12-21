@@ -1,0 +1,16 @@
+{
+  "深井改装": ["深井改裝", "Deep rig", "深層改造", "심층 개조", "Kit abyssal", "Tiefenmodul", "Equipo abisal", "Kit abissal", "Глубинный модуль"],
+  "复绕绞盘": ["複繞絞盤", "Twin reel", "複巻ウインチ", "이중 윈치", "Treuil double", "Doppelwinde", "Doble cabrestante", "Guincho duplo", "Двойная лебёдка"],
+  "侧切钻冠": ["側切鑽冠", "Side cutter", "横掘り刃", "측면 절삭날", "Fraise latérale", "Seitenfräse", "Fresa lateral", "Fresa lateral", "Боковая фреза"],
+  "均压气阀": ["均壓氣閥", "Pressure valve", "調圧弁", "압력 조절 밸브", "Régulateur", "Druckventil", "Regulador", "Regulador", "Редуктор"],
+  "横向钻速": ["橫向鑽速", "Side drilling speed", "横掘り速度", "수평 굴착 속도", "Forage latéral", "Seitliches Bohren", "Perforación lateral", "Perfuração lateral", "Бурение вбок"],
+  "绳索延长": ["繩索延長", "Extra tether", "ロープ延長", "로프 연장", "Câble en plus", "Zusatzseil", "Cable adicional", "Cabo extra", "Запас троса"],
+  "百米以下额外耗氧": ["百米以下額外耗氧", "Extra O2 beyond 100 m", "100 m以深の追加酸素消費", "100 m 아래 추가 산소 소모", "Surcoût en O2 après 100 m", "O2-Mehrbedarf ab 100 m", "O2 adicional tras 100 m", "O2 extra após 100 m", "Доп. расход O2 после 100 м"],
+  "需到达 %d m": ["需到達 %d m", "Reach %d m", "深度 %d m で解放", "%d m 도달 필요", "Atteindre %d m", "%d m erreichen", "Alcanza %d m", "Alcance %d m", "Достигните %d м"],
+  "永久改装": ["永久改裝", "Permanent upgrade", "恒久改造", "영구 개조", "Amélioration durable", "Fester Ausbau", "Mejora permanente", "Melhoria permanente", "Постоянное улучшение"],
+  "单次过载": ["單次超載", "One-dive boost", "次の潜行で強化", "다음 잠수 강화", "Boost pour une plongée", "Einmaliger Schub", "Impulso de un viaje", "Impulso de uma viagem", "Усиление на вылазку"],
+  "过载": ["超載", "Boost", "過給", "과급", "Booster", "Boosten", "Potenciar", "Ativar", "Усилить"],
+  "已过载": ["已超載", "Boost ready", "過給準備完了", "과급 준비 완료", "Boost prêt", "Schub bereit", "Impulso listo", "Impulso pronto", "Усиление готово"],
+  "先安装改装件。": ["先安裝改裝件。", "Install this part first.", "先にパーツを取り付けよう。", "먼저 이 부품을 설치하세요.", "Installez cette pièce au préalable.", "Zuerst dieses Teil einbauen.", "Primero instala esta pieza.", "Instale esta peça primeiro.", "Сначала установите эту деталь."],
+  "下次下井可过载一件，替代原加成。": ["下次下井可超載一件，替代原加成。", "Overrides one part's bonus for your next dive only.", "次の潜行中のみ、1つの通常効果を置き換える。", "다음 잠수에 한해 부품 하나의 기존 효과를 대체합니다.", "Remplace le bonus d’une pièce pour la prochaine plongée.", "Ersetzt beim nächsten Abstieg den Bonus eines Teils.", "Sustituye el bonus de una pieza durante la próxima incursión.", "Substitui o bônus de uma peça só na próxima descida.", "Заменяет бонус одной детали на следующее погружение."]
+}

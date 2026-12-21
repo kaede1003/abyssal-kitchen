@@ -6,6 +6,7 @@ const Kit=preload("res://game/core/outfit.gd")
 const Catalog=preload("res://game/core/catalog.gd")
 const Dinner=preload("res://game/food/dinner.gd")
 const Camp=preload("res://game/screen/camp.gd")
+const RigBench=preload("res://game/screen/rig_bench.gd")
 const BOOKS:=["buy","upgrade","repair","fuel","launch"]
 
 
@@ -25,6 +26,8 @@ static func accepts(phase:String,data:Array)->bool:
 			return data[2]==""
 		"report","redeem":
 			return data.size()==2 and data[1] is String and preload("res://game/core/commissions.gd").REPORTS.any(func(r):return r[0]==data[1])
+		"rig_open":return data.size()==2 and data[1] is int and data[1] in range(3)
+		"rig_fit":return data.size()==3 and data[1] is int and data[1] in range(3) and data[2] is bool
 		"pattern","tune":return data.size()==2 and data[1] is int and data[1] in range(1,17)
 		"trade":
 			return data.size()==3 and data[1] is String and Catalog.can_buy(data[1]) and data[2] is int and data[2] in range(1,1000)
@@ -75,6 +78,22 @@ static func _base(camp,data:Array)->bool:
 			if offer.key!=data[1] or not offer.ready:return false
 			camp.overlay._claim(false)
 			return Game.s.get("commissions",{}).get(data[1])=="gear"
+		"rig_open":
+			if not Game.Rig.enabled(Game.s):return false
+			if is_instance_valid(camp.overlay):camp.close_modal()
+			camp.open_book(0)
+			if not _bench(camp,0):return false
+			camp.overlay.key_pressed(KEY_G)
+			if not camp.overlay.confirm is RigBench:return false
+			camp.overlay.key_pressed(KEY_1+data[1])
+			return camp.overlay.confirm.selected==data[1]
+		"rig_fit":
+			if not _bench(camp,0) or not camp.overlay.confirm is RigBench:return false
+			if camp.overlay.confirm.selected!=data[1]:return false
+			var prior:=Game.Rig.rank(Game.s,data[1])
+			if data[2] and Game.Rig.power(Game.s)!=-1:return false
+			camp.overlay.key_pressed(KEY_X if data[2] else KEY_ENTER)
+			return Game.Rig.power(Game.s)==data[1] if data[2] else Game.Rig.rank(Game.s,data[1])==prior+1
 		"tune":
 			if camp.modal_id!="chapters" or not is_instance_valid(camp.overlay) or not is_instance_valid(camp.overlay.inlays):return false
 			var page=camp.overlay.inlays

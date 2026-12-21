@@ -119,5 +119,6 @@ static func render(camp)->void:
 			var current:=k==here
 			UI.swatch(hud,Rect2(657+120.0*k/(sites.size()-1),769,8 if current else 4,4),Ink.Gold if current else (Ink.Aqua if s.world.get("soundings",{}).has(str(sites[k])) else Color("748999")))
 		Ink.link(hud,Rect2(1012,708,139,67),"dinner","营业",camp._skip_prompt,"跳过白天    N\n"+terms,Ink.White,24)
+	preload("res://game/screen/first_shift.gd").offer(camp)
 	var action:="营业" if s.protected_sky else "舱内营业"
 	Ink.main(hud,Rect2(1168,701,230,74),"dinner" if s.evening else "drill",action if s.evening else "下井",camp._primary,"准备晚餐    Enter\n"+terms if s.evening else "进入矿井    Enter")

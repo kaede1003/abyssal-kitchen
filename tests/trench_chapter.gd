@@ -125,6 +125,9 @@ func _ready()->void:
 	for bits in 16:
 		check(Driver.plan(bits)>=0,"A solution exists after every possible switch interaction")
 	Game.new_game("endless" if planet else "story",planet)
+	# Preserve the M16 straight-shaft save and its original controls.
+	# The alternate layouts and blind inputs run in terminal_crosscut.
+	Game.s.world.atlas.erase("crosscut")
 	Game.go("base")
 	Game.s.repaired=3
 	Game.s.protection={"bit":8,"lamp":3,"rod":3,"mask":3,"shell":3}

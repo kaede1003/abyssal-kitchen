@@ -38,7 +38,7 @@ func _ready()->void:
 
 
 func _pack()->bool:
-	if not tape.create(target,"穿过十六层 · 从坠机到星海" if limit==0 else "赤霞 · 前段核验",42):return false
+	if not tape.create(target,"横穿深渊 · 从坠机到星海" if limit==0 else "赤霞 · 前段核验",42):return false
 	var index:=0
 	for file in DirAccess.get_files_at(source):
 		if not file.ends_with(".json"):continue
@@ -123,7 +123,7 @@ func _camp(part:Dictionary)->bool:
 	var action:String=extra.get("action","")
 	var evening:bool=s.evening
 	var idle:=action.is_empty() and not extra.has("shaft") and not evening
-	if not pending.is_empty() and (action=="tune" or pending.title.begins_with("精调") or pending.state.day!=s.day or pending.state.world.district!=s.world.district or idle or extra.has("shaft")):
+	if not pending.is_empty() and (action in ["rig","tune"] or pending.title.begins_with("精调") or pending.state.day!=s.day or pending.state.world.district!=s.world.district or idle or extra.has("shaft")):
 		if not _flush():return false
 	if pending.is_empty():
 		pending=part
@@ -150,6 +150,12 @@ func _camp(part:Dictionary)->bool:
 		return _flush()
 	if action.is_empty():return true
 	var id:String=extra.args[0] if not extra.args.is_empty() else ""
+	if action=="rig":
+		pending.title=("过载 · " if extra.args[1] else "改装 · ")+Game.Rig.NAMES[int(id)]
+		_step(["rig_open",int(id)],122)
+		_step(["rig_fit",int(id),extra.args[1]],88)
+		_step(["dismiss"],18)
+		return _flush()
 	if action=="tune":
 		pending.title="精调 · "+preload("res://game/core/inlays.gd").NAMES[int(id)]
 		_step(["pattern",int(id)],123)
@@ -189,7 +195,7 @@ func _dive(part:Dictionary)->bool:
 	part.title+=" · %d 米"%part.extra.depth
 	# Show the surveyed route before reeling home. The two normal map
 	# toggles pause the field; never skip or edit a simulation tick.
-	if (goal==0 and part.state.day==1) or goal in [48,115] or goal>=500:
+	if (goal==0 and part.state.day==1) or goal in [48,107,115,118,126,181,206,207,208] or goal>=500:
 		var events:Array=part.events
 		for i in events.size():
 			var e:Array=events[i]

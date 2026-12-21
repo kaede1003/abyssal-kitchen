@@ -1,6 +1,8 @@
 extends "res://game/world/chapter_base.gd"
 ## A submerged galley with a single working return tube. Its four coupled
-## gears sit on the same real shaft as the cooker. No terrain is cleared.
+## gears belong to the same shaft. New charts put them on opposing spurs.
+const Loom=preload("res://game/world/trench_loom.gd")
+var loom:Loom
 const Art=preload("res://game/world/trench_chapter_art.gd")
 const SITES:=[{"port":18,"x":60,"y":169,"title":"昨日的餐桌","icon":"feast",
 	"hint":"翻轮也会翻动相邻齿轮。点亮四颗星，把警报或晚餐送往昨天。",
@@ -25,6 +27,9 @@ var side:=1
 
 func setup(d)->void:
 	flavour=posmod(d.cave.seed_id,3)
+	if Game.s.world.atlas.get("crosscut",false) and (task.is_empty() or task.has("loom")):
+		loom=Loom.new(d,anchor,task.get("loom",[]))
+		if loom.layout.is_empty():loom=null
 	# Project into the larger cavity beside the shaft. Do not open a
 	# chamber by replacing ore, fluid, or the player's excavations.
 	var bias:=0
@@ -45,6 +50,7 @@ func _stove_at(p:Vector2)->bool:
 
 func valid()->bool:
 	if task.is_empty():return true
+	if task.has("loom") and not Loom.valid(task.loom):return false
 	if not task.get("stars") is int or task.stars<0 or task.stars>FULL:return false
 	if not task.get("caught") is bool or not task.get("returning") is bool:return false
 	if not task.get("packet") is int or task.packet not in [-1,0,1]:return false
@@ -57,7 +63,13 @@ func valid()->bool:
 	return not task.has("choice")
 
 
+func rail(d,drop:float)->float:
+	if not loom or task.is_empty():return drop
+	return loom.rail(d,drop)
+
+
 func wheel(i:int)->Vector2:
+	if loom:return loom.stop(-1 if i<2 else 1,i in [1,2])
 	return anchor-Vector2(0,40+60*i)
 
 
@@ -80,14 +92,51 @@ func _initial(d)->int:
 	# Different gears are jammed on each planet. Scramble by a legal
 	# sequence rather than relying on random puzzle solvability.
 	var pattern:int=[11,13,14,15][posmod(hash(Vector2i(d.cave.seed_id,931)),4)]
+	# On a two-wing chart, both outer wheels must turn. No seed
+	# grants the full solution on one side of the winch.
+	if loom:pattern=[11,13,15][posmod(hash(Vector2i(d.cave.relief_seed,197)),3)]
 	var bits:=FULL
 	for i in 4:
 		if pattern&(1<<i):bits^=LINKS[i]
 	return bits
 
 
+# Highlight the active side only. The repeater never identifies which
+# of the two switches is jammed. Read the four coupled lamps to decide.
+func _wing()->int:
+	var lit:int=task.stars
+	var first:int=loom.layout[0]
+	# Changes on a single half form {0, outer, inner, outer ^ inner}.
+	var other:int=0 if first>0 else 2
+	if (lit^FULL) in [LINKS[other],LINKS[other+1],LINKS[other]^LINKS[other+1]]:return -first
+	return first
+
+
+func signal_view(d)->Dictionary:
+	if not loom or task.is_empty():return {}
+	if task.returning:return loom.repeater(d,anchor,"done",false)
+	if task.stars!=FULL:
+		var lamps:=loom.repeater(d,loom.stop(_wing()),"wheel",false)
+		lamps.stars=task.stars
+		for i in 4:
+			if _near(d,wheel(i),18.):
+				lamps.use=true
+				lamps.gear=i
+				break
+		return lamps
+	if task.packet>=0:return loom.repeater(d,anchor,"send",_near(d,anchor,23.))
+	if task.caught:
+		var spoon:=loom.repeater(d,anchor,"stir",false)
+		if _near(d,anchor,30.):spoon.aim=Vector2i(SPOON[task.stir])
+		return spoon
+	var lens:=loom.repeater(d,anchor-Vector2(0,HEIGHT),"line",false)
+	if _signal(d):lens.aim=Vector2i.DOWN
+	return lens
+
+
 func _prompt()->String:
 	if task.is_empty():return "E 接通年代炉"
+	if task.stars!=FULL and loom:return "沿灯轨向两翼钻进。四灯从西向东排列，翻轮会带动邻轮。"
 	if task.stars!=FULL:return "靠近齿轮按 E，翻动本轮和相邻轮。点亮四颗星。"
 	if task.packet>=0:return SITES[0].choices[task.packet]+"  ·  在炉心按 E 发送"
 	var cooking:="炉边用钻头按右、下、左、上、右搅拌" if task.caught else "下落接住星酵，再回炉搅拌"
@@ -138,7 +187,10 @@ func use(d,pointer:=Vector2.INF)->bool:
 		task={"stars":_initial(d),"caught":false,"stir":0,"packet":-1,"returning":false}
 		Sound.fx("charge")
 		d.view.ring(anchor,Art.BRASS,42,.45)
-		d.hint("沉没的厨房  ·  沿绳向上，点亮四颗星",2.4)
+		if loom:
+			task.loom=loom.layout.duplicate()
+			d.hint("沿两翼磁轨点亮四星  ·  按下穿过轨道",2.6)
+		else:d.hint("沉没的厨房  ·  沿绳向上，点亮四颗星",2.4)
 	elif task.packet>=0:
 		var packet:int=task.packet
 		var color:Color=Art.MINT if packet==0 else Art.BRASS
@@ -194,6 +246,7 @@ func on_drill(d,aim:Vector2,_dt:float)->void:
 
 
 func paint(d,c:CanvasItem,cam:Vector2,t:float)->void:
+	if loom and not task.is_empty():loom.deck(d,c,cam,t,Art.BRASS)
 	Art.paint(self,d,c,cam,t)
 
 

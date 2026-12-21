@@ -19,6 +19,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 		d.projectiles.launch(d,gun,direction,assisted)
 		return
 	var origin:Vector2=d.actor
+	var precise:=id=="pulse"
 	var targets: Array=[]
 	var hits: Array=[]
 	var lines:=PackedVector2Array()
@@ -28,7 +29,12 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 		if m.kind!="boss" and not m.has("hunt") and origin.distance_squared_to(m.p)>pow(extent+16.0,2):continue
 		for part in f._targets(m,ranged):
 			var center:=Vector2(part.x,part.y)
-			if m.kind!="boss" and not f._target_visible(m,center):continue
+			# Test the exposed rim of a partly covered body. The centre
+			# must still be on screen and in live fog-of-war visibility.
+			if m.kind!="boss":
+				if precise and not m.has("hunt"):
+					if not f._target_exposed(m,center):continue
+				elif not f._target_visible(m,center):continue
 			if part.z>0:targets.append({"m":m,"p":center,"r":part.z})
 	if not ranged:
 		_swing(f,gun,origin,direction,targets,hits,lines,assisted)
@@ -36,7 +42,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 		var count:int=gun.count if id=="scatter" else 1
 		for i in count:
 			var bias:=0.0 if count==1 else lerpf(-gun.spread,gun.spread,float(i)/(count-1))
-			_ray(f,gun,origin,direction.rotated(bias),targets,hits,lines,assisted)
+			_ray(f,gun,origin,direction.rotated(bias),targets,hits,lines,assisted,precise)
 		if id=="arc" and not hits.is_empty():
 			_chain(f,gun,targets,hits,lines,assisted)
 	resolve(f,gun,hits,origin)
@@ -190,8 +196,8 @@ static func intersection(origin:Vector2, direction:Vector2, length:float, center
 
 
 static func _ray(f, gun: Dictionary, origin: Vector2, direction:Vector2,
-		targets:Array, hits:Array, lines:PackedVector2Array, assisted:bool) -> void:
-	var tip:Vector2=f._trace(origin,direction,gun.reach)
+		targets:Array, hits:Array, lines:PackedVector2Array, assisted:bool, precise:=false) -> void:
+	var tip:Vector2=f.dive.rope.clip(origin,origin+direction*gun.reach,f.SENSOR) if precise else f._trace(origin,direction,gun.reach)
 	var length:=origin.distance_to(tip)
 	var contacts: Array=[]
 	for t in targets:
@@ -208,6 +214,8 @@ static func _ray(f, gun: Dictionary, origin: Vector2, direction:Vector2,
 			tip=origin+direction*contact.distance
 			break
 	_line(f.dive,lines,origin,tip,true,assisted)
+	if precise and hits.is_empty() and not f.boss_active and "life" in f.dive and f.dive.life:
+		f.dive.life.pulse_cue(f.dive,origin,tip)
 
 
 static func _chain(f,gun:Dictionary,targets:Array,hits:Array,lines:PackedVector2Array, assisted:bool) -> void:

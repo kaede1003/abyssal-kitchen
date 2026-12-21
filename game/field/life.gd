@@ -15,6 +15,7 @@ var _world:Dictionary
 var _day:Dictionary
 var _climate:int
 var _next_note:=0.0
+var _next_cue:=0.0
 const Native=preload("res://game/world/planet_fauna.gd")
 const SPECIES:={"sun_tail":"C025","fruit_ape":"C039","skater":"C078","hound":"C108","mole":"C015","crab":"C008","bat":"C013","slime":"C052","golem":"C149"}
 
@@ -131,6 +132,27 @@ func paint(c:CanvasItem,cam:Vector2,_t:float) -> void:
 	if not dive or dive.fauna.boss_active:return
 	for m in actors:
 		if m.awake:Wildlife.draw(c,m,cam,dive.actor)
+
+
+# Peaceful fauna share the environment with hostile actors. A shot is
+# informative only: no free item, book entry or hidden silhouette reveal.
+func pulse_cue(dive,a:Vector2,b:Vector2)->void:
+	if dive.elapsed<_next_cue or a.is_equal_approx(b):return
+	var chosen:=Vector2.INF
+	var best:=INF
+	for m in actors:
+		if not m.awake or m.kind==0:continue
+		var p:Vector2=m.p
+		var gap:=p.distance_squared_to(a)
+		if gap>=best or not Rect2(dive.view.cam,Vector2(480,270)).has_point(p):continue
+		var touch:=Geometry2D.get_closest_point_to_segment(p,a,b)
+		if p.distance_to(touch)>.5*maxf(m.size.x,m.size.y):continue
+		if not _in_view(dive,dive.tile_at(p)):continue
+		best=gap
+		chosen=p
+	if not chosen.is_finite():return
+	_next_cue=dive.elapsed+2.5
+	dive.hud.float_text(chosen+Vector2.UP*12,"无伤害 · 靠近按 E 采收",Color("97f6c7"))
 
 
 func _pick(dive,cell:Vector2i,interacting:bool) -> int:

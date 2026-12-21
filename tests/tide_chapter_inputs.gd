@@ -16,12 +16,17 @@ static func move(d,p:Vector2)->void:
 	d.jet_held=false
 	var cut:Vector2=v.normalized()
 	if absf(v.x)>28:cut=Vector2(steer,clampf(v.y*.07,-1.,1.)).normalized()
+	# Keep pressure on the intake rock while the winch holds the pilot
+	# against the lip. Releasing the drill every few frames resets progress.
+	if d.drill_part>0. and d.drill_cell==d.tile_at(p) and v.length()<36.:
+		d.advance(DT,0,false,v.y< -9.,cut)
+		return
 	if v.y< -8:
 		d.jet_held=true
 		if d.jet_fuel<.04:
 			if d.grounded:key(d,KEY_SPACE)
 			else:
-				d.advance(DT,0,false,true)
+				d.advance(DT,0,false,true,cut)
 				return
 	if absf(v.y)>22:cut=Vector2(0,signf(v.y))
 	d.advance(DT,steer,v.y>14,false,cut)

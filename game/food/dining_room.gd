@@ -288,7 +288,7 @@ func _closing_time() -> void:
 		if visitor.is_empty():
 			continue
 		var x := decor.seat(i)
-		Cast.guest(self, Vector2(x, decor.floor_y), _draw_time, visitor, 1 if x < decor.chef_x else -1, "sit", decor.guest_size)
+		# Only the message remains at the speaker's vacated seat.
 		var symbol := "coin" if visitor == "merchant" and view.informant != "merchant" else "signal"
 		_light(x, decor.order_y, 16, 16, GOLD if symbol == "coin" else MINT, 0.55)
 		Cast.item(self, Vector2(x, decor.order_y + roundi(sin(_draw_time * 2))), symbol, 1.5)
@@ -304,9 +304,6 @@ func _plates() -> void:
 				_plate(x, decor.deck - 3, view.special,false,view.get("bento",""))
 			else:
 				_cup(x, decor.deck)
-		elif view.stage == "report":
-			if _speaker(i) != "":
-				_cup(x + 6, decor.deck)
 		elif state == "eat":
 			_plate(x + 4, decor.deck, guest.dish,false,guest.ingredient if guest.has("bento") else "")
 			if guest.has("tasting"):
@@ -516,8 +513,6 @@ func _ramp() -> void:
 	for actor in departures:
 		var age := _draw_time - float(actor.start)
 		if age < 0:continue
-		if view.stage == "report" and actor.kind in ["merchant", view.informant]:
-			continue
 		var x := _waiting_x() * age
 		var y := _step_height(x, false)
 		var stature := lerpf(decor.guest_size, 1.76, smoothstep(0., decor.ramp_width, -x))

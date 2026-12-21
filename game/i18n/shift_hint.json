@@ -1,0 +1,9 @@
+{
+  "选好招牌，敲铃开张":["選好招牌，敲鈴開張","Pick a special, then ring the bell","看板料理を選んでベルで開店","대표 메뉴를 고르고 종을 울리세요","Choisissez le plat et sonnez","Gericht wählen und läuten","Elige un plato y toca la campana","Escolha o prato e toque o sino","Выберите блюдо и позвоните"],
+  "等客人入座，再接单":["等客人入座，再接單","Wait for a guest to sit down","お客さんが座ったら注文を受けよう","손님이 앉으면 주문을 받으세요","Attendez que le client s’installe","Warte, bis der Gast sitzt","Espera a que se sienten","Aguarde os clientes se sentarem","Подождите, пока гости сядут"],
+  "点餐单，或优先接急单":["點餐單，或優先接急單","Pick a ticket or take the most urgent","注文票を選ぶか急ぎの注文を優先","주문표 선택 또는 급한 주문 우선","Choisissez un bon ou le plus urgent","Bon wählen oder Eiligstes zuerst","Elige una comanda o la más urgente","Escolha um pedido ou o mais urgente","Выбрать заказ или взять срочный"],
+  "空格":["空白鍵","Space","Space","스페이스","Espace","Leertaste","Espacio","Espaço","Пробел"],
+  "送客":["送客","Farewell","見送り","배웅","Départ","Abreise","Salida","Saída","Проводы"],
+  "客人离席后自动结账":["客人離席後自動結帳","Auto-settlement after guests leave","退店後に自動で精算","손님이 떠나면 자동 정산","Clôture après le départ des clients","Automatische Abrechnung nach Abreise","Se cobra al salir los clientes","Fechamento após a saída dos clientes","Расчёт после ухода гостей"],
+  "收摊，迎接新的一天":["收攤，迎接新的一天","Close up to start tomorrow","店じまいして翌日へ","영업을 마치고 다음 날로","Fermez pour passer au lendemain","Schließen und den nächsten Tag beginnen","Cierra para pasar al día siguiente","Feche para começar o próximo dia","Закройте зал и начните новый день"]
+}

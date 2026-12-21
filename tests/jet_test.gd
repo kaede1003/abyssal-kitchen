@@ -74,6 +74,38 @@ func _comparison(folder:String)->void:
 	get_tree().quit(int(errors>0))
 
 
+func save_with_inlay()->void:
+	var store=preload("res://game/core/storage.gd").new()
+	store.folder="user://jet-inlay-"+str(OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(store.folder)
+	for mode in 3:
+		Game.new_game("story",42)
+		Game.go("base")
+		Game.s.protection.jet=3
+		var chart:Dictionary=Game.s.world.atlas
+		if mode:
+			chart.inlays={"14":{"room":"R027","via":"key","depth":111,"day":1,"district":0}}
+		if mode==2:
+			chart.chapters={"6":{"choice":0,"day":1}}
+			Game.Keepsakes.learn(Game.s,6,0)
+			chart.tuned_inlay=14
+		check(Game.start_dive(),"Deploy rig with ratchet "+str(mode))
+		var pilot:=Dive.new()
+		add_child(pilot)
+		pilot.set_physics_process(false)
+		pilot.sync_save()
+		var expected:float=[1.5,1.68,1.9][mode]
+		check(is_equal_approx(pilot.jet_fuel,expected),"Full rated tank")
+		check(store.write(1,Game.s,true),"Write full tank at rated capacity")
+		var restored:Dictionary=store.load_slot(1)
+		check(is_equal_approx(restored.get("dive",{}).get("jet",-1.),expected),"Read full tank without clamping")
+		Game.s.dive.jet=expected+.01
+		check(not store._valid(Game.s),"Reject excess fuel")
+		pilot.free()
+	for file in DirAccess.get_files_at(store.folder):DirAccess.remove_absolute(store.folder.path_join(file))
+	DirAccess.remove_absolute(store.folder)
+
+
 func _ready()->void:
 	Game.test_mode=true
 	for arg in OS.get_cmdline_user_args():
@@ -146,6 +178,7 @@ func _ready()->void:
 		check(absf(refill*DT-seconds)<DT*2,"Grounded recovery with delay")
 		print("FLIGHT ",JSON.stringify({"level":level,"tank":capacity,"metres":snappedf(climb,.01),"refill":snappedf(refill*DT,.01)}))
 	d.free()
+	save_with_inlay()
 	await Sound.shutdown()
 	print("JET · %d checks | %d failed"%[checks,errors])
 	get_tree().quit(int(errors>0))

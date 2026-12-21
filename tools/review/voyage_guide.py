@@ -1,4 +1,4 @@
-"""Build the M16 offline chapter finder and the pack's UTF-8 projection guide.
+"""Build the M17 offline chapter finder and the pack's UTF-8 projection guide.
 
 Input: JSON written by tests/voyage_index.tscn after validating the .akrep.
 """
@@ -32,20 +32,20 @@ def build(path, dest, replays):
     with (dest/'Chapters.csv').open('w', encoding='utf-8-sig', newline='') as f:
         csv.writer(f).writerows([header, *data])
     highlights = []
-    for term in ['蛛丝里的灯', '精调 · 石肺', '解冻花弦', '回声凿壁', '逆转螺旋', '炉前取鳞', '精调 · 鸣晶刃',
+    for term in ['风琴焙坊', '冰卵', '星镜', '双月星盘', '侧切钻冠', '复绕绞盘', '均压气阀', '昨日的餐桌', '最后的领航员', '蛛丝里的灯', '精调 · 石肺', '解冻花弦', '回声凿壁', '逆转螺旋', '炉前取鳞', '精调 · 鸣晶刃',
                  '余烬列车', '唤潮螺', '负城巨螯', '焰心果', '断层吞掘者', '制作名单', '新星球着陆']:
         row = next((r for r in data if term in r[3]), None)
         if row:
             highlights.append(row)
     runtime = clock(run['frames'])
     lines = [
-        '深渊厨房 · 地心美食    |    穿过十六层    |    '+run['version'],
+        '深渊厨房 · 地心美食    |    横穿深渊    |    '+run['version'],
         '',
-        '01  穿过十六层 · 从坠机到星海    '+runtime+'    '+str(len(rows))+' 章',
+        '01  横穿深渊 · 从坠机到星海    '+runtime+'    '+str(len(rows))+' 章',
         '从新档录制的自动操作路线，按正常战斗、交易、下潜和经营规则运行。部分菜单由程序快速选择。',
         '在同版本游戏中按 F8、选片、回车。也可按 I 或将单独下载的 .akrep 拖入录像舱。',
         '空格暂停，+ / - 切换 0.25 至 8 倍速。点播放栏的片名选章，滚轮翻页，左右键换章。',
-        '时间条跳到章节起点。R 从头开始，Esc 返回片库。请使用 M16 同版本游戏。',
+        '时间条跳到章节起点。R 从头开始，Esc 返回片库。请使用 M17 同版本游戏。',
         '剧情中主厨推绞盘或乘车去井口。飞船留在着陆坡，完成修复和剧情后才升空。',
         '无尽模式在片尾后开始，包含星图、着陆、飞船换井、首次下潜、晚市和次日清晨。',
         '',

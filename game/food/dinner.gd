@@ -17,6 +17,9 @@ const Post = preload("res://game/food/convoy_post.gd")
 const BentoArt = preload("res://game/food/bento_art.gd")
 const WildTray = preload("res://game/food/wild_tray.gd")
 const Platter = preload("res://game/food/platter.gd")
+const Hint=preload("res://game/food/shift_hint.gd")
+const CHECKOUT:=Rect2(1121,665,303,130)
+const TOOL_AREA:=Rect2(1141,679,250,99)
 const Tool = preload("res://game/food/utensil.gd")
 const Sign = preload("res://game/food/style_sign.gd")
 const Suppers = preload("res://game/core/shore_suppers.gd")
@@ -61,6 +64,8 @@ var cards: Array[Ticket] = []
 var seat_tags: Array[Label] = []
 var seat_buttons: Array[Button] = []
 var payments: Array[Label] = []
+var guidance:Hint
+var checkout:Tool
 var serve: Tool
 var tea: Tool
 var speed: Tool
@@ -107,7 +112,7 @@ func _build() -> void:
 		Breeze.backplate(layer, Rect2(16, 580, 1090, 215))
 	var report_banner := stage == "report" and (bool(shift.d.report.market) or not _m5_receipt(shift.d.report).is_empty())
 	if stage == "report" and not report_banner:
-		Breeze.backplate(layer, Rect2(1121, 665, 303, 130))
+		Breeze.backplate(layer, CHECKOUT)
 	else:
 		Breeze.backplate(layer, Rect2(1121, 580, 303, 215))
 	layer.add_child(Art.new(stage, shift.d.slots.size()))
@@ -125,6 +130,9 @@ func _build() -> void:
 		if is_instance_valid(boat_slip):y=int(boat_slip.position.y)+113
 		tray=WildTray.new()
 		tray.attach(layer,shift,y,_taste)
+	guidance=Hint.new()
+	var action:=_begin if stage=="prep" else _finish if stage=="report" else _choose
+	guidance.attach(layer,is_instance_valid(signboard),action)
 	_refresh()
 
 
@@ -282,7 +290,8 @@ func _prep() -> void:
 	var help:="敲铃营业   ·   Enter 或空格\n接单后自动烹饪、上菜、收款。"
 	if shift.d.weather!=Shift.Weather.CLEAR:
 		help="机库停运   ·   Enter 或空格\n"+Shift.Weather.caption(shift.d.weather,false)
-	open = Tool.new().make(layer, "open", caption, Rect2(1141, 679, 250, 99), _begin, help)
+	open = Tool.new().make(layer, "open", caption, TOOL_AREA, _begin, help)
+	_expand_action(open)
 	if shift.d.weather!=Shift.Weather.CLEAR:open.caption.add_theme_font_size_override("font_size",24)
 	if Game.s.world.has("continent"):
 		open_help = help
@@ -460,7 +469,8 @@ func _begin() -> void:
 
 
 func _service() -> void:
-	serve = Tool.new().make(layer, "serve", "接单", Rect2(1141, 679, 250, 99), _choose, "优先招待最着急的客人   ·   空格\n正在烹饪时可预排下一份。")
+	serve = Tool.new().make(layer, "serve", "接单", TOOL_AREA, _choose, "优先招待最着急的客人   ·   空格\n正在烹饪时可预排下一份。")
+	_expand_action(serve)
 	var seconds:=11 if shift.d.report.get("tasting_style")==0 else 8
 	tea = Tool.new().make(layer, "tea", "", Rect2(1143, 611, 118, 57), _tea, "敬茶   ·   T\n等餐的客人耐心增加 %d 秒，每晚一次。"%seconds)
 	speed = Tool.new().make(layer, "speed", "", Rect2(1273, 611, 118, 57), _speed, "切换营业速度   ·   X    1 / 2 / 3 倍")
@@ -482,8 +492,16 @@ func _menu(page: String) -> void:
 	Game.menu_requested.emit(page)
 
 
+func _leaving()->bool:
+	return stage=="service" and shift.d.report.served+shift.d.report.lost>=shift.d.report.total
+
+
 func _choose(index := -1) -> void:
 	if stage != "service":
+		return
+	if _leaving():
+		guidance.feedback()
+		_refresh()
 		return
 	if shift.choose(index):
 		_refresh()
@@ -526,7 +544,7 @@ func _orders() -> void:
 	if shift.all_seats_clear() and shift.d.shuttle.phase != "away":
 		var phase: String = shift.d.shuttle.phase
 		var status := "登舰" if phase == "docked" else "起飞" if phase == "lift" else "关舱"
-		serve.update(status, true)
+		serve.update(status, false)
 		serve.caption.modulate = Art.GLASS
 		serve.figure.modulate = Color.WHITE
 		var symbol := serve.figure as UI.PixelIcon
@@ -535,6 +553,11 @@ func _orders() -> void:
 			symbol.queue_redraw()
 			UI.tip(serve.button,"接驳艇离港后自动结账。")
 		serve.button.accessibility_name = status
+	elif _leaving():
+		serve.update("送客",false)
+		serve.caption.modulate=Art.GLASS
+		serve.button.accessibility_name="送客"
+		UI.tip(serve.button,"客人离席后自动结账")
 	else:
 		serve.update("已接" if booked else "接单", next < 0 or booked)
 	tea.update("×%d" % shift.d.tea, next < 0 or shift.d.tea < 1)
@@ -610,7 +633,7 @@ func _report() -> void:
 		UI.icon(trade, "fuel", Vector2(26, 20), 2.3)
 		Art.soft(UI.label(trade, "明早黑市", Rect2(56, 3, 214, 34), 20, Art.BRIGHT))
 		UI.tip(trade, "灰帽商人将在营地出售少量燃料。")
-		var banner := UI.layer(layer, Rect2(1134, 630, 276, 40))
+		var banner := UI.layer(layer, Rect2(1134, 625, 276, 40))
 		banner.name = "ShoreReceipt"
 		UI.icon(banner, m5.icon, Vector2(26, 20), 2.3)
 		var heading := Art.soft(UI.label(banner, "", Rect2(56, 3, 214, 34), 19, m5.color))
@@ -628,7 +651,19 @@ func _report() -> void:
 		var heading := Art.soft(UI.label(banner, "", Rect2(58, 6, 214, 46), 21, m5.color))
 		_figure(heading, m5.title, 21)
 		UI.tip(banner, m5.tip)
-	Tool.new().make(layer,"close","收摊",Rect2(1141,679,250,99),_finish,"进入第 %d 天   ·   Enter" % (int(Game.s.day)+1))
+	checkout=Tool.new().make(layer,"close","收摊",TOOL_AREA,_finish,"进入第 %d 天   ·   Enter" % (int(Game.s.day)+1))
+	_expand_action(checkout)
+
+
+func _expand_action(tool:Tool)->void:
+	# Keep the little sun and title anchored to the artwork, but let
+	# the whole visible plate accept clicks, including its right rim.
+	var area:=CHECKOUT
+	if stage!="report":
+		area.position.y=669
+		area.size.y=CHECKOUT.end.y-area.position.y
+	tool.button.position=area.position-tool.position
+	tool.button.size=area.size
 
 
 func _m5_receipt(r: Dictionary) -> Dictionary:
@@ -782,13 +817,18 @@ func _refresh() -> void:
 	if stage == "service":
 		yeast.text = "+%d" % r.yeast
 		_orders()
+	guidance.update(stage,shift,_leaving())
 
 
 func _process(delta: float) -> void:
 	if closing or is_queued_for_deletion():
 		return
 	if Game.settings.hints != hints:
-		_build()
+		# Replacing a pressed Button loses its matching release.
+		hints=Game.settings.hints
+		UI.refresh_hints(layer)
+		_refresh()
+	guidance.advance(delta,stage,shift,_leaving())
 	var elapsed := minf(delta, 0.25) * (float(shift.d.speed) if stage == "service" else 1.0)
 	stage_time += elapsed
 	room.animate(elapsed)
@@ -855,6 +895,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif key == KEY_X: _speed()
 			else: return
 		"report":
-			if key in [KEY_ENTER, KEY_KP_ENTER] and stage_time > 0.2: _finish()
+			if key in [KEY_ENTER, KEY_KP_ENTER]: _finish()
 			else: return
 	get_viewport().set_input_as_handled()

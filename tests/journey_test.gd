@@ -95,6 +95,8 @@ func _stories()->void:
 	check(Game.move_district(5) and Game.s.world.law_seed==Game.s.seed_id,"Physical law identity survives movement")
 	_reload()
 	_fresh()
+	# Hold the geology prerequisite constant while choosing chip vs shell.
+	Game.s.world.atlas.cores={"1":26,"2":58}
 	for i in [2,4,6]:
 		Game.s.protection={"bit":i-1}
 		var id:String=J.TRACKS[J.DRILLS[i]][0]

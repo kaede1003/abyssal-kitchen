@@ -24,12 +24,19 @@ var queue: Array[String] = []
 var last_save := 0.0
 var changing := false
 var running := false
+# Focus suspension owns only the pause it acquired. Never dismiss the
+# player's own menu, settings, or a replay transport on focus return.
+var focus_hold:=false
+var focus_indicator:Control
+var away_seconds:=0.
+var save_on_suspend:=false
 var replay
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if Game.PlayClock.eligible(self):Game.play_clock=Game.PlayClock.new()
 	get_tree().auto_accept_quit = false
+	get_window().focus_entered.connect(_focus_returned)
 	# Godot 4.7.2 Linux release fails to detach signals from embedded PopupPanels.
 	if OS.has_feature("linux") and OS.has_feature("release") and DisplayServer.get_name() == "X11":
 		get_window().gui_embed_subwindows = false
@@ -74,6 +81,7 @@ func _mount(to: String) -> void:
 func transition(to: String) -> void:
 	if Game.replay_playing or changing:
 		return
+	_focus_returned()
 	changing = true
 	if Game.play_clock:Game.play_clock.flush()
 	pad.clear()
@@ -143,6 +151,8 @@ func _physics_process(_dt:float)->void:
 
 
 func _process(delta: float) -> void:
+	if focus_hold or save_on_suspend:
+		_tick_focus(delta,get_window().has_focus())
 	if Game.replay_playing:return
 	if Game.play_clock:Game.play_clock.frame(self)
 	if changing or get_tree().paused:
@@ -164,6 +174,7 @@ func _process(delta: float) -> void:
 
 func show_menu(id: String="pause") -> void:
 	if Game.replay_playing:return
+	_focus_returned()
 	if id=="replays" and replay:
 		replay.open_library()
 		return
@@ -250,11 +261,54 @@ func _notification(what: int) -> void:
 		return
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
 		quit_game()
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
-		if Game.replay_playing or (replay and replay.opened):return
-		if Game.play_clock:Game.play_clock.suspend()
-		if Game.playing and not Game.test_mode and not changing:
-			if Game.settings.autopause and phase in ["dive","dinner"] and not get_tree().paused:
-				show_menu()
-			else:
-				checkpoint()
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED]:
+		_focus_returned()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+		if not Game.test_mode:_focus_lost(what==NOTIFICATION_APPLICATION_PAUSED)
+
+
+func _focus_lost(suspending:=false)->void:
+	if Game.replay_playing or (replay and replay.opened):return
+	if Game.play_clock:Game.play_clock.suspend()
+	if not Game.playing or changing:return
+	# Short-lived screenshot overlays used to synchronously serialize an
+	# entire planet and open a manual pause menu inside the focus callback.
+	if suspending:
+		checkpoint()
+		save_on_suspend=false
+	elif not focus_hold and not get_tree().paused:
+		save_on_suspend=true
+	if not Game.settings.autopause or phase not in ["dive","dinner"] or get_tree().paused:return
+	focus_hold=true
+	away_seconds=0.
+	get_tree().paused=true
+
+
+func _tick_focus(delta:float,focused:bool)->void:
+	# Some capture utilities return focus to the Window without a matching
+	# application event. Poll only while we own a pending focus operation.
+	if focused:
+		_focus_returned()
+		return
+	away_seconds+=delta
+	if focus_hold and away_seconds>=.45 and not is_instance_valid(focus_indicator):
+		focus_indicator=UI.panel(self,Rect2(500,10,440,45),Color("122a38f2"),Color("508c90"),7)
+		focus_indicator.z_index=66
+		focus_indicator.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		UI.label(focus_indicator,"已暂停 · 切回游戏自动继续",Rect2(10,0,420,45),20,UI.MINT,UI.CENTER)
+	if save_on_suspend and away_seconds>=1.:
+		save_on_suspend=false
+		if Game.playing and not changing and not Game.replay_playing:checkpoint()
+
+
+func _focus_returned()->void:
+	away_seconds=0.
+	save_on_suspend=false
+	if not focus_hold:return
+	focus_hold=false
+	if is_instance_valid(focus_indicator):
+		focus_indicator.hide()
+		focus_indicator.queue_free()
+		focus_indicator=null
+	if Game.replay_playing or (replay and replay.opened) or is_instance_valid(menu):return
+	get_tree().paused=false

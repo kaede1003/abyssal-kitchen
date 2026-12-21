@@ -57,7 +57,52 @@ static func _stand(c:CanvasItem,p:Vector2,kind:int,color:Color)->void:
 	_dot(c,at-Vector2(0,1),Vector2(5,1),color)
 
 
+static func _crossing(events,d,c:CanvasItem,cam:Vector2,t:float)->void:
+	var at:Vector2i=events.cell(events.current)
+	var reach:int=events.task.reach
+	var direction:=signi(reach)
+	var tint:Color=TINT[events.current.kind]
+	var egg:bool=events.current.id=="cargo"
+	var carrying:bool=egg and events.task.stage>0
+	for i in range(absi(reach)+1):
+		var cell:=at+Vector2i(i*direction,0)
+		if not events._visible(d,cell):continue
+		var pos:Vector2=(d.center_of(cell)-cam).round()
+		if not WINDOW.has_point(pos):continue
+		if d.cave.solid(cell.x,cell.y):
+			_dot(c,pos+Vector2(0,7),Vector2(7,1),tint.darkened(.36))
+			if sin(i-t*4.)>.4:_spark(c,pos+Vector2(direction*3,7),tint)
+			continue
+		# Transparent crystal over a dark lip. A glint races along the
+		# unbroken ledge, reversing once the cargo has been retrieved.
+		var edge:=pos+Vector2(0,11)
+		_dot(c,edge,Vector2(20,3),INK)
+		_dot(c,edge-Vector2.DOWN,Vector2(20,1),tint)
+		_dot(c,edge+Vector2(0,1),Vector2(20,1),Color(tint,.43))
+		for k in [-7,3]:
+			var x:Vector2=edge+Vector2(k,0)
+			if egg:
+				var size:float=2.+posmod(i*7+k,4)
+				_dot(c,x+Vector2(0,size*.5),Vector2(2,size),tint.darkened(.41))
+				_dot(c,x+Vector2(0,1),Vector2(1,2),WHITE)
+			else:
+				_dot(c,x,Vector2(4,4),Color("8d5440"))
+				_dot(c,x-Vector2(0,1),Vector2(4,1),HONEY)
+		var drift:=direction*(-1 if carrying else 1)
+		_dot(c,edge+Vector2((int(t*47)%20-10)*drift,-1),Vector2(4,1),WHITE)
+		if i not in [0,absi(reach)]:continue
+		if not egg and i==0:continue
+		_stand(c,pos,events.current.kind,tint)
+		_halo(c,pos,tint,16.+sin(t*4.))
+		c.draw_arc(pos,9.,PI*.08,PI*.92,14,tint,1.3)
+		if i>0 and not carrying:
+			_icon(c,MARKS[events.current.kind],pos-Vector2(0,1.+sin(t*2)),16)
+			_spark(c,pos-Vector2(0,13+sin(t*3.)),HONEY)
+		elif i==0:_spark(c,pos-Vector2(0,4),tint)
+
+
 static func paint(events,d,c:CanvasItem,cam:Vector2,t:float)->void:
+	if events.task.has("reach"):_crossing(events,d,c,cam,t)
 	for item:Dictionary in events.nodes:
 		if item.done:continue
 		var spot:=Vector2i(item.x,item.y)
@@ -162,6 +207,17 @@ static func foreground(events,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	var here:Vector2=d.actor-cam
 	var spot:=Vector2i(item.x,item.y)
 	var p:Vector2=d.center_of(spot)-cam
+	if task.has("reach"):
+		var panel:Dictionary=events.signal_view(d,107 if item.id=="cargo" else 118)
+		events.Paths.display(c,here,panel,t,tint)
+		if item.id=="cargo" and not task.stage:return
+		if item.id=="lens":
+			for side in [-1,1]:
+				var center:Vector2=here+Vector2(side*23,-30)
+				var dial:int=task.a if side<0 else task.b
+				_dial(c,center,(dial-1)*PI*.5,0. if item.native else -PI*.5,.29)
+				if side==panel.aim.x:_spark(c,center-Vector2(0,16),tint)
+			return
 	if item.id in ["rescue","cargo"]:
 		_follower(d,c,here,t,item.id=="rescue",tint)
 		if item.id=="cargo":
