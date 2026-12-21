@@ -133,6 +133,17 @@ func _valid(value: Variant) -> bool:
 	if value.day < 1 or value.biome not in range(3) or value.clues not in range(4) or value.repaired not in range(4):
 		return false
 	if value.get("tide_shell",0) not in range(4) or value.get("tide_target",1) not in range(1,17):return false
+	if not preload("res://game/world/weapon_fracture.gd").valid(value.dive.get("fractures",[])):return false
+	if value.dive.has("prepared"):
+		if not is_same(value.dive.prepared,true) or not value.world.get("atlas") is Dictionary:return false
+		if not is_same(value.world.atlas.get("gulf"),true) or value.world.get("district") not in [13,15,18,23]:return false
+	if value.dive.has("wind"):
+		var wind:Variant=value.dive.wind
+		if not wind is Dictionary or not value.world.get("atlas") is Dictionary or not is_same(value.world.atlas.get("gulf"),true):return false
+		var pause:Variant=wind.get("brace",0.)
+		if not (pause is float or pause is int) or not is_finite(pause) or pause<0. or pause>.6:return false
+		for axis in ["x","y","next"]:
+			if not wind.get(axis) is int or wind[axis]<(-512 if axis=="x" else 0) or wind[axis]>1024:return false
 	var trail:Variant=value.dive.get("guard_trail",{})
 	if not trail is Dictionary:return false
 	var rest:Variant=trail.get("rest",0.)

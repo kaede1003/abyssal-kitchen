@@ -329,7 +329,9 @@ func _draw()->void:
 		draw_rect(Rect2(776,232+int(448.0*first/rows.size()),5,int(448.0*8/rows.size())),TEAL)
 	_text(395,729,Game.s.planet+"    ·    "+("暮色" if Game.s.evening else "白昼"),19,FOG,627)
 	if rows.is_empty():
-		_paragraph(344,"从这里下井一次，就能收到本区的巢穴方位。",FOG)
+		if page==2 and Game.s.world.get("sites",{}).has("layout"):
+			_paragraph(344,L10n.t("本区没有深层巢穴。可到其他矿区追猎。"),FOG)
+		else:_paragraph(344,"从这里下井一次，就能收到本区的巢穴方位。",FOG)
 		return
 	var data:Dictionary=rows[selected]
 	var badge:String=data.get("icon","relic")
@@ -357,7 +359,7 @@ func _draw()->void:
 				var other:Dictionary=Trials.manifest(Game.s)[selected-5]
 				var crew:Dictionary=Boats.manifest(Game.s)[selected-5]
 				_paragraph(y+14,"%s %d 米   或   %s %d 米"%[D.NAMES[crew.port],crew.y,D.NAMES[other.port],other.y],TEAL)
-			elif selected==4:_paragraph(y+24,"巢兽在特定遗迹出没。开箱后可唤醒，击败任意一种即可。",TEAL)
+			elif selected==4:_paragraph(y+24,L10n.t("在 80 米以下的大型遗迹开箱，再按 N 或点封印。"),TEAL)
 			else:_paragraph(y+24,"深层观测能找出穿越碎石带的时机。",TEAL)
 			_text(846,571,"记忆已修复" if data.done else "尚未解读",21,GOLD)
 	elif page==7:
@@ -399,7 +401,7 @@ func _draw()->void:
 		_text(846,353,_location(data.x)+"     ·     地下 %d 米"%data.y,23,TEAL)
 		y=_paragraph(406,data.hint)
 		if page==2:
-			y=_paragraph(y+6,"开箱后唤醒  ·  "+data.trait,TEAL)
+			y=_paragraph(y+6,L10n.t("开箱后按 N 或点封印")+"  ·  "+data.trait,TEAL)
 			var part:=Game.Commissions.wreck_part(Game.s,data.id)
 			if part!="" and Game.s.world.district==0:
 				_text(846,618,"委托物资可换"+Game.item_name(part),20,TEAL)

@@ -187,7 +187,9 @@ func _field_kin() -> void:
 		d.advance(DT,0,true,false,Vector2.DOWN)
 	var f = d.fauna
 	var g = f.free_guard
-	check(g.count()==1 and d.summon_guard(),"Conch calls the lantern")
+	check(g.count()==1 and not d.summon_guard() and g.count()==1,"First conch saved for a deep ruin")
+	check(preload("res://tests/warden_ruin.gd").enter(d),"Cable reaches a deep ruin")
+	check(d.summon_guard() and g.count()==0,"Conch calls the lantern")
 	if g.active.is_empty():return
 	var warned := false
 	var armed := false
@@ -199,15 +201,17 @@ func _field_kin() -> void:
 		if _kin().is_empty() or _kin()[0].state!="charge":continue
 		armed = true
 		break
-	check(armed and warned,"Free guardian launches from the excavated shaft")
+	check(armed and warned,"Free guardian launches in a deep hall")
 	if not armed:return
 	var m: Dictionary = _kin()[0]
 	var at: Vector2 = m.p
 	var remaining: float = m.timer
+	var perch: Vector2 = d.actor
 	check(m.wild_kin and not f.boss_active and not f.guardian.wake,"Independent owner")
 	_reload()
 	f = d.fauna
 	g = f.free_guard
+	check(d.actor.is_equal_approx(perch),"Tether restores the diver in the hall")
 	if _kin().is_empty() or g.active.is_empty():
 		check(false,"Field kin reload")
 		return

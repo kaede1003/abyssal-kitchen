@@ -100,8 +100,11 @@ static func _ram(f,m:Dictionary,d,dt:float)->void:
 		d.view.burst(end,WARM,13,63)
 		d.view.quake(2.4)
 		Voice.play(Voice.RAM,"attack",m.p,d.actor)
-		m.weak=true
-		_begin(m,"dazed",.42 if clipped else 1.26)
+		# Counter only after clearing the return wave. Tanking it gives
+		# the ram time to recover its stance, just like a body hit.
+		m.weak=not clipped
+		if clipped:_begin(m,"retreat",.73)
+		else:_begin(m,"dazed",1.26)
 		return
 	if m.phase=="rush":
 		var delta:float=m.facing*dt*(236. if m.variant==0 else 194.)*(1.19 if m.get("feral",false) else 1.)

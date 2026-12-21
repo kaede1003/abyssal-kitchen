@@ -22,6 +22,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 	var precise:=id=="pulse"
 	var targets: Array=[]
 	var hits: Array=[]
+	var walls:={}
 	var lines:=PackedVector2Array()
 	var extent:float=gun.reach+(gun.chain_distance if id=="arc" else 0.0)*(gun.count-1)
 	for m in f.mobs:
@@ -38,11 +39,15 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 			if part.z>0:targets.append({"m":m,"p":center,"r":part.z})
 	if not ranged:
 		_swing(f,gun,origin,direction,targets,hits,lines,assisted)
+		if hits.is_empty() and "fracture" in d:
+			d.fracture.contact(d,gun,origin,origin+direction*gun.reach,.05,walls)
 	else:
 		var count:int=gun.count if id=="scatter" else 1
 		for i in count:
 			var bias:=0.0 if count==1 else lerpf(-gun.spread,gun.spread,float(i)/(count-1))
-			_ray(f,gun,origin,direction.rotated(bias),targets,hits,lines,assisted,precise)
+			var axis:=direction.rotated(bias)
+			if _ray(f,gun,origin,axis,targets,hits,lines,assisted,precise) and "fracture" in d:
+				d.fracture.contact(d,gun,origin,origin+axis*gun.reach,.5 if precise else .05,walls)
 		if id=="arc" and not hits.is_empty():
 			_chain(f,gun,targets,hits,lines,assisted)
 	resolve(f,gun,hits,origin)
@@ -60,6 +65,7 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 			if "convoy" in d:d.convoy.on_shot(d,ray.normalized(),ray.length())
 			if "wilds" in d:d.wilds.on_shot(d,ray.normalized(),ray.length())
 			if "reef" in d:d.reef.on_shot(d,ray.normalized(),ray.length())
+	if not walls.is_empty():d.fracture.apply(d,gun,walls)
 	Sound.fx({"blade":"swing","pulse":"shoot","scatter":"blast","lance":"charge","arc":"seal"}[id])
 	if d.view.has_method("weapon_fx"):
 		d.view.weapon_fx(gun,direction,lines)
@@ -75,9 +81,12 @@ static func resolve(f,gun:Dictionary,hits:Array,origin:Vector2,spent:=false)->bo
 	# A projectile keeps its launch interval, even after swapping hands.
 	# The same volley applies to gem procs; rocks and bombs have none.
 	var previous:float=f.volley_period
+	var old_rank:int=f.volley_rank
+	f.volley_rank=clampi(gun.get("level",1),1,4)
 	f.volley_period=gun.cooldown
 	var result:=_apply(f,gun,hits,origin,spent)
 	f.volley_period=previous
+	f.volley_rank=old_rank
 	return result
 
 
@@ -196,7 +205,7 @@ static func intersection(origin:Vector2, direction:Vector2, length:float, center
 
 
 static func _ray(f, gun: Dictionary, origin: Vector2, direction:Vector2,
-		targets:Array, hits:Array, lines:PackedVector2Array, assisted:bool, precise:=false) -> void:
+		targets:Array, hits:Array, lines:PackedVector2Array, assisted:bool, precise:=false) -> bool:
 	var tip:Vector2=f.dive.rope.clip(origin,origin+direction*gun.reach,f.SENSOR) if precise else f._trace(origin,direction,gun.reach)
 	var length:=origin.distance_to(tip)
 	var contacts: Array=[]
@@ -216,6 +225,7 @@ static func _ray(f, gun: Dictionary, origin: Vector2, direction:Vector2,
 	_line(f.dive,lines,origin,tip,true,assisted)
 	if precise and hits.is_empty() and not f.boss_active and "life" in f.dive and f.dive.life:
 		f.dive.life.pulse_cue(f.dive,origin,tip)
+	return seen.size()<=gun.pierce
 
 
 static func _chain(f,gun:Dictionary,targets:Array,hits:Array,lines:PackedVector2Array, assisted:bool) -> void:

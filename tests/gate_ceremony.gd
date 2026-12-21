@@ -35,12 +35,20 @@ func _ready()->void:
 	_place(cell+Vector2i(4,0))
 	for n in Elites.HOMES:await _encounter(n,cell)
 	var f=d.fauna
-	for i in 4:await _den(i)
 	var unit:Dictionary=Elites.spawn(f,26,cell)
 	f._damage(unit,1,false)
 	check(f.aftermath.gates.cues.size()==1,"Ambushing an elite also wakes its den")
 	f.clear_aftermath()
 	check(f.aftermath.gates.cues.is_empty(),"Reset clears all visual references")
+	d.free()
+	# The single-basin legacy fixture has no large deep rooms. Exercise
+	# the actual survey and its three seals on a continental chart.
+	Game.new_game("story",42)
+	Game.s.gear.rope=4
+	Game.go("base")
+	check(Game.start_dive(),"Start deep den fixture")
+	_mount()
+	for i in 4:await _den(i)
 	d.free()
 	await Sound.shutdown()
 	print("GATE CEREMONY · %d checks | %d failed | %d stills" % [checks,failures,captured])
@@ -146,14 +154,15 @@ func _den(i:int)->void:
 	d.caches.clear()
 	var start:=false
 	if i<3:
-		# Insert an already opened chest solely while checking summon. The
-		# battle and the death then run in the same chamber as the elites.
-		var chest:=Dive.tile_at(d.actor)
-		d.hearth.rooms[key]={"chest":chest,"dir":1,"state":{"open":true,"looted":true}}
-		f.dens.dens=[{"id":Dens.IDS[i],"room":key,"rank":i,"title":Dens.TITLES[i],"hint":Dens.TACTICS[i],
-			"variant":0,"trait":Dens.TRAITS[i][0],"reward":Dens.REWARDS[i],"done":false}]
+		var room:Dictionary=d.hearth.rooms[f.dens.dens[i].room]
+		check(room.origin.y>=Dens.MIN_ROOF,"Deep hall for "+key)
+		room.state.open=true
+		room.state.looted=true
+		for x in range(11):
+			for y in range(4):
+				d.cave._put(room.chest.x-x*room.dir,room.chest.y-y,"air")
+		_place(room.chest-Vector2i(room.dir,0))
 		start=f.call_hunt()
-		d.hearth.rooms.erase(key)
 	else:
 		start=f.dens.start(f,d.actor,{"title":"逆火铸钟鳐","hint":"收绳躲横波"})
 	check(start,key+" summon")
@@ -162,7 +171,7 @@ func _den(i:int)->void:
 	var m:Dictionary=f.dens.active
 	check(m.hp==m.total and m.elapsed>.18,key+" undisturbed first pose")
 	await _shot(key+"-1")
-	var kills:=int(Game.s.stats.kills)
+	var kills:=int(Game.s.stats.get("kills",0))
 	m.hp=0
 	if i==3:m.fins=[0,0]
 	f._defeat(m)

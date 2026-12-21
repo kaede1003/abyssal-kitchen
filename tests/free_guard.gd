@@ -19,19 +19,24 @@ func _ready()->void:
 	check(Game.start_dive(),"Deploy")
 	mount()
 	check(not d.summon_guard() and not d.fauna.free_guard.unlocked(),"Surface is safe")
+	_quiet("surface")
 	for i in 2200:
 		if d.depth>=16:break
 		d.advance(DT,0,true,false,Vector2.DOWN)
 	var g=d.fauna.free_guard
 	print("DEPLOY ",d.actor," depth ",d.depth," shells ",g.count()," roster ",g.selection())
 	if check(g.count()==1 and g.active.is_empty(),"First shell issued once"):
+		key(KEY_4)
+		check(g.active.is_empty() and g.count()==1 and d.hint_text==g.SHRINE_HINT,"Shallow conch use is refused")
+		check(preload("res://tests/warden_ruin.gd").enter(d),"Enter a generated deep hall")
+		_quiet("deep hall")
 		_tape()
 		for no in range(1,17):
 			_duel(no)
 		check(patterns.size()==16,"Unique attacks")
 		_resupply()
 		_travel()
-		_scout()
+		_quiet("after retreat")
 	d.free()
 	for file in DirAccess.get_files_at(Game.storage.folder):DirAccess.remove_absolute(Game.storage.folder.path_join(file))
 	DirAccess.remove_absolute(Game.storage.folder)
@@ -111,7 +116,8 @@ func _duel(no:int)->void:
 	key(KEY_4)
 	if not check(not g.active.is_empty(),"Summon "+title):return
 	var m:Dictionary=g.active
-	check(m.field_title==title and m.warden=="B%03d"%no,"Selected species")
+	check(m.field_title==title and m.warden=="B%03d"%no and m.called,"Selected species")
+	check(d.tile_at(m.p).y>=80 and m.p.distance_to(g.shrine(d))<=d.TILE*12,"Spawn inside the deep ruin")
 	check(m.p.distance_to(d.actor)>=80 and f._free(m.p) and f._visible(m.p,d.actor),"Clear arrival")
 	check(g.count()==0 and not d.summon_guard(),"Single spend")
 	check(f._targets(m,true).is_empty(),"Arrival grace")
@@ -193,31 +199,32 @@ func _travel()->void:
 	var m:Dictionary=g.active
 	var old:Vector2=m.p
 	var origin:Vector2=d.actor
-	for i in 1400:
-		if d.actor.y>origin.y+350:break
-		d.advance(DT,0,true,false,Vector2.DOWN)
-	for i in 158:f.tick(DT)
+	# Take up the real cable through the excavated approach. Keep the
+	# pilot below 60 m so the guard has a chance to catch up.
+	d.invincible=8.
+	for i in 280:
+		if origin.distance_to(d.actor)>350.:break
+		d.advance(DT,0,false,true)
+	for i in 260:
+		f.tick(DT)
+		if m.p.distance_to(old)>160. and m.p.distance_to(d.actor)<190.:break
 	check(m.wake and m.p.distance_to(old)>160. and m.p.distance_to(d.actor)<190. and f._free(m.p),"Pursues across regions")
-	g._leave(f)
-	check(g.count()==2,"Retreat grants nothing")
+	for i in 160:
+		if m.field_chasing or g.active.is_empty():break
+		d.advance(DT,0,false,true)
+	key(KEY_4)
+	check(g.active.get("field_escape",0.)>0. and g.count()==2,"First press confirms retreat")
+	key(KEY_4)
+	check(g.active.is_empty() and g.count()==2,"Second press disengages without a refund")
 
 
-func _scout()->void:
+func _quiet(label:String)->void:
 	var g=d.fauna.free_guard
-	d.elapsed=40.
-	d.vel=Vector2.ZERO
-	d.hp=d.hp_max
-	var spawned:={}
-	for x in range(-35,36):
-		var p:=Vector2(x*20+10,610)
-		if not d.fauna._free(p):continue
-		d.rope.center=p
-		d._update_position()
-		g.trail={}
+	var saved:float=d.elapsed
+	var before:int=g.count()
+	for i in 80:
+		d.elapsed=16.+21*i
 		g.tick(d.fauna,DT,false)
-		if not g.active.is_empty():
-			check(not g.active.called and g.active.field_delay>=2.5 and g.count()==2,"Free encounter with a visible warning")
-			spawned[g.active.warden]=x
-			g._leave(d.fauna)
-	print("NATURAL ",spawned)
-	check(not spawned.is_empty(),"Seeded natural encounter")
+		if not g.active.is_empty():break
+	d.elapsed=saved
+	check(g.active.is_empty() and g.count()==before,"No spontaneous encounter at "+label)

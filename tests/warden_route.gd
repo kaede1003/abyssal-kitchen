@@ -2,6 +2,9 @@ extends "res://tests/depth_events.gd"
 ## Controlled U-turns isolate cornering from weapon and ore balance. The
 ## voyage scene covers travel by player input on untouched generated caves.
 const Route=preload("res://game/world/warden_route.gd")
+const DEPTH:=80
+const CENTER:=Vector2i(6,DEPTH+5)
+var chamber:={"origin":Vector2i(0,DEPTH+1),"dir":1,"micro":false}
 var f
 var g
 
@@ -10,12 +13,18 @@ func _ready()->void:
 	Game.test_mode=true
 	Sound.set_levels(0,0,0)
 	Game.new_game("endless",43)
+	Game.s.protection={"bit":8,"lamp":3,"rod":3,"shell":3,"mask":3}
+	Game.s.gear.rope=4
 	Game.go("base")
 	check(Game.start_dive(),"Expedition")
 	mount()
 	f=d.fauna
 	g=f.free_guard
 	d.seen.fill(1)
+	# This fixed camera measures pursuit, not damage from standing still.
+	d.invincible=1.
+	# A simulated deep hall keeps the same controlled U-bend for each rig.
+	d.cave.sites.rooms.append(chamber)
 	_maze()
 	_scouting()
 	_rock_contact()
@@ -24,6 +33,7 @@ func _ready()->void:
 	for n in range(1,17):_pursuit(n)
 	_cutoff()
 	_escape()
+	_tremor()
 	d.free()
 	await Sound.shutdown()
 	print("WARDEN ROUTE · ",checks," checks | ",failures," failed")
@@ -37,8 +47,10 @@ func _tile(x:int,y:int,kind:String)->void:
 func _maze()->void:
 	for x in range(-2,16):
 		for y in range(1,12):
-			_tile(x,y,"air" if x in range(0,13) and (y in [2,9] or (x==12 and y in range(3,9))) else "rock")
-	_player(0,2)
+			# Even an unbreakable roof must not trap a winding-up shell.
+			var passage:=x in range(0,13) and (y in [2,9] or (x==12 and y in range(3,9)))
+			_tile(x,DEPTH+y,"air" if passage else ("bedrock" if y==1 else "rock"))
+	_player(0,DEPTH+2)
 
 
 func _player(x:int,y:int)->void:
@@ -56,18 +68,20 @@ func _place(n:int)->Dictionary:
 	if not g.active.is_empty():g._leave(f)
 	Game.s.tide_shell=3
 	Game.s.tide_target=n
-	if not check(d.summon_guard(),"Voluntary shallow summon B%03d"%n):return {}
+	key(KEY_4)
+	if not check(not g.active.is_empty(),"Call at a deep ruin B%03d"%n):return {}
 	var m:Dictionary=g.active
-	check(d.depth<FIRST_GIFT and g.count()==2 and m.called,"Conch usable in shallow shaft")
-	check(m.field_y==60. and m.field_floor==60.,"Terrain surface, not a virtual platform")
+	check(g.count()==2 and m.called and m.warden=="B%03d"%n,"Spend exactly one conch")
+	check(not m.wake and m.field_delay>=1. and m.p.distance_to(d.actor)>=80.,"Safe arrival")
+	check(d.tile_at(m.home).y>=80 and m.home.distance_to(d.center_of(CENTER))<=12*d.TILE,
+		"Spawn on the deep side of the ruin")
+	var floor_y:float=(DEPTH+3)*d.TILE
+	check(m.field_y==floor_y and m.field_floor==floor_y,"Terrain surface, not a virtual platform")
 	for i in 240:
 		_step()
 		if m.state=="charge":break
 	check(m.state=="charge" and m.wake,"Visible target permits charge")
 	return m
-
-
-const FIRST_GIFT:=12
 
 
 func _roundtrip(m:Dictionary)->Dictionary:
@@ -161,7 +175,7 @@ func _strike_pose()->void:
 func _pursuit(n:int)->void:
 	var m:=_place(n)
 	if m.is_empty():return
-	_player(0,9)
+	_player(0,DEPTH+9)
 	var before:Vector2=m.p
 	var far:=0.
 	var steps:=0
@@ -194,19 +208,19 @@ func _pursuit(n:int)->void:
 func _cutoff()->void:
 	var m:=_place(14)
 	if m.is_empty():return
-	_player(0,9)
+	_player(0,DEPTH+9)
 	_step()
 	check(not m.field_path.is_empty(),"Initial path")
-	_tile(12,5,"rock")
-	for y in range(3,9):_tile(9,y,"air")
+	_tile(12,DEPTH+5,"rock")
+	for y in range(3,9):_tile(9,DEPTH+y,"air")
 	for i in 480:
 		_step()
 		if not m.field_chasing or g.active.is_empty():break
 	check(not m.field_chasing and not g.active.is_empty(),"Redirect after cave-in")
 	g._leave(f)
 	m=_place(14)
-	_player(0,9)
-	_tile(12,5,"rock")
+	_player(0,DEPTH+9)
+	_tile(12,DEPTH+5,"rock")
 	for i in 160:_step()
 	check(not g.active.is_empty() and m.field_chasing,"No immediate disappearance")
 	for i in 140:_step()
@@ -218,7 +232,7 @@ func _cutoff()->void:
 func _escape()->void:
 	var m:=_place(6)
 	if m.is_empty():return
-	_player(0,9)
+	_player(0,DEPTH+9)
 	_step()
 	key(KEY_4)
 	check(not g.active.is_empty() and m.field_escape>0.,"Confirm escape")
@@ -227,9 +241,48 @@ func _escape()->void:
 	key(KEY_4)
 	check(g.active.is_empty() and g.count()==2 and Game.s.stats.get("kills",0)==0,"Escape without spend or reward")
 	check(d.summon_guard() and g.count()==1,"Immediate resummon after escape")
-	_player(0,-1)
-	for i in 66:_step()
-	check(g.active.is_empty(),"Surface retreat")
+	var prior:Dictionary=g.active.duplicate(true)
+	_player(0,59)
+	_step()
+	check(g.active.is_empty(),"Climbing into the shallows ends pursuit")
+	check(not g.restore(f,prior),"A saved chase cannot follow the diver into the shallows")
+	_player(0,DEPTH+2)
+	prior.called=false
+	check(not g.restore(f,prior),"An obsolete random encounter stays retired")
+
+
+func _tremor()->void:
+	var m:=_place(1)
+	if m.is_empty():return
+	# A forced displacement does not count as input. One deliberate tile
+	# does. Hold the pilot there and isolate the pulse from weapon damage.
+	var elapsed:float=m.brace_time
+	_player(1,DEPTH+2)
+	f.gate_drive=false
+	_step()
+	check(m.brace_time>elapsed,"Knockback cannot evade the tremor")
+	_player(0,DEPTH+2)
+	_step()
+	f.gate_drive=true
+	d.rope.center.x+=d.TILE-1
+	_step()
+	check(m.brace_time>elapsed,"A step shorter than one tile preserves the warning")
+	_player(1,DEPTH+2)
+	_step()
+	check(m.brace_time==0. and m.brace_x==d.actor.x,"Active movement restarts the warning")
+	d.invincible=0.
+	var hp:float=d.hp
+	for i in 251:g._tremor(f,m,DT)
+	check(d.hp==hp and m.brace_time>4.,"A stationary pilot gets the full warning")
+	for i in 2:g._tremor(f,m,DT)
+	check(d.hp<hp and m.brace_time<.1,"Held input alone cannot avoid the 4.2 s impact")
+	g._leave(f)
+
+
+func _refused(label:String)->void:
+	var before:int=g.count()
+	key(KEY_4)
+	check(g.active.is_empty() and g.count()==before and d.hint_text==g.SHRINE_HINT,label)
 
 
 func _scouting()->void:
@@ -239,15 +292,32 @@ func _scouting()->void:
 		_step()
 	check(g.active.is_empty(),"First day protected")
 	Game.s.mode="endless"
-	for tile:Vector2i in [Vector2i(0,2),d.cave.gate+Vector2i.UP,Vector2i(0,d.cave.depth-3)]:
+	for tile:Vector2i in [Vector2i(0,2),Vector2i(0,DEPTH+2),d.cave.gate+Vector2i.UP,Vector2i(0,d.cave.depth-3)]:
 		for x in range(tile.x,tile.x+8):_tile(x,tile.y,"air")
 		_player(tile.x,tile.y)
-		g.trail={}
 		for i in 80:
 			d.elapsed=16.+21*i
 			_step()
-			if not g.active.is_empty():break
-		if check(not g.active.is_empty(),"Natural encounter at "+str(tile)):
-			var m:Dictionary=g.active
-			check(not m.called and not m.wake and m.field_delay>=2.5 and d.actor.distance_to(m.p)>=80.,"Safe natural arrival")
-			g._leave(f)
+		check(g.active.is_empty(),"No spontaneous encounter at "+str(tile))
+	Game.s.tide_shell=3
+	_player(0,2)
+	_refused("Shallow summons do not spend a conch")
+	_player(6,79)
+	_refused("Pilot must reach the depth threshold even beside the hall")
+	_player(0,DEPTH+2)
+	chamber.micro=true
+	_refused("Miniature shrines cannot summon")
+	chamber.micro=false
+	chamber.origin.y=73
+	_refused("A shallow hall cannot resonate into a deeper tunnel")
+	chamber.origin.y=DEPTH+1
+	_player(6,DEPTH+15)
+	_refused("Deep open ground beyond the hall is not a summoning point")
+	# At exactly nine tiles the pilot resonates, but the only possible
+	# spawns in the visible outward gallery lie beyond twelve tiles.
+	for x in range(-10,5):
+		for y in range(CENTER.y-5,CENTER.y+6):
+			_tile(x,y,"air" if y==CENTER.y and x<=-3 else "rock")
+	_player(-3,CENTER.y)
+	check(g.shrine(d).is_finite() and not d.summon_guard() and g.count()==3,
+		"Out-of-range spawns are rejected without spending")

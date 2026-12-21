@@ -46,6 +46,7 @@ var mainland: Land
 var gate: Vector2i
 var vault: Vector2i
 var spawns: Array = []
+var hollows: Array = []
 var seed_id: int
 # Planet identity and underground relief have separate lifetimes. Zero means
 # the original excavated grid; never apply a new cave to old tunnel indices.
@@ -169,6 +170,10 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 		mainland.stock(self)
 		preload("res://game/world/loose_strata.gd").seed_beds(self)
 		sluice.shape(self)
+	hollows = []
+	if mainland != null and state.get("atlas",{}).get("gulf",false):
+		hollows = preload("res://game/world/wind_hollows.gd").generate(self,state)
+		preload("res://game/world/shoulder_seams.gd").distribute(self,state)
 	volume = Relief.new(_grid, width, gate, seed_id)
 	var saved: Dictionary = state.get("strata", {})
 	physics = Strata.new()

@@ -36,6 +36,7 @@ static func hint(s:Dictionary,rank:int)->String:
 static func valid(w:Dictionary)->bool:
 	var a:Variant=w.get("atlas",{})
 	if not a is Dictionary or not a.get("crosscut",false) is bool:return false
+	if not a.get("gulf",false) is bool or (a.get("gulf",false) and not a.get("crosscut",false)):return false
 	var seen:={}
 	for table:Variant in [a.get("cores",{}),w.get("core_bag",{})]:
 		if not table is Dictionary or table.size()>END+1:return false

@@ -1,5 +1,6 @@
 extends "res://tests/depth_events.gd"
-## Two dives on untouched terrain, using the normal input recorder.
+## Record the surface descent, then two branches from one prepared deep hall.
+## Only an initial checkpoint and normal input are used inside each clip.
 ## --export=<new absolute path.akrep> keeps the tape after verification.
 ## --shots=<folder> captures selected live frames with a graphics adapter.
 
@@ -7,9 +8,10 @@ const Capture=preload("res://game/replay/capture.gd")
 const Actions=preload("res://game/replay/actions.gd")
 var recorder:=Capture.new()
 var destination:=""
-var shaft:=-10
+const SHAFT:=-10
 var events:={}
 var expected:=[]
+var history:=[]
 
 
 func _ready()->void:
@@ -38,59 +40,81 @@ func _ready()->void:
 func _start()->void:
 	Game.new_game("endless",43)
 	Game.s.protection={"bit":8,"lamp":3,"rod":3,"shell":3,"mask":3,"jet":3}
-	Game.s.site_x=shaft
+	Game.s.site_x=SHAFT
 	for id in Game.s.gear:Game.s.gear[id]=4
-	Expedition.Arsenal.fit(Game.s,"pulse",["siphon","overdrive"],3)
+	Expedition.Arsenal.fit(Game.s,"pulse",["ward","overdrive"],4)
 	Game.go("base")
 	check(Game.start_dive(),"Deploy")
 	mount()
 
 
 func _journey()->void:
-	_begin("01  ·  唤潮螺与追猎")
-	for i in 600:
-		if d.depth>=13:break
+	_begin("01  ·  初获唤潮螺")
+	for i in 1200:
+		if d.depth>=15:break
 		_step(0,true,Vector2.DOWN)
-	for i in 65:_step()
-	check(d.fauna.free_guard.count()==1,"12 m gift")
-	await photo("01-conch")
-	for j in 7:
-		key(KEY_5)
-		for i in 11:_step()
-	print("REQUEST ",d.fauna.free_guard.selection()," at ",d.actor)
+	for i in 32:_step()
+	var g=d.fauna.free_guard
+	check(g.count()==1,"12 m gift")
 	key(KEY_4)
-	if check(not d.fauna.free_guard.active.is_empty(),"Summon"):
-		await _duel(true)
+	check(g.active.is_empty() and g.count()==1 and d.hint_text==g.SHRINE_HINT,"Keep shell in shallows")
+	for i in 75:_step()
+	await photo("01-conch")
 	_end()
-	d.free()
-	shaft=40
-	_start()
-	for i in 1600:
-		if d.depth>=31:break
-		_step(0,true,Vector2.DOWN)
-	for i in 1800:
-		if d.elapsed>13.3:break
-		_step(0,false,Vector2.ZERO,_aim(false) if d.fauna.combat else Vector2.ZERO)
-	print("SECOND ",d.actor," ",d.hp," depth ",d.depth," time ",d.elapsed)
+
+	# Excavate an approach outside recording. Mount the saved game exactly
+	# as the in-game player will, including the cable and actual rock holes.
+	if not check(preload("res://tests/warden_ruin.gd").enter(d),"Reach a generated deep hall"):return
 	d.sync_save()
-	d.free()
-	mount()
-	_begin("02  ·  地下偶遇")
-	for i in 250:
-		if not d.fauna.free_guard.active.is_empty():break
-		if i==62:key(KEY_SPACE)
-		_step(-1)
-	if check(not d.fauna.free_guard.active.is_empty(),"Natural"):
-		await _duel(false)
-	_end()
+	var checkpoint:=Game.s.duplicate(true)
+	for fight in [true,false]:
+		d.free()
+		Game.s=checkpoint.duplicate(true)
+		mount()
+		g=d.fauna.free_guard
+		_begin("02  ·  遗迹追猎" if fight else "03  ·  另一选择 · 甩开守卫")
+		for i in 30:_step()
+		if fight:
+			for j in 7:
+				key(KEY_5)
+				for i in 7:_step()
+		check(g.active.is_empty() and g.count()==1,"No surprise field guard")
+		print("REQUEST ",g.selection()," at ",d.actor," depth ",d.depth)
+		key(KEY_4)
+		if check(not g.active.is_empty() and g.active.called and g.count()==0,"Voluntary summon"):
+			if fight:await _duel()
+			else:await _escape()
+		_end()
 	if failures==0:
 		var path:=destination if not destination.is_empty() else ProjectSettings.globalize_path(Game.storage.folder.path_join("voyage.akrep"))
-		if check(recorder.export_to(path,"唤潮螺与地下偶遇"),recorder.failed):
+		if check(recorder.export_to(path,"唤潮螺 · 遗迹追猎与脱战"),recorder.failed):
 			_verify(path)
+
+
+func _escape()->void:
+	var g=d.fauna.free_guard
+	for i in 95:_step()
+	for i in 230:
+		_step(0,false,Vector2.ZERO,Vector2.ZERO,false,true)
+		if g.active.get("field_chasing",false):break
+	if not check(g.active.get("field_chasing",false),"Break contact before escaping"):return
+	key(KEY_4)
+	check(g.active.get("field_escape",0.)>0.,"Escape confirmation")
+	for i in 32:_step(0,false,Vector2.ZERO,Vector2.ZERO,false,true)
+	await photo("03-escape")
+	# Wildlife may fall to environmental hazards during the flight. Only
+	# compare the settlement immediately across the second button press.
+	var kills:int=Game.s.stats.get("kills",0)
+	var bag:Dictionary=Game.s.bag.duplicate()
+	key(KEY_4)
+	check(g.active.is_empty() and g.count()==0 and Game.s.stats.get("kills",0)==kills and Game.s.bag==bag,
+		"Escape without loot")
+	for i in 55:_step()
 
 
 func _begin(title:String)->void:
 	check(recorder.begin("dive"),"Capture")
+	history.append([])
 	recorder.part.title=title
 	Game.replay_sink=recorder
 
@@ -98,13 +122,19 @@ func _begin(title:String)->void:
 func _end()->void:
 	Game.replay_sink=null
 	print("END ",d.actor," ",d.hp," ticks ",recorder.part.ticks," kills ",Game.s.stats.get("kills",0))
-	expected.append([d.actor,d.hp,Game.s.stats.get("kills",0)])
+	expected.append(_result())
 	check(recorder.seal(),"Seal")
 
 
-func _step(move:=0,down:=false,mine:=Vector2.ZERO,shot:=Vector2.ZERO,jet:=false)->void:
+func _step(move:=0,down:=false,mine:=Vector2.ZERO,shot:=Vector2.ZERO,jet:=false,reel:=false)->void:
 	d.jet_held=jet
-	d.advance(DT,move,down,false,mine,shot)
+	d.advance(DT,move,down,reel,mine,shot)
+	history.back().append(_sample())
+
+
+func _sample()->Array:
+	var g=d.fauna.free_guard
+	return [d.actor,d.hp,g.count(),g.active.get("warden",""),g.active.get("p"),g.active.get("hp"),g.active.get("state")]
 
 
 func _aim(boss:bool)->Vector2:
@@ -124,46 +154,35 @@ func _aim(boss:bool)->Vector2:
 	return target
 
 
-func _duel(called:bool)->void:
+func _duel()->void:
 	var m:Dictionary=d.fauna.free_guard.active
-	check(m.called==called,"Summoned and natural encounters must stay distinct")
+	check(m.warden=="B008" and m.called,"Called the hart")
 	print("START ",m.field_title," ",m.warden," p ",m.p," player ",d.actor," hp ",m.hp)
 	var left:float=d.actor.x
 	var right:=left
 	var pursuit:=0.
 	var walked:=0.
 	events={}
-	for i in 1850:
+	var home:Vector2=d.actor
+	var side:=signi(int(home.x)-SHAFT*d.TILE)
+	for i in 2400:
 		if d.hp<=0 or d.fauna.free_guard.active.is_empty():break
+		if d.hp<d.hp_max*.53 and i%60==0:key(KEY_1)
+		var reel:bool=i>=175 and i<440 and d.actor.distance_to(home)<563.
+		var jet:bool=not reel and i%173 in range(38,61)
+		if not reel and i%173==28:key(KEY_SPACE)
 		var move:=0
-		var jet:=false
-		if called:
-			if i in [78,204,445,677,971,1126]:key(KEY_SPACE)
-			move=-1 if i<52 or (i>=166 and i<236) or (i>=432 and i<770) else 1
-			if i<21 or i>=52 and i<78 or i>=135 and i<166:move=0
-			if i>=500 and i<618:move=1 if i<532 else 0
-			if i>770:move=1 if d.actor.x<-330 else (-1 if d.actor.x>-130 else 0)
-			if i>=971:move=-1 if i<1010 or i>1110 else 1
-			if i>=1380:move=1 if i<1445 or i>1610 else -1
-			jet=i in range(219,231) or i in range(537,554) or i in range(728,741) or i in range(980,994)
-		else:
-			if i in [28,155,315,450,780]:key(KEY_SPACE)
-			move=1 if i>28 and i<81 or i>260 and i<416 or (i>555 and i<650) else -1
-			if i>=81 and i<155:move=0
-			if i>=511 and i<638:move=1 if d.actor.x<789 else (-1 if d.actor.x>808 else 0)
-			jet=i in range(199,218) or i in range(454,472) or i in range(711,726)
-		var attack:=i>168 and (i%103<53 or i>496)
-		if called:attack=i>211 and (i%160<26 or i>1030)
-		# Cut through the lower ledge after the return jump. The hart
-		# can follow through the pilot's shaft or break its own opening.
-		var bore:bool=called and i>=815 and i<1025 and d.actor.y<709.
-		var shot:=_aim(i>295) if attack else Vector2.ZERO
+		if i>440:
+			var gap:float=(d.actor.x-home.x)*side
+			var destination_x:float=-135. if i%200<100 else 53.
+			move=side*signi(roundi(destination_x-gap)) if absf(destination_x-gap)>11. else 0
+		var attack:bool=i>=115 and not reel and (i<175 or i%112<63 or i>950)
+		var shot:=_aim(true) if attack else Vector2.ZERO
 		var from:Vector2=m.p
-		if bore:_step(0,true,Vector2.DOWN)
-		else:_step(move,false,Vector2.ZERO,shot,jet)
+		_step(move,false,Vector2.ZERO,shot,jet,reel)
 		left=minf(left,d.actor.x)
 		right=maxf(right,d.actor.x)
-		var tag:="02" if called else "03"
+		var tag:="02"
 		if i==14:await photo(tag+"-arrival")
 		if m.state=="charge" and not events.has("cast"):
 			events.cast=i
@@ -175,10 +194,10 @@ func _duel(called:bool)->void:
 		if gait=="walk":walked+=m.p.distance_to(from)
 		if m.field_chasing:
 			pursuit+=m.p.distance_to(from)
-			if pursuit>(68. if called else 37.) and not events.has("chase"):
+			if pursuit>68. and not events.has("chase"):
 				events.chase=i
 				await photo(tag+"-chase")
-			if called and pursuit>305. and not events.has("shaft"):
+			if pursuit>305. and not events.has("shaft"):
 				events.shaft=i
 				await photo(tag+"-shaft")
 		elif events.has("chase") and not events.has("catch"):
@@ -202,17 +221,21 @@ func _duel(called:bool)->void:
 	check(m.hp<=0 and d.hp>0,"Real victory")
 	check(right-left>145.,"Travel")
 	check(events.has("ground") and events.has("jet") and events.has("adds"),"Movement and escorts")
-	if called:
-		check(events.has("leap") and walked>30.,"A ground guardian runs and leaps")
-		check(events.has("catch") and events.has("shaft") and m.p.y-m.home.y>220.,"Pursuit across two ledges")
-	for i in 82:_step()
+	check(events.has("leap") and walked>30.,"A ground guardian runs and leaps")
+	check(events.has("catch") and events.has("chase"),"Pursuit through the approach")
+	for i in 110:_step()
+
+
+func _result()->Array:
+	var g=d.fauna.free_guard
+	return [d.actor,d.hp,Game.s.stats.get("kills",0),g.count(),g.active.get("warden",""),Game.s.bag.duplicate()]
 
 
 func _verify(path:String)->void:
 	var tape:=Capture.Tape.new()
 	if not check(tape.open(path),"Read replay"):return
 	Game.replay_playing=true
-	for i in 2:
+	for i in expected.size():
 		var clip:=tape.get_part(i)
 		d.free()
 		Game.s=clip.state
@@ -220,6 +243,7 @@ func _verify(path:String)->void:
 		mount()
 		var idx:=0
 		var held:Array=[]
+		check(clip.ticks==history[i].size(),"Every recorded input advances the simulation once")
 		for frame in clip.ticks:
 			while idx<clip.events.size() and clip.events[idx][0]==frame:
 				var row:Array=clip.events[idx]
@@ -227,10 +251,11 @@ func _verify(path:String)->void:
 					check(false,"Invalid event")
 					return
 				if row[1]=="d":held=row[2]
-				elif row[1]=="dive":Expedition.Track.command(d,row[2])
+				elif row[1]=="dive":check(Expedition.Track.command(d,row[2]),"Dispatch recorded action")
 				idx+=1
 			Expedition.Track.step(d,held)
+			if not check(_sample()==history[i][frame],"Diverged at clip %d frame %d"%[i+1,frame]):break
 		print("VERIFY ",i+1," ",d.actor," ",d.hp," kills ",Game.s.stats.get("kills",0))
-		check(d.actor==expected[i][0] and d.hp==expected[i][1] and Game.s.stats.get("kills",0)==expected[i][2],"Same end state")
+		check(idx==clip.events.size() and _result()==expected[i],"Same inputs, pilot, rewards and field state")
 	Game.replay_playing=false
 	tape.close()

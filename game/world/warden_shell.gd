@@ -51,7 +51,7 @@ static func pose(b,d,m:Dictionary,dt:float)->void:
 	if m.state=="charge" and dt>0.:
 		r.floor=_bed(d,m.p)
 		var base:float=r.floor-RADIUS*r.scale
-		m.p.y=move_toward(m.p.y,base,dt*228.)
+		m.p=Travel._sweep(d,m.p,Vector2(m.p.x,move_toward(m.p.y,base,dt*228.)))
 		r.fold=clampf((b.fraction-.03)/.87,0.,1.)
 		r.thump=.42*sin(PI*smoothstep(.63,.97,b.fraction))
 	var g:=Travel._state(m,2)

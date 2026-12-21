@@ -85,6 +85,9 @@ class SurveyTip extends Control:
 			return ""
 		var p: Vector2 = at / 3.0 + dive.view.cam
 		if not dive.surveyed(dive.tile_at(p)):return ""
+		if "current" in dive:
+			var wind:=preload("res://game/world/wind_art.gd").tip(dive,p)
+			if not wind.is_empty():return wind
 		if "lifeboat" in dive:
 			var sos:=str(dive.lifeboat.tip(dive,p))
 			if not sos.is_empty():return sos
@@ -302,7 +305,7 @@ func _tooltips() -> void:
 			target.tooltip_text = ""
 		return
 	if _regions.has("conch"):
-		_regions.conch.tooltip_text = "4  唤潮螺  ·  在地下召唤守卫\n手采晶矿或击败精英可补充唤潮螺"
+		_regions.conch.tooltip_text = "4  唤潮螺  ·  在地下 80 米以深的大型遗迹召唤守卫\n手采晶矿或击败精英可补充唤潮螺"
 		_regions.conch_target.tooltip_text = "5  切换召唤目标"
 	_regions.chef.tooltip_text = "主厨机器人    ·    C 人物装备"
 	_regions.medals.tooltip_text = "星港勋章    ·    H 成就"
@@ -317,7 +320,7 @@ func _tooltips() -> void:
 		sector_prefix=Game.Districts.NAMES[int(Game.s.world.district)]+"  ·  "
 	_regions.position.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x
 	_regions.minimap.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图"
-	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    按住 F 喷气 · 落地补充\n喷气 %d 级    剩余 %.2f 秒    满载 %.2f 秒" % [dive.rope.length / 20.0, int(Game.attr("rope")),dive.jet_grade,dive.jet_fuel,dive.JET_CAPACITY]
+	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    按住 F 喷气 · 落地补充\n喷气 %d 级    剩余 %.2f 秒    满载 %.2f 秒" % [dive.rope.length / 20.0, ceili(dive.rope.max_length/20.),dive.jet_grade,dive.jet_fuel,dive.JET_CAPACITY]
 	var gun:Dictionary=dive.weapon_stats()
 	var values:="%d × %d"%[gun.power,gun.count] if gun.id=="scatter" and not gun.has("mode") else str(gun.power)
 	var extras:=PackedStringArray()

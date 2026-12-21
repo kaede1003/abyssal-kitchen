@@ -60,6 +60,7 @@ func _workshop()->void:
 	check(Game.attr("rope")==220,"Vanilla range before installation")
 	check(not Rig.boost(Game,0) and not Rig.build(Game,0),"No fitting on a shallow save")
 	s.stats.deepest=100
+	s.world.atlas.erase("gulf")
 	s.world.atlas.erase("crosscut")
 	var camp:=Camp.new()
 	camp.size=UI.RECT.size
@@ -132,6 +133,7 @@ func _roundtrip()->void:
 	check(is_equal_approx(Rig.cutter(Game.s,Vector2.LEFT),1.85),"Paid cutter")
 	Game.finish_dive(true,166)
 	check(Rig.power(Game.s)==-1 and is_equal_approx(Rig.cutter(Game.s,Vector2.LEFT),1.5),"Death spends a charge")
+	Game.s.world.atlas.erase("gulf")
 	Game.s.world.atlas.erase("crosscut")
 	check(Game.attr("rope")==220 and Rig.cutter(Game.s,Vector2.RIGHT)==1. and Rig.regulator(Game.s,140)==1.,"Inactive world has no bonuses")
 	Game.new_game("endless",9999)

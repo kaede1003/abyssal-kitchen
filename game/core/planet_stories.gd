@@ -206,6 +206,13 @@ static func _place(cell:Vector2i)->String:
 	return "%s%d 格，深 %d 米"%["东" if cell.x>0 else "西",absi(cell.x),cell.y]
 
 
+# A retrofitted chart can have too few intact deep rooms. Only once the
+# local chart exists can its gate guardian stand in for a missing species.
+static func _absent_den(s:Dictionary,id:String)->bool:
+	if not s.world.get("sites",{}).has("layout"):return false
+	return not Dens.routes(s).any(func(den):return den.id==id)
+
+
 static func _describe(s:Dictionary,item:Dictionary,ports:Array,task:Array)->void:
 	var action:String=task[0]
 	var arg:Variant=task[1]
@@ -217,6 +224,8 @@ static func _describe(s:Dictionary,item:Dictionary,ports:Array,task:Array)->void
 	if task[2]>=0:
 		item.port=port
 		item.field=D.NAMES[port]
+	if action=="hunt" and s.world.district==port and _absent_den(s,arg):
+		action="guard"
 	match action:
 		"law":
 			item.hint=Laws.NAMES[arg]+"，"+Laws.CHALLENGES[arg]+"。"
@@ -274,6 +283,7 @@ static func _describe(s:Dictionary,item:Dictionary,ports:Array,task:Array)->void
 			var p:=Vector2i(Cave.vault_column(seed_id,true),size.y-24)
 			_locate(item,p,stops)
 			item.hint="集齐三条情报，击败本区古门守卫。"+_place(p)+"。"
+			if task[0]=="hunt":item.hint=L10n.t("没有对应巢穴。集齐三条情报，击败本区古门守卫。")+_place(p)+"。"
 		"visit":
 			item.field="餐厅"
 			item.hint=["同一晚接待星际客人并端上一道鲜货。","接待星际客人，整晚没有食客离席。",
@@ -348,7 +358,7 @@ static func _satisfied(s:Dictionary,ports:Array,task:Array,dinner:bool)->bool:
 			var chamber:Dictionary=w.get("sites",{}).get("progress",{}).get("R002",{})
 			return chamber.get("open",false) and chamber.get("looted",false)
 		"event":return w.get("expeditions",{}).has(arg)
-		"hunt":return w.get("hunt_marks",{}).has(arg)
+		"hunt":return w.get("hunt_marks",{}).has(arg) or (s.get("boss_dead",false) and _absent_den(s,arg))
 		"elite":return w.get("elites",{}).get(str(arg),0)>0
 		"bed":return w.get("salvage",{}).has(Routes.BEDS[arg])
 		"guard":return s.boss_dead

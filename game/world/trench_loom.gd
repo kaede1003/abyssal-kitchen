@@ -73,6 +73,15 @@ func stop(side:int,inner:=false)->Vector2:
 	return origin+Vector2(side*layout[k+(2 if inner else 1)],-layout[k])*TILE
 
 
+func deck_level(p:Vector2)->float:
+	var level:=INF
+	for side:int in [-1,1]:
+		var end:=stop(side)
+		if side*(p.x-origin.x)< -9 or side*(p.x-end.x)>12:continue
+		if absf(p.y-end.y)<absf(p.y-level):level=end.y
+	return level
+
+
 func rail(d,drop:float)->float:
 	var delta:Vector2=d.actor-origin
 	for side:int in [-1,1]:

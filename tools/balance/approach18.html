@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>首次接通前的下潜路线 · 深渊厨房 M18</title>
+<style>
+:root{color-scheme:dark;--night:#0b1624;--well:#111f31;--line:#2a3d52;--fog:#aec2d3;--ink:#ebf3f3;--old:#ffc179;--now:#61e1cc;--warn:#ff9c93}
+*{box-sizing:border-box}
+body{margin:auto;padding:24px clamp(16px,4vw,56px) 48px;max-width:1400px;background:var(--night);color:var(--ink);font:15px/1.65 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(25px,3vw,39px);letter-spacing:.01em;line-height:1.34;margin:20px 0 8px}h2{font-size:21px;line-height:1.45}
+p,small,footer{color:var(--fog)}small,footer{font-size:13px}a{color:inherit;text-underline-offset:4px}b,strong{font-weight:650;color:var(--ink)}
+.old{color:var(--old)}.now{color:var(--now)}.warn{color:var(--warn)}[hidden]{display:none!important}
+.top,.legend,nav,form,.tools,label,.bar,.pair{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top,.bar{justify-content:space-between}.top{border-bottom:1px solid var(--line);padding-bottom:12px;font-size:14px}.top svg{width:42px;height:42px}.logo{letter-spacing:.07em}
+nav{gap:18px;color:var(--fog)}nav a{text-decoration:none}nav a:hover{color:var(--now)}.legend{gap:18px;font-size:13px}.legend span:before{content:"";width:21px;border-top:3px solid currentColor;display:inline-block;vertical-align:middle;margin-right:6px}.legend .old:before{border-top-style:dashed}
+form{padding:22px 0;gap:10px 20px}label{gap:8px;color:var(--fog);font-size:14px}select,button{background:var(--well);color:var(--ink);padding:7px 10px;border:1px solid #46617a;border-radius:5px;font:inherit;max-width:100%;cursor:pointer}select{padding-right:4px}option{color:var(--ink)}input{accent-color:var(--now);cursor:pointer}input[type=checkbox]{height:17px;width:17px;margin:0}button:hover,select:hover{border-color:var(--now)}
+:focus-visible{outline:2px solid var(--now);outline-offset:3px}
+#score{background:linear-gradient(100deg,#122d3e,var(--well));border-block:1px solid #35586a;padding:20px 24px}
+#score h2{font-size:17px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);margin:18px 0 14px;gap:18px}.metric{border-left:2px solid #456779;padding-left:16px}.metric:first-child{border-color:var(--now)}
+.metric .pair{gap:6px;font-size:clamp(18px,2.1vw,28px);font-weight:bold;line-height:1.5}.metric .pair i{font:normal 15px/1 sans-serif;color:var(--fog)}
+#insight{color:var(--ink);border-top:1px solid #365064;padding-top:14px}#status{margin-top:12px}#loss:not(:empty){margin-top:4px}
+section{margin-top:36px;scroll-margin-top:20px}.note{font-size:14px;margin:8px 0 12px}
+.columns{display:grid;grid-template-columns:minmax(300px,.95fr) minmax(0,1.9fr);gap:36px;align-items:start}
+.chart{padding-right:24px;border-right:1px solid var(--line)}.chart select{font-size:14px;width:100%;margin-top:4px}.chart svg{width:100%;height:350px;display:block;background:linear-gradient(#122439,#0e1b2d);margin:12px 0 6px}
+#scrub{display:grid;grid-template-columns:1fr 75px;gap:12px;text-align:right}#scrub input{width:100%;min-width:0}
+.chart .legend{justify-content:space-between;gap:8px;margin-top:6px}#trackClip{margin-top:8px;display:block}
+.tools select{font-size:14px}.scroll{overflow:auto;max-width:100%;margin:12px 0}
+table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:14px;text-align:right}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--fog);text-align:inherit;background:var(--well);font-size:13px}
+th:first-child,td:first-child{text-align:left}tbody tr:hover, .focus{background:#172b3e}
+#profile td,#profile th{padding:7px 8px}#profile td:nth-child(2){width:38%;min-width:84px}
+i.stem{display:block;background:currentColor;height:6px;margin:3px 0;border-radius:0 1px 1px 0}tr.deep{background:#13283c}
+#profile tr.deep:hover{background:#1b354b}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:38px}
+details{margin-top:12px}summary{color:var(--now);cursor:pointer}li{margin-bottom:6px}
+#ledger .scroll{max-height:520px}#ledger th{position:sticky;top:0;z-index:1}#ledger tr:nth-child(3n+1) td{border-top:2px solid #567289}
+#ledger td:first-child{position:sticky;left:0;background:var(--night)}#ledger th:first-child{left:0;z-index:2}#ledger .loot{white-space:normal;min-width:220px;max-width:300px;text-align:left}
+#ledger tr.fail td{color:var(--warn)}#ledger td{padding:8px}#ledger button{padding:3px 5px;min-width:105px}
+footer{border-top:1px solid var(--line);margin-top:28px;padding-top:12px}
+@media(max-width:1000px){.columns{gap:22px;grid-template-columns:280px minmax(0,1fr)}.chart{padding-right:16px}.metric{padding-left:10px}.split{gap:18px}.metrics{gap:10px}.top nav{display:none}.metric .pair{gap:4px}.metric small{font-size:12px}}
+@media(max-width:840px){.columns,.split{grid-template-columns:minmax(0,1fr)}.chart{padding:0;border:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px}.chart figure{order:-1}.chart svg{margin:0}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.metric .pair{font-size:22px}.split{gap:30px}#score{padding:16px}.bar{gap:6px}form{gap:8px 12px}}
+@media(max-width:540px){body{font-size:14px}.top{padding-bottom:8px}.top svg{width:36px;height:36px}form label:first-child{width:100%}form select{flex:1;min-width:0}form label:nth-child(2),form label:nth-child(3){flex:1 1 auto}form label{font-size:13px}#score{padding:14px 10px}.metrics{gap:14px 6px}.metric{padding-left:7px}.metric .pair{font-size:clamp(15px,4.6vw,21px);gap:3px}.metric .pair i{font-size:12px}.metric p{font-size:12px}.legend{font-size:12px}.chart{display:block}.chart svg{margin:10px auto 0}.chart .legend{margin:8px auto}.note{font-size:13px}.tools select{font-size:13px}.tools{gap:6px}h2{font-size:19px}th,td{padding:7px 6px}#profile td,#profile th{font-size:13px;padding:6px}.columns{gap:30px}section{margin-top:28px}}
+</style>
+<header>
+<div class="top">
+<div class="pair logo">@@ICON@@ <b>深渊厨房</b> <span class="now">M18</span> 下潜盲测</div>
+<nav><a href="#routes">路线与分层</a><a href="#cost">时间与代价</a><a href="#ledger">逐趟记录</a><a href="#method">测试方法</a></nav>
+</div>
+<h1>抵达任务点前，少直挖了多久？</h1>
+<p id="intro"></p>
+</header>
+<form id="filters">
+<label>矿区<select id="goal" aria-label="矿区与任务"></select></label>
+<label>地质号<select id="seed" aria-label="地质号"><option value="0">全部</option></select></label>
+<label>对照<select id="control"><option value="base">M17 探索</option><option value="direct">M18 直行</option></select></label>
+<label><input id="matched" type="checkbox" checked>只比较双方都接通的路线</label>
+</form>
+<main>
+<div id="score" aria-live="polite"></div>
+<p id="status"></p><p class="warn" id="loss"></p>
+<small id="boss"></small>
+<div id="analysis">
+<section class="columns" id="routes">
+<div class="chart">
+<div>
+<h2>从井口出发</h2>
+<p class="note">选一条路线，拖动时间轴看偏离井口的距离。纵轴为深度，横轴已放大。</p>
+<select id="track" aria-label="对照路线"></select>
+<div class="legend" id="position"></div>
+<small id="trackClip"></small>
+</div>
+<figure>
+<div id="plot"></div>
+<label id="scrub"><input aria-label="下潜时刻" id="clock" type="range" min="0" step="1"><output for="clock" id="stamp"></output></label>
+</figure>
+</div>
+<div>
+<div class="bar"><h2>每一层探索了多少？</h2>
+<div class="tools">
+<select id="unit" aria-label="划分方式"><option value="bands">每 20 米</option><option value="habitats">16 个生境</option></select>
+<select id="low" aria-label="起始深度"><option value="0">全深度</option><option value="100">101 米起</option><option value="160">161 米起</option></select>
+<select id="measure" aria-label="分层指标"></select>
+</div></div>
+<p id="scale" class="note"></p>
+<div class="scroll" tabindex="0"><table id="profile"></table></div>
+<p class="note" id="balance"></p>
+<small id="basis"></small>
+</div>
+</section>
+<section class="split" id="cost">
+<div>
+<h2>给两边相同的时间</h2>
+<p class="note" id="time"></p>
+<div class="scroll" tabindex="0"><table id="equal"></table></div>
+<small>每对取两边停表前最后一个共同采样点，包含起点和末帧。中途每半秒采样一次，不外推任何一方停表后的行程。</small>
+</div>
+<div>
+<h2>从下井到停表</h2>
+<p class="note">每趟均值计入实走、揭雾、氧气与生命的变化。返航只核对收成，计时不含返航。</p>
+<div class="scroll" tabindex="0"><table id="risk"></table></div>
+<small id="returns"></small>
+</div>
+</section>
+<section>
+<h2>少按了向下钻，是否改成了横着钻？</h2>
+<p class="note" id="side"></p>
+<div class="scroll" tabindex="0"><table id="work"></table></div>
+<small>全程钻头输入含空按。M17 没有采集横钻接触与破块数，缺测项用横杠表示。M18 直行组核实每一帧钻头输入均为直挖。</small>
+</section>
+<section>
+<h2>到底带回了什么？</h2>
+<p class="note">仅统计已核实返航的清单。普通仓库净增包含返航提炼岩芯和矿样所得，不能与背包件数相加。图鉴特产单独入库。</p>
+<div class="scroll" tabindex="0"><table id="haul"></table></div>
+</section>
+</div>
+<section id="ledger">
+<h2>全部尝试</h2>
+<p class="note">保留当前矿区和地质号下三组的全部记录，含失败。点矿区名可定位到这趟路线。向右滚动查看风险与返航清单。</p>
+<div class="scroll" tabindex="0"><table>
+<thead><tr><th>矿区 · 地质</th><th>组别</th><th>结果</th><th>用时 秒</th><th>直挖 秒</th><th>接触 秒</th><th>破块</th><th>实走格</th><th>新亮格</th><th>跨度 米</th><th>最低生命</th><th>余氧</th><th>用绳峰值 米</th><th>返航</th><th>带回物资</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+</section>
+<section id="method">
+<h2>测试方法与边界</h2>
+<ul>
+<li>从 M17 故事录像提取首次进入矿区时的井口存档，复用出发装备和补给。每个矿区替换地质编号，三组使用同一份起点。录像只提供起始状态，之后由控制器在游戏中独立操作。</li>
+<li>四份存档来自同一颗故事星球。钻头、绳索和氧气瓶均已升至 4 级。中段两区没有深井改装，终章两区三件改装均为 1 级，落星口另有一次绞盘超充。不同矿区间的速度差也受到装备影响。</li>
+<li>M17 保留井内随机首领。M18 全深度取消井内随机首领，改为主动挑战。大型地图的 80 米以下大型遗迹可吹响唤潮螺，另有遗迹封印和剧情古门。本次控制器不召唤首领，也不解封。可切换「M18 直行」比较相同首领规则下的两种路线。</li>
+<li id="recheck" hidden></li>
+<li>控制器能读取角色状态、任务卡的目标深度、周围已照亮的通行情况与当前风向提示。它看不到种子、未亮地形、任务坐标、怪物、物品、矿床与掉落。探索组会试探岔口，有风向提示时主动跟随，并尝试钻开亮区里看得见的岩壁。直行组跳过主动探路，保留避险、反击和纠偏。</li>
+<li>从井口到首次按互动键接通任务为止，每秒 60 帧，最长 120 秒。死亡、中断、超时均保留。随后尝试直接返航核对清单，不做后续机关，不计任务报酬。固定策略的小样本只能反映这些路线的可行性，无法估算完整通关时长或真人的选择比例。</li>
+<li>直挖输入指钻头正向下且没有左右操纵的帧。接触指其中有钻掘进度或发生破块的帧。两者之差包括空按和钻不动的帧。实走格按角色中心进入的地下格去重，反复折返只算一次。横向跨度取最东与最西的位置差。</li>
+<li>新亮格扣除出发时已有视野，照明可越过角色足迹。覆盖率分母为全层地图格，含没到过的地方和未开凿岩石，剔除地表与底边。按每趟独立地图汇总分子和分母后相除。轨迹图连线只表示两次采样之间的位置变化。</li>
+</ul>
+</section>
+</main>
+<footer id="foot"></footer>
+<script>
+"use strict";
+const D=@@DATA@@;
+const $=k=>document.getElementById(k);
+const f=(v,p=1)=>v.toLocaleString("zh-CN",{minimumFractionDigits:p,maximumFractionDigits:p});
+const num=v=>f(v,0), pct=(n,d)=>d?f(n/d*100,2)+"%":"—";
+const esc=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const signed=(x,p=1)=>(x>0?"+":"")+f(x,p);
+const named=t=>D.goals[t.goal][0]+" · "+t.relief;
+const state=t=>t.arrived?"已接通":({"approach timeout":"超时","death or recovery":"遇险"})[t.status]||"中断";
+const compare=(a,b)=>'<span class="old">'+a+'</span><i>→</i><span class="now">'+b+'</span>';
+const old=()=>$("control").value==="base"?"M17 探索":"M18 直行";
+const option=(el,text,value)=>el.add(new Option(text,value));
+let active,filtered;
+function head(names){return "<thead><tr>"+names.map(t=>"<th>"+t+"</th>").join("")+"</tr></thead>";}
+function row(cells,cls=""){return '<tr class="'+cls+'">'+cells.map(t=>"<td>"+t+"</td>").join("")+"</tr>";}
+function combined(label,key,precision=1,scale=1,equal=false){
+ const vals=active.arms.map(s=>(equal?s.equal:s)[key]/s.n/scale);
+ return row([label,...vals.map(v=>f(v,precision)),signed(vals[1]-vals[0],precision)]);
+}
+function drawOverview(){
+ const [a,b]=active.arms;
+ const per=60*a.n;
+ function metric(title,key,sub,div=per,prec=1){
+   return '<div class="metric"><p>'+title+'</p><div class="pair">'+compare(f(a[key]/div,prec),f(b[key]/div,prec))+'</div><small>'+sub+'</small></div>';
+ }
+ const sec=(s,k)=>f(s[k]/60,2);
+ const sum=k=>"合计 "+sec(a,k)+" → "+sec(b,k)+" 秒";
+ const quicker=active.pairs.filter(([i,j])=>D.runs[j].frames<D.runs[i].frames).length;
+ const more=active.pairs.filter(([i,j])=>D.runs[j].walked>D.runs[i].walked).length;
+ const less=active.pairs.filter(([i,j])=>D.runs[j].straight<D.runs[i].straight).length;
+ const paired=$("matched").checked;
+ const text=paired?quicker+" 对接通更快":"未接通的行程也按停表时间统计，不能把短时失败解读为提速";
+ $("score").innerHTML='<div class="bar"><h2>'+a.n+' 对路线 · 每趟平均</h2><div class="legend"><span class="old">'+old()+'</span><span class="now">M18 探索</span></div></div>'+
+ '<div class="metrics">'+metric("直挖输入 · 秒","straight",sum("straight"))+metric("实际钻岩 · 秒","contact",sum("contact"))+
+ metric("向下破块 · 格","broken","合计 "+num(a.broken)+" → "+num(b.broken)+" 格",a.n)+
+ metric(paired?"首次接通 · 秒":"停表用时 · 秒","frames",sum("frames"))+'</div>'+
+ '<p id="insight">每趟直挖输入 <b>'+signed((b.straight-a.straight)/per,2)+' 秒</b>，实际钻岩 <b>'+signed((b.contact-a.contact)/per,2)+' 秒</b>，实走 <b>'+signed((b.walked-a.walked)/a.n)+' 格</b>。'+less+' 对直挖时间更短，'+more+' 对走过更多格。'+text+'。</p>';
+}
+const fields={new:"新增视野",walked:"实际走过",straight:"直挖输入",contact:"实际钻岩",broken:"向下破块",span:"横向跨度",walk:"累计横移",frames:"停留时间"};
+function measures(){
+ const current=$("measure").value;
+ $("low").hidden=$("unit").value!=="bands";
+ $("measure").replaceChildren();
+ for(const [key,title] of Object.entries(fields)){
+   if($("unit").value==="bands"||["new","walked"].includes(key))option($("measure"),title,key);
+ }
+ if([...$("measure").options].some(o=>o.value===current))$("measure").value=current;
+}
+function profile(){
+ const unit=$("unit").value, field=$("measure").value, bands=unit==="bands";
+ const cover=["new","walked"].includes(field), seconds=["frames","straight","contact"].includes(field);
+ const suffix=cover?"%":seconds?" 秒":field==="broken"?" 格":" 米";
+ const rows=Object.keys(active.arms[0][unit]).filter(k=>!bands||+k>=+$("low").value).map(k=>{
+   const pair=active.arms.map(s=>s[unit][k]);
+   const label=bands?(+k+1)+"–"+(pair[0].end+1):D.habitats[k];
+   const values=pair.map(r=>cover?(r.area?r[field]*100/r.area:0):r[field]/r.n/(seconds?60:1));
+   return {k,label,pair,values};
+ });
+ const top=Math.max(.01,...rows.flatMap(r=>r.values));
+ const bar=(v,i)=>'<i class="stem '+(i?"now":"old")+'" style="width:'+v*100/top+'%"></i>';
+ const render=({k,label,pair,values})=>{
+   const cells=[label,values.map(bar).join(""),...values.map((v,i)=>cover?pct(pair[i][field],pair[i].area):f(v,2))];
+   cells.push(...pair.map(r=>cover?num(r[field])+" / "+num(r.area):f(r[field]/(seconds?60:1),seconds||suffix===" 米"?1:0)));
+   return row(cells,bands&&k>=160?"deep":"");
+ };
+ const column=cover?"格数 / 总格":"合计"+suffix;
+ $("profile").innerHTML=head([bands?"深度 米":"生境",fields[field]+(cover?"":" 均值"+suffix),old(),"M18 探索","对照"+column,"新版"+column])+
+   "<tbody>"+rows.map(render).join("")+"</tbody>";
+ $("scale").innerHTML='<span class="old">上条 '+old()+'</span>　<span class="now">下条 M18 探索</span>　横轴 0–'+f(top,2)+suffix+'。';
+ const total=(i,k)=>rows.reduce((n,r)=>n+r.pair[i][k],0);
+ const fraction=i=>pct(total(i,field),total(i,"area"));
+ const measure=i=>cover?fraction(i):f(total(i,field)/(seconds?60:1),2)+suffix;
+ const wins=rows.filter(r=>r.values[1]>r.values[0]).length,loses=rows.filter(r=>r.values[1]<r.values[0]).length;
+ const summary=field==="span"?"":"所选范围"+(cover?"覆盖率":"合计")+" "+measure(0)+" → "+measure(1)+"。";
+ $("balance").textContent=rows.length?summary+fields[field]+"提高 "+wins+" 层，降低 "+loses+" 层，持平 "+(rows.length-wins-loses)+" 层。":"该范围没有记录。";
+ $("basis").textContent=(cover?"覆盖率包含整层未走过的岩壁与未抵达区域。向右可查去重格数和分母。":"每趟均值包含未到达的零值，向右可查合计。")+
+  (bands?"蓝底为 161 米起。停留和钻掘按角色深度计，实走和视野按所在格计。":"同一生境可能分布在不同深度。");
+}
+function drawTrack(reset=false){
+ const [i,j]=active.pairs[+$("track").value];
+ const runs=[D.runs[i],D.runs[j]], clock=$("clock");
+ if(reset)clock.value=clock.max=Math.max(...runs.map(r=>r.samples.length))-1;
+ const frame=+clock.value*30,last=Math.max(...runs.map(r=>r.frames));
+ const samples=runs.map(t=>t.samples.slice(0,+clock.value+1));
+ const all=runs.flatMap(t=>t.samples);
+ const extent=Math.max(5,Math.ceil(Math.max(...all.map(s=>Math.abs(s[10])))/5)*5);
+ const mx=Math.max(20,Math.ceil(Math.max(...all.map(s=>s[1]))/20)*20);
+ const x=dx=>168+dx*112/extent, y=d=>30+d*286/mx;
+ let graph='<svg role="img" aria-label="两条实际下潜轨迹" viewBox="0 0 310 350"><g fill="#afc7dc" font-size="12" text-anchor="middle">';
+ for(let m=0;m<=mx;m+=20){
+   graph+='<path d="M40 '+y(m)+'H297" stroke="#293f55"/><text x="21" y="'+(y(m)+4)+'">'+m+'</text>';
+ }
+ for(const dx of [-extent,0,extent]){
+   graph+='<path d="M'+x(dx)+' 30 V316" stroke="#4a637b" stroke-dasharray="2 4"/><text x="'+x(dx)+'" y="19">'+(dx?signed(dx,0)+" m":"井口")+'</text>';
+ }
+ graph+='<text x="168" y="339">西　←　横向位移　→　东</text></g>';
+ samples.forEach((path,n)=>{
+   const pos=path.at(-1);
+   graph+='<g class="'+(n?"now":"old")+'"><polyline points="'+path.map(s=>x(s[10]).toFixed(1)+","+y(s[1]).toFixed(1)).join(" ")+'" fill="none" stroke="currentColor" stroke-width="'+(n?"2.2":"3.5")+'" '+(n?'':'stroke-dasharray="5 4"')+'/>'+
+    '<circle cx="'+x(pos[10])+'" cy="'+y(pos[1])+'" r="'+(n?3:5)+'" fill="currentColor" stroke="#08131e"/></g>';
+ });
+ $("plot").innerHTML=graph+"</svg>";
+ $("stamp").textContent=f(Math.min(frame,last)/60,2)+" 秒";
+ $("position").innerHTML=samples.map((s,n)=>'<span class="'+(n?"now":"old")+'">'+(n?"M18 探索":old())+' · '+s.at(-1)[1]+' 米</span>').join("");
+ $("trackClip").textContent="已停表的一侧保留末帧。"+runs.map((t,n)=>(n?"M18 探索":old())+" "+f(t.frames/60,2)+" 秒"+state(t)).join("，")+"。";
+}
+function cost(){
+ const [a,b]=active.arms, hdr=head(["每趟平均",old(),"M18 探索","差值"]);
+ $("time").textContent="取各对路线共同经历的时段，平均 "+f(a.equal.frames/60/a.n,2)+" 秒。比较在同一时刻抵达的深度和实际踏过的格数。";
+ const same=[["深度 米","depth"],["直挖 秒","straight",2,60],["接触 秒","contact",2,60],["破块 格","broken"],["实走 格","walked"],["新亮 格","new"],["跨度 米","span"],["剩余生命","hp"],["剩余氧气","oxygen"]];
+ $("equal").innerHTML=hdr+"<tbody>"+same.map(([n,k,p,d])=>combined(n,k,p,d,true)).join("")+"</tbody>";
+ const usage=[["实走 格","walked"],["新亮 格","new"],["跨度 米","span"],["累计横移 米","walk"],["乘风 秒","riding",2,60],["生命损耗","damage"],["氧气消耗","drain"],["剩余氧气","oxygen"],["用绳峰值 米","peak_rope"]];
+ $("risk").innerHTML=hdr+"<tbody>"+usage.map(args=>combined(...args)).join("")+"</tbody>";
+ $("returns").textContent="最低生命 "+f(a.lowest_hp)+" → "+f(b.lowest_hp)+"。医疗包净消耗 "+a.med+" → "+b.med+"，氧气罐 "+a.air+" → "+b.air+"。";
+ $("side").textContent="M18 探索组共进入气流 "+b.rides+" 次，中途离开后重新进入另计。"+b.prepared+" / "+b.n+" 趟在停表前获得任务助力。";
+ if("up_frames" in b)$("side").textContent+="受困上钻输入共 "+f(b.up_frames/60,2)+" 秒，实际切岩 "+f(b.up_contact/60,2)+" 秒，向上破坏 "+b.up_broken+" 格。";
+ const work=active.arms.map((s,i)=>{
+   const per=60*s.n,direct=i===0&&$("control").value==="direct";
+   const extra=(key,divisor)=>key in s?f(s[key]/divisor,2):direct?"0.00":"—";
+   return row([i?"M18 探索":old(),f(s.dig/per,2),f(s.straight/per,2),f((s.dig-s.straight)/per,2),f(s.contact/per,2),extra("horizontal_contact",per),f(s.broken/s.n,2),extra("horizontal_broken",s.n)]);
+ });
+ $("work").innerHTML=head(["每趟平均","全部输入 秒","直挖输入 秒","其他输入 秒","直挖接触 秒","横钻接触 秒","向下破块","横向破块"])+"<tbody>"+work.join("")+"</tbody>";
+ const names=Array.from(new Set([...Object.keys(a.haul),...Object.keys(b.haul),...Object.keys(a.bank),...Object.keys(b.bank)])).sort((x,y)=>(b.haul[y]||0)-(b.haul[x]||0));
+ $("haul").innerHTML=head(["物资",old()+" 背包","M18 探索背包","背包差值","对照仓库净增","新版仓库净增","仓库差值"])+"<tbody>"+names.map(k=>row([
+    esc(D.items[k]||k),a.haul[k]||0,b.haul[k]||0,signed((b.haul[k]||0)-(a.haul[k]||0),0),
+    ...[a,b].map(r=>r.bank[k]??(/^[A-Z]\d+$/.test(k)?"—":0)),
+    /^[A-Z]\d+$/.test(k)?"—":signed((b.bank[k]||0)-(a.bank[k]||0),0)
+ ])).join("")+(!names.length?'<tr><td colspan="7">没有核实返航的物资。</td></tr>':"")+"</tbody>";
+}
+function ledger(){
+ const failed=filtered.filter(t=>!t.arrived||!t.returned);
+ $("status").innerHTML="<b>全部尝试</b>　"+Object.entries(D.variants).map(([arm,label])=>{
+   const group=filtered.filter(t=>t.variant===arm);
+   return label+" 接通 "+group.filter(t=>t.arrived).length+" / "+group.length+"，返航 "+group.filter(t=>t.returned).length+" / "+group.length;
+ }).join("　·　");
+ $("loss").textContent=failed.map(t=>named(t)+" "+D.variants[t.variant]+" "+state(t)+(t.returned?"":"，返航未核实")).join("　");
+ const boss=filtered.filter(t=>t.variant!=="base").reduce((n,t)=>n+t.boss_encounters,0);
+ $("boss").textContent="M18 取消了井内随机首领，以上两组新版路线共触发 "+boss+" 次大型战斗。M17 未记录次数。跨版本差异也受遭遇规则影响。";
+ $("rows").innerHTML=filtered.map(t=>row([
+   '<button type="button" data-key="'+D.runs.indexOf(t)+'">'+named(t)+'</button>',D.variants[t.variant],state(t),
+   ...[t.frames,t.straight,t.contact].map(n=>f(n/60,2)),t.broken,t.walked,num(t.new),f(t.span),f(t.min_hp),f(t.oxygen),f(t.peak_rope)+" / "+f(t.rope_limit,0),
+   t.returned?"已核对":"未核实",t.returned?(Object.entries(t.bag).map(([k,v])=>esc(D.items[k]||k)+" ×"+v).join("、")||"空"):"—"
+ ],t.returned&&t.arrived?"":"fail")).join("");
+ for(const el of $("rows").querySelectorAll("td:last-child"))el.className="loot";
+}
+function paint(){
+ const group=$("goal").value,seed=+$("seed").value,control=$("control").value;
+ const key=[group,seed,control,+$("matched").checked].join(".");
+ const entry=D.stats[key];
+ active=typeof entry==="string"?D.stats[entry]:entry;
+ filtered=D.runs.filter(t=>D.groups[group].includes(t.goal)&&(!seed||t.relief===seed));
+ ledger();
+ $("analysis").hidden=!active;
+ if(!active){
+   $("score").textContent="该筛选下没有双方都接通的路线。取消勾选「只比较双方都接通的路线」可查看所有尝试。";
+   return;
+ }
+ const last=$("track").selectedOptions[0]?.text;
+ $("track").replaceChildren();
+ active.pairs.forEach(([a,b],i)=>{
+   const t=D.runs[a], title=D.goals[t.goal].join(" · ")+" · "+t.relief;
+   option($("track"),title,i);
+   if(last===title)$("track").value=i;
+ });
+ drawOverview();profile();drawTrack(true);cost();
+}
+$("rows").onclick=e=>{
+ const key=e.target.dataset.key;
+ if(key===undefined)return;
+ const t=D.runs[+key];
+ if(t.variant!=="gulf")$("control").value=t.variant;
+ $("matched").checked=false;
+ paint();
+ $("track").value=active.pairs.findIndex(pair=>pair.includes(+key));
+ drawTrack(true);
+ $("routes").scrollIntoView();
+};
+$("filters").onchange=paint;
+$("track").onchange=()=>drawTrack(true);
+$("clock").oninput=()=>drawTrack();
+$("measure").onchange=profile;
+$("low").onchange=profile;
+$("unit").onchange=()=>{measures();profile();};
+for(const [key,title] of [["all","全部矿区"],["late","终章两区"],["mid","中段两区"]]){
+ if(key in D.groups)option($("goal"),title,key);
+}
+for(const goal of D.groups.all)option($("goal"),D.goals[goal].join(" · "),goal);
+for(const seed of D.seeds)option($("seed"),seed,seed);
+$("intro").textContent=(D.subset?"开发子样本。":"")+D.groups.all.length+" 个矿区，"+D.seeds.length+" 种地质，共 "+D.runs.length+" 趟实测。从相同井口出发，第一次按下互动键接通原任务就停表。";
+$("foot").textContent="深渊厨房 · 地心美食　／　M18　　地质编号 "+D.seeds.join("、")+"。各对照均独立下潜。";
+if(D.audit){
+ const repeated=D.audit.filter(t=>t.repeated),changed=repeated.filter(t=>t.changed.length>0);
+ const armed=repeated.filter(t=>t.attacks!=null);
+ const followup=repeated.filter(t=>t.followup);
+ const losses=repeated.filter(t=>t.initial!=="arrived"||!t.initial_returned||t.intermediate!=="arrived"||!t.intermediate_returned);
+ const outcome=(status,returned)=>state({status,arrived:status==="arrived"})+(returned?"":"，未核实返航");
+ $("recheck").hidden=false;
+ $("recheck").textContent="加入攻击破坏地形、调整低阶武器对首领的伤害后，复测 M18 的 "+repeated.length+" / "+D.audit.length+" 趟。新版控制器也会离开宽风道试探外侧，并在横向受阻约 0.77 秒后尝试收绳。复测替换对应初测，样本量不变。"+changed.length+" 趟在原有指标上发生变化。"+
+   (armed.length?"记录射击计数的 "+armed.length+" 趟共实际发射 "+armed.reduce((n,t)=>n+t.attacks,0)+" 次，射击当帧破坏 "+armed.reduce((n,t)=>n+(t.shot_broken||0),0)+" 格。":"")+
+   (followup.length?"修正受困时持续收绳的行为，允许上钻脱困后，另复核 "+followup.length+" 趟，主表取各趟最后一次结果。":"")+
+   (losses.length?"历次遇到问题的路线有 "+losses.map(t=>named(t)+" "+D.variants[t.variant]+"（"+outcome(t.initial,t.initial_returned)+" → "+(t.followup?outcome(t.intermediate,t.intermediate_returned)+" → ":"")+outcome(t.final,t.final_returned)+"）").join("、")+"。":"");
+}
+measures();paint();
+</script>
+</html>

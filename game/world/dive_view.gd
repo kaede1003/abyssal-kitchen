@@ -268,6 +268,9 @@ func _draw() -> void:
 	var feet: Vector2 = dive.actor + dive.FOOT
 	dive.cave.render(self, cam, feet, t)
 	if "sight" in dive:preload("res://game/world/assay.gd").paint(self,dive,cam,t)
+	if "current" in dive:
+		preload("res://game/world/wind_art.gd").paint(dive,self,cam,t)
+		preload("res://game/world/shrine_art.gd").paint(dive,self,cam,t)
 	if "ambience" in dive:dive.ambience.paint(self,dive,cam,t)
 	if "harvest" in dive:dive.harvest.paint(self,dive,cam,t)
 	if "saga" in dive:dive.saga.paint(dive,self,cam,t)

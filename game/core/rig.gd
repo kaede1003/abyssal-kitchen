@@ -13,10 +13,21 @@ const KEY:="deep_rig"
 const CUT:=[0,27,50,85]
 const LENGTH:=[0,12,24,42]
 const SAVING:=[0,15,27,42]
+const Assay=preload("res://game/world/assay.gd")
+const CORE_DEPTH:=40
+const FLANK:=6
+# Percentages in slot order. The tool and its fitting add together.
+# An overcharge replaces only the fitting share for the next dive.
+const TOOL_BONUS:=[[0,8,14,20],[0,5,9,12],[0,4,8,12]]
+const FIT_BONUS:=[[0,12,20,32],[0,6,10,15],[0,8,12,20]]
 
 
 static func enabled(s:Dictionary)->bool:
 	return s.get("world",{}).get("atlas",{}).get("crosscut",false)
+
+
+static func gulf(s:Dictionary)->bool:
+	return enabled(s) and s.world.atlas.get("gulf",false)
 
 
 static func rank(s:Dictionary,i:int)->int:
@@ -32,7 +43,11 @@ static func power(s:Dictionary)->int:
 static func ready(s:Dictionary,i:int)->bool:
 	if not enabled(s) or i<0 or i>=NAMES.size():return false
 	var lv:=rank(s,i)
-	return lv<LIMIT.size() and s.get("stats",{}).get("deepest",0)>=LIMIT[lv]
+	if lv>=LIMIT.size():return false
+	if s.get("stats",{}).get("deepest",0)>=LIMIT[lv]:return true
+	# A core is proof of a successful side trip, never an extra payment.
+	# Pending samples and samples from another planet do not qualify.
+	return lv==0 and gulf(s) and s.world.atlas.get("cores",{}).values().any(func(y):return y>=CORE_DEPTH)
 
 
 static func cost(s:Dictionary,i:int)->Dictionary:
@@ -85,6 +100,26 @@ static func cutter(s:Dictionary,aim:Vector2)->float:
 static func regulator(s:Dictionary,depth:int)->float:
 	if depth<=100:return 1.
 	return 1.-.01*SAVING[effective(s,2)]
+
+
+static func route_bonus(s:Dictionary,i:int,preview:=-1)->int:
+	if not gulf(s):return 0
+	var gear:=clampi(int(s.gear.get(ICONS[i],1)),1,4)
+	var part:=effective(s,i) if preview<0 else preview
+	return TOOL_BONUS[i][gear-1]+FIT_BONUS[i][part]
+
+
+static func flank_cutter(s:Dictionary,aim:Vector2,kind:String,offset:int)->float:
+	if absi(offset)<FLANK or absf(aim.x)<=absf(aim.y) or kind not in Assay.ROCK:return 1.
+	return 1.+.01*route_bonus(s,0)
+
+
+static func wind_speed(s:Dictionary)->float:
+	return 1.+.01*route_bonus(s,1)
+
+
+static func wind_air(s:Dictionary)->float:
+	return 1.-.01*route_bonus(s,2)
 
 
 static func valid(s:Dictionary)->bool:

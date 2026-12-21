@@ -86,6 +86,7 @@ static func _fight(pilot,d,r:Dictionary,origin:Vector2)->void:
 				if m.round==1 and m.phase=="wind":to=origin.x
 				turn=_steer(to-d.actor.x)
 			if m.phase=="wind" and m.timer<.14 and d.grounded:pilot._press(d,KEY_SPACE)
+			if m.phase=="recoil" and m.timer<.24 and d.grounded:pilot._press(d,KEY_SPACE)
 			d.jet_held=(m.phase=="wind" and m.timer<.13) or (m.phase=="rush" and m.timer>1.24)
 		"bell":
 			var to:float=m.p.x+r.dir*(14 if m.phase=="flow" and m.weak else 75)
@@ -141,7 +142,7 @@ static func play(pilot,d,site:Dictionary)->bool:
 	var m:Dictionary=d.fauna.dens.active
 	if not pilot._check(m.hunt==site.id and m.hp==m.total,"Full health "+site.id):return false
 	var start:float=d.elapsed
-	for i in 2400:
+	for i in 4800:
 		if not d.fauna.hunting() or d.hp<=0:break
 		if i%90==0:print("FIGHT ",i," ",m.phase," ",m.hp," ",m.plates_den," HP ",d.hp," xy ",d.actor," enemy ",m.p)
 		if d.hp<d.hp_max*.5 and Game.s.consumables.med>0:d.use_supply("med")

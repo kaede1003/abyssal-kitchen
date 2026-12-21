@@ -31,6 +31,7 @@ const Pad=preload("res://game/ui/controller.gd")
 var pad:Pad
 var cave := Caverns.new()
 var rope := Tether.new()
+var current:=preload("res://game/world/wind_current.gd").new()
 var debris:=preload("res://game/world/debris.gd").new()
 var fauna := Fauna.new()
 var life
@@ -131,6 +132,7 @@ var _right_held := false
 var _jump_buffer := 0.0
 var _coyote := 0.0
 var _walk_time := 0.0
+var fracture:=preload("res://game/world/weapon_fracture.gd").new()
 var impact:=preload("res://game/world/drill_impact.gd").new()
 var _drill_material:=""
 const INTAKE_OFFSET:=Vector2(0,-3)
@@ -202,6 +204,7 @@ func _ready() -> void:
 	if Outfit.enabled(s) and combat_tuning.is_empty():
 		field_kit = Outfit.new(s,saved.get("field_kit",{}))
 	elapsed = saved.get("elapsed", 0.0)
+	fracture.restore(self,saved.get("fractures",[]))
 	hp_max = Game.attr("hp")
 	air_max = Game.attr("oxygen")
 	hp = saved.get("hp", hp_max)
@@ -225,7 +228,8 @@ func _ready() -> void:
 	jet_fuel = clampf(saved.get("jet", JET_CAPACITY),0.0,JET_CAPACITY)
 	fall_distance = maxf(0.0,saved.get("fall",0.0))
 	rope.setup(cave, Vector2((int(s.site_x) + 0.5) * TILE, -FOOT.y),
-		Game.attr("rope"), saved.get("rope", []))
+		Game.attr("rope"), saved.get("rope", []), world.get("atlas",{}).get("gulf",false))
+	current.setup(self,saved.get("wind",{}))
 	_braked = _braked and rope.length < 0.01
 	fauna.setup(self, saved.get("foes", []), saved.has("foes"))
 	_update_position()
@@ -289,6 +293,10 @@ func sync_save() -> void:
 		"projectiles":projectiles.packed(),"rhythm":fauna.rhythm.packed(),
 		"foes": fauna.packed(), "jet": jet_fuel, "jet_delay": jet_delay, "fall": fall_distance, "repair_wait":repair_wait,
 	}
+	var marks:=fracture.packed(self)
+	if not marks.is_empty():Game.s.dive.fractures=marks
+	if current.riding():Game.s.dive.wind=current.packed()
+	if current.prepared:Game.s.dive.prepared=true
 	if lunch_used:Game.s.dive.lunch_used=true
 	if not fauna.free_guard.trail.is_empty():Game.s.dive.guard_trail=fauna.free_guard.trail.duplicate()
 	var deflector:=reflector.packed()
@@ -643,11 +651,12 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		_braked = false
 	express.input(self,steer,down,reel,mine,shot)
 	fauna.gate_drive=steer!=0 or down or reel or jet_held or jet_burst>0. or _jump_buffer>0. or (pad and pad.jet)
-	_step_body(dt, steer, down, reel)
+	var gliding:=current.step(self,dt,steer,down,reel,mine,shot)
+	if not gliding:_step_body(dt, steer, down, reel)
 	if hp<=0:
 		_die()
 		return
-	if steer != 0:
+	if steer != 0 and not gliding:
 		facing = steer
 	hover_cell = NONE
 	hover_foe = {}
@@ -689,6 +698,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		_survey_pointer()
 	_update_position()
 	_breathe(dt)
+	current.brief(self)
 	if support.kit>=0:
 		var before:int=support.state.charges
 		support.tick(self,dt,major_combat())
@@ -771,6 +781,27 @@ func wet() -> bool:
 	return exposure in ["water", "swamp", "lava"]
 
 
+# A winding approach brings the tether back at an angle. A foot a few
+# pixels under the real deck would otherwise alternate between catching
+# the lip and being reeled sideways. Never bridge a gap or cross rock.
+func _step_onto_rail()->void:
+	var level:=INF
+	for index in [5,6,7]:
+		if not saga.parts.has(index):continue
+		var part=saga.parts[index]
+		if part.task.is_empty():continue
+		if index==7:
+			if part.loom:level=part.loom.deck_level(actor)
+		elif part.task.has("lift"):
+			var dx:float=actor.x-part.anchor.x
+			if dx>=-part.task.arms[0]*TILE-8 and dx<=part.task.arms[1]*TILE+8:
+				level=part.top().y
+	if lifeboat.phase and lifeboat.loom:level=lifeboat.loom.deck_level(actor)
+	var rise:=actor.y-(level+TILE*.5-FOOT.y)
+	if rise>.001 and rise<=3.5 and rope.clear(actor,actor-Vector2.DOWN*rise):
+		rope.move_axis(1,-rise)
+
+
 func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 	# Preserve the first few frames of a heavy blow. Sweep the same
 	# tether, terrain and fluids as normal, then restore air control.
@@ -815,7 +846,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		climbing = true
 		vel = Vector2.ZERO
 		winch_speed = move_toward(winch_speed, 146.0, dt * 560.0)
-		rope.reel(winch_speed * dt)
+		if not current.lift(self,winch_speed*dt):rope.reel(winch_speed * dt)
 		_braked = rope.length <= 0.01
 		grounded = not rope.fits(actor + Vector2.DOWN * 0.2)
 		return
@@ -885,6 +916,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 			var lane:=Vector2(actor.x,center_of(tile_at(actor)).y)
 			if absf(lane.y-actor.y)<=3. and rope.fits(lane+next) and rope.clear(actor,lane) and rope.clear(lane,lane+next):
 				rope.move_axis(1,lane.y-actor.y)
+	if steer and not down and not launched and not thrust and not reel and absf(vel.y)<90.:_step_onto_rail()
 	if rope.move_axis(0, vel.x * dt):
 		vel.x = 0.0
 	var before := vel.y
@@ -987,6 +1019,8 @@ func _breathe(dt: float) -> void:
 					if intake=="lava":Sound.fx("hiss")
 					else:Sound.exhale()
 				if int(elapsed*60.)%9==0:view.bubbles(actor+INTAKE_OFFSET,intake)
+		elif current.riding() and not wet() and debris.buried<=0.:
+			drain*=Game.Rig.wind_air(Game.s)
 		ambience.rate+=drain
 		oxygen = maxf(0.0, oxygen - drain * dt)
 	if exposure == "lava":
@@ -1222,6 +1256,8 @@ func _drill(dt: float) -> void:
 		return
 	if absf(aim.x)>.70 and Inlays.has(Game.s,10):duration/=1.45 if Inlays.tuned(Game.s,10) else 1.2
 	if kind!="gate":duration/=Game.Rig.cutter(Game.s,aim)
+	var column:=tile_at(actor).x
+	if target.x!=column:duration/=Game.Rig.flank_cutter(Game.s,aim,kind,column-Game.s.site_x)
 	drill_part+=dt/duration
 	if drill_part>=1.0:
 		_excavate(target, false, aim)
@@ -1250,7 +1286,9 @@ func _excavate(cell: Vector2i, blast: bool, aim:=Vector2.ZERO) -> void:
 		if cave.get("sites") != null:
 			cave.get("sites").mined(self, cell, blast)
 		cave.dig(cell.x, cell.y)
-		if not blast:preload("res://game/core/crosscut.gd").drill(self,cell,kind,aim)
+		if not blast:
+			preload("res://game/core/crosscut.gd").drill(self,cell,kind,aim)
+			current.sample(self,cell,kind,aim)
 		if kind in Caverns.DEPOSITS:
 			var previous:=Game.count(kind,true)
 			award(kind, 1, pos)

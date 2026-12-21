@@ -1,9 +1,21 @@
 extends RefCounted
-## Optional dens use ordinary rooms. Merely looting the chamber never
+## Optional dens use full-size deep halls. Merely looting the chamber never
 ## starts combat. The planet's seed selects both the den and its behavior.
 const Art=preload("res://game/world/deep_hunt_art.gd")
 const Fight=preload("res://game/world/deep_hunt_combat.gd")
 const Voice=preload("res://game/audio/side_audio.gd")
+# The entire 14×8 ruin starts in the deep stratum. Its seal sits one tile
+# above the chest, and the highest perch is two tiles above the chest.
+# This leaves four full tiles for wings, drift and the encounter marker.
+const MIN_ROOF:=80
+const CHEST_ROW:=6
+const MIN_CHEST:=MIN_ROOF+CHEST_ROW
+const MIN_PERCH:=MIN_CHEST-2
+# Rank follows the depth slot rather than the shuffled species. Wing
+# damage is part of the total, not an extra health bar.
+const HEALTH:=[780,920,1060]
+const FORCE:=[42,48,54]
+const CRYSTAL_HP:=200
 const IDS:=["ram","bell","moth"]
 const TITLES:=["裂角牦王","月潮伞母","双秒蝶后"]
 const TACTICS:=[
@@ -21,6 +33,12 @@ const TREATS:=["霜原鲜乳","银铃羽枝","延时蝶粉"]
 var dens:Array=[]
 var active:Dictionary={}
 var ashes:Array=[]
+
+static func _hall(row:Variant)->bool:
+	# SiteMap installs R001 as a small shrine and reserves R002 for the
+	# introductory relay. All remaining registered plans are full halls.
+	return row is Array and row.size()>=4 and int(row[0]) in range(3,33) and int(row[2])>=MIN_ROOF and int(row[3]) in [-1,1]
+
 
 static func routes(s:Dictionary)->Array:
 	var w:Dictionary=s.get("world",{})
@@ -40,18 +58,27 @@ static func routes(s:Dictionary)->Array:
 			deck[j]=deck[pick]
 			deck[pick]=swap
 	var options:=[]
+	var stations:=[]
+	var seen:={}
 	for row in layout:
-		if not row is Array or row.size()<4 or row[0]<=2:continue
+		if not _hall(row):continue
 		var room:="R%03d"%int(row[0])
-		if sites.get("trail",{}).has(room):continue
-		options.append(row)
+		if seen.has(room):continue
+		seen[room]=true
+		if sites.get("trail",{}).has(room):stations.append(row)
+		else:options.append(row)
+	# Keep relay objectives separate on normal charts. An older, sparse
+	# chart can still host a voluntary hunt in a fully looted deep station.
+	if options.size()<IDS.size():options.append_array(stations)
+	var bottom:=MIN_CHEST
+	for row in options:bottom=maxi(bottom,int(row[2])+CHEST_ROW)
 	var result:=[]
-	for j in 3:
-		var depth:int=[35,76,115][j]+rng.randi_range(-6,6)
+	for j in IDS.size():
+		var depth:=roundi(lerpf(MIN_CHEST+4,bottom-5,j*0.5))+rng.randi_range(-4,4)
 		var best:=[]
 		var score:=INF
 		for row in options:
-			var gap:=absf(row[2]+6.0-depth)+rng.randf()*4.5
+			var gap:=absf(row[2]+CHEST_ROW-depth)+rng.randf()*4.5
 			if gap<score:
 				score=gap
 				best=row
@@ -63,7 +90,7 @@ static func routes(s:Dictionary)->Array:
 		var variant:=rng.randi_range(0,2)
 		var target_x:=int(best[1])+12*int(best[3])
 		result.append({"id":id,"rank":j,"title":TITLES[k],"room":mark,"variant":variant,
-			"x":target_x,"y":int(best[2])+6,"hint":TACTICS[k],
+			"x":target_x,"y":int(best[2])+CHEST_ROW,"hint":TACTICS[k],
 			"trait":TRAITS[k][variant],"reward":REWARDS[j]+" · "+TREATS[k],
 			"done":w.get("hunt_marks",{}).has(id)})
 	return result
@@ -72,11 +99,30 @@ static func routes(s:Dictionary)->Array:
 func setup(f)->void:
 	active={}
 	dens=routes(Game.s)
-	if dens.is_empty():return
-	for m:Dictionary in f.mobs:
-		if m.has("hunt"):
+	# Save reconstruction runs before the view and hearth are mounted.
+	# Retire an obsolete shallow fight silently, with no kill or reward.
+	# Retain a legal deep fight even if the new route favours a different
+	# ruin. The forge chapter restores its separate encounter in the child.
+	for i in range(f.mobs.size()-1,-1,-1):
+		var m:Dictionary=f.mobs[i]
+		if m.get("hunt") not in IDS:continue
+		if active.is_empty() and _resumable(m,f.dive.cave):
 			active=m
-			break
+		else:
+			f.mobs.remove_at(i)
+
+
+func _resumable(m:Dictionary,cave)->bool:
+	if m.hp<=0 or m.p.y<MIN_PERCH*cave.TILE or m.home.y<MIN_PERCH*cave.TILE:return false
+	if not dens.any(func(den):return den.id==m.hunt and not den.done):return false
+	for r in cave.sites.rooms:
+		if r.id!=m.get("room_id"):continue
+		return _eligible(r) and _opened(r) and m.floor_y==(r.chest.y+0.5)*cave.TILE
+	return false
+
+
+static func _eligible(room:Dictionary)->bool:
+	return not room.get("micro",true) and room.origin.y>=MIN_ROOF and room.chest.y>=MIN_CHEST
 
 
 func running()->bool:
@@ -99,10 +145,11 @@ static func _glyph(d,r:Dictionary)->Vector2:
 
 
 func _nearest(d,at:Vector2)->Dictionary:
+	if d.tile_at(d.actor).y<MIN_ROOF:return {}
 	for den in dens:
 		if den.done:continue
 		var r:Dictionary=d.hearth.rooms.get(den.room,{})
-		if r.is_empty() or not visible(d,r.chest):continue
+		if not _eligible(r) or not visible(d,r.chest):continue
 		if at.is_finite():
 			if _glyph(d,r).distance_squared_to(at)>121:continue
 		elif d.center_of(r.chest).distance_to(d.actor)>46:continue
@@ -168,10 +215,13 @@ func summon(f,at:Vector2)->bool:
 	m.feral=false
 	m.weak=false
 	m.path_len=0.
-	m.plates_den=[60,60] if k==2 else []
-	m.total=roundi((234+38*den.rank)*f._difficulty)
+	m.plates_den=[]
+	if k==2:
+		m.plate_hp=roundi(CRYSTAL_HP*f._difficulty)
+		m.plates_den=[m.plate_hp,m.plate_hp]
+	m.total=roundi(HEALTH[den.rank]*f._difficulty)
 	m.hp=m.total
-	m.force=roundi((24+5*den.rank)*f._difficulty)
+	m.force=roundi(FORCE[den.rank]*f._difficulty)
 	active=m
 	d.view.ring(point,Art.COL[k],48,.48)
 	d.view.burst(point,Art.COL[k],23,61)
@@ -235,8 +285,8 @@ func damage(f,m:Dictionary,amount:int,at:Vector2,source:Vector2)->void:
 			d.view.quake(2.3)
 			Voice.play(Voice.DENS[m.hunt],"break",at,d.actor,-1.)
 	m.hp-=loss
-	# On a shuffled star the butterfly may occupy a shallow den. Its two
-	# intact crystals can then account for slightly over half its health.
+	# The butterfly can be first on a shuffled star. Its two intact
+	# crystals can then account for slightly over half its health.
 	if turning or (broken and m.weak and m.hp<=half):Fight.awaken(f,m)
 	m.hurt=.14
 	var shade:Color=Art.COL[m.hunt_type]
@@ -291,10 +341,10 @@ func paint(f,c:CanvasItem,cam:Vector2,t:float)->void:
 	if dens.is_empty():return
 	var d=f.dive
 	for event in ashes:Art.scatter(c,event,cam)
-	if running():return
+	if running() or d.tile_at(d.actor).y<MIN_ROOF:return
 	for den in dens:
 		if den.done:continue
 		var r:Dictionary=d.hearth.rooms.get(den.room,{})
-		if r.is_empty() or not visible(d,r.chest):continue
+		if not _eligible(r) or not visible(d,r.chest):continue
 		if not _opened(r):continue
 		Art.seal(c,_glyph(d,r)-cam,t,IDS.find(den.id))

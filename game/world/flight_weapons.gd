@@ -145,6 +145,10 @@ func _fly(d,ball:Dictionary,dt:float)->bool:
 	if ball.trail.size()>13:ball.trail.remove_at(0)
 	if blocked or not victim.is_empty() or ball.left<=.0001:
 		_detonate(d,ball,victim,lob)
+		if blocked and victim.is_empty() and "fracture" in d:
+			var wall:={}
+			d.fracture.contact(d,ball.gun,p,wanted,SPHERE,wall)
+			d.fracture.apply(d,ball.gun,wall)
 		return true
 	return false
 
@@ -194,6 +198,7 @@ func _whip(d,axis:Vector2,dt:float)->void:
 	var gun:Dictionary=cord.gun
 	var angles:PackedFloat32Array=cord.angles
 	var path:=PackedVector2Array([d.actor])
+	var wall:={}
 	var targets:=_targets(d,d.actor,gun.reach+2)
 	var hits:=[]
 	var length:float=gun.reach/SEGMENTS
@@ -218,9 +223,15 @@ func _whip(d,axis:Vector2,dt:float)->void:
 			if at.distance_to(target.p)>target.r+1.45 or not d.fauna._visible(at,target.p):continue
 			Fire._record(hits,target,gun.power,at,a.direction_to(edge))
 			cord.hit.append(target.m)
-		if not edge.is_equal_approx(b):break
+		if not edge.is_equal_approx(b):
+			if not cord.get("cut",false) and "fracture" in d:
+				d.fracture.contact(d,gun,a,b,1.45,wall)
+			break
 	cord.path=path
 	if _resolve(d,gun,hits,d.actor,cord.spent):cord.spent=true
+	if not wall.is_empty():
+		cord.cut=true
+		d.fracture.apply(d,gun,wall)
 	d.firing_side=d.facing
 	d.firing_pitch=atan2(axis.y,absf(axis.x))
 	d.firing=maxf(d.firing,.11)

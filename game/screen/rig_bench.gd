@@ -3,6 +3,7 @@ extends Control
 ## The bill and both resulting values stay visible before the player pays.
 signal closed
 const Rig=preload("res://game/core/rig.gd")
+const Core=preload("res://game/core/crosscut.gd")
 const Ink=preload("res://game/ui/breeze.gd")
 const L=preload("res://game/ui/ledger.gd")
 const UI=preload("res://game/ui/ui.gd")
@@ -56,6 +57,15 @@ func _stat(i:int,level:int)->String:
 		_:return "−%d%%"%Rig.SAVING[level]
 
 
+func _route_tip(i:int,level:=-1)->String:
+	var bonus:=Rig.route_bonus(Game.s,i,level)
+	if bonus==0:return ""
+	match i:
+		0:return "\n离井至少 %d 米，横采矿床钻速 +%d%%"%[Rig.FLANK,bonus]
+		1:return "\n顺风滑行速度 +%d%%"%bonus
+		_:return "\n顺风滑行耗氧 −%d%%"%bonus
+
+
 func _refresh()->void:
 	UI.clear(panel)
 	var s:=Game.s
@@ -71,7 +81,8 @@ func _refresh()->void:
 		L.label(panel,str(Game.count(key)),770+145*i,41,103,46,23,Ink.Gold)
 	L.rule(panel,78,114,1284)
 	for i in 3:
-		var row:=Ink.key(panel,Rect2(78,190+146*i,402,114),_pick.bind(i),Rig.NAMES[i]+"    "+str(i+1),_branch.bind(i))
+		var title:=str(Rig.NAMES[i])+"    "+str(i+1)
+		var row:=Ink.key(panel,Rect2(78,190+146*i,402,114),_pick.bind(i),title+_route_tip(i),_branch.bind(i))
 		row.name="Part%d"%i
 		if i<2:L.rule(panel,90,320+146*i,358)
 	L.link(panel,"Back",Rect2(78,675,305,72),"","‹    装备强化",closed.emit,"返回    Esc",Ink.Fog,23)
@@ -82,11 +93,14 @@ func _refresh()->void:
 	if not bill.is_empty():
 		var can:=Rig.ready(s,selected)
 		var label:="永久改装" if can else "需到达 %d m"%Rig.LIMIT[level]
+		var hint:="永久改装    Enter" if can else label
+		if not can and level==0 and Rig.gulf(s):
+			label="抵达 %d m 或 %d m+ 岩芯"%[Rig.LIMIT[0],Rig.CORE_DEPTH]
+			hint=label+"\n在 %d 米深处离井 %d 米横钻，带回岩芯也可安装。"%[Rig.CORE_DEPTH,Core.span(Rig.CORE_DEPTH/Core.WIDTH)]
 		L.label(panel,label,891,287,292,46,21,Ink.Fog if can else Ink.Pink)
 		L.label(panel,_stat(selected,level+1),1190,287,168,46,25,tint,UI.RIGHT)
 		_bill(bill,386)
-		var hint:="永久改装    Enter" if can else label
-		L.action(panel,"Build",Rect2(1124,350,234,72),Rig.ICONS[selected],"强化" if level else "安装",_pay.bind(false),hint,can and Game.has(bill))
+		L.action(panel,"Build",Rect2(1124,350,234,72),Rig.ICONS[selected],"强化" if level else "安装",_pay.bind(false),hint+_route_tip(selected,level+1),can and Game.has(bill))
 	else:
 		L.label(panel,"改装已完成",891,287,465,46,23,Ink.Aqua)
 	L.rule(panel,891,458,467)
@@ -97,7 +111,7 @@ func _refresh()->void:
 		L.label(panel,Rig.NAMES[charge],1060,553,298,54,23,Ink.Aqua,UI.RIGHT)
 	else:
 		_bill(Rig.BOOST,585)
-		L.action(panel,"Boost",Rect2(1124,549,234,72),"crystal","过载",_pay.bind(true),"单次过载    X",level>0 and Game.has(Rig.BOOST))
+		L.action(panel,"Boost",Rect2(1124,549,234,72),"crystal","过载",_pay.bind(true),"单次过载    X"+_route_tip(selected,3),level>0 and Game.has(Rig.BOOST))
 	var note:="先安装改装件。" if charge<0 and level==0 else "下次下井可过载一件，替代原加成。"
 	L.para(panel,note,Rect2(891,631,467,87),20,Ink.Fog)
 	hub.queue_redraw()

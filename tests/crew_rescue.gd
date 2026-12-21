@@ -124,6 +124,7 @@ func _ready()->void:
 	Game.new_game("story",42)
 	# Preserve the M16 straight-shaft save and its original controls.
 	# The alternate layouts and blind inputs run in terminal_crosscut.
+	Game.s.world.atlas.erase("gulf")
 	Game.s.world.atlas.erase("crosscut")
 	Game.go("base")
 	Game.s.repaired=3

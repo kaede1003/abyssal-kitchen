@@ -9,6 +9,9 @@ const Route = preload("res://game/world/warden_route.gd")
 const Traversal = preload("res://game/world/warden_traversal.gd")
 const LIMIT := 3
 const FIRST := 12
+const SHRINE_DEPTH:=80
+const RETREAT_DEPTH:=60
+const SHRINE_HINT:="在地下 80 米以深的大型遗迹吹响唤潮螺"
 const TIDE := Color("84f6e7")
 const BREAK_AWAY := 4.5
 const ESCAPE_TIP := "守卫正在追击，连按两次 4 可脱战"
@@ -23,7 +26,7 @@ func setup(f) -> void:
 	var d = f.dive
 	enabled = d.cave.continental and Game.s.world.get("journey",false) and d.combat_tuning.is_empty()
 	if not enabled:return
-	trail = Game.s.dive.get("guard_trail",{}).duplicate()
+	trail.clear()
 
 
 func unlocked() -> bool:
@@ -74,6 +77,22 @@ func _reserved(f) -> bool:
 		or not d.reef.meter().is_empty() or d.reef.performance()!=null or not d.convoy.meter().is_empty()
 
 
+# Large, established ruins provide resonance. Keep using the same room
+# after looting it so a failed attempt cannot exhaust the planet's sites.
+func shrine(d)->Vector2:
+	if d.actor.y<SHRINE_DEPTH*d.TILE or not d.cave.sites:return Vector2.INF
+	var best:=Vector2.INF
+	var gap:float=9.*d.TILE
+	for room in d.cave.sites.rooms:
+		if room.micro or room.origin.y+6<SHRINE_DEPTH:continue
+		var at:Vector2=d.center_of(room.origin+Vector2i(6*room.dir,4))
+		var distance:float=at.distance_to(d.actor)
+		if distance<=gap:
+			best=at
+			gap=distance
+	return best
+
+
 func summon(f) -> bool:
 	var d = f.dive
 	if not enabled or d.finished or d.recovering or d.hp<=0 or not d.card.is_empty():return false
@@ -90,8 +109,8 @@ func summon(f) -> bool:
 	if not unlocked():
 		d.hint("下潜至 12 米可获得唤潮螺")
 		return false
-	if d.actor.y<0.:
-		d.hint("进入地下后可吹响唤潮螺")
+	if not shrine(d).is_finite():
+		d.hint(SHRINE_HINT)
 		return false
 	if count()==0:
 		d.hint("手采晶矿或击败精英可补充唤潮螺")
@@ -99,7 +118,7 @@ func summon(f) -> bool:
 	if not active.is_empty() or _reserved(f):
 		d.hint("先完成当前遭遇，再吹响唤潮螺")
 		return false
-	if not _start(f,_key(),true):
+	if not _start(f,_key()):
 		d.hint("附近没有空地，去开阔处吹螺")
 		return false
 	Game.s.tide_shell=count()-1
@@ -108,8 +127,11 @@ func summon(f) -> bool:
 
 func restore(f,m:Dictionary) -> bool:
 	if not enabled or not active.is_empty() or m.kind!="boss" or m.hp<=0:return false
+	# A pre-M18 save may contain a surprise encounter, even at the surface.
+	if not m.get("called",false) or minf(f.dive.actor.y,m.p.y)<RETREAT_DEPTH*f.dive.TILE:return false
 	if m.get("warden","")!="B014" and not Wardens.supported(m.get("warden","")):return false
 	active=m
+	m.merge({"brace_x":f.dive.actor.x,"brace_y":f.dive.actor.y,"brace_time":0.})
 	# Old clips may have been saved while a blink was pending. Re-enter
 	# at the saved position and continue walking from there.
 	m.field_lost=0.
@@ -134,6 +156,8 @@ func restore(f,m:Dictionary) -> bool:
 
 func _spot(f) -> Vector2:
 	var d = f.dive
+	var altar:=shrine(d)
+	if not altar.is_finite():return Vector2.INF
 	var cell: Vector2i = d.tile_at(d.actor)
 	var best := -INF
 	var point := Vector2.INF
@@ -142,8 +166,9 @@ func _spot(f) -> Vector2:
 	for dx in range(-7,8):
 		for dy in range(-5,6):
 			var tile := cell+Vector2i(dx,dy)
-			if tile.y<0 or not d.surveyed(tile) or d.cave.solid(tile.x,tile.y):continue
+			if tile.y<SHRINE_DEPTH or not d.surveyed(tile) or d.cave.solid(tile.x,tile.y):continue
 			var p: Vector2 = d.center_of(tile)
+			if p.distance_to(altar)>12.*d.TILE:continue
 			var delta: Vector2 = p-d.actor
 			if delta.length()<80 or delta.length()>153 or absf(delta.y)>107:continue
 			if not f._visible(p,d.actor) or d.cave.fluid_at(p)=="lava":continue
@@ -158,7 +183,7 @@ func _spot(f) -> Vector2:
 	return point
 
 
-func _start(f,key:String,called:bool) -> bool:
+func _start(f,key:String) -> bool:
 	var point := _spot(f)
 	if not point.is_finite():return false
 	var d = f.dive
@@ -168,18 +193,16 @@ func _start(f,key:String,called:bool) -> bool:
 	m.warden=key
 	m.field_boss=true
 	m.field_title=row.name
-	m.called=called
+	m.called=true
 	m.home=point
 	m.p=point
-	m.total=roundi((720.+float(row.tier)*42.+minf(360.,d.depth*3.))*f._difficulty)
+	m.total=roundi((1880.+float(row.tier)*125.+minf(980.,d.depth*5.5))*f._difficulty)
 	m.hp=m.total
-	m.damage_scale=.68+minf(.24,d.depth*.002)
+	m.damage_scale=.92+minf(.34,d.depth*.002)
 	m.attack_speed=1.
 	_arrive(f,m,point)
 	restore(f,m)
-	var cell:Vector2i=d.tile_at(d.actor)
-	trail={"rest":86., "x":floori(cell.x/7.), "y":floori(cell.y/7.)}
-	d.hint(("唤潮螺  ·  " if called else "地下遭遇  ·  ")+m.field_title,2.8)
+	d.hint("唤潮螺  ·  "+m.field_title,2.8)
 	return true
 
 
@@ -190,7 +213,7 @@ func _arrive(f,m:Dictionary,p:Vector2) -> void:
 	m.field_x=d.actor.x
 	m.field_y=Route.floor_at(d,d.actor)
 	m.field_floor=Route.floor_at(d,p)
-	m.field_delay=1.25 if m.called else 2.65
+	m.field_delay=1.25
 	m.field_lost=0.
 	m.cool=.85
 	m.state="idle"
@@ -205,7 +228,7 @@ func _arrive(f,m:Dictionary,p:Vector2) -> void:
 		for j in range(76,-1,-1):
 			var at := p-Vector2.from_angle(m.tilt)*Borer.PITCH*j
 			m.track.append([at.x,at.y])
-	d.view.ring(p,TIDE,48,.74 if m.called else 1.75)
+	d.view.ring(p,TIDE,48,.74)
 	d.view.burst(p,TIDE,15,46)
 	Sound.fx("roar")
 
@@ -233,33 +256,6 @@ func _leave(f) -> void:
 	f.mobs.erase(active)
 	active={}
 	body=null
-
-
-func _scout(f,dt:float) -> void:
-	var d = f.dive
-	if trail.get("rest",0.)>0.:
-		trail.rest-=dt
-		return
-	# A new planet gets a grace period. Every underground region then
-	# takes part, including the main shaft and the approach to the seal.
-	if d.actor.y<0. or d.elapsed<14. or d.hp<d.hp_max*.55 or d.oxygen<28.:return
-	if Game.s.mode=="story" and Game.s.day==1:return
-	if d.elapsed<trail.get("next",0.):return
-	var cell:Vector2i=d.tile_at(d.actor)
-	var region:=Vector2i(floori(cell.x/7.),floori(cell.y/7.))
-	var period:=floori((d.elapsed-14.)/21.)
-	if trail.get("x")==region.x and trail.get("y")==region.y and trail.get("period")==period:return
-	if _reserved(f):return
-	trail.x=region.x
-	trail.y=region.y
-	trail.period=period
-	var draw:=hash(Vector3i(region.x,region.y,d.cave.seed_id+int(Game.s.day)*7919+period*3253))
-	if posmod(draw,100)<(20 if d.depth<FIRST else 31):
-		if not _start(f,"B%03d" % (1+posmod(hash(Vector2i(draw,271)),16)),false):
-			# A cramped builder can dig out of the very same cell. Retry the
-			# same encounter without changing the selected species.
-			trail.erase("period")
-			trail.next=d.elapsed+1.2
 
 
 func _interrupt(m:Dictionary) -> void:
@@ -305,20 +301,40 @@ func _chasing(f,m:Dictionary,dt:float) -> bool:
 	return pursuit
 
 
+# Resonance builds under stationary boots. Actual input and a full tile
+# of displacement reset the tell. Getting knocked back won't do it for you.
+func _tremor(f,m:Dictionary,dt:float)->void:
+	var d=f.dive
+	var origin:=Vector2(m.brace_x,m.brace_y)
+	if f.gate_drive and d.actor.distance_to(origin)>=d.TILE:
+		m.brace_time=0.
+		m.brace_x=d.actor.x
+		m.brace_y=d.actor.y
+		return
+	var previous:float=m.brace_time
+	m.brace_time+=dt
+	if previous<3. and m.brace_time>=3.:
+		d.view.ring(d.actor+d.FOOT,Color("ff933e"),26.,1.)
+		d.view.burst(d.actor+d.FOOT,Color("ffdd84"),8,36)
+		Sound.fx("charge")
+	if m.brace_time>=4.2:
+		m.brace_time=0.
+		d.view.quake(3.)
+		d.view.burst(d.actor+d.FOOT,Color("ff9254"),19,72)
+		d.hurt(ceilf(d.hp_max*.46),d.actor,"遗迹震荡")
+
+
 func tick(f,dt:float,in_vault:bool) -> void:
 	if not enabled:return
 	var d = f.dive
 	if d.hp<=0 or d.recovering:return
 	if not unlocked() and d.depth>=FIRST:grant(d)
-	if active.is_empty():
-		if not in_vault:_scout(f,dt)
-		return
+	if active.is_empty():return
 	if in_vault or _reserved(f):
 		_leave(f)
 		return
 	var m := active
-	m.field_surface=m.field_surface+dt if d.actor.y<0. else 0.
-	if m.field_surface>=1.:
+	if minf(d.actor.y,m.p.y)<RETREAT_DEPTH*d.TILE:
 		_leave(f)
 		d.hint("已甩开守卫")
 		return
@@ -332,6 +348,8 @@ func tick(f,dt:float,in_vault:bool) -> void:
 			return
 		m.wake=true
 		m.hatch_wait=.45
+	_tremor(f,m,dt)
+	if d.hp<=0:return
 	m.hurt=maxf(0,m.hurt-dt)
 	m.opening=maxf(0,m.get("opening",0.)-dt)
 	m.cool=maxf(0,m.cool-dt)

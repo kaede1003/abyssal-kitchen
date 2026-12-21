@@ -94,6 +94,7 @@ func _field()->void:
 	d._excavate(blast,true,Vector2.RIGHT)
 	check(d.cave.tile(blast.x,blast.y)=="air","Blast really penetrated rock")
 	check(not w.has("core_bag"),"No vertical, explosive, loose sand, early or near-shaft cores")
+	w.atlas.erase("gulf")
 	w.atlas.erase("crosscut")
 	_cut(6,5)
 	check(not w.has("core_bag") and Core.missing(Game.s,8)==-1,"Legacy field remains unchanged")
@@ -185,6 +186,7 @@ func _validity()->void:
 	w.core_bag={"3":62}
 	w.atlas.cores={"3":65}
 	check(not Game.storage._valid(Game.s),"Refuse duplicate banked and pending proof")
+	w.atlas.erase("gulf")
 	w.atlas.crosscut=false
 	w.erase("core_bag")
 	check(not Game.storage._valid(Game.s),"No proofs on an older planet")

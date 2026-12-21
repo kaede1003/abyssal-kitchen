@@ -87,6 +87,7 @@ func example(item:Dictionary,planet:=0)->void:
 		print("Regional ",item.title," · ",planet," ",item.clue)
 	else:Game.new_game("story",42)
 	# Regression for the short M16 layouts retained by old saves.
+	Game.s.world.atlas.erase("gulf")
 	Game.s.world.atlas.erase("crosscut")
 	Game.go("base")
 	Game.s.site_x=item.shaft

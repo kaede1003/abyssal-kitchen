@@ -48,6 +48,8 @@ var combat := false
 var boss_active := false
 var gate_drive:=false
 var volley_period:=0.
+var volley_rank:=0
+var _armor_tip:=-1.
 var guardian: Dictionary = {}
 var wyrm = Wyrm.new()
 var _difficulty := 1.0
@@ -164,6 +166,8 @@ func setup(screen, saved: Array, restoring: bool) -> void:
 			if m.has("field_boss"):
 				if free_guard.restore(self,m):mobs.append(m)
 				continue
+			# A stale snapshot cannot resurrect this district's cleared gate.
+			if m.kind=="boss" and Game.s.boss_dead:continue
 			mobs.append(m)
 			if m.kind == "boss":
 				Wyrm.initialize(m)
@@ -392,9 +396,12 @@ func explode() -> void:
 
 
 func _inside() -> bool:
+	if Game.s.boss_dead or int(Game.s.clues)<3:return false
 	var cell: Vector2i = dive.tile_at(dive.actor)
 	var gate: Vector2i = dive.cave.gate
-	if int(Game.s.clues)<3:return false
+	# Check the latch before the chase exception. The original compact
+	# basin and combat lab have no deep gate.
+	if _continental and dive.combat_tuning.is_empty() and not Awakening.opened(dive,cell.y):return false
 	if Borer.awake(self):return true
 	return cell.y > gate.y and cell.y <= dive.cave.vault.y and absi(cell.x - gate.x) < 9
 
@@ -440,13 +447,25 @@ func rock_hit(cell: Vector2i, kind: String, speed: float) -> void:
 		_damage(m, power, false, true)
 
 
+# Apply once per resolved attack at the firing weapon's rank, including
+# its gem effects. Neither a hand swap nor pellet count can bypass armour.
+# Bombs, falling rocks and non-weapon puzzle hits have no weapon rank.
+func _pierce(m:Dictionary,amount:int,gate:bool)->int:
+	if volley_rank<=0 or not dive.cave.continental or not dive.combat_tuning.is_empty():return amount
+	if volley_rank==1 and dive.elapsed>_armor_tip and Game.settings.hints:
+		_armor_tip=dive.elapsed+16.
+		dive.hud.float_text(m.p+Vector2.UP*26,L10n.t("重甲  ·  升级武器提高穿透"),Color("ffc06a"))
+	var scale:int=([0,32,65,90,100] if gate else [0,26,58,85,100])[volley_rank]
+	return maxi(1,roundi(amount*scale*.01))
+
+
 func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := false,
 		contact: Vector2 = Vector2.INF, contact_origin := Vector2.INF) -> void:
 	if int(m.hp)<=0 or amount<=0:return
 	if m.has("hunt"):
 		if blade and not impact and m.hunt == "forge" and dens.parry_echo(self, m, contact):
 			return
-		dens.damage(self,m,amount,contact,contact_origin)
+		dens.damage(self,m,_pierce(m,amount,false),contact,contact_origin)
 		return
 	if m.kind=="hound" and m.state=="tunnel" and not impact:return
 	var boss: bool = m.kind == "boss"
@@ -498,7 +517,9 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		value=Elites.Anchor.guard(dive,m,value)
 		if value<=0:return
 	if weak and m.pattern=="bore" and not opening:value=roundi(amount*1.35)
-	if boss and not field:value=Endurance.temper(m,value,pulse or blade,impact,volley_period)
+	if boss:
+		if not field:value=Endurance.temper(m,value,pulse or blade,impact,volley_period)
+		value=_pierce(m,value,not field)
 	if boss and regional:
 		value=Shell.constrain(self,m,value,at)
 		if value<=0:return

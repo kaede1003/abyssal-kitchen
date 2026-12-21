@@ -131,6 +131,10 @@ func _start(d)->bool:
 		# non-zero inputs are necessary even when one dial starts aligned.
 		var a:=rng.randi_range(1,3)
 		var b:=rng.randi_range(1,3)
+		# Both dials must still be visited and the light must cross the rock.
+		if "current" in d and d.current.prepared:
+			a=1
+			b=1
 		task.face=[rng.randi_range(0,3),rng.randi_range(0,3)]
 		task.goal=[(task.face[0]+a+2*b)%4,(task.face[1]+2*a+b)%4]
 		task.mask=0
@@ -359,10 +363,11 @@ func tick(d,dt:float)->void:
 	if moons():
 		if task.has("conduit"):_lay_conduit(d)
 		return
-	if task.stage==BRAKE and not grinding:task.charge=maxf(0.,task.charge-2.*dt)
+	var bearings:bool="current" in d and d.current.prepared
+	if task.stage==BRAKE and not grinding and not bearings:task.charge=maxf(0.,task.charge-2.*dt)
 	grinding=false
 	if not travelling():return
-	var distance:=minf(SPEED*dt,length_px()-task.travel)
+	var distance:=minf(SPEED*dt*(1.35 if bearings else 1.),length_px()-task.travel)
 	if not can_roll(d,distance):return
 	task.travel+=distance
 	if length_px()-task.travel<.001:_advance(d,cart())
@@ -431,6 +436,10 @@ func signal_view(d)->Dictionary:
 	if moons():
 		var junction:=top() if task.has("lift") else anchor
 		dial.compass=Paths.bearing(d.actor,junction)
+		# The boots need one pixel of clearance to step onto a drilled
+		# ledge. Keep showing UP until they are above the top rail.
+		if task.has("lift") and absf(d.actor.x-junction.x)<=9. and d.actor.y>junction.y+1.:
+			dial.compass.y=-1
 		for point:Vector2 in [anchor,wing(-1),wing(1)]:
 			if near(d,point,35.):
 				dial.stars=task.face[0]+4*task.face[1]+16*task.goal[0]+64*task.goal[1]

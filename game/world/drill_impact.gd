@@ -24,6 +24,14 @@ class Piece:
 	var age:=0.0
 	var bounced:=false
 
+# Cosmetic marks are deliberately separate from drill input, the damage
+# ledger and the active drill's contact flash. Shotgun pellets may land on
+# several faces while the bit is still cutting a completely different one.
+const WeaponFracture=preload("res://game/world/weapon_fracture.gd")
+const MAX_MARKS:=WeaponFracture.MAX_MARKS
+const MARK_LIFE:=WeaponFracture.FADE
+var _marks:Dictionary={}
+var _weapon_warning:=0.
 var pieces:Array[Piece]=[]
 var _rng:=RandomNumberGenerator.new()
 var _next:=0.0
@@ -59,6 +67,11 @@ static func locked(d,cell:Vector2i)->bool:
 
 func tick(d,dt:float)->void:
 	_next-=dt
+	_weapon_warning-=dt
+	for cell:Vector2i in _marks.keys():
+		var scar:Dictionary=_marks[cell]
+		scar.age+=dt
+		if scar.age>=MARK_LIFE or scar.kind!=d.cave.tile(cell.x,cell.y):_marks.erase(cell)
 	_deny-=dt
 	_pulse=maxf(0,_pulse-dt)
 	for i in range(pieces.size()-1,-1,-1):
@@ -161,7 +174,37 @@ func contact(d,cell:Vector2i,kind:String,blocked:bool)->void:
 	Sound.fx("dig",pan)
 
 
+func strike(d,cell:Vector2i,at:Vector2,axis:Vector2,ratio:float,required:int)->void:
+	var kind:String=d.cave.tile(cell.x,cell.y)
+	var dir:=axis.normalized()
+	if dir.is_zero_approx():dir=d.actor.direction_to(at)
+	if dir.is_zero_approx():dir=Vector2.DOWN
+	# Pick the actual entry plane, including grazing shots. Ejecta are
+	# biased towards the reflected ray but always travel out of the face.
+	var local:Vector2=at-d.center_of(cell)
+	var dx:=absf(local.x+10.*signf(dir.x)) if absf(dir.x)>.0001 else INF
+	var dy:=absf(local.y+10.*signf(dir.y)) if absf(dir.y)>.0001 else INF
+	var inward:=Vector2(signf(dir.x),0) if dx<dy else Vector2(0,signf(dir.y))
+	var out:=(-inward).lerp(dir.bounce(inward),.17).normalized()
+	if required!=0:
+		_spray(at,out,RED if required>0 else HOT,SPARK,7 if required>0 else 4,148)
+		if required>0 and _weapon_warning<=0.:
+			_weapon_warning=1.1
+			d.hud.float_text(at,"需 %d 级武器"%required,RED)
+		return
+	var tint:=Color(d.ORE_COLORS.get(kind,"ac9b94"))
+	var brittle:=kind in ["crystal","icicle","spire"]
+	_spray(at,out,tint,FLAKE if brittle else SHALE,3,87)
+	_spray(at,out,tint,DUST,2,38)
+	_spray(at,out,tint if brittle else HOT,SPARK,5 if kind in HARD else 2,119)
+	_marks.erase(cell)
+	if ratio<=0. or ratio>=1.:return
+	if _marks.size()>=MAX_MARKS:_marks.erase(_marks.keys()[0])
+	_marks[cell]={"age":0.,"kind":kind,"tip":at,"inward":inward,"ratio":ratio,"tint":tint}
+
+
 func shatter(d,cell:Vector2i,kind:String,blast:bool,eject:=Vector2.ZERO)->void:
+	_marks.erase(cell)
 	var center:Vector2=d.center_of(cell)
 	var tint:=Color(d.ORE_COLORS.get(kind,"b9a183"))
 	var out:Vector2=-_inward if not blast and _cell==cell else center.direction_to(d.actor)
@@ -181,29 +224,36 @@ func shatter(d,cell:Vector2i,kind:String,blast:bool,eject:=Vector2.ZERO)->void:
 		_next=0
 
 
-func _fracture(c:CanvasItem,d,cam:Vector2)->void:
-	var tangent:=_inward.orthogonal()
-	var tip:=(_contact-cam).round()
-	var center:Vector2=(d.center_of(_cell)-cam).round()
+func _fracture(c:CanvasItem,center:Vector2,tip:Vector2,inward:Vector2,tint:Color,ratio:float,alpha:=1.)->void:
+	var tangent:=inward.orthogonal()
+	tip=tip.round()
+	center=center.round()
 	var lo:=center-Vector2(9,9)
 	var hi:=center+Vector2(9,9)
 	for path in CRACKS:
 		for i in range(1,path.size()):
 			var a:Vector2=path[i-1]
 			var b:Vector2=path[i]
-			var progress:=clampf((d.drill_part*19-a.y)/(b.y-a.y),0,1)
+			var progress:=clampf((ratio*19-a.y)/(b.y-a.y),0,1)
 			if progress==0:break
 			b=a.lerp(b,progress)
-			var start:Vector2=(tip+tangent*a.x+_inward*a.y).round().clamp(lo,hi)
-			var end:Vector2=(tip+tangent*b.x+_inward*b.y).round().clamp(lo,hi)
+			var start:Vector2=(tip+tangent*a.x+inward*a.y).round().clamp(lo,hi)
+			var end:Vector2=(tip+tangent*b.x+inward*b.y).round().clamp(lo,hi)
 			if start==end:continue
-			c.draw_line(start,end,INK,2)
-			c.draw_line(start+tangent,end+tangent,Color(_tint.lightened(.32),.7),1)
+			c.draw_line(start,end,Color(INK,alpha),2)
+			c.draw_line(start+tangent,end+tangent,Color(tint.lightened(.32),.7*alpha),1)
 
 
 func draw(c:CanvasItem,d,cam:Vector2)->void:
+	for cell:Vector2i in _marks:
+		if cell==d.drill_cell:continue
+		var scar:Dictionary=_marks[cell]
+		var center:Vector2=d.center_of(cell)-cam
+		if not Rect2(-10,-10,500,290).has_point(center) or scar.kind!=d.cave.tile(cell.x,cell.y):continue
+		var fade:=1.-smoothstep(MARK_LIFE-.65,MARK_LIFE,scar.age)
+		_fracture(c,center,scar.tip-cam,scar.inward,scar.tint,scar.ratio,fade)
 	if not _blocked and d.drill_cell==_cell and _cell!=d.NONE:
-		_fracture(c,d,cam)
+		_fracture(c,d.center_of(_cell)-cam,_contact-cam,_inward,_tint,d.drill_part)
 	for bit in pieces:
 		var p:=(bit.p-cam).round()
 		var u:=bit.age/bit.life

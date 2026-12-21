@@ -38,7 +38,7 @@ func _take(k:int,idle:bool)->void:
 	marker=UI.outline(UI.label(self,flag,Rect2(34,126,629,51),24,Color("ffc990") if idle else Color("98ffe5")),5)
 	camera=Vector2(m.den_x-238,m.floor_y-177)
 	elapsed_frames=0
-	for j in 180 if idle else 1200:
+	for j in 180 if idle else 3600:
 		if not d.fauna.hunting() or d.hp<=0:break
 		var phase:String=m.phase
 		var prior:float=d.strike_cooldown

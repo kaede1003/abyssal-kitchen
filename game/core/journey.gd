@@ -23,7 +23,7 @@ const SIGNALS:=[
 	"两颗干扰星之间露出一线黑夜。把船头对准那里，今晚就能回家。"]
 const CREW:=["doctor","engineer","lookout"]
 const OPERATIONS:=["bellows","skiff","seam"]
-const DEPTHS:=[12,36,68,107,26,40,80,126]
+const DEPTHS:=[12,36,68,107,86,40,80,126]
 const ELITES:=["elite/26","elite/58","elite/92"]
 const DRILLS:={2:0,4:1,6:2}
 const EVENTS:=["rescue","tune","fossil","pollinate","forge","jet","cargo","lens"]

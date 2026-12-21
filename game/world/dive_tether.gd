@@ -12,7 +12,14 @@ var hose := Hose.new()
 var center: Vector2
 var _in_sand := false
 var anchor: Vector2
-var max_length: float
+# The auxiliary spool pays for the difference between cable actually routed
+# around corners and straight-line reach. It never extends the depth limit.
+var reach: float
+var reserve:=0.
+var max_length: float:
+	get:
+		if reserve==0.:return reach
+		return reach+clampf(length-anchor.distance_to(center),0.,reserve)
 var length := 0.0
 var taut := false
 var bends: Array[Vector2] = []
@@ -21,11 +28,12 @@ var _reel_origin := Vector2.ZERO
 var _reeled := 0.0
 
 
-func setup(field, origin: Vector2, max_tiles: float, saved: Array) -> void:
+func setup(field, origin: Vector2, max_tiles: float, saved: Array, extra_spool:=false) -> void:
 	cave = field
 	hose.reset()
 	anchor = origin
-	max_length = max_tiles * TILE
+	reach = max_tiles * TILE
+	reserve = reach*.75 if extra_spool else 0.
 	center = anchor
 	bends = [anchor]
 	_fixed = 0.0
@@ -114,12 +122,16 @@ func _remove_last() -> void:
 
 func _move_to(point: Vector2) -> void:
 	_reeled = 0.0
+	if reserve>0. and anchor.distance_squared_to(point)>reach*reach:
+		taut=true
+		var limited:=anchor+(point-anchor).limit_length(reach)
+		point=limited if fits(limited) and clear(center,limited) else center
 	while bends.size() > 1 and clear(bends[-2], point):
 		_remove_last()
 	if not clear(bends[-1], point):
 		_fixed += bends[-1].distance_to(center)
 		bends.append(center)
-	var remaining := maxf(0.0, max_length - _fixed)
+	var remaining := maxf(0.0, reach + reserve - _fixed)
 	var leg: Vector2 = point - bends[-1]
 	if leg.length() > remaining:
 		taut = true
@@ -142,6 +154,14 @@ func polish() -> void:
 			_fixed += bends[-1].distance_to(path[i])
 			bends.append(path[i])
 	length = _fixed + center.distance_to(bends[-1])
+
+
+# The wind can cut diagonally across an open bend, but the whole body
+# still sweeps through terrain. A new obstruction interrupts the glide.
+func glide(point:Vector2)->bool:
+	if not fits(point) or not clear(center,point):return false
+	_move_to(point)
+	return not taut
 
 
 # Motion is split into short axis-aligned steps by the fixed-rate simulation.
@@ -219,7 +239,7 @@ func _restore_path()->bool:
 			if next.y < -1 or from.has(next) or _wall(next.x,next.y,true):
 				continue
 			var reach := float(cost[cell]) + TILE
-			if reach > max_length + EPS:
+			if reach > self.reach + reserve + EPS or (reserve>0. and anchor.distance_to((Vector2(next)+Vector2(.5,.5))*TILE)>self.reach+EPS):
 				continue
 			var p := (Vector2(next) + Vector2(0.5, 0.5)) * TILE
 			var distance := p.distance_squared_to(previous)
@@ -253,6 +273,7 @@ func limit_velocity(velocity: Vector2) -> Vector2:
 	if not taut or bends.is_empty():
 		return velocity
 	var axis := (center - bends[-1]).normalized()
+	if reserve>0. and anchor.distance_to(center)>=reach-EPS:axis=anchor.direction_to(center)
 	if axis.is_zero_approx():
 		return Vector2.ZERO
 	return (velocity - axis * maxf(0.0, velocity.dot(axis))).limit_length(103.0)

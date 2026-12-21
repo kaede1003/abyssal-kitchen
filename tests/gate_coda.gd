@@ -50,10 +50,7 @@ func _deploy(field:bool)->void:
 	_mount()
 	d.hud.hide()
 	if field:
-		for i in 1300:
-			if d.depth>=16:break
-			d.advance(DT,0,true,false,Vector2.DOWN)
-		for i in 50:d.advance(DT)
+		check(preload("res://tests/warden_ruin.gd").enter(d),"Stage field coda in a deep hall")
 	else:
 		d.rope.center=Dive.center_of(d.cave.vault+Vector2i(1,0))
 		d._update_position()

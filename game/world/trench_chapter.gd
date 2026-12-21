@@ -95,6 +95,7 @@ func _initial(d)->int:
 	# On a two-wing chart, both outer wheels must turn. No seed
 	# grants the full solution on one side of the winch.
 	if loom:pattern=[11,13,15][posmod(hash(Vector2i(d.cave.relief_seed,197)),3)]
+	if loom and "current" in d and d.current.prepared:pattern=9 # Both outer wheels remain physical.
 	var bits:=FULL
 	for i in 4:
 		if pattern&(1<<i):bits^=LINKS[i]

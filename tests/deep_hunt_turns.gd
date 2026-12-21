@@ -13,7 +13,7 @@ func _turn(index:int)->void:
 	var recorded:=false
 	var threshold:=false
 	var m:Dictionary=d.fauna.dens.active
-	for i in 1200:
+	for i in 3600:
 		if not d.fauna.hunting() or d.hp<=0:break
 		m=d.fauna.dens.active
 		if not m.feral:
@@ -47,9 +47,9 @@ func _turn(index:int)->void:
 	d.free()
 
 
-func _shallow_moth()->void:
+func _first_moth()->void:
 	# Select an endless world by the real shuffle before generating its
-	# rooms. Only the first slot has less than 240 HP with both wings up.
+	# rooms. Only the first slot loses half its health from both wings.
 	var selection:Dictionary=Game.s.duplicate(true)
 	selection.world.continent.story=false
 	for star in range(1,61):
@@ -59,13 +59,13 @@ func _shallow_moth()->void:
 			break
 	_init_trial()
 	var den:Dictionary=d.fauna.dens.dens[0]
-	check(den.id=="moth" and den.rank==0,"Shuffled shallow den")
+	check(den.id=="moth" and den.rank==0,"Shuffled first den")
 	if _enter_trial(den,false):
 		var m:Dictionary=d.fauna.dens.active
-		for i in 420:
+		for i in 1050:
 			if m.weak or d.hp<=0:break
 			_attack(m,false)
-		check(m.plates_den==[0,0] and m.feral and m.hp==m.total-120,"Both real crystals break before phase two")
+		check(m.plates_den==[0,0] and m.feral and m.hp==m.total-2*m.plate_hp,"Both real crystals break before phase two")
 	d.free()
 
 
@@ -79,7 +79,7 @@ func _ready()->void:
 			shots=arg.trim_prefix("--shots=")
 			DirAccess.make_dir_recursive_absolute(shots)
 	for i in 3:await _turn(i)
-	_shallow_moth()
+	_first_moth()
 	for file in DirAccess.get_files_at(Game.storage.folder):DirAccess.remove_absolute(Game.storage.folder.path_join(file))
 	DirAccess.remove_absolute(Game.storage.folder)
 	await Sound.shutdown()

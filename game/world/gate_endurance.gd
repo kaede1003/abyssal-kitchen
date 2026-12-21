@@ -137,6 +137,7 @@ static func tick(d,m:Dictionary,dt:float)->void:
 	m.press_age=age+dt
 	if m.press_age<WARNING:return
 	if age<WARNING:
+		if Game.settings.hints:d.hud.float_text(center+Vector2.UP*22,L10n.t("地面开裂  ·  快移开"),FIRE)
 		Voice.play(Voice.number(m),"windup",center,d.actor,-3.)
 	if m.press_age>=CRUSH:
 		d.view.quake(4.)

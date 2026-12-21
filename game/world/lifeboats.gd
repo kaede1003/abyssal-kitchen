@@ -186,6 +186,9 @@ func use(d,pointer:=Vector2.INF)->bool:
 		if phase==3:_rescue(d)
 		else:
 			phase+=1
+			if "current" in d and d.current.prepared:
+				d.oxygen=minf(d.air_max,d.oxygen+15.)
+				d.view.ring(aim,Color("76faff"),30.,.5)
 			Sound.fx("bell")
 			d.view.burst(aim,COLORS[index],12,32)
 	if not returning:d.hint(_stage(),2.6)

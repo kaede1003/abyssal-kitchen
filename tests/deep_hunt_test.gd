@@ -15,6 +15,10 @@ func _init_trial(area:=0)->void:
 	Game.Arsenal.fit(Game.s,"pulse",["overdrive","ward"],4)
 	check(d.fauna.dens.dens.size()==3,"Three independent hunts")
 	check(Trials.routes(Game.s)==d.fauna.dens.dens,"Persistent plan")
+	for den in d.fauna.dens.dens:
+		var chamber:Dictionary=d.hearth.rooms[den.room]
+		check(chamber.origin.y>=80 and chamber.area.size==Vector2i(14,8) and den.y==chamber.chest.y and den.y>=86,"Deep, full-size den")
+		check(d.fauna.dens._glyph(d,chamber).y>=80*d.TILE,"Deep seal")
 
 
 func _enter_trial(den:Dictionary,mouse:bool)->bool:
@@ -31,6 +35,7 @@ func _enter_trial(den:Dictionary,mouse:bool)->bool:
 	check(d.fauna.hunting(),"Enter den "+den.room+" "+den.id)
 	if not d.fauna.hunting():return false
 	var m:Dictionary=d.fauna.dens.active
+	check(m.p.y>=84*d.TILE and m.home.y>=84*d.TILE,"Perch below 80m with room for wings")
 	check(m.hunt==den.id and not d.fauna.call_hunt(point) and not d.hearth.light(d),"Single encounter")
 	d.advance(STEP)
 	check(d.hud._has_boss() and is_same(d.hud._opponent,m),"Single health meter")
@@ -71,6 +76,7 @@ func _attack(m:Dictionary,idle:bool)->void:
 					if m.round==1 and m.phase=="wind":to=origin.x
 					turn=signi(roundi(to-d.actor.x)) if absf(to-d.actor.x)>5 else 0
 				if m.phase=="wind" and m.timer<.13 and d.grounded:press(KEY_SPACE)
+				if m.phase=="recoil" and m.timer<.24 and d.grounded:press(KEY_SPACE)
 			"bell":
 				var to:float=m.p.x+hall.dir*(14 if m.phase=="flow" and m.weak else 75)
 				turn=signi(roundi(to-d.actor.x)) if absf(to-d.actor.x)>6 else 0
@@ -99,6 +105,7 @@ func _fight(k:int,idle:bool)->void:
 	planet_id=0
 	_init_trial()
 	Game.s.repaired=k
+	if idle:Game.Arsenal.fit(Game.s,"pulse",[],1)
 	var den:Dictionary=d.fauna.dens.dens[k]
 	print("DEN ",den)
 	if not _enter_trial(den,k!=0):
@@ -111,7 +118,7 @@ func _fight(k:int,idle:bool)->void:
 	var weaker:=false
 	var countered:=false
 	elapsed_frames=0
-	for i in (390 if idle else 1200):
+	for i in (1500 if idle else 3600):
 		if not d.fauna.hunting() or d.hp<=0:break
 		m=d.fauna.dens.active
 		var was_sealed:bool=m.hunt=="moth" and m.weak and m.phase=="cast" and m.timer>STEP
@@ -129,7 +136,7 @@ func _fight(k:int,idle:bool)->void:
 	print("RESULT ",den.id," idle ",idle," t ",elapsed_frames/60.0," lost ",hp-d.hp," target ",m.hp,"  ",m.plates_den)
 	if idle:
 		check(m.hp>0 and not Game.s.world.has("hunt_marks"),"Holding fire cannot skip "+den.id)
-		check(hp>d.hp,"Punishes an idle player")
+		check(d.hp<=0,"Stationary starter pulse loses despite maximum armour")
 	else:
 		check(reloaded and weaker and m.hp==0 and d.hp>0,"Defeat by real hits "+den.id)
 		if den.id=="moth":check(countered,"Counter after a real dodge")
