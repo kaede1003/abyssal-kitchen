@@ -5,6 +5,9 @@ extends RefCounted
 const Assay=preload("res://game/world/assay.gd")
 const VALUES:={"cap":12,"ore":30,"spice":24,"stone":15,"crystal":55,"chip":98,"relic":145,"eel":30}
 const DT:=1./60.
+# A chart with a deep rotary cutter can afford to follow one previously
+# unknown sample as it reaches the next post. Do not mine surplus stock.
+var seek_sample:=false
 var target:=Vector2i.ZERO
 var next:=4
 var left:=0
@@ -24,6 +27,7 @@ func _look(d,limit:int,food:bool)->bool:
 		var dist:float=d.center_of(Vector2i(x,y)).distance_to(d.actor)/20.
 		if dist>10. or y<d.depth-3 or y>d.depth+4:continue
 		var p:=Vector2i(x,y)
+		if seek_sample and (y<=100 or k not in ["chip","crystal","relic"] or Assay.district_sample(d,p,k)==0):continue
 		var priority:float=VALUES[k]+(65 if Assay.district_sample(d,p,k)>0 else 0)-dist
 		if food and k in ["cap","eel","spice"]:priority+=25.
 		if Game.count(k)<2:priority+=12.
@@ -38,6 +42,7 @@ func _look(d,limit:int,food:bool)->bool:
 
 func steer(d,goal:int,food:=false)->bool:
 	if d.cave.relief_seed==0:return false
+	if seek_sample and (d.depth<=100 or d.oxygen<60. or Game.volume()+3>Game.attr("volume")) and not returning and left<=0:return false
 	var x0:float=(Game.s.site_x+.5)*20.
 	if returning:
 		if absf(d.actor.x-x0)<5. or d.rope.length<.5:

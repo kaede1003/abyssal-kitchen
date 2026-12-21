@@ -435,6 +435,7 @@ func _matched()->bool:
 
 func _step()->void:
 	if not _dispatch():return
+	if Game.s.phase==main.phase:Game.PlanetSky.advance(Game.s)
 	var screen=main.screen
 	if Game.s.phase==main.phase:
 		if main.phase=="dive":
@@ -486,6 +487,10 @@ func _process(dt:float)->void:
 		for i in n:
 			if not playing or paused or _jump_pending>=0:break
 			_step()
+		# A refresh can span zero, one or several transport ticks. Only the
+		# diner canvas needs the remainder; commands stay on the 60 Hz grid.
+		if not _verify and playing and main.phase=="dinner":
+			main.screen.room.present_replay(clampf(_bank,0.,1.)*DT)
 	panel.refresh()
 
 

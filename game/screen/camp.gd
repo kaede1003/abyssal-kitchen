@@ -51,6 +51,16 @@ func _combat_return(id:String)->void:
 	if modal_id=="protection":overlay._select(id)
 
 
+func _supply_report(key:String)->void:
+	if not Game.s.world.get("journey",false):return
+	open_device("journey")
+	overlay._open(4)
+	# The ready list is re-sorted every visit. Match the same commission,
+	# never a stale list index. Payment is still a separate player choice.
+	var row:int=overlay.rows.find_custom(func(order):return order.key==key)
+	if row>=0:overlay._choose(row)
+
+
 func open_device(which:String)->void:
 	var from_bench:=which=="life_support" and modal_id=="protection"
 	var part:String=overlay.selected if from_bench else "bit"
@@ -123,6 +133,7 @@ func open_device(which:String)->void:
 		if not Game.s.world.has("continent"):return
 		overlay=preload("res://game/screen/outfit_shop.gd").new()
 		overlay.source_requested.connect(_parts_source)
+		overlay.report_requested.connect(_supply_report)
 		overlay.combat_requested.connect(open_device.bind("life_support"))
 		overlay.closed.connect(close_modal)
 	elif which=="outfit":
@@ -301,6 +312,7 @@ func open_book(index: int, section: String="") -> void:
 	UI.place(self,overlay,UI.RECT,Control.MOUSE_FILTER_STOP)
 	overlay.closed.connect(close_modal)
 	overlay.navigate.connect(open_device)
+	overlay.report_requested.connect(_supply_report)
 	overlay.select(index,section)
 	Sound.fx("open")
 
@@ -404,6 +416,16 @@ func _debrief() -> void:
 		else:
 			note_text="%s  ·  井口 %d / 4  ·  发现 %d / 3  ·  遗灶复燃 %d 处"%[D.NAMES[int(s.world.district)],scan.seats.size(),scan.n,Hearth.score(s.world)]
 			note_tip="按 M 打开深井记录查看本区详情与 24 区航灯总览。"
+		var fitted:=preload("res://game/core/inlays.gd").report(s)
+		if not fitted.is_empty():
+			var names:=PackedStringArray()
+			var notes:=PackedStringArray()
+			for row in fitted:
+				names.append(row[0])
+				notes.append("%s  ·  %s  ·  %s  ·  %s"%row)
+			note_text=L10n.t("已镶入")+"   "+" · ".join(names)
+			note_col=Ink.Gold
+			note_tip="\n".join(notes)+"\n"+note_text if names.size()>3 else "\n".join(notes)
 		var strip:=UI.label(p,note_text,Rect2(43,360,820,34),19,note_col)
 		UI.tip(strip,note_tip)
 	Ink.link(p,Rect2(70,404,273,76),"repair","地表整备",close_modal,"返回地表    Esc",Ink.White,24)

@@ -233,6 +233,14 @@ func window(c:CanvasItem,origin:Vector2,clip:Rect2)->void:
 		c.draw_texture_rect_region(_plate,target,Rect2(target.position-origin,target.size))
 
 
+# Insignia shared with the surface log. Index by biome, not depth.
+const GLYPHS:=[
+	[],[4,14,31,14,4],[17,14,0,17,14],[31,10,4,10,31],
+	[4,4,31,4,4],[10,27,27,27,17],[4,21,31,4,14],[1,7,31,14,4],[21,14,31,14,21],
+	[17,10,4,4,14],[2,6,14,31,14],[10,21,14,21,10],[4,21,21,14,31],
+	[6,12,31,6,12],[4,21,27,21,4],[4,6,23,31,14],[14,17,21,17,14]]
+const MAP_GEM := Color("0a172a")
+
 # Tiny native-size icon stamps keep the chef's cyan eyes and gold visor
 # legible at the map's 1:1 scale. Dimensions are independent of tile zoom.
 const FACE := [
@@ -309,3 +317,25 @@ static func skyline(c:CanvasItem,clip:Rect2,line:float)->void:
 	var h:=minf(36,line-clip.position.y)
 	var panel:=Rect2(clip.position.x,line-h,clip.size.x,h)
 	c.draw_texture_rect_region(_sky,panel,Rect2(0,36-h,clip.size.x,h))
+
+
+# Hollow facets are still undiscovered. A gold spark is on its way home.
+# A fitted inlay shows its home biome's engraving in the socket.
+static func gem(c:CanvasItem,p:Vector2,zone:int,stage:int,lit:bool)->void:
+	var size:=8 if lit else 7
+	var hue:Color=RIM[zone]
+	var color:=hue if lit or stage else hue.darkened(.26)
+	for i in range(1-size,size):
+		var width:=(size-absi(i))*2
+		var y:=p.y+i*2-1
+		c.draw_rect(Rect2(p.x-width-1,y,width*2+2,2),MAP_GEM)
+		c.draw_rect(Rect2(p.x-width,y,width*2,2),color.lightened(.2) if i<=-1 else color.darkened(.20))
+		if width>2:c.draw_rect(Rect2(p.x-width+2,y,width*2-4,2),MAP_GEM)
+	if stage==2:
+		for j in 5:
+			for k in 5:
+				if GLYPHS[zone][j] & (16 >> k):
+					c.draw_rect(Rect2(p.x-5+k*2,p.y-5+j*2,2,2),hue.lightened(.35))
+	elif stage==1:
+		c.draw_rect(Rect2(p-Vector2(5,1),Vector2(10,2)),Color("ffc755"))
+		c.draw_rect(Rect2(p-Vector2(1,5),Vector2(2,10)),Color("ffc755"))

@@ -23,14 +23,22 @@ func remember(ledger: Dictionary) -> void:
 	})
 
 
-func frame(ledger: Dictionary, time: float) -> Dictionary:
-	if samples.is_empty() or ledger.stage != "service" or time >= start + (ledger.clock - clock) - 1e-7:
+# The playback clock may be partway to a logic tick. Use the same pose
+# sampler for 60 Hz hand recordings and 5 Hz story service. The last
+# logical state covers the fraction just before the next decision.
+func frame(ledger: Dictionary, time: float, fraction := 0.0) -> Dictionary:
+	if ledger.stage != "service":
 		return ledger
-	var i := samples.size() - 1
-	while i > 0 and samples[i].at > time + 1e-7:
-		i -= 1
-	var sample: Dictionary = samples[i]
-	var age := maxf(0.0, time - sample.at)
+	var sample := ledger
+	var age := fraction
+	if not samples.is_empty() and time + fraction < start + (ledger.clock - clock) - 1e-7:
+		var i := samples.size() - 1
+		while i > 0 and samples[i].at > time + fraction + 1e-7:
+			i -= 1
+		sample = samples[i]
+		age = maxf(0.0, time + fraction - sample.at)
+	elif fraction <= 1e-7:
+		return ledger
 	var pose := ledger.duplicate()
 	pose.index = sample.index
 	pose.next = sample.next - age

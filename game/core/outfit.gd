@@ -95,6 +95,7 @@ static func cost(state: Dictionary, id: String, core:=false) -> Dictionary:
 # Blueprints come from field evidence. No second core, repeated gathering,
 # or unspent quest item is required. Older small caves lack these encounters.
 static func requirement(state:Dictionary,id:String)->String:
+	if id=="bit":return preload("res://game/core/inlays.gd").bit_hint(state,level(state,id)+1)
 	if id not in ["mask","jet"] or not state.world.get("journey",false):return ""
 	var facts:Dictionary=state.get("discoveries",{})
 	var native:Dictionary=state.world.atlas.get("wilds",{})
@@ -134,7 +135,7 @@ static func shortage(id: String, part: String,core:=false) -> int:
 
 
 static func restock(id: String, part: String,core:=false) -> bool:
-	if part in FIELD_ONLY or part not in Catalog.ITEMS or Catalog.ITEMS[part][4] <= 0:
+	if not Catalog.can_buy(part):
 		return false
 	var n := shortage(id,part,core)
 	return Game.s.phase=="base" and n>0 and Game.trade(part,true,n)
@@ -216,6 +217,8 @@ func tick(dive, dt: float) -> void:
 		elapsed = 0.0
 		flash = 0.0
 		intensity = exposure_value(Game.s,exposure)
+		if exposure=="mask" and preload("res://game/core/inlays.gd").has(Game.s,11):intensity*=.50 if preload("res://game/core/inlays.gd").tuned(Game.s,11) else .75
+		if exposure=="rod" and preload("res://game/core/inlays.gd").has(Game.s,13):intensity*=.45 if preload("res://game/core/inlays.gd").tuned(Game.s,13) else .70
 		if intensity > 0 and dive.hint_time <= 0.0:
 			match exposure:
 				"mask": dive.hint("毒雾  ·  每秒额外耗氧 %.2f" % intensity)

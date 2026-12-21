@@ -56,6 +56,7 @@ var _map_depth := 80
 var _edge := 48
 var aftermath = Remnants.new()
 var dens:=Dens.new()
+var keepers:=preload("res://game/world/ruin_keepers.gd").new()
 var free_guard := FreeGuard.new()
 var rhythm = preload("res://game/world/combat_rhythm.gd").new()
 
@@ -71,10 +72,12 @@ func hunting()->bool:
 
 func paint_hunts(c:CanvasItem,cam:Vector2,t:float)->void:
 	dens.paint(self,c,cam,t)
+	keepers.paint_dust(c,cam)
 
 
 func clear_aftermath() -> void:
 	aftermath.events.clear()
+	keepers.dust.clear()
 	aftermath.gates.cues.clear()
 	aftermath.remains.bodies.clear()
 	aftermath.focus=0.0
@@ -113,6 +116,9 @@ func boss_hint() -> String:
 
 
 func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: String) -> void:
+	if m.has("keeper"):
+		keepers.paint(self,canvas,m,feet,t)
+		return
 	if m.has("familiar"):
 		Skills.paint(self,canvas,m,t)
 		return
@@ -137,6 +143,7 @@ func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: S
 
 func setup(screen, saved: Array, restoring: bool) -> void:
 	dive = screen
+	keepers.setup(dive)
 	free_guard.setup(self)
 	rhythm.restore(Game.s.get("dive",{}).get("rhythm",{}))
 	_continental = dive.cave.continental
@@ -565,6 +572,9 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 	if not mobs.has(m):return
 	mobs.erase(m)
+	if m.has("keeper"):
+		keepers.defeat(self,m)
+		return
 	if m.has("familiar"):
 		Skills.fallen(self,m)
 		return
@@ -633,6 +643,7 @@ func tick(dt: float) -> void:
 	dens.tick(self,dt,in_vault)
 	free_guard.tick(self,dt,in_vault)
 	Skills.tick(self,dt,in_vault)
+	keepers.check_entry(self,dt)
 	for m in mobs:
 		if m.has("hunt") or m.has("field_boss") or m.has("familiar"):continue
 		# Terrain continues off camera, so the impact guard must expire there too.
@@ -647,6 +658,9 @@ func tick(dt: float) -> void:
 			if dive.hp<=0.:return
 		m.hurt = maxf(0.0, m.hurt - dt)
 		m.cool = maxf(0.0, m.cool - dt)
+		if m.has("keeper"):
+			keepers.tick(self,m,dt,in_vault)
+			continue
 		if m.kind=="hound":
 			Hound.step(self,m,dt,in_vault)
 			continue

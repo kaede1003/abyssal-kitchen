@@ -156,6 +156,23 @@ func _reserve_core() -> bool:
 	return _check(space.call(),"Free room for the guardian's drop")
 
 
+func _wall_supply() -> Vector2:
+	# The small legacy caves keep their rock distribution. Take visible
+	# material within tool reach before drilling through the next floor.
+	var crystals:int=int(Game.s.gear.rope<3)+int(Game.s.repaired<2)+2
+	var need:={"crystal":crystals,"relic":int(Game.s.repaired<2)}
+	var cell:=Dive.tile_at(dive.actor)
+	for id in need:
+		if Game.count(id)+Game.count(id,true)>=need[id]:continue
+		for dy in [0,-1,1,-2,2]:
+			for dx in [-1,1,-2,2]:
+				var p:=cell+Vector2i(dx,dy)
+				if not dive.surveyed(p) or dive.cave.tile(p.x,p.y)!=id:continue
+				var cut:Vector2=dive.actor.direction_to(Dive.center_of(p))
+				if dive.find_tile(cut)==p:return cut
+	return Vector2.ZERO
+
+
 func _trip(x: int, hunt: bool) -> bool:
 	if not _park_and_depart(x):
 		return false
@@ -224,7 +241,8 @@ func _trip(x: int, hunt: bool) -> bool:
 			var ray: Vector2 = dive.fauna.assist(Vector2.RIGHT)
 			dive.advance(DT,0,false,false,Vector2.ZERO,ray,true)
 		else:
-			dive.advance(DT,0,true,false,Vector2.DOWN)
+			var cut:=_wall_supply() if not hunt and dive.depth>3 else Vector2.ZERO
+			dive.advance(DT,0,true,false,Vector2.DOWN if cut.is_zero_approx() else cut)
 	if not _check(dive.hp>0 and dive.card.is_empty(),"Survive expedition at %d m (%s)" % [dive.depth,dive.death_cause]):
 		return false
 	if hunt:
@@ -290,16 +308,16 @@ func _dinner() -> bool:
 
 
 func _procure(cost: Dictionary) -> bool:
-	# Buy at the warehouse's public prices when mining left a shortage.
+	# Top up common supplies only. Missing salvage needs a further dive.
 	var total := int(cost.get("credits",0))
 	var missing := {}
 	for item in cost:
 		var needed := int(cost[item])-Game.count(item)
 		if item=="credits" or needed<=0:
 			continue
-		var price: int = Game.Catalog.ITEMS[item][4]
-		if price<=0:
+		if not Game.Catalog.can_buy(item):
 			return false
+		var price: int = Game.Catalog.ITEMS[item][4]
 		total += needed*price
 		missing[item] = needed
 	if total>Game.s.credits:
@@ -345,7 +363,7 @@ func _repair_and_fly() -> bool:
 			return false
 		if before==2 and samples and "--record" in OS.get_cmdline_user_args():
 			# Preserve the instant before the last repair for the video.
-			# These supplies were bought with the revenue of this playthrough.
+			# Only common supplies can come from the restaurant's revenue.
 			var final_repair:=Game.Storage.new()
 			final_repair.folder=samples.folder.path_join("dock")
 			DirAccess.make_dir_recursive_absolute(final_repair.folder)
@@ -408,6 +426,8 @@ func _story(planet_seed: int) -> void:
 	if not _check(Game.s.phase=="space","Finish within %d days, stock %s" % [MAX_DAYS,Game.s.stock]):
 		return
 	var stats: Dictionary=Game.s.stats
+	for item in Game.Catalog.SALVAGE:
+		_check(not bought.has(item),"Rare supplies arrived from the field")
 	_check(initial_cash+stats.earned==spent+Game.s.credits,"No outside funding or duplicate dinner pay")
 	_check(Game.s.shop.hangar>=1 and Game.s.gear.rope>=3,"Hangar and deep winch both installed")
 	_check(stats.dives>=4 and stats.nights>=3 and stats.kills>0 and stats.aliens>0,"Completed the exploration, service and battle loops")

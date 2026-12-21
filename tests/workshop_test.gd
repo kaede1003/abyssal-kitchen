@@ -131,7 +131,7 @@ func _trade() -> void:
 	_click("TradeSell")
 	_check(game.count("stone")==before and s.credits==balance-12,"Sell a single unit")
 	_click("Entry_relic")
-	_check(_button("TradeBuy").disabled and _button("TradeSell").disabled,"Missing funds and stock")
+	_check(not store.frame.find_child("TradeBuy",true,false) and _button("TradeSell").disabled,"No purchase offer for a relic")
 	_click("Supplies")
 	_check(_button("Supply_market").disabled,"Merchant is away")
 	var kits: int = s.consumables.med
@@ -157,6 +157,15 @@ func _trade() -> void:
 	_check(_button("Supply_market").disabled and s.fuel==2,"Limited trader stock")
 	_click("Back")
 	_check(not is_instance_valid(store.confirm),"Return to trading")
+	for item in ["crystal","chip","relic"]:
+		_click("Entry_"+item)
+		var cash:int=s.credits
+		_check(not store.frame.find_child("TradeBuy",true,false) and store.frame.find_child("SellOnly_"+item,true,false)!=null,"No cash route for "+item)
+		_check(not game.trade(item,true,5) and s.credits==cash,"Reject bulk orders even with cash")
+		game.give(item)
+		store.select(2,item)
+		_click("TradeSell")
+		_check(game.count(item)==0 and s.credits==cash+game.Catalog.ITEMS[item][3],"Keep ordinary resale price")
 	_click("Entry_core")
 	_click("Dock")
 	_check(store.page==3 and _button("Refine_core").disabled,"Reserve the story core")

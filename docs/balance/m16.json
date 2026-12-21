@@ -1,0 +1,2474 @@
+{
+ "version": "0.16.0",
+ "baseline": "dd09a84",
+ "automation": true,
+ "recording": {
+  "sha256": "fadb24603983a73d14177d896cfaa702d38a073bc9a3457a8ba01e9ca573c762",
+  "chapters": 233,
+  "last": "无尽 · 第二天的清晨",
+  "ticks": 400456,
+  "terrain": 42,
+  "next_world": 41851641,
+  "departure": {
+   "assays": {
+    "1": [
+     "stone",
+     8
+    ],
+    "12": [
+     "ore",
+     45
+    ],
+    "2": [
+     "crystal",
+     14
+    ],
+    "3": [
+     "stone",
+     11
+    ],
+    "8": [
+     "ore",
+     51
+    ],
+    "9": [
+     "ore",
+     79
+    ]
+   },
+   "chapters": {
+    "0": {
+     "choice": 0,
+     "day": 3
+    },
+    "1": {
+     "choice": 0,
+     "day": 6
+    },
+    "2": {
+     "choice": 0,
+     "day": 15
+    },
+    "3": {
+     "choice": 0,
+     "day": 22
+    },
+    "4": {
+     "choice": 1,
+     "day": 32
+    },
+    "5": {
+     "choice": 0,
+     "day": 33
+    },
+    "6": {
+     "choice": 0,
+     "day": 34
+    },
+    "7": {
+     "choice": 0,
+     "day": 50
+    }
+   },
+   "clues": 3,
+   "crew": {
+    "captain": 51,
+    "doctor": 11,
+    "engineer": 23,
+    "lookout": 31
+   },
+   "day": 52,
+   "inlays": {
+    "1": {
+     "day": 2,
+     "depth": 7,
+     "district": 0,
+     "room": "R002",
+     "via": "key"
+    },
+    "10": {
+     "day": 28,
+     "depth": 106,
+     "district": 0,
+     "room": "R020",
+     "via": "key"
+    },
+    "11": {
+     "day": 27,
+     "depth": 116,
+     "district": 0,
+     "room": "R022",
+     "via": "hunt"
+    },
+    "12": {
+     "day": 19,
+     "depth": 76,
+     "district": 0,
+     "room": "R024",
+     "via": "key"
+    },
+    "13": {
+     "day": 27,
+     "depth": 126,
+     "district": 0,
+     "room": "R026",
+     "via": "hunt"
+    },
+    "14": {
+     "day": 29,
+     "depth": 137,
+     "district": 0,
+     "room": "R027",
+     "via": "hunt"
+    },
+    "15": {
+     "day": 30,
+     "depth": 148,
+     "district": 0,
+     "room": "R030",
+     "via": "key"
+    },
+    "16": {
+     "day": 30,
+     "depth": 157,
+     "district": 0,
+     "room": "R032",
+     "via": "hunt"
+    },
+    "2": {
+     "day": 9,
+     "depth": 16,
+     "district": 0,
+     "room": "R004",
+     "via": "hunt"
+    },
+    "3": {
+     "day": 7,
+     "depth": 26,
+     "district": 0,
+     "room": "R006",
+     "via": "key"
+    },
+    "4": {
+     "day": 9,
+     "depth": 36,
+     "district": 0,
+     "room": "R008",
+     "via": "key"
+    },
+    "5": {
+     "day": 13,
+     "depth": 46,
+     "district": 0,
+     "room": "R010",
+     "via": "key"
+    },
+    "6": {
+     "day": 14,
+     "depth": 56,
+     "district": 0,
+     "room": "R012",
+     "via": "key"
+    },
+    "7": {
+     "day": 18,
+     "depth": 66,
+     "district": 0,
+     "room": "R014",
+     "via": "key"
+    },
+    "8": {
+     "day": 27,
+     "depth": 86,
+     "district": 0,
+     "room": "R016",
+     "via": "hunt"
+    },
+    "9": {
+     "day": 48,
+     "depth": 96,
+     "district": 0,
+     "room": "R017",
+     "via": "hunt"
+    }
+   },
+   "money": 21224,
+   "parts": 3,
+   "stats": {
+    "aliens": 138,
+    "deepest": 181,
+    "den_victories": 3,
+    "dives": 51,
+    "earned": 46843,
+    "kills": 143,
+    "mined": 1527,
+    "nights": 51,
+    "served": 522,
+    "upgrades": 45
+   },
+   "traces": {
+    "elite/26": 8,
+    "elite/58": 17,
+    "elite/92": 25,
+    "event/cargo": 47,
+    "event/fossil": 12,
+    "event/jet": 24,
+    "event/rescue": 4,
+    "guardian/B014": 49,
+    "harvest/antitoxin": 21,
+    "harvest/cinder": 48,
+    "harvest/pearls": 16,
+    "hunt/bell": 40,
+    "hunt/moth": 42,
+    "hunt/ram": 41,
+    "ruin/R002": 2,
+    "ruin/R004": 9,
+    "ruin/R006": 7,
+    "ruin/R007": 41,
+    "ruin/R008": 9,
+    "ruin/R010": 13,
+    "ruin/R012": 14,
+    "ruin/R014": 18,
+    "ruin/R016": 27,
+    "ruin/R017": 48,
+    "ruin/R019": 42,
+    "ruin/R020": 28,
+    "ruin/R022": 27,
+    "ruin/R024": 19,
+    "ruin/R026": 27,
+    "ruin/R027": 29,
+    "ruin/R030": 30,
+    "ruin/R032": 30
+   }
+  }
+ },
+ "field_contracts": {
+  "complete": true,
+  "trips": 27,
+  "supply": 8,
+  "different_goals": 19,
+  "repeat_objectives": {},
+  "material_reports": 13,
+  "cash_reports": 0,
+  "reports": {
+   "crystal": 49,
+   "chip": 27,
+   "relic": 2
+  },
+  "offers": [
+   {
+    "offer": "event/rescue",
+    "day": 12,
+    "chosen": {
+     "ore": 3,
+     "stone": 4,
+     "crystal": 1
+    }
+   },
+   {
+    "offer": "event/tune",
+    "day": 12,
+    "chosen": {
+     "chip": 1,
+     "ore": 3,
+     "crystal": 1
+    }
+   },
+   {
+    "offer": "event/fossil",
+    "day": 15,
+    "chosen": {
+     "crystal": 4,
+     "ore": 3,
+     "chip": 1
+    }
+   },
+   {
+    "offer": "elite/26",
+    "day": 16,
+    "chosen": {
+     "ore": 4,
+     "stone": 4,
+     "crystal": 2
+    }
+   },
+   {
+    "offer": "harvest/pearls",
+    "day": 16,
+    "chosen": {
+     "ore": 4,
+     "crystal": 5
+    }
+   },
+   {
+    "offer": "elite/58",
+    "day": 17,
+    "chosen": {
+     "ore": 4,
+     "chip": 2,
+     "crystal": 4
+    }
+   },
+   {
+    "offer": "event/forge",
+    "day": 19,
+    "chosen": {
+     "chip": 3,
+     "crystal": 4,
+     "ore": 4
+    }
+   },
+   {
+    "offer": "harvest/antitoxin",
+    "day": 19,
+    "chosen": {
+     "chip": 3,
+     "crystal": 5
+    }
+   },
+   {
+    "offer": "event/pollinate",
+    "day": 22,
+    "chosen": {
+     "relic": 2,
+     "chip": 1,
+     "ore": 3
+    }
+   },
+   {
+    "offer": "event/jet",
+    "day": 22,
+    "chosen": {
+     "chip": 4,
+     "crystal": 5,
+     "ore": 3
+    }
+   },
+   {
+    "offer": "event/cargo",
+    "day": 23,
+    "chosen": {
+     "ore": 7,
+     "crystal": 6,
+     "chip": 4
+    }
+   },
+   {
+    "offer": "event/lens",
+    "day": 24,
+    "chosen": {
+     "ore": 8,
+     "crystal": 7,
+     "chip": 4
+    }
+   },
+   {
+    "offer": "elite/92",
+    "day": 28,
+    "chosen": {
+     "chip": 4,
+     "crystal": 5,
+     "ore": 5
+    }
+   }
+  ],
+  "leave_day": 28,
+  "meals": {
+   "grill": 30,
+   "soup": 39,
+   "bread": 16,
+   "rice": 49,
+   "skewer": 35,
+   "feast": 97
+  },
+  "dinner_s": 842.0,
+  "dive_s": 1769.6,
+  "spent": 17645,
+  "earned": 22253,
+  "mined": {
+   "crystal": 7,
+   "chip": 9,
+   "relic": 2
+  },
+  "bought": {
+   "crystal": 0,
+   "chip": 0,
+   "relic": 0
+  },
+  "gate": {
+   "air": 0,
+   "cause": "",
+   "core": 1,
+   "damage": 126000,
+   "dps": 94.36,
+   "effective": 955.92,
+   "elapsed": 1335.35,
+   "fixed": false,
+   "hits": 3983,
+   "hp": 210.0,
+   "hp_min": 210.0,
+   "initial": 126000,
+   "left": 0,
+   "med": 0,
+   "opening_air": 224.113295808333,
+   "opening_hp": 210.0,
+   "other": 139,
+   "oxygen": 344.366292595,
+   "oxygen_min": 223.555997102333,
+   "peak": 84.5616836547852,
+   "pressure": 2.16666666666666,
+   "shields": 152,
+   "shots": 5124,
+   "travel": 100907.337446824,
+   "victory": true,
+   "warden": "B014"
+  },
+  "resumed_from": {
+   "8": "aeac195f70ff8a038afaf8f3ea783115330aa8356349851166f5500d28553412",
+   "21": "a87abe50e3522df0a790582d59d572b386c044325c2e7dccdf635e6dc7bb431a"
+  }
+ },
+ "gate": {
+  "air": 0,
+  "cause": "",
+  "core": 1,
+  "damage": 126000,
+  "dps": 96.56,
+  "effective": 954.24,
+  "elapsed": 1304.85,
+  "fixed": false,
+  "hits": 3976,
+  "hp": 232.0,
+  "hp_min": 198.0,
+  "initial": 126000,
+  "left": 0,
+  "med": 0,
+  "opening_air": 285.833044201533,
+  "opening_hp": 232.0,
+  "other": 139,
+  "oxygen": 354.227651648668,
+  "oxygen_min": 285.275745495534,
+  "peak": 85.4671478271484,
+  "pressure": 2.16666666666666,
+  "shields": 149,
+  "shots": 5009,
+  "travel": 98706.5206432343,
+  "victory": true,
+  "warden": "B014"
+ },
+ "guardians": [
+  {
+   "name": "百盏灯母",
+   "id": "B001",
+   "day": 35,
+   "dive": 1,
+   "start": 118,
+   "end": 644,
+   "hp": 801,
+   "called": true,
+   "robot": 209.0,
+   "air": 346.3534950723388
+  },
+  {
+   "name": "彩层背龟",
+   "id": "B002",
+   "day": 35,
+   "dive": 1,
+   "start": 818,
+   "end": 1314,
+   "hp": 801,
+   "called": true,
+   "robot": 209.0,
+   "air": 334.91904646267676
+  },
+  {
+   "name": "旱潮沙后",
+   "id": "B003",
+   "day": 35,
+   "dive": 1,
+   "start": 1514,
+   "end": 2070,
+   "hp": 843,
+   "called": true,
+   "robot": 209.0,
+   "air": 322.01666423968135
+  },
+  {
+   "name": "垂冠果王",
+   "id": "B004",
+   "day": 36,
+   "dive": 8,
+   "start": 820,
+   "end": 1502,
+   "hp": 843,
+   "called": true,
+   "robot": 179.0,
+   "air": 328.90526668067025
+  },
+  {
+   "name": "千滴石龙",
+   "id": "B005",
+   "day": 36,
+   "dive": 8,
+   "start": 1707,
+   "end": 2023,
+   "hp": 885,
+   "called": true,
+   "robot": 179.0,
+   "air": 320.0082721376734
+  },
+  {
+   "name": "七帆潮主",
+   "id": "B006",
+   "day": 36,
+   "dive": 8,
+   "start": 2225,
+   "end": 2938,
+   "hp": 885,
+   "called": true,
+   "robot": 179.0,
+   "air": 304.39984697534527
+  },
+  {
+   "name": "牵云伞君",
+   "id": "B007",
+   "day": 37,
+   "dive": 15,
+   "start": 315,
+   "end": 676,
+   "hp": 927,
+   "called": true,
+   "robot": 161.75,
+   "air": 350.1465298260022
+  },
+  {
+   "name": "白镜鹿皇",
+   "id": "B008",
+   "day": 37,
+   "dive": 15,
+   "start": 860,
+   "end": 1326,
+   "hp": 927,
+   "called": true,
+   "robot": 141.75,
+   "air": 339.055049889673
+  },
+  {
+   "name": "溺星鲸",
+   "id": "B009",
+   "day": 37,
+   "dive": 15,
+   "start": 1503,
+   "end": 2221,
+   "hp": 969,
+   "called": true,
+   "robot": 141.75,
+   "air": 323.78706968901184
+  },
+  {
+   "name": "裂音蝶后",
+   "id": "B010",
+   "day": 38,
+   "dive": 23,
+   "start": 588,
+   "end": 1069,
+   "hp": 969,
+   "called": true,
+   "robot": 176.5,
+   "air": 337.5939652250039
+  },
+  {
+   "name": "蚀月双生",
+   "id": "B011",
+   "day": 38,
+   "dive": 23,
+   "start": 1263,
+   "end": 2017,
+   "hp": 1011,
+   "called": true,
+   "robot": 176.5,
+   "air": 321.41968827434255
+  },
+  {
+   "name": "骨沼摆渡人",
+   "id": "B012",
+   "day": 38,
+   "dive": 23,
+   "start": 2223,
+   "end": 2913,
+   "hp": 1011,
+   "called": true,
+   "robot": 176.5,
+   "air": 306.1294584010144
+  },
+  {
+   "name": "极性雷鸟",
+   "id": "B013",
+   "day": 39,
+   "dive": 29,
+   "start": 479,
+   "end": 930,
+   "hp": 1053,
+   "called": true,
+   "robot": 201.0,
+   "air": 340.9567643806695
+  },
+  {
+   "name": "熔城母炉",
+   "id": "B015",
+   "day": 39,
+   "dive": 29,
+   "start": 1122,
+   "end": 1903,
+   "hp": 1095,
+   "called": true,
+   "robot": 201.0,
+   "air": 324.32697243000376
+  },
+  {
+   "name": "星核守夜钟",
+   "id": "B016",
+   "day": 39,
+   "dive": 29,
+   "start": 2101,
+   "end": 2567,
+   "hp": 1095,
+   "called": true,
+   "robot": 141.0,
+   "air": 312.9891745220069
+  }
+ ],
+ "railway": {
+  "hz": 60,
+  "min_depth": 101,
+  "side": 5,
+  "through": 207,
+  "structure": {
+   "grids": 62,
+   "layouts": 62,
+   "story": 4,
+   "sizes": 35,
+   "districts": 23,
+   "rooms": 1830,
+   "deep": 759,
+   "min_deep": 9,
+   "max_deep": 16,
+   "spans": {
+    "15": 1830
+   },
+   "cut_range": [
+    25,
+    111
+   ],
+   "deepest": 189,
+   "max_rope": 218,
+   "max_detour": 14
+  },
+  "before": {
+   "version": "0.15.0",
+   "seed": 42,
+   "geology": 42,
+   "total": {
+    "days": 28,
+    "supply": 6,
+    "ruin_days": 0,
+    "active_seconds": 482.28,
+    "service_seconds": 873.4,
+    "inlays": 0,
+    "inlay_routes": {},
+    "chests": 0,
+    "keepers": 0,
+    "purchases": {
+     "meat": 129,
+     "cap": 56,
+     "stone": 6,
+     "spice": 116,
+     "chip": 13,
+     "eel": 126,
+     "crystal": 29,
+     "ore": 11,
+     "relic": 1
+    },
+    "bought": {
+     "crystal": 29,
+     "chip": 13,
+     "relic": 1
+    },
+    "tuning": [],
+    "claims": {},
+    "claimed": {
+     "crystal": 0,
+     "chip": 0,
+     "relic": 0
+    },
+    "delivered": {
+     "crystal": 14,
+     "chip": 17,
+     "relic": 4
+    },
+    "rare_haul": {
+     "crystal": 3,
+     "chip": 5,
+     "relic": 1
+    },
+    "upgrades": {
+     "jet": [
+      4,
+      8,
+      23
+     ],
+     "rope": [
+      5,
+      12,
+      23
+     ],
+     "bit": [
+      5,
+      7,
+      12,
+      15,
+      18,
+      24,
+      24
+     ],
+     "hangar": [
+      5
+     ],
+     "stove": [
+      5,
+      10
+     ],
+     "seats": [
+      5,
+      11
+     ],
+     "armor": [
+      6,
+      14,
+      24
+     ],
+     "oxygen": [
+      6,
+      14,
+      24
+     ],
+     "pack": [
+      6,
+      14,
+      25
+     ],
+     "mask": [
+      7,
+      8,
+      18
+     ],
+     "drill": [
+      8,
+      16,
+      25
+     ],
+     "pulse": [
+      11,
+      18
+     ],
+     "lamp": [
+      12,
+      14,
+      18
+     ],
+     "rod": [
+      14,
+      14,
+      18
+     ],
+     "shell": [
+      14,
+      14,
+      19
+     ]
+    },
+    "repairs": [
+     7,
+     15
+    ]
+   },
+   "same": {
+    "frames": 4046,
+    "drill": 3184,
+    "straight": 2161,
+    "steer": 1430,
+    "travel": 3739,
+    "crossings": 31,
+    "cuts": 60,
+    "side_cuts": 15,
+    "side_rare": 0,
+    "new": 1960,
+    "remote": 15,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 5,
+    "lateral_5": 2,
+    "median": 3,
+    "straight_pct": 67.87,
+    "side_pct": 25.0
+   },
+   "all": {
+    "frames": 4046,
+    "drill": 3184,
+    "straight": 2161,
+    "steer": 1430,
+    "travel": 3739,
+    "crossings": 31,
+    "cuts": 60,
+    "side_cuts": 15,
+    "side_rare": 0,
+    "new": 1960,
+    "remote": 15,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 5,
+    "lateral_5": 2,
+    "median": 3,
+    "straight_pct": 67.87,
+    "side_pct": 25.0
+   },
+   "paired": 22,
+   "combined": {
+    "frames": 0,
+    "drill": 0,
+    "straight": 0,
+    "steer": 0,
+    "travel": 0,
+    "crossings": 0,
+    "cuts": 0,
+    "side_cuts": 0,
+    "side_rare": 0,
+    "new": 0,
+    "remote": 0,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 0,
+    "lateral_5": 0,
+    "median": null,
+    "straight_pct": null,
+    "side_pct": null
+   },
+   "unchanged": {
+    "frames": 4046,
+    "drill": 3184,
+    "straight": 2161,
+    "steer": 1430,
+    "travel": 3739,
+    "crossings": 31,
+    "cuts": 60,
+    "side_cuts": 15,
+    "side_rare": 0,
+    "new": 1960,
+    "remote": 15,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 5,
+    "lateral_5": 2,
+    "median": 3,
+    "straight_pct": 67.87,
+    "side_pct": 25.0
+   },
+   "new": {
+    "frames": 0,
+    "drill": 0,
+    "straight": 0,
+    "steer": 0,
+    "travel": 0,
+    "crossings": 0,
+    "cuts": 0,
+    "side_cuts": 0,
+    "side_rare": 0,
+    "new": 0,
+    "remote": 0,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 0,
+    "lateral_5": 0,
+    "median": null,
+    "straight_pct": null,
+    "side_pct": null
+   },
+   "supplies": {
+    "frames": 0,
+    "drill": 0,
+    "straight": 0,
+    "steer": 0,
+    "travel": 0,
+    "crossings": 0,
+    "cuts": 0,
+    "side_cuts": 0,
+    "side_rare": 0,
+    "new": 0,
+    "remote": 0,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 0,
+    "lateral_5": 0,
+    "median": null,
+    "straight_pct": null,
+    "side_pct": null
+   },
+   "layers": {
+    "101–120": {
+     "frames": 2334,
+     "drill": 1604,
+     "straight": 1590,
+     "steer": 449,
+     "travel": 2060,
+     "crossings": 3,
+     "cuts": 23,
+     "side_cuts": 0,
+     "side_rare": 0,
+     "new": 1301,
+     "remote": 0,
+     "chests": 0,
+     "keepers": 0,
+     "inlays": 0,
+     "dives": 5,
+     "lateral_5": 0,
+     "median": 0,
+     "straight_pct": 99.13,
+     "side_pct": 0.0
+    },
+    "121–140": {
+     "frames": 1712,
+     "drill": 1580,
+     "straight": 571,
+     "steer": 981,
+     "travel": 1679,
+     "crossings": 28,
+     "cuts": 37,
+     "side_cuts": 15,
+     "side_rare": 0,
+     "new": 635,
+     "remote": 15,
+     "chests": 0,
+     "keepers": 0,
+     "inlays": 0,
+     "dives": 3,
+     "lateral_5": 2,
+     "median": 12,
+     "straight_pct": 36.14,
+     "side_pct": 40.54
+    },
+    "141–160": {
+     "frames": 0,
+     "drill": 0,
+     "straight": 0,
+     "steer": 0,
+     "travel": 0,
+     "crossings": 0,
+     "cuts": 0,
+     "side_cuts": 0,
+     "side_rare": 0,
+     "new": 24,
+     "remote": 0,
+     "chests": 0,
+     "keepers": 0,
+     "inlays": 0,
+     "dives": 0,
+     "lateral_5": 0,
+     "median": null,
+     "straight_pct": null,
+     "side_pct": null
+    },
+    "161–192": {
+     "frames": 0,
+     "drill": 0,
+     "straight": 0,
+     "steer": 0,
+     "travel": 0,
+     "crossings": 0,
+     "cuts": 0,
+     "side_cuts": 0,
+     "side_rare": 0,
+     "new": 0,
+     "remote": 0,
+     "chests": 0,
+     "keepers": 0,
+     "inlays": 0,
+     "dives": 0,
+     "lateral_5": 0,
+     "median": null,
+     "straight_pct": null,
+     "side_pct": null
+    }
+   }
+  },
+  "after": {
+   "version": "0.16.0",
+   "seed": 42,
+   "geology": 42,
+   "total": {
+    "days": 34,
+    "supply": 1,
+    "ruin_days": 11,
+    "active_seconds": 773.68,
+    "service_seconds": 1067.4,
+    "inlays": 15,
+    "inlay_routes": {
+     "key": 9,
+     "hunt": 6
+    },
+    "chests": 15,
+    "keepers": 6,
+    "purchases": {
+     "meat": 137,
+     "cap": 77,
+     "spice": 116,
+     "stone": 6,
+     "eel": 167,
+     "ore": 4
+    },
+    "bought": {
+     "crystal": 0,
+     "chip": 0,
+     "relic": 0
+    },
+    "tuning": [
+     {
+      "day": 27,
+      "zone": 5
+     },
+     {
+      "day": 34,
+      "zone": 10
+     }
+    ],
+    "claims": {},
+    "claimed": {
+     "crystal": 0,
+     "chip": 0,
+     "relic": 0
+    },
+    "delivered": {
+     "crystal": 50,
+     "chip": 39,
+     "relic": 20
+    },
+    "rare_haul": {
+     "crystal": 21,
+     "chip": 16,
+     "relic": 16
+    },
+    "upgrades": {
+     "jet": [
+      5,
+      11,
+      26
+     ],
+     "rope": [
+      6,
+      13,
+      26
+     ],
+     "bit": [
+      6,
+      9,
+      13,
+      18,
+      22,
+      27,
+      28
+     ],
+     "hangar": [
+      6
+     ],
+     "stove": [
+      6,
+      13
+     ],
+     "seats": [
+      6,
+      13
+     ],
+     "armor": [
+      8,
+      17,
+      31
+     ],
+     "oxygen": [
+      8,
+      17,
+      31
+     ],
+     "pack": [
+      8,
+      17,
+      31
+     ],
+     "mask": [
+      9,
+      11,
+      22
+     ],
+     "drill": [
+      10,
+      18,
+      31
+     ],
+     "pulse": [
+      13,
+      22
+     ],
+     "lamp": [
+      15,
+      17,
+      22
+     ],
+     "rod": [
+      17,
+      17,
+      22
+     ],
+     "shell": [
+      17,
+      17,
+      22
+     ]
+    },
+    "repairs": [
+     9,
+     18
+    ]
+   },
+   "same": {
+    "frames": 4040,
+    "drill": 3177,
+    "straight": 2158,
+    "steer": 1430,
+    "travel": 3733,
+    "crossings": 31,
+    "cuts": 60,
+    "side_cuts": 15,
+    "side_rare": 0,
+    "new": 2115,
+    "remote": 24,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 5,
+    "lateral_5": 2,
+    "median": 3,
+    "straight_pct": 67.93,
+    "side_pct": 25.0
+   },
+   "all": {
+    "frames": 12849,
+    "drill": 10998,
+    "straight": 5385,
+    "steer": 6147,
+    "travel": 11960,
+    "crossings": 143,
+    "cuts": 188,
+    "side_cuts": 89,
+    "side_rare": 0,
+    "new": 5367,
+    "remote": 699,
+    "chests": 6,
+    "keepers": 4,
+    "inlays": 6,
+    "dives": 9,
+    "lateral_5": 6,
+    "median": 12,
+    "straight_pct": 48.96,
+    "side_pct": 47.34
+   },
+   "paired": 22,
+   "combined": {
+    "frames": 0,
+    "drill": 0,
+    "straight": 0,
+    "steer": 0,
+    "travel": 0,
+    "crossings": 0,
+    "cuts": 0,
+    "side_cuts": 0,
+    "side_rare": 0,
+    "new": 0,
+    "remote": 0,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 0,
+    "lateral_5": 0,
+    "median": null,
+    "straight_pct": null,
+    "side_pct": null
+   },
+   "unchanged": {
+    "frames": 4040,
+    "drill": 3177,
+    "straight": 2158,
+    "steer": 1430,
+    "travel": 3733,
+    "crossings": 31,
+    "cuts": 60,
+    "side_cuts": 15,
+    "side_rare": 0,
+    "new": 2115,
+    "remote": 24,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 5,
+    "lateral_5": 2,
+    "median": 3,
+    "straight_pct": 67.93,
+    "side_pct": 25.0
+   },
+   "new": {
+    "frames": 8809,
+    "drill": 7821,
+    "straight": 3227,
+    "steer": 4717,
+    "travel": 8227,
+    "crossings": 112,
+    "cuts": 128,
+    "side_cuts": 74,
+    "side_rare": 0,
+    "new": 3252,
+    "remote": 675,
+    "chests": 6,
+    "keepers": 4,
+    "inlays": 6,
+    "dives": 4,
+    "lateral_5": 4,
+    "median": 23.5,
+    "straight_pct": 41.26,
+    "side_pct": 57.81
+   },
+   "supplies": {
+    "frames": 0,
+    "drill": 0,
+    "straight": 0,
+    "steer": 0,
+    "travel": 0,
+    "crossings": 0,
+    "cuts": 0,
+    "side_cuts": 0,
+    "side_rare": 0,
+    "new": 0,
+    "remote": 0,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 0,
+    "lateral_5": 0,
+    "median": null,
+    "straight_pct": null,
+    "side_pct": null
+   },
+   "layers": {
+    "101–120": {
+     "frames": 5829,
+     "drill": 4662,
+     "straight": 3560,
+     "steer": 1562,
+     "travel": 5407,
+     "crossings": 36,
+     "cuts": 62,
+     "side_cuts": 9,
+     "side_rare": 0,
+     "new": 3105,
+     "remote": 262,
+     "chests": 2,
+     "keepers": 1,
+     "inlays": 2,
+     "dives": 9,
+     "lateral_5": 2,
+     "median": 0,
+     "straight_pct": 76.36,
+     "side_pct": 14.52
+    },
+    "121–140": {
+     "frames": 3686,
+     "drill": 3259,
+     "straight": 1661,
+     "steer": 1623,
+     "travel": 3416,
+     "crossings": 53,
+     "cuts": 60,
+     "side_cuts": 20,
+     "side_rare": 0,
+     "new": 1614,
+     "remote": 62,
+     "chests": 2,
+     "keepers": 2,
+     "inlays": 2,
+     "dives": 6,
+     "lateral_5": 4,
+     "median": 11.5,
+     "straight_pct": 50.97,
+     "side_pct": 33.33
+    },
+    "141–160": {
+     "frames": 3334,
+     "drill": 3077,
+     "straight": 164,
+     "steer": 2962,
+     "travel": 3137,
+     "crossings": 54,
+     "cuts": 66,
+     "side_cuts": 60,
+     "side_rare": 0,
+     "new": 648,
+     "remote": 375,
+     "chests": 2,
+     "keepers": 1,
+     "inlays": 2,
+     "dives": 1,
+     "lateral_5": 1,
+     "median": 54,
+     "straight_pct": 5.33,
+     "side_pct": 90.91
+    },
+    "161–192": {
+     "frames": 0,
+     "drill": 0,
+     "straight": 0,
+     "steer": 0,
+     "travel": 0,
+     "crossings": 0,
+     "cuts": 0,
+     "side_cuts": 0,
+     "side_rare": 0,
+     "new": 0,
+     "remote": 0,
+     "chests": 0,
+     "keepers": 0,
+     "inlays": 0,
+     "dives": 0,
+     "lateral_5": 0,
+     "median": null,
+     "straight_pct": null,
+     "side_pct": null
+    }
+   }
+  }
+ },
+ "campaign": {
+  "hz": 60,
+  "min_depth": 101,
+  "side": 5,
+  "through": null,
+  "structure": {
+   "grids": 62,
+   "layouts": 62,
+   "story": 4,
+   "sizes": 35,
+   "districts": 23,
+   "rooms": 1830,
+   "deep": 759,
+   "min_deep": 9,
+   "max_deep": 16,
+   "spans": {
+    "15": 1830
+   },
+   "cut_range": [
+    25,
+    111
+   ],
+   "deepest": 189,
+   "max_rope": 218,
+   "max_detour": 14
+  },
+  "before": {
+   "version": "0.15.0",
+   "seed": 42,
+   "geology": 42,
+   "total": {
+    "days": 45,
+    "supply": 6,
+    "ruin_days": 0,
+    "active_seconds": 3597.47,
+    "service_seconds": 1441.8,
+    "inlays": 0,
+    "inlay_routes": {},
+    "chests": 3,
+    "keepers": 0,
+    "purchases": {
+     "meat": 234,
+     "cap": 102,
+     "stone": 6,
+     "spice": 214,
+     "chip": 13,
+     "eel": 230,
+     "crystal": 29,
+     "ore": 11,
+     "relic": 1
+    },
+    "bought": {
+     "crystal": 29,
+     "chip": 13,
+     "relic": 1
+    },
+    "tuning": [],
+    "claims": {},
+    "claimed": {
+     "crystal": 0,
+     "chip": 0,
+     "relic": 0
+    },
+    "delivered": {
+     "crystal": 68,
+     "chip": 47,
+     "relic": 9
+    },
+    "rare_haul": {
+     "crystal": 51,
+     "chip": 28,
+     "relic": 6
+    },
+    "upgrades": {
+     "jet": [
+      4,
+      8,
+      23
+     ],
+     "rope": [
+      5,
+      12,
+      23
+     ],
+     "bit": [
+      5,
+      7,
+      12,
+      15,
+      18,
+      24,
+      24,
+      44
+     ],
+     "hangar": [
+      5
+     ],
+     "stove": [
+      5,
+      10
+     ],
+     "seats": [
+      5,
+      11
+     ],
+     "armor": [
+      6,
+      14,
+      24
+     ],
+     "oxygen": [
+      6,
+      14,
+      24
+     ],
+     "pack": [
+      6,
+      14,
+      25
+     ],
+     "mask": [
+      7,
+      8,
+      18
+     ],
+     "drill": [
+      8,
+      16,
+      25
+     ],
+     "pulse": [
+      11,
+      18
+     ],
+     "lamp": [
+      12,
+      14,
+      18
+     ],
+     "rod": [
+      14,
+      14,
+      18
+     ],
+     "shell": [
+      14,
+      14,
+      19
+     ]
+    },
+    "repairs": [
+     7,
+     15,
+     44
+    ]
+   },
+   "same": {
+    "frames": 159768,
+    "drill": 15014,
+    "straight": 11831,
+    "steer": 3842,
+    "travel": 17037,
+    "crossings": 97,
+    "cuts": 254,
+    "side_cuts": 34,
+    "side_rare": 0,
+    "new": 9575,
+    "remote": 322,
+    "chests": 1,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 15,
+    "lateral_5": 7,
+    "median": 3,
+    "straight_pct": 78.8,
+    "side_pct": 13.39
+   },
+   "all": {
+    "frames": 159768,
+    "drill": 15014,
+    "straight": 11831,
+    "steer": 3842,
+    "travel": 17037,
+    "crossings": 97,
+    "cuts": 254,
+    "side_cuts": 34,
+    "side_rare": 0,
+    "new": 9575,
+    "remote": 322,
+    "chests": 1,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 15,
+    "lateral_5": 7,
+    "median": 3,
+    "straight_pct": 78.8,
+    "side_pct": 13.39
+   },
+   "paired": 39,
+   "combined": {
+    "frames": 520,
+    "drill": 520,
+    "straight": 394,
+    "steer": 126,
+    "travel": 520,
+    "crossings": 3,
+    "cuts": 0,
+    "side_cuts": 0,
+    "side_rare": 0,
+    "new": 302,
+    "remote": 0,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 1,
+    "lateral_5": 0,
+    "median": 3,
+    "straight_pct": 75.77,
+    "side_pct": null
+   },
+   "unchanged": {
+    "frames": 159248,
+    "drill": 14494,
+    "straight": 11437,
+    "steer": 3716,
+    "travel": 16517,
+    "crossings": 94,
+    "cuts": 254,
+    "side_cuts": 34,
+    "side_rare": 0,
+    "new": 9273,
+    "remote": 322,
+    "chests": 1,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 14,
+    "lateral_5": 7,
+    "median": 5.5,
+    "straight_pct": 78.91,
+    "side_pct": 13.39
+   },
+   "new": {
+    "frames": 0,
+    "drill": 0,
+    "straight": 0,
+    "steer": 0,
+    "travel": 0,
+    "crossings": 0,
+    "cuts": 0,
+    "side_cuts": 0,
+    "side_rare": 0,
+    "new": 0,
+    "remote": 0,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 0,
+    "lateral_5": 0,
+    "median": null,
+    "straight_pct": null,
+    "side_pct": null
+   },
+   "supplies": {
+    "frames": 0,
+    "drill": 0,
+    "straight": 0,
+    "steer": 0,
+    "travel": 0,
+    "crossings": 0,
+    "cuts": 0,
+    "side_cuts": 0,
+    "side_rare": 0,
+    "new": 0,
+    "remote": 0,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 0,
+    "lateral_5": 0,
+    "median": null,
+    "straight_pct": null,
+    "side_pct": null
+   },
+   "layers": {
+    "101–120": {
+     "frames": 9727,
+     "drill": 7605,
+     "straight": 6077,
+     "steer": 2222,
+     "travel": 8614,
+     "crossings": 50,
+     "cuts": 101,
+     "side_cuts": 12,
+     "side_rare": 0,
+     "new": 4767,
+     "remote": 151,
+     "chests": 1,
+     "keepers": 0,
+     "inlays": 0,
+     "dives": 15,
+     "lateral_5": 4,
+     "median": 0,
+     "straight_pct": 79.91,
+     "side_pct": 11.88
+    },
+    "121–140": {
+     "frames": 25489,
+     "drill": 4634,
+     "straight": 3493,
+     "steer": 1080,
+     "travel": 4992,
+     "crossings": 35,
+     "cuts": 101,
+     "side_cuts": 20,
+     "side_rare": 0,
+     "new": 2795,
+     "remote": 63,
+     "chests": 0,
+     "keepers": 0,
+     "inlays": 0,
+     "dives": 9,
+     "lateral_5": 3,
+     "median": 0,
+     "straight_pct": 75.38,
+     "side_pct": 19.8
+    },
+    "141–160": {
+     "frames": 123209,
+     "drill": 1815,
+     "straight": 1418,
+     "steer": 442,
+     "travel": 2102,
+     "crossings": 17,
+     "cuts": 36,
+     "side_cuts": 2,
+     "side_rare": 0,
+     "new": 1474,
+     "remote": 108,
+     "chests": 0,
+     "keepers": 0,
+     "inlays": 0,
+     "dives": 5,
+     "lateral_5": 1,
+     "median": 0,
+     "straight_pct": 78.13,
+     "side_pct": 5.56
+    },
+    "161–192": {
+     "frames": 1343,
+     "drill": 960,
+     "straight": 843,
+     "steer": 98,
+     "travel": 1329,
+     "crossings": 2,
+     "cuts": 16,
+     "side_cuts": 0,
+     "side_rare": 0,
+     "new": 539,
+     "remote": 0,
+     "chests": 0,
+     "keepers": 0,
+     "inlays": 0,
+     "dives": 2,
+     "lateral_5": 0,
+     "median": 1.0,
+     "straight_pct": 87.81,
+     "side_pct": 0.0
+    }
+   }
+  },
+  "after": {
+   "version": "0.16.0",
+   "seed": 42,
+   "geology": 42,
+   "total": {
+    "days": 51,
+    "supply": 1,
+    "ruin_days": 11,
+    "active_seconds": 3876.78,
+    "service_seconds": 1641.6,
+    "inlays": 16,
+    "inlay_routes": {
+     "key": 9,
+     "hunt": 7
+    },
+    "chests": 18,
+    "keepers": 8,
+    "purchases": {
+     "meat": 234,
+     "cap": 117,
+     "spice": 229,
+     "stone": 6,
+     "eel": 281,
+     "ore": 4
+    },
+    "bought": {
+     "crystal": 0,
+     "chip": 0,
+     "relic": 0
+    },
+    "tuning": [
+     {
+      "day": 27,
+      "zone": 5
+     },
+     {
+      "day": 34,
+      "zone": 10
+     }
+    ],
+    "claims": {},
+    "claimed": {
+     "crystal": 0,
+     "chip": 0,
+     "relic": 0
+    },
+    "delivered": {
+     "crystal": 104,
+     "chip": 69,
+     "relic": 25
+    },
+    "rare_haul": {
+     "crystal": 66,
+     "chip": 39,
+     "relic": 21
+    },
+    "upgrades": {
+     "jet": [
+      5,
+      11,
+      26
+     ],
+     "rope": [
+      6,
+      13,
+      26
+     ],
+     "bit": [
+      6,
+      9,
+      13,
+      18,
+      22,
+      27,
+      28,
+      50
+     ],
+     "hangar": [
+      6
+     ],
+     "stove": [
+      6,
+      13
+     ],
+     "seats": [
+      6,
+      13
+     ],
+     "armor": [
+      8,
+      17,
+      31
+     ],
+     "oxygen": [
+      8,
+      17,
+      31
+     ],
+     "pack": [
+      8,
+      17,
+      31
+     ],
+     "mask": [
+      9,
+      11,
+      22
+     ],
+     "drill": [
+      10,
+      18,
+      31
+     ],
+     "pulse": [
+      13,
+      22
+     ],
+     "lamp": [
+      15,
+      17,
+      22
+     ],
+     "rod": [
+      17,
+      17,
+      22
+     ],
+     "shell": [
+      17,
+      17,
+      22
+     ]
+    },
+    "repairs": [
+     9,
+     18,
+     50
+    ]
+   },
+   "same": {
+    "frames": 160079,
+    "drill": 14441,
+    "straight": 11522,
+    "steer": 3598,
+    "travel": 16465,
+    "crossings": 90,
+    "cuts": 258,
+    "side_cuts": 36,
+    "side_rare": 0,
+    "new": 9865,
+    "remote": 419,
+    "chests": 1,
+    "keepers": 1,
+    "inlays": 0,
+    "dives": 15,
+    "lateral_5": 7,
+    "median": 3,
+    "straight_pct": 79.79,
+    "side_pct": 13.95
+   },
+   "all": {
+    "frames": 168888,
+    "drill": 22262,
+    "straight": 14749,
+    "steer": 8315,
+    "travel": 24692,
+    "crossings": 202,
+    "cuts": 386,
+    "side_cuts": 110,
+    "side_rare": 0,
+    "new": 13117,
+    "remote": 1094,
+    "chests": 7,
+    "keepers": 5,
+    "inlays": 6,
+    "dives": 19,
+    "lateral_5": 11,
+    "median": 9,
+    "straight_pct": 66.25,
+    "side_pct": 28.5
+   },
+   "paired": 39,
+   "combined": {
+    "frames": 199,
+    "drill": 199,
+    "straight": 199,
+    "steer": 0,
+    "travel": 199,
+    "crossings": 0,
+    "cuts": 3,
+    "side_cuts": 3,
+    "side_rare": 0,
+    "new": 10,
+    "remote": 4,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 1,
+    "lateral_5": 0,
+    "median": 0,
+    "straight_pct": 100.0,
+    "side_pct": 100.0
+   },
+   "unchanged": {
+    "frames": 159880,
+    "drill": 14242,
+    "straight": 11323,
+    "steer": 3598,
+    "travel": 16266,
+    "crossings": 90,
+    "cuts": 255,
+    "side_cuts": 33,
+    "side_rare": 0,
+    "new": 9855,
+    "remote": 415,
+    "chests": 1,
+    "keepers": 1,
+    "inlays": 0,
+    "dives": 14,
+    "lateral_5": 7,
+    "median": 5.5,
+    "straight_pct": 79.5,
+    "side_pct": 12.94
+   },
+   "new": {
+    "frames": 8809,
+    "drill": 7821,
+    "straight": 3227,
+    "steer": 4717,
+    "travel": 8227,
+    "crossings": 112,
+    "cuts": 128,
+    "side_cuts": 74,
+    "side_rare": 0,
+    "new": 3252,
+    "remote": 675,
+    "chests": 6,
+    "keepers": 4,
+    "inlays": 6,
+    "dives": 4,
+    "lateral_5": 4,
+    "median": 23.5,
+    "straight_pct": 41.26,
+    "side_pct": 57.81
+   },
+   "supplies": {
+    "frames": 0,
+    "drill": 0,
+    "straight": 0,
+    "steer": 0,
+    "travel": 0,
+    "crossings": 0,
+    "cuts": 0,
+    "side_cuts": 0,
+    "side_rare": 0,
+    "new": 0,
+    "remote": 0,
+    "chests": 0,
+    "keepers": 0,
+    "inlays": 0,
+    "dives": 0,
+    "lateral_5": 0,
+    "median": null,
+    "straight_pct": null,
+    "side_pct": null
+   },
+   "layers": {
+    "101–120": {
+     "frames": 12654,
+     "drill": 9996,
+     "straight": 7638,
+     "steer": 3076,
+     "travel": 11295,
+     "crossings": 76,
+     "cuts": 143,
+     "side_cuts": 23,
+     "side_rare": 0,
+     "new": 6408,
+     "remote": 461,
+     "chests": 3,
+     "keepers": 2,
+     "inlays": 2,
+     "dives": 19,
+     "lateral_5": 6,
+     "median": 0,
+     "straight_pct": 76.41,
+     "side_pct": 16.08
+    },
+    "121–140": {
+     "frames": 27284,
+     "drill": 6406,
+     "straight": 4676,
+     "steer": 1722,
+     "travel": 6825,
+     "crossings": 60,
+     "cuts": 124,
+     "side_cuts": 25,
+     "side_rare": 0,
+     "new": 3938,
+     "remote": 132,
+     "chests": 2,
+     "keepers": 2,
+     "inlays": 2,
+     "dives": 12,
+     "lateral_5": 5,
+     "median": 0.0,
+     "straight_pct": 72.99,
+     "side_pct": 20.16
+    },
+    "141–160": {
+     "frames": 127609,
+     "drill": 4902,
+     "straight": 1591,
+     "steer": 3421,
+     "travel": 5245,
+     "crossings": 71,
+     "cuts": 102,
+     "side_cuts": 62,
+     "side_rare": 0,
+     "new": 2212,
+     "remote": 501,
+     "chests": 2,
+     "keepers": 1,
+     "inlays": 2,
+     "dives": 6,
+     "lateral_5": 2,
+     "median": 0.0,
+     "straight_pct": 32.46,
+     "side_pct": 60.78
+    },
+    "161–192": {
+     "frames": 1341,
+     "drill": 958,
+     "straight": 844,
+     "steer": 96,
+     "travel": 1327,
+     "crossings": 2,
+     "cuts": 17,
+     "side_cuts": 0,
+     "side_rare": 0,
+     "new": 559,
+     "remote": 0,
+     "chests": 0,
+     "keepers": 0,
+     "inlays": 0,
+     "dives": 2,
+     "lateral_5": 0,
+     "median": 1.0,
+     "straight_pct": 88.1,
+     "side_pct": 0.0
+    }
+   }
+  }
+ },
+ "kitchen": {
+  "M15": {
+   "complete": true,
+   "trips": 23,
+   "supply": 6,
+   "different_goals": 17,
+   "repeat_objectives": {},
+   "material_reports": 1,
+   "cash_reports": 15,
+   "reports": {
+    "crystal": 1,
+    "chip": 0,
+    "relic": 0
+   },
+   "offers": [
+    {
+     "offer": "event/rescue",
+     "day": 4,
+     "chosen": {
+      "ore": 3,
+      "stone": 4,
+      "crystal": 1
+     }
+    },
+    {
+     "offer": "dish/dawn",
+     "day": 4,
+     "chosen": 140
+    },
+    {
+     "offer": "elite/26",
+     "day": 7,
+     "chosen": 180
+    },
+    {
+     "offer": "event/tune",
+     "day": 8,
+     "chosen": 145
+    },
+    {
+     "offer": "event/fossil",
+     "day": 10,
+     "chosen": 260
+    },
+    {
+     "offer": "event/pollinate",
+     "day": 11,
+     "chosen": 325
+    },
+    {
+     "offer": "harvest/pearls",
+     "day": 14,
+     "chosen": 260
+    },
+    {
+     "offer": "dish/shell",
+     "day": 14,
+     "chosen": 285
+    },
+    {
+     "offer": "elite/58",
+     "day": 15,
+     "chosen": 380
+    },
+    {
+     "offer": "harvest/antitoxin",
+     "day": 16,
+     "chosen": 435
+    },
+    {
+     "offer": "event/jet",
+     "day": 19,
+     "chosen": 530
+    },
+    {
+     "offer": "elite/92",
+     "day": 19,
+     "chosen": 580
+    },
+    {
+     "offer": "event/forge",
+     "day": 20,
+     "chosen": 450
+    },
+    {
+     "offer": "event/cargo",
+     "day": 21,
+     "chosen": 645
+    },
+    {
+     "offer": "harvest/cinder",
+     "day": 24,
+     "chosen": 680
+    },
+    {
+     "offer": "dish/ember",
+     "day": 24,
+     "chosen": 655
+    }
+   ],
+   "leave_day": 24,
+   "meals": {
+    "soup": 43,
+    "grill": 24,
+    "bread": 9,
+    "rice": 43,
+    "skewer": 30,
+    "feast": 81
+   },
+   "dinner_s": 717.1,
+   "dive_s": 1635.8,
+   "spent": 21185,
+   "earned": 19259,
+   "mined": {
+    "crystal": 7,
+    "chip": 7,
+    "relic": 2
+   },
+   "bought": {
+    "crystal": 47,
+    "chip": 16,
+    "relic": 1
+   },
+   "gate": {
+    "air": 0,
+    "cause": "",
+    "core": 1,
+    "damage": 126000,
+    "dps": 98.07,
+    "effective": 951.84,
+    "elapsed": 1284.75,
+    "fixed": false,
+    "hits": 3966,
+    "hp": 210.0,
+    "hp_min": 176.0,
+    "initial": 126000,
+    "left": 0,
+    "med": 0,
+    "opening_air": 219.180611627334,
+    "opening_hp": 210.0,
+    "other": 163,
+    "oxygen": 341.495404500001,
+    "oxygen_min": 218.140289116,
+    "peak": 83.6895980834961,
+    "pressure": 2.16666666666666,
+    "shields": 137,
+    "shots": 4941,
+    "travel": 97013.311619997,
+    "victory": true,
+    "warden": "B014"
+   }
+  },
+  "M16": {
+   "complete": true,
+   "trips": 23,
+   "supply": 6,
+   "different_goals": 17,
+   "repeat_objectives": {},
+   "material_reports": 15,
+   "cash_reports": 0,
+   "reports": {
+    "crystal": 55,
+    "chip": 30,
+    "relic": 2
+   },
+   "offers": [
+    {
+     "offer": "event/rescue",
+     "day": 4,
+     "chosen": {
+      "ore": 3,
+      "stone": 4,
+      "crystal": 1
+     }
+    },
+    {
+     "offer": "dish/dawn",
+     "day": 4,
+     "chosen": {
+      "ore": 2,
+      "crystal": 2,
+      "stone": 3
+     }
+    },
+    {
+     "offer": "elite/26",
+     "day": 7,
+     "chosen": {
+      "ore": 4,
+      "stone": 4,
+      "crystal": 2
+     }
+    },
+    {
+     "offer": "event/tune",
+     "day": 8,
+     "chosen": {
+      "chip": 1,
+      "ore": 3,
+      "crystal": 1
+     }
+    },
+    {
+     "offer": "event/fossil",
+     "day": 11,
+     "chosen": {
+      "crystal": 4,
+      "ore": 3,
+      "chip": 1
+     }
+    },
+    {
+     "offer": "event/pollinate",
+     "day": 12,
+     "chosen": {
+      "relic": 2,
+      "chip": 1,
+      "ore": 3
+     }
+    },
+    {
+     "offer": "harvest/pearls",
+     "day": 14,
+     "chosen": {
+      "ore": 4,
+      "crystal": 5
+     }
+    },
+    {
+     "offer": "dish/shell",
+     "day": 14,
+     "chosen": {
+      "crystal": 4,
+      "chip": 2
+     }
+    },
+    {
+     "offer": "elite/58",
+     "day": 15,
+     "chosen": {
+      "ore": 4,
+      "chip": 2,
+      "crystal": 4
+     }
+    },
+    {
+     "offer": "harvest/antitoxin",
+     "day": 16,
+     "chosen": {
+      "chip": 3,
+      "crystal": 5
+     }
+    },
+    {
+     "offer": "event/jet",
+     "day": 19,
+     "chosen": {
+      "chip": 4,
+      "crystal": 5,
+      "ore": 3
+     }
+    },
+    {
+     "offer": "elite/92",
+     "day": 19,
+     "chosen": {
+      "chip": 4,
+      "crystal": 5,
+      "ore": 5
+     }
+    },
+    {
+     "offer": "event/cargo",
+     "day": 20,
+     "chosen": {
+      "ore": 7,
+      "crystal": 6,
+      "chip": 4
+     }
+    },
+    {
+     "offer": "harvest/cinder",
+     "day": 23,
+     "chosen": {
+      "chip": 4,
+      "crystal": 6,
+      "ore": 6
+     }
+    },
+    {
+     "offer": "dish/ember",
+     "day": 23,
+     "chosen": {
+      "chip": 4,
+      "crystal": 5,
+      "ore": 7
+     }
+    }
+   ],
+   "leave_day": 24,
+   "meals": {
+    "soup": 39,
+    "grill": 21,
+    "bread": 14,
+    "rice": 31,
+    "skewer": 29,
+    "feast": 92
+   },
+   "dinner_s": 711.0,
+   "dive_s": 1655.5,
+   "spent": 16020,
+   "earned": 19647,
+   "mined": {
+    "crystal": 6,
+    "chip": 5,
+    "relic": 2
+   },
+   "bought": {
+    "crystal": 0,
+    "chip": 0,
+    "relic": 0
+   },
+   "gate": {
+    "air": 0,
+    "cause": "",
+    "core": 1,
+    "damage": 126000,
+    "dps": 98.07,
+    "effective": 946.8,
+    "elapsed": 1284.75,
+    "fixed": false,
+    "hits": 3945,
+    "hp": 210.0,
+    "hp_min": 193.0,
+    "initial": 126000,
+    "left": 0,
+    "med": 0,
+    "opening_air": 223.811322665667,
+    "opening_hp": 193.0,
+    "other": 118,
+    "oxygen": 342.071298575668,
+    "oxygen_min": 222.771000154334,
+    "peak": 84.3268432617188,
+    "pressure": 2.16666666666666,
+    "shields": 140,
+    "shots": 4945,
+    "travel": 97049.7687880769,
+    "victory": true,
+    "warden": "B014"
+   }
+  }
+ },
+ "kitchen_gate": {
+  "air": 0,
+  "cause": "",
+  "core": 1,
+  "damage": 126000,
+  "dps": 98.07,
+  "effective": 946.8,
+  "elapsed": 1284.75,
+  "fixed": false,
+  "hits": 3945,
+  "hp": 210.0,
+  "hp_min": 193.0,
+  "initial": 126000,
+  "left": 0,
+  "med": 0,
+  "opening_air": 223.811322665667,
+  "opening_hp": 193.0,
+  "other": 118,
+  "oxygen": 342.071298575668,
+  "oxygen_min": 222.771000154334,
+  "peak": 84.3268432617188,
+  "pressure": 2.16666666666666,
+  "shields": 140,
+  "shots": 4945,
+  "travel": 97049.7687880769,
+  "victory": true,
+  "warden": "B014"
+ },
+ "dinner_cadence": {
+  "frames": 300,
+  "alternating_ms": [
+   15.3333333333333,
+   18
+  ],
+  "identical_adjacent_region_before": 149,
+  "identical_adjacent_region_after": 0
+ }
+}

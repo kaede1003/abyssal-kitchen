@@ -80,12 +80,14 @@
 
 ## 晚市动画和五舰录像
 
-餐厅每个显示帧都会刷新角色，天空单独更新。主线自动玩家每隔 200 毫秒决策一次，营业模拟仍沿用最多 50 毫秒的小步长。放映时只读这些小步开始时的座位与接驳艇状态，在下一次状态切换前按显示时钟计算走路、飞盘、登船等姿态。个人操作录像和正常游戏直接使用实时营业状态。
+餐厅每个显示帧都会刷新角色，天空单独更新。主线自动玩家每隔 200 毫秒决策一次，营业模拟仍沿用最多 50 毫秒的小步长。放映时只读这些小步开始时的座位与接驳艇状态，在下一次状态切换前按显示时钟计算走路、飞盘、登船等姿态。回放按每秒 60 次模拟接单、付款和事件，人物按显示帧的实际间隔绘制。当前帧即使还未走完一个模拟步，也按经过的时间推进人物、盘子和登船动作。手录使用当前营业状态，主线录像使用对应的小步状态，两者都在副本上计算画面，避免更改结算。
 
+- `tests/replay_service.tscn` 通过 F8 和主线录像编译器分别生成一场晚市，再用实际放映器复播。覆盖固定 60 帧、交替 15.33 和 18 毫秒的帧间隔、半速、双速、暂停恢复和登艇。逐段比较连续步幅时间及最终订单、星币、库存。图形环境还会为每份录像检查 72 次实际绘制。
 - `tests/dining_motion.tscn` 对照同一批订单的原始结算和插值画面，核查座位间距、上楼轨迹、入座、菜盘、乘客、星币和库存。图形模式额外统计 60 次帧提交中角色画布的绘制次数，测量动画更新频率。
 - `tests/dining_reel.tscn` 创建五段独立的晚市录像。开场预置船型、员工、防护和食材，随后用按键选择招牌、开门、接单和敬茶，直到接驳艇起飞和整晚结账。五艘船共接待 59 人，其中 30 人登船。录像始终按 1 倍速运行。
 
 ```sh
+godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/replay_service.tscn
 godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/dining_motion.tscn
 godot --headless --audio-driver Dummy --fixed-fps 60 res://tests/dining_reel.tscn -- --output="$PWD/artifacts/Service.akrep"
 godot --headless --audio-driver Dummy --fixed-fps 60 -- --replay="$PWD/artifacts/Service.akrep" --verify-replay --quit-after-replay

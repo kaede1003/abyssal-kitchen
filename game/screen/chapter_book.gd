@@ -1,11 +1,12 @@
 extends Control
 ## The altitude strip is an index of known signals. A selection only
-## relocates the surface ship to a legal winch; excavation remains manual.
+## selects a legal shaft. Only the cook moves on the crash planet.
 signal closed
 signal convoy
 signal wilds
 signal berth(x:int)
 signal supply(id:String)
+const InlayBook=preload("res://game/screen/inlay_book.gd")
 const Ink=preload("res://game/ui/breeze.gd")
 const L=preload("res://game/ui/ledger.gd")
 const UI=preload("res://game/ui/ui.gd")
@@ -27,6 +28,7 @@ var paper:Control
 var buttons:Array[Button]=[]
 var upgrading:=false
 var preview:=0
+var inlays:InlayBook
 
 
 # The two mirrors are well off-axis. A 52 m line can reach the clam
@@ -76,12 +78,28 @@ func _ready()->void:
 		buttons.append(b)
 	Ink.key(self,Rect2(1270,67,58,52),closed.emit,"收起航记    F / Esc",func(b):
 		Ink.text(b,Vector2(10,38),"×",36,Ink.Gold if b.is_hovered() else Ink.Fog,40,UI.CENTER))
-	Ink.link(self,Rect2(335,70,149,57),"cap","逐潮纪",wilds.emit,"野外共生与晚市手艺    0",Ink.Aqua,23)
-	var ticket:=Ink.link(self,Rect2(491,70,222,57),"shuttle","夜航专列",convoy.emit,
+	Ink.link(self,Rect2(298,70,141,57),"cap","逐潮纪",wilds.emit,"野外共生与晚市手艺    0",Ink.Aqua,23)
+	var ticket:=Ink.link(self,Rect2(449,70,183,57),"shuttle","夜航专列",convoy.emit,
 		"连续护送，三站一趟    9\n从双月星盘或余烬列车接通信号。",Ink.Aqua,24)
 	ticket.mark=Game.Convoy.opened(Game.s) and not Game.Convoy.logbook(Game.s).get("paid",false)
+	if InlayBook.Inlays.enabled(Game.s):
+		var gem:=Ink.link(self,Rect2(644,70,195,57),"crystal","遗迹镶片",_inlays,
+			"遗迹镶片    I",Ink.Aqua,23)
+		gem.name="Inlays"
+		gem.mark=not Kit.requirement(Game.s,"bit").is_empty()
 	paper=UI.layer(self)
 	_select(selected)
+
+
+func _inlays()->void:
+	if inlays or upgrading or not InlayBook.Inlays.enabled(Game.s):return
+	for child in get_children():child.hide()
+	inlays=InlayBook.new()
+	inlays.back.connect(handle_back)
+	inlays.berth.connect(berth.emit)
+	inlays.supply.connect(supply.emit)
+	UI.place(self,inlays,UI.RECT,Control.MOUSE_FILTER_STOP)
+	queue_redraw()
 
 
 func _select(idx:int)->void:
@@ -101,13 +119,13 @@ func _process(dt:float)->void:
 	queue_redraw()
 
 
-func _terrain(n:int,dst:Rect2,shade:Color)->void:
+func terrain(canvas:CanvasItem,n:int,dst:Rect2,shade:Color)->void:
 	var tile:Texture2D=ART[n/4]
 	var size:=tile.get_size()*.5
 	var h:=minf(size.y,size.x*dst.size.y/dst.size.x)
 	var w:=minf(size.x,size.y*dst.size.x/dst.size.y)
 	var top:=Vector2(size.x*(n%2)+.5*(size.x-w),size.y*((n%4)/2)+.48*(size.y-h))
-	draw_texture_rect_region(tile,dst,Rect2(top,Vector2(w,h)),shade)
+	canvas.draw_texture_rect_region(tile,dst,Rect2(top,Vector2(w,h)),shade)
 
 
 func _draw_chapter(b:Button,i:int)->void:
@@ -137,18 +155,19 @@ func _draw()->void:
 	edge.append(edge[0])
 	draw_polyline(edge,INK,12)
 	draw_polyline(edge,Color("679599"),2)
+	if inlays:return
 	var tone:Color=TONES[selected]
-	Ink.text(self,Vector2(128,113),"深井航记",32,Ink.Gold,221)
+	Ink.text(self,Vector2(128,113),"深井航记",32,Ink.Gold,164)
 
-	Ink.text(self,Vector2(759,108),"随船挂件",21,Ink.Fog,130)
+	Ink.text(self,Vector2(850,108),"随船挂件",19,Ink.Fog,92)
 	var worn:=Parts.slot(Game.s)
-	Ink.text(self,Vector2(891,108),"空置" if worn<0 else Parts.NAMES[worn],22,Ink.Aqua,212)
+	Ink.text(self,Vector2(951,108),"空置" if worn<0 else Parts.NAMES[worn],20,Ink.Aqua,146)
 	Cast.item(self,Vector2(1119,99),"coin",2.4)
 	Ink.text(self,Vector2(1147,107),str(Game.s.credits),21,Ink.Gold,116)
 	draw_line(Vector2(118,136),Vector2(1317,136),Color("426775"),2)
 	for i in 8:
 		var y:=145+71*i
-		_terrain(SCENES[i],Rect2(111,y,201,72),Color(.7,.83,.94,.76))
+		terrain(self,SCENES[i],Rect2(111,y,201,72),Color(.7,.83,.94,.76))
 		for j in 10:
 			var shade:=Color(INK,.66*(1.-j*.10))
 			for top in [y+2*j,y+70-j*2]:draw_rect(Rect2(111,top,201,2),shade)
@@ -166,7 +185,7 @@ func _draw()->void:
 			draw_arc(center,33+sin(t*3)*2,0,TAU,38,tone,2.)
 			Cast.chef(self,center+Vector2(0,19),t,1,"idle","drill",2.1)
 	var band:=Rect2(766,154,545,153)
-	_terrain(SCENES[selected],band,Color.WHITE)
+	terrain(self,SCENES[selected],band,Color.WHITE)
 	for i in 28:
 		draw_rect(Rect2(766+19*i,154,20,153),Color(INK,.93*(1.-i/27.)))
 	for i in 70:
@@ -268,6 +287,13 @@ func _refresh()->void:
 
 
 func handle_back()->bool:
+	if inlays:
+		remove_child(inlays)
+		inlays.queue_free()
+		inlays=null
+		for child in get_children():child.show()
+		queue_redraw()
+		return true
 	if not upgrading:return false
 	upgrading=false
 	_refresh()
@@ -277,7 +303,11 @@ func handle_back()->bool:
 func _unhandled_input(e:InputEvent)->void:
 	if not e is InputEventKey or not e.pressed or e.echo:return
 	get_viewport().set_input_as_handled()
+	if inlays:
+		inlays.key_pressed(e.keycode)
+		return
 	match e.keycode:
+		KEY_I:_inlays()
 		KEY_ESCAPE,KEY_F:
 			if not handle_back():closed.emit()
 		KEY_UP,KEY_W:_select(selected-1)

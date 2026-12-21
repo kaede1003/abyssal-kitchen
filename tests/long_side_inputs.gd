@@ -37,7 +37,9 @@ static func _enter(pilot,d,r:Dictionary,site:Dictionary)->bool:
 	var shaft:float=20.*site.x+10.
 	var in_hall:=false
 	for tick in 5400:
-		if r.state.looted:return true
+		# A previously visited inlay hall remains a real destination.
+		# A coffer looted on an earlier day does not teleport the hunter.
+		if r.state.looted and r.state.open and d.actor.distance_to(d.center_of(r.chest))<=30.:return true
 		if d.hp<=0 or not d.card.is_empty():break
 		var roamer:Dictionary=d.fauna.free_guard.active
 		if roamer.get("field_chasing",false) and tick%8==0:

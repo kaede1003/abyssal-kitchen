@@ -185,7 +185,7 @@ func _mark(seen: PackedByteArray, x: int, y: int) -> void:
 		_chart.set_pixel(x + half, y, Color(1, 1, 0))
 
 
-func scan(mine, focus: Vector2i, seen: PackedByteArray, battle: bool, t: float, lamp := 0) -> void:
+func scan(mine, focus: Vector2i, seen: PackedByteArray, battle: bool, t: float, lamp := 0, prism:=0) -> void:
 	if cells.x!=mine.width or cells.y!=mine.depth+1:
 		cells=Vector2i(mine.width,mine.depth+1)
 		half=mine.half_width
@@ -211,6 +211,10 @@ func scan(mine, focus: Vector2i, seen: PackedByteArray, battle: bool, t: float, 
 	var extra := clampi(lamp,0,3)
 	var vertical := lerpf(8.0, 6.5, smoothstep(5, 79, focus.y)) + extra
 	var horizontal := lerpf(11.5, 9.0, smoothstep(5, 79, focus.y)) + extra
+	if prism and lamp>0:
+		vertical*=1.+.15*prism
+		horizontal*=1.+.15*prism
+		extra+=2*prism
 	var eye := focus + Vector2i.UP
 	var upper := focus.y > 0 and not opaque(mine, eye.x, eye.y)
 	for y in range(maxi(0, focus.y - 8 - extra), mini(mine.depth, focus.y + 8 + extra) + 1):

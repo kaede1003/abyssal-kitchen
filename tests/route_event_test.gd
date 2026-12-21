@@ -91,6 +91,8 @@ func _trade(kind:int,index:int)->void:
 	var e:=_route(kind)
 	if not check(not e.is_empty(),"Route exists"):return
 	var q:=Event.quote(e,index)
+	if q.gain in Game.Catalog.SALVAGE:
+		check(not Game.Catalog.can_buy(q.give) and q.give in ["pearls","yeast"],"Orbit offers require a real harvest or fresh meal")
 	Game.give(q.give,q.units)
 	var alternate:=Event.quote(e,1-index)
 	if index==0:Game.give(alternate.give,alternate.units)

@@ -23,8 +23,11 @@ static func accepts(phase:String,data:Array)->bool:
 			if data[1]=="buy":return data[2] is String and data[2] in Catalog.ITEMS
 			if data[1]=="upgrade":return _gear(data[2])
 			return data[2]==""
+		"report","redeem":
+			return data.size()==2 and data[1] is String and preload("res://game/core/commissions.gd").REPORTS.any(func(r):return r[0]==data[1])
+		"pattern","tune":return data.size()==2 and data[1] is int and data[1] in range(1,17)
 		"trade":
-			return data.size()==3 and data[1] is String and data[1] in Catalog.ITEMS and data[2] is int and data[2] in range(1,1000)
+			return data.size()==3 and data[1] is String and Catalog.can_buy(data[1]) and data[2] is int and data[2] in range(1,1000)
 		"gear":return data.size()==2 and _gear(data[1])
 		"well":return data.size()==2 and data[1] is int and absi(data[1])<=1000
 		"repair","fuel","leave","launch","dismiss","shift":return data.size()==1
@@ -61,6 +64,38 @@ static func _base(camp,data:Array)->bool:
 			camp.view.move_to(data[1])
 			camp.rebuild()
 			return Game.s.site_x==data[1]
+		"report":
+			camp._supply_report(data[1])
+			if camp.modal_id!="journey" or camp.overlay.page!=4 or camp.overlay.rows.is_empty():return false
+			var offer:Dictionary=camp.overlay.rows[camp.overlay.selected]
+			return offer.key==data[1] and offer.ready
+		"redeem":
+			if camp.modal_id!="journey" or camp.overlay.page!=4 or camp.overlay.rows.is_empty():return false
+			var offer:Dictionary=camp.overlay.rows[camp.overlay.selected]
+			if offer.key!=data[1] or not offer.ready:return false
+			camp.overlay._claim(false)
+			return Game.s.get("commissions",{}).get(data[1])=="gear"
+		"tune":
+			if camp.modal_id!="chapters" or not is_instance_valid(camp.overlay) or not is_instance_valid(camp.overlay.inlays):return false
+			var page=camp.overlay.inlays
+			if page.bands.is_empty() or page.bands[page.selected].zone!=data[1]:return false
+			var focus=preload("res://game/core/inlays.gd")
+			if not focus.ready(Game.s,data[1]):return false
+			var old:bool=focus.tuned(Game.s,data[1])
+			page.key_pressed(KEY_X)
+			return focus.tuned(Game.s,data[1])!=old
+		"pattern":
+			if not preload("res://game/core/inlays.gd").enabled(Game.s):return false
+			camp.open_device("chapters")
+			if camp.modal_id!="chapters":return false
+			camp.overlay._inlays()
+			var book=camp.overlay.inlays
+			if not is_instance_valid(book):return false
+			for i in book.bands.size():
+				if book.bands[i].zone==data[1]:
+					book._choose(i)
+					return true
+			return false
 		"trade":
 			if not _bench(camp,2,data[1]) or not Game.trade(data[1],true,data[2]):return false
 		"gear":

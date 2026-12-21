@@ -1,4 +1,4 @@
-"""Build the M15 offline chapter finder and the pack's UTF-8 projection guide.
+"""Build the M16 offline chapter finder and the pack's UTF-8 projection guide.
 
 Input: JSON written by tests/voyage_index.tscn after validating the .akrep.
 """
@@ -32,25 +32,26 @@ def build(path, dest, replays):
     with (dest/'Chapters.csv').open('w', encoding='utf-8-sig', newline='') as f:
         csv.writer(f).writerows([header, *data])
     highlights = []
-    for term in ['寻矿与采鲜', '月弧育珠', '余烬列车', '唤潮螺', '负城巨螯', '断层吞掘者', '制作名单', '新星球着陆']:
+    for term in ['蛛丝里的灯', '精调 · 石肺', '解冻花弦', '回声凿壁', '逆转螺旋', '炉前取鳞', '精调 · 鸣晶刃',
+                 '余烬列车', '唤潮螺', '负城巨螯', '焰心果', '断层吞掘者', '制作名单', '新星球着陆']:
         row = next((r for r in data if term in r[3]), None)
         if row:
             highlights.append(row)
     runtime = clock(run['frames'])
     lines = [
-        '深渊厨房 · 地心美食    |    井下岔路    |    '+run['version'],
+        '深渊厨房 · 地心美食    |    穿过十六层    |    '+run['version'],
         '',
-        '01  从坠机到星海    '+runtime+'    '+str(len(rows))+' 章',
+        '01  穿过十六层 · 从坠机到星海    '+runtime+'    '+str(len(rows))+' 章',
         '从新档录制的自动操作路线，按正常战斗、交易、下潜和经营规则运行。部分菜单由程序快速选择。',
         '在同版本游戏中按 F8、选片、回车。也可按 I 或将单独下载的 .akrep 拖入录像舱。',
         '空格暂停，+ / - 切换 0.25 至 8 倍速。点播放栏的片名选章，滚轮翻页，左右键换章。',
-        '时间条跳到章节起点。R 从头开始，Esc 返回片库。M14 与 M15 的录像不通用。',
+        '时间条跳到章节起点。R 从头开始，Esc 返回片库。请使用 M16 同版本游戏。',
         '剧情中主厨推绞盘或乘车去井口。飞船留在着陆坡，完成修复和剧情后才升空。',
         '无尽模式在片尾后开始，包含星图、着陆、飞船换井、首次下潜、晚市和次日清晨。',
         '',
-        '02  基地与远行    两份独立新档的短演示，先看剧情基地，再看自由飞行。',
+        '02  八颗行星    每章在原地录制当地完整昼夜，建议用 8 倍速查看，再以正常速度欣赏天气与生物。',
         '03  五舰晚市    五份预置人员、食材和船型的独立营业演示，与主线存档分开。',
-        '04  百米支脉    第 29 天东 60 井的两个选择。前两章直返，后两章从 103 米向东横探。',
+        '04  基地与远行    两份独立新档的短演示，先看剧情基地，再看自由飞行。',
         '',
         'Press F8 to open Replays. I imports an extracted .akrep. Space pauses, +/- adjusts speed.',
         'Click the title to choose a chapter. Scroll to turn pages. Esc returns to the library.',
@@ -69,7 +70,14 @@ def build(path, dest, replays):
     (dest/'Guide.txt').write_bytes(guide)
     title = f'{len(rows)} 章　·　{runtime}　·　{run["dive"]} 次下潜'
     template = Path(__file__).with_name('voyage_guide.html').read_text(encoding='utf-8')
-    buttons = ''.join(f'<button data-chapter="{r[0]}"><b>{r[0]:03d}</b>{escape(r[3].split(" · ")[1] if r[3].startswith("第") else r[3])}</button>' for r in highlights)
+    def short(row):
+        text = row[3]
+        if not text.startswith('第'):
+            return text
+        pieces = text.split(' · ')
+        return pieces[2] if pieces[1] in ('精调', '遗迹', '古门', '千门沉城') else pieces[1]
+
+    buttons = ''.join(f'<button data-chapter="{r[0]}"><b>{r[0]:03d}</b>{escape(short(r))}</button>' for r in highlights)
     view = template.replace('@@TITLE@@', escape(title)).replace('@@TAGS@@', buttons)
     view = view.replace('@@ROWS@@', json.dumps(data, ensure_ascii=False).replace('<',r'\u003c'))
     (dest/'Chapters.html').write_text(view, encoding='utf-8')

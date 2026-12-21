@@ -36,6 +36,7 @@ var test_mode: bool = false
 var replay_sink = null
 var replay_playing := false
 var playing: bool = false
+const PlanetSky=preload("res://game/core/planet_sky.gd")
 const PlayClock=preload("res://game/core/play_clock.gd")
 var play_clock:PlayClock
 var storage := Storage.new()
@@ -168,6 +169,7 @@ func _start_run(mode:String,seed_id:int,save_slot:int,look:int,hull:int,full_map
 		s.world.continent=Routes.chart(s.mode=="story")
 		s.world.continent.relief=(randi_range(1,99999999) if geography==0 else clampi(geography,1,99999999)) if s.mode=="story" else s.seed_id
 		Districts.start(s,s.mode=="story")
+		if s.mode=="story":s.world.atlas.inlay_plan=true
 	_prepare_biomes()
 	s.look=clampi(look,0,95)
 	if owned(hull):Records.hull_info(s,hull)
@@ -368,7 +370,8 @@ func gear_value(key:String,level:int)->float:
 	if key in ["weight","drill"] and s.get("hull",0)>0:
 		base=snappedf(base*float(Records.gear_of(s.hull)[key]),0.01)
 	var current:=Chef.value(s,key,Research.value(s,key,Kit.scale_value(s,key,base)))
-	return Keepsakes.value(s,key,PlanetStories.value(s,key,current))+Convoy.bonus(s,key)
+	var tuned:=Keepsakes.value(s,key,PlanetStories.value(s,key,current))+Convoy.bonus(s,key)
+	return preload("res://game/core/inlays.gd").value(s,key,tuned)
 
 func weight() -> float:
 	var total := 0.0
@@ -446,8 +449,10 @@ func finish_dive(dead: bool, depth: int) -> void:
 	_mark_landing(dead)
 	Districts.landed(s,dead,depth)
 	preload("res://game/world/assay.gd").bank(self,dead)
+	preload("res://game/core/inlays.gd").bank(self,dead)
 	s.stats.deepest = maxi(int(s.stats.get("deepest",0)),depth)
 	s.debrief = {"dead":dead, "depth":depth, "haul":{} if dead else s.bag.duplicate()}
+	PlanetSky.settle(s,false)
 	s.evening = true
 	inc("dives")
 	if dead:
@@ -481,6 +486,7 @@ func finish_dive(dead: bool, depth: int) -> void:
 func start_dinner() -> bool:
 	if s.phase!="base":
 		return false
+	PlanetSky.settle(s,false)
 	if not s.evening:Research.open_night(s,false)
 	elif local_food_count()>0:Research.open_night(s,true)
 	s.dinner = {}
@@ -518,6 +524,7 @@ func finish_dinner(report: Dictionary) -> void:
 	PlanetStories.collect(self,true)
 	s.world.erase("landing_catch")
 	log_line("打烊。招待 %d 位食客，收入 %d 星币。" % [report.get("served",0),report.get("earned",0)])
+	PlanetSky.settle(s,true)
 	s.day += 1
 	s.total_days += 1
 	s.evening = false
@@ -728,6 +735,8 @@ func buy_supply(id: String) -> bool:
 
 func trade(id: String, buying: bool, amount: int=1) -> bool:
 	if not id in Catalog.ITEMS or amount<1 or amount>999:
+		return false
+	if buying and not Catalog.can_buy(id):
 		return false
 	var price: int = Catalog.ITEMS[id][4 if buying else 3]
 	if price<=0 or not pay({"credits":price*amount} if buying else {id:amount}):

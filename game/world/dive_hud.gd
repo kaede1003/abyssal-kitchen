@@ -139,6 +139,7 @@ class SurveyTip extends Control:
 				break
 			if near:
 				if boss and not dive.fauna.boss_active: return dive.fauna.gate_hint()
+				if foe.has("keeper"):return dive.fauna.keepers.hint(foe)
 				if foe.has("hunt"):return foe.hunt_title
 				var name_text: String = dive.fauna.boss_name() if boss else dive.fauna.STATS[foe.kind][0]
 				if foe.get("elite",0)>0:

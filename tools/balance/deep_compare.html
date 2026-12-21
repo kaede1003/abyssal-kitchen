@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>百米以下 · 下潜记录</title>
+<style>
+:root{color-scheme:dark;--paper:#fff1d5;--amber:#ffcb71;--mint:#6ee6c2;--ink:#0a1323;--dim:#afc3d6;--line:#2c4359}
+*{box-sizing:border-box}
+body{margin:0;color:var(--paper);background:radial-gradient(920px 450px at 84% 8%,#113042,transparent),var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1040px;margin:auto;padding:44px 36px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:24px}
+header svg{max-width:30%;width:180px;flex-shrink:0;image-rendering:pixelated}
+small{font-size:13px;color:var(--mint);letter-spacing:.09em}
+h1{font-size:clamp(32px,4vw,45px);line-height:1.1;margin:10px 0 13px}
+h2{font-size:21px;margin:31px 0 7px}
+p{margin:6px 0;color:var(--dim)}
+nav{border-block:1px solid var(--line);padding:12px 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+button,select{font:inherit;cursor:pointer;border:1px solid #405971;border-radius:6px;color:#d8e6ef;background:#122238;padding:.4em .8em;max-width:100%}
+button[aria-pressed=true]{color:#08242d;border-color:var(--mint);background:var(--mint);font-weight:bold}
+select{margin-left:auto}
+button:focus-visible,button:hover,select:hover{outline:2px solid var(--amber);outline-offset:1px}
+#key{font-size:14px;color:var(--dim);margin:14px 0}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:18px 0 24px}
+.metric label,.metric aside{display:block;color:var(--dim);font-size:14px}
+.metric>span{display:block;font-size:clamp(16px,2.3vw,25px);white-space:nowrap;line-height:1.8}
+.one{color:var(--amber)}
+.two{color:var(--mint)}
+.metric i{font-size:15px;color:#7f94a6;font-style:normal;margin:0 6px}
+#maps{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:0;background:#0b182b;border-top:2px solid;position:relative}
+figcaption{display:flex;justify-content:space-between;align-items:center;font-size:16px;padding:12px 18px 3px;font-weight:bold}
+figure svg{display:block;width:100%;font:13px system-ui,sans-serif}
+figure span{color:var(--dim);font-weight:normal;font-size:14px}
+#legend{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin:11px 0}
+#legend i{font-style:normal;color:var(--dim);font-size:14px}
+#legend b{font-size:16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:right;padding:10px 7px;border-bottom:1px solid #25394f}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th{color:#bbcddb;font-size:14px;font-weight:normal}
+details{margin:24px 0 0;border-top:1px solid var(--line);padding-top:15px}
+summary{cursor:pointer;color:var(--amber)}
+ul{margin:8px 0;padding-left:20px;color:var(--dim)}
+#awards{display:grid;grid-template-columns:1fr 1fr;gap:9px 32px;padding-top:8px}
+#awards article{border-left:2px solid #47647a;padding:2px 0 2px 12px}
+#awards b{color:var(--amber)}
+article p{margin:2px 0;font-size:14px}
+@media(max-width:760px){
+main{padding:24px 16px}
+header{margin-bottom:16px}
+select{margin:4px 0 0;width:100%}
+#stats{grid-template-columns:1fr 1fr;gap:10px}
+#maps,#awards{grid-template-columns:1fr}
+nav{gap:4px}
+button{flex:1 1 auto;padding:6px}
+th,td{font-size:13px;padding:9px 3px}
+p,li{font-size:14px}
+}
+</style>
+<main>
+<header><div><small>深渊厨房　／　下潜记录</small><h1>百米以下</h1>
+<p id="scope"></p></div>
+<svg aria-hidden="true" viewBox="0 0 96 60" shape-rendering="crispEdges">
+<path fill="#102334" d="M0 4h28v4h10v10H25v8H13v14h8v9h18v9H0zM96 4H59v7h6v7h14v11h-9v10h-7v9H49v10h47z"/>
+<path fill="#345467" d="M0 4h28v4h10v5H25v8H13v6H5v-9h11v-7H0zM96 4H59v4h9v6h14v12h10V10h4zM11 41h14v6h20v9H32v-4H19v-6h-8zm59-12h12v4h-7v4h-5zm-7 11h12v5H64v5H53v-4h10z"/>
+<path fill="#65b8ba" d="M0 3h28v2H0zm27 3h11v2H27zm32-3h37v2H59zm22 10h4v11h-4zM13 39h12v2H13zm12 6h19v2H25zm45-18h12v2H70zm-7 11h12v2H63z"/>
+<path fill="#6ee6c2" d="M19 39v-8h3v8zm4 0v-5h3v5zm50-12V15h2v12zm4 0v-6h2v6zm-18 9h1v1h-1zm6-12h2v2h-2z"/>
+<path fill="#ffcb71" d="M46 0h2v24h-2zm-9 21h18v12H37zm3 14h11v7H40zm-4-2h3v6h-3zm17 1h4v3h-4z"/>
+<path fill="#171c31" d="M42 24h13v7H42zm-1 18h4v2h-4zm7 0h4v2h-4z"/>
+<path fill="#fff1d5" d="M39 13h15v5H39zm2 5h11v3H41z"/>
+<path fill="#6ee6c2" d="M46 26h2v3h-2zm5 0h2v3h-2zM33 47h2v3h-2zm19-4h2v3h-2z"/>
+</svg></header>
+<nav aria-label="选择对照范围"><button data-key="all">全部路线</button><button data-key="same">同一批目标</button><button data-key="new">新增遗迹</button>
+<select id="outing" aria-label="逐趟查看深潜"></select></nav>
+<div id="key"></div><div id="stats" aria-live="polite"></div>
+<div id="maps"></div>
+<div id="legend"><i><b class="one">■</b> 旧版足迹</i><i><b class="two">■</b> 新版足迹</i><i><b style="color:#fa91ce">◆</b> 手钻稀有矿</i><i><b style="color:#fff1d5">▣</b> 首次开箱</i></div>
+<p>以每趟井口对齐。中线两侧的暗带为离井不足 5 格的区域。只画实际到过的格子，未连接不同的下潜路线。</p>
+<h2>地层对照</h2><div id="layers"></div>
+<p>每层由角色实际经过的深度统计。跨层路线在各层分别记录，单层数据不能相加作为独立趟数。</p>
+<div id="subset"></div>
+<h2>整段经营与成长</h2><div id="economy"></div>
+<p>此处始终统计两版全部下潜及晚市。矿物按蓝晶、模组、遗物排列。返航入库增量包含背包带回的矿物和返航奖励，委托兑换另计。</p>
+<h2>精调出勤记录</h2><div id="tuning"></div>
+<h2>镶片回收记录</h2><div id="awards"></div>
+<div id="geology"></div>
+<details><summary>计算方法与限制</summary>
+<ul>
+<li>自动玩家按 60 Hz 输入。逐帧复算所有达到 101 米的剧情下潜，并比对返航时的最深点、生命、时间和背包。耗时不能外推为真人通关时间。</li>
+<li>“同一批目标”按任务编号、矿区与出现次序配对，去掉纯补给和单独的新增遗迹日。纯补给包含第一天的寻矿与采鲜。若玩家在同一次任务中进入遗迹，这段探索计入该次任务。自动决策会随版本变化。</li>
+<li>直挖占比取脚下深度达到 101 米后的钻进输入帧。按住正下方且没有横移输入计为直挖，空钻也计。旧版报表按最深点分组，包含抵达 100 米前的整段竖井。</li>
+<li>横探宽度为主动转向并实际跨过的不同列分界数，来回只计一次，每趟取值后报告中位数。未钻探时的攻击、开火、受伤与首领交战帧均从足迹及横探宽度剔除。遭追击时仍持钻的帧照常计。</li>
+<li>侧向破岩按实际破坏的地块坐标归层。取距井线至少 5 格、手钻击碎的格子，排除爆炸。稀有矿只含蓝晶、模组和遗物。灯光可能照亮未踏足的格子，新增视野单列统计。</li>
+<li>开箱依据当地遗迹进度的首次变化，按宝箱实际深度计。精调按首次携带新配置下潜的日期记录。镶片按安全返航后新入库的生境记录，追猎和机关以结算记录区分。</li>
+</ul></details>
+</main>
+<script>
+const data=@@DATA@@;
+const runs=[data.before,data.after], side=['one','two'], $=id=>document.getElementById(id);
+const fmt=n=>n==null?'—':n.toLocaleString('zh-CN'), pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
+const clock=s=>Math.floor(s/60)+' 分 '+String(Math.floor(s)%60).padStart(2,'0')+' 秒';
+const speech=label=>String(label).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const value=(a,i)=>'<b class="'+side[i]+'">'+speech(a)+'</b>';
+const pair=nums=>nums.map(value).join('<i>→</i>');
+const finish=data.through?'至 '+runs[0].outings.at(-1).title+' 晚市':'自迫降至剧情离星';
+$('scope').textContent='地质种子 '+runs[0].geology+'　·　'+finish+'　·　自动操作实测';
+function table(at,labels,rows){
+ $(at).innerHTML='<table><thead><tr>'+labels.map(t=>'<th>'+speech(t)+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map(row=>'<tr>'+row.map(t=>'<td>'+t+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+}
+const rare=o=>['crystal','chip','relic'].map(k=>o[k]||0).join(' · ');
+const report=[
+ ['下潜与晚市',o=>o.days+' 天'],['纯补给下潜',o=>o.supply+' 趟'],['单独遗迹行程',o=>o.ruin_days+' 趟'],
+ ['商店购买',o=>rare(o.bought)],['委托兑取',o=>rare(o.claimed)],['背包带回',o=>rare(o.rare_haul)],['返航入库增量',o=>rare(o.delivered)],
+ ['遗迹开箱',o=>o.chests+' 次'],['守兽清除',o=>o.keepers+' 次'],['镶片入库',o=>o.inlays+' 种'],
+ ['机关获得镶片',o=>(o.inlay_routes.key||0)+' 种'],['狩猎获得镶片',o=>(o.inlay_routes.hunt||0)+' 种'],
+ ['船体修复日',o=>o.repairs.join(' · ')],['钻头改装日',o=>(o.upgrades.bit||[]).join(' · ')],
+ ['下潜含战斗',o=>clock(o.active_seconds)],['晚市经营',o=>clock(o.service_seconds)]];
+table('economy',['全程',...runs.map(r=>r.version)],report.map(([t,f])=>[t,...runs.map((r,i)=>value(f(r.total),i))]));
+$('tuning').innerHTML=runs[1].total.tuning.map(({day,zone})=>{
+ const [name,,gear,,quest,bonus]=data.equipment[zone]||['','','','','',''];
+ if(!zone)return '<p>第 '+day+' 天 · 卸下精调</p>';
+ return '<p>第 '+day+' 天　条件「'+speech(quest)+'」　'+value(name,1)+'　'+speech(gear)+' · '+speech(bonus)+'</p>';
+}).join('')||'<p>本段未使用精调。</p>';
+if(data.structure){
+ const s=data.structure;
+ const spans=Object.entries(s.spans).map(([k,n])=>k+' 格有 '+fmt(n)+' 间').join('，');
+ $('geology').innerHTML='<h2>新地图结构抽查</h2><p>覆盖 '+s.story+' 组剧情地质、'+s.sizes+' 种无尽尺寸及 '+s.districts+' 个分区，共 '+s.grids+' 张图。'
+ +fmt(s.rooms)+' 间可取镶片的遗迹里，'+fmt(s.deep)+' 间宝箱深度达到 101 米，每张图有 '+s.min_deep+' 至 '+s.max_deep+' 间深层遗迹。</p>'
+ +'<p>从入口一侧最近的井算起，宝箱横距 '+spans+'。深层宝箱最深 '+s.deepest+' 米。地表到入口的四向寻路加殿内直行，最长估算绳长 '+s.max_rope+' 米。</p>'
+ +'<p>检查使用开局静态格网，允许穿过可钻岩层，避开封门和其他宝箱。实际通行还受流体、落石、绳索弯折、氧气、机关和战斗影响。</p>'
+}
+function selected(r,k){return r.outings.filter(row=>k==='all'||(k==='same'?row.paired:row.goal>=500))}
+function summary(rows,band){
+ const out={frames:0,drill:0,straight:0,crossings:0,side_cuts:0,cuts:0,side_rare:0,new:0,remote:0,chests:0,inlays:0}, widths=[];
+ for(const row of rows){
+  const stats=band?row.bands[band]:row.deep;
+  if(stats?.frames)widths.push(stats.crossings);
+  for(const k of Object.keys(out))out[k]+=stats?.[k]||0;
+  for(const item of Object.values(row.inlays)){
+   const range=band?band.split('–').map(Number):[101,192];
+   if(item.depth>=range[0]&&item.depth<=range[1])out.inlays++
+  }
+ }
+ widths.sort((a,b)=>a-b);const n=widths.length;
+ out.dives=n;out.median=n?(widths[Math.floor((n-1)/2)]+widths[Math.floor(n/2)])/2:null;
+ return out
+}
+function map(rows,i,maxX,maxY){
+ const col=i?'#6ee6c2':'#ffcb71', left=52,top=27, width=354,h=232;
+ const sx=width/(maxX*2+1), sy=h/(maxY-100);
+ const x=a=>left+width/2+a*sx,y=b=>top+h*(b-100)/(maxY-100);
+ const text=(a,b,s,anchor='middle')=>'<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'" fill="#afc3d6">'+s+'</text>';
+ let svg='<rect fill="#1b2b40" x="'+x(-4.5)+'" y="'+top+'" width="'+9*sx+'" height="'+h+'"/>';
+ for(let c=-maxX;c<=maxX;c+=maxX/2){
+  svg+='<path d="M'+x(c)+' '+top+'v'+h+'" stroke="'+(c?'#22364a':'#5b7583')+'" stroke-dasharray="3 4"/>';
+  svg+=text(x(c),top+h+19,c===0?'井口':c<0?'西 '+(-c):'东 '+c);
+ }
+ for(let b=100;b<=maxY;b+=20)svg+=text(left-6,y(b)+4,b+' m','end')+
+ '<path d="M'+left+' '+y(b)+'h'+width+'" stroke="#2e455a"/>';
+ const path=new Set(),ore=new Set(),boxes=[];
+ for(const r of rows){
+  for(const [a,b] of r.route||[])path.add('M'+(x(a)-sx*.48)+' '+(y(b)-sy*.95)+'h'+sx*.96+'v'+sy*.94+'h-'+sx*.96+'z');
+  for(const [a,b,k] of r.cuts||[])if(['crystal','chip','relic'].includes(k))ore.add('M'+x(a)+' '+(y(b)-5)+'l4 4 -4 4 -4 -4z');
+  for(const e of r.rooms)if(e.chest&&e.depth>100)boxes.push('<rect x="'+(x(e.x)-4)+'" y="'+(y(e.depth)-6)+'" width="8" height="8" fill="#071327" stroke="#fff1d5" stroke-width="2"/>')
+ }
+ svg+='<path fill="'+col+'" opacity=".88" d="'+[...path].join('')+'"/><path fill="#fa91ce" d="'+[...ore].join('')+'"/>'+boxes.join('');
+ if(!path.size&&!boxes.length)svg+=text(x(0),150,rows.length?'无符合条件的深层足迹':'无对应行程');
+ const s=summary(rows);
+ return '<figure class="'+side[i]+'"><figcaption>'+speech(runs[i].version)+'<span>'+s.dives+' 趟深潜　'+fmt(s.side_rare)+' 格侧向稀有矿</span></figcaption><svg viewBox="0 0 448 294" aria-label="以所选井口对齐的深层足迹" role="img">'+svg+'</svg></figure>';
+}
+let mode='all';
+function render(){
+ const key=$('outing').value, groups=runs.map(r=>selected(r,mode).filter(row=>!key||row.key===key));
+ const sums=groups.map(group=>summary(group));
+ const description=r=>r.length?('第 '+r[0].day+' 天 · '+speech(r[0].title)+' · '+r[0].depth+' 米'):'无对应行程';
+ $('key').innerHTML=key?groups.map((g,i)=>'<span class="'+side[i]+'">'+description(g,i)+'</span>').join('　／　'):
+ mode==='same'?'共同目标 '+runs[0].paired+' 趟。以下只计各趟进入 101 米及更深处的部分。':
+ mode==='new'?'只看为遗迹单独安排的行程。与主线任务同趟完成的遗迹保留在原目标下。':
+ '两版均统计实际深度达到 101 米的部分，含追加路线。切到「同一批目标」可排除新增行程的影响。';
+ const metrics=[['直挖占比',s=>pct(s.straight,s.drill),'按钻进输入帧统计'],['横探宽度',s=>fmt(s.median),'每趟中位数 · 格'],
+  ['侧向破岩',s=>fmt(s.side_cuts),'离井至少 5 格'],['深层镶片',s=>fmt(s.inlays),'实际入库种类']];
+ $('stats').innerHTML=metrics.map(([label,f,note])=>'<div class="metric"><label>'+label+'</label><span>'+pair(sums.map(f))+'</span><aside>'+note+'</aside></div>').join('');
+ let half=12,end=120;
+ for(const row of groups.flat()){
+  end=Math.max(end,row.depth);
+  for(const [a] of [...(row.route||[]),...(row.cuts||[])])half=Math.max(half,Math.abs(a));
+  for(const room of row.rooms)if(room.chest&&room.depth>100)half=Math.max(half,Math.abs(room.x));
+ }
+ half=Math.ceil(half/4)*4;end=Math.ceil(end/20)*20;
+ $('maps').innerHTML=groups.map((g,i)=>map(g,i,half,end)).join('');
+ const bands=Object.keys(runs[0].layers);
+ table('layers',['深度','直挖占比','侧向破岩','新视野','宝箱'],[...bands,null].map(b=>{
+  const rows=groups.map(g=>summary(g,b));
+  return [b||'合计',pair(rows.map(s=>pct(s.straight,s.drill))),...['side_cuts','new','chests'].map(k=>pair(rows.map(s=>fmt(s[k]))))];
+ }));
+ const mixed=runs[1].outings.filter(r=>r.combined&&r.deep.frames);
+ $('subset').innerHTML=mode==='same'&&!key&&mixed.length?
+ '<p>其中「'+mixed.map(r=>speech(r.title)).join('」「')+'」在一趟内同时回收镶片。把这些目标从两版都剔除后，深层直挖占比 '+pair(runs.map(r=>pct(r.unchanged.straight,r.unchanged.drill)))+'，横探中位宽度 '+pair(runs.map(r=>fmt(r.unchanged.median)))+' 格。</p>':'';
+ const awards=[];
+ for(const row of groups[1])for(const [zone,s] of Object.entries(row.inlays)){
+  const [item,task,gear,bonus]=data.equipment[zone]||[zone,'','', ''];
+  awards.push('<article><b>'+speech(item)+'</b>　'+speech(gear)+' · '+speech(bonus)+'<p>第 '+row.day+' 天 · '+s.depth+' 米 · '+speech(task)+' · '+(s.via==='hunt'?'击退守兽':'开启机关')+'</p></article>')
+ }
+ $('awards').innerHTML=awards.join('')||'<p>所选新版行程没有新入库的镶片。</p>';
+}
+function filter(k){
+ mode=k;
+ for(const el of document.querySelectorAll('[data-key]'))el.setAttribute('aria-pressed',el.dataset.key===mode);
+ const menu=$('outing');
+ menu.replaceChildren(new Option('全部深潜 · 逐趟查看',''));
+ const done=new Set();
+ for(const run of [...runs].reverse())for(const row of selected(run,mode)){
+  if(!row.deep.frames||done.has(row.key))continue;
+  menu.add(new Option(run.version+' · 第 '+row.day+' 天 · '+row.title,row.key)); done.add(row.key)
+ }
+ render()
+}
+$('outing').onchange=render;
+for(const el of document.querySelectorAll('[data-key]'))el.onclick=()=>filter(el.dataset.key);
+filter('all')
+</script></html>

@@ -13,8 +13,8 @@ const LANES:=[
 	[0,1,2,1,-1]
 ]
 const SIGNALS:=[
-	{"name":"熄火矿船","voice":"冷却管裂了。能匀点焊材吗？","offers":[
-		["ore",2,"chip",1],["stone",3,"credits",55]]},
+	{"name":"熄火矿船","voice":"冷却管裂了，蚌壳能补漏。船底还差点压舱石。","offers":[
+		["pearls",1,"chip",2],["stone",3,"credits",55]]},
 	{"name":"冷链驿船","voice":"冷柜快满了，换点能当班饭的食材吧。","offers":[
 		["cap",2,"eel",2],["meat",2,"spice",2]]},
 	{"name":"巡星测站","voice":"下一批样本交给我们，换你挑一份报酬。","offers":[

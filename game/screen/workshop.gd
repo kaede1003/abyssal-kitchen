@@ -3,6 +3,8 @@ extends Control
 ## through the center of the workbench, with a single control on each item.
 signal closed
 signal navigate(section: String)
+signal report_requested(key: String)
+const Salvage=preload("res://game/screen/material_source.gd")
 const Ink = preload("res://game/ui/breeze.gd")
 const L = preload("res://game/ui/ledger.gd")
 const Dial = preload("res://game/ui/instruments.gd")
@@ -268,7 +270,8 @@ func _costs(host: Control, cost: Dictionary, y: int) -> void:
 		var have := Game.count(id)
 		var tone := Ink.Aqua if have>=cost[id] else Ink.Pink
 		var py := y+i*56
-		UI.icon(host,id,Vector2(RIGHT+20,py+23),2.86)
+		var icon:=UI.icon(host,id,Vector2(RIGHT+20,py+23),2.86)
+		if id in C.SALVAGE:UI.tip(icon,Salvage.hint(id))
 		L.label(host,Game.item_name(id),RIGHT+57,py,159,47,21,Ink.Fog)
 		var quantity := L.label(host,"%d  /  %d" % [have,cost[id]],RIGHT+182,py,WIDTH-182,47,23,tone,UI.RIGHT)
 		UI.tip(quantity,"仓库库存    /    本次需要")
@@ -316,12 +319,16 @@ func _warehouse(host: Control) -> void:
 	L.label(host,"单件    %s kg    /    %d 格" % [L.number(item[1]),item[2]],RIGHT,384,WIDTH,47,21,L.BLUE)
 	L.rule(host,RIGHT,454,WIDTH)
 	if item[3]>0:
+		if key in C.SALVAGE:
+			Salvage.draw(host,key,Rect2(RIGHT,475,WIDTH,61),report_requested)
 		for i in 2:
 			var buying := i==0
+			if buying and not C.can_buy(key):continue
 			var price: int = item[4 if buying else 3]
 			var available: bool = Game.s.credits>=price if buying else Game.count(key)>0
 			var caption := "买入 1 份" if buying else "卖出 1 份"
 			var hint: String = (caption+item[0]) if available else ("星币不足" if buying else "仓库中没有"+item[0])
+			if not buying and key in C.SALVAGE:hint+="\n售出后无法买回。"
 			_price(host,"TradeBuy" if buying else "TradeSell",Rect2(RIGHT,475+i*72,WIDTH,61),caption,price,_trade.bind(key,buying),hint,available,not buying)
 	elif key in ["carapace","antitoxin"] and Game.s.world.has("continent"):
 		L.link(host,"DeepRig",Rect2(RIGHT,475,WIDTH,59),"drill","井下防护",_open.bind("protection"),"打造钻头    U")

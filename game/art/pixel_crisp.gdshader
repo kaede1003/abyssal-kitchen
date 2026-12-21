@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded;
+#include "res://game/art/sky_cycle.gdshaderinc"
 
 // Resolution-adaptive sharp-bilinear pixel-art filter.
 // Keeps texel interiors 100% crisp at any display resolution (720p..4K+)
@@ -33,6 +34,13 @@ void fragment() {
 	} else {
 		vec2 texel = UV / TEXTURE_PIXEL_SIZE;
 		vec2 fw = fwidth(texel);
+		bool planetary = sky_rect.w > 0. && all(equal(textureSize(TEXTURE,0),ivec2(1672,941)));
+		vec2 sky_uv = vec2(0.);
+		int weather = int(sky_rect.w)-1;
+		if (planetary) {
+			sky_uv = (texel - sky_rect.xy) / vec2(832., sky_rect.z);
+			if (sky_uv.y < 1.) texel += sky_pixel(sky_uv,weather);
+		}
 		vec2 width = clamp(fw, vec2(0.001), vec2(1.0));
 		vec2 d = fract(texel) - 0.5;
 		vec2 uv = (floor(texel) + 0.5 + sign(d) * max((abs(d) - 0.5) / width + 0.5, vec2(0.0))) * TEXTURE_PIXEL_SIZE;
@@ -67,6 +75,7 @@ void fragment() {
 					* (strength * smoothstep(2.5,4.0,blur.a)), vec3(0.0), vec3(1.0));
 			}
 		}
+		if (planetary && sky_uv.y<1.) col.rgb=sky_light(col.rgb,sky_uv,weather);
 		COLOR = col * pigment;
 	}
 	if (cave_masked) {

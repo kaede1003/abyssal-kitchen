@@ -135,6 +135,13 @@ func checkpoint() -> bool:
 	last_save = 0.0
 	return Game.save_game()
 
+# Captured chapters and normal play both advance in fixed steps. Sitting
+# at a shaft is still planet time, pausing the game stops the sky.
+func _physics_process(_dt:float)->void:
+	if Game.playing and not Game.replay_playing and not get_tree().paused and phase==Game.s.phase:
+		Game.PlanetSky.advance(Game.s)
+
+
 func _process(delta: float) -> void:
 	if Game.replay_playing:return
 	if Game.play_clock:Game.play_clock.frame(self)

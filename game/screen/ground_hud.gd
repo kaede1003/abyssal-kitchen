@@ -4,6 +4,7 @@ extends RefCounted
 const UI=preload("res://game/ui/ui.gd")
 const Ink=preload("res://game/ui/breeze.gd")
 const Dial=preload("res://game/ui/instruments.gd")
+const SkyMeter=preload("res://game/screen/sky_meter.gd")
 const Weather=preload("res://game/food/service_weather.gd")
 const Data=preload("res://game/field/records.gd")
 const Portrait=preload("res://game/art/robot/wardrobe.png")
@@ -27,16 +28,20 @@ static func render(camp)->void:
 		b.draw_texture_rect_region(Portrait,Rect2(Vector2(2,1)+v,Vector2(79,72)),Rect2(h%16*128+33,h/16*112+5,56,51))
 	)
 	face.name="Profile"
-	Ink.label(hud,"第 %d 天"%s.day,Rect2(118,19,202,44),29)
-	var day:=Ink.link(hud,Rect2(116,61,312,42),"moon" if s.evening else "sun",s.planet,camp.open_device.bind("hangar"),
-		("故事" if s.mode=="story" else "无尽")+"    ·    "+("黄昏" if s.evening else "白昼"), Ink.Fog,21)
+	Ink.label(hud,"第 %d 天"%s.day,Rect2(118,19,149,44),29)
+	# The numeral counts restaurant shifts. Only the clock on its right
+	# follows the local sunrise, even before a new shift has started.
+	var day:=Ink.link(hud,Rect2(116,61,150,42),"guard" if s.protected_sky else "signal",s.planet,
+		camp.open_device.bind("hangar"),("故事" if s.mode=="story" else "无尽")+"    ·    "+s.planet+"\n晚市结束后开始下一个营业日。",
+		Ink.Fog if s.protected_sky else Ink.Pink,21)
 	day.name="Planet"
 	var terms:=Weather.caption(int(env.index),s.protected_sky,Game.s.get("world",{}).has("continent"))
 	if not s.protected_sky:terms+="\n机库停运 · 加装 %d 星币"%int(env.cost)
-	var forecast:=Ink.link(hud,Rect2(288,19,164,47),"guard" if s.protected_sky else "signal",env.name,
-		camp.open_device.bind("hangar"),env.module+"    V\n"+terms,
-		Ink.Aqua if s.protected_sky else Ink.Pink,21)
+	var meter:=SkyMeter.new()
+	meter.conditions=env.name+"   ·   "+env.module+"    V\n"+terms
+	var forecast:=Ink.key(hud,Rect2(270,17,181,88),camp.open_device.bind("hangar"),"",meter.draw_meter)
 	forecast.name="Atmosphere"
+	forecast.add_child(meter)
 	var top:=[["coin",str(s.credits),"星币",2],["star",str(s.rep),"口碑",1],["fuel","%d / %d"%[s.fuel,s.max_fuel],"星际燃料",3]]
 	for i in 3:
 		var tab:Array=top[i]

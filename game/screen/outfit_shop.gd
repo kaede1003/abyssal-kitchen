@@ -4,6 +4,8 @@ extends Control
 signal closed
 signal combat_requested
 signal source_requested(index:int,choice:int)
+signal report_requested(key:String)
+const Salvage=preload("res://game/screen/material_source.gd")
 const Outfit = preload("res://game/core/outfit.gd")
 const Cave = preload("res://game/world/caverns.gd")
 const Art = preload("res://game/field/artwork.gd")
@@ -383,7 +385,8 @@ func _order() -> void:
 		L.para(frame,DETAIL[selected],Rect2(x,525,width,96),21,Ink.Fog)
 		purchase_button=L.action(frame,"Complete",Rect2(x,660,width,76),"armor","已满级",Callable(),"已装配最高等级",false)
 		return
-	if selected=="bit":
+	var requirement:=Outfit.requirement(Game.s,selected)
+	if selected=="bit" and requirement.is_empty():
 		lead=_find_parts(bill)
 		if not lead.is_empty():
 			Ink.backplate(frame,Rect2(421,39,495,72),.88)
@@ -391,7 +394,6 @@ func _order() -> void:
 			var info:String=lead.method+"    F\n查看可达的材料来源，不会扣款或移动飞船。"
 			L.link(frame,"Route",Rect2(446,43,462,61),"journal",station,
 				source_requested.emit.bind(lead.index,lead.choice),info,Ink.Aqua,20)
-	var requirement:=Outfit.requirement(Game.s,selected)
 	var ready:=Game.has(bill) and requirement.is_empty()
 	var price:int=bill.credits
 	UI.icon(frame,"coin",Vector2(x+17,440),2.8)
@@ -451,7 +453,7 @@ func _material(id: String, need: int, x: int, y: int) -> void:
 	var title:=Game.item_name(id)
 	var icon:=UI.icon(frame,id,Vector2(x+17,y+24),2.91)
 	if Game.Catalog.ITEMS.has(id):
-		UI.tip(icon,Game.item_tip(id))
+		UI.tip(icon,Salvage.hint(id) if id in Game.Catalog.SALVAGE else Game.item_tip(id))
 	L.label(frame,title,x+45,y,90,46,21,Ink.White)
 	var count:="%d / %d"%[available,need]
 	if available>999:
@@ -459,6 +461,9 @@ func _material(id: String, need: int, x: int, y: int) -> void:
 	L.label(frame,count,x+132,y,104,46,21,Ink.Aqua if not missing else Ink.Pink,UI.RIGHT)
 	if not missing:
 		L.label(frame,"已备齐",x+273,y,125,46,20,Ink.Aqua,UI.RIGHT)
+		return
+	if id in Game.Catalog.SALVAGE:
+		Salvage.draw(frame,id,Rect2(x+246,y,155,47),report_requested)
 		return
 	if field_only:
 		var source:Array=Game.bit_source(Outfit.level(Game.s,"bit")+1)

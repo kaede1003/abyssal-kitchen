@@ -93,6 +93,7 @@ func _camp() -> void:
 	check(Outfit.depth_limit(Game.s)==31 and Game.count("ore")==0,"Correct depth and stock")
 	check(_fits(shop),"Rare item location and source fit")
 	check(not shop.stock.has("carapace"),"Elite loot has no restock action")
+	check(not shop.stock.has("crystal") and shop.frame.has_node("SupplyReport_crystal"),"Field supplies link to reports, not purchases")
 	await _photo("03-carapace")
 	_key(KEY_DOWN)
 	check(shop.selected=="mask","Keyboard selection")
@@ -167,7 +168,12 @@ func _buy_all() -> void:
 			var cost:=Outfit.cost(Game.s,id)
 			for key in cost:
 				if key=="credits":continue
-				if key in Outfit.FIELD_ONLY:
+				if key in Game.Catalog.SALVAGE:
+					var shortage:=Outfit.shortage(id,key)
+					var saved_cash:int=Game.s.credits
+					check(not Outfit.restock(id,key) and not Game.trade(key,true) and saved_cash==Game.s.credits,"No merchant substitute for "+key)
+					if shortage>0:Game.give(key,shortage)
+				elif key in Outfit.FIELD_ONLY:
 					check(not Outfit.restock(id,key) and not Game.trade(key,true),"Unique materials cannot be bought")
 					check(not Outfit.purchase(id),"Missing unique material prevents upgrade")
 					if key=="carapace":
@@ -182,6 +188,16 @@ func _buy_all() -> void:
 					if n>0:check(Outfit.restock(id,key),"Common part available before upgrade")
 			var before:Dictionary={}
 			for key in cost:before[key]=Game.count(key)
+			if id=="bit" and i in [6,7]:
+				check(Game.has(cost) and not Outfit.requirement(Game.s,id).is_empty(),"A stocked warehouse does not unlock deep drilling")
+				check(not Outfit.purchase(id) and Outfit.level(Game.s,id)==i,"Withhold the upgrade until the field objective")
+				for key in cost:check(Game.count(key)==before[key],"Rejected bit preserves "+key)
+				if i==6:
+					Game.s.discoveries["event/cargo"]=42
+				else:
+					Game.s.world.atlas.chapters={"6":{"day":Game.s.day,"choice":0}}
+					Game.Keepsakes.learn(Game.s,6,0)
+				check(Outfit.requirement(Game.s,id).is_empty(),"Alternate non-repeating story route unlocks this bit")
 			check(Outfit.purchase(id) and Outfit.level(Game.s,id)==i+1,"Upgrade "+id+" "+str(i+1))
 			for key in cost:check(Game.count(key)==before[key]-cost[key],"Exact transaction for "+key)
 			if id=="bit":

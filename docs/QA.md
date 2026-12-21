@@ -1,5 +1,65 @@
 # 里程碑技术验收
 
+## M16 · 穿过十六层
+
+以下命令在 0.16.0 仓库根目录执行。使用 Godot 4.7.2 和 Python 3。录制采用独立存档，主路线使用故事编号 42、地质种子 42。长战保持实际装备与耐久，模拟消耗时间较长。测试只接受正常游戏输入触发的胜利与返航结算。
+
+~~~sh
+set -eu
+work=$(mktemp -d "$PWD/../m16-XXXXXXXX")
+mkdir -p "$work/data" "$work/mornings" "$work/dens" "$work/Replays"
+export XDG_DATA_HOME="$work/data"
+scene_run() {
+    target="$1"
+    shift
+    godot --headless --audio-driver Dummy --fixed-fps 60 "res://tests/$target.tscn" -- "$@"
+}
+campaign_run() {
+    target="$1"
+    shift
+    scene_run "$target" --geology=42 --inlays --chapters --convoy --crossroads --wilds --all-hands --reef "$@"
+}
+godot --headless --audio-driver Dummy --import
+for scene in inlays rare_trade ruin_keepers inlay_map inlay_book sky_meter replay_service weather_service_test replay_ui; do
+    scene_run "$scene"
+done
+r="$work/Replays"
+scene_run planet_sky --output="$r/02-八颗行星.akrep"
+scene_run dining_reel --output="$r/03-五舰晚市.akrep"
+scene_run mooring_test --output="$r/04-基地与远行.akrep"
+campaign_run story_trace --until=4 --checkpoints="$work/mornings" --trace-to="$work/opening"
+campaign_run story_trace --from=4 --until=7 --checkpoints="$work/mornings" --trace-to="$work/live"
+campaign_run long_conches --from=7 --checkpoints="$work/mornings" --out="$work/field"
+campaign_run long_side --from=7 --until=8 --den-order=102 --checkpoints="$work/field/after" --trace-to="$work/dens/trace" --after="$work/dens/after"
+campaign_run complete_voyage --from=7 --checkpoints="$work/dens/after" --trace-to="$work/late"
+python3 tools/review/voyage_trace.py "$work/joined" "$work/opening" "$work/live" "$work/field/trace" "$work/dens/trace" "$work/late"
+movie="$r/01-穿过十六层.akrep"
+scene_run story_pack --trace-to="$work/joined" --output="$movie"
+scene_run voyage_index --reel="$movie" --index="$work/index.json"
+python3 tools/review/voyage_guide.py "$work/index.json" "$work" "$r"
+scene_run tape_test --imports="$r"
+scene_run story_playback --reel="$movie"
+~~~
+
+桌面导出使用已安装 Godot 4.7.2 模板的用户目录。运行下列命令前恢复原有 XDG_DATA_HOME 或在新的 shell 中指定上述 work。
+
+~~~sh
+bash tools/export.sh Linux Windows macOS
+python3 tools/package.py --only desktop --replay "$work/Replays"
+python3 tools/verify_replays.py build/Linux/AbyssalKitchen.x86_64 "$work/Replays" --timeout 7200
+~~~
+
+历史对照使用 dd09a84 的游戏代码及当时的原始操作目录。用与游戏匹配的运行时执行 tests/deep_metrics16.gd 和同名 tscn，基线目录只需复制这两个测量文件。先在旧版测量旧记录，再在本版执行新记录。命令中 old 指向旧版的合并操作目录，base 指向旧版的逐帧统计输出。
+
+~~~sh
+scene_run deep_metrics16 --trace-to="$work/joined" --metrics="$work/measure"
+scene_run strata_metrics16 --csv="$work/Strata.csv"
+python3 tools/balance/deep_compare.py "$old" "$base" "$work/joined" "$work/measure" --strata="$work/Strata.csv" --out "$work/compare"
+python3 tools/balance/deep_compare.py "$old" "$base" "$work/joined" "$work/measure" --strata="$work/Strata.csv" --through=207 --out "$work/rail"
+~~~
+
+回放分段测试时要逐章核对最终长卷与短卷的一致性。采用 voyage_index 的 --match=0:短卷路径 可比对从开头开始的连续子集。累计章节时间包括菜单和地图停留，禁止把它当成真人时长估计。录制包含独立的地表检查点，观察打开界面、购买和升级时应核对实际库存扣减和装备生效。
+
 ## M15 · 固定基地与地质复测
 
 [改动范围与路线对照](M15井下岔路.md) 中的供给估值与自动操作分开统计。以下命令在仓库根目录运行，使用 Godot 4.7.2、Python 3.10+ 和新工作目录。录制时不要覆盖个人档或混用不同工作目录下的晨档。

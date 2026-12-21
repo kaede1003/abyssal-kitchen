@@ -104,6 +104,8 @@ var fall_chime:=preload("res://game/world/fall_chime.gd").new()
 var reflector:=preload("res://game/world/gate_reflector.gd").new()
 var convoy:=preload("res://game/world/convoy.gd").new()
 var express:=preload("res://game/world/express_winch.gd").new()
+const Inlays=preload("res://game/core/inlays.gd")
+var inlays:=Inlays.new()
 var saga:=preload("res://game/world/chapters.gd").new()
 var partner:=preload("res://game/world/symbiont.gd").new()
 var support:=preload("res://game/core/life_support.gd").new()
@@ -218,7 +220,7 @@ func _ready() -> void:
 	_take_up = clampf(saved.get("take_up", 0.), 0., .067)
 	repair_wait=clampf(saved.get("repair_wait",0.0),0.0,REPAIR_WAIT)
 	if field_kit:jet_grade=Outfit.level(s,"jet")
-	JET_CAPACITY=Outfit.JET[jet_grade]
+	JET_CAPACITY=Outfit.JET[jet_grade]+((.4 if Inlays.tuned(s,14) else .18) if Inlays.has(s,14) else 0.)
 	jet_delay=clampf(saved.get("jet_delay",0.),0.,Outfit.SETTLE[jet_grade])
 	jet_fuel = clampf(saved.get("jet", JET_CAPACITY),0.0,JET_CAPACITY)
 	fall_distance = maxf(0.0,saved.get("fall",0.0))
@@ -252,6 +254,7 @@ func _ready() -> void:
 	convoy.setup(self,saved.get("convoy",{}))
 	express.setup(self)
 	saga.setup(self,saved.get("chapters",{}))
+	inlays.setup(self)
 	partner.setup(Game.Biosphere.slot(Game.s) if combat_tuning.is_empty() else -1,saved.get("symbiont",{}))
 	wilds.setup(self,saved.get("wilds",{}))
 	reef.setup(self,saved.get("reef",{}))
@@ -707,6 +710,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		if hp>0:trials.tick(self,dt)
 		if hp>0:trek.tick(self,dt)
 		if hp>0:saga.tick(self,dt)
+		if hp>0:inlays.tick(self)
 		if hp>0:wilds.tick(self,dt)
 		if hp>0:reef.tick(self,dt)
 		if hp>0:partner.tick(self,dt)
@@ -903,6 +907,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		if fall_distance>5.0*TILE and before>150.0 and _dry_landing():
 			var harm:=roundf(clampf((fall_distance/TILE-5.0)*4.0,4.0,75.0))
 			if keepsake==5:harm*=.40 if tuned else .65
+			if Inlays.has(Game.s,3):harm*=.50 if Inlays.tuned(Game.s,3) else .75
 			hurt(harm,actor,"高处坠落")
 			view.burst(actor+FOOT,Color("f7c99b"),11,64)
 		fall_distance=0.0
@@ -911,6 +916,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		elif not thrust:
 			var boost:=1.0
 			if keepsake==1:boost=1.75 if tuned else 1.4
+			if Inlays.has(Game.s,7):boost*=1.35 if Inlays.tuned(Game.s,7) else 1.15
 			jet_fuel=minf(JET_CAPACITY,jet_fuel+dt*Outfit.CHARGE[jet_grade]*boost)
 	elif hit or rope.taut:
 		fall_distance=0.0
@@ -945,6 +951,7 @@ static func air_rate(metres:int,tank:int)->float:
 func water_rate()->float:
 	var factor:=1.40 if Game.s.get("hull",0)==1 else 2.
 	if keepsake==2:factor*=.50 if tuned else .70
+	if Inlays.has(Game.s,9):factor*=.62 if Inlays.tuned(Game.s,9) else .8
 	return factor
 
 
@@ -962,6 +969,7 @@ func _breathe(dt: float) -> void:
 			var toxin := intake == "swamp" and cave.continental
 			if toxin:
 				drain = drain*2.0+Outfit.exposure_value(Game.s,"mask")
+				if Inlays.has(Game.s,12):drain*=.6 if Inlays.tuned(Game.s,12) else .8
 				if keepsake==3 and Outfit.level(Game.s,"mask")>=1:drain*=.60 if tuned else .75
 			elif intake=="water":drain*=water_rate()
 			else:drain*=1.55
@@ -974,7 +982,7 @@ func _breathe(dt: float) -> void:
 		ambience.rate+=drain
 		oxygen = maxf(0.0, oxygen - drain * dt)
 	if exposure == "lava":
-		hurt(13.0, actor, "熔岩灼伤")
+		hurt((7.15 if Inlays.tuned(Game.s,15) else 9.75) if Inlays.has(Game.s,15) else 13., actor, "熔岩灼伤")
 	if oxygen <= 0.0:
 		_oxygen_starved += dt
 		if _oxygen_starved >= 0.75:
@@ -1035,7 +1043,7 @@ func _update_position() -> void:
 
 func _reveal(cell: Vector2i) -> void:
 	sight.scan(cave, cell, seen, fauna.boss_active or fauna.aftermath.focus>0.0, elapsed,
-		field_kit.lamp if field_kit and combat_tuning.is_empty() else 0)
+		field_kit.lamp if field_kit and combat_tuning.is_empty() else 0, 2 if Inlays.tuned(Game.s,16) else int(Inlays.has(Game.s,16)))
 
 
 # Exposure is neither a melee strike nor a projectile. Never let it
@@ -1204,6 +1212,7 @@ func _drill(dt: float) -> void:
 		else:
 			hint("基岩坚不可摧", 1.2)
 		return
+	if absf(aim.x)>.70 and Inlays.has(Game.s,10):duration/=1.45 if Inlays.tuned(Game.s,10) else 1.2
 	drill_part+=dt/duration
 	if drill_part>=1.0:
 		_excavate(target, false)
@@ -1299,12 +1308,12 @@ func use_supply(id: String) -> void:
 				hint("修复冷却  %.1f s"%repair_wait,.65)
 				return
 			if cave.continental:repair_wait=REPAIR_WAIT
-			var amount := minf(hp_max - hp, ceilf(hp_max * 55.0 / 100.0))
+			var amount := minf(hp_max - hp, ceilf(hp_max * 55.0 / 100.0)+((24. if Inlays.tuned(Game.s,4) else 12.) if Inlays.has(Game.s,4) else 0.))
 			hp += amount
 			hud.float_text(actor, "生命 +%d" % int(amount), Color("80efaa"))
 			Sound.fx("pickup")
 		"air":
-			var amount := minf(air_max - oxygen, ceilf(air_max * 0.60))
+			var amount := minf(air_max - oxygen, ceilf(air_max * 0.60)+((45. if Inlays.tuned(Game.s,6) else 20.) if Inlays.has(Game.s,6) else 0.))
 			oxygen += amount
 			hud.float_text(actor, "氧气 +%d" % roundi(amount), Color("89d9ff"))
 			Sound.fx("pickup")

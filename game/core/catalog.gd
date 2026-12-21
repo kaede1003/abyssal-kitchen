@@ -1,6 +1,8 @@
 extends RefCounted
 ## Prices are in 星币. Each unit takes both capacity and mass in the field.
-## Merchant buy prices must exceed all ordinary resale values.
+## Slot 4 remains a reference value for appraisals and balance reports.
+## Only can_buy() can promote that value to a merchant offer.
+const SALVAGE := ["crystal","chip","relic"]
 const ITEMS := {
 	"stone": ["岩板", 2.0, 1, 3, 15, "加固船体、绞盘与背包。浅层的灰白岩脉常有。"],
 	"ore": ["铜矿", 2.5, 2, 7, 30, "改装和维修的导体。留意岩壁里的橙色矿脉。"],
@@ -105,3 +107,7 @@ const PREFIXES := [
 ]
 const BIOMES := ["赤色台地","菌林湿地","极光冰原"]
 const TRAITS := ["岩脊与暖沙","湿苔与荧菇","蓝晶与冻土"]
+
+
+static func can_buy(id: String) -> bool:
+	return id in ITEMS and id not in SALVAGE and ITEMS[id][4]>0

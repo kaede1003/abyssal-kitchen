@@ -17,6 +17,9 @@ var tape:=Tape.new()
 var pending:Dictionary={}
 var counts:={}
 var error:=""
+var sky_at:={}
+var last_phase:=""
+var last_day:=0
 
 
 func _ready()->void:
@@ -35,7 +38,7 @@ func _ready()->void:
 
 
 func _pack()->bool:
-	if not tape.create(target,"从坠机到星海" if limit==0 else "赤霞 · 前段核验",42):return false
+	if not tape.create(target,"穿过十六层 · 从坠机到星海" if limit==0 else "赤霞 · 前段核验",42):return false
 	var index:=0
 	for file in DirAccess.get_files_at(source):
 		if not file.ends_with(".json"):continue
@@ -47,6 +50,11 @@ func _pack()->bool:
 		var part:Dictionary=Game.storage._as_ints(raw)
 		if not Game.storage._valid(part.state):return false
 		if part.phase=="base":
+			if part.extra.has("shaft") and part.state.mode=="story":
+				var next:=source.path_join("%04d-dive.json"%(index+1))
+				if FileAccess.file_exists(next):
+					var g:int=JSON.parse_string(FileAccess.get_file_as_string(next)).extra.goal
+					if g in [502,516,520,527,530]:part.extra.inspect=(g-499)/2
 			if not _camp(part):return false
 		else:
 			if not _flush():return false
@@ -63,7 +71,25 @@ func _pack()->bool:
 	return tape.finish() and tape.open(target)
 
 
+# Include the actual menu and atlas viewing time in the sky state.
+# The driver bypasses the outer Main node, so it supplies no clock pulses.
+# Each independently seekable chapter gets the same starting local time.
+func _sky(part:Dictionary)->void:
+	var s:Dictionary=part.state
+	if part.phase not in Game.PlanetSky.SURFACES:return
+	var key:int=s.seed_id
+	var now:int=sky_at.get(key,Game.PlanetSky.ticks(s))
+	if last_phase=="dinner" and s.day!=last_day:now=Game.PlanetSky.align(s,now,true)
+	if last_phase=="dive" and part.phase=="base" or part.phase=="dinner":
+		now=Game.PlanetSky.align(s,now,false)
+	Game.PlanetSky._store(s)[Game.PlanetSky.KEY]=now
+	sky_at[key]=now+part.ticks
+	last_phase=part.phase
+	last_day=s.day
+
+
 func _write(part:Dictionary)->bool:
+	_sky(part)
 	var s:Dictionary=part.state
 	if part.phase not in Sections:
 		part.title=("第%d天 · "%s.day if s.mode=="story" else "无尽 · ")+part.title
@@ -97,7 +123,7 @@ func _camp(part:Dictionary)->bool:
 	var action:String=extra.get("action","")
 	var evening:bool=s.evening
 	var idle:=action.is_empty() and not extra.has("shaft") and not evening
-	if not pending.is_empty() and (pending.state.day!=s.day or pending.state.world.district!=s.world.district or idle or extra.has("shaft")):
+	if not pending.is_empty() and (action=="tune" or pending.title.begins_with("精调") or pending.state.day!=s.day or pending.state.world.district!=s.world.district or idle or extra.has("shaft")):
 		if not _flush():return false
 	if pending.is_empty():
 		pending=part
@@ -110,6 +136,9 @@ func _camp(part:Dictionary)->bool:
 			var return_walk:bool=s.mode=="story" and (s.site_x!=0 or s.world.get("district",0)!=0) and not s.debrief.get("dead",false)
 			_step(["dismiss"],190 if return_walk else 24)
 	if extra.has("shaft"):
+		if extra.has("inspect"):
+			_step(["pattern",extra.inspect],180)
+			_step(["dismiss"],18)
 		var x:int=extra.shaft
 		pending.title=("主厨出发 · " if s.mode=="story" else "移泊 · ")+("中央井" if x==0 else ("东 %d 井"%x if x>0 else "西 %d 井"%-x))
 		pending.ticks+=50
@@ -121,6 +150,18 @@ func _camp(part:Dictionary)->bool:
 		return _flush()
 	if action.is_empty():return true
 	var id:String=extra.args[0] if not extra.args.is_empty() else ""
+	if action=="tune":
+		pending.title="精调 · "+preload("res://game/core/inlays.gd").NAMES[int(id)]
+		_step(["pattern",int(id)],123)
+		_step(["tune",int(id)],150)
+		_step(["dismiss"],18)
+		return true
+	if action=="materials":
+		pending.title="委托物资"
+		_step(["report",id],106)
+		_step(["redeem",id],64)
+		_step(["dismiss"],12)
+		return true
 	_step(["book",action,id],40 if action=="buy" else 88)
 	match action:
 		"buy":_step(["trade",id,extra.args[1]],28)
@@ -148,7 +189,7 @@ func _dive(part:Dictionary)->bool:
 	part.title+=" · %d 米"%part.extra.depth
 	# Show the surveyed route before reeling home. The two normal map
 	# toggles pause the field; never skip or edit a simulation tick.
-	if (goal==0 and part.state.day==1) or goal in [48,115]:
+	if (goal==0 and part.state.day==1) or goal in [48,115] or goal>=500:
 		var events:Array=part.events
 		for i in events.size():
 			var e:Array=events[i]

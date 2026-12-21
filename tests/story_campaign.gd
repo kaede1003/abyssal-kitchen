@@ -1,6 +1,7 @@
 extends Node
 ## Full continental campaign from a stock robot and ship. The pilot knows
-## the terrain. It buys shortages at listed prices. No state is injected.
+## the terrain. It buys staples and earns rare parts from expeditions
+## and their one-time contracts. No state is injected.
 ## This intentionally takes longer than isolated mechanics tests. Timings
 ## count simulated dive and service seconds, excluding menus and travel.
 ## Full verification:
@@ -32,7 +33,9 @@ extends Node
 ## The relic route starts its paid loadout change at boundary 6. Resume it
 ## there if switching from an older run, or keep its own boundary 7.
 ## --frontload with --chapters buys all early upgrades before exploration.
-## --classic (the default) follows the previous itinerary for comparison.
+## --classic (the default) follows the field contracts and railway.
+## Full M16 collector route: --chapters --convoy --crossroads --wilds
+## --all-hands --reef --inlays --geology=42.
 ## For --chapters use morning boundaries 0..10: checkpoints 1–4 as
 ## above, 5 ray, 6 observatory, 7 rail, 8 guardian, 9 trench, 10 flight.
 ## The upper boundary is exclusive. Without a range, the whole run is recorded.
@@ -45,6 +48,9 @@ const Shift = preload("res://game/food/shift.gd")
 const Kit = preload("res://game/core/outfit.gd")
 const Pilot = preload("res://tests/hunt_inputs.gd")
 const GateTiming=preload("res://tests/gate_timing.gd")
+const Inlays=preload("res://game/core/inlays.gd")
+const RuinPilot=preload("res://tests/ruin_pilot.gd")
+var relic_halls:bool="--inlays" in OS.get_cmdline_user_args()
 const DT := 1.0/60
 const WELLS := [0,10,-10,20,60,-40,100,-100,120,-120,-80]
 # The field and restaurant routes have already visited both 10 m shafts
@@ -252,6 +258,7 @@ func _price(cost:Dictionary)->int:
 		if item=="credits":continue
 		var missing:=maxi(0,int(cost[item])-Game.count(item))
 		if missing==0:continue
+		if not Game.Catalog.can_buy(item):return -1
 		var price:int=Game.Catalog.ITEMS[item][4]
 		if price<=0:return -1
 		total+=price*missing
@@ -410,8 +417,41 @@ func _dinner(course:="")->bool:
 		print("Guest supper ",course," · ",report.dishes," · day ",Game.s.day-1)
 	return _check(Game.s.phase=="base" and not Game.s.evening,"Next morning")
 
+func _salvage(cost:Dictionary)->bool:
+	# Redeem an already completed assignment only when its materials
+	# actually cover a shortage. Never turn cash into a field-only part.
+	while _price(cost)<0:
+		var best:={}
+		var score:=0
+		for offer in Game.Commissions.offers(Game.s):
+			if not offer.ready:continue
+			var saving:=0
+			for id in offer.items:
+				if id not in Game.Catalog.SALVAGE:continue
+				var missing:=maxi(0,int(cost.get(id,0))-Game.count(id))
+				saving+=mini(missing,offer.items[id])*int(Game.Catalog.ITEMS[id][4])
+			if saving>score:
+				best=offer
+				score=saving
+		if best.is_empty():
+			print("DEFICIT ",cost," vs ",Game.s.stock," day ",Game.s.day)
+			return false
+		_note("materials",[best.key])
+		if not Game.Commissions.take(Game,best.key,false):return false
+		print("FIELD REPORT ",best.key," day ",Game.s.day," · ",best.items)
+	return true
+
+
+func _ruins(shaft:int,ids:Array)->bool:
+	if not relic_halls:return true
+	var titles:=PackedStringArray()
+	for id in ids:titles.append(Inlays.TASK[(id+1)/2])
+	var station:={"title":"遗迹 · "+"、".join(titles),"x":shaft,"ruins":ids}
+	return await _sortie(500+ids[0],station) and await _dinner()
+
+
 func _provision(cost:Dictionary)->bool:
-	if not _check(not cost.is_empty() and _price(cost)>=0,"Required material from field: "+str(cost)):return false
+	if not _check(not cost.is_empty() and _salvage(cost),"Required material from field: "+str(cost)):return false
 	# Keep enough cash to buy the missing sides for the next menu. A
 	# dinner of only emergency bread cannot support the late-game bills.
 	var float_cash:int=[46,180,515][Game.s.shop.stove]
@@ -531,6 +571,7 @@ func _reach(d,item:Dictionary,station:bool)->bool:
 	var p:Vector2=d.center_of(cell)
 	var wedge:=relic_route and id=="forge"
 	var branch:=preload("res://tests/branch_pilot.gd").new()
+	if relic_halls and Inlays.tuned(Game.s,10) and cell.y>110:branch.seek_sample=true
 	for i in (4800 if station else 4200):
 		if d.hp<=0 or not d.card.is_empty():break
 		if d.hp<d.hp_max*.45 and Game.s.consumables.med>0:d.use_supply("med")
@@ -634,8 +675,14 @@ func _beacon_step(d,goal:Vector2,tick:int)->void:
 	d.jet_held=false
 
 
+func _field_contracts()->bool:
+	# The short survey has no chapter payouts. Buy only common supplies,
+	# fund each crossing with distinct assignments and restore one railway.
+	return not chapters and not relic_halls
+
+
 func _plan()->Array:
-	if not chapters:return []
+	if not chapters:return [6] if _field_contracts() else []
 	if kitchen_route:return [0,1,2,3,7]
 	if relic_route:return [0,1,4,5,6]
 	return range(8)
@@ -774,7 +821,13 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 	if not await _enter(shaft):return false
 	film.mark("dive "+str(goal))
 	var d=dive
-	if goal>=ReefInputs.FIRST:
+	if relic_halls and goal==115:
+		if not _check(RuinPilot.new().play(d,[17],true),"Find the whale filter on the way to ember fruit"):return false
+	if station.has("ruins"):
+		if not _check(RuinPilot.new().play(d,station.ruins),"Complete "+station.title):return false
+		for number in station.ruins:
+			if not _check(Inlays.pending(Game.s,(number+1)/2),"Secured pattern "+str(number)):return false
+	elif goal>=ReefInputs.FIRST:
 		if not await ReefInputs.play(self,d,station):return false
 	elif goal>=WildInputs.FIRST:
 		if not await WildInputs.play(self,d,station):return false
@@ -883,7 +936,10 @@ func _sortie(goal:int,station:Dictionary={})->bool:
 	_note("banked",[haul,d.hp,d.elapsed,d.deepest])
 	d.free()
 	if not _check(Game.s.phase=="base" and Game.s.evening and Game.s.debrief.haul==haul,"Bank this trip"):return false
-	if goal>=201:
+	if station.has("ruins"):
+		for number in station.ruins:
+			if not _check(Inlays.has(Game.s,(number+1)/2),"Fitted "+str(number)):return false
+	elif goal>=201:
 		var goods:Dictionary
 		if goal>=ReefInputs.FIRST:
 			goods=ReefInputs.receipt(self,station)
@@ -956,6 +1012,10 @@ func _check_bearings()->bool:
 		if not _check(receipts.has(str(index)),"Missing station "+str(index+1)):return false
 	var bonus:=int(receipts.has("4"))+int(Game.s.world.get("hunt_marks",{}).has("moth"))
 	if reef:bonus+=int(Game.Reef.GIFTS[3][_reef_plan()[3]].get("carapace",0))
+	# First reaching restoration tier three awards one core per district.
+	# Include only recorded, paid supper receipts, never current survey potential.
+	for rank in Game.s.world.atlas.stars.values():
+		if int(rank)>=3:bonus+=1
 	var invested:=int(crossroads and relic_route)
 	if invested and not _check(Game.s.modules.has("ward") and Game.Arsenal.level(Game.s,"ward")==4 and Game.Keepsakes.slot(Game.s)==5,"Both protective items still equipped"):return false
 	return _check(cores==3 and Game.s.world.elites.size()==3 and Game.count("carapace")==bonus-invested and Game.s.repaired==3,"Balance three repairs and any spare ray core")
@@ -982,6 +1042,7 @@ func _jump()->bool:
 	if not _check(Game.s.world.atlas.bearings.size()==3 and Game.Journey.missing(Game.s)<0,"Full survey before takeoff"):return false
 	for evidence in _signals():
 		if not _check(Game.s.get("discoveries",{}).has(evidence),"Investigate "+evidence):return false
+	if relic_halls and not _check(Game.s.world.atlas.inlays.size()==16,"Sixteen habitat rewards before departure"):return false
 	if not _check(Game.s.clues==3 and Game.s.stats.aliens>0,"Three clues and guests from orbit"):return false
 	if not _check(Game.s.stats.dives==Game.s.stats.nights and Game.s.stats.dives>=11,"Each dinner has an expedition"):return false
 	var grants:=0
@@ -1080,6 +1141,7 @@ func _landing()->bool:
 	if not _check(Game.s.phase=="base" and not Game.launch(),"Stranded"):return false
 	if not _check(Kit.level(Game.s,"jet")==0 and Kit.level(Game.s,"mask")==0,"No initial propulsion or filter upgrades"):return false
 	if not await _hunt(0):return false
+	if not await _ruins(20,[2]):return false
 	if film.preview>0 and film.done():return true
 	if chapters:
 		if not await _chapter(0):return false
@@ -1105,6 +1167,7 @@ func _rescue()->bool:
 		for id in ["hangar","stove","seats"]:
 			if not await _upgrade(id,1):return false
 		if not await _chapter(1):return false
+		if not await _ruins(40,[6]):return false
 		for id in ["armor","oxygen","pack"]:
 			if not await _upgrade(id,2):return false
 	else:
@@ -1119,10 +1182,30 @@ func _wet_kit()->bool:
 	return await _upgrade("mask",2) and await _upgrade("jet",2)
 
 
+func _contract_water()->bool:
+	# Reach the next commission before fitting optional gear. The 23 m
+	# bell supplies the module for the second bit. The fossil and clam
+	# cover life support. Pollination yields relics for flight and repairs.
+	if not relic_route and not await _hunt(23):return false
+	if not await _upgrade("bit",2) or not await _hunt(36):return false
+	if not await _upgrade("stove",2) or not await _upgrade("seats",2):return false
+	if not await _upgrade("bit",3) or not await _upgrade("rope",3):return false
+	for id in ["oxygen","armor","pack"]:
+		if not await _upgrade(id,3):return false
+	if not await _upgrade("drill",2) or not await _upgrade("pulse",2):return false
+	if not await _crossing(0) or not await _hunt(48):return false
+	if not await _wet_kit() or not await _hunt(51):return false
+	for id in ["rod","lamp","shell"]:
+		if not await _upgrade(id,2):return false
+	return await _hunt(58) and await _fix()
+
+
 func _water()->bool:
 	if not await _upgrade("mask",1):return false
+	if _field_contracts():return await _contract_water()
 	if _spread_upgrades():
 		if not await _upgrade("bit",2):return false
+		if not await _ruins(80,[4,8]):return false
 		# A fast cutter is optional for this crossing. If it would require
 		# another shift, earn the missing copper on the shoal first.
 		var early:bool=1 in _wild_plan() and Game.s.credits<_price(Game.upgrade_cost("drill"))+180
@@ -1135,6 +1218,7 @@ func _water()->bool:
 		for id in ["stove","seats","pulse"]:
 			if not await _upgrade(id,2):return false
 		if not await _upgrade("bit",3) or not await _upgrade("rope",3):return false
+		if not await _ruins(60,[10]) or not await _ruins(100,[12]):return false
 		if not await _upgrade("lamp",1) or not await _chapter(2):return false
 		if not await _hunt(48) or not await _wet_kit():return false
 		for id in ["oxygen","armor","pack"]:
@@ -1177,13 +1261,19 @@ func _wedge()->bool:
 	return _save()
 
 func _steam()->bool:
-	if not await _upgrade("bit",4) or not await _upgrade("drill",3):return false
+	if not await _upgrade("bit",4):return false
+	if _field_contracts():
+		if relic_route and not await _wedge():return false
+		if not await _hunt(68):return false
+	if not await _upgrade("drill",3):return false
+	if not await _ruins(100,[14]) or not await _ruins(20,[24]):return false
 	if not await _wild(2):return false
 	if not await _hunt(72) or not await _upgrade("mask",3) or not await _upgrade("bit",5):return false
 	if not _check(Game.count("antitoxin")==0,"Amber consumed in drill"):return false
 	for id in ["pulse","rod","lamp","shell"]:
 		if not await _upgrade(id,3):return false
 	if not await _chapter(3) or not await _crossing(1):return false
+	if _field_contracts():return await _hunt(86)
 	if relic_route:
 		if not await _wedge():return false
 		return await _hunt(68)
@@ -1223,20 +1313,36 @@ func _deep_gear()->bool:
 	return await _outfit_crossing()
 
 
+func _focus(zone:int)->bool:
+	if not relic_halls:return true
+	_note("tune",[str(zone)])
+	return _check(Inlays.tune(Game,zone) and Inlays.tuned(Game.s,zone),"Tune "+Inlays.NAMES[zone])
+
+
 func _outfit_crossing()->bool:
+	if not await _upgrade("bit",6) or not await _upgrade("rope",4):return false
+	if _field_contracts():
+		if not await _hunt(118 if relic_route else 107):return false
+	if not _focus(5):return false
+	if not await _ruins(40,[16,22,26]):return false
 	if not await _upgrade("bit",7):return false
+	if _field_contracts() and not await _hunt(107 if relic_route else 118):return false
+	if not await _ruins(100,[20]):return false
+	if not await _ruins(-80,[27]):return false
+	if not await _ruins(20,[30,32]):return false
 	for id in ["rope","oxygen","armor","drill","pack"]:
 		if not await _upgrade(id,4):return false
 	return await _crossing(2)
 
 func _guardian()->bool:
-	if not kitchen_route and not await _hunt(118 if relic_route else 107):return false
+	if not kitchen_route and not _field_contracts() and not await _hunt(118 if relic_route else 107):return false
 	if not await _hunt(115):return false
 	if not await _hunt(144) or not await _fix():return false
 	if not _check(Regions.home_clear(Game.s) and not Regions.needs_route(Game.s),"Ready after black-box repairs and three bearings"):return false
 	return true
 
 func _epilogue()->bool:
+	if _field_contracts() and not await _chapter(6):return false
 	if not await _upgrade("bit",8) or not await _chapter(7):return false
 	if (all_hands or all_trials) and not await _crossing(3):return false
 	if not await _reserve() or not await _research():return false
@@ -1267,6 +1373,7 @@ func _campaign()->bool:
 				if chapters:
 					if stage==6 and not await _brace_for_rail():return false
 					if not await _chapter(stage):return false
+					if stage==5 and not relic_route and not _focus(10):return false
 					if stage==5 and convoy and relic_route and not await _outfit_crossing():return false
 				elif not await _jump():return false
 			7:
