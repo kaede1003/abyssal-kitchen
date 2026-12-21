@@ -264,7 +264,7 @@ func _hall() -> void:
 	# Keep u <= 6 and the lower combat corridor clear of obstacles so puzzle
 	# props never collide and deep hunt bosses charge/dodge cleanly.
 	if w > 14 or h > 8:
-		var safe_min := 7
+		var safe_min := 6 if w <= 16 else 7
 		var safe_max := du - 3
 		match arch:
 			"colonnade":

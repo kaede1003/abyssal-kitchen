@@ -42,6 +42,9 @@ func _credits()->void:
 func request_exit()->void:
 	if _exiting:return
 	_exiting=true
+	if Game.replay_playing:
+		_finish_exit()
+		return
 	Sound.fx("back" if standalone else "click")
 	var duration:=0.40 if Game.settings.motion else 0.05
 	var tw:=create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -104,3 +107,9 @@ func _input(e:InputEvent)->void:
 	if vp:vp.set_input_as_handled()
 	if not _exiting:
 		request_exit()
+
+
+func _unhandled_input(e:InputEvent)->void:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode!=KEY_F11:
+		if not _exiting:
+			request_exit()

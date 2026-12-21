@@ -7,6 +7,8 @@ var station_x:float
 var started:=false
 var previous_hp:=0.
 var cooldown:=0
+var last_dir:=1
+var hit_dir:=1
 
 
 func _read(face:int)->void:
@@ -18,6 +20,7 @@ func _read(face:int)->void:
 
 
 func _walk(o:Dictionary,x:int,y:int,drill:=true)->Dictionary:
+	if x!=0:last_dir=x
 	var move:={"steer":x}
 	if y<0:
 		if absf(o.x-station_x)<9.:return {"reel":true}
@@ -72,7 +75,9 @@ func step(o:Dictionary)->Dictionary:
 		started=true
 		station_x=floorf(o.x/20.)*20.+10.
 		previous_hp=o.hp
-	if o.hp<previous_hp-1.:cooldown=10
+	if o.hp<previous_hp-1.:
+		cooldown=140 if o.goal==107 else 40
+		hit_dir=last_dir if last_dir!=0 else o.face
 	previous_hp=o.hp
 	if cooldown>0:cooldown-=1
 	var compass:Vector2i=o.sign.get("compass",Vector2i.ZERO)
@@ -83,6 +88,9 @@ func step(o:Dictionary)->Dictionary:
 			if o.sign.phase=="carry":
 				if compass.x:return _walk(o,compass.x,0,false)
 				return {"reel":true}
+			if cooldown>0:
+				var aim:int=hit_dir if cooldown>40 else -hit_dir
+				return {"shot":Vector2(aim,0)}
 			if o.sign.use:return {"use":true}
 			return _walk(o,compass.x,compass.y)
 		118:

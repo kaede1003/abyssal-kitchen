@@ -187,6 +187,18 @@ func _album(camp)->void:
 	camp.handle_back()
 
 func _drive(camp,shaft:int)->void:
+	if not camp.can_shift_shaft():
+		if Game.s.site_x!=shaft:
+			camp._berth(shaft)
+			if not film.enabled:
+				camp.view._process(3.1)
+			else:
+				var n:=film.total(1.35 if _unique else .6)
+				for i in n:
+					camp.view._process(3.01/n)
+					await film.sample()
+				_travelled=true
+		return
 	var distance:=absi(camp.stops().find(shaft)-camp.stops().find(Game.s.site_x))
 	var first_move:=not _travelled and distance>0
 	for step in distance:

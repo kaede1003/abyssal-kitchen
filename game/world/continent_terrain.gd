@@ -64,10 +64,18 @@ func _free_box(area: Rect2i) -> bool:
 
 const HALL_ARCHES := [
 	["hall", Vector2i(14, 8)],
-	["colonnade", Vector2i(20, 11)],
-	["sanctum", Vector2i(18, 12)],
-	["cloister", Vector2i(22, 10)],
+	["colonnade", Vector2i(15, 11)],
+	["sanctum", Vector2i(15, 12)],
+	["cloister", Vector2i(15, 10)],
 ]
+
+
+func _clear_of_stops(left_x: int, width: int) -> bool:
+	var right_x := left_x + width - 1
+	for s in stops:
+		if left_x <= s + 2 and right_x >= s - 2:
+			return false
+	return true
 
 
 func _plan_halls() -> void:
@@ -115,14 +123,14 @@ func _plan_halls() -> void:
 				continue
 			var style := _rng.randi_range(0, 3)
 			# Upgrade to the larger archetype only when the enlarged footprint
-			# fits cleanly without colliding with reserved shafts or other halls.
+			# fits cleanly between winch columns without colliding with shafts or halls.
 			var chosen_dim := Vector2i(14, 8)
 			var chosen_arch := "hall"
 			if arch_idx > 0 and starts[band + 1] - starts[band] >= dim.y - 2:
 				var big_y := maxi(1, starts[band] + (starts[band + 1] - starts[band] - dim.y) / 2)
 				if big_y >= starts[band] and big_y + dim.y <= depth - 1:
 					var left_x := best - (dim.x - 1 if side < 0 else 0)
-					if left_x > -half + 2 and left_x + dim.x < half - 2 and _free_box(Rect2i(left_x, big_y, dim.x, dim.y)):
+					if left_x > -half + 2 and left_x + dim.x < half - 2 and _clear_of_stops(left_x, dim.x) and _free_box(Rect2i(left_x, big_y, dim.x, dim.y)):
 						chosen_dim = dim
 						chosen_arch = arch_name
 						best_y = big_y

@@ -38,7 +38,7 @@ static func accepts(phase:String,data:Array)->bool:
 
 
 static func _book(camp,action:String,id:String)->bool:
-	if is_instance_valid(camp.overlay):camp.close_modal()
+	if is_instance_valid(camp.overlay):camp.close_modal(false)
 	match action:
 		"buy":camp.open_book(2,id)
 		"upgrade":
@@ -60,7 +60,7 @@ static func _base(camp,data:Array)->bool:
 	match data[0]:
 		"book":return _book(camp,data[1],data[2])
 		"dismiss":
-			if is_instance_valid(camp.overlay):camp.close_modal()
+			if is_instance_valid(camp.overlay):camp.close_modal(false)
 			return true
 		"well":
 			if Game.s.evening or not camp.stops().has(data[1]):return false
@@ -80,7 +80,7 @@ static func _base(camp,data:Array)->bool:
 			return Game.s.get("commissions",{}).get(data[1])=="gear"
 		"rig_open":
 			if not Game.Rig.enabled(Game.s):return false
-			if is_instance_valid(camp.overlay):camp.close_modal()
+			if is_instance_valid(camp.overlay):camp.close_modal(false)
 			camp.open_book(0)
 			if not _bench(camp,0):return false
 			camp.overlay.key_pressed(KEY_G)
