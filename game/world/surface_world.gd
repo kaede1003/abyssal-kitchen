@@ -11,7 +11,7 @@ const Districts = preload("res://game/core/districts.gd")
 
 const APRON_LIMIT := 14.0
 const VIEWPORT_EDGE_X := 22.5
-const WALK_SPEED := 9.2
+const WALK_SPEED := 6.4
 const VISITOR_WALK_SPEED := 4.35
 const INTERACT_RANGE := 3.6
 const DAWN_MINUTES := 480

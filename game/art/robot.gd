@@ -21,8 +21,9 @@ static func resolve_sheet(imported:Texture2D) -> Texture2D:
 	return imported
 
 const LOOKS := 96
+const WALK_CYCLE_PX := 20.0
 const CLIPS := ["stand", "walk", "jump", "climb", "cook", "serve", "empty", "aim", "hurt", "wave", "walk_free", "jump_free", "swim", "jet", "fall", "land"]
-const FPS := [15, 38, 24, 33, 27, 21, 15, 24, 30, 18, 38, 24, 34, 29, 25, 120]
+const FPS := [15, 36, 24, 33, 27, 21, 15, 24, 30, 18, 36, 24, 34, 29, 25, 120]
 const INK := Color("22192d")
 const STEEL := Color("555973")
 const COPPER := Color("cb723e")
@@ -95,7 +96,7 @@ static func _visor(c:CanvasItem, t:float, action:String, eye:int, flash:Color, p
 # The scarf has a stitched underside. Its free end trails the neck a few
 # beats later than the knot, staying behind the pack and the tether.
 static func _scarf(c:CanvasItem, t:float, pose:String, neck:Vector2)->void:
-	var running:=pose in ["walk","swim","jet"]
+	var running:=pose in ["walk","walk_free","swim","jet"]
 	var lift:=9.0 if pose=="fall" else -12.0 if pose=="jet" else 0.0
 	var speed:=12.5 if running else 5.4
 	var base:=neck+Vector2(-7,18)
@@ -126,18 +127,26 @@ static func _landing(c:CanvasItem,t:float)->void:
 		c.draw_rect(Rect2(q,Vector2(3,2)),Color("ffe6ae",1-u))
 
 
-static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: String, gear: String, size: float, aim: float, look: int, swing: float=-1.0) -> void:
+static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: String, gear: String, size: float, aim: float, look: int, swing: float=-1.0, clip_phase: float=-1.0) -> void:
 	look = clampi(look, 0, LOOKS - 1)
 	var coat := look / 16
 	var hat := look / 4 % 4
 	var eye := look % 4
 	var pose := _pose(action,gear)
 	var clip := CLIPS.find(pose)
-	var clock:float=t*FPS[clip]
-	var frame:=posmod(floori(clock), Atlas.STEPS)
+	var clock: float
+	if clip_phase >= 0.0:
+		if pose == "land":
+			clock = clampf(clip_phase, 0.0, 0.999) * float(Atlas.STEPS - 1)
+		else:
+			clock = fposmod(clip_phase, 1.0) * float(Atlas.STEPS)
+	else:
+		clock = t * FPS[clip]
+	var frame := clampi(floori(clock), 0, Atlas.STEPS - 1) if pose == "land" and clip_phase >= 0.0 else posmod(floori(clock), Atlas.STEPS)
+	var next_frame := mini(frame + 1, Atlas.STEPS - 1) if pose == "land" and clip_phase >= 0.0 else (frame + 1) % Atlas.STEPS
 	var row:Array=Atlas.FRAMES[clip*6+coat]
 	var body:Array=row[frame]
-	var future:Array=row[(frame+1)%Atlas.STEPS]
+	var future:Array=row[next_frame]
 	var u:=fposmod(clock,1.0)
 	var tint := Color("ff9693") if pose == "hurt" else Color.WHITE
 	if pose == "hurt" or (eye == 0 and fposmod(t,3.83) > 3.69):
@@ -194,7 +203,7 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 		_visor(canvas,t,action,eye,glint,power)
 	canvas.draw_set_transform_matrix(root)
 	_part(canvas,body[1],tint)
-	if pose=="land":_landing(canvas,t)
+	if pose=="land":_landing(canvas, clip_phase * 0.18 if clip_phase >= 0.0 else t)
 	if pose == "aim":
 		_armed(canvas,root,t,action,gear,aim,Atlas.TOOLS[coat],swing)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)

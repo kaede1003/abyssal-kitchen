@@ -230,6 +230,7 @@ func _fracture(c:CanvasItem,center:Vector2,tip:Vector2,inward:Vector2,tint:Color
 	center=center.round()
 	var lo:=center-Vector2(9,9)
 	var hi:=center+Vector2(9,9)
+	var hot_col := Color("ffd97a").lerp(tint.lightened(0.45), 0.35)
 	for path in CRACKS:
 		for i in range(1,path.size()):
 			var a:Vector2=path[i-1]
@@ -240,8 +241,9 @@ func _fracture(c:CanvasItem,center:Vector2,tip:Vector2,inward:Vector2,tint:Color
 			var start:Vector2=(tip+tangent*a.x+inward*a.y).round().clamp(lo,hi)
 			var end:Vector2=(tip+tangent*b.x+inward*b.y).round().clamp(lo,hi)
 			if start==end:continue
-			c.draw_line(start,end,Color(INK,alpha),2)
-			c.draw_line(start+tangent,end+tangent,Color(tint.lightened(.32),.7*alpha),1)
+			c.draw_line(start,end,Color(INK,alpha),2.6)
+			c.draw_line(start,end,Color(hot_col, (0.55 + 0.42 * ratio) * alpha), 1.2)
+			c.draw_line(start+tangent,end+tangent,Color(Color("fff6cc"), 0.52 * ratio * alpha), 0.8)
 
 
 func draw(c:CanvasItem,d,cam:Vector2)->void:

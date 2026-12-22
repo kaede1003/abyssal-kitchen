@@ -64,5 +64,5 @@ static func beast(c: CanvasItem, p: Vector2, t: float, kind: String, facing: int
 	r.finish()
 
 
-static func chef(c: CanvasItem, p: Vector2, t: float, facing: int = 1, action: String = "idle", gear: String = "drill", size: float = 1.0, aim: float = 0.0) -> void:
-	Robot.draw(c, p, t, facing, action, gear, size, aim, Robot.current_look(c))
+static func chef(c: CanvasItem, p: Vector2, t: float, facing: int = 1, action: String = "idle", gear: String = "drill", size: float = 1.0, aim: float = 0.0, clip_phase: float = -1.0) -> void:
+	Robot.draw(c, p, t, facing, action, gear, size, aim, Robot.current_look(c), -1.0, clip_phase)

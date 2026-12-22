@@ -10,10 +10,10 @@ const CONTACT = preload("res://game/art/strata/contact.png")
 const MATRIX = preload("res://game/art/strata/matrix.png")
 const OUTCROPS = preload("res://game/art/strata/outcrops.png")
 const TERRAIN := [
-	Color("758198"), Color("739991"), Color("be8777"), Color("e08a65"), Color("739576"),
-	Color("567b9c"), Color("65769a"), Color("91649c"), Color("829ece"), Color("496aa8"),
-	Color("755daa"), Color("8d5479"), Color("637f77"), Color("626990"), Color("946881"),
-	Color("a25f68"), Color("7463b8")
+	Color("9aa9c4"), Color("8ec4b9"), Color("dba08b"), Color("f5a57a"), Color("8ebf93"),
+	Color("72a4cc"), Color("869ac4"), Color("b582c2"), Color("9dc2f0"), Color("648fd4"),
+	Color("967cd4"), Color("b8739e"), Color("7fb0a3"), Color("828cba"), Color("be89a6"),
+	Color("cc7c88"), Color("9984e0")
 ]
 const STRATA := [
 	# top glint, exposed top, lip, edge, block face, occlusion, crevice

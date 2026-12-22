@@ -104,19 +104,20 @@ static func _contact(c:CanvasItem,p:Vector2,axis:Vector2,e:Dictionary,u:float,fa
 		Stage.dot(c,p,.82,light)
 		return
 	var travel:=1.0-pow(1.0-u,3.0)
-	var r:=radius*(.44+.67*travel)
-	var core:=1-smoothstep(.0,.6,u)
+	var r:=radius*(.44+.78*travel)
+	var core:=1-smoothstep(.0,.58,u)
 	if core>.01:
-		Stage.dot(c,p,1.92*core,col)
-		Stage.dot(c,p,1.1*core,light)
+		c.draw_arc(p, r * 0.92, 0.0, TAU, 24, Color(gold if strong else col, core * 0.72), 1.6 if strong else 1.1, true)
+		Stage.dot(c,p,2.35*core,col)
+		Stage.dot(c,p,1.35*core,light)
 	if strong:
 		# Four gold chips break away only on confirmed amplified damage,
 		# a timed parry or the killing blow.
 		for i in 4:
 			var ray:=axis.rotated(.68+PI*.5*i)
-			var edge:=p+ray*(r*1.45)
-			_spike(c,edge-ray*5*fade,ray*6.7*fade,1.3*fade,gold)
-			Stage.dot(c,edge,.8*fade,light)
+			var edge:=p+ray*(r*1.48)
+			_spike(c,edge-ray*5*fade,ray*7.2*fade,1.45*fade,gold)
+			Stage.dot(c,edge,.92*fade,light)
 	match e.style:
 		"blade":
 			var edge:=axis.rotated(1.07)*r

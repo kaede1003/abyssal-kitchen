@@ -1,8 +1,9 @@
 extends Control
-## Stylized Top-Center Semi-Circular Day/Night Celestial Dial & Time-Control Astrolabe.
-## Renders a hanging brass-rimmed semi-circular sky dome with real-time Dawn/Day/Dusk/Night
-## gradient, orbiting Sun & Crescent Moon, 24 engraved hour tick marks, live clock readout,
-## and integrated tactile Pause / 1x / 2x speed controls.
+## Ornate Steampunk Brass Animated Day/Night Celestial Dial & Time-Control Astrolabe (v2.3 Art Redesign).
+## Composites the 3 hand-painted pixel-art layers (dial_sky_wheel.png rotating 360 deg clipped cleanly
+## inside the semicircular brass arch, dial_bezel.png filigree frame with sunburst/crescent corner
+## emblems & bottom medallions, and dial_needle.png pivoting brass indicator) with interactive
+## glowing Pause / 1x / 2x controls and crisp engraved clock readout.
 signal pause_toggled(paused: bool)
 signal speed_changed(rate: int)
 signal menu_requested
@@ -12,8 +13,17 @@ const Ink = preload("res://game/ui/breeze.gd")
 const PlanetSky = preload("res://game/core/planet_sky.gd")
 const SurfaceWorld = preload("res://game/world/surface_world.gd")
 
-const DIAL_W := 276.0
-const DIAL_H := 118.0
+const BEZEL_TEX: Texture2D = preload("res://game/art/ui/dial_bezel.png")
+const SKY_WHEEL_TEX: Texture2D = preload("res://game/art/ui/dial_sky_wheel.png")
+const NEEDLE_TEX: Texture2D = preload("res://game/art/ui/dial_needle.png")
+
+# Exact pixel metrics from dial_meta.json scaled cleanly to HUD space (0.78x -> 250x145px at 1440x810)
+const SCALE := 0.78
+const DIAL_W := 320.0 * SCALE
+const DIAL_H := 186.0 * SCALE
+const PIVOT := Vector2(160.0 * SCALE, 132.0 * SCALE)
+const ARCH_R := 91.0 * SCALE
+const BTN_R := 18.0
 
 var mode := "camp" # "camp", "dinner", or "dive"
 var show_speed := true
@@ -42,34 +52,35 @@ func set_state(paused: bool, speed: int, minutes: float = -1.0, evening: bool = 
 		clock_minutes = clampf(minutes, 0.0, 1439.0)
 	is_evening = evening
 	queue_redraw()
-	if is_instance_valid(_btn_pause):
-		_btn_pause.queue_redraw()
-	if is_instance_valid(_btn_1x):
-		_btn_1x.queue_redraw()
-	if is_instance_valid(_btn_2x):
-		_btn_2x.queue_redraw()
+	for b in [_btn_pause, _btn_1x, _btn_2x]:
+		if is_instance_valid(b):
+			b.queue_redraw()
 
 
 func _ready() -> void:
 	name = "CelestialDial"
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	size = Vector2(DIAL_W, DIAL_H)
-	position = Vector2((1440.0 - DIAL_W) * 0.5, 0.0)
+	position = Vector2((1440.0 - DIAL_W) * 0.5, -1.0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_buttons()
 
 
+func _medallion_rect(frac_x: float) -> Rect2:
+	var c := Vector2(DIAL_W * frac_x, DIAL_H * 0.858)
+	return Rect2(c - Vector2(BTN_R, BTN_R), Vector2(BTN_R * 2.0, BTN_R * 2.0))
+
+
 func _build_buttons() -> void:
-	var btn_y := 81.0
 	if show_speed:
-		_btn_pause = Ink.key(self, Rect2(70.0, btn_y, 44.0, 28.0), _on_pause_click, "暂停 / 继续时间", _draw_pause_btn)
+		_btn_pause = Ink.key(self, _medallion_rect(0.342), _on_pause_click, "暂停 / 继续时间", _draw_pause_btn)
 		_btn_pause.name = "DialPause"
-		_btn_1x = Ink.key(self, Rect2(120.0, btn_y, 42.0, 28.0), _on_speed_click.bind(1), "正常速度 1x", _draw_speed_btn.bind(1))
+		_btn_1x = Ink.key(self, _medallion_rect(0.500), _on_speed_click.bind(1), "正常速度 1x", _draw_speed_btn.bind(1))
 		_btn_1x.name = "DialSpeed1x"
-		_btn_2x = Ink.key(self, Rect2(168.0, btn_y, 42.0, 28.0), _on_speed_click.bind(2), "二倍速快进 2x", _draw_speed_btn.bind(2))
+		_btn_2x = Ink.key(self, _medallion_rect(0.658), _on_speed_click.bind(2), "二倍速快进 2x", _draw_speed_btn.bind(2))
 		_btn_2x.name = "DialSpeed2x"
 	else:
-		_btn_pause = Ink.key(self, Rect2(116.0, btn_y, 44.0, 28.0), _on_pause_click, "暂停菜单  Esc", _draw_pause_btn)
+		_btn_pause = Ink.key(self, _medallion_rect(0.500), _on_pause_click, "暂停菜单  Esc", _draw_pause_btn)
 		_btn_pause.name = "DialPause"
 
 
@@ -80,8 +91,9 @@ func _on_pause_click() -> void:
 	sim_paused = not sim_paused
 	pause_toggled.emit(sim_paused)
 	queue_redraw()
-	if is_instance_valid(_btn_pause):
-		_btn_pause.queue_redraw()
+	for b in [_btn_pause, _btn_1x, _btn_2x]:
+		if is_instance_valid(b):
+			b.queue_redraw()
 
 
 func _on_speed_click(rate: int) -> void:
@@ -118,165 +130,114 @@ func _process(dt: float) -> void:
 
 
 func _draw_pause_btn(b: Button) -> void:
+	var c := b.size * 0.5
 	var hot := b.is_hovered()
 	var active := sim_paused and show_speed
-	var bg := Color("4f2c1de8") if active else (Color("1c3a54ee") if hot else Color("0d1c2ee0"))
-	var rim := Color("ffbe68") if active else (Ink.Gold if hot else Color("b48c5099"))
-	var st := UI.box(bg, rim, 9, 2 if (active or hot) else 1)
-	st.anti_aliasing = true
-	st.corner_detail = 6
-	b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
-	var cx := b.size.x * 0.5
-	var cy := b.size.y * 0.5
-	var col := Color("ffdc8a") if active else (Ink.Gold if hot else Ink.White)
-	if active:
-		# Play triangle ▶ indicating click to resume
-		var tri := PackedVector2Array([Vector2(cx - 4.5, cy - 6.0), Vector2(cx + 6.5, cy), Vector2(cx - 4.5, cy + 6.0)])
-		b.draw_colored_polygon(tri, col)
-	else:
-		# Crisp sculpted pause bars ⏸
-		b.draw_rect(Rect2(cx - 5.5, cy - 6.0, 3.5, 12.0), col)
-		b.draw_rect(Rect2(cx + 2.0, cy - 6.0, 3.5, 12.0), col)
+	if not show_speed or active or hot:
+		var fill := Color("4a2716f2") if active else (Color("18324ce8") if hot else Color("0d1c2ef2"))
+		var rim := Color("ffd478") if active else (Ink.Gold if hot else Color("c9984ccc"))
+		b.draw_circle(c, 13.5, fill)
+		b.draw_arc(c, 14.0, 0.0, TAU, 28, rim, 2.0 if (active or hot) else 1.4, true)
+		if active or hot:
+			b.draw_circle(c, 17.5, Color(rim, 0.16))
+		var col := Color("ffe9a6") if active else (Ink.Gold if hot else Color("e5c17d"))
+		if active:
+			var tri := PackedVector2Array([Vector2(c.x - 4.0, c.y - 5.5), Vector2(c.x + 6.0, c.y), Vector2(c.x - 4.0, c.y + 5.5)])
+			b.draw_colored_polygon(tri, col)
+		else:
+			b.draw_rect(Rect2(c.x - 4.8, c.y - 5.5, 3.2, 11.0), col)
+			b.draw_rect(Rect2(c.x + 1.6, c.y - 5.5, 3.2, 11.0), col)
 
 
 func _draw_speed_btn(b: Button, rate: int) -> void:
+	var c := b.size * 0.5
 	var hot := b.is_hovered()
 	var active := (not sim_paused) and time_speed == rate
-	var bg := Color("1f465ee8") if active else (Color("183248e0") if hot else Color("0d1c2ee0"))
-	var rim := Ink.Gold if active else (Ink.Aqua if hot else Color("b48c5088"))
-	var st := UI.box(bg, rim, 9, 2 if (active or hot) else 1)
-	st.anti_aliasing = true
-	st.corner_detail = 6
-	b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
-	Ink.text(b, Vector2(0, 19.5), "%dx" % rate, 15, Ink.Gold if active else (Ink.Aqua if hot else Ink.Fog), b.size.x, UI.CENTER, false)
+	if active or hot:
+		var fill := Color("1c425ce8") if active else Color("17314ad8")
+		var rim := Ink.Gold if active else Ink.Aqua
+		b.draw_circle(c, 13.5, fill)
+		b.draw_arc(c, 14.2, 0.0, TAU, 28, rim, 2.1, true)
+		b.draw_circle(c, 17.5, Color(rim, 0.17))
+		Ink.text(b, Vector2(0, c.y + 5.0), "%dx" % rate, 13, Ink.Gold if active else Ink.Aqua, b.size.x, UI.CENTER, false)
 
 
-func _sky_colors(mins: float) -> Array[Color]:
-	# Smooth 24-hour planetary celestial gradient: [zenith, mid, horizon]
-	var h := mins / 60.0
-	if h < 5.5 or h >= 21.0:
-		return [Color("091026"), Color("122244"), Color("1c355c")] # Deep starry night
-	if h < 8.0:
-		var u := (h - 5.5) / 2.5
-		return [Color("14234a").lerp(Color("1c5588"), u), Color("4f3c66").lerp(Color("3b89b8"), u), Color("d97a64").lerp(Color("f5be7c"), u)] # Dawn
-	if h < 16.5:
-		return [Color("1b5285"), Color("3386b8"), Color("78cce2")] # Bright day
-	if h < 19.5:
-		var u := (h - 16.5) / 3.0
-		return [Color("1b5285").lerp(Color("151d42"), u), Color("88506c").lerp(Color("3c2b56"), u), Color("f29a58").lerp(Color("7d3f5e"), u)] # Sunset/Dusk
-	var u2 := (h - 19.5) / 1.5
-	return [Color("151d42").lerp(Color("091026"), u2), Color("3c2b56").lerp(Color("122244"), u2), Color("7d3f5e").lerp(Color("1c355c"), u2)]
-
-
-func _semi_fan(center: Vector2, r: float, a0: float, a1: float, steps: int = 36) -> PackedVector2Array:
+func _draw_sky_disc(rot_rad: float) -> void:
+	# Single GPU draw_polygon clipped cleanly to the upper semicircular arch with rotated UVs!
+	var steps := 44
+	var r := ARCH_R + 1.5
+	var uv_scale := 0.435 / r
 	var pts := PackedVector2Array()
-	pts.append(center)
+	var uvs := PackedVector2Array()
+	var cols := PackedColorArray()
+	var center_uv := Vector2(0.5, 0.5)
+	var base_pt := PIVOT + Vector2(0.0, 2.0)
+	pts.append(base_pt)
+	uvs.append(center_uv)
+	cols.append(Color.WHITE)
 	for i in range(steps + 1):
-		var a := lerpf(a0, a1, float(i) / float(steps))
-		pts.append(center + Vector2(cos(a), sin(a)) * r)
-	return pts
+		var a := lerpf(-PI, 0.0, float(i) / float(steps))
+		var v := Vector2(cos(a), sin(a)) * r
+		pts.append(PIVOT + v)
+		var vr := v.rotated(-rot_rad)
+		uvs.append(center_uv + vr * uv_scale)
+		cols.append(Color.WHITE)
+	draw_polygon(pts, cols, uvs, SKY_WHEEL_TEX)
+	# Subtle arched interior rim shadow so the sky disc feels recessed behind crystal glass
+	draw_arc(PIVOT, ARCH_R - 1.5, -PI, 0.0, 44, Color("070c1a66"), 3.2, true)
+	# Soft curved glass specular crescent
+	draw_arc(PIVOT, ARCH_R - 8.5, -PI * 0.78, -PI * 0.34, 24, Color("fff7e026"), 2.0, true)
 
 
 func _draw() -> void:
-	var cx := DIAL_W * 0.5
-	var cy := 2.0 # Flat top edge flush with top viewport bezel; semi-circle hangs downward!
-	var r_outer := 104.0
-	var r_sky := 86.0
-	var r_inner := 42.0
+	var h := fposmod(clock_minutes / 60.0, 24.0)
+	# 12:00 noon -> 0.0 (Sun at zenith); 06:00 -> -PI/2 (Sun rising left); 00:00 -> PI (Moon at zenith)
+	var sky_rot := (h - 12.0) * (TAU / 24.0)
 
-	# 1. Drop shadow + sculpted outer brass astrolabe semicircle (hanging 0..PI downward!)
-	draw_colored_polygon(_semi_fan(Vector2(cx, cy + 4.0), r_outer + 2.0, 0.0, PI, 40), Color("02071288"))
-	draw_colored_polygon(_semi_fan(Vector2(cx, cy), r_outer, 0.0, PI, 40), Color("0a1729ee"))
+	# 1. Clean upper-arch semicircular drop shadow (never protrudes below the flat bottom brass bar!)
+	var sh_pts := PackedVector2Array([PIVOT + Vector2(-ARCH_R - 8.0, 6.0)])
+	for i in range(33):
+		var a := lerpf(-PI, 0.0, float(i) / 32.0)
+		sh_pts.append(PIVOT + Vector2(cos(a), sin(a)) * (ARCH_R + 7.0) + Vector2(0.0, 4.0))
+	sh_pts.append(PIVOT + Vector2(ARCH_R + 8.0, 6.0))
+	draw_colored_polygon(sh_pts, Color("02060f48"))
+	draw_rect(Rect2(24.0, 0.0, DIAL_W - 48.0, 12.0), Color("050a1458"))
 
-	# Top mounting brass flange bar anchoring the dial to the screen top edge
-	draw_rect(Rect2(cx - r_outer - 14.0, 0.0, (r_outer + 14.0) * 2.0, 9.0), Color("112238ee"))
-	draw_line(Vector2(cx - r_outer - 14.0, 8.5), Vector2(cx + r_outer + 14.0, 8.5), Color("dfaa5ccc"), 2.0, true)
+	# 2. Rotating 360-degree painted pixel sky wheel clipped cleanly to the semicircular arch
+	_draw_sky_disc(sky_rot)
 
-	# 2. Live Day/Night Semi-Circular Sky Dome (clipped inside r_sky)
-	var tick_center := Vector2(cx, cy + 4.0)
-	var cols := _sky_colors(clock_minutes)
-	draw_colored_polygon(_semi_fan(tick_center, r_sky, 0.0, PI, 40), cols[0])
-	draw_colored_polygon(_semi_fan(tick_center, r_sky * 0.78, 0.08, PI - 0.08, 32), cols[1])
-	draw_colored_polygon(_semi_fan(tick_center, r_sky * 0.56, 0.16, PI - 0.16, 26), cols[2])
+	# 3. Animated tapered brass needle tracking active celestial arc (Sun by day, Moon by night)
+	var is_day := h >= 6.0 and h < 18.0
+	var arc_u := (h - 6.0) / 12.0 if is_day else fposmod(h - 18.0, 24.0) / 12.0
+	var needle_ang := lerpf(-1.26, 1.26, clampf(arc_u, 0.0, 1.0))
+	if Game.settings.motion:
+		needle_ang += sin(anim_t * 2.2) * 0.012
+	var nw := 18.0 * SCALE
+	var nh := 95.0 * SCALE
+	draw_set_transform(PIVOT, needle_ang)
+	draw_texture_rect(NEEDLE_TEX, Rect2(-nw * 0.5, -nh * 0.90, nw, nh), false)
+	draw_set_transform(Vector2.ZERO, 0.0)
 
-	# Twinkling stars in sky dome during dusk & night
-	var h := clock_minutes / 60.0
-	var star_alpha := 0.0
-	if h >= 18.0 or h < 6.5:
-		star_alpha = 0.85 if (h >= 19.5 or h < 5.5) else 0.45
-	if star_alpha > 0.01:
-		var stars: Array[Vector2] = [
-			Vector2(-56, 22), Vector2(-38, 46), Vector2(-14, 58),
-			Vector2(18, 54), Vector2(46, 36), Vector2(60, 18), Vector2(-64, 14)
-		]
-		for i in stars.size():
-			var tw := 0.55 + 0.45 * sin(anim_t * 3.2 + float(i) * 1.9)
-			var sp: Vector2 = tick_center + stars[i]
-			draw_circle(sp, 1.5 if i % 2 == 0 else 1.1, Color(1.0, 0.97, 0.86, star_alpha * tw))
+	# 4. Exact hand-painted ornate filigree brass bezel (sunburst + crescent + ticks + medallions)
+	draw_texture_rect(BEZEL_TEX, Rect2(Vector2.ZERO, Vector2(DIAL_W, DIAL_H)), false)
 
-	# 3. Orbiting Sun & Crescent Moon gliding unobstructed between r_inner (42) and r_sky (86) above shelf (y=76)!
-	var orbit_r := 57.0
-	var sun_u := (h - 6.0) / 12.0 # 0 at 06:00, 0.5 at 12:00, 1.0 at 18:00
-	var is_day := h >= 5.5 and h <= 18.5
-	if is_day:
-		var sun_a := lerpf(PI - 0.16, 0.16, clampf(sun_u, 0.0, 1.0))
-		var sun_p := tick_center + Vector2(cos(sun_a), sin(sun_a)) * orbit_r
-		draw_circle(sun_p, 15.0, Color("ffcf7426"))
-		draw_circle(sun_p, 10.0, Color("ffe08455"))
-		for k in 8:
-			var ra := anim_t * 0.6 + float(k) * TAU / 8.0
-			draw_line(sun_p + Vector2(cos(ra), sin(ra)) * 7.5, sun_p + Vector2(cos(ra), sin(ra)) * 11.2, Color("ffe89ecc"), 1.3, true)
-		draw_circle(sun_p, 6.4, Color("ffdc72"))
-		draw_circle(sun_p + Vector2(-1.5, -1.5), 2.2, Color("fffbe6"))
-	else:
-		var night_h := h - 18.0 if h >= 18.0 else h + 6.0
-		var moon_u := clampf(night_h / 12.0, 0.0, 1.0)
-		var moon_a := lerpf(PI - 0.16, 0.16, moon_u)
-		var moon_p := tick_center + Vector2(cos(moon_a), sin(moon_a)) * orbit_r
-		draw_circle(moon_p, 14.0, Color("8ae8df22"))
-		draw_circle(moon_p, 6.8, Color("d8f7ff"))
-		draw_circle(moon_p + Vector2(3.0, -1.6), 5.6, cols[0].lerp(cols[1], 0.4))
+	# 5. In Dive mode (show_speed == false), replace the unused left/right speed glyphs with matching brass rivets
+	if not show_speed:
+		for frac_x in [0.342, 0.658]:
+			var mc := Vector2(DIAL_W * frac_x, DIAL_H * 0.858)
+			draw_circle(mc, 13.5, Color("182233"))
+			draw_arc(mc, 13.5, 0.0, TAU, 24, Color("a97d42cc"), 1.6, true)
+			draw_circle(mc, 4.2, Color("5a3b20"))
+			draw_circle(mc, 3.0, Color("d49d52"))
+			draw_circle(mc + Vector2(-0.9, -0.9), 1.0, Color("fff0bd"))
 
-	# 4. Engraved Brass Hour Tick Marks (时间刻度) around the entire semicircular bezel!
-	for i in range(13):
-		var frac := float(i) / 12.0
-		var ang := lerpf(PI - 0.06, 0.06, frac)
-		var major := (i % 3 == 0)
-		var r0 := r_sky - (8.0 if major else 4.5)
-		var r1 := r_sky + 1.5
-		var tcol := Color("ffd488ee") if major else Color("b48c50aa")
-		draw_line(tick_center + Vector2(cos(ang), sin(ang)) * r0, tick_center + Vector2(cos(ang), sin(ang)) * r1, tcol, 1.8 if major else 1.1, true)
-	# Subtle golden indicator dot on the bezel rim tracking current day progress
-	var prog_u := clampf((clock_minutes - 360.0) / 1080.0, 0.0, 1.0)
-	var ind_a := lerpf(PI - 0.08, 0.08, prog_u)
-	var ind_p := tick_center + Vector2(cos(ind_a), sin(ind_a)) * (r_sky + 3.5)
-	draw_circle(ind_p, 3.6, Color("091524"))
-	draw_circle(ind_p, 2.4, Color("ffbe68") if sim_paused else (Ink.Aqua if time_speed >= 2 else Ink.Gold))
-
-	# 5. Inner Semi-Circular Brass Plaque holding crisp clock readout & status pill
-	draw_colored_polygon(_semi_fan(tick_center, r_inner, 0.0, PI, 30), Color("0a1829f0"))
-	draw_arc(tick_center, r_inner, 0.0, PI, 32, Color("dfaa5cc8"), 1.8, true)
-	draw_arc(tick_center, r_sky + 1.0, 0.0, PI, 40, Color("dfaa5ce0"), 2.2, true)
-	draw_arc(tick_center, r_outer - 1.0, 0.0, PI, 44, Color("ffbe68ee") if sim_paused else Color("7ab2c4bb"), 2.2, true)
-
-	# Side brass rivets along the bezel
-	for side in [-1.0, 1.0]:
-		var rp := Vector2(cx + side * (r_outer - 8.0), 16.0)
-		draw_circle(rp, 2.5, Color("2e1b10"))
-		draw_circle(rp, 1.7, Ink.Brass)
-
-	# Crisp digital clock readout inside the inner brass heart
+	# 6. Crisp miniature engraved digital clock pill tucked neatly above the brass hub
 	var time_str := SurfaceWorld.time_text(int(clock_minutes))
-	var time_col := Color("ffbe68") if sim_paused else (Ink.Gold if is_evening else Ink.White)
-	Ink.text(self, Vector2(cx - 42.0, 26.0), time_str, 19, time_col, 84.0, UI.CENTER)
-	var sub_txt := "已暂停" if (sim_paused and show_speed) else ("2x 快进" if (show_speed and time_speed >= 2) else ("夜色" if is_evening else "白昼"))
-	var sub_col := Color("ff9f6e") if (sim_paused and show_speed) else (Ink.Aqua if (show_speed and time_speed >= 2) else Ink.Fog)
-	Ink.text(self, Vector2(cx - 40.0, 41.0), sub_txt, 11, sub_col, 80.0, UI.CENTER, false)
-
-	# 6. Lower sculpted brass control shelf housing Pause / 1x / 2x micro-buttons
-	var shelf_w := 162.0 if show_speed else 66.0
-	var shelf_r := Rect2(cx - shelf_w * 0.5, 76.0, shelf_w, 38.0)
-	var shelf_st := UI.box(Color("091627f2"), Color("ffbe68ee") if sim_paused else Color("dfaa5cd0"), 12, 2)
-	shelf_st.anti_aliasing = true
-	shelf_st.corner_detail = 6
-	draw_style_box(shelf_st, shelf_r)
+	var pill_w := 56.0
+	var pill_h := 17.0
+	var pill_r := Rect2(PIVOT.x - pill_w * 0.5, PIVOT.y - 34.0, pill_w, pill_h)
+	var pill_st := UI.box(Color("081322d8"), Color("e2b05ecc") if not sim_paused else Color("ff9f60ee"), 6, 1)
+	pill_st.anti_aliasing = true
+	draw_style_box(pill_st, pill_r)
+	var tcol := Color("ffbe68") if sim_paused else (Ink.Gold if is_evening else Ink.White)
+	Ink.text(self, Vector2(pill_r.position.x, pill_r.position.y + 13.0), time_str, 12, tcol, pill_w, UI.CENTER, false)

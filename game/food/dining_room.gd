@@ -271,11 +271,15 @@ func _seated(i: int, guest: Dictionary) -> void:
 		if view.tea_time > 0:
 			Cast.item(self, Vector2(x + 10, y + 11 - view.tea_time * 7), "heart", 1.0)
 	elif guest.state == "eat":
-		_light(x, decor.order_y, 16, 14, GOLD, 0.5)
-		if guest.time < 0.7:
-			for j in range(5):
-				var a := j * TAU / 5.0
-				var r := 5.0 + float(guest.time) * 11.0
+		_light(x, decor.order_y, 20, 18, GOLD, 0.62)
+		var chew_phase := fposmod(_draw_time * 1.4 + float(i) * 0.37, 1.0)
+		var hy := decor.order_y - 3.0 - chew_phase * 8.0
+		var ha := sin(chew_phase * PI) * 0.85
+		draw_circle(Vector2(x + sin(chew_phase * TAU) * 4.0, hy), 1.6, Color(GOLD, ha))
+		if guest.time < 0.85:
+			for j in range(6):
+				var a := j * TAU / 6.0 + _draw_time * 2.0
+				var r := 5.0 + float(guest.time) * 12.0
 				_spark(x + cos(a) * r, decor.order_y + sin(a) * r, GOLD, 1)
 	if guest.get("courier",false):
 		Post.messenger(self,Vector2(x,decor.order_y+(3 if guest.state=="eat" else 0)),guest,_draw_time)
@@ -357,12 +361,18 @@ func _plate(x: float, y: float, id: String, flying := false,boat:="") -> void:
 
 
 func _cabin(area: Rect2) -> void:
-	# Lower the contrast of glasswork behind the guests without masking the
-	# warm porthole lights. The heads keep their dark ink against dusk.
-	draw_rect(Rect2(area.position, Vector2(area.size.x, decor.deck)), Color("2113333b"))
+	# Cozy amber izakaya cabin glow over the stools & chef wok while preserving crisp figure contrast
+	draw_rect(Rect2(area.position, Vector2(area.size.x, decor.deck)), Color("1d122e36"))
 	Interior.chairs(self, area, decor.hull, decor.amount)
 	for i in decor.amount:
-		_light(decor.seat(i), decor.deck - 19, 25, 24, Color("ffe4ab"), .18)
+		var lx := decor.seat(i)
+		var sway := 0.04 * sin(_draw_time * 2.2 + float(i) * 1.4)
+		_light(lx, decor.deck - 22, 32, 28, Color("ffcf7d"), 0.32 + sway)
+		# Tiny hanging warm paper lantern silhouette along the cabin rafters
+		_rect(lx - 1, 2, 2, 3, Color("291826"))
+		_rect(lx - 3, 5, 6, 5, Color("ffbe5c"))
+		_rect(lx - 2, 6, 4, 3, Color("fff3be"))
+	_light(decor.chef_x, decor.deck - 16, 36, 26, Color("ffb85c"), 0.28)
 	if view.stage == "report":
 		_closing_time()
 	for i in decor.amount:
@@ -551,6 +561,8 @@ func _ramp() -> void:
 		var action := "walk" if guard > 0 and guard < 1 else "idle"
 		var y := _step_height(x, false)
 		_footlight(x, y, 1.79)
+		if guard > 0.12:
+			_light(x, y - 16.0, 26.0, 26.0, MINT, 0.34 * guard)
 		Cast.guest(self, Vector2(x, y), _draw_gestures, "guard", 1 if guard > 0 else -1, action, 1.79)
 	for i in range(view.slots.size()):
 		var guest: Dictionary = view.slots[i]

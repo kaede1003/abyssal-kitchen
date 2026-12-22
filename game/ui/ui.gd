@@ -44,11 +44,11 @@ static func make_theme() -> Theme:
 	th.default_font = FONT
 	th.default_font_size = 21
 	th.set_color("font_color","Label",CREAM)
-	var surface:=box(Color("101520fc"),Color("826d55"),5,2)
-	surface.content_margin_left=13.
-	surface.content_margin_right=13.
-	surface.content_margin_top=7.
-	surface.content_margin_bottom=7.
+	var surface:=box(Color("0c1626fc"),Color("d4a156"),7,2)
+	surface.content_margin_left=14.
+	surface.content_margin_right=14.
+	surface.content_margin_top=8.
+	surface.content_margin_bottom=8.
 	th.set_stylebox("panel","TooltipPanel",surface)
 	th.set_font_size("font_size","TooltipLabel",Hover.font_px())
 	th.set_color("font_color","TooltipLabel",CREAM)
@@ -60,9 +60,9 @@ static func box(bg: Color, border: Color, radius: int=7, width: int=2, edge: int
 	st.border_color = border
 	st.set_border_width_all(width)
 	st.set_corner_radius_all(radius)
-	st.anti_aliasing = false
-	st.corner_detail = 2
-	st.shadow_color = Color(0.025,0.038,0.083,0.56)
+	st.anti_aliasing = true
+	st.corner_detail = 6
+	st.shadow_color = Color(0.02,0.032,0.075,0.62)
 	st.shadow_size = 0
 	if edge>0:
 		st.border_width_bottom = edge
@@ -80,7 +80,7 @@ static func layer(parent: Node, rect: Rect2=RECT, block: bool=false) -> Control:
 	place(parent,control,rect,Control.MOUSE_FILTER_STOP if block else Control.MOUSE_FILTER_IGNORE)
 	return control
 
-static func panel(parent: Node, rect: Rect2, bg: Color=Color("111b2ef5"), border: Color=Color("435874"), radius: int=8) -> Panel:
+static func panel(parent: Node, rect: Rect2, bg: Color=Color("0c182af5"), border: Color=Color("c89852cc"), radius: int=10) -> Panel:
 	var bg_panel := Panel.new()
 	bg_panel.add_theme_stylebox_override("panel",box(bg,border,radius,2 if border.a>0 else 0))
 	place(parent,bg_panel,rect)
@@ -121,45 +121,45 @@ static func button(parent: Node, txt: String, rect: Rect2, callback: Callable, s
 	b.text = txt
 	b.add_theme_font_override("font",FONT)
 	b.add_theme_font_size_override("font_size",font_size)
-	var bg := Color("253753")
-	var rim := Color("49617d")
+	var bg := Color("182c45")
+	var rim := Color("b68a4d")
 	var fill := CREAM
 	match style:
 		"primary":
-			bg = AMBER
-			rim = Color("c87533")
-			fill = Color("301f22")
+			bg = Color("f6bf5e")
+			rim = Color("995220")
+			fill = Color("28171c")
 		"mint":
-			bg = MINT
-			rim = Color("349783")
-			fill = Color("102435")
+			bg = Color("5fe0ba")
+			rim = Color("267a6b")
+			fill = Color("0c2030")
 		"danger":
-			bg = Color("692f40")
-			rim = Color("b65355")
+			bg = Color("6b2938")
+			rim = Color("d15c5a")
 		"quiet":
-			bg = Color("152338d9")
-			rim = Color("324962")
+			bg = Color("0e1d32e0")
+			rim = Color("7b6446b0")
 		"selected":
-			bg = Color("303d4d")
-			rim = AMBER
+			bg = Color("263952")
+			rim = GOLD
 			fill = GOLD
 		"bare","link":
 			bg = Color.TRANSPARENT
 			rim = Color.TRANSPARENT
 			fill = DIM
 	var vivid := style in ["primary","mint"]
-	var radius := 7
+	var radius := 9
 	b.add_theme_stylebox_override("normal",box(bg,rim,radius,2,5 if vivid else 3))
-	b.add_theme_stylebox_override("hover",box(bg.lightened(0.12) if style!="link" else PANEL,Color("fff0be") if vivid else AMBER,radius,2,3))
-	b.add_theme_stylebox_override("pressed",box(bg.darkened(0.15),rim,radius,2,2))
-	b.add_theme_stylebox_override("disabled",box(Color("1a273a"),Color("304258"),radius,2))
+	b.add_theme_stylebox_override("hover",box(bg.lightened(0.14) if style!="link" else PANEL,Color("fff2c4") if vivid else GOLD,radius,2,3))
+	b.add_theme_stylebox_override("pressed",box(bg.darkened(0.16),rim,radius,2,2))
+	b.add_theme_stylebox_override("disabled",box(Color("142031"),Color("2f4258"),radius,2))
 	b.add_theme_stylebox_override("focus",box(Color.TRANSPARENT,Color("fffbdd"),radius,3))
 	b.add_theme_color_override("font_color",fill)
 	b.add_theme_color_override("font_hover_color",fill if vivid else GOLD)
 	b.add_theme_color_override("font_hover_pressed_color",fill)
 	b.add_theme_color_override("font_pressed_color",fill)
 	b.add_theme_color_override("font_focus_color",fill)
-	b.add_theme_color_override("font_disabled_color",Color("8496a8"))
+	b.add_theme_color_override("font_disabled_color",Color("7a8da2"))
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.focus_mode = Control.FOCUS_NONE
 	b.clip_text = true
@@ -167,7 +167,7 @@ static func button(parent: Node, txt: String, rect: Rect2, callback: Callable, s
 		for mode in ["normal","hover","pressed","focus","disabled"]:
 			b.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
 		b.add_theme_color_override("font_color",CREAM)
-		b.add_theme_color_override("font_outline_color",Color("111322"))
+		b.add_theme_color_override("font_outline_color",Color("0c1122"))
 		b.add_theme_constant_override("outline_size",6)
 	if callback.is_valid():
 		b.pressed.connect(_click.bind(callback))

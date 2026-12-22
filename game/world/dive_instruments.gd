@@ -200,9 +200,9 @@ static func backing(c: CanvasItem, area: Rect2, radius := 19.0) -> void:
 		_outlines[area] = [body, edge, Transform2D(0, Vector2(0, 3.0)) * bottom,
 			Transform2D(0, Vector2(0, -1.6)) * bottom, top_arc]
 	var shape: Array = _outlines[area]
-	c.draw_polyline(shape[2], Color("03091688"), 5.0, true)
-	c.draw_colored_polygon(shape[0], Color("091727d4"))
-	c.draw_polyline(shape[1], Color("050d1ae0"), 3.2, true)
-	c.draw_polyline(shape[1], Color("a4d0e0b8"), 1.5, true)
-	c.draw_polyline(shape[4], Color("dcf7ff48"), 1.2, true)
-	c.draw_polyline(shape[3], Color("80d0e824"), 1.0, true)
+	c.draw_polyline(shape[2], Color("03081696"), 5.0, true)
+	c.draw_colored_polygon(shape[0], Color("081526e2"))
+	c.draw_polyline(shape[1], Color("050c19e8"), 3.6, true)
+	c.draw_polyline(shape[1], Color("dfa958cc"), 1.8, true)
+	c.draw_polyline(shape[4], Color("fff0c458"), 1.4, true)
+	c.draw_polyline(shape[3], Color("7bd8e028"), 1.0, true)

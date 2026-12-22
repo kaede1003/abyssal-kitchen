@@ -14,6 +14,42 @@ var seconds := 0.0
 var spinning:=false
 var crown_rate:=TAU
 
+const STRIDE_HALF := 17.5
+const STANCE_FRAC := 0.44
+const SWING_LIFT := 10.5
+
+func walk_foot(u: float) -> Vector3:
+	# Exact C0-continuous 2-step gait around shared centerline (x = +1.0):
+	# - Stance [0.0, STANCE_FRAC): constant backward ground velocity -> 0% foot-sliding!
+	# - Swing  [STANCE_FRAC, 1.0): smoothstep forward sweep + parabolic knee lift + ankle roll
+	var p := fposmod(u, 1.0)
+	var fx := 0.0
+	var fy := 64.0
+	var pitch := 0.0
+	if p < STANCE_FRAC:
+		var s := p / STANCE_FRAC
+		fx = lerpf(STRIDE_HALF, -STRIDE_HALF, s)
+		fy = 64.0
+		if s < 0.16:
+			pitch = lerpf(-0.22, 0.0, s / 0.16)
+		elif s > 0.78:
+			pitch = lerpf(0.0, 0.28, (s - 0.78) / 0.22)
+		else:
+			pitch = 0.0
+	else:
+		var w := (p - STANCE_FRAC) / (1.0 - STANCE_FRAC)
+		var ease_w := w * w * (3.0 - 2.0 * w)
+		fx = lerpf(-STRIDE_HALF, STRIDE_HALF, ease_w)
+		fy = 64.0 - pow(sin(w * PI), 0.85) * SWING_LIFT
+		if w < 0.22:
+			pitch = lerpf(0.28, 0.34, w / 0.22)
+		elif w < 0.74:
+			pitch = lerpf(0.34, -0.06, (w - 0.22) / 0.52)
+		else:
+			pitch = lerpf(-0.06, -0.22, (w - 0.74) / 0.26)
+	return Vector3(1.0 + fx, fy, pitch)
+
+
 func draw_pose(mode:String, t:float):
 	palette(INK)
 	palette(COLORS)
@@ -21,7 +57,7 @@ func draw_pose(mode:String, t:float):
 	seconds=t
 	var beat:=t*TAU
 	var swing:=sin(beat)
-	var bob := roundi(swing*0.7)
+	var bob := swing * 1.15
 	begin(61,36)
 	match mode:
 		"front":
@@ -38,33 +74,56 @@ func draw_pose(mode:String, t:float):
 			drill(-20,34,-0.91+0.03*swing,true)
 			arm(-12,23,-17,30,-20,34,1)
 			end()
-		"walk","stand":
-			var walk := mode=="walk"
-			var stride:=asin(.94*swing)/1.22388 if walk else 0.0
-			if walk: bob=roundi(-2.4*cos(beat)*cos(beat))
-			tether(-26,27,bob)
-			leg(5,39+bob,5+stride*11,64-(maxf(0,cos(beat))*7 if walk else 0.0),true,false)
-			leg(-4,39+bob,-4-stride*11,64-(maxf(0,-cos(beat))*7 if walk else 0.0),false,false)
-			begin(0,bob)
-			pack(-16,25,false)
-			arm(9,23,13-3*stride,30,18-5*stride,35-3*absf(stride),-1)
+		"walk":
+			# Symmetrical, ground-pinned 2-step run/walk cycle with 2-bone knee IK,
+			# smooth double-frequency bob (highest at passing, lowest at weight contact),
+			# purposeful forward lean, and opposing arm/drill inertia.
+			var f_far := walk_foot(t + 0.5)
+			var f_near := walk_foot(t)
+			var double_beat := beat * 2.0
+			var w_bob := -1.1 - 2.2 * cos(double_beat - 0.32)
+			var lean := 0.075 + 0.024 * sin(double_beat)
+			var drive := sin(beat)
+			tether(-26, 26.5 + w_bob * 0.7, sin(beat - 0.8) * 1.4)
+			leg_ik(2.0, 38.0 + w_bob, f_far.x, f_far.y, true, false, f_far.z)
+			leg_ik(-2.0, 38.0 + w_bob, f_near.x, f_near.y, false, false, f_near.z)
+			begin(1.2, w_bob, lean)
+			pack(-16, 25, false)
+			arm(9, 23, 13.0 - 4.5 * drive, 29.5 + 1.2 * absf(drive), 18.0 - 7.5 * drive, 34.0 - 2.5 * drive, -1)
 			body(true)
-			head(true,-0.03*swing)
-			var hand:=Vector2(9+2*swing+4*stride,35+swing-2*absf(stride))
-			drill(hand.x,hand.y,0.18+0.06*swing if walk else 0.64+0.06*swing)
-			arm(-7,23,-5,33,hand.x,hand.y,1)
+			head(true, -lean * 0.72 + 0.032 * sin(double_beat - 0.75))
+			var hand := Vector2(9.5 + 3.8 * drive, 34.5 + 1.4 * sin(double_beat - 0.5))
+			drill(hand.x, hand.y, 0.14 + 0.055 * sin(beat - 0.35))
+			arm(-7, 23, -5.5 + 2.0 * drive, 32.0 + 0.8 * drive, hand.x, hand.y, 1)
+			end()
+		"stand":
+			var breath := sin(beat) * 1.15
+			tether(-26, 27.0 + breath * 0.5, breath * 0.4)
+			leg_ik(4.0, 39.0 + breath, 7.0, 64.0, true, false, 0.0)
+			leg_ik(-4.0, 39.0 + breath, -6.0, 64.0, false, false, 0.0)
+			begin(0.0, breath)
+			pack(-16, 25, false)
+			arm(9, 23, 13.0, 30.0 + breath * 0.4, 17.5, 35.0 + breath * 0.5, -1)
+			body(true)
+			head(true, -0.025 * swing)
+			var hand := Vector2(9.0 + 1.2 * swing, 35.0 + breath * 0.6)
+			drill(hand.x, hand.y, 0.58 + 0.045 * swing)
+			arm(-7, 23, -5.0, 33.0, hand.x, hand.y, 1)
 			end()
 		"jump":
-			tether(-26,19,0)
-			leg(4,39,16,55+swing*2,true,false,6)
-			leg(-5,39,-17,62-swing*2,false,false,4)
-			pack(-17,23,false)
-			arm(10,23,21,21,27,13,-1,true)
+			var lift := sin(beat) * 1.4
+			tether(-26, 19.0 + lift * 0.6, lift)
+			leg_ik(3.0, 38.0 + lift * 0.4, 14.5, 51.5 + lift, true, false, 0.24)
+			leg_ik(-3.0, 38.5 + lift * 0.4, -14.5, 61.0 - lift, false, false, 0.36)
+			begin(0.5, -1.5 + lift * 0.5, -0.05)
+			pack(-17, 23, false)
+			arm(10, 23, 20.5, 20.0 - lift * 0.6, 27.0, 11.5 - lift, -1, true)
 			body(true)
-			head(true,-0.11+0.03*swing)
-			var x := -17+roundi(2*swing)
-			drill(x,35,0.17+0.11*swing,true)
-			arm(-8,23,-13,31,x,35,1)
+			head(true, -0.08 + 0.03 * swing)
+			var x := -16.5 + 1.8 * swing
+			drill(x, 35.0 + lift * 0.5, 0.16 + 0.08 * swing, true)
+			arm(-8, 23, -13.0, 31.0, x, 35.0 + lift * 0.5, 1)
+			end()
 		"rope":
 			var rope_x:=23
 			l("k",[rope_x,-31,rope_x,2,rope_x-1,18,rope_x+1,40,rope_x,66],5)
@@ -74,8 +133,8 @@ func draw_pose(mode:String, t:float):
 				var yy:=roundi(fposmod(t*14,7))-30+j*7
 				l("g0",[rope_x-1,yy,rope_x+1,yy+2])
 				dot("g6",rope_x-1,yy+2)
-			leg(4,38,12,58+swing*5,true,false,6)
-			leg(-5,38,-6,60-swing*5,false,false,7)
+			leg_ik(4,38,12,57+swing*5,true,false,0.18)
+			leg_ik(-5,38,-6,59-swing*5,false,false,0.22)
 			pack(-17,24,false)
 			arm(10,23,17,18,rope_x,11-8*swing,-1)
 			body(true)
@@ -89,16 +148,16 @@ func draw_pose(mode:String, t:float):
 		"dig":
 			mood="focus"
 			spinning=true
-			var push:=roundi(1.4*sin(beat*2.0))
+			var push:=1.4*sin(beat*2.0)
 			tether(-25,29,2.0)
-			leg(5,39,15,64,true,false,4)
-			leg(-4,39,-15,64,false,false)
-			begin(2+push,3,0.065)
+			leg_ik(4,39,14.5,64,true,false,0.0)
+			leg_ik(-4,39,-14.5,64,false,false,0.0)
+			begin(2.0+push,2.5,0.07)
 			pack(-15,24,false)
 			arm(9,23,15,31,26,30,-1)
 			body(true)
 			head(true,0.1+0.02*push)
-			var hand:=Vector2(11+push,31)
+			var hand:=Vector2(11.0+push,31.0)
 			drill(hand.x,hand.y,-0.01)
 			arm(-8,23,-1,31,hand.x,hand.y,1)
 			end()
@@ -112,25 +171,27 @@ func draw_pose(mode:String, t:float):
 				else:
 					dot("g5",xx,yy)
 					dot("w",xx,yy-1)
-			spark(51+push,29,"g5",2+absi(push))
+			spark(roundi(51+push),29,"g5",2+roundi(absf(push)))
 		"cook":
 			mood="happy"
-			leg(5,39+bob,9,64,true,false)
-			leg(-5,39+bob,-8,64,false,false)
-			begin(-5,bob)
+			var cook_bob := sin(beat * 2.0) * 1.15
+			leg_ik(4,39+cook_bob,9,64,true,false,0.0)
+			leg_ik(-4,39+cook_bob,-8,64,false,false,0.0)
+			begin(-5,cook_bob,0.03*sin(beat))
 			arm(9,23,13,27,19,22,-1)
 			body(true)
 			apron()
 			head(true,0.04+0.065*swing)
-			var pan:=Vector2(8+2*swing,32-2*swing)
+			var pan:=Vector2(8+2.2*swing,32-2.2*swing)
 			stir(pan.x,pan.y,t)
 			arm(-8,23,-3,31,pan.x,pan.y,1)
 			end()
 		"serve":
 			mood="wink"
-			leg(-6,39+bob,-7,64,false,true)
-			leg(6,39+bob,9,64,false,false)
-			begin(-6,bob)
+			var serve_bob := swing * 1.0
+			leg(-6,39+serve_bob,-7,64,false,true)
+			leg(6,39+serve_bob,9,64,false,false)
+			begin(-6,serve_bob)
 			body(false)
 			apron()
 			arm(-12,23,-19,32,-11,36,1)
@@ -419,8 +480,46 @@ func leg(x:int,y:float,fx:float,fy:float,far:bool,flip:bool,bend:int=0):
 	end()
 	boot(roundi(fx),roundi(fy),flip,far)
 
-func boot(x:int,y:int,flip:bool,far:bool):
-	begin(x,y,0,flip)
+func leg_ik(hx:float, hy:float, fx:float, fy:float, far:bool, flip:bool, pitch:float=0.0):
+	# True 2-bone analytic IK keeping thigh & shin lengths rigid and knee always bending naturally forward (+X).
+	var hip := Vector2(hx, hy)
+	var ankle := Vector2(fx, fy - 5.0)
+	var to_ankle := ankle - hip
+	var dist := to_ankle.length()
+	var l1 := 14.2
+	var l2 := 14.2
+	var clamped := clampf(dist, 4.0, l1 + l2 - 0.35)
+	var dir := to_ankle / maxf(0.001, dist)
+	var cos_a := clampf((l1 * l1 + clamped * clamped - l2 * l2) / (2.0 * l1 * clamped), -1.0, 1.0)
+	var sin_a := sqrt(maxf(0.0, 1.0 - cos_a * cos_a))
+	# Forward perpendicular vector: in screen coords (+X right, +Y down), (dir.y, -dir.x) points right (+X) when dir points down (+Y).
+	var bend_sign := -1.0 if flip else 1.0
+	var perp := Vector2(dir.y * bend_sign, -dir.x * bend_sign)
+	var knee := hip + dir * (l1 * cos_a) + perp * (l1 * sin_a)
+	var thigh_ang := atan2(knee.y - hip.y, knee.x - hip.x) - PI * 0.5
+	strut(hip.x, hip.y, knee.x, knee.y, 7)
+	strut(knee.x, knee.y, ankle.x, ankle.y, 6)
+	begin(knee.x, knee.y, clampf(thigh_ang * 0.55, -0.45, 0.45), flip)
+	p("u1",[-5,-9,4,-10,6,-5,5,-2,3,0,-5,0,-6,-4],"k")
+	p("u2",[-4,-8,2,-8,5,-5,2,-4,-4,-4])
+	l("u3",[-4,-7,-3,-5,0,-5])
+	l("d0",[-6,-3,-2,-3,1,-4])
+	metal_joint(0,0,4)
+	p("cu1",[1,-3,5,-3,6,0,4,3,1,3,-1,0],"k1")
+	p("o4",[1,-2,4,-2,5,-1,4,2,1,1])
+	l("o6",[1,-2,3,-2])
+	end()
+	boot(roundi(fx), roundi(fy), flip, far, pitch)
+
+func boot(x:int,y:int,flip:bool,far:bool,pitch:float=0.0):
+	var pivot_x := 0.0
+	if pitch < -0.02:
+		pivot_x = -6.0 # Heel-strike pivots around back heel corner so sole never dips below ground
+	elif pitch > 0.02:
+		pivot_x = 10.5 # Toe-off pivots around front toe tip so sole never dips below ground
+	var dir_sign := -1.0 if flip else 1.0
+	begin(x + pivot_x * dir_sign, y, pitch * dir_sign, flip)
+	begin(-pivot_x, 0.0)
 	p("l1",[-7,-7,-6,-12,4,-12,6,-7,10,-5,11,-3,10,-1,4,0,-7,0],"k")
 	p("l3",[-6,-10,3,-10,5,-6,2,-3,-5,-4])
 	p("e3",[-6,-12,4,-12,5,-9,3,-7,-6,-7],"l0")
@@ -444,6 +543,7 @@ func boot(x:int,y:int,flip:bool,far:bool):
 	l("cu3",[-6,-2,0,-2,3,-1,9,-2])
 	for i in [-5,-2,5,9]:
 		dot("d0",i,-1)
+	end()
 	end()
 
 func shoulder(x:float,y:float,mirror:bool):

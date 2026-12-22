@@ -3,26 +3,33 @@ extends RefCounted
 ## brass and blue glass of the dive suit without covering the whole corner.
 const Dial = preload("res://game/world/dive_instruments.gd")
 const Cast = preload("res://game/art/cast.gd")
-const INK := Color("080f21")
-const BRASS := Color("f1ab53")
-const GOLD := Color("ffe6a1")
-const GLASS := Color("1b304afa")
-const EDGE := Color("557994")
+const INK := Color("080f1f")
+const BRASS := Color("eab258")
+const BRASS_DIM := Color("a87e42")
+const GOLD := Color("ffe9a6")
+const GLASS := Color("13243afa")
+const EDGE := Color("7b9eb0")
 
 
 static func tile(c: CanvasItem, at: Vector2, selected: bool, hot: bool, small := false) -> void:
-	var edge := Dial.CYAN if hot else (BRASS if selected else EDGE)
+	var edge := Dial.CYAN if hot else (BRASS if selected else BRASS_DIM)
 	var radius := 26.0 if small else (32.0 if selected else 30.0)
 	var box := Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2)
 	var inset := 5.0 if selected or hot else 4.0
-	Dial.cut(c, Rect2(box.position + Vector2.DOWN * 3, box.size), Color("030819ab"), 8)
-	Dial.cut(c, box, INK, 8)
-	Dial.cut(c, box.grow(-2), edge, 7)
-	Dial.cut(c, box.grow(-inset), Color("653a28") if selected else GLASS, 5)
+	Dial.cut(c, Rect2(box.position + Vector2.DOWN * 3, box.size), Color("030816b8"), 9)
+	Dial.cut(c, box, INK, 9)
+	Dial.cut(c, box.grow(-2), edge, 8)
+	Dial.cut(c, box.grow(-inset), Color("58331e") if selected else GLASS, 6)
 	var sheen := box.grow(-inset)
-	sheen.size.y *= .56
-	Dial.cut(c, sheen, Color("ffb5333b") if selected else Color("a3d6ff17"), 5)
-	c.draw_rect(Rect2(box.position + Vector2(9, 2), Vector2(radius * 2 - 18, 2)), edge.lightened(.36))
+	sheen.size.y *= .54
+	Dial.cut(c, sheen, Color("ffc45640") if selected else Color("a8e2ff1a"), 5)
+	c.draw_rect(Rect2(box.position + Vector2(10, 2), Vector2(radius * 2 - 20, 2)), edge.lightened(.38))
+	if not small:
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				var rv := at + Vector2(sx * (radius - 6.0), sy * (radius - 6.0))
+				c.draw_circle(rv, 1.7, Color("3c2312"))
+				c.draw_circle(rv, 1.1, GOLD if selected else BRASS)
 	if selected:
 		for side in [-1, 1]:
 			c.draw_rect(Rect2(at + Vector2(side * 28 - 2, -5), Vector2(4, 10)), GOLD)
@@ -51,25 +58,28 @@ static func hearts(c: CanvasItem, pos: Vector2, ratio: float, recent: float, dan
 
 
 static func oxygen(c: CanvasItem, pos: Vector2, ratio: float, tint: Color) -> void:
-	# A segmented diving cylinder with a distinct valve remains legible
+	# A segmented brass-ringed diving cylinder with a distinct valve remains legible
 	# when oxygen and health are both in the red.
 	Dial.oxygen(c, pos + Vector2(11, 7))
 	var start := pos + Vector2(29, 0)
 	Dial.cut(c, Rect2(start - Vector2(4, 4), Vector2(204, 22)), INK, 5)
-	Dial.cut(c, Rect2(start - Vector2(2, 2), Vector2(200, 18)), Color("517688"), 4)
+	Dial.cut(c, Rect2(start - Vector2(2, 2), Vector2(200, 18)), BRASS_DIM, 4)
 	Dial.scale_bar(c, Rect2(start, Vector2(196, 14)), ratio, tint, 10)
-	c.draw_rect(Rect2(start + Vector2(199, 3), Vector2(4, 8)), INK)
-	c.draw_rect(Rect2(start + Vector2(199, 4), Vector2(2, 6)), BRASS)
+	c.draw_rect(Rect2(start + Vector2(199, 3), Vector2(5, 8)), INK)
+	c.draw_rect(Rect2(start + Vector2(199, 4), Vector2(3, 6)), BRASS)
+	c.draw_rect(Rect2(start + Vector2(200, 4), Vector2(1, 3)), GOLD)
 
 
 static func minimap(c: CanvasItem, area: Rect2, over: bool) -> void:
-	var line := Dial.CYAN if over else Color("6694a8")
-	Dial.cut(c, area.grow(6), INK, 8)
-	Dial.cut(c, area.grow(4), line, 7)
-	Dial.cut(c, area.grow(2), Color("0d1c32"), 6)
+	var line := Dial.CYAN if over else BRASS_DIM
+	Dial.cut(c, area.grow(7), INK, 9)
+	Dial.cut(c, area.grow(5), line, 8)
+	Dial.cut(c, area.grow(2), Color("0a172a"), 6)
 	for x in [area.position.x, area.end.x]:
 		for y in [area.position.y, area.end.y]:
 			var dx := 1 if x == area.position.x else -1
 			var dy := 1 if y == area.position.y else -1
-			c.draw_rect(Rect2(Vector2(x - 2 + 5 * dx, y - 3 * dy - 1), Vector2(6, 2)), BRASS)
-			c.draw_rect(Rect2(Vector2(x - 3 * dx - 1, y - 2 + 5 * dy), Vector2(2, 6)), BRASS)
+			c.draw_rect(Rect2(Vector2(x - 2 + 5 * dx, y - 3 * dy - 1), Vector2(7, 2)), GOLD if over else BRASS)
+			c.draw_rect(Rect2(Vector2(x - 3 * dx - 1, y - 2 + 5 * dy), Vector2(2, 7)), GOLD if over else BRASS)
+			c.draw_circle(Vector2(x + 2 * dx, y + 2 * dy), 2.0, Color("3c2312"))
+			c.draw_circle(Vector2(x + 2 * dx, y + 2 * dy), 1.2, GOLD)

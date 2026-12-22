@@ -49,43 +49,47 @@ func pose(coat: int, action: String, frame: int) -> void:
 	if action in ["stand", "walk", "jump", "cook", "serve"]:
 		draw_pose(action, t)
 		return
-	var swing := sin(t * TAU)
-	var bob := roundf(0.8 * swing)
+	var beat := t * TAU
+	var swing := sin(beat)
+	var bob := 1.05 * swing
 	begin(ORIGIN.x, ORIGIN.y - 65)
 	match action:
 		"jet", "swim", "fall":
-			# In air the knees trail the hip. Underwater a scissor kick
+			# In air the knees trail the hip via 2-bone IK. Underwater a scissor kick
 			# opposes the arm stroke. The glove holds a folded drill.
 			var glide:=action=="swim"
 			var burning:=action=="jet"
-			var c:=cos(t*TAU)
+			var c:=cos(beat)
 			var attitude:=.30 if glide else (.06 if burning else -.09)
-			var kick:=14.0 if glide else (4.5 if burning else 8.0)
+			var kick:=13.5 if glide else (4.5 if burning else 7.0)
 			var reach:=15.0 if glide else (7.0 if burning else 24.0)
-			leg(5,37,2+kick*swing,56+6*c,true,false,7)
-			leg(-6,38,-12-kick*swing,55-6*c,false,false,4)
-			begin(1,1+bob,attitude+.04*c)
-			pack(-16,23,false)
-			arm(10,23,17+5*c,26-reach*.3,23+5*c,32-reach+7*swing,-1)
+			var f_pitch := 0.38 if glide else (0.32 if burning else 0.24)
+			leg_ik(4.0, 37.5, 2.0 + kick * swing, 55.5 + 5.5 * c, true, false, f_pitch)
+			leg_ik(-5.0, 38.0, -11.0 - kick * swing, 55.0 - 5.5 * c, false, false, f_pitch)
+			begin(1, 1 + bob, attitude + .04 * c)
+			pack(-16, 23, false)
+			arm(10, 23, 17 + 5 * c, 26 - reach * .3, 23 + 5 * c, 32 - reach + 7 * swing, -1)
 			body(true)
-			head(true,(-.26 if glide else (-.20 if burning else .22))+.052*swing)
-			var hand:=Vector2(-15-5*c if glide else -19,35-6*swing if glide else (40+2*c if burning else 17+4*c))
-			drill(hand.x,hand.y,.45+.11*c if not burning else .32,true)
-			arm(-8,23,-17-4*c,28-4*swing,hand.x,hand.y,1)
+			head(true, (-.26 if glide else (-.20 if burning else .20)) + .048 * swing)
+			var hand:=Vector2(-15 - 5 * c if glide else -19, 35 - 6 * swing if glide else (40 + 2 * c if burning else 17 + 4 * c))
+			drill(hand.x, hand.y, .45 + .11 * c if not burning else .32, true)
+			arm(-8, 23, -17 - 4 * c, 28 - 4 * swing, hand.x, hand.y, 1)
 			end()
 		"land":
-			var v:=frame/float(STEPS-1)
-			var weight:=(1.0-smoothstep(.13,1,v))*(.76+.24*sin(v*TAU))
-			var settle:=9*weight
-			leg(6,37+settle,14,64,true,false,5)
-			leg(-6,37+settle,-14,64,false,false,4)
-			begin(0,settle,weight*.12)
-			pack(-16,25,false)
-			arm(9,23,16,26,17,34,-1)
+			# Smooth impact crouch -> elastic spring recovery to upright neutral (single-shot 0..23)
+			var v := frame / float(STEPS - 1)
+			var weight := (1.0 - smoothstep(0.08, 1.0, v)) * (0.82 + 0.18 * sin(v * PI))
+			var settle := 8.0 * weight
+			var stance := lerpf(6.5, 13.0, weight)
+			leg_ik(3.5, 38.5 + settle, stance, 64.0, true, false, 0.0)
+			leg_ik(-3.5, 38.5 + settle, -stance, 64.0, false, false, 0.0)
+			begin(0, settle, weight * 0.11)
+			pack(-16, 25, false)
+			arm(9, 23, 15.5, 26.5 + settle * 0.2, 17.5, 34.0, -1)
 			body(true)
-			head(true,.12*weight)
-			drill(9,35-weight*5,.22+.31*weight)
-			arm(-7,23,-5,33,9,35-weight*5,1)
+			head(true, 0.10 * weight)
+			drill(9.0, 35.0 - weight * 4.5, 0.24 + 0.28 * weight)
+			arm(-7, 23, -5.0, 33.0, 9.0, 35.0 - weight * 4.5, 1)
 			end()
 		"wave":
 			begin(0, 0, 0, true)
@@ -103,10 +107,10 @@ func pose(coat: int, action: String, frame: int) -> void:
 		"climb":
 			# The expedition already draws the line down to the rear winch.
 			# Keep only the visible segment next to the glove on the sprite.
-			leg(4, 38, 11, 57+swing*5, true, false, 6)
-			leg(-5, 38, -6, 59-swing*5, false, false, 7)
+			leg_ik(4, 38, 11, 56.5 + swing * 5, true, false, 0.18)
+			leg_ik(-5, 38, -6, 58.5 - swing * 5, false, false, 0.22)
 			pack(-17, 24, false)
-			arm(10, 23, 17, 20, 18, 12+swing*5, -1)
+			arm(10, 23, 17, 20, 18, 12 + swing * 5, -1)
 			body(true)
 			head(true, -0.12)
 			l("k", [-28,-18,-27,6,-25,23], 4)
@@ -118,8 +122,8 @@ func pose(coat: int, action: String, frame: int) -> void:
 		"aim":
 			# Leave the near arm off the atlas. Its joints follow the aim angle.
 			tether(-25, 29, 2)
-			leg(5, 39, 14, 64, true, false, 4)
-			leg(-4, 39, -14, 64, false, false)
+			leg_ik(4, 39, 13.5, 64, true, false, 0.0)
+			leg_ik(-4, 39, -13.5, 64, false, false, 0.0)
 			begin(1, 2+bob, 0.045)
 			pack(-15, 24, false)
 			arm(9, 23, 15, 28, 11, 34, -1)
@@ -138,29 +142,54 @@ func pose(coat: int, action: String, frame: int) -> void:
 			spark(-28, -15, "o5", 3)
 			spark(-22, -23, "g6", 2)
 			end()
-		"walk_free", "jump_free":
-			var jump := action == "jump_free"
-			var stride := 1.0 if jump else swing
-			var lift := cos(t*TAU)
-			bob = -absf(stride) * 2
-			leg(5,39+bob,5+stride*10,64-(8.0 if jump else maxf(0,lift)*7),true,false)
-			leg(-4,39+bob,-4-stride*9,64-maxf(0,-lift)*7,false,false)
-			begin(0,bob)
-			pack(-16,25,false)
-			arm(9,23,13+stride*4,30,18+stride*5,35-stride*6,-1)
+		"walk_free":
+			# Exact same ground-locked symmetrical 2-step gait as walk, with lively opposing free-arm swings!
+			var f_far := walk_foot(t + 0.5)
+			var f_near := walk_foot(t)
+			var double_beat := beat * 2.0
+			var w_bob := -1.1 - 2.2 * cos(double_beat - 0.32)
+			var lean := 0.07 + 0.024 * sin(double_beat)
+			var arm_drive := cos(beat - 0.15) # Opposes near leg forward/back cleanly
+			leg_ik(2.0, 38.0 + w_bob, f_far.x, f_far.y, true, false, f_far.z)
+			leg_ik(-2.0, 38.0 + w_bob, f_near.x, f_near.y, false, false, f_near.z)
+			begin(1.2, w_bob, lean)
+			pack(-16, 25, false)
+			# Far arm swings forward when near leg strides forward (opposing far leg)
+			var far_ex := 10.5 + 5.5 * arm_drive
+			var far_ey := 30.0 - 1.5 * absf(arm_drive)
+			var far_hx := 14.5 + 11.5 * arm_drive
+			var far_hy := 34.5 - 5.5 * maxf(0.0, arm_drive) - 2.0 * absf(arm_drive)
+			arm(9, 23, far_ex, far_ey, far_hx, far_hy, -1)
 			body(true)
-			head(true,-0.05*swing)
-			arm(-7,23,-6-stride*7,31,-4-stride*13,36-absf(stride)*4,1)
+			head(true, -lean * 0.72 + 0.032 * sin(double_beat - 0.75))
+			# Near arm swings opposite to near leg with crisp bent elbow follow-through
+			var near_ex := -7.5 - 6.0 * arm_drive
+			var near_ey := 31.0 - 1.2 * absf(arm_drive)
+			var near_hx := -4.5 - 12.5 * arm_drive
+			var near_hy := 36.0 - 5.5 * maxf(0.0, -arm_drive) - 2.2 * absf(arm_drive)
+			arm(-7, 23, near_ex, near_ey, near_hx, near_hy, 1)
+			end()
+		"jump_free":
+			var lift := swing * 1.4
+			leg_ik(3.0, 38.0 + lift * 0.4, 14.5, 51.5 + lift, true, false, 0.24)
+			leg_ik(-3.0, 38.5 + lift * 0.4, -14.5, 61.0 - lift, false, false, 0.36)
+			begin(0.5, -1.5 + lift * 0.5, -0.05)
+			pack(-17, 23, false)
+			arm(9, 23, 19.0, 20.0 - lift * 0.6, 25.0, 12.0 - lift, -1)
+			body(true)
+			head(true, -0.08 + 0.03 * swing)
+			arm(-7, 23, -15.0, 26.0 + lift * 0.4, -20.0, 18.0 + lift * 0.6, 1)
 			end()
 		_:
-			leg(-6, 39+bob, -8, 64, false, true)
-			leg(6, 39+bob, 8, 64, true, false)
-			begin(0,bob)
-			pack(-16,25,false)
-			arm(9,23,15,30,12,37,-1)
+			var breath := swing * 1.1
+			leg_ik(4.0, 39.0 + breath, 7.0, 64.0, true, false, 0.0)
+			leg_ik(-4.0, 39.0 + breath, -6.5, 64.0, false, false, 0.0)
+			begin(0, breath)
+			pack(-16, 25, false)
+			arm(9, 23, 14.5, 30.0 + breath * 0.4, 12.0, 36.5 + breath * 0.5, -1)
 			body(true)
-			head(true,0.035*swing)
-			arm(-7,23,-11,32,-6,38,1)
+			head(true, 0.03 * swing)
+			arm(-7, 23, -10.5, 32.0 + breath * 0.4, -6.0, 37.5 + breath * 0.5, 1)
 			end()
 	end()
 	assert(behind != null and stack.is_empty())

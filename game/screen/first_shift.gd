@@ -31,7 +31,7 @@ static func offer(host:Control)->void:
 		cue.free()
 		return
 	cue.name="FirstShift"
-	UI.place(host.hud,cue,Rect2(533,134,374,57))
+	UI.place(host.hud,cue,Rect2(533,152,374,54))
 
 
 func _choose(icon:String,caption:String,hotkey:String,go:Callable)->void:
@@ -60,13 +60,13 @@ func _process(dt:float)->void:
 
 
 func _ink(b:Button)->void:
-	var light:=Ink.Gold if b.is_hovered() else Ink.Aqua
+	var light:=Ink.Gold if b.is_hovered() else Ink.Brass
 	var glow:=.5+.5*sin(elapsed*4.) if Game.settings.motion and elapsed<6. else .4
-	var border:=PackedVector2Array([Vector2(1,28),Vector2(14,5),Vector2(358,5),Vector2(373,28),Vector2(358,51),Vector2(14,51)])
-	b.draw_colored_polygon(border,Color("0e2235f2"))
+	var border:=PackedVector2Array([Vector2(1,27),Vector2(14,4),Vector2(358,4),Vector2(373,27),Vector2(358,50),Vector2(14,50)])
+	b.draw_colored_polygon(border,Color("0b182af2"))
 	border.append(border[0])
-	b.draw_polyline(border,Color(light,.38+glow*.25),1.6,true)
-	UI.Cast.item(b,Vector2(32,28),symbol,2.4)
-	Ink.text(b,Vector2(55,36),prompt,21,Ink.White,227,UI.CENTER)
-	b.draw_style_box(UI.box(Color("1f3a4b"),Color(light,.7),6,1),Rect2(289,12,63,32))
-	Ink.text(b,Vector2(289,35),shortcut,18,light,63,UI.CENTER)
+	b.draw_polyline(border,Color(light,.58+glow*.28),1.8,true)
+	UI.Cast.item(b,Vector2(32,27),symbol,2.35)
+	Ink.text(b,Vector2(55,34),prompt,20,Ink.White,227,UI.CENTER)
+	b.draw_style_box(UI.box(Color("192d42"),Color(light,.78),6,1),Rect2(289,11,63,31))
+	Ink.text(b,Vector2(289,33),shortcut,17,Ink.Gold,63,UI.CENTER)

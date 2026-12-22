@@ -202,9 +202,11 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 	var blind := clampf((cam.y + pos.y + 10) / 410.0, 0, 1)
 	if blind > 0.0:
 		c.draw_texture_rect(Atlas.shade, Rect2(pos - Vector2(540, 540), Vector2(1080, 1080)),
-				false, Color(0.024, 0.036, 0.115, 0.65 * blind))
+				false, Color(0.022, 0.036, 0.105, 0.44 * blind))
 		if lamp_in_frame:
-			_glow(c, pos, 82, Color("ffce84"), 0.14 + 0.012 * sin(t * 3))
+			var flicker := 0.015 * sin(t * 3.2)
+			_glow(c, pos, 126, Color("ffca78"), 0.21 + flicker)
+			_glow(c, pos, 62, Color("fff0c8"), 0.14 + flicker * 0.7)
 	_emit(c, cam, clock, lit)
 	if _flora and _flora.has_method("illuminate"):_flora.illuminate(c,cam,clock)
 	_dust(mine, c, cam, clock)
@@ -330,7 +332,7 @@ func _vertex_tint(corner: Vector2i, _seed_id := -1) -> Color:
 		for v in range(-2, 2):
 			var z := _ledges.label(corner + Vector2i(u,v))
 			tone += Atlas.TERRAIN[z]
-	tone = Color((tone / 16.0).darkened(0.08), 1.0)
+	tone = Color((tone / 16.0).lightened(0.12), 1.0)
 	_tints[corner] = tone
 	return tone
 
@@ -487,6 +489,16 @@ func _terrain(c: CanvasItem, p: Vector2, b: Block, _mine) -> void:
 		return
 	if b.above and b.cell.y == 0:
 		_piece(c, p, 16 + (b.variation >> 6) % 4, b.zone)
+	elif b.above and b.kind not in ["obsidian", "dense"]:
+		var top_col: Color = Atlas.TERRAIN[b.habitat].lightened(0.38)
+		c.draw_rect(Rect2(p + Vector2(1, 0), Vector2(18, 1)), Color(top_col, 0.42))
+		c.draw_rect(Rect2(p + Vector2(2, 1), Vector2(16, 1)), Color(top_col.darkened(0.18), 0.24))
+	if b.left and b.kind != "obsidian":
+		c.draw_rect(Rect2(p + Vector2(0, 1), Vector2(1, 18)), Color(Atlas.TERRAIN[b.habitat].lightened(0.24), 0.28))
+	if b.right and b.kind != "obsidian":
+		c.draw_rect(Rect2(p + Vector2(19, 1), Vector2(1, 18)), Color("090e1c66"))
+	if b.below and b.kind != "obsidian":
+		c.draw_rect(Rect2(p + Vector2(0, 19), Vector2(20, 1)), Color("070c1878"))
 	if b.kind=="obsidian":
 		_glass(c,p,b)
 	if b.kind == "dense":
@@ -689,18 +701,20 @@ func _emit(c: CanvasItem, cam: Vector2, t: float, lit: PackedByteArray) -> void:
 		var col: Color = Atlas.LIGHT[kind]
 		var pulse := sin(t * 2.4 + point.variation % 128)
 		if kind == "lava":
-			_glow(c, p, 49, col, 0.39 + pulse * 0.08)
+			_glow(c, p, 54, col, 0.44 + pulse * 0.09)
 		elif kind == "water" or kind == "swamp":
-			_glow(c, p, 23, col, 0.18)
+			_glow(c, p, 26, col, 0.22)
 		else:
-			var intensity := 0.063 if kind in ["ore", "spice", "relic"] else 0.15
+			var intensity := 0.135 if kind in ["ore", "spice", "relic"] else 0.22
 			if point.visible_joints and kind != "gate":
-				intensity *= 0.67
-			_glow(c, p, 26, col, intensity + pulse * 0.044)
-			if pulse > 0.988 and kind == "crystal":
-				_r(c, p, -3, -4, 3, 1, col)
-				_r(c, p, -2, -5, 1, 3, col)
-				_r(c, p, -2, -4, 1, 1, Color.WHITE)
+				intensity *= 0.72
+			_glow(c, p, 31, col, intensity + pulse * 0.055)
+			if pulse > 0.94 and kind in ["crystal", "ore", "relic", "cap"]:
+				var ox := (point.variation % 7) - 3
+				var oy := ((point.variation >> 3) % 7) - 3
+				_r(c, p, ox - 2, oy, 5, 1, col.lightened(0.35))
+				_r(c, p, ox, oy - 2, 1, 5, col.lightened(0.35))
+				_r(c, p, ox, oy, 1, 1, Color.WHITE)
 
 
 func _dust(mine, c: CanvasItem, cam: Vector2, t: float) -> void:

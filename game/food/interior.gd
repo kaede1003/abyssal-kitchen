@@ -102,12 +102,15 @@ static func chairs(c: CanvasItem, rect: Rect2, style: int, seats: int) -> void:
 	var y: int = DECK[style] - 11
 	for i in range(seats):
 		var x := seat_x(i, seats, style)
-		_bar(c, p, scale, x - 10, y + 2, 21, 9, INK)
+		_bar(c, p, scale, x - 10, y + 2, 21, 10, INK)
 		_bar(c, p, scale, x - 8, y, 17, 4, INK)
 		_bar(c, p, scale, x - 9, y + 3, 19, 8, SEAT[style])
 		_bar(c, p, scale, x - 7, y + 1, 15, 2, TRIM[style])
+		_bar(c, p, scale, x - 6, y + 1, 11, 1, CREAM)
 		_bar(c, p, scale, x - 6, y + 4, 13, 6, PANEL[style])
-		_bar(c, p, scale, x - 5, y + 5, 11, 5, SEAT[style].darkened(.18))
+		_bar(c, p, scale, x - 5, y + 5, 11, 5, SEAT[style].darkened(.16))
+		_bar(c, p, scale, x - 8, y + 4, 1, 1, CREAM)
+		_bar(c, p, scale, x + 8, y + 4, 1, 1, CREAM)
 
 
 static func settings(c: CanvasItem, rect: Rect2, style: int, seats: int, heat: int, tags := false) -> void:

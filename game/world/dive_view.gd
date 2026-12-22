@@ -32,6 +32,9 @@ var _hostiles := Node2D.new()
 var _cable_layer: Lighting.Pass
 var _airborne:=false
 var _landing_at:=-1.0
+var _walk_phase:=0.0
+var _prev_actor_x:=0.0
+var _has_prev_actor:=false
 var _pilot: Lighting.Figure
 var survey_orb:=preload("res://game/world/survey_orb.gd").new()
 const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
@@ -153,6 +156,13 @@ func tick(dt: float) -> void:
 	if dive.grounded and _airborne:
 		_landing_at=dive.elapsed
 	_airborne=not dive.grounded and dive.vel.y>100 and not dive.wet()
+	if _has_prev_actor:
+		var dx_px := absf(dive.actor.x - _prev_actor_x)
+		if dive.grounded and not dive.climbing and not dive.submerged and dx_px > 0.005:
+			# Advance walk cycle strictly proportional to ground displacement (zero foot-sliding!)
+			_walk_phase = fposmod(_walk_phase + dx_px / (Cast.Robot.WALK_CYCLE_PX * 1.12), 1.0)
+	_prev_actor_x = dive.actor.x
+	_has_prev_actor = true
 	dive.rope.hose.advance(dive.rope, dt, dive.facing, dive.climbing, dive.suspended)
 	_focus = _focus.lerp(_target(), 1.0 - exp(-dt * (24.0 if dive.recovering else 10.0)))
 	var offset := Vector2(_rng.randf_range(-_shake, _shake), _rng.randf_range(-_shake, _shake))
@@ -796,6 +806,7 @@ func _diver(p: Vector2, t: float, c: CanvasItem) -> void:
 		Cast.Robot.draw(c,p,t,dive.facing,"aim",dive.firing_weapon,1.0,pitch,Cast.Robot.current_look(c))
 	else:
 		var action := "idle"
+		var clip_phase := -1.0
 		if dive.invincible > 0.6:
 			action = "hurt"
 		elif dive.drill_cell != dive.NONE:
@@ -810,11 +821,12 @@ func _diver(p: Vector2, t: float, c: CanvasItem) -> void:
 			action="fall" if dive.vel.y>38 else "jump"
 		elif t-_landing_at<.19 and t>=_landing_at:
 			action="land"
-			t-=_landing_at
+			clip_phase = clampf((t - _landing_at) / 0.19, 0.0, 0.999)
 		elif absf(dive.vel.x) > 7:
 			action = "walk"
+			clip_phase = _walk_phase
 		var pitch := atan2(dive.aim.y, absf(dive.aim.x))
-		Cast.chef(c, p, t, dive.facing, action, "drill", 1.0, pitch)
+		Cast.chef(c, p, t, dive.facing, action, "drill", 1.0, pitch, clip_phase)
 	if dive.invincible > 0.0 and sin(t * 37.0) > 0.0:
 		_pixel(c, p, -9, -17, 2, 5, RED)
 		_pixel(c, p, 8, -18, 2, 5, RED)
