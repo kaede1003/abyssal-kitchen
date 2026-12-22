@@ -291,11 +291,20 @@ static func foreground(events,d,c:CanvasItem,cam:Vector2,t:float)->void:
 				if is_next:
 					c.draw_arc(sp,9.0+pulse*1.5,0.0,TAU,20,Color(HONEY,.55+.35*pulse),1.0,true)
 					_spark(c,sp-Vector2(0,13.0+pulse*1.5),HONEY)
-			# 3 resonant progress pips floating cleanly above the central Ancient Tide Bell
+			# 3 resonant progress pips & v2.3 Hi-Bit Tide Bell (strip_tide_bell_3seal.png)
+			var lit_count := 0
+			for i in 3:
+				if i < lit.size() and int(lit[i]) != 0:
+					lit_count += 1
+			var bell_tex: Texture2D = preload("res://game/art/v23/props/strip_tide_bell_3seal.png")
+			var bell_fr := clampi(lit_count * 2 - (0 if lit_count == 0 else 1), 0, 5)
+			if lit_count == 3:
+				bell_fr = 4 + posmod(floori(t * 4.0), 2)
+			c.draw_texture_rect_region(bell_tex, Rect2(p - Vector2(18.0, 26.0), Vector2(36.0, 36.0)), Rect2(float(bell_fr) * 280.0, 0.0, 280.0, 280.0))
 			for i in 3:
 				var ok:bool=(i<lit.size() and int(lit[i])!=0)
-				c.draw_circle(p+Vector2(6*i-6,-18),2.0,LIME if ok else Color("3a5268"))
-				c.draw_arc(p+Vector2(6*i-6,-18),2.0,0.0,TAU,10,HONEY if ok else Color("7e9fb5"),.8,true)
+				c.draw_circle(p+Vector2(6*i-6,-22),2.0,LIME if ok else Color("3a5268"))
+				c.draw_arc(p+Vector2(6*i-6,-22),2.0,0.0,TAU,10,HONEY if ok else Color("7e9fb5"),.8,true)
 		"lens":
 			var goal:=0. if item.native else -PI*.5
 			for side in [-1,1]:

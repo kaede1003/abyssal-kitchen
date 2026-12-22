@@ -6,6 +6,62 @@ const Weapons=preload("res://game/art/weapon_art.gd")
 const Atlas = preload("res://game/art/robot/layout.gd")
 const SHEET: Texture2D = preload("res://game/art/robot/components.png")
 static var _resolved_sheet: Texture2D
+const V23_IDLE: Texture2D = preload("res://game/art/v23/chef/strip_chef_idle.png")
+const V23_RUN_DRILL: Texture2D = preload("res://game/art/v23/chef/strip_chef_run_drill.png")
+const V23_WALK_FREE: Texture2D = preload("res://game/art/v23/chef/strip_chef_walk_free.png")
+const V23_JETPACK: Texture2D = preload("res://game/art/v23/chef/strip_chef_jetpack.png")
+const V23_CLEAVER: Texture2D = preload("res://game/art/v23/chef/strip_chef_cleaver_slash.png")
+const V23_CLIMB: Texture2D = preload("res://game/art/v23/chef/strip_chef_climb.png")
+const V23_AIM: Texture2D = preload("res://game/art/v23/chef/strip_chef_aim.png")
+const V23_HURT: Texture2D = preload("res://game/art/v23/chef/strip_chef_hurt.png")
+const V23_COOK_0: Texture2D = preload("res://game/art/v23/diner/diner_chef_cook_0.png")
+const V23_COOK_1: Texture2D = preload("res://game/art/v23/diner/diner_chef_cook_1.png")
+const V23_HATS: Texture2D = preload("res://game/art/v23/chef/hats_4.png")
+static var _coat_cache: Dictionary = {}
+const COAT_PALETTES := [
+	[],
+	[Color(52.0/255.0, 134.0/255.0, 138.0/255.0), Color(222.0/255.0, 184.0/255.0, 108.0/255.0)],
+	[Color(164.0/255.0, 96.0/255.0, 52.0/255.0), Color(118.0/255.0, 66.0/255.0, 38.0/255.0)],
+	[Color(232.0/255.0, 166.0/255.0, 54.0/255.0), Color(178.0/255.0, 112.0/255.0, 34.0/255.0)],
+	[Color(244.0/255.0, 238.0/255.0, 218.0/255.0), Color(94.0/255.0, 176.0/255.0, 220.0/255.0)],
+	[Color(54.0/255.0, 62.0/255.0, 74.0/255.0), Color(72.0/255.0, 224.0/255.0, 206.0/255.0)],
+]
+
+static func _coat_tex(base_tex: Texture2D, coat: int, key: String) -> Texture2D:
+	if coat <= 0 or coat >= COAT_PALETTES.size():
+		return base_tex
+	var cache_id := key + "_" + str(coat)
+	if _coat_cache.has(cache_id):
+		return _coat_cache[cache_id]
+	var img := base_tex.get_image()
+	if img == null or img.is_empty():
+		return base_tex
+	var copy := img.duplicate() as Image
+	if copy.is_compressed():
+		copy.decompress()
+	copy.convert(Image.FORMAT_RGBA8)
+	var pal: Array = COAT_PALETTES[coat]
+	var body_c: Color = pal[0]
+	var acc_c: Color = pal[1]
+	var w := copy.get_width()
+	var h := copy.get_height()
+	for y in h:
+		for x in w:
+			var col := copy.get_pixel(x, y)
+			if col.a < 0.12:
+				continue
+			var lum := 0.299 * col.r + 0.587 * col.g + 0.114 * col.b
+			var is_cyan := (col.b > col.r + 0.08) and (col.g > col.r + 0.06)
+			var is_coral := (col.r > 0.51) and (col.r - col.b > 0.15) and (col.g < col.r * 0.85)
+			if is_coral:
+				var f := 0.50 + lum * 0.75
+				copy.set_pixel(x, y, Color(clampf(acc_c.r * f, 0.0, 1.0), clampf(acc_c.g * f, 0.0, 1.0), clampf(acc_c.b * f, 0.0, 1.0), col.a))
+			elif not is_cyan and lum > 0.36:
+				var f2 := 0.45 + lum * 0.72
+				copy.set_pixel(x, y, Color(clampf(body_c.r * f2, 0.0, 1.0), clampf(body_c.g * f2, 0.0, 1.0), clampf(body_c.b * f2, 0.0, 1.0), col.a))
+	var out_tex := ImageTexture.create_from_image(copy)
+	_coat_cache[cache_id] = out_tex
+	return out_tex
 
 # A review checkout can contain an old imported texture and the new rig.
 # Recover from the raw master once in a development tree. Exported games
@@ -60,71 +116,15 @@ static func _part(canvas: CanvasItem, index: int, tint := Color.WHITE) -> void:
 	canvas.draw_texture_rect_region(_resolved_sheet, Rect2(v[4], v[5], v[2], v[3]), Rect2(v[0], v[1], v[2], v[3]), tint)
 
 
-# Key light reaches the bent glass and copper cheek, leaving the lower
-# half in shadow. The moving highlight never crosses a pupil.
-static func _visor(c:CanvasItem, t:float, action:String, eye:int, flash:Color, power:float)->void:
-	var glint:=roundi(2.5*sin(t*2.6))
-	c.draw_rect(Rect2(-5,-7,7,1),Color("a8faf4",0.82))
-	c.draw_rect(Rect2(-4,-6,5,1),Color("f2fffe",0.92))
-	c.draw_rect(Rect2(-6,-5,2,2),Color("eafffa",0.88))
-	c.draw_rect(Rect2(3+glint,-8,6,1),Color("6ad0e0",0.76))
-	c.draw_rect(Rect2(4+glint,-7,3,1),Color("d6fdfa",0.58))
-	c.draw_rect(Rect2(-16,-4,4,2),Color("fff6ce"))
-	c.draw_rect(Rect2(-17,-2,2,5),Color("a0e3e8"))
-	c.draw_rect(Rect2(-14,0,3,3),Color("60f1ea"))
-	c.draw_rect(Rect2(-7,12,4,2),Color("90c6d0"))
-	c.draw_rect(Rect2(-3,13,3,1),Color("bee4ee"))
-	if eye==0:
-		for x in [4,14]:
-			c.draw_rect(Rect2(x-3,-2,6,7),Color("3de0cc",0.26))
-			c.draw_rect(Rect2(x-2,-1,4,5),MINT)
-			c.draw_rect(Rect2(x-1,-2,3,3),Color("edfff9"))
-			c.draw_rect(Rect2(x-1,-2,2,1),Color("ffffff"))
-			if action in ["shoot","dig"]:
-				var side:=1 if x==4 else -1
-				c.draw_rect(Rect2(x-2,-5,5,3),Color("0b1b2c"))
-				c.draw_rect(Rect2(x-2-side,-5,3,2),MINT)
-				c.draw_rect(Rect2(x-1+side,-4,2,2),MINT)
-	var bounce:=Color("308ca3").lerp(flash,power)
-	c.draw_rect(Rect2(16,6,3,2),bounce)
-	c.draw_rect(Rect2(18,2,2,4),bounce)
-	if power>0.0:
-		c.draw_rect(Rect2(11,8,6,2),Color(flash,power))
-		c.draw_rect(Rect2(18,-3,2,5),Color("fffcda",power))
-
-
-# The scarf has a stitched underside. Its free end trails the neck a few
-# beats later than the knot, staying behind the pack and the tether.
-static func _scarf(c:CanvasItem, t:float, pose:String, neck:Vector2)->void:
-	var running:=pose in ["walk","walk_free","swim","jet"]
-	var lift:=9.0 if pose=="fall" else -12.0 if pose=="jet" else 0.0
-	var speed:=12.5 if running else 5.4
-	var base:=neck+Vector2(-7,18)
-	for pass_id in 2:
-		for i in range(18,-1,-1):
-			var u:=i/18.0
-			var wave:=sin(t*speed-5.6*u)*(5.0 if running else 2.8)
-			var q:=(base+Vector2(-i*(2.35 if running else 1.91),u*(wave-lift)-sin(u*PI)*3.0)).round()
-			var h:=4 if i>16 else 7 if i>14 else 9
-			if pass_id==0:
-				c.draw_rect(Rect2(q-Vector2(1,4),Vector2(5,h+3)),INK)
-				continue
-			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,h)),Color("8d1c3c"))
-			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,h-2)),Color("d8343f"))
-			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,maxi(2,h-4))),Color("fa5a3b"))
-			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,2)),Color("ffc46b" if i<13 else "fff5b4"))
-			c.draw_rect(Rect2(q-Vector2(0,3),Vector2(4,1)),Color("fff6c9",0.55))
-			if i==14:c.draw_rect(Rect2(q-Vector2(0,2),Vector2(2,h-1)),Color("ffd47e"))
-
-
-static func _landing(c:CanvasItem,t:float)->void:
+static func _landing(c: CanvasItem, t: float) -> void:
 	for i in 6:
-		var u:=clampf((t-.013*(i%3))/.165,0.0,1.0)
-		if u<=0 or u>=1:continue
-		var side:=1 if i<3 else -1
-		var q:=Vector2(side*(15+(16+i%3*11)*u),-3-4*u*(1-u)*(6+i%3*5)).round()
-		c.draw_rect(Rect2(q,Vector2(6,3)),Color("98abb2",.65*(1-u)))
-		c.draw_rect(Rect2(q,Vector2(3,2)),Color("ffe6ae",1-u))
+		var u := clampf((t - 0.013 * (i % 3)) / 0.165, 0.0, 1.0)
+		if u <= 0.0 or u >= 1.0:
+			continue
+		var side := 1 if i < 3 else -1
+		var q := Vector2(side * (4 + (5 + i % 3 * 3) * u), -1 - 2 * u * (1 - u) * (2 + i % 3)).round()
+		c.draw_rect(Rect2(q, Vector2(2, 1)), Color("98abb2", 0.65 * (1 - u)))
+		c.draw_rect(Rect2(q, Vector2(1, 1)), Color("ffe6ae", 1 - u))
 
 
 static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: String, gear: String, size: float, aim: float, look: int, swing: float=-1.0, clip_phase: float=-1.0) -> void:
@@ -132,80 +132,150 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 	var coat := look / 16
 	var hat := look / 4 % 4
 	var eye := look % 4
-	var pose := _pose(action,gear)
-	var clip := CLIPS.find(pose)
-	var clock: float
-	if clip_phase >= 0.0:
-		if pose == "land":
-			clock = clampf(clip_phase, 0.0, 0.999) * float(Atlas.STEPS - 1)
-		else:
-			clock = fposmod(clip_phase, 1.0) * float(Atlas.STEPS)
+	var pose := _pose(action, gear)
+	var dir := -1.0 if facing < 0 else 1.0
+	var base_p := (p * 3.0).round() / 3.0
+	var cell_h := 35.5 * size
+	var cell_w := cell_h
+	var foot_ratio := 249.0 / 280.0
+	var squash := Vector2.ONE
+	var tint := Color.WHITE
+	var tex: Texture2D = V23_IDLE
+	var strip_key := "idle"
+	var frames := 4
+	var frame := 0
+	var is_cook := false
+	var show_hat_overlay := hat > 0
+	var draw_aim_tilt := 0.0
+
+	if pose == "cook":
+		is_cook = true
+		var cook_f := posmod(floori(t * 4.2), 2)
+		tex = V23_COOK_0 if cook_f == 0 else V23_COOK_1
+		strip_key = "cook0" if cook_f == 0 else "cook1"
+		frames = 1
+		frame = 0
+		show_hat_overlay = false
+	elif action == "shoot" and gear == "blade" and swing >= 0.0:
+		tex = V23_CLEAVER
+		strip_key = "cleaver"
+		frames = 6
+		frame = clampi(floori(clampf(swing, 0.0, 0.999) * 6.0), 0, 5)
+		cell_w = cell_h * 1.12
+		# Subtle lunge forward on active slash frames
+		base_p.x += dir * sin(clampf(swing, 0.0, 1.0) * PI) * 2.5 * size
+	elif pose in ["jet", "jump", "jump_free", "fall", "swim"]:
+		tex = V23_JETPACK
+		strip_key = "jet"
+		frames = 6
+		var rate := 11.0 if pose in ["jet", "swim"] else 6.5
+		frame = posmod(floori(t * rate), 6)
+		if pose == "fall":
+			frame = 4 + (posmod(floori(t * 4.0), 2))
+		# ZERO jump shrinkage: strictly constant body height across ground & airborne states!
+	elif pose == "walk":
+		tex = V23_RUN_DRILL
+		strip_key = "run_drill"
+		frames = 6
+		var u_walk := fposmod(clip_phase, 1.0) if clip_phase >= 0.0 else fposmod(t * 1.5, 1.0)
+		frame = clampi(floori(u_walk * 6.0), 0, 5)
+	elif pose == "walk_free":
+		tex = V23_WALK_FREE
+		strip_key = "walk_free"
+		frames = 6
+		var u_free := fposmod(clip_phase, 1.0) if clip_phase >= 0.0 else fposmod(t * 1.45, 1.0)
+		frame = clampi(floori(u_free * 6.0), 0, 5)
+	elif pose == "climb":
+		tex = V23_CLIMB
+		strip_key = "climb"
+		frames = 2
+		var u_climb := fposmod(clip_phase, 1.0) if clip_phase >= 0.0 else fposmod(t * 1.6, 1.0)
+		frame = clampi(floori(u_climb * 2.0), 0, 1)
+	elif pose == "hurt":
+		tex = V23_HURT
+		strip_key = "hurt"
+		frames = 2
+		frame = 1
+		tint = Color(2.0, 1.85, 1.85, 1.0)
+		squash = Vector2(1.06, 0.94)
+	elif pose == "land":
+		tex = V23_HURT
+		strip_key = "hurt"
+		frames = 2
+		frame = 0
+		var ul := clampf(clip_phase, 0.0, 1.0) if clip_phase >= 0.0 else 0.35
+		var sq := sin(ul * PI) * 0.14
+		squash = Vector2(1.0 + sq, 1.0 - sq)
+		_landing(canvas, ul * 0.18)
+	elif action == "dig":
+		tex = V23_RUN_DRILL
+		strip_key = "run_drill"
+		frames = 6
+		frame = 2 + (posmod(floori(t * 14.0), 2))
+		base_p.x += sin(t * 42.0) * 0.65 * size
+		draw_aim_tilt = clampf(aim, -0.55, 0.55) * 0.18
+	elif action in ["shoot", "aim", "reload"] and gear != "none" and gear != "drill":
+		tex = V23_AIM
+		strip_key = "aim"
+		frames = 2
+		frame = 1 if action == "shoot" and swing >= 0.0 and swing < 0.48 else 0
+		draw_aim_tilt = clampf(aim, -0.55, 0.55) * 0.18
+		if action == "shoot" and swing >= 0.0:
+			var kick := (1.0 - smoothstep(0.0, 0.45, swing)) * 2.2 * size
+			base_p.x -= dir * kick
 	else:
-		clock = t * FPS[clip]
-	var frame := clampi(floori(clock), 0, Atlas.STEPS - 1) if pose == "land" and clip_phase >= 0.0 else posmod(floori(clock), Atlas.STEPS)
-	var next_frame := mini(frame + 1, Atlas.STEPS - 1) if pose == "land" and clip_phase >= 0.0 else (frame + 1) % Atlas.STEPS
-	var row:Array=Atlas.FRAMES[clip*6+coat]
-	var body:Array=row[frame]
-	var future:Array=row[next_frame]
-	var u:=fposmod(clock,1.0)
-	var tint := Color("ff9693") if pose == "hurt" else Color.WHITE
-	if pose == "hurt" or (eye == 0 and fposmod(t,3.83) > 3.69):
-		eye = 4
-	var root := Transform2D(0.0, Vector2(-1 if facing < 0 else 1,1) * (size * 0.25), 0.0, (p*3.0).round()/3.0)
-	var shot:=action=="shoot" and swing>=0
-	var phase:=clampf(swing,0,1)
-	var blade:=gear=="blade"
-	var kick:=0.0
-	if shot:
-		# Shear about the soles so the heel remains planted under recoil.
-		var force:float={"pulse":.075,"scatter":.155,"lance":.119,"arc":.06}.get(gear,.085)
-		kick=force*(1.0-smoothstep(.05,.66,phase))-.021*sin(phase*PI)
-		if blade:kick=.067*cos(phase*PI)-.061*sin(phase*PI)
-		root.y+=root.x*kick
-	var glint:Color=Weapons.FLASH.get(gear,Color("ffad51") if blade else MINT)
-	var power:float=1.0-smoothstep(.0,.51,phase) if shot else 0.0
-	var neck:=Vector2(body[2],body[3]).lerp(Vector2(future[2],future[3]),u)
-	var pitch:=lerpf(body[4],future[4],u)*.001
-	if pose == "aim":
-		pitch += clampf(aim, -PI/2, PI/2)*0.12
-	canvas.draw_set_transform_matrix(root)
-	if body[5]==1 and gear!="none" and pose not in ["cook","serve","wave","climb"]:
-		_scarf(canvas,t,pose,neck)
-	_part(canvas,body[0],tint)
-	# Blue rim on the back-facing inlet and a rotating notch in the
-	# compressor cap. Follow the rigid pack in local torso coordinates.
-	if gear!="none" and pose in ["stand","walk","aim","fall","swim","jet"]:
-		var tilt:=0.0
-		var socket:=Vector2(-16,25)
-		match pose:
-			"aim":
-				tilt=.045
-				socket=Vector2(-15,24)
-			"jet","fall","swim":
-				var axis:=.30 if pose=="swim" else (.06 if pose=="jet" else -.09)
-				tilt=axis+.04*cos(frame*TAU/Atlas.STEPS)
-				socket=Vector2(-16,23)
-		canvas.draw_set_transform_matrix(root*Transform2D(tilt,neck+socket.rotated(tilt)))
-		canvas.draw_rect(Rect2(-12,-5,2,9),Color("85cfdc"))
-		canvas.draw_rect(Rect2(-11,-6,4,2),Color("d2f7f3"))
-		canvas.draw_rect(Rect2(-9,-3,2,6),Color("285568"))
-		canvas.draw_rect(Rect2(-9,-3,2,3),Color("69edfc"))
-		canvas.draw_rect(Rect2(-9,6,3,2),Color("6587b8"))
-		canvas.draw_rect(Rect2(-6,9,5,2),Color("76d2e5"))
-		var spin:=t*(7.0 if pose=="jet" else 3.0)
-		var valve:=(Vector2(-2,2)+Vector2.from_angle(spin)*6.5).round()
-		canvas.draw_rect(Rect2(valve-Vector2.ONE,Vector2(3,2)),Color("fff1bf"))
-		canvas.draw_rect(Rect2(-4,0,4,4),Color("54eaff"))
-		canvas.draw_rect(Rect2(-3,0,2,2),Color("e6ffff"))
-	canvas.draw_set_transform_matrix(root * Transform2D(pitch-kick*.46,neck))
-	_part(canvas,Atlas.HEADS[body[5]*5 + eye][coat*4 + hat],tint)
-	if body[5]==1 and gear!="none" and pose!="hurt":
-		_visor(canvas,t,action,eye,glint,power)
-	canvas.draw_set_transform_matrix(root)
-	_part(canvas,body[1],tint)
-	if pose=="land":_landing(canvas, clip_phase * 0.18 if clip_phase >= 0.0 else t)
-	if pose == "aim":
-		_armed(canvas,root,t,action,gear,aim,Atlas.TOOLS[coat],swing)
+		# Idle / stand / empty / serve / wave
+		tex = V23_IDLE
+		strip_key = "idle"
+		frames = 4
+		frame = posmod(floori(t * 2.8), 4)
+		var breath := sin(t * 3.1) * 0.018
+		squash = Vector2(1.0 - breath, 1.0 + breath)
+
+	var draw_tex := _coat_tex(tex, coat, strip_key)
+	var xf := Transform2D(draw_aim_tilt * dir, Vector2(dir * squash.x, squash.y), 0.0, base_p)
+	canvas.draw_set_transform_matrix(xf)
+
+	if is_cook:
+		var aspect := float(draw_tex.get_width()) / maxf(1.0, float(draw_tex.get_height()))
+		var ch := 30.0 * size
+		var cw := ch * aspect
+		canvas.draw_texture_rect(draw_tex, Rect2(-cw * 0.5, -ch * 0.94, cw, ch), false, tint)
+		canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
+		return
+
+	var src_w := 280.0
+	var src_h := 280.0
+	var src := Rect2(float(frame) * src_w, 0.0, src_w, src_h)
+	var dst := Rect2(-cell_w * 0.5, -cell_h * foot_ratio, cell_w, cell_h)
+	# Subtle grounded glow under boots when jetting
+	if pose == "jet":
+		var pulse := 0.55 + 0.35 * sin(t * 28.0)
+		canvas.draw_circle(Vector2(-3.0 * size, -1.5 * size), 5.5 * size, Color("ff9e42", pulse * 0.45))
+		canvas.draw_circle(Vector2(-3.0 * size, 1.5 * size), 3.6 * size, Color("72f2ff", pulse * 0.60))
+	canvas.draw_texture_rect_region(draw_tex, dst, src, tint)
+
+	# Hat customization overlay (hats 1..3 replace the top silhouette cleanly!)
+	if show_hat_overlay:
+		var h_src := Rect2(float(hat) * 128.0, 0.0, 128.0, 128.0)
+		var h_sz := 11.4 * size
+		var h_dst := Rect2(-h_sz * 0.50, -cell_h * 0.90, h_sz, h_sz)
+		canvas.draw_texture_rect_region(V23_HATS, h_dst, h_src, tint)
+
+	# Subtle visor twinkle glint on happy/star expressions
+	if pose != "hurt" and eye == 3 and sin(t * 5.0) > 0.35:
+		var gx := 2.6 * size
+		var gy := -18.5 * size
+		canvas.draw_line(Vector2(gx - 1.5 * size, gy), Vector2(gx + 1.5 * size, gy), Color("d6fffc"), 0.7 * size)
+		canvas.draw_line(Vector2(gx, gy - 1.5 * size), Vector2(gx, gy + 1.5 * size), Color("d6fffc"), 0.7 * size)
+
+	# Active drill contact muzzle glint while mining
+	if action == "dig":
+		_glint(canvas, Vector2(14.5 * size, -10.5 * size), Color("6cf2ff" if posmod(floori(t * 20.0), 2) == 0 else "ffd86b"), maxi(1, roundi(2.2 * size)))
+	elif action == "shoot" and gear in Weapons.TOOLS and gear != "blade" and swing >= 0.0 and swing < 0.38:
+		var gcol: Color = Weapons.FLASH.get(gear, MINT)
+		_glint(canvas, Vector2(16.0 * size, -11.5 * size), gcol, maxi(1, roundi(3.2 * size * (1.0 - swing / 0.38))))
+
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

@@ -119,7 +119,7 @@ func _ready()->void:
 	check(not lesson.visible and lesson.step==Step.DONE,"Return cue expires")
 	var low:=Lesson.new()
 	var length:float=d.rope.length
-	d.rope.length=d.rope.max_length-1.
+	d.rope.length=d.rope.reach+d.rope.reserve-1.
 	low.tick(d,DT,false)
 	check(low.short_line and low.step==Step.RETURN,"Short rope skips to return")
 	d.rope.length=length

@@ -322,31 +322,31 @@ func _broken_stall(age:float)->void:
 	_smoke_and_sparks(80,58,age)
 
 
+const VENDING_OK: Texture2D = preload("res://game/art/v23/props/vending_ok.png")
+const VENDING_BROKEN: Texture2D = preload("res://game/art/v23/props/vending_broken.png")
+
 func draw(canvas:CanvasItem,foot:Vector2,code:int,t:float,factor:float,broken_t:float=-1.0)->void:
 	c=canvas
 	kind=code
 	color=PAINT[code]
 	clock=t
-	var origin:=(foot-Vector2(80,137)*factor).round()
-	if broken_t>=0.0:
-		var settle:=clampf(broken_t/0.35,0.0,1.0)
-		var tilt:=(0.19 if code%2==0 else -0.17)*settle+sin(broken_t*38.0)*0.08*maxf(0.0,1.0-broken_t/0.45)
-		var sx:=1.0+0.12*sin(settle*PI)*maxf(0.0,1.0-broken_t/0.45)
-		var sy:=1.0-0.14*sin(settle*PI)*maxf(0.0,1.0-broken_t/0.45)
-		var pivot:=foot
-		var local_shift:=Transform2D(0.0,Vector2(-80*factor,-137*factor))
-		base=Transform2D(tilt,Vector2(sx*factor,sy*factor),0.0,pivot)*Transform2D(0.0,Vector2(-80,-137))
-		var _unused:=origin
-		var _unused2:=local_shift
+	var sz := 162.0 * factor
+	if broken_t >= 0.0:
+		var settle := clampf(broken_t / 0.35, 0.0, 1.0)
+		var tilt := (0.14 if code % 2 == 0 else -0.13) * settle + sin(broken_t * 36.0) * 0.06 * maxf(0.0, 1.0 - broken_t / 0.45)
+		var sx := 1.0 + 0.10 * sin(settle * PI) * maxf(0.0, 1.0 - broken_t / 0.45)
+		var sy := 1.0 - 0.12 * sin(settle * PI) * maxf(0.0, 1.0 - broken_t / 0.45)
+		base = Transform2D(tilt, Vector2(sx, sy), 0.0, foot)
 		c.draw_set_transform_matrix(base)
-		if kind in [0,2,5]:_broken_machine(broken_t)
-		else:_broken_stall(broken_t)
+		c.draw_texture_rect(VENDING_BROKEN, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false)
 		c.draw_set_transform(Vector2.ZERO)
-		c=null
+		base = Transform2D(0.0, Vector2.ONE * factor, 0.0, (foot - Vector2(80, 137) * factor).round())
+		c.draw_set_transform_matrix(base)
+		_smoke_and_sparks(80, 58, broken_t)
+		c.draw_set_transform(Vector2.ZERO)
+		c = null
 		return
-	base=Transform2D(0.0,Vector2.ONE*factor,0.0,origin)
-	c.draw_set_transform_matrix(base)
-	if kind in [0,2,5]:machine()
-	else:stall()
-	c.draw_set_transform(Vector2.ZERO)
-	c=null
+	var glow_col := color.lightened(0.20)
+	c.draw_texture_rect(_halo(), Rect2(foot + Vector2(-sz * 0.58, -sz * 1.02), Vector2(sz * 1.16, sz * 1.16)), false, Color(glow_col, 0.22))
+	c.draw_texture_rect(VENDING_OK, Rect2(foot.x - sz * 0.5, foot.y - sz * 0.90, sz, sz), false)
+	c = null

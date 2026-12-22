@@ -307,16 +307,12 @@ static func render(camp) -> void:
 	if not s.evening:
 		var open_btn := Ink.key(hud, Rect2(880, 694, 212, 86), camp._open_restaurant_check, open_tip, func(b: Button):
 			var hot := b.is_hovered()
-			var bg := Color("1a394cf2") if hot else Color("0d1f32ec")
-			var rim := Ink.Gold if hot else (Ink.Aqua if open_hour else Ink.Brass)
-			var st := UI.box(bg, rim, 12, 2 if (hot or open_hour) else 1)
-			st.anti_aliasing = true
-			st.corner_detail = 6
-			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
-			b.draw_line(Vector2(14, 2), Vector2(b.size.x - 14, 2), Color("ffe6b044"), 1.0)
-			UI.Cast.item(b, Vector2(36, 43), "dinner", 2.9)
-			Ink.text(b, Vector2(64, 48), open_label, 22, Ink.Gold if hot else (Ink.Aqua if open_hour else Ink.White), 136, UI.CENTER)
-			Ink.text(b, Vector2(64, 70), "N", 13, Color("d8b272aa"), 136, UI.CENTER, false)
+			var tex := UI.TEX_BTN_MINT_PRESSED if b.button_pressed else (UI.TEX_BTN_MINT_HOVER if hot else UI.TEX_BTN_MINT_IDLE)
+			b.draw_style_box(UI.nine_slice(tex, 14.0), Rect2(Vector2.ZERO, b.size))
+			var dy := 2.0 if b.button_pressed else 0.0
+			UI.Cast.item(b, Vector2(36, 43 + dy), "dinner", 2.9)
+			Ink.text(b, Vector2(60, 48 + dy), open_label, 22, Color("0a2028"), 138, UI.CENTER, false)
+			Ink.text(b, Vector2(60, 70 + dy), "N", 13, Color("0a2028bb"), 138, UI.CENTER, false)
 		)
 		open_btn.name = "OpenShop"
 		UI.swatch(hud, Rect2(1102, 700, 1, 74), Color("d9a65855"))

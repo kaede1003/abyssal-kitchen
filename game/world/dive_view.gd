@@ -233,9 +233,11 @@ func quake(power: float) -> void:
 func burst(p: Vector2, color: Color, count: int, force: float) -> void:
 	for i in count:
 		var angle := _rng.randf_range(-PI - 0.35, 0.35)
-		var v := Vector2.from_angle(angle) * force * _rng.randf_range(0.38, 1.3)
+		var dir := Vector2.from_angle(angle)
+		var v := dir * force * _rng.randf_range(0.38, 1.3)
+		var start := p + dir * _rng.randf_range(2.0, 5.5)
 		var tint := color.lerp(CREAM, _rng.randf() * 0.45).darkened(_rng.randf() * 0.18)
-		_pieces.append({"p": p, "life": _rng.randf_range(0.18, 0.48), "v": v,
+		_pieces.append({"p": start, "life": _rng.randf_range(0.18, 0.48), "v": v,
 			"size": mini(count, _rng.randi_range(1, 3)), "tint": tint, "g": 151.0})
 
 
@@ -468,6 +470,10 @@ func _draw_guardian(c: CanvasItem) -> void:
 			var prog := clampf(1.0 - float(field.get("forming", 0.0)) / total, 0.0, 1.0)
 			c.self_modulate = Color(0.68 + 0.32 * prog, 0.82 + 0.18 * prog, 1.0, clampf(0.30 + 0.70 * pow(prog, 1.15), 0.30, 1.0))
 			_beast(field.p - cam, dive.elapsed, field, c)
+			var cond_tex: Texture2D = preload("res://game/art/v23/creatures/strip_boss_condense.png")
+			var fr := clampi(floori(prog * 5.99), 0, 5)
+			var sz := 78.0 * (0.75 + 0.35 * prog)
+			c.draw_texture_rect_region(cond_tex, Rect2(field.p - cam - Vector2(sz * 0.5, sz * 0.62), Vector2(sz, sz)), Rect2(float(fr) * 280.0, 0.0, 280.0, 280.0), Color(1.0, 1.0, 1.0, 0.78 * (1.0 - prog * 0.35)))
 			return
 		c.self_modulate = Color.WHITE
 		_beast(field.p - cam, dive.elapsed, field, c)
@@ -524,11 +530,17 @@ func _draw_weapons(c: CanvasItem) -> void:
 		if bit.has("fluid"):continue
 		var p:Vector2=(bit.p-cam).round()
 		var side:=maxi(1,ceili(bit.size*minf(1.0,bit.life*7.0)))
-		if side>=2:_pixel(c,p,-1,-1,side+2,side+2,Color(INK,.75))
-		_pixel(c,p,0,0,side,side,bit.tint)
-		if side>=2:
-			_pixel(c,p,0,side-1,side,1,bit.tint.darkened(.35))
-			_pixel(c,p,0,0,1,1,CREAM)
+		if bit.tint.v > 0.80:
+			var a := minf(1.0, bit.life * 4.5)
+			var tail: Vector2 = p - Vector2(bit.v) * 0.022
+			c.draw_line(tail, p, Color(bit.tint, a), maxf(1.0, float(side) * 0.65))
+			_pixel(c, p, 0, 0, 1, 1, Color(CREAM, a))
+		else:
+			if side>=2:_pixel(c,p,-1,-1,side+2,side+2,Color(INK,.75))
+			_pixel(c,p,0,0,side,side,bit.tint)
+			if side>=2:
+				_pixel(c,p,0,side-1,side,1,bit.tint.darkened(.35))
+				_pixel(c,p,0,0,1,1,CREAM)
 
 
 func _draw_surface_fx(c: CanvasItem) -> void:

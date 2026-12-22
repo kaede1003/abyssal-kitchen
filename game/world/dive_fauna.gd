@@ -509,6 +509,7 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		Sound.fx("riposte")
 		dive.view.ring(dive.actor, Color("83ffef"), 24, 0.41)
 		dive.hud.float_text(dive.actor - Vector2(0, 12), "格挡", Color("83ffef"))
+		dive.trigger_hitstop(0.062)
 	var value := amount * (3 if weak else (2 if exposed or parry or riposte else 1))
 	if pulse and not boss and not impact:
 		value=Elites.Hunt.guard(self,m,value,at,contact_origin)
@@ -532,6 +533,7 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 				m.shed[section]=Chain.SPLIT_TIME
 				if not field:aftermath.begin(self,m,section)
 				var count:int=m.plates.count(0)
+				dive.trigger_hitstop(0.062)
 				dive.hud.float_text(at+Vector2.UP*18,"断甲" if count<6 else "颅甲暴露",Color("ffedaf"))
 				if count==Chain.COUNT and m.ward==0:
 					m.ward=1
@@ -567,12 +569,16 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 				m.stun = 0.68
 				m.echo = 0.0
 				m.state = "stun"
-	# The weapon leaves its own contact mark at the surface of the hit.
-	# Keep the large generic debris for environmental impacts.
+	# High-impact spark bursts and hitstop on weapon strikes.
 	if impact or (not pulse and not blade):
-		dive.view.burst(at, Color("ffd098"), 5, 38)
+		dive.view.burst(at, Color("ffd098"), 7, 44)
 	elif Game.settings.motion:
-		dive.view.burst(at, Color("ffdb9d"), 1, 38)
+		var critical := weak or exposed or riposte or parry
+		var spark_col := Color("8effec") if (weak or riposte) else Color("ffd66b")
+		dive.view.burst(at, spark_col, 16 if (critical or blade) else 10, 62 if critical else 46)
+		if critical or blade:
+			dive.view.ring(at, spark_col, 18.0, 0.22)
+			dive.trigger_hitstop(0.042)
 	dive.view.quake(1.5 if weak else 0.65)
 	var label_offset:=Vector2.UP*8
 	if m.elite:
@@ -621,7 +627,10 @@ func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 		dive.view.ring(m.p,Color("ffce61"),46,0.58)
 		dive.view.burst(m.p,Color("9afeff"),19,106)
 		Sound.fx("win")
-	if m.kind!="boss" and Game.settings.motion:dive.view.burst(m.p,Color("ffc576"),5,47)
+	if m.kind!="boss" and Game.settings.motion:
+		dive.view.burst(m.p, Color("ffd470"), 18, 72)
+		dive.view.ring(m.p, Color("ffd470"), 26.0, 0.30)
+		dive.trigger_hitstop(0.055)
 	Game.inc("kills")
 	if m.has("hearth"):
 		dive.hearth.fallen(m)

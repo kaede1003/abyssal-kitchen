@@ -45,6 +45,7 @@ var actor: Vector2:
 		return rope.center
 var vel := Vector2.ZERO
 var impact_lock := 0.
+var _hitstop := 0.0
 var facing := 1
 var hp: float
 var oxygen: float
@@ -547,12 +548,27 @@ func _finish(dead: bool) -> void:
 	Game.finish_dive(dead, deepest)
 
 
+func trigger_hitstop(duration: float) -> void:
+	# DEV_REPLAY_BEGIN
+	if Game.test_mode or Game.replay_playing or not Game.settings.motion:
+		return
+	# DEV_REPLAY_ELSE
+	# if Game.test_mode or not Game.settings.motion:
+	# 	return
+	# DEV_REPLAY_END
+	_hitstop = maxf(_hitstop, clampf(duration, 0.0, 0.09))
+
+
 func _physics_process(dt: float) -> void:
 	if finished or is_queued_for_deletion() or not card.is_empty():
 		return
 	if recovering:
 		if Game.replay_sink:Game.replay_sink.event("recall",[]) # DEV_REPLAY
 		_recall_step(dt)
+		return
+	if _hitstop > 0.0:
+		_hitstop = maxf(0.0, _hitstop - dt)
+		view.queue_redraw()
 		return
 	var keys := _controls()
 	advance(dt, keys.steer, keys.down, keys.winch, keys.mine, keys.shot, keys.assist)

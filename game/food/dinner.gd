@@ -534,8 +534,10 @@ func _service() -> void:
 		cards.append(card)
 		var pos := room.seat(i).round()
 		var tag := UI.label(layer, str(i + 1), Rect2(pos - Vector2(13, 14), Vector2(26, 28)), 17, UI.CREAM, UI.CENTER)
+		tag.visible = false
 		seat_tags.append(Art.soft(tag))
-		var amount := UI.label(layer, "", Rect2(pos - Vector2(36, 126), Vector2(72, 34)), 24, Art.BRIGHT, UI.CENTER)
+		var pay_pos: Vector2 = room._stage_pt(room._seat_x1120(i), 330.0)
+		var amount := UI.label(layer, "", Rect2(pay_pos - Vector2(36, 17), Vector2(72, 34)), 24, Art.BRIGHT, UI.CENTER)
 		payments.append(Art.soft(amount, .9))
 
 

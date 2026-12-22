@@ -2,6 +2,7 @@ extends RefCounted
 ## Stateful contact, ejecta and stress cracks. Velocity points away from
 ## the surface actually intersected by the bit. None of this is loot.
 const Outfit = preload("res://game/core/outfit.gd")
+const V23_TILES: Texture2D = preload("res://game/art/v23/tiles/abyss_tileset.png")
 const INK := Color("171932")
 const HOT := Color("ffad44")
 const WHITE := Color("fff4cc")
@@ -222,9 +223,16 @@ func shatter(d,cell:Vector2i,kind:String,blast:bool,eject:=Vector2.ZERO)->void:
 		_pulse=.118
 		_tint=tint
 		_next=0
+		if kind in HARD and d.has_method("trigger_hitstop"):
+			d.trigger_hitstop(0.048)
 
 
 func _fracture(c:CanvasItem,center:Vector2,tip:Vector2,inward:Vector2,tint:Color,ratio:float,alpha:=1.)->void:
+	# Hi-Bit glowing fracture crack tile overlay from abyss_tileset.png: (0,3) stage 1, (1,3) stage 2
+	var crack_col := 1 if ratio >= 0.52 else 0
+	var c_alpha := clampf((0.45 + 0.55 * ratio) * alpha, 0.0, 1.0)
+	c.draw_texture_rect_region(V23_TILES, Rect2(center - Vector2(10.0, 10.0), Vector2(20.0, 20.0)),
+		Rect2(float(crack_col) * 64.0, 192.0, 64.0, 64.0), Color(1.0, 1.0, 1.0, c_alpha * 0.92))
 	var tangent:=inward.orthogonal()
 	tip=tip.round()
 	center=center.round()
@@ -241,9 +249,7 @@ func _fracture(c:CanvasItem,center:Vector2,tip:Vector2,inward:Vector2,tint:Color
 			var start:Vector2=(tip+tangent*a.x+inward*a.y).round().clamp(lo,hi)
 			var end:Vector2=(tip+tangent*b.x+inward*b.y).round().clamp(lo,hi)
 			if start==end:continue
-			c.draw_line(start,end,Color(INK,alpha),2.6)
-			c.draw_line(start,end,Color(hot_col, (0.55 + 0.42 * ratio) * alpha), 1.2)
-			c.draw_line(start+tangent,end+tangent,Color(Color("fff6cc"), 0.52 * ratio * alpha), 0.8)
+			c.draw_line(start,end,Color(hot_col, (0.48 + 0.40 * ratio) * alpha), 1.0)
 
 
 func draw(c:CanvasItem,d,cam:Vector2)->void:

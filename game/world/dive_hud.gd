@@ -11,13 +11,13 @@ const Enamel = preload("res://game/world/dive_enamel.gd")
 const Lesson = preload("res://game/world/dive_lesson.gd")
 const ShellDock = preload("res://game/world/shell_dock.gd")
 const BossDial = preload("res://game/world/encounter_meter.gd")
-const WINCH := Vector2(1171, 163)
-const MINI := Rect2(1224, 111, 191, 106)
-const HEALTH := Rect2(1032, 12, 306, 39)
-const AIR := Rect2(1032, 51, 306, 40)
-const MAGAZINE := Rect2(20, 96, 160, 39)
+const WINCH := Vector2(1170, 72)
+const MINI := Rect2(1224, 16, 194, 108)
+const HEALTH := Rect2(100, 16, 304, 36)
+const AIR := Rect2(100, 58, 304, 36)
+const MAGAZINE := Rect2(100, 102, 168, 36)
 const BOSS := Rect2(394, 709, 652, 84)
-const FACE := Vector2(1384, 52)
+const FACE := Vector2(54, 54)
 const MEDALS := Vector2(1150, 758)
 const LoadMeter = preload("res://game/world/dive_load_meter.gd")
 const MAP := Vector2(52, 758)
@@ -219,10 +219,10 @@ func setup(screen) -> void:
 	UI.place(_rail, survey, UI.RECT, Control.MOUSE_FILTER_PASS)
 	_last_weapon = Game.s.weapon
 	_target("health", HEALTH)
-	if "support" in dive and dive.support.kit>=0:_target("aux",Rect2(20,96,233,39))
+	if "support" in dive and dive.support.kit>=0:_target("aux",Rect2(100,102,233,39))
 	_target("air_stat", AIR)
 	_round("chef", FACE, 42, dive.toggle_card.bind("chef"))
-	_target("position", Rect2(1218, 223, 203, 39), dive.toggle_card.bind("map"))
+	_target("position", Rect2(1218, 136, 204, 38), dive.toggle_card.bind("map"))
 	_target("minimap", MINI.grow(6), dive.toggle_card.bind("map"))
 	_round("rope", WINCH, 39, dive.jet_tap)
 	_round("map", MAP, 30, dive.toggle_card.bind("map"))
@@ -244,8 +244,8 @@ func setup(screen) -> void:
 	_target("magazine", MAGAZINE, dive.reload_weapon)
 	_target("boss", BOSS)
 	if "free_guard" in dive.fauna and dive.fauna.free_guard.enabled:
-		_target("conch", Rect2(20, 110, 79, 46), dive.summon_guard)
-		_target("conch_target", Rect2(101, 110, 204, 46), dive.cycle_guard)
+		_target("conch", Rect2(100, 148, 79, 46), dive.summon_guard)
+		_target("conch_target", Rect2(181, 148, 204, 46), dive.cycle_guard)
 	var dial := preload("res://game/ui/celestial_dial.gd").new()
 	dial.setup("dive", false, false, 1)
 	dial.menu_requested.connect(func(): Game.menu_requested.emit("pause"))
@@ -268,7 +268,7 @@ func _swap() -> void:
 
 
 func _tool_at(i: int) -> Vector2:
-	return Vector2(51 + 68 * i, 54)
+	return Vector2(576 + 72 * i, 660 if _in_battle else 754)
 
 
 func _register(id: String, target: Control) -> void:
@@ -417,7 +417,7 @@ func _guard_tools(dt:float)->void:
 	elif _active not in ["conch","conch_target"]:
 		_shell_time=maxf(0.,_shell_time-dt)
 	var shown:bool=_shell_time>0. and dive.fauna.free_guard.unlocked()
-	var y:=96.
+	var y:=102.
 	if _regions.magazine.visible or dive.fauna.rhythm.left>0.:y+=46.
 	if _regions.has("aux"):y+=46.
 	for id in ["conch","conch_target"]:
@@ -437,9 +437,13 @@ func tick(dt: float) -> void:
 	_regions.magazine.visible=Game.Arsenal.Magazines.FEEDS.has(Game.s.weapon)
 	if _regions.has("aux"):
 		var busy: bool = _regions.magazine.visible or dive.fauna.rhythm.left > 0.
-		_regions.aux.position.y = 142.0 if busy else 96.0
+		_regions.aux.position.y = 148.0 if busy else 102.0
 	_opponent = _encounter()
 	_in_battle = _has_boss()
+	for i in TOOLS.size():
+		var tid: String = TOOLS[i]
+		if _regions.has(tid):
+			_regions[tid].position = _tool_at(i) - Vector2.ONE * 32.0
 	_lesson.tick(dive,dt,_in_battle)
 	_guard_tools(dt)
 	# Meter snapshots from the reef/convoy are new dictionaries every
@@ -525,7 +529,7 @@ func _rhythm() -> void:
 		return
 	var ratio := clampf(r.left / r.GRACE, 0.0, 1.0)
 	var tone: Color = r.FINISH if r.streak >= 2 else r.COUNTER
-	var box := Rect2(188 if _regions.magazine.visible else 20, 97, 167, 36)
+	var box := Rect2(276 if _regions.magazine.visible else 100, 102, 167, 36)
 	var at := box.position + Vector2(0, 18)
 	Dial.cut(self, box, Color("081526e2"), 7)
 	Dial.caption(self, at + Vector2(33, 0), "连击", 15, Color("cde2ec"), 2)
@@ -546,12 +550,11 @@ func _vitals() -> void:
 	var hp := clampf(float(dive.hp) / dive.hp_max, 0.0, 1.0)
 	var scarce := hp <= .2
 	var low: bool = dive.oxygen <= 25.0
-	Dial.shadow(self, Vector2(1228, 48), Vector2(594, 142), Color("071225e8"))
-	Enamel.hearts(self, Vector2(1035, 20), hp, _health_tail, scarce)
-	Enamel.oxygen(self, Vector2(1035, 62), dive.oxygen / dive.air_max, ALERT if low else Dial.CYAN)
-	Dial.readout(self, Vector2(1332, 31), str(ceili(dive.hp)), figure_px(25), ALERT if scarce else (Dial.CORAL if _active == "health" else Dial.WHITE), HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(1319, 68), str(ceili(dive.oxygen)), figure_px(23), ALERT if low else (Dial.CYAN if _active == "air_stat" else Dial.WHITE), HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(1327, 71), "s", 18, Dial.CYAN)
+	Enamel.hearts(self, Vector2(102, 18), hp, _health_tail, scarce)
+	Enamel.oxygen(self, Vector2(102, 60), dive.oxygen / dive.air_max, ALERT if low else Dial.CYAN)
+	Dial.readout(self, Vector2(372, 34), str(ceili(dive.hp)), figure_px(21), ALERT if scarce else (Dial.CORAL if _active == "health" else Dial.WHITE), HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(358, 76), str(ceili(dive.oxygen)), figure_px(19), ALERT if low else (Dial.CYAN if _active == "air_stat" else Dial.WHITE), HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(364, 77), "s", 16, Dial.CYAN)
 	Dial.portrait(self, FACE, int(Game.s.get("look", 0)), _active == "chef")
 
 
@@ -563,18 +566,19 @@ func _bearing() -> void:
 	var color := ALERT if amount >= 0.97 else (Dial.SEA if dive.suspended else Color("ffcb73"))
 	Enamel.minimap(self, MINI, _active == "minimap")
 	_pocket.draw(self, dive, MINI)
-	Dial.shadow(self, Vector2(1320, 240), Vector2(304, 62), Color("071223e0"))
-	var label_px := L10n.fit(UI.FONT, L10n.t(title), 115, figure_px(18), 10)
-	Dial.readout(self, Vector2(1223, 242), title, label_px, Color("ceebf5") if _active != "position" else Dial.CYAN, HORIZONTAL_ALIGNMENT_LEFT)
-	Dial.readout(self, Vector2(1394, 240), str(dive.depth), figure_px(23), Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(1407, 242), "m", 17, Dial.FG)
-	draw_circle(WINCH, 35, Color("081428cf"))
+	var plaque := Rect2(1218, 136, 204, 38)
+	draw_style_box(UI.nine_slice(UI.TEX_FRAME_BRASS, 10.0, Color(1.1, 1.05, 0.95, 1.0) if _active == "position" else Color.WHITE), plaque)
+	var label_px := L10n.fit(UI.FONT, L10n.t(title), 112, figure_px(17), 10)
+	Dial.readout(self, Vector2(1228, 155), title, label_px, Color("ffecc2") if _active != "position" else Dial.CYAN, HORIZONTAL_ALIGNMENT_LEFT)
+	Dial.readout(self, Vector2(1394, 155), str(dive.depth), figure_px(21), Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(1402, 156), "m", 16, Enamel.GOLD)
+	draw_circle(WINCH, 35, Color("101724e6"))
 	if _active == "rope":
-		Dial.shadow(self, WINCH, Vector2(113, 113), Color("64e8ed36"))
+		Dial.shadow(self, WINCH, Vector2(113, 113), Color("ffd17838"))
 	var start := PI * 0.72
 	var arc := PI * 1.56
 	draw_arc(WINCH, 31, start, start + arc, 64, Color("061222a2"), 8.5, true)
-	draw_arc(WINCH, 31, start, start + arc, 64, Color("627187"), 4.2, true)
+	draw_arc(WINCH, 31, start, start + arc, 64, Enamel.BRASS_DIM, 4.2, true)
 	draw_arc(WINCH, 31, start, start + arc * maxf(0.002, amount), maxi(4, ceili(amount * 64)), color, 4.6, true)
 	draw_circle(WINCH + Vector2.from_angle(start + amount * arc) * 31.0, 2.5, color)
 	Cast.item(self, WINCH, "rope", 3.65 if _active == "rope" else 3.45)
@@ -584,13 +588,13 @@ func _bearing() -> void:
 	if fuel>0:draw_arc(WINCH,24,PI*.82-PI*.64*fuel,PI*.82,32,tint,3.5,true)
 	if fuel<.999 or _active=="rope":
 		var label:="喷气   %.2f s"%dive.jet_fuel
-		var r:=Rect2(1187,269,226,37)
-		Dial.backing(self,r,11.)
-		Dial.readout(self,Vector2(1257,287),label,L10n.fit(UI.FONT,L10n.t(label),130,figure_px(17)),tint)
+		var r:=Rect2(1188,180,228,36)
+		draw_style_box(UI.nine_slice(UI.TEX_FRAME_BRASS, 10.0), r)
+		Dial.readout(self,Vector2(1258,198),label,L10n.fit(UI.FONT,L10n.t(label),128,figure_px(16)),tint)
 		var x:=1334.
-		draw_rect(Rect2(x,284,67,7),Color("365167"))
-		draw_rect(Rect2(x,284,67*fuel,7),tint)
-		if dive.jet_delay>0. and dive.grounded:draw_rect(Rect2(x,284,2,7),Dial.WARM)
+		draw_rect(Rect2(x,195,67,7),Color("253447"))
+		draw_rect(Rect2(x,195,67*fuel,7),tint)
+		if dive.jet_delay>0. and dive.grounded:draw_rect(Rect2(x,195,2,7),Dial.WARM)
 
 
 func _tool(id: String, icon: String, at: Vector2, size: float, selected := false) -> void:
@@ -639,6 +643,8 @@ func _shortcut(at:Vector2, index:int, selected:bool)->void:
 
 func _equipment() -> void:
 	_magazine()
+	var dock_y := _tool_at(0).y - 38.0
+	draw_style_box(UI.nine_slice(UI.TEX_FRAME_BRASS, 14.0), Rect2(534, dock_y, 372, 76))
 	for i in TOOLS.size():
 		var id: String = TOOLS[i]
 		var key: String = Game.s.weapon if id == "weapon" else id
@@ -684,9 +690,9 @@ func _status() -> void:
 	if dive.ambience.corrosion>0 and not dive.recovering:
 		var burn:="毒水" if dive.ambience.liquid_contact else "毒雾"
 		var hue:=Color("d8ef81")
-		Dial.backing(self,Rect2(386,35,196,36),12.)
+		draw_style_box(UI.nine_slice(UI.TEX_FRAME_BRASS, 10.0), Rect2(414,24,172,36))
 		var poison:=burn+"  −%d / 秒"%dive.ambience.corrosion
-		Dial.readout(self,Vector2(484,52),poison,L10n.fit(UI.FONT,L10n.t(poison),182,figure_px(19)),hue)
+		Dial.readout(self,Vector2(500,42),poison,L10n.fit(UI.FONT,L10n.t(poison),156,figure_px(17)),hue)
 	if dive.recovering:
 		line = "返航中"
 		tint = Dial.SEA
@@ -709,7 +715,8 @@ func _status() -> void:
 		tint = Dial.WARM
 	if not line.is_empty():
 		var px := L10n.fit(UI.FONT, L10n.t(line), 670 if _in_battle else 810, figure_px(21))
-		Dial.caption(self, Vector2(720, 90 if _in_battle else 666), line, px, tint, 7)
+		var banner_y := 168.0 if _in_battle else (626.0 if _lesson.visible else 676.0)
+		Dial.caption(self, Vector2(720, banner_y), line, px, tint, 7)
 
 
 # Keep the face, the cable and telegraphs visible at automatic fire rates.
@@ -801,11 +808,14 @@ func _floaters() -> void:
 		var u: float = note.age / note.life
 		var alpha := 1.0 - smoothstep(.64, 1.0, u)
 		var px := figure_px(note.get("size", 19))
+		var pop := 1.0
 		if note.has("size"):
 			if Game.settings.motion:
 				point.x += note.drift * (.23 + u)
 				point.y -= 35 + 79 * (1.0 - pow(1.0 - u, 2.5))
-				px += roundi(6.0 * (1.0 - smoothstep(.0, .24, u)))
+				var pop_t := clampf(note.age / 0.12, 0.0, 1.0)
+				pop = lerpf(1.38, 1.0, 1.0 - pow(1.0 - pop_t, 2.0))
+				px = roundi(px * pop)
 			else:
 				point.x += note.drift * .55
 				point.y -= 52
@@ -816,11 +826,12 @@ func _floaters() -> void:
 		var half := Vector2(width * .5 + 5, px * .54 + 3)
 		point.x = clampf(point.x, half.x + 7, 1433 - half.x)
 		var top := 30.0
-		if point.x - half.x < 368: top = 201.0 if _regions.has("aux") else 162.0
-		if point.x - half.x < 310 and _regions.has("conch") and _regions.conch.visible:
+		if point.x - half.x < 415: top = 196.0 if _regions.has("aux") else 150.0
+		if point.x - half.x < 415 and _regions.has("conch") and _regions.conch.visible:
 			top = maxf(top, _regions.conch.position.y + 52)
-		if point.x + half.x > 1020: top = 314.0 if dive.jet_fuel < dive.JET_CAPACITY else 266.0
-		var bottom := 692.0 if _in_battle else 780.0
+		if point.x + half.x > 1120: top = 224.0 if dive.jet_fuel < dive.JET_CAPACITY else 184.0
+		if point.x + half.x > 590 and point.x - half.x < 850: top = maxf(top, 152.0)
+		var bottom := 612.0 if _in_battle else 706.0
 		if point.x - half.x < 161 or point.x + half.x > 1205: bottom = minf(716, bottom)
 		var rect := _place_note(Rect2(point - half, half * 2.0), occupied, top)
 		if rect.end.y > bottom: continue

@@ -7,6 +7,7 @@ const Atlas = preload("res://game/world/cavern_atlas.gd")
 const Horizon = preload("res://game/world/horizon.gd")
 const Echoes = preload("res://game/world/echoes.gd")
 const WING = preload("res://game/art/strata/mirages.png")
+const CAVERN_BG: Texture2D = preload("res://game/art/v23/stages/stage_02_abyss_cavern.jpg")
 const VIEW := Vector2(480, 270)
 const SPRITE := Vector2(32, 24)
 const TINT := [
@@ -76,6 +77,12 @@ func paint(c: CanvasItem, cam: Vector2, mine, player: Vector2, t: float) -> void
 	var center := cam + VIEW * 0.5
 	var time := t if motion else 0.0
 	horizon.draw(c,cam,eye,_anchor,seed_id,climate)
+	# Slow-scrolling Hi-Bit v2.3 cavern parallax backdrop (stage_02_abyss_cavern.jpg)
+	var bg_tint := tint_at(eye).lerp(Color("a4b8cc"), 0.55)
+	var px := -fposmod(cam.x * 0.18, 480.0)
+	var py := -fposmod(cam.y * 0.12, 270.0)
+	for ox in [px, px + 480.0]:
+		c.draw_texture_rect(CAVERN_BG, Rect2(ox, py * 0.25 - 12.0, 480.0, 310.0), false, Color(bg_tint, 0.42))
 	echoes.paint(c,center,_anchor,horizon.weights(center),seed_id,time,TINT)
 	if Atlas.halo and cam.y < 260:
 		var sun := clampf(1.0 - maxf(center.y, 0.0) / 340, 0.0, 1.0)

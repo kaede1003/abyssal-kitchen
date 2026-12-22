@@ -41,17 +41,14 @@ func back() -> void:
 		owner_game.close_menu()
 
 func _pause() -> void:
-	var p := Ink.backplate(self, Rect2(490, 184, 460, 442), 0.94)
-	UI.label(p, "旅程暂停", Rect2(40, 28, 380, 56), 34, Ink.Gold, UI.CENTER)
-	UI.swatch(p, Rect2(56, 94, 348, 2), Color("dfaa5c55"))
-	Ink.main(p, Rect2(74, 118, 312, 66), "ship", "继续游戏", back, "返回  Esc")
-	var row_y := 204
-	Ink.link(p, Rect2(104, row_y, 260, 58), "options", "游戏设置", draw_page.bind("settings"), "声音、画面与语言")
-	row_y += 66
-	Ink.link(p, Rect2(104, row_y, 260, 58), "ship", "保存并返回标题", owner_game.return_title, "保存当前航行")
-	row_y += 66
+	var p := Ink.backplate(self, Rect2(490, 178, 460, 454), 0.96)
+	UI.label(p, "旅程暂停", Rect2(40, 26, 380, 56), 34, Ink.Gold, UI.CENTER)
+	UI.swatch(p, Rect2(56, 90, 348, 2), Color("dfaa5c66"))
+	UI.button(p, "继续游戏", Rect2(64, 114, 332, 64), back, "primary", 24)
+	UI.button(p, "游戏设置", Rect2(64, 198, 332, 58), draw_page.bind("settings"), "default", 22)
+	UI.button(p, "保存并返回标题", Rect2(64, 274, 332, 58), owner_game.return_title, "default", 22)
 	if not OS.has_feature("web"):
-		Ink.link(p, Rect2(104, row_y, 260, 58), "moon", "退出游戏", draw_page.bind("quit"), "保存并退出", Ink.Fog)
+		UI.button(p, "退出游戏", Rect2(64, 350, 332, 58), draw_page.bind("quit"), "danger", 22)
 
 func _exit_dialog() -> void:
 	var p := Ink.backplate(self,Rect2(410,249,620,312),.94)

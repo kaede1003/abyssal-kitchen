@@ -66,17 +66,18 @@ func use(d,cell:Vector2i)->bool:
 		return true
 	return false
 
+const MUSHROOM_PROP: Texture2D = preload("res://game/art/v23/props/mushroom_prop.png")
+const CRYSTAL_PROP: Texture2D = preload("res://game/art/v23/props/crystal_prop.png")
+
 func paint(c:CanvasItem,d,cam:Vector2,t:float)->void:
 	for i in beds.size():
 		var pos:Vector2=(d.center_of(beds[i])-cam).round()
 		if not Rect2(-24,-24,528,318).has_point(pos) or not d.surveyed(beds[i]):continue
 		var col:Color=LIGHT[i]
-		for side in [-1,1]:
-			for j in 4:
-				c.draw_rect(Rect2(pos+Vector2(side*(j*2+3)-2,7-j),Vector2(4,3)),col.darkened(.62-j*.065))
 		if not available(i):continue
-		for radius in [22,15,10]:c.draw_circle(pos,radius,Color(col,.09))
-		Cast.item(c,pos,IDS[i],1.32)
+		for radius in [24,16,10]:c.draw_circle(pos,radius,Color(col,.11))
+		var ptex: Texture2D = CRYSTAL_PROP if i == 0 else MUSHROOM_PROP
+		c.draw_texture_rect(ptex, Rect2(pos - Vector2(14.0, 18.0), Vector2(28.0, 28.0)), false, Color.WHITE.lerp(col, 0.25))
 		for j in 6:
 			var dy:=fposmod(t*10+j*5.3,26)
 			var drift:=roundf(10*sin(j*9+t))

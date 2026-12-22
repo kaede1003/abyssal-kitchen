@@ -107,9 +107,15 @@ static func _contact(c:CanvasItem,p:Vector2,axis:Vector2,e:Dictionary,u:float,fa
 	var r:=radius*(.44+.78*travel)
 	var core:=1-smoothstep(.0,.58,u)
 	if core>.01:
-		c.draw_arc(p, r * 0.92, 0.0, TAU, 24, Color(gold if strong else col, core * 0.72), 1.6 if strong else 1.1, true)
-		Stage.dot(c,p,2.35*core,col)
-		Stage.dot(c,p,1.35*core,light)
+		var cross_r:=r*(1.35 if strong else 1.0)
+		var star_col:=gold if strong else col
+		for k in 4:
+			var sdir:=axis.rotated(k*PI*0.5+0.22)
+			var slen:=cross_r*(1.15 if k%2==0 else 0.85)*core
+			_spike(c,p,sdir*slen,slen*(0.18 if strong else 0.14),Color(star_col,core))
+			_spike(c,p,sdir*slen*0.72,slen*0.08,Color(IVORY,core))
+		Stage.dot(c,p,2.6*core,star_col)
+		Stage.dot(c,p,1.5*core,light)
 	if strong:
 		# Four gold chips break away only on confirmed amplified damage,
 		# a timed parry or the killing blow.

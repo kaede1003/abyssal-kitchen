@@ -152,6 +152,16 @@ static func _draw_mesh_part(
 ## Main world-space Live2D visitor draw call.
 ## `foot_pos` is the screen anchor at the visitor's feet; `disp_h` is desired height in canvas px.
 ## `look_x` ∈ [-1, 1] drives Live2D head/eye gaze tracking toward the nearby Chef!
+const V23_VISITOR_TEX := {
+	"caravan_trader": preload("res://game/art/v23/visitors/strip_gulu_merchant.png"),
+	"caravan_jelly": preload("res://game/art/v23/visitors/strip_octopus_trader.png"),
+	"caravan_mystic": preload("res://game/art/v23/visitors/npc_mystic.png"),
+	"quest_courier": preload("res://game/art/v23/visitors/npc_avian.png"),
+	"quest_scholar": preload("res://game/art/v23/visitors/npc_fluff.png"),
+	"quest_critic": preload("res://game/art/v23/visitors/npc_cat.png"),
+}
+const V23_VISITOR_STRIP := ["caravan_trader", "caravan_jelly"]
+
 static func draw_visitor(
 		c: CanvasItem, visitor_id: String, foot_pos: Vector2, disp_h: float,
 		facing: int, action: String, t: float, phase: float = 0.0,
@@ -162,50 +172,38 @@ static func draw_visitor(
 		return
 	var anim_t := t if motion_enabled else 0.0
 	var p := sample_motion(action, anim_t, phase)
-	var parts: Dictionary = rig.parts
-	var anchor_x := float(rig.anchor_x)
-	var foot_y := float(rig.foot_y)
-	var scale_f := disp_h / 216.0
-	var dir := -1.0 if facing < 0 else 1.0
-	var base_xf := Transform2D(0.0, Vector2(dir * scale_f, scale_f), 0.0, foot_pos) * Transform2D(0.0, Vector2(-anchor_x, -foot_y))
-
-	var dusk_tint := tint
-	if dusk > 0.06:
-		dusk_tint = dusk_tint.lerp(Color("c6d4ec") * tint, dusk * 0.36)
-
+	var tex: Texture2D = V23_VISITOR_TEX.get(visitor_id, null)
+	if tex == null:
+		return
+	var is_strip := visitor_id in V23_VISITOR_STRIP
 	var is_walk := action == "walk"
 	var is_happy := action in ["greet", "talk", "bye"]
 	var breath := float(p.breath)
-	var step := float(p.step)
 	var rise := float(p.rise)
 	var squash := float(p.squash)
 	var angle_z := float(p.angle_z)
-	var body_x := float(p.body_x)
-	var prop_wave := float(p.prop_wave)
-	var cloth := float(p.cloth)
-	var gaze := clampf(look_x * dir, -1.0, 1.0)
-
-	# Blink cycle (smooth natural eye blink every ~3.6-4.8s, double blink feel!)
-	var blink_period := 3.7 + fposmod(phase * 1.37, 1.4)
-	var blink_u := fposmod(anim_t + phase * 0.7, blink_period)
-	var blink_amt := 0.0
-	if blink_u < 0.14 and motion_enabled:
-		blink_amt = sin((blink_u / 0.14) * PI)
-
-	var body_bob := -rise * (7.5 if is_walk else 4.2)
-	var body_sx := 1.0 + squash * 0.032 + (breath - 0.5) * 0.022
-	var body_sy := 1.0 - squash * 0.032 - (breath - 0.5) * 0.018
-	var body_rot := body_x * (0.048 if is_walk else 0.036) + gaze * 0.024
-
-	if str(rig.kind) == "jelly":
-		_draw_jelly_rig(c, base_xf, visitor_id, rig, parts, anim_t, phase, is_walk, is_happy,
-			breath, rise, squash, angle_z, body_x, prop_wave, cloth, gaze, blink_amt, dusk, dusk_tint)
+	var gaze := clampf(look_x * (-1.0 if facing < 0 else 1.0), -1.0, 1.0)
+	var dusk_tint := tint
+	if dusk > 0.06:
+		dusk_tint = dusk_tint.lerp(Color("c6d4ec") * tint, dusk * 0.34)
+	var bob := -rise * (2.6 if is_walk else 1.4) + (breath - 0.5) * 0.6
+	var sx := 1.0 + squash * 0.036 + (breath - 0.5) * 0.025
+	var sy := 1.0 - squash * 0.036 - (breath - 0.5) * 0.020
+	var rot := angle_z * (0.045 if is_happy else 0.022) + gaze * 0.03
+	var dir := -1.0 if facing < 0 else 1.0
+	var draw_h := disp_h * (1.16 if is_strip else 1.08)
+	var draw_w := draw_h
+	var glow: Dictionary = rig.get("glow", {})
+	c.draw_set_transform_matrix(Transform2D(rot * dir, Vector2(dir * sx, sy), 0.0, foot_pos + Vector2(0.0, bob)))
+	if not glow.is_empty():
+		_soft_glow(c, Vector2(0.0, -draw_h * 0.45), draw_h * 0.48, Color(str(glow.col)), 0.16 + 0.20 * dusk)
+	if is_strip:
+		var frame := posmod(floori(anim_t * (7.0 if is_walk else 3.2) + phase), 6)
+		c.draw_texture_rect_region(tex, Rect2(-draw_w * 0.5, -draw_h * (252.0 / 280.0), draw_w, draw_h), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), dusk_tint)
 	else:
-		_draw_biped_rig(c, base_xf, visitor_id, rig, parts, anim_t, phase, is_walk, is_happy,
-			breath, step, rise, squash, angle_z, body_x, prop_wave, cloth, gaze, blink_amt,
-			body_bob, body_sx, body_sy, body_rot, dusk, dusk_tint)
-
-	# Restore identity transform cleanly
+		c.draw_texture_rect(tex, Rect2(-draw_w * 0.5, -draw_h * 0.94, draw_w, draw_h), false, dusk_tint)
+	if is_happy and sin(anim_t * 4.5 + phase) > 0.55:
+		_draw_spark(c, Vector2(draw_w * 0.26, -draw_h * 0.78), Color("ffe998"), draw_h * 0.07)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

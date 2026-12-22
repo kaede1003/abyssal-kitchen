@@ -63,11 +63,12 @@ func home(c:Control,hot:bool,pressed:bool)->void:
 	if focus:
 		var pulse:=.4+.14*sin(age*5.) if Game.settings.motion else .46
 		Dial.shadow(c,mid,rect.size+Vector2(108,62),Color(Enamel.BRASS,pulse))
-	Dial.plate(c,rect,Color("204965") if hot else Color("10273ffb"),rim,11.)
+	var btn_tex: Texture2D = UI.TEX_BTN_HOVER if hot else (UI.TEX_BTN_GOLD_IDLE if focus else UI.TEX_BTN_IDLE)
+	c.draw_style_box(UI.nine_slice(btn_tex, 14.0), rect)
 	var ship:=Vector2(rect.position.x+31,mid.y)
 	Cast.item(c,ship,"ship",4.1 if hot else 3.8)
 	var px:=L10n.fit(UI.FONT,L10n.t("返航"),111,c.figure_px(24))
-	Dial.readout(c,mid-Vector2(1,1),"返航",px,Dial.WHITE if hot else Enamel.GOLD)
+	Dial.readout(c,mid-Vector2(1,1),"返航",px,Color("241418") if focus and not hot else (Dial.WHITE if hot else Enamel.GOLD))
 	_key(c,mid+Vector2(80,-1),"R",true)
 
 
@@ -82,8 +83,8 @@ func paint(c:Control)->void:
 		Step.CARGO:
 			caption="矿样已收好" if sample else "物资已装入背包"
 			icon="pack"
-	# The strip is drawn directly on the HUD. It cannot steal a drill click.
-	var center:=Vector2(720,758)
+	# Float cleanly above the bottom-center 5-slot riveted brass hotbar.
+	var center:=Vector2(720,680)
 	var brief:=step==Step.MOVE
 	var width:=464 if brief else 394
 	var box:=Rect2(center-Vector2(width*.5,28),Vector2(width,56))

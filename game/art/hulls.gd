@@ -10,6 +10,11 @@ const GALLERY := [
 	preload("res://game/art/hulls/F03.png"), preload("res://game/art/hulls/F04.png"),
 	preload("res://game/art/hulls/F05.png")
 ]
+const V23_SHIPS := [
+	preload("res://game/art/v23/ships/ship_0.png"), preload("res://game/art/v23/ships/ship_1.png"),
+	preload("res://game/art/v23/ships/ship_2.png"), preload("res://game/art/v23/ships/ship_3.png"),
+	preload("res://game/art/v23/ships/ship_4.png")
+]
 const CELL := Vector2(576, 256)
 const ANCHOR := Vector2(340, 238)
 const LAST := 23
@@ -59,15 +64,15 @@ static func cabin(style: int) -> Rect2:
 	return Interior.CABINS[clampi(style, 0, 4)]
 
 
-static func preview(canvas: CanvasItem, style: int, area: Rect2, deployment := 1.0) -> void:
+static func preview(canvas: CanvasItem, style: int, area: Rect2, _deployment := 1.0) -> void:
 	var index := clampi(style, 0, 4)
-	var frame := clampi(roundi(deployment * 7), 0, 7)
-	var src := Rect2(Vector2(frame % 4, frame / 4) * CELL, CELL)
-	var factor := minf(area.size.x / CELL.x, area.size.y / CELL.y)
+	var tex: Texture2D = V23_SHIPS[index]
+	var sz := tex.get_size()
+	var factor := minf(area.size.x / sz.x, area.size.y / sz.y)
 	if factor <= 0.0:
 		return
-	var span := CELL * factor
-	canvas.draw_texture_rect_region(GALLERY[index], Rect2((area.get_center() - span * .5).round(), span), src)
+	var span := sz * factor
+	canvas.draw_texture_rect(tex, Rect2((area.get_center() - span * 0.5).round(), span), false)
 
 
 static func _texture(style: int) -> Texture2D:
@@ -244,30 +249,25 @@ func draw(hangar: int, stove: int, deployment: float, thrust: float, damaged: bo
 	var frame := roundi(d * LAST)
 	var power := clampf(thrust, 0.0, 1.0)
 	if not orbital and d >= .21 and power < .01:
-		_tile(168, 236, 312, 5, Color("110e303e"))
-		_tile(205, 237, 241, 3, Color("140f2d4b"))
+		_tile(150, 234, 344, 7, Color("0a0d1a62"))
+		_tile(195, 236, 254, 4, Color("0e11227a"))
 	if damaged:
 		_smoke()
 	if power > .01:
 		_engines(power, smoothstep(.0,.21,d), damaged, not orbital)
-	# First four rows contain the complete hull. Rows five and six store
-	# just the alternate port half for a ship without a passenger hangar.
-	var src := Vector2(frame % 6 * 576, frame / 6 * 256)
-	if hangar > 0 or frame < 5:
-		_part(atlas, Rect2(src, CELL), 0, 0, 576, 256)
-	else:
-		var port := Vector2(frame % 12 * 288, 1024 + frame / 12 * 256)
-		_part(atlas, Rect2(port, Vector2(288, 256)), 0, 0, 288, 256)
-		_part(atlas, Rect2(src + Vector2(288, 0), Vector2(288, 256)), 288, 0, 288, 256)
-	_surface_details(damaged, d)
-	_dock(hangar, d, restaurant.is_valid())
-	var cut := cabin(hull)
-	var room := Rect2(_at(cut.position.x, cut.position.y), cut.size * Vector2(f,1) * unit)
+	var v23_tex: Texture2D = V23_SHIPS[hull]
+	var ship_w := 342.0 if not orbital else 390.0
+	var ship_h := ship_w * (float(v23_tex.get_height()) / maxf(1.0, float(v23_tex.get_width())))
+	var ship_x := ANCHOR.x - ship_w * 0.50
+	var ship_y := ANCHOR.y - ship_h * (238.0 / 256.0)
+	_part(v23_tex, Rect2(Vector2.ZERO, v23_tex.get_size()), ship_x, ship_y, ship_w, ship_h)
+	# Subtle warm cabin window shimmer & beacon blink
+	var pulse := 0.55 + 0.35 * sin(t * 2.8 + float(hull))
+	_shine(ANCHOR.x + 28.0, ANCHOR.y - ship_h * 0.36, 3, Color(GOLD, pulse * 0.65))
 	if restaurant.is_valid():
+		var cut := cabin(hull)
+		var room := Rect2(_at(cut.position.x, cut.position.y), cut.size * Vector2(f,1) * unit)
 		restaurant.call(room)
-	elif d > .82:
-		Interior.chairs(c, room, hull, clampi(seats, 2, 6))
-		Interior.settings(c, room, hull, clampi(seats, 2, 6), stove)
 
 
 static func ship(canvas: CanvasItem, center: Vector2, time: float, facing: int, thrust: float, size: float, damaged: bool) -> void:

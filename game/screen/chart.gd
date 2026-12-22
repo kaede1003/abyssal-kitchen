@@ -185,6 +185,17 @@ func _instruments(c:CanvasItem) -> void:
 	elif f.legs>0:
 		Light.arrival(c,s)
 		_forecast(c,s,f.at)
+	# Ornate v2.3 Brass Viewport Frame & Top-Left Compass Rose Medallion (15_starmap_navigation.jpg)
+	var br := Color("d9a452")
+	var hi := Color("fff0b2")
+	c.draw_rect(Rect2(4, 4, 1432, 802), Color(br, 0.55), false, 3.0)
+	c.draw_rect(Rect2(9, 9, 1422, 792), Color(hi, 0.25), false, 1.0)
+	for pt in [Vector2(14, 14), Vector2(1426, 14), Vector2(14, 796), Vector2(1426, 796)]:
+		c.draw_circle(pt, 5.0, Color("3b2210"))
+		c.draw_circle(pt, 3.2, br)
+		c.draw_circle(pt - Vector2(1, 1), 1.2, hi)
+	var compass_tex: Texture2D = preload("res://game/art/v23/ui/compass_rose.png")
+	c.draw_texture_rect(compass_tex, Rect2(20, 86, 68, 68), false)
 
 
 static func landing_rules(s:Dictionary,i:int)->Dictionary:

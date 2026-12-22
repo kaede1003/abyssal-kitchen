@@ -116,15 +116,12 @@ func _ready() -> void:
 	for i in 5:
 		_switch("ship%d"%i,Rect2(30+i*189,646,188,136),_select.bind(i))
 		var art:=TextureRect.new()
-		var atlas:=AtlasTexture.new()
-		atlas.atlas=Hulls.GALLERY[i]
-		atlas.region=Rect2(0,0,576,256)
-		art.texture=atlas
+		art.texture=Hulls.V23_SHIPS[i]
 		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		art.show_behind_parent=true
-		UI.place(_buttons["ship%d"%i],art,Rect2(4,2,180,80))
+		UI.place(_buttons["ship%d"%i],art,Rect2(6,4,176,76))
 		_ship_arts.append(art)
 		_switch("stat%d"%i,Rect2(1025,193+i*22,356,21),Callable())
 	_switch("back",Rect2(1346,41,47,47),handle_back)

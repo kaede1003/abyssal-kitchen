@@ -44,39 +44,93 @@ static func _spark(c: CanvasItem, p: Vector2, col: Color, radius: float = 4.0) -
 	c.draw_rect(Rect2(q - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color("fffff0"))
 
 
+const V23_CRAB_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_crab_slam.png")
+const V23_MOTH_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_moth_hover.png")
+const V23_SLIME_TEX: Texture2D = preload("res://game/art/v23/creatures/spitter.png")
+const V23_GOLEM_TEX: Texture2D = preload("res://game/art/v23/creatures/beetle.png")
+const V23_HOUND_TEX: Texture2D = preload("res://game/art/v23/creatures/hound.png")
+const V23_GECKO_TEX: Texture2D = preload("res://game/art/v23/creatures/gecko.png")
+
 static func pose(r: Rig, t: float, kind: String, action: String) -> void:
 	var c := r.canvas
 	var hd := r.basis * Transform2D(0.0, Vector2.ONE * (0.25 * r.density), 0.0, Vector2.ZERO)
-	if action == "hurt":
-		r.ink = Color("ff9695")
-	var ink := r.ink
+	var hurt := action == "hurt"
+	var ready := action == "windup"
+	var strike := action == "strike"
+	var walk := action == "walk"
+	# Crisp pure-white overbright impact flash (matching Chapter 04 Hitstop Lab!)
+	var flash := Color(2.5, 2.5, 2.6, 1.0) if hurt else r.ink
+	if kind == "boss":
+		if hurt:
+			r.ink = Color(2.2, 2.2, 2.4, 1.0)
+		_guardian(c, hd, t, action, r.ink)
+		c.draw_set_transform_matrix(hd)
+		if hurt:
+			r.ink = Color.WHITE
+			_spark(c, Vector2(-48.0, -108.0), Color("fff6d2"), 15.0)
+			_spark(c, Vector2(-24.0, -124.0), Color("6ef5ff"), 9.0)
+		c.draw_set_transform_matrix(r.basis)
+		return
+
+	# Hi-Bit v2.3 creature rendering with lively animation & attack tells
+	var sc := r.density
+	var sq := Vector2.ONE
+	var dy := 0.0
+	var dx := 0.0
+	if hurt:
+		sq = Vector2(1.14, 0.88)
+		dx = -3.0 * sc
+	elif ready:
+		sq = Vector2(1.09, 0.92)
+		dy = 1.2 * sc
+		dx = sin(t * 38.0) * 0.8 * sc
+	elif strike:
+		sq = Vector2(0.94, 1.08)
+		dx = 3.5 * sc
+	elif walk:
+		dy = -absf(sin(t * 10.0)) * 2.2 * sc
+	else:
+		dy = sin(t * 3.4) * 0.8 * sc
+
+	c.draw_set_transform_matrix(r.basis * Transform2D(0.0, sq, 0.0, Vector2(dx, dy)))
 	match kind:
 		"crab":
-			_crab(c, hd, t, action, ink)
-		"bat":
-			_bat(c, hd, t, action, ink)
+			var frame := 0
+			if strike:
+				frame = 4 + posmod(floori(t * 14.0), 2)
+			elif ready:
+				frame = 2 + posmod(floori(t * 10.0), 2)
+			else:
+				frame = posmod(floori(t * (7.5 if walk else 2.6)), 2)
+			var sz := 29.0 * sc
+			c.draw_texture_rect_region(V23_CRAB_STRIP, Rect2(-sz * 0.5, -sz * 0.86, sz, sz), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), flash)
+		"bat", "moth":
+			var frame := posmod(floori(t * (14.0 if (walk or strike) else 9.0)), 6)
+			var sz := 27.0 * sc
+			var hover := -6.0 * sc + sin(t * 6.0) * 2.5 * sc
+			c.draw_texture_rect_region(V23_MOTH_STRIP, Rect2(-sz * 0.5, -sz * 0.82 + hover, sz, sz), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), flash)
 		"slime":
-			_slime(c, hd, t, action, ink)
+			var sz := 26.0 * sc
+			c.draw_texture_rect(V23_SLIME_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, flash)
 		"golem":
-			_golem(c, hd, t, action, ink)
-		"boss":
-			_guardian(c, hd, t, action, ink)
+			var sz := 34.0 * sc
+			c.draw_texture_rect(V23_GOLEM_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, flash)
+		"hound":
+			var sz := 30.0 * sc
+			c.draw_texture_rect(V23_HOUND_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, flash)
 		_:
-			_crab(c, hd, t, action, ink)
+			var sz := 25.0 * sc
+			c.draw_texture_rect(V23_GECKO_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, flash)
 
 	c.draw_set_transform_matrix(hd)
-	if action == "hurt":
+	if hurt:
 		r.ink = Color.WHITE
-		var sc := 2.1 if kind == "boss" else 1.0
-		var p := Vector2(-24.0, -54.0) * sc
-		_spark(c, p, Color("f75543"), 7.0 * sc)
-		c.draw_rect(Rect2(p + Vector2(-4.0, 10.0) * sc, Vector2(4.0, 4.0) * sc), Color("ff9038"))
-		_spark(c, p + Vector2(12.0, -8.0) * sc, Color("fff0cb"), 4.5 * sc)
-	elif action == "windup" and kind != "boss":
-		var dt := float(posmod(floori(t * 13.0), 3)) * 4.0
-		c.draw_rect(Rect2(-34.0 - dt, -34.0 - dt, 4.0, 4.0), Color("f75543"))
-		_spark(c, Vector2(28.0 + dt, -52.0 + dt), Color("ffc645"), 4.5)
-
+		_spark(c, Vector2(-18.0, -48.0), Color("ffffff"), 8.5)
+		_spark(c, Vector2(10.0, -58.0), Color("ffd86b"), 6.0)
+	elif ready:
+		var dt := float(posmod(floori(t * 14.0), 3)) * 4.0
+		_spark(c, Vector2(22.0 + dt, -52.0), Color("ffe070"), 5.5)
+		c.draw_line(Vector2(-12.0, -68.0), Vector2(12.0, -68.0), Color("ff6550", 0.85), 3.0)
 	c.draw_set_transform_matrix(r.basis)
 
 

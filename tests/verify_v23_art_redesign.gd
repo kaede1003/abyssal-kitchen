@@ -12,17 +12,28 @@ const Title = preload("res://game/screen/title.gd")
 const Camp = preload("res://game/screen/camp.gd")
 const Dive = preload("res://game/world/expedition.gd")
 const Dinner = preload("res://game/food/dinner.gd")
+const Hangar = preload("res://game/field/hangar.gd")
+const Chart = preload("res://game/screen/chart.gd")
+const Menu = preload("res://game/ui/menu.gd")
+const WeaponFX = preload("res://game/art/weapon_fx.gd")
+const ImpactArt = preload("res://game/art/impact_art.gd")
 const SurfaceWorld = preload("res://game/world/surface_world.gd")
 const CelestialDial = preload("res://game/ui/celestial_dial.gd")
 const Robot = preload("res://game/art/robot.gd")
 const UI = preload("res://game/ui/ui.gd")
 
-const OUT_DIR := "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b0642dc6-2ff3-4b19-84e3-ff891fa86018/scratch/live_qa"
+const OUT_DIR := "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b0642dc6-2ff3-4b19-84e3-ff891fa86018/scratch/live_qa_v23_full"
 
 var checks := 0
 var errors := 0
 var root_ctrl: Control
 var capture_screens := false
+
+
+class DummyOwner extends Control:
+	func close_menu() -> void: pass
+	func return_title() -> void: pass
+	func quit_game(_f := false) -> void: pass
 
 
 func _check(ok: bool, msg: String) -> void:
@@ -125,6 +136,7 @@ func _run() -> void:
 	surf.player_x = -4.0
 	camp.view._prev_px = -4.0
 	camp.view._walk_phase = 0.0
+	camp._held_right = true
 	var prev_phase := 0.0
 	var strip: Image = Image.create(6 * 240, 260, false, Image.FORMAT_RGBA8) if capture_screens else null
 	for k in 6:
@@ -141,6 +153,7 @@ func _run() -> void:
 			var chef_sx := int(round(camp.view._sx(float(surf.player_x)) * 3.0))
 			var crop := Rect2i(clampi(chef_sx - 120, 0, 1200), 470, 240, 260)
 			strip.blit_rect(frame_img, crop, Vector2i(k * 240, 0))
+	camp._held_right = false
 	if capture_screens and strip != null:
 		strip.save_png(OUT_DIR.path_join("02b_chef_walk_strip.png"))
 	# Verify stopping freezes walk phase cleanly
@@ -159,13 +172,34 @@ func _run() -> void:
 		await get_tree().process_frame
 	await _snap("03_camp_dusk.png")
 
-	# 4. Underground Dive (Strata Bevels, Headlamp Glow, Water, Mineral Sparkles, Glowing Cracks, Dive Brass Dial)
+	# 3b. Brass 4-Button Pause Menu overlay over Camp Dusk
+	var dummy := DummyOwner.new()
+	dummy.size = Vector2(1440, 810)
+	root_ctrl.add_child(dummy)
+	var menu := Menu.new()
+	menu.size = Vector2(1440, 810)
+	dummy.add_child(menu)
+	menu.draw_page("pause")
+	for _i in 4:
+		await get_tree().process_frame
+	await _snap("03b_pause_menu.png")
+
+	# 3c. Fleet Hangar (v2.3 starliners + locked silhouettes)
+	Game.fleet = {"F01": true, "F02": true}
+	var hangar := Hangar.new()
+	hangar.setup(false)
+	_mount(hangar)
+	for _i in 6:
+		await get_tree().process_frame
+	await _snap("03c_fleet_hangar.png")
+
+	# 4. Underground Dive (Tileset, Cavern Parallax, Headlamp Glow, Water, Mineral Sparkles, Brass HUD)
 	Game.new_game("story", 42)
 	Game.s.day = 4
 	Game.s.gear.drill = 2
 	Game.s.gear.rope = 2
 	Game.s.gear.air = 2
-	Game.s.weapon = "pulse"
+	Game.s.weapon = "blade"
 	Game.go("dive")
 	var dive := Dive.new()
 	_mount(dive)
@@ -216,7 +250,36 @@ func _run() -> void:
 		await get_tree().process_frame
 	await _snap("04_dive_explore.png")
 
-	# 5. Night Diner Service (19:00 Starry Moon Dial, Hanging Cabin Lanterns, Eating & Guard Aura)
+	# 5. Dive Combat (Cleaver Crescent Smear, White-Flashing Crystal Crab, Sparks, Starburst, Crit Popup)
+	dive.drill_cell = dive.NONE
+	dive.vel = Vector2.ZERO
+	dive.rope.center = dive.center_of(Vector2i(cx - 1, cy + 1)) + Vector2(0, 2)
+	var crab: Dictionary = dive.fauna.add("crab", Vector2i(cx + 1, cy + 1))
+	crab.p = dive.actor + Vector2(36, 1)
+	crab.wake = true
+	crab.hurt = 0.14
+	crab.facing = -1
+	var bat: Dictionary = dive.fauna.add("bat", Vector2i(cx + 2, cy - 1))
+	bat.p = dive.actor + Vector2(68, -28)
+	bat.wake = true
+	dive.firing = 0.14
+	dive.firing_weapon = "blade"
+	dive.firing_duration = 0.22
+	dive.firing_side = 1
+	dive.aim = Vector2.RIGHT
+	WeaponFX.fire(dive.view, {"id": "blade", "reach": 42.0}, Vector2.RIGHT, PackedVector2Array())
+	ImpactArt.hit(dive.view, crab.p - Vector2(4, 2), Vector2.RIGHT, "blade", 42, false, false, true)
+	dive.view.burst(crab.p, Color("ffd66b"), 16, 62)
+	dive.view.ring(crab.p, Color("8effec"), 18.0, 0.22)
+	dive.hud.float_text(crab.p + Vector2(0, -10), "击穿 42", Color("8effec"))
+	dive.view.tick(0.06)
+	dive.hud.tick(0.03)
+	dive.view.queue_redraw()
+	for _i in 2:
+		await get_tree().process_frame
+	await _snap("05_dive_combat.png")
+
+	# 6. Night Diner Service (Full-bleed Cutaway, Barstool Cast, Cooking Chef, Guard & Brawler)
 	Game.new_game("story", 42)
 	Game.s.day = 5
 	Game.s.credits = 540
@@ -244,7 +307,20 @@ func _run() -> void:
 	for _i in 6:
 		dinner._process(0.03)
 		await get_tree().process_frame
-	await _snap("05_night_diner.png")
+	await _snap("06_night_diner.png")
+
+	# 7. Orbital Starmap (Riveted Brass Frame, Compass Rose, v2.3 Starliner)
+	Game.new_game("story", 42)
+	Game.s.fuel = 8
+	Game.s.max_fuel = 12
+	Game.prepare_routes()
+	Game.go("space")
+	var chart := Chart.new()
+	_mount(chart)
+	for _i in 8:
+		chart._process(0.03)
+		await get_tree().process_frame
+	await _snap("07_starmap.png")
 
 	await Sound.shutdown()
 	print("V23 ART REDESIGN · %d checks | %d failed" % [checks, errors])

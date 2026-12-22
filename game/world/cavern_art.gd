@@ -14,6 +14,7 @@ const CURRENTS = preload("res://game/art/strata/currents.png")
 const Finish=preload("res://game/world/cavern_finish.gd")
 const Weathering=preload("res://game/world/weathering.gd")
 const Ledge = preload("res://game/world/ledge.gd")
+const V23_TILES: Texture2D = preload("res://game/art/v23/tiles/abyss_tileset.png")
 const NEIGHBOURS := Atlas.PORTS
 const CANOPY := [0, 3, 0, 0, 1, 4, 4, 5, 2, 4, 8, 8, 5, 4, 7, 6, 8]
 const INSET := Vector2(40, 40)
@@ -155,28 +156,23 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 	if near_gate:_sanctum.outlets(c,mine,cam,clock)
 	if _flora:
 		_flora.paint(c, cam, t)
-	for block in _land:
-		if block.facet.size.x > 0:
-			var at := block.origin - cam - Vector2(0, Atlas.FACET - TILE)
-			c.draw_texture_rect_region(Atlas.sheet, Rect2(at, block.facet.size), Rect2(block.facet.position * Atlas.DETAIL + Atlas.BIAS, block.facet.size * Atlas.DETAIL))
-	# Draw one continuous geological sheet, then raised edges and inlays.
-	if _mantle != null:
-		c.draw_mesh(_mantle, Atlas.MATRIX, Transform2D(0.0, -cam))
-		c.draw_mesh(_patina, Finish.strata(), Transform2D(0.0, -cam))
-	_ledges.paint(c, cam)
-	_sculpt.paint(c,cam)
+	# Render every underground block with crisp 64x64 Hi-Bit tiles from abyss_tileset.png
+	# biome-tinted across depth strata (matching 08_biomes_tileset_strata.jpg & 16_real_dig_explore_mockup.jpg).
 	for block in _land:
 		var at := block.origin - cam
-		if block.kind == "bedrock" or block.kind == "gate":
-			Finish.border(c,at,block,mine,t if _depth.atmosphere.motion else 0.0)
+		if block.kind in ["icicle", "spire"]:
+			Loose.draw(c, at, block.kind, block.variation, block.cell.x, block.cell.y, block.above, block.below, false, 0.0, mine)
 		else:
-			_terrain(c, at, block, mine)
-			Weathering.render(c,block,at,clock)
-			Bloom.motif(c,block,at,_sculpt.theme,_sculpt.district,clock)
-			if block.cracked:
-				_fault(c, at, t)
-			elif block.socket:
-				_mount(c, at)
+			_v23_tile_draw(c, at, block)
+			if block.kind == "gate":
+				Finish.border(c, at, block, mine, t if _depth.atmosphere.motion else 0.0)
+			else:
+				_terrain_edges(c, at, block)
+				Bloom.motif(c, block, at, _sculpt.theme, _sculpt.district, clock)
+				if block.cracked:
+					_fault(c, at, t)
+				elif block.socket:
+					_mount(c, at)
 	var known := PackedByteArray()
 	var lit := PackedByteArray()
 	if is_instance_valid(dive) and "seen" in dive:
@@ -189,7 +185,6 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 			continue
 		block.visible_joints = chart_links(known, block.cell, block.joints, _width)
 		minerals.append(block)
-	_atlas.ore_field(c, cam, minerals, mine.seed_id)
 	for pool in _water:
 		_meniscus(c, mine, pool, cam, t)
 	if mine.get("sites") != null:
@@ -199,14 +194,14 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 	var lamp_in_frame := Rect2(0,0,480,270).has_point(pos)
 	if not lamp_in_frame:
 		pos=Vector2(240,135)
-	var blind := clampf((cam.y + pos.y + 10) / 410.0, 0, 1)
+	var blind := clampf((cam.y + pos.y + 10) / 480.0, 0, 1)
 	if blind > 0.0:
 		c.draw_texture_rect(Atlas.shade, Rect2(pos - Vector2(540, 540), Vector2(1080, 1080)),
-				false, Color(0.022, 0.036, 0.105, 0.44 * blind))
+				false, Color(0.018, 0.028, 0.088, 0.34 * blind))
 		if lamp_in_frame:
-			var flicker := 0.015 * sin(t * 3.2)
-			_glow(c, pos, 126, Color("ffca78"), 0.21 + flicker)
-			_glow(c, pos, 62, Color("fff0c8"), 0.14 + flicker * 0.7)
+			var flicker := 0.018 * sin(t * 3.2)
+			_glow(c, pos, 148, Color("ffcf7d"), 0.24 + flicker)
+			_glow(c, pos, 74, Color("fff3cc"), 0.16 + flicker * 0.7)
 	_emit(c, cam, clock, lit)
 	if _flora and _flora.has_method("illuminate"):_flora.illuminate(c,cam,clock)
 	_dust(mine, c, cam, clock)
@@ -483,6 +478,74 @@ func _substrate(mine, b: Block) -> void:
 			b.joints |= 1 << index
 
 
+func _v23_tile_draw(c: CanvasItem, p: Vector2, b: Block) -> void:
+	var col := 1
+	var row := 0
+	var tint := Color.WHITE
+	# Depth/biome strata palette inspired by 08_biomes_tileset_strata.jpg
+	if b.cell.y >= 46:
+		tint = Color("ffd8cc") # Magma Core strata
+	elif b.cell.y >= 28:
+		tint = Color("d8ecff") # Crystal strata
+	elif b.cell.y >= 12:
+		tint = Color("d9f8ec") # Fungal strata
+	else:
+		tint = Color("fff4e4") # Warm sandstone shallows
+
+	match b.kind:
+		"ore":
+			col = 0; row = 1; tint = Color.WHITE
+		"spice":
+			col = 1; row = 1; tint = Color.WHITE
+		"crystal", "chip":
+			col = 2; row = 1; tint = Color.WHITE
+		"obsidian":
+			col = 3; row = 1; tint = Color.WHITE
+		"sand":
+			col = 1; row = 0; tint = Color("ffe6b8")
+		"cap":
+			col = 1; row = 2; tint = Color.WHITE
+		"relic":
+			col = 0; row = 2; tint = Color.WHITE
+		"dense":
+			col = 3; row = 0; tint = tint.lerp(Color("88aac8"), 0.55)
+		"bedrock":
+			col = 3; row = 0; tint = Color("5e6d84")
+		"gate":
+			col = 3; row = 3; tint = Color.WHITE
+		"rock", "stone":
+			if b.cell.y == 0 and b.above:
+				col = 0; row = 0
+			elif b.cell.y >= 12 and b.cell.y < 32 and b.above:
+				col = 2; row = 0
+			else:
+				var var_pick := b.variation % 3
+				if b.cell.y >= 32:
+					col = 3 if var_pick == 0 else 2
+					row = 0
+				elif b.cell.y >= 12:
+					col = 2 if var_pick != 0 else 3
+					row = 0
+				else:
+					col = 1 if var_pick != 2 else 3
+					row = 0
+		_:
+			col = 1; row = 0
+	var src := Rect2(float(col) * 64.0, float(row) * 64.0, 64.0, 64.0)
+	c.draw_texture_rect_region(V23_TILES, Rect2(p, BLOCK), src, tint)
+
+
+func _terrain_edges(c: CanvasItem, p: Vector2, b: Block) -> void:
+	if b.above and b.kind != "obsidian":
+		c.draw_rect(Rect2(p + Vector2(0, 0), Vector2(20, 1)), Color("fff4d4", 0.36))
+	if b.left and b.kind != "obsidian":
+		c.draw_rect(Rect2(p + Vector2(0, 1), Vector2(1, 18)), Color("d8ecff", 0.22))
+	if b.right:
+		c.draw_rect(Rect2(p + Vector2(19, 1), Vector2(1, 18)), Color("090e1c", 0.45))
+	if b.below:
+		c.draw_rect(Rect2(p + Vector2(0, 19), Vector2(20, 1)), Color("070c18", 0.55))
+
+
 func _terrain(c: CanvasItem, p: Vector2, b: Block, _mine) -> void:
 	if b.kind in ["sand","icicle","spire"]:
 		Loose.draw(c,p,b.kind,b.variation,b.cell.x,b.cell.y,b.above,b.below,false,0.0,_mine)
@@ -657,6 +720,10 @@ func _liquid(c: CanvasItem, p: Vector2, pool: Block, t: float, mine) -> void:
 		var at := p + Vector2(dx, height - amount)
 		var sample:=Rect2(Vector2(sx+dx*2,row+2*head)+Atlas.BIAS,Vector2(width*2,amount*2))
 		c.draw_texture_rect_region(CURRENTS, Rect2(at, Vector2(width,amount)),sample)
+		if kind == "water" and amount >= 3:
+			var wy := 192.0 + (64.0 * (1.0 - float(amount) / float(TILE)) if top else 26.0)
+			var wsrc := Rect2(128.0 + float(dx) * 3.2, clampf(wy, 192.0, 240.0), float(width) * 3.2, minf(64.0, 256.0 - clampf(wy, 192.0, 240.0)))
+			c.draw_texture_rect_region(V23_TILES, Rect2(at, Vector2(width, amount)), wsrc, Color(1.0, 1.0, 1.0, 0.56))
 	if top:
 		var swell := posmod(int(t * 8) + h, 15) if width == TILE else 8
 		c.draw_rect(Rect2(p+Vector2(swell,-.5),Vector2(2+h%3,.5)),Color(palette[0],.75))

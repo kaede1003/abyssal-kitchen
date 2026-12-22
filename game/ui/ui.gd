@@ -20,6 +20,34 @@ const CENTER := HORIZONTAL_ALIGNMENT_CENTER
 const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
 
 const Hover=preload("res://game/ui/hover.gd")
+const TEX_FRAME_BRASS: Texture2D = preload("res://game/art/v23/ui/frame_brass.png")
+const TEX_FRAME_ORNATE: Texture2D = preload("res://game/art/v23/ui/frame_ornate.png")
+const TEX_BTN_IDLE: Texture2D = preload("res://game/art/v23/ui/btn_idle.png")
+const TEX_BTN_HOVER: Texture2D = preload("res://game/art/v23/ui/btn_hover.png")
+const TEX_BTN_PRESSED: Texture2D = preload("res://game/art/v23/ui/btn_pressed.png")
+const TEX_BTN_GOLD_IDLE: Texture2D = preload("res://game/art/v23/ui/btn_gold_idle.png")
+const TEX_BTN_GOLD_HOVER: Texture2D = preload("res://game/art/v23/ui/btn_gold_hover.png")
+const TEX_BTN_GOLD_PRESSED: Texture2D = preload("res://game/art/v23/ui/btn_gold_pressed.png")
+const TEX_BTN_MINT_IDLE: Texture2D = preload("res://game/art/v23/ui/btn_mint_idle.png")
+const TEX_BTN_MINT_HOVER: Texture2D = preload("res://game/art/v23/ui/btn_mint_hover.png")
+const TEX_BTN_MINT_PRESSED: Texture2D = preload("res://game/art/v23/ui/btn_mint_pressed.png")
+const TEX_BTN_DANGER_IDLE: Texture2D = preload("res://game/art/v23/ui/btn_danger_idle.png")
+const TEX_BTN_DANGER_HOVER: Texture2D = preload("res://game/art/v23/ui/btn_danger_hover.png")
+const TEX_SLOT_BRASS: Texture2D = preload("res://game/art/v23/ui/slot_brass.png")
+const TEX_SLOT_SEL: Texture2D = preload("res://game/art/v23/ui/slot_brass_selected.png")
+
+static func nine_slice(tex: Texture2D, margin: float=18.0, modulate: Color=Color.WHITE) -> StyleBoxTexture:
+	var st := StyleBoxTexture.new()
+	st.texture = tex
+	st.texture_margin_left = margin
+	st.texture_margin_right = margin
+	st.texture_margin_top = margin
+	st.texture_margin_bottom = margin
+	st.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	st.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	st.modulate_color = modulate
+	st.set_content_margin_all(0)
+	return st
 
 class HintButton extends Button:
 	func _make_custom_tooltip(for_text: String) -> Object:
@@ -44,7 +72,7 @@ static func make_theme() -> Theme:
 	th.default_font = FONT
 	th.default_font_size = 21
 	th.set_color("font_color","Label",CREAM)
-	var surface:=box(Color("0c1626fc"),Color("d4a156"),7,2)
+	var surface:=nine_slice(TEX_FRAME_BRASS, 20.0)
 	surface.content_margin_left=14.
 	surface.content_margin_right=14.
 	surface.content_margin_top=8.
@@ -82,8 +110,12 @@ static func layer(parent: Node, rect: Rect2=RECT, block: bool=false) -> Control:
 
 static func panel(parent: Node, rect: Rect2, bg: Color=Color("0c182af5"), border: Color=Color("c89852cc"), radius: int=10) -> Panel:
 	var bg_panel := Panel.new()
-	bg_panel.add_theme_stylebox_override("panel",box(bg,border,radius,2 if border.a>0 else 0))
-	place(parent,bg_panel,rect)
+	if border.a > 0.05 and rect.size.x >= 56.0 and rect.size.y >= 56.0:
+		var use_ornate := rect.size.x >= 320.0 and rect.size.y >= 160.0
+		bg_panel.add_theme_stylebox_override("panel", nine_slice(TEX_FRAME_ORNATE if use_ornate else TEX_FRAME_BRASS, 22.0 if use_ornate else 18.0, Color(1, 1, 1, clampf(bg.a, 0.72, 1.0))))
+	else:
+		bg_panel.add_theme_stylebox_override("panel", box(bg, border, radius, 2 if border.a > 0 else 0))
+	place(parent, bg_panel, rect)
 	return bg_panel
 
 static func swatch(parent: Node, rect: Rect2, color: Color) -> ColorRect:
@@ -121,39 +153,42 @@ static func button(parent: Node, txt: String, rect: Rect2, callback: Callable, s
 	b.text = txt
 	b.add_theme_font_override("font",FONT)
 	b.add_theme_font_size_override("font_size",font_size)
-	var bg := Color("182c45")
-	var rim := Color("b68a4d")
 	var fill := CREAM
+	var vivid := style in ["primary","mint"]
+	var m := minf(14.0, minf(rect.size.x, rect.size.y) * 0.28)
 	match style:
 		"primary":
-			bg = Color("f6bf5e")
-			rim = Color("995220")
 			fill = Color("28171c")
+			b.add_theme_stylebox_override("normal", nine_slice(TEX_BTN_GOLD_IDLE, m))
+			b.add_theme_stylebox_override("hover", nine_slice(TEX_BTN_GOLD_HOVER, m))
+			b.add_theme_stylebox_override("pressed", nine_slice(TEX_BTN_GOLD_PRESSED, m))
 		"mint":
-			bg = Color("5fe0ba")
-			rim = Color("267a6b")
 			fill = Color("0c2030")
+			b.add_theme_stylebox_override("normal", nine_slice(TEX_BTN_MINT_IDLE, m))
+			b.add_theme_stylebox_override("hover", nine_slice(TEX_BTN_MINT_HOVER, m))
+			b.add_theme_stylebox_override("pressed", nine_slice(TEX_BTN_MINT_PRESSED, m))
 		"danger":
-			bg = Color("6b2938")
-			rim = Color("d15c5a")
-		"quiet":
-			bg = Color("0e1d32e0")
-			rim = Color("7b6446b0")
+			b.add_theme_stylebox_override("normal", nine_slice(TEX_BTN_DANGER_IDLE, m))
+			b.add_theme_stylebox_override("hover", nine_slice(TEX_BTN_DANGER_HOVER, m))
+			b.add_theme_stylebox_override("pressed", nine_slice(TEX_BTN_DANGER_IDLE, m, Color(0.82, 0.82, 0.82, 1.0)))
 		"selected":
-			bg = Color("263952")
-			rim = GOLD
 			fill = GOLD
-		"bare","link":
-			bg = Color.TRANSPARENT
-			rim = Color.TRANSPARENT
+			b.add_theme_stylebox_override("normal", nine_slice(TEX_BTN_HOVER, m))
+			b.add_theme_stylebox_override("hover", nine_slice(TEX_BTN_HOVER, m, Color(1.08, 1.08, 1.08, 1.0)))
+			b.add_theme_stylebox_override("pressed", nine_slice(TEX_BTN_PRESSED, m))
+		"link":
 			fill = DIM
-	var vivid := style in ["primary","mint"]
-	var radius := 9
-	b.add_theme_stylebox_override("normal",box(bg,rim,radius,2,5 if vivid else 3))
-	b.add_theme_stylebox_override("hover",box(bg.lightened(0.14) if style!="link" else PANEL,Color("fff2c4") if vivid else GOLD,radius,2,3))
-	b.add_theme_stylebox_override("pressed",box(bg.darkened(0.16),rim,radius,2,2))
-	b.add_theme_stylebox_override("disabled",box(Color("142031"),Color("2f4258"),radius,2))
-	b.add_theme_stylebox_override("focus",box(Color.TRANSPARENT,Color("fffbdd"),radius,3))
+			b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+			b.add_theme_stylebox_override("hover", nine_slice(TEX_BTN_IDLE, m))
+			b.add_theme_stylebox_override("pressed", nine_slice(TEX_BTN_PRESSED, m))
+		"bare":
+			fill = DIM
+		_:
+			b.add_theme_stylebox_override("normal", nine_slice(TEX_BTN_IDLE, m, Color(1, 1, 1, 0.90 if style == "quiet" else 1.0)))
+			b.add_theme_stylebox_override("hover", nine_slice(TEX_BTN_HOVER, m))
+			b.add_theme_stylebox_override("pressed", nine_slice(TEX_BTN_PRESSED, m))
+	b.add_theme_stylebox_override("disabled", nine_slice(TEX_BTN_IDLE, m, Color(0.55, 0.58, 0.65, 0.72)))
+	b.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, Color("fffbdd"), 9, 2))
 	b.add_theme_color_override("font_color",fill)
 	b.add_theme_color_override("font_hover_color",fill if vivid else GOLD)
 	b.add_theme_color_override("font_hover_pressed_color",fill)
