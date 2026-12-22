@@ -64,16 +64,16 @@ func display(sky:Dictionary)->void:
 	twilight=light
 	gust=wind
 	level=intensity
-	var button:Button=get_parent()
-	button.queue_redraw()
+	var ctrl:Control=get_parent()
+	ctrl.queue_redraw()
 	if not changed:return
 	var breeze:="风向东" if gust>0 else "风向西" if gust<0 else "静风"
 	var line:="当地时间  %s  %s  %s"%[twilight,str(sky.weather),breeze]
-	button.accessibility_name=line
-	UI.tip(button,line+"\n"+conditions)
+	ctrl.accessibility_name=line
+	UI.tip(ctrl,line+"\n"+conditions)
 
 
-func draw_meter(b:Button)->void:
+func draw_meter(b:Control)->void:
 	if observed.is_empty():return
 	b.draw_line(Vector2(0,11),Vector2(0,77),Color("83b1c65e"),1.)
 	var hue:Color=PALETTE[observed.id]
@@ -86,13 +86,13 @@ func draw_meter(b:Button)->void:
 		b.draw_rect(Rect2(11,27,32,2),Color("ffc878"))
 		b.draw_rect(Rect2(17,31,18,2),Color("ff9266"))
 		b.draw_rect(Rect2(26,35,11,2),Color("df6e64"))
-	B.text(b,Vector2(49,33),stamp,25,B.Gold if b.is_hovered() else color,83)
+	B.text(b,Vector2(49,33),stamp,25,color,83)
 	_windsock(b,hue)
 	_symbol(b,int(observed.id),hue)
-	B.text(b,Vector2(49,72),observed.weather,21,B.Gold if b.is_hovered() else hue,b.size.x-56)
+	B.text(b,Vector2(49,72),observed.weather,21,hue,b.size.x-56)
 
 
-func _windsock(b:Button,col:Color)->void:
+func _windsock(b:Control,col:Color)->void:
 	var right:=gust>=0
 	var p:=Vector2(139 if right else 162,17)
 	var sign_x:=1 if right else -1
@@ -109,7 +109,7 @@ func _windsock(b:Button,col:Color)->void:
 
 
 # Paint a small native-pixel glyph rather than shrinking a whole sky plate.
-func _symbol(b:Button,id:int,col:Color)->void:
+func _symbol(b:Control,id:int,col:Color)->void:
 	var p:=Vector2(11,51)
 	var light:=col.lightened(.40)
 	var dark:=col.lerp(EDGE,.39)

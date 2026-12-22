@@ -111,20 +111,25 @@ static func readout(c: CanvasItem, p: Vector2, text: String, px: int, tint := WH
 
 
 static func portrait(c: CanvasItem, center: Vector2, skin: int, over: bool) -> void:
-	# A direct UV crop of the current robot's head. The transparent silhouette
-	# comes from the 96-look wardrobe sheet, including each hat and visor.
+	# Clean circular porthole medallion framing the full Chef head + hat + visor!
 	var index := clampi(skin, 0, 95)
-	var src := Vector2((index % 16) * 128, (index / 16) * 112)
-	var points := PackedVector2Array()
+	var cell := Vector2((index % 16) * 128, (index / 16) * 112)
+	var r := 39.0 if over else 37.0
+	shadow(c, center + Vector2(0, 4), Vector2(102, 96), Color("081224a4") if not over else Color("66dac756"))
+	c.draw_circle(center, r, Color("0d1828f0"))
+	var pts := PackedVector2Array()
 	var uv := PackedVector2Array()
-	var profile := PackedVector2Array([Vector2(31, 4), Vector2(89, 4), Vector2(89, 43),
-		Vector2(80, 50), Vector2(72, 53), Vector2(54, 53), Vector2(42, 49), Vector2(31, 43)])
-	for q in profile:
-		points.append(center + (q - Vector2(61, 30)) * (1.46 if over else 1.36))
-		uv.append((src + q) / WARDROBE.get_size())
-	shadow(c, center + Vector2(0, 5), Vector2(108, 92), Color("0b162998") if not over else Color("66dac756"))
-	c.draw_polygon(Transform2D(0.0, Vector2(0, 4)) * points, PackedColorArray([Color("11172da4")]), uv, WARDROBE)
-	c.draw_polygon(points, PackedColorArray([Color.WHITE]), uv, WARDROBE)
+	var segs := 32
+	var tex_sz := WARDROBE.get_size()
+	var src_c := cell + Vector2(64.0, 54.0)
+	var src_r := 49.0
+	for i in segs:
+		var ang := float(i) * TAU / float(segs)
+		var dir := Vector2(cos(ang), sin(ang))
+		pts.append(center + dir * (r - 2.0))
+		uv.append((src_c + dir * src_r) / tex_sz)
+	c.draw_polygon(pts, PackedColorArray([Color.WHITE]), uv, WARDROBE)
+	c.draw_arc(center, r, 0.0, TAU, 36, Color("f0c472") if over else Color("c99c58cc"), 2.2 if over else 1.8, true)
 
 
 static func capsule(c: CanvasItem, center: Vector2, width: float, height: float, color: Color) -> void:

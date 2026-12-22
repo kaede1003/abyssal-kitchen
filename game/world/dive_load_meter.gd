@@ -22,8 +22,11 @@ static func tip() -> String:
 
 static func paint(c: Control, hot: bool, pressed: bool) -> void:
 	var fill := levels()
-	var mod := Color(1.12, 1.06, 0.96, 1.0) if hot else (Color(1.0, 0.72, 0.68, 1.0) if (fill.x >= 1. or fill.y >= 1.) else Color.WHITE)
-	c.draw_style_box(preload("res://game/ui/ui.gd").nine_slice(preload("res://game/ui/ui.gd").TEX_FRAME_BRASS, 14.0, mod), AREA)
+	var full := fill.x >= 1. or fill.y >= 1.
+	var rim := Dial.CYAN if hot else (Dial.CORAL if full else Enamel.BRASS_DIM)
+	Dial.cut(c, Rect2(AREA.position + Vector2(0, 2.5), AREA.size), Color("03081490"), 9)
+	Dial.cut(c, AREA, rim, 8)
+	Dial.cut(c, AREA.grow(-1.5), Color("16121ce8") if full else Color("0b1627e8"), 7)
 	var center := AREA.position + Vector2(31, 29)
 	Cast.item(c, center + Vector2.DOWN * int(pressed) * 2, "pack", 3.9 if hot else 3.7)
 	_track(c, center + Vector2(37,-10), fill.x, true)

@@ -150,18 +150,8 @@ static func _draw_mesh_part(
 
 
 ## Main world-space Live2D visitor draw call.
-## `foot_pos` is the screen anchor at the visitor's feet; `disp_h` is desired height in canvas px.
-## `look_x` ∈ [-1, 1] drives Live2D head/eye gaze tracking toward the nearby Chef!
-const V23_VISITOR_TEX := {
-	"caravan_trader": preload("res://game/art/v23/visitors/strip_gulu_merchant.png"),
-	"caravan_jelly": preload("res://game/art/v23/visitors/strip_octopus_trader.png"),
-	"caravan_mystic": preload("res://game/art/v23/visitors/npc_mystic.png"),
-	"quest_courier": preload("res://game/art/v23/visitors/npc_avian.png"),
-	"quest_scholar": preload("res://game/art/v23/visitors/npc_fluff.png"),
-	"quest_critic": preload("res://game/art/v23/visitors/npc_cat.png"),
-}
-const V23_VISITOR_STRIP := ["caravan_trader", "caravan_jelly"]
-
+## `foot_pos` is the screen anchor at the visitor's feet (or stool cushion when seated);
+## `disp_h` is desired height in canvas px; `look_x` ∈ [-1, 1] drives head/eye gaze tracking.
 static func draw_visitor(
 		c: CanvasItem, visitor_id: String, foot_pos: Vector2, disp_h: float,
 		facing: int, action: String, t: float, phase: float = 0.0,
@@ -171,52 +161,70 @@ static func draw_visitor(
 	if rig.is_empty():
 		return
 	var anim_t := t if motion_enabled else 0.0
-	var p := sample_motion(action, anim_t, phase)
-	var tex: Texture2D = V23_VISITOR_TEX.get(visitor_id, null)
-	if tex == null:
-		return
-	var is_strip := visitor_id in V23_VISITOR_STRIP
+	var is_seated := action in ["sit", "eat", "brawl"]
+	var clip_action := "talk" if action == "eat" else ("idle" if is_seated else action)
+	var p := sample_motion(clip_action, anim_t, phase)
 	var is_walk := action == "walk"
-	var is_happy := action in ["greet", "talk", "bye"]
+	var is_happy := action in ["greet", "talk", "bye", "eat"]
+	var is_brawl := action == "brawl"
 	var breath := float(p.breath)
+	var step := float(p.step)
 	var rise := float(p.rise)
 	var squash := float(p.squash)
 	var angle_z := float(p.angle_z)
+	var body_x := float(p.body_x)
+	var prop_wave := float(p.prop_wave)
+	var cloth := float(p.cloth)
 	var gaze := clampf(look_x * (-1.0 if facing < 0 else 1.0), -1.0, 1.0)
+
 	var dusk_tint := tint
 	if dusk > 0.06:
 		dusk_tint = dusk_tint.lerp(Color("c6d4ec") * tint, dusk * 0.34)
-	var bob := -rise * (2.6 if is_walk else 1.4) + (breath - 0.5) * 0.6
-	var sx := 1.0 + squash * 0.036 + (breath - 0.5) * 0.025
-	var sy := 1.0 - squash * 0.036 - (breath - 0.5) * 0.020
-	var rot := angle_z * (0.045 if is_happy else 0.022) + gaze * 0.03
+	if is_brawl:
+		dusk_tint = dusk_tint * Color(1.18, 0.88, 0.86, 1.0)
+
+	# Natural periodic Live2D eyelid blink
+	var blink_u := fposmod(anim_t + phase * 1.7 + 0.6, 3.8)
+	var blink_amt := sin(blink_u / 0.14 * PI) if (motion_enabled and blink_u < 0.14) else 0.0
+
+	var rig_h := maxf(1.0, float(rig.foot_y) - 30.0)
+	var sc := disp_h / rig_h
 	var dir := -1.0 if facing < 0 else 1.0
-	var draw_h := disp_h * (1.16 if is_strip else 1.08)
-	var draw_w := draw_h
-	var glow: Dictionary = rig.get("glow", {})
-	c.draw_set_transform_matrix(Transform2D(rot * dir, Vector2(dir * sx, sy), 0.0, foot_pos + Vector2(0.0, bob)))
-	if not glow.is_empty():
-		_soft_glow(c, Vector2(0.0, -draw_h * 0.45), draw_h * 0.48, Color(str(glow.col)), 0.16 + 0.20 * dusk)
-	if is_strip:
-		var frame := posmod(floori(anim_t * (7.0 if is_walk else 3.2) + phase), 6)
-		c.draw_texture_rect_region(tex, Rect2(-draw_w * 0.5, -draw_h * (252.0 / 280.0), draw_w, draw_h), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), dusk_tint)
+	var anchor := Vector2(float(rig.anchor_x), float(rig.foot_y))
+	var base_xf := Transform2D(0.0, Vector2(dir * sc, sc), 0.0, foot_pos) * Transform2D(0.0, -anchor)
+	var parts: Dictionary = rig.get("parts", {})
+
+	var body_bob := -rise * (10.0 if is_walk else 4.0) + (breath - 0.5) * 2.4
+	if action == "eat":
+		body_bob = -absf(sin(anim_t * 6.8 + phase)) * 7.0
+	elif is_brawl:
+		body_bob = sin(anim_t * 28.0 + phase) * 4.0
+		body_x += sin(anim_t * 32.0 + phase) * 2.2
+	var body_sx := 1.0 + squash * 0.022
+	var body_sy := 1.0 - squash * 0.022
+	var body_rot := angle_z * (0.045 if is_happy else 0.025) + (sin(anim_t * 24.0) * 0.08 if is_brawl else 0.0)
+
+	if str(rig.get("kind", "biped")) == "jelly":
+		_draw_jelly_rig(c, base_xf, visitor_id, rig, parts, anim_t, phase, is_walk, is_happy,
+			breath, rise, squash, angle_z, body_x, prop_wave, cloth, gaze, blink_amt, dusk, dusk_tint)
 	else:
-		c.draw_texture_rect(tex, Rect2(-draw_w * 0.5, -draw_h * 0.94, draw_w, draw_h), false, dusk_tint)
-	if is_happy and sin(anim_t * 4.5 + phase) > 0.55:
-		_draw_spark(c, Vector2(draw_w * 0.26, -draw_h * 0.78), Color("ffe998"), draw_h * 0.07)
+		_draw_biped_rig(c, base_xf, visitor_id, rig, parts, anim_t, phase, is_walk, is_happy, is_seated,
+			breath, step, rise, squash, angle_z, body_x, prop_wave, cloth, gaze, blink_amt,
+			body_bob, body_sx, body_sy, body_rot, dusk, dusk_tint)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 static func _draw_biped_rig(
 		c: CanvasItem, base_xf: Transform2D, visitor_id: String, rig: Dictionary, parts: Dictionary,
-		anim_t: float, phase: float, is_walk: bool, is_happy: bool,
+		anim_t: float, phase: float, is_walk: bool, is_happy: bool, is_seated: bool,
 		breath: float, step: float, _rise: float, _squash: float, angle_z: float, body_x: float,
 		prop_wave: float, cloth: float, gaze: float, blink_amt: float,
 		body_bob: float, body_sx: float, body_sy: float, body_rot: float,
 		dusk: float, tint: Color) -> void:
 	var leg_y := float(rig.leg_y)
+	var seat_drop := 18.0 if is_seated else 0.0
 	var body_piv := Vector2(float(rig.anchor_x), leg_y)
-	var torso_xf := _piv(Transform2D.IDENTITY, body_piv, body_rot, Vector2(body_sx, body_sy), Vector2(body_x * 2.2, body_bob))
+	var torso_xf := _piv(Transform2D.IDENTITY, body_piv, body_rot, Vector2(body_sx, body_sy), Vector2(body_x * 2.2, body_bob + seat_drop))
 
 	# 1. Back layer (backpack+lantern / flowing cape / avian wing / curling cat tail)
 	if parts.has("back"):
@@ -240,18 +248,19 @@ static func _draw_biped_rig(
 			var ga := (0.28 + 0.34 * dusk) * (0.86 + 0.14 * sin(anim_t * 5.2 + phase))
 			_soft_glow(c, gp, float(glow.r) * (1.0 + 0.25 * dusk), Color(str(glow.col)), ga)
 
-	# 2. Articulated left & right legs/boots (smooth alternating walk cycle!)
+	# 2. Articulated left & right legs/boots (smooth alternating walk cycle OR neatly tucked when seated on barstool!)
 	var ll_piv := Vector2(float(rig.leg_l_piv[0]), float(rig.leg_l_piv[1]))
 	var lr_piv := Vector2(float(rig.leg_r_piv[0]), float(rig.leg_r_piv[1]))
-	var l_rot := -step * 0.22 if is_walk else 0.0
-	var r_rot := step * 0.22 if is_walk else 0.0
-	var l_shift := Vector2(step * 6.5, -maxf(0.0, -step) * 8.5) if is_walk else Vector2.ZERO
-	var r_shift := Vector2(-step * 6.5, -maxf(0.0, step) * 8.5) if is_walk else Vector2.ZERO
+	var l_rot := -step * 0.22 if is_walk else (-0.42 if is_seated else 0.0)
+	var r_rot := step * 0.22 if is_walk else (-0.32 if is_seated else 0.0)
+	var l_shift := Vector2(step * 6.5, -maxf(0.0, -step) * 8.5) if is_walk else (Vector2(4.0, 2.0) if is_seated else Vector2.ZERO)
+	var r_shift := Vector2(-step * 6.5, -maxf(0.0, step) * 8.5) if is_walk else (Vector2(8.0, 2.0) if is_seated else Vector2.ZERO)
+	var leg_scl := Vector2(1.0, 0.72) if is_seated else Vector2.ONE
 	if parts.has("leg_l"):
-		var ll_xf := _piv(Transform2D.IDENTITY, ll_piv, l_rot, Vector2.ONE, l_shift)
+		var ll_xf := _piv(Transform2D.IDENTITY, ll_piv, l_rot, leg_scl, l_shift)
 		_draw_mesh_part(c, base_xf, visitor_id, "leg_l", parts.leg_l, ll_xf, tint)
 	if parts.has("leg_r"):
-		var lr_xf := _piv(Transform2D.IDENTITY, lr_piv, r_rot, Vector2.ONE, r_shift)
+		var lr_xf := _piv(Transform2D.IDENTITY, lr_piv, r_rot, leg_scl, r_shift)
 		_draw_mesh_part(c, base_xf, visitor_id, "leg_r", parts.leg_r, lr_xf, tint)
 
 	# 3. Torso / Vest / Coat with subtle 2.5D Live2D elastic breathing mesh!
@@ -399,20 +408,21 @@ static func _draw_spark(c: CanvasItem, p: Vector2, col: Color, r: float) -> void
 
 ## High-resolution Live2D Portrait / Bust renderer for Visitor Quest & Caravan Shop modals!
 static func draw_portrait(c: CanvasItem, visitor_id: String, rect: Rect2, action: String, t: float) -> void:
-	# Stylized cosmic backdrop behind Live2D visitor portrait
-	c.draw_rect(rect, Color("0b1526e8"))
+	# Borderless recessed cosmic stage (no nested double border, halo stays strictly inside!)
+	var UI_ref = preload("res://game/ui/ui.gd")
+	c.draw_style_box(UI_ref.box(Color("0a1424b8"), Color(0, 0, 0, 0), 12, 0), rect)
 	var cx := rect.position.x + rect.size.x * 0.5
-	var cy := rect.position.y + rect.size.y * 0.55
+	var cy := rect.position.y + rect.size.y * 0.54
 	var rig: Dictionary = RigData.RIGS.get(visitor_id, {})
 	var glow_col := Color(str(rig.get("glow", {}).get("col", "#72ece1")))
-	_soft_glow(c, Vector2(cx, cy - 10.0), rect.size.x * 0.46, glow_col, 0.34)
+	var max_r := minf(rect.size.x, rect.size.y) * 0.42
+	_soft_glow(c, Vector2(cx, cy - 6.0), max_r, glow_col, 0.26)
 	# Subtle starlight motes
 	for i in 5:
 		var ang := t * 0.55 + float(i) * 1.25
-		var sx := cx + cos(ang) * (rect.size.x * 0.36)
-		var sy := cy - 16.0 + sin(ang * 1.3) * (rect.size.y * 0.28)
-		var sa := 0.35 + 0.35 * sin(t * 3.5 + float(i))
-		c.draw_circle(Vector2(sx, sy), 1.8, Color(glow_col, sa))
+		var sx := cx + cos(ang) * (rect.size.x * 0.34)
+		var sy := cy - 14.0 + sin(ang * 1.3) * (rect.size.y * 0.26)
+		var sa := 0.32 + 0.32 * sin(t * 3.5 + float(i))
+		c.draw_circle(Vector2(sx, sy), 1.6, Color(glow_col, sa))
 	var foot := Vector2(cx, rect.position.y + rect.size.y - 10.0)
 	draw_visitor(c, visitor_id, foot, rect.size.y * 0.86, 1, action, t, 0.0, 0.25, 0.0, Color.WHITE, true)
-	c.draw_rect(rect, Color("72a4c288"), false, 2.0)

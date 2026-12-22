@@ -478,21 +478,21 @@ func _substrate(mine, b: Block) -> void:
 			b.joints |= 1 << index
 
 
-func _v23_tile_draw(c: CanvasItem, p: Vector2, b: Block) -> void:
+func _v23_tile_spec(kind: String, cy: int, variation: int, above: bool) -> Array:
 	var col := 1
 	var row := 0
 	var tint := Color.WHITE
 	# Depth/biome strata palette inspired by 08_biomes_tileset_strata.jpg
-	if b.cell.y >= 46:
+	if cy >= 46:
 		tint = Color("ffd8cc") # Magma Core strata
-	elif b.cell.y >= 28:
+	elif cy >= 28:
 		tint = Color("d8ecff") # Crystal strata
-	elif b.cell.y >= 12:
+	elif cy >= 12:
 		tint = Color("d9f8ec") # Fungal strata
 	else:
 		tint = Color("fff4e4") # Warm sandstone shallows
 
-	match b.kind:
+	match kind:
 		"ore":
 			col = 0; row = 1; tint = Color.WHITE
 		"spice":
@@ -514,16 +514,16 @@ func _v23_tile_draw(c: CanvasItem, p: Vector2, b: Block) -> void:
 		"gate":
 			col = 3; row = 3; tint = Color.WHITE
 		"rock", "stone":
-			if b.cell.y == 0 and b.above:
+			if cy == 0 and above:
 				col = 0; row = 0
-			elif b.cell.y >= 12 and b.cell.y < 32 and b.above:
+			elif cy >= 12 and cy < 32 and above:
 				col = 2; row = 0
 			else:
-				var var_pick := b.variation % 3
-				if b.cell.y >= 32:
+				var var_pick := variation % 3
+				if cy >= 32:
 					col = 3 if var_pick == 0 else 2
 					row = 0
-				elif b.cell.y >= 12:
+				elif cy >= 12:
 					col = 2 if var_pick != 0 else 3
 					row = 0
 				else:
@@ -531,8 +531,12 @@ func _v23_tile_draw(c: CanvasItem, p: Vector2, b: Block) -> void:
 					row = 0
 		_:
 			col = 1; row = 0
-	var src := Rect2(float(col) * 64.0, float(row) * 64.0, 64.0, 64.0)
-	c.draw_texture_rect_region(V23_TILES, Rect2(p, BLOCK), src, tint)
+	return [Rect2(float(col) * 64.0, float(row) * 64.0, 64.0, 64.0), tint]
+
+
+func _v23_tile_draw(c: CanvasItem, p: Vector2, b: Block) -> void:
+	var spec := _v23_tile_spec(b.kind, b.cell.y, b.variation, b.above)
+	c.draw_texture_rect_region(V23_TILES, Rect2(p, BLOCK), spec[0], spec[1])
 
 
 func _terrain_edges(c: CanvasItem, p: Vector2, b: Block) -> void:
@@ -870,41 +874,28 @@ func _falling(mine, c: CanvasItem, cam: Vector2, t: float) -> void:
 		var left:=i%width>0 and _joined(moving,i-1,b.offset)
 		var right:=i%width<width-1 and _joined(moving,i+1,b.offset)
 		if b.delay>0:p.x+=1 if b.delay%4<2 else -1
-		if b.kind in ["sand","icicle","spire"]:
+		if b.kind in ["icicle","spire"]:
 			Loose.draw(c,p,b.kind,h,x,sy,not above,not below,true,t)
 			continue
-		var habitat:=Habitats.zone_at(x,sy,mine.seed_id,_depth.atmosphere.climate)
-		var tint:=_vertex_tint(Vector2i(x,sy))
-		var src:=Vector2(posmod(x+mine.seed_id,32),posmod(sy+mine.seed_id/37,24))*INSET
-		var edge:Color=Atlas.TERRAIN[habitat].lerp(Color("a0a6ad"),.24)
-		# Shave only exposed corners. Keep the source UVs through each cut.
-		if left and right and above and below:
-			c.draw_texture_rect_region(Atlas.MATRIX,Rect2(p,BLOCK),Rect2(src+Atlas.BIAS,INSET),tint)
-		else:
-			for j in 10:
-				var tip:=maxi(0,3-j if not above else 0)
-				var toe:=maxi(0,j-6 if not below else 0)
-				var trim:=tip+toe
-				var lo:=0 if left else trim+((h>>(j/2))%2)
-				var hi:=20 if right else 20-trim-((h>>(j/2+9))%2)
-				var off:=Vector2(lo,2*j)
-				var span:=Vector2(hi-lo,2)
-				c.draw_texture_rect_region(Atlas.MATRIX,Rect2(p+off,span),Rect2(src+off*2+Atlas.BIAS,span*2),tint)
-				if not left:_r(c,p,lo,2*j,1,2,Color(edge,.43))
-				if not right:_r(c,p,hi-1,2*j,1,2,Color("090e1bad"))
-		if b.kind=="dense":_basalt(c,p,Vector2i(x,sy),habitat,h,true)
-		if not above:
-			for k in 5:
-				var j:=1+((h>>(2*k))%3)
-				var bevel:=3 if (k==0 and not left) or (k==4 and not right) else 0
-				_r(c,p,4*k,bevel,4,j,Color(edge,.50))
-				_r(c,p,4*k,bevel+j,4,1,Color("0d17299e"))
-				if b.speed>10 and k%2==0:
-					var l:=3+posmod(h+k*71+int(t*48),11)
-					_r(c,p,k*4+2,-l,1,2,Color(edge,.72))
-			if b.delay>1 and h%3==0:_fault(c,p,t)
+		var spec := _v23_tile_spec(b.kind, sy, h, not above)
+		var src: Rect2 = spec[0]
+		var tint: Color = spec[1]
 		if not below:
-			for k in 5:
-				var j:=1+((h>>(3*k))%3)
-				var bevel:=3 if (k==0 and not left) or (k==4 and not right) else 0
-				_r(c,p,4*k,20-j-bevel,4,j,Color("071121ad"))
+			c.draw_rect(Rect2(p + Vector2(1, 19), Vector2(18, 3)), Color("050a14", 0.36))
+		c.draw_texture_rect_region(V23_TILES, Rect2(p, BLOCK), src, tint)
+		if not above and b.kind != "obsidian":
+			c.draw_rect(Rect2(p + Vector2(0, 0), Vector2(20, 1)), Color("fff4d4", 0.36))
+		if not left and b.kind != "obsidian":
+			c.draw_rect(Rect2(p + Vector2(0, 1), Vector2(1, 18)), Color("d8ecff", 0.22))
+		if not right:
+			c.draw_rect(Rect2(p + Vector2(19, 1), Vector2(1, 18)), Color("090e1c", 0.45))
+		if not below:
+			c.draw_rect(Rect2(p + Vector2(0, 19), Vector2(20, 1)), Color("070c18", 0.55))
+		if not above:
+			if b.speed > 10:
+				var dust_col := tint.lightened(0.22)
+				for k in 3:
+					var l := 3 + posmod(h + k * 71 + int(t * 48), 11)
+					_r(c, p, k * 6 + 3, -l, 1, 2, Color(dust_col, 0.72))
+			if b.delay > 1 and h % 3 == 0:
+				_fault(c, p, t)

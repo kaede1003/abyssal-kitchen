@@ -192,30 +192,32 @@ func _test_npc_integrated_specials_and_explore_hub() -> void:
 	hub.queue_free()
 	await get_tree().process_frame
 
-	# Open Live2D VisitorDialog directly on Tab 1 (私房菜与常客)
+	# Open Live2D VisitorDialog on a Regular NPC (quest_critic -> mole)
 	var camp := Camp.new()
 	_mount(camp)
 	camp.set_process(false)
 	var v := SurfaceWorld.spawn_visitor(camp.visitors_mgr, "quest_critic", 1)
 	v.state = "waiting"
-	camp._open_visitor_dialog(v, 1)
+	camp._open_visitor_dialog(v, 0)
 	await get_tree().process_frame
 	check(camp.modal_id == "visitor" and is_instance_valid(camp.overlay), "Opened Live2D VisitorDialog")
-	var reg_btn := camp.overlay.find_child("Regular_moss", true, false) as Button
-	check(reg_btn != null, "Regular seat reservation integrated inside NPC dialog")
+	check(camp.overlay.find_child("TabSpecials", true, false) == null, "VisitorDialog removes unrelated 私房菜与常客 tab")
+	check(camp.overlay.find_child("Back", true, false) == null and camp.overlay.find_child("ByeBtn", true, false) == null,
+		"VisitorDialog removes duplicate close/back buttons")
+	var reg_btn := camp.overlay.find_child("Regular_mole", true, false) as Button
+	check(reg_btn != null, "Regular NPC offers personal seat reservation button")
 	if reg_btn:
 		reg_btn.pressed.emit()
-		check(Regulars.pinned() == "moss", "Reserving a regular via NPC dialog updates Regulars.pinned()")
-	var course_btn := camp.overlay.find_child("Course_dawn", true, false) as Button
-	check(course_btn != null, "Private Course / Trail Meal integrated inside NPC dialog")
-	if course_btn:
-		course_btn.pressed.emit()
-		check(str(DeepChef.album(Game.s).get("active", "")) == "dawn", "Equipping unlocked Trail Meal works inside NPC dialog")
-	var book_btn := camp.overlay.find_child("Course_shell", true, false) as Button
-	if book_btn:
-		book_btn.pressed.emit()
-		check(str(Game.s.world.get("pending_private_course", {}).get("id", "")) == "shell", "Booking undiscovered Private Dish queues it for tonight's dinner")
+		check(Regulars.pinned() == "mole", "Reserving this Regular via NPC dialog updates Regulars.pinned()")
 	await _snap("03_npc_specials_regulars.png")
+
+	# Non-regular NPC (quest_courier) must NOT show any seat reservation button
+	var v2 := SurfaceWorld.spawn_visitor(camp.visitors_mgr, "quest_courier", -1)
+	v2.state = "waiting"
+	camp._open_visitor_dialog(v2, 0)
+	await get_tree().process_frame
+	check(camp.overlay.find_child("Regular_mole", true, false) == null and camp.overlay.find_child("Regular_moss", true, false) == null,
+		"Non-regular NPC shows no unrelated seat reservation button")
 	camp.queue_free()
 	await get_tree().process_frame
 

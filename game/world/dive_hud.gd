@@ -13,8 +13,8 @@ const ShellDock = preload("res://game/world/shell_dock.gd")
 const BossDial = preload("res://game/world/encounter_meter.gd")
 const WINCH := Vector2(1170, 72)
 const MINI := Rect2(1224, 16, 194, 108)
-const HEALTH := Rect2(100, 16, 304, 36)
-const AIR := Rect2(100, 58, 304, 36)
+const HEALTH := Rect2(100, 16, 296, 34)
+const AIR := Rect2(100, 56, 296, 32)
 const MAGAZINE := Rect2(100, 102, 168, 36)
 const BOSS := Rect2(394, 709, 652, 84)
 const FACE := Vector2(54, 54)
@@ -550,11 +550,12 @@ func _vitals() -> void:
 	var hp := clampf(float(dive.hp) / dive.hp_max, 0.0, 1.0)
 	var scarce := hp <= .2
 	var low: bool = dive.oxygen <= 25.0
-	Enamel.hearts(self, Vector2(102, 18), hp, _health_tail, scarce)
-	Enamel.oxygen(self, Vector2(102, 60), dive.oxygen / dive.air_max, ALERT if low else Dial.CYAN)
-	Dial.readout(self, Vector2(372, 34), str(ceili(dive.hp)), figure_px(21), ALERT if scarce else (Dial.CORAL if _active == "health" else Dial.WHITE), HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(358, 76), str(ceili(dive.oxygen)), figure_px(19), ALERT if low else (Dial.CYAN if _active == "air_stat" else Dial.WHITE), HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(364, 77), "s", 16, Dial.CYAN)
+	Dial.shadow(self, Vector2(246, 52), Vector2(336, 118), Color("071225c8"))
+	Enamel.hearts(self, Vector2(104, 22), hp, _health_tail, scarce)
+	Enamel.oxygen(self, Vector2(104, 64), dive.oxygen / dive.air_max, ALERT if low else Dial.CYAN)
+	Dial.readout(self, Vector2(388, 34), str(ceili(dive.hp)), figure_px(21), ALERT if scarce else (Dial.CORAL if _active == "health" else Dial.WHITE), HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(374, 71), str(ceili(dive.oxygen)), figure_px(19), ALERT if low else (Dial.CYAN if _active == "air_stat" else Dial.WHITE), HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(380, 72), "s", 16, Dial.CYAN)
 	Dial.portrait(self, FACE, int(Game.s.get("look", 0)), _active == "chef")
 
 
@@ -567,7 +568,8 @@ func _bearing() -> void:
 	Enamel.minimap(self, MINI, _active == "minimap")
 	_pocket.draw(self, dive, MINI)
 	var plaque := Rect2(1218, 136, 204, 38)
-	draw_style_box(UI.nine_slice(UI.TEX_FRAME_BRASS, 10.0, Color(1.1, 1.05, 0.95, 1.0) if _active == "position" else Color.WHITE), plaque)
+	Dial.cut(self, plaque, Dial.CYAN if _active == "position" else Enamel.BRASS_DIM, 7)
+	Dial.cut(self, plaque.grow(-1.5), Color("0b1627e8"), 6)
 	var label_px := L10n.fit(UI.FONT, L10n.t(title), 112, figure_px(17), 10)
 	Dial.readout(self, Vector2(1228, 155), title, label_px, Color("ffecc2") if _active != "position" else Dial.CYAN, HORIZONTAL_ALIGNMENT_LEFT)
 	Dial.readout(self, Vector2(1394, 155), str(dive.depth), figure_px(21), Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -589,7 +591,8 @@ func _bearing() -> void:
 	if fuel<.999 or _active=="rope":
 		var label:="喷气   %.2f s"%dive.jet_fuel
 		var r:=Rect2(1188,180,228,36)
-		draw_style_box(UI.nine_slice(UI.TEX_FRAME_BRASS, 10.0), r)
+		Dial.cut(self, r, Enamel.BRASS_DIM, 7)
+		Dial.cut(self, r.grow(-1.5), Color("0b1627e8"), 6)
 		Dial.readout(self,Vector2(1258,198),label,L10n.fit(UI.FONT,L10n.t(label),128,figure_px(16)),tint)
 		var x:=1334.
 		draw_rect(Rect2(x,195,67,7),Color("253447"))
@@ -644,7 +647,9 @@ func _shortcut(at:Vector2, index:int, selected:bool)->void:
 func _equipment() -> void:
 	_magazine()
 	var dock_y := _tool_at(0).y - 38.0
-	draw_style_box(UI.nine_slice(UI.TEX_FRAME_BRASS, 14.0), Rect2(534, dock_y, 372, 76))
+	var dock_rect := Rect2(534, dock_y, 372, 76)
+	Dial.cut(self, dock_rect, Enamel.BRASS_DIM, 10)
+	Dial.cut(self, dock_rect.grow(-1.5), Color("0a1424cc"), 9)
 	for i in TOOLS.size():
 		var id: String = TOOLS[i]
 		var key: String = Game.s.weapon if id == "weapon" else id
@@ -690,7 +695,9 @@ func _status() -> void:
 	if dive.ambience.corrosion>0 and not dive.recovering:
 		var burn:="毒水" if dive.ambience.liquid_contact else "毒雾"
 		var hue:=Color("d8ef81")
-		draw_style_box(UI.nine_slice(UI.TEX_FRAME_BRASS, 10.0), Rect2(414,24,172,36))
+		var pbox := Rect2(414,24,172,36)
+		Dial.cut(self, pbox, Color("668a44"), 7)
+		Dial.cut(self, pbox.grow(-1.5), Color("0d1c1ae8"), 6)
 		var poison:=burn+"  −%d / 秒"%dive.ambience.corrosion
 		Dial.readout(self,Vector2(500,42),poison,L10n.fit(UI.FONT,L10n.t(poison),156,figure_px(17)),hue)
 	if dive.recovering:

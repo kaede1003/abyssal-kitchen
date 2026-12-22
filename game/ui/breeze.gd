@@ -111,18 +111,19 @@ static func tile(host: Control, r: Rect2, symbol: String, legend: String, click:
 	return key(host, r, click, tip, func(b: Button):
 		var hot: bool = b.is_hovered() and not b.disabled
 		var cx: float = b.size.x * 0.5
-		var delta := 1.5 if b.button_pressed else (-2.5 if hot else 0.0)
+		var delta := 1.5 if b.button_pressed else (-2.0 if hot else 0.0)
 		var y: float = cy(b.size.y, legend) + delta
 		var pad := Rect2(2, 2, b.size.x - 4, b.size.y - 4)
-		var st := UI.nine_slice(UI.TEX_SLOT_SEL if hot else UI.TEX_SLOT_BRASS, 14.0)
+		# Clean borderless matte slot inside outer dock (ZERO double metallic border!)
+		var bg := Color("1c314be8") if hot else Color("14223596")
+		var st := UI.box(bg, Color("e8bc6fcc") if hot else Color.TRANSPARENT, 9, 1 if hot else 0)
 		b.draw_style_box(st, pad)
 		if hot:
-			b.draw_circle(Vector2(cx, y + 2.0), 26.0, Color("ffcf7426"))
+			b.draw_circle(Vector2(cx, y + 1.0), 25.0, Color("ffcf7424"))
+			b.draw_rect(Rect2(16, b.size.y - 5.0, b.size.x - 32.0, 2.5), Gold)
 		UI.Cast.item(b, Vector2(cx, y + 1.0), symbol, 3.65 if hot else 3.35)
 		if not legend.is_empty():
-			var plate_y := b.size.y - 29.0
-			b.draw_rect(Rect2(10, plate_y, b.size.x - 20, 20.0), Color("08121fc8"))
-			text(b, Vector2(0, b.size.y - 11.5), legend, sz, Gold if hot else White, b.size.x, UI.CENTER)
+			text(b, Vector2(0, b.size.y - 12.0), legend, sz, Gold if hot else White, b.size.x, UI.CENTER)
 	)
 
 
@@ -135,7 +136,7 @@ static func link(host: Control, r: Rect2, symbol: String, legend: String, click:
 		var hot: bool = b.is_hovered() and not b.disabled
 		var mid := Vector2(20.0, b.size.y * 0.5 + float(b.button_pressed))
 		if hot:
-			var st := UI.nine_slice(UI.TEX_BTN_HOVER, 10.0, Color(1, 1, 1, 0.85))
+			var st := UI.box(Color("1b324ad8"), Color("78b6c888"), 8, 1)
 			b.draw_style_box(st, Rect2(2, 4, b.size.x - 4, b.size.y - 8))
 		if not symbol.is_empty():
 			UI.Cast.item(b, mid + Vector2(4.0, 0.0), symbol, 2.75 if hot else 2.65)
@@ -148,9 +149,12 @@ static func main(host: Control, r: Rect2, symbol: String, word: String, click: C
 	return key(host, r, click, tip, func(b: Button):
 		var pressed: bool = b.button_pressed
 		var hot: bool = b.is_hovered() and not b.disabled
-		var tex := UI.TEX_BTN_GOLD_PRESSED if pressed else (UI.TEX_BTN_GOLD_HOVER if hot else UI.TEX_BTN_GOLD_IDLE)
-		var mod := Color(0.55, 0.58, 0.65, 0.72) if b.disabled else Color.WHITE
-		b.draw_style_box(UI.nine_slice(tex, 14.0, mod), Rect2(Vector2.ZERO, b.size))
+		var bg := Color("435162b0") if b.disabled else (Color("cf9435") if pressed else (Color("f8ca68") if hot else Color("eab04d")))
+		var rim := Color("2e3a4880") if b.disabled else (Color("ffe7a8") if hot else Color("b87b26"))
+		var st := UI.box(bg, rim, 10, 1, 1 if pressed else 3)
+		b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
+		if not b.disabled and not pressed:
+			b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("fff7d688"), 1.0)
 		var h: float = b.size.y
 		var w: float = b.size.x
 		var y_off := 2.0 if pressed else 0.0
@@ -158,39 +162,42 @@ static func main(host: Control, r: Rect2, symbol: String, word: String, click: C
 			UI.Cast.item(b, Vector2(44.0, h * 0.5 + y_off), symbol, 3.15 if hot else 3.0)
 		var tx := 72.0 if not symbol.is_empty() else 14.0
 		var tw := w - tx - 18.0
-		text(b, Vector2(tx, h * 0.5 + 8.5 + y_off), word, 25, Color("241418"), tw, UI.CENTER, false)
+		text(b, Vector2(tx, h * 0.5 + 8.5 + y_off), word, 25, Color("8a98a8") if b.disabled else Color("201412"), tw, UI.CENTER, false)
 	)
 
 
 class ConsolePlate extends Panel:
 	var accent := Color("74b8c8")
-	var brass := Color("e8b96d")
+	var brass := Color("d6a45c")
 	var alpha := 0.90
 	var corner_trim := true
-	static func draw_plate(c: CanvasItem, r: Rect2, a: float, _acc: Color, _br: Color, trim: bool) -> void:
-		if r.size.x < 24.0 or r.size.y < 24.0:
+	static func draw_plate(c: CanvasItem, r: Rect2, a: float, acc: Color, br: Color, trim: bool) -> void:
+		if r.size.x < 16.0 or r.size.y < 16.0:
 			return
-		var use_ornate := trim and r.size.x >= 320.0 and r.size.y >= 72.0
-		var tex := UI.TEX_FRAME_ORNATE if use_ornate else UI.TEX_FRAME_BRASS
-		var m := 22.0 if use_ornate else minf(20.0, minf(r.size.x, r.size.y) * 0.34)
-		c.draw_style_box(UI.nine_slice(tex, m, Color(1.0, 1.0, 1.0, clampf(a, 0.70, 1.0))), r)
+		# Crisp mature Steam-indie single-rim matte container (NO thick nested metallic borders!)
+		var bg := Color(0.055, 0.095, 0.165, clampf(a, 0.72, 0.96))
+		var rim := Color(br.r, br.g, br.b, 0.62 if trim else 0.44)
+		var st := UI.box(bg, rim, 11, 1)
+		st.shadow_size = 8
+		st.shadow_color = Color(0.012, 0.024, 0.055, 0.55)
+		c.draw_style_box(st, r)
+		# Subtle single 1px top highlight hairline
+		c.draw_line(Vector2(r.position.x + 14.0, r.position.y + 1.5), Vector2(r.end.x - 14.0, r.position.y + 1.5), Color(acc.lightened(0.45), 0.24), 1.0)
 	func _draw() -> void:
 		ConsolePlate.draw_plate(self, Rect2(Vector2.ZERO, size), alpha, accent, brass, corner_trim)
 
 
-static func console_frame(c: CanvasItem, r: Rect2, alpha: float = 0.95, accent := Color("6eb2c2"), brass := Color("e8b96d")) -> void:
+static func console_frame(c: CanvasItem, r: Rect2, alpha: float = 0.94, accent := Color("6eb2c2"), brass := Color("d6a45c")) -> void:
 	ConsolePlate.draw_plate(c, r, alpha, accent, brass, true)
 
 
 static func pill(c: CanvasItem, r: Rect2, caption: String, tint_col: Color = Aqua, fs: int = 16) -> void:
-	var st := UI.box(Color(tint_col, 0.16), Color(tint_col, 0.76), 9, 1)
-	st.anti_aliasing = true
-	st.corner_detail = 6
+	var st := UI.box(Color(tint_col, 0.15), Color(tint_col, 0.65), 8, 1)
 	c.draw_style_box(st, r)
 	text(c, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + fs * 0.34), caption, fs, tint_col, r.size.x, UI.CENTER, false)
 
 
-static func backplate(parent: Control, r: Rect2, alpha: float = 0.88, trim: bool = true) -> Panel:
+static func backplate(parent: Control, r: Rect2, alpha: float = 0.90, trim: bool = true) -> Panel:
 	var panel := ConsolePlate.new()
 	panel.alpha = alpha
 	panel.corner_trim = trim

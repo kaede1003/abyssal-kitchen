@@ -187,48 +187,57 @@ static func render(camp) -> void:
 	dial.speed_changed.connect(camp.set_time_speed)
 	hud.add_child(dial)
 
-	# 3. Top-Left Sculpted Brass Porthole Captain & Atmosphere Plaque
+	# 3. Top-Left Captain & Atmosphere Plaque (Planet & Weather are pure non-clickable telemetry!)
 	Ink.backplate(hud, Rect2(18, 14, 412, 86), .90)
 	var h: int = int(s.look)
 	var face := Ink.key(hud, Rect2(26, 20, 74, 74), camp.open_device.bind("chef"), "主厨机体  C", func(b: Button):
 		var c := b.size * 0.5
 		var hot := b.is_hovered()
 		b.draw_circle(c, 35.0, Color("0a1728"))
-		b.draw_arc(c, 35.0, 0.0, TAU, 36, Ink.Gold if hot else Ink.Brass, 2.2, true)
-		b.draw_arc(c, 31.5, 0.0, TAU, 32, Color("6de0da48"), 1.0, true)
-		var v := Vector2(0, -2 if hot else 0)
-		b.draw_texture_rect_region(Portrait, Rect2(Vector2(6, 5) + v, Vector2(62, 60)), Rect2(h % 16 * 128 + 33, h / 16 * 112 + 5, 56, 51))
+		var pts := PackedVector2Array()
+		var uv := PackedVector2Array()
+		var tex_sz := Portrait.get_size()
+		var src_c := Vector2(float(h % 16) * 128.0 + 64.0, float(h / 16) * 112.0 + 54.0)
+		var v_off := Vector2(0.0, -1.5 if hot else 0.0)
+		for k in 28:
+			var ang := float(k) * TAU / 28.0
+			var dir := Vector2(cos(ang), sin(ang))
+			pts.append(c + v_off + dir * 32.5)
+			uv.append((src_c + dir * 49.0) / tex_sz)
+		b.draw_polygon(pts, PackedColorArray([Color.WHITE]), uv, Portrait)
+		b.draw_arc(c, 35.0, 0.0, TAU, 36, Ink.Gold if hot else Ink.Brass, 2.0, true)
 	)
 	face.name = "Profile"
 	Ink.label(hud, "第 %d 天" % s.day, Rect2(108, 20, 140, 38), 25, Ink.Gold)
 	var pname := Game.planet_name()
-	var day := Ink.link(hud, Rect2(106, 57, 144, 36), "guard" if s.protected_sky else "signal", pname,
-		camp.open_device.bind("hangar"), ("故事模式" if s.mode == "story" else "无尽航行") + "\n" + pname,
-		Ink.Fog if s.protected_sky else Ink.Pink, 18)
+	var day := UI.layer(hud, Rect2(106, 57, 144, 34))
 	day.name = "Planet"
+	day.draw.connect(func():
+		UI.Cast.item(day, Vector2(18.0, 17.0), "guard" if s.protected_sky else "signal", 2.35)
+		Ink.text(day, Vector2(38.0, 23.0), pname, 18, Ink.Fog if s.protected_sky else Ink.Pink, 102.0)
+	)
 	var terms := Weather.caption(int(env.index), s.protected_sky, s.get("world", {}).has("continent"))
 	if not s.protected_sky:
 		terms += "\n机库停运  加装 %d 星币" % int(env.cost)
 	var meter := SkyMeter.new()
-	meter.conditions = "%s  %s  V\n%s" % [env.name, env.module, terms]
-	var forecast := Ink.key(hud, Rect2(256, 16, 168, 82), camp.open_device.bind("hangar"), "", meter.draw_meter)
+	meter.conditions = "%s  %s\n%s" % [env.name, env.module, terms]
+	var forecast := UI.layer(hud, Rect2(256, 16, 168, 82))
 	forecast.name = "Atmosphere"
+	forecast.draw.connect(func(): meter.draw_meter(forecast))
 	forecast.add_child(meter)
 
-	# Tucked brass Objective Ribbon directly below Top-Left Captain Plaque (clear of Celestial Dial!)
+	# Tucked Objective Ribbon directly below Top-Left Captain Plaque (routes to true goal screen!)
 	var next: Array = camp._goal()
 	var obj_w := clampf(UI.FONT.get_string_size(L10n.t(next[1]), 0, -1, 18).x + 68.0, 186.0, 344.0)
-	Ink.backplate(hud, Rect2(18, 108, obj_w, 44), .84, false)
-	var target: Callable = camp.open_device.bind("journey") if next[1].begins_with("黑匣子") else camp.open_book.bind(4)
-	if next.size() > 3:
-		target = camp.open_record.bind(next[3])
+	Ink.backplate(hud, Rect2(18, 108, obj_w, 44), .86, false)
+	var target: Callable = camp.open_goal.bind(next)
 	Ink.link(hud, Rect2(26, 108, obj_w - 14, 44), next[0], next[1], target, next[2], Ink.Gold, 18).name = "GoalChip"
 	var chip_x := 26.0 + obj_w
 	if not s.quest.is_empty() and Game.count(s.quest.item) >= s.quest.qty and chip_x < 450.0:
-		Ink.backplate(hud, Rect2(chip_x, 108, 108, 44), .84, false)
+		Ink.backplate(hud, Rect2(chip_x, 108, 108, 44), .86, false)
 		Ink.link(hud, Rect2(chip_x + 8, 108, 94, 44), "journal", "可交付", camp.open_book.bind(4), Game.quest_text(), Ink.Aqua, 17).name = "QuestChip"
 
-	# 4. Top-Right Sculpted Brass Resource Ledger + Manual & Gear Menu buttons
+	# 4. Top-Right Resource Ledger + Manual & Gear Menu buttons
 	Ink.backplate(hud, Rect2(954, 14, 468, 68), .90)
 	var top := [["coin", str(s.credits), "星币", 2], ["star", str(s.rep), "口碑", 1], ["fuel", "%d/%d" % [s.fuel, s.max_fuel], "星际燃料", 3]]
 	var rx := [968, 1098, 1180]
@@ -236,27 +245,24 @@ static func render(camp) -> void:
 	for i in 3:
 		var tab: Array = top[i]
 		Ink.link(hud, Rect2(rx[i], 22, rw[i], 52), tab[0], tab[1], camp.open_book.bind(tab[3]), tab[2], Ink.White, 22)
-	UI.swatch(hud, Rect2(1300, 26, 1, 44), Color("d9a65855"))
+	UI.swatch(hud, Rect2(1300, 26, 1, 44), Color("d9a65848"))
 	Ink.key(hud, Rect2(1310, 24, 48, 48), camp._manual, "随船手册  F1", _draw_mini_tool_btn.bind("book")).name = "ManualBtn"
 	Ink.key(hud, Rect2(1364, 24, 48, 48), camp._pause, "系统菜单  Esc", _draw_mini_tool_btn.bind("gear")).name = "MenuBtn"
 
-	# 5. Crisp Brass Interaction Capsule above the Hero Console Deck when near a Visitor
+	# 5. Crisp Interaction Capsule above the Hero Console Deck when near a Visitor
 	if is_instance_valid(camp.view) and not camp.view.nearby.is_empty():
 		var prompt_txt := SurfaceWorld.prompt_for_visitor(camp.view.nearby)
 		if not prompt_txt.is_empty():
 			var pw := clampf(UI.FONT.get_string_size(prompt_txt, 0, -1, 19).x + 52.0, 232.0, 460.0)
 			var cue_btn := Ink.key(hud, Rect2(720.0 - pw * 0.5, 622, pw, 44), camp.interact_surface, prompt_txt, func(b: Button):
 				var hot := b.is_hovered()
-				var st := UI.box(Color("0e2135f0") if hot else Color("091626eb"), Ink.Gold, 12, 2)
-				st.anti_aliasing = true
-				st.corner_detail = 6
+				var st := UI.box(Color("162c44f2") if hot else Color("0d1a2ce8"), Ink.Gold, 10, 1)
 				b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
-				b.draw_line(Vector2(18, 2), Vector2(b.size.x - 18, 2), Color("fff0c255"), 1.0)
 				Ink.text(b, Vector2(0, 29), prompt_txt, 19, Ink.Gold if hot else Ink.White, b.size.x, UI.CENTER, false)
 			)
 			cue_btn.name = "SurfacePrompt"
 
-	# 6. HERO STYLIZED BOTTOM COMMAND CONSOLE (Dominant 5-Station Brass Ship Deck — NO redundant text bar!)
+	# 6. HERO STYLIZED BOTTOM COMMAND CONSOLE (Single-rim slate bar with clean borderless tiles!)
 	var has_prot := Outfit.enabled(s)
 	var pending_comm := 0
 	if s.world.has("journey"):
@@ -275,20 +281,20 @@ static func render(camp) -> void:
 				prot_ready = true
 				break
 	var dock_items: Array = [
-		{"name": "Workshop", "icon": "drill", "label": "工坊", "key": "Tab", "call": camp.open_book.bind(0), "tip": "工坊与餐厅  Tab\n装备、餐厅、仓库、船坞与日志", "mark": s.new_quest or Game.can_leave()}
+		{"name": "Workshop", "icon": "drill", "label": "工坊", "key": "Tab", "call": camp.open_book.bind(0), "tip": "工坊与餐厅  Tab", "mark": s.new_quest or Game.can_leave()}
 	]
 	if has_prot:
 		dock_items.append({"name": "Protection", "icon": "armor", "label": "防护", "key": "U", "call": camp.open_device.bind("protection"), "tip": "井下防护  U", "mark": prot_ready})
 	dock_items.append({"name": "Hangar", "icon": "ship", "label": "飞船", "key": "V", "call": camp.open_device.bind("hangar"), "tip": "星港船坞  V", "mark": not s.protected_sky})
 	dock_items.append({"name": "Pack", "icon": "pack", "label": "背包", "key": "B", "call": camp.open_device.bind("pack"), "tip": "随身背包  B", "mark": false})
 	var explore_mark: bool = pending_comm > 0 or supper_ready
-	dock_items.append({"name": "Explore", "icon": "compass", "label": "探索", "key": "M", "call": camp.open_device.bind("explore"), "tip": "探索与档案", "mark": explore_mark})
+	dock_items.append({"name": "Explore", "icon": "compass", "label": "探索", "key": "M", "call": camp.open_device.bind("explore"), "tip": "探索与档案  M", "mark": explore_mark})
 
 	var dock_rect := Rect2(20, 678, 826, 118)
 	Ink.backplate(hud, dock_rect, .92)
 	var count := dock_items.size()
-	var inner_pad := 18.0
-	var tile_gap := 12.0
+	var inner_pad := 14.0
+	var tile_gap := 10.0
 	var tile_w := floorf((dock_rect.size.x - inner_pad * 2.0 - tile_gap * float(count - 1)) / float(count))
 	for i in count:
 		var item: Dictionary = dock_items[i]
@@ -296,29 +302,33 @@ static func render(camp) -> void:
 		var b := Ink.tile(hud, Rect2(tx, 691, tile_w, 92), item.icon, item.label, item.call, item.tip, 21)
 		b.name = item.name
 		b.mark = item.mark
-		# Tiny brass hotkey crest in top-left of each sculpted instrument bay
-		Ink.label(b, str(item.key), Rect2(8, 4, 44, 20), 12, Color("d8b272a8"), HORIZONTAL_ALIGNMENT_LEFT)
+		Ink.label(b, str(item.key), Rect2(9, 4, 44, 20), 12, Color("d8b272a0"), HORIZONTAL_ALIGNMENT_LEFT)
 
-	# 7. Matching Right Stylized Launch & Service Operations Console
+	# 7. Matching Right Launch & Service Operations Console
 	var ops_rect := Rect2(862, 678, 558, 118)
 	Ink.backplate(hud, ops_rect, .92)
 	var open_label := "19:00 营业" if open_hour else "提前营业"
 	var open_tip := "19:00 自动开店营业  N\n" + terms if open_hour else "提前营业  N（收摊后直接结束今天）\n" + terms
 	if not s.evening:
 		var open_btn := Ink.key(hud, Rect2(880, 694, 212, 86), camp._open_restaurant_check, open_tip, func(b: Button):
+			var pressed := b.button_pressed
 			var hot := b.is_hovered()
-			var tex := UI.TEX_BTN_MINT_PRESSED if b.button_pressed else (UI.TEX_BTN_MINT_HOVER if hot else UI.TEX_BTN_MINT_IDLE)
-			b.draw_style_box(UI.nine_slice(tex, 14.0), Rect2(Vector2.ZERO, b.size))
-			var dy := 2.0 if b.button_pressed else 0.0
+			var bg := Color("3bb59c") if pressed else (Color("72ebd2") if hot else Color("52d6bc"))
+			var rim := Color("b8fff0") if hot else Color("2b907d")
+			var st := UI.box(bg, rim, 10, 1, 1 if pressed else 3)
+			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
+			if not pressed:
+				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("e6fff980"), 1.0)
+			var dy := 2.0 if pressed else 0.0
 			UI.Cast.item(b, Vector2(36, 43 + dy), "dinner", 2.9)
 			Ink.text(b, Vector2(60, 48 + dy), open_label, 22, Color("0a2028"), 138, UI.CENTER, false)
 			Ink.text(b, Vector2(60, 70 + dy), "N", 13, Color("0a2028bb"), 138, UI.CENTER, false)
 		)
 		open_btn.name = "OpenShop"
-		UI.swatch(hud, Rect2(1102, 700, 1, 74), Color("d9a65855"))
+		UI.swatch(hud, Rect2(1102, 700, 1, 74), Color("d9a65848"))
 		preload("res://game/screen/first_shift.gd").offer(camp)
 		var here_x := roundi(float(surf.player_x))
-		var dig_tip := "在飞船周围当前位置（%d m）下井  Enter" % here_x
+		var dig_tip := "在当前位置（%d m）下井  Enter" % here_x
 		Ink.main(hud, Rect2(1114, 694, 288, 86), "drill", "在此下井", camp._primary, dig_tip).name = "DiveBtn"
 	else:
 		preload("res://game/screen/first_shift.gd").offer(camp)

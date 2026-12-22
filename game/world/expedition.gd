@@ -74,6 +74,7 @@ var jet_held := false
 var jet_burst := 0.0
 var suspended := false
 var fall_distance := 0.0
+var _jet_cushion := 0.0
 var flash: ColorRect
 var _flash_tween: Tween
 var recovering := false
@@ -928,6 +929,11 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 			jet_held=false
 			jet_burst=0.0
 		vel.y=move_toward(vel.y,-140.0,used*1280.0)
+		if used>0.0:
+			fall_distance=0.0
+			_jet_cushion=0.28
+	elif _jet_cushion>0.0:
+		_jet_cushion=maxf(0.0,_jet_cushion-dt)
 	# A swimmer can rest just above a one-tile passage. Follow its lip
 	# through water, without skipping a solid corner or bypassing the tether.
 	if in_pool and steer!=0 and vel.x*steer>0 and not rope.taut:
@@ -957,19 +963,20 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 	# At a locked boundary the perforated safety deck carries the boots
 	# across gaps. A rope reaching its limit is never a landing surface.
 	grounded = hit and before >= 0.0 and (contact or on_rail or (field_kit and is_equal_approx(actor.y+FOOT.y,field_kit.cap*TILE)))
-	if before<=0 or immersion>=0.25:
+	if before<=0 or immersion>=0.25 or thrust or _jet_cushion>0.0:
 		fall_distance=0.0
 	else:
 		fall_distance+=maxf(0.0,actor.y-old_y)
 	if thrust or not grounded:jet_delay=Outfit.SETTLE[jet_grade]
 	if grounded:
-		if fall_distance>5.0*TILE and before>150.0 and _dry_landing():
+		if fall_distance>5.0*TILE and before>150.0 and not thrust and _jet_cushion<=0.0 and _dry_landing():
 			var harm:=roundf(clampf((fall_distance/TILE-5.0)*4.0,4.0,75.0))
 			if keepsake==5:harm*=.40 if tuned else .65
 			if Inlays.has(Game.s,3):harm*=.50 if Inlays.tuned(Game.s,3) else .75
 			hurt(harm,actor,"高处坠落")
 			view.burst(actor+FOOT,Color("f7c99b"),11,64)
 		fall_distance=0.0
+		_jet_cushion=0.0
 		if not thrust and jet_delay>0.:
 			jet_delay=maxf(0.,jet_delay-dt)
 		elif not thrust:

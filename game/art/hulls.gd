@@ -243,10 +243,44 @@ func _dock(level: int, openness: float, live: bool) -> void:
 			c.draw_texture_rect_region(Craft.ATLAS, Rect2(at, Vector2(24 * dir, 32) * unit), Rect2(392 + 28 * step, 0, 24, 32))
 
 
+func _chimney_smoke(ship_x: float, ship_y: float, ship_w: float, ship_h: float) -> void:
+	if not Game.settings.motion:
+		return
+	var stacks: Array[Vector2] = []
+	match hull:
+		0:
+			stacks = [
+				Vector2(ship_x + ship_w * (142.0 / 512.0), ship_y + ship_h * (133.0 / 256.0)),
+				Vector2(ship_x + ship_w * (161.0 / 512.0), ship_y + ship_h * (131.0 / 256.0)),
+			]
+		2:
+			stacks = [
+				Vector2(ship_x + ship_w * (118.0 / 512.0), ship_y + ship_h * (127.0 / 256.0)),
+				Vector2(ship_x + ship_w * (190.0 / 512.0), ship_y + ship_h * (147.0 / 256.0)),
+			]
+		_:
+			stacks = [
+				Vector2(ship_x + ship_w * 0.44, ship_y + ship_h * 0.42),
+			]
+	for si in stacks.size():
+		var orig: Vector2 = stacks[si]
+		var puff_count := 6 if hull in [0, 2] else 4
+		for i in puff_count:
+			var u := fposmod(t * 0.36 + float(i) / float(puff_count) + float(si) * 0.29, 1.0)
+			var drift_x := -u * (30.0 + float(si) * 5.0) + sin(u * 4.5 + float(i) * 1.7 + t * 0.7) * (3.5 * u)
+			var rise_y := -u * (34.0 + float(si % 2) * 7.0)
+			var r := (2.6 + u * 7.2) * unit
+			var alpha := sin(u * PI) * (0.28 if hull in [0, 2] else 0.20)
+			var p_pos := _at(orig.x + drift_x, orig.y + rise_y)
+			var col := Color("f0e8dc") if hull == 0 else (Color("ffe6c4") if hull == 2 else Color("e0f4f8"))
+			c.draw_circle(p_pos, r * 1.12, Color(col, alpha * 0.42))
+			c.draw_circle(p_pos, r * 0.76, Color(col, alpha * 0.80))
+			c.draw_circle(p_pos + Vector2(-r * 0.18, -r * 0.18), r * 0.38, Color("fffdf6", alpha * 0.55))
+
+
 func draw(hangar: int, stove: int, deployment: float, thrust: float, damaged: bool,
 		restaurant := Callable(), seats := 3, orbital := false) -> void:
 	var d := clampf(deployment, 0.0, 1.0)
-	var frame := roundi(d * LAST)
 	var power := clampf(thrust, 0.0, 1.0)
 	if not orbital and d >= .21 and power < .01:
 		_tile(150, 234, 344, 7, Color("0a0d1a62"))
@@ -260,6 +294,8 @@ func draw(hangar: int, stove: int, deployment: float, thrust: float, damaged: bo
 	var ship_h := ship_w * (float(v23_tex.get_height()) / maxf(1.0, float(v23_tex.get_width())))
 	var ship_x := ANCHOR.x - ship_w * 0.50
 	var ship_y := ANCHOR.y - ship_h * (238.0 / 256.0)
+	if not orbital and power < 0.01:
+		_chimney_smoke(ship_x, ship_y, ship_w, ship_h)
 	_part(v23_tex, Rect2(Vector2.ZERO, v23_tex.get_size()), ship_x, ship_y, ship_w, ship_h)
 	# Subtle warm cabin window shimmer & beacon blink
 	var pulse := 0.55 + 0.35 * sin(t * 2.8 + float(hull))

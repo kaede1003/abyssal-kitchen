@@ -2,6 +2,8 @@ extends Node2D
 ## Full-bleed Hi-Bit v2.3 Night Diner cutaway stage (matching 14_night_restaurant_scene.jpg).
 ## Keeps exact API compatibility with dinner.gd, hulls_test.gd, and campaign_clock.gd.
 const Cast = preload("res://game/art/cast.gd")
+const ChefLive2D = preload("res://game/art/chef_live2d.gd")
+const VisitorLive2D = preload("res://game/art/visitor_live2d.gd")
 const Hulls = preload("res://game/art/hulls.gd")
 const Interior = preload("res://game/food/interior.gd")
 const Motion = preload("res://game/food/service_motion.gd")
@@ -12,30 +14,13 @@ const WildTray = preload("res://game/food/wild_tray.gd")
 
 const BG_DINER: Texture2D = preload("res://game/art/v23/stages/stage_03_night_diner.jpg")
 const BAR_MASK: Texture2D = preload("res://game/art/v23/stages/stage_03_bar_front_mask.png")
-const CHEF_COOK_0: Texture2D = preload("res://game/art/v23/diner/diner_chef_cook_0.png")
-const CHEF_COOK_1: Texture2D = preload("res://game/art/v23/diner/diner_chef_cook_1.png")
 const GUARD_TEX: Texture2D = preload("res://game/art/v23/diner/diner_security.png")
-const BRAWLER_TEX: Texture2D = preload("res://game/art/v23/diner/diner_brawler.png")
 const DISH_TEXS := [
 	preload("res://game/art/v23/diner/diner_dish_0.png"),
 	preload("res://game/art/v23/diner/diner_dish_1.png"),
 	preload("res://game/art/v23/diner/diner_dish_2.png"),
 	preload("res://game/art/v23/diner/diner_dish_3.png"),
 ]
-const SEAT_TEXS := {
-	"gulu": preload("res://game/art/v23/diner/diner_seat_gulu.png"),
-	"cat": preload("res://game/art/v23/diner/diner_seat_cat.png"),
-	"octo": preload("res://game/art/v23/diner/diner_seat_octo.png"),
-	"fluff": preload("res://game/art/v23/diner/diner_seat_fluff.png"),
-	"avian": preload("res://game/art/v23/diner/diner_seat_avian.png"),
-}
-const WALK_TEXS := {
-	"gulu": preload("res://game/art/v23/visitors/strip_gulu_merchant.png"),
-	"octo": preload("res://game/art/v23/visitors/strip_octopus_trader.png"),
-	"cat": preload("res://game/art/v23/visitors/npc_cat.png"),
-	"fluff": preload("res://game/art/v23/visitors/npc_fluff.png"),
-	"avian": preload("res://game/art/v23/visitors/npc_avian.png"),
-}
 
 const GOLD := Color("ffc966")
 const MINT := Color("6ee6c2")
@@ -92,18 +77,21 @@ func _seat_x1120(i: int) -> float:
 	return lerpf(lo, hi, float(i) / float(n - 1))
 
 
-func _kind_archetype(kind: String) -> String:
+## Unified Live2D visitor rig ID for every diner archetype — identical across walking-in, seated, eating & leaving!
+func _kind_visitor_id(kind: String) -> String:
 	match kind:
 		"jelly", "slug", "coral", "octo", "traveler":
-			return "octo"
+			return "caravan_jelly"
 		"pilot", "courier", "avian":
-			return "avian"
+			return "quest_courier"
 		"cat", "critic", "merchant":
-			return "cat"
+			return "quest_critic"
 		"moss", "scholar", "fluff":
-			return "fluff"
+			return "quest_scholar"
+		"mystic", "oracle":
+			return "caravan_mystic"
 		_:
-			return "gulu"
+			return "caravan_trader"
 
 
 func _dish_idx(dish_id: String) -> int:
@@ -224,60 +212,37 @@ func _draw_chef_and_crew() -> void:
 				helper_busy = true
 			else:
 				cooking = true
-	var chef_pos := _stage_pt(505.0, 428.0)
-	var chef_tex: Texture2D = CHEF_COOK_0 if (cooking and posmod(floori(_draw_gestures * 4.5), 2) == 1) else CHEF_COOK_1
-	if not cooking:
-		chef_tex = CHEF_COOK_0
-	var ch := 148.0
-	var cw := ch * (float(chef_tex.get_width()) / maxf(1.0, float(chef_tex.get_height())))
-	var bob := sin(_draw_gestures * 4.2) * 3.0 if cooking else sin(_draw_gestures * 2.4) * 1.5
-	draw_texture_rect(chef_tex, Rect2(chef_pos.x - cw * 0.5, chef_pos.y - ch * 0.82 + bob, cw, ch), false)
-	if cooking:
-		var wok := _stage_pt(495.0, 386.0)
-		_glow(wok, 62.0, Color("ff9e42"), 0.55 + 0.16 * sin(_draw_time * 18.0))
-		for i in 5:
-			var fh := 16.0 + 9.0 * sin(_draw_time * 16.0 + float(i) * 2.1)
-			var bx := wok.x - 16.0 + float(i) * 8.0
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(bx - 4.0, wok.y + 8.0), Vector2(bx + 4.0, wok.y + 8.0), Vector2(bx, wok.y + 8.0 - fh)
-			]), Color("ff6c2b", 0.88))
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(bx - 2.0, wok.y + 8.0), Vector2(bx + 2.0, wok.y + 8.0), Vector2(bx, wok.y + 8.0 - fh * 0.58)
-			]), Color("ffe67d", 0.92))
-		_steam(wok + Vector2(0, -10), 6, 22.0)
+	# Rich 60fps Live2D Skeletal Chef standing behind the wooden bar counter,
+	# wok positioned cleanly to the RIGHT over the stove burner (NEVER overlapping face!)
+	var chef_pos := _stage_pt(468.0, 444.0)
+	var look := int(Game.s.get("look", 0))
+	ChefLive2D.draw_kitchen_chef(self, _inv_xf() * chef_pos, _draw_gestures, look, cooking, 1.48 / ZOOM)
+	draw_set_transform_matrix(_inv_xf())
 
-	# Sous-chef helper when hired
+	# Live2D Sous-Chef helper when hired
 	if shift.level("cook") > 0:
-		var hp := _stage_pt(592.0, 420.0)
-		var htex: Texture2D = WALK_TEXS["avian"]
-		var h_bob := sin(_draw_gestures * (5.5 if helper_busy else 2.6)) * 2.5
-		draw_texture_rect(htex, Rect2(hp.x - 46.0, hp.y - 92.0 + h_bob, 92.0, 92.0), false)
+		var hp := _stage_pt(612.0, 446.0)
+		var h_act := "greet" if helper_busy else "idle"
+		VisitorLive2D.draw_visitor(self, "quest_courier", _inv_xf() * hp, 114.0 / ZOOM, -1, h_act, _draw_gestures, 0.8, -0.4, 0.0, Color.WHITE, Game.settings.motion)
+		draw_set_transform_matrix(_inv_xf())
 		if helper_busy:
-			_steam(hp + Vector2(0, -48), 3, 12.0)
+			_steam(hp + Vector2(-18.0, -56.0), 3, 12.0)
 
 
 func _draw_seated_guest(i: int, guest: Dictionary) -> void:
 	var sx1120 := _seat_x1120(i)
-	var sp := _stage_pt(sx1120, 448.0)
-	var arch := _kind_archetype(str(guest.kind))
+	var sp := _stage_pt(sx1120, 446.0)
+	var vid := _kind_visitor_id(str(guest.kind))
 	var st := str(guest.state)
-	var tex: Texture2D = BRAWLER_TEX if st == "brawl" else SEAT_TEXS[arch]
-	var aspect := float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
-	var gh := 120.0 if arch == "octo" else 132.0
-	var gw := gh * aspect
-	var bob := 0.0
-	var jitter := 0.0
-	if st == "eat":
-		bob = -absf(sin(_draw_time * 7.5 + float(i))) * 4.5
-	elif st == "brawl":
-		jitter = sin(_draw_time * 32.0 + float(i)) * 4.0
-	else:
-		bob = sin(_draw_time * 2.8 + float(i) * 1.1) * 1.8
-	# Anchor seated guest cleanly ON the wooden barstool top (y=448 -> feet/tentacles drape cleanly!)
-	var gx := sp.x + jitter
-	var gy := sp.y - gh * (0.62 if arch == "octo" else 0.72) + bob
-	draw_texture_rect(tex, Rect2(gx - gw * 0.5, gy, gw, gh), false)
+	var live_act := "eat" if st == "eat" else ("brawl" if st == "brawl" else "sit")
+	# Exact same Live2D character as walking-in, cleanly seated ON TOP of wooden barstool (zero leg penetration!)
+	var anchor := sp + Vector2(0.0, 2.0 if vid == "caravan_jelly" else 8.0)
+	var gh := 106.0
+	VisitorLive2D.draw_visitor(self, vid, _inv_xf() * anchor, gh / ZOOM, 1, live_act, _draw_time, float(i) * 1.37, 0.15, 0.0, Color.WHITE, Game.settings.motion)
+	draw_set_transform_matrix(_inv_xf())
 
+	var gx := sp.x
+	var gy := anchor.y - gh
 	var bubble_pos := Vector2(gx, gy - 18.0)
 	if st in ["mad", "brawl"]:
 		_glow(Vector2(gx, gy + 30.0), 48.0, HOT, 0.42 if st == "brawl" else 0.25)
@@ -316,23 +281,14 @@ func _draw_moving_guest(i: int, guest: Dictionary) -> void:
 	var dest_x := _seat_x1120(i)
 	var door_x := 200.0
 	var x1120 := lerpf(door_x, dest_x, smoothstep(0.0, 0.82, u)) if arriving else lerpf(dest_x, door_x, smoothstep(0.18, 1.0, u))
-	# Full enter -> hop-up onto stool (final 18% of arrive) / hop-down off stool -> exit (first 18% of leave)
+	# Full enter -> smooth hop onto stool top (y630=446) / hop down -> exit
 	var hop := smoothstep(0.82, 1.0, u) if arriving else (1.0 - smoothstep(0.0, 0.18, u))
-	var y630 := lerpf(486.0, 448.0, hop) - sin(hop * PI) * 14.0
+	var y630 := lerpf(496.0, 446.0, hop) - sin(hop * PI) * 14.0
 	var pos := _stage_pt(x1120, y630)
-	var arch := _kind_archetype(str(guest.kind))
-	var facing := 1.0 if arriving else -1.0
-	var is_strip := arch in ["gulu", "octo"]
-	var tex: Texture2D = WALK_TEXS[arch]
-	var gh := 134.0
-	var gw := gh
-	var bob := -absf(sin(_draw_time * 9.0 + float(i))) * (6.0 if (u < 0.82 or u > 0.18) else 0.0)
-	draw_set_transform_matrix(_inv_xf() * Transform2D(0.0, Vector2(facing, 1.0), 0.0, pos + Vector2(0.0, bob)))
-	if is_strip:
-		var fr := posmod(floori(_draw_time * 8.0 + float(i)), 6)
-		draw_texture_rect_region(tex, Rect2(-gw * 0.5, -gh * 0.72, gw, gh), Rect2(float(fr) * 280.0, 0.0, 280.0, 280.0))
-	else:
-		draw_texture_rect(tex, Rect2(-gw * 0.5, -gh * 0.72, gw, gh), false)
+	var vid := _kind_visitor_id(str(guest.kind))
+	var facing := 1 if arriving else -1
+	var act := "sit" if hop > 0.72 else "walk"
+	VisitorLive2D.draw_visitor(self, vid, _inv_xf() * pos, 106.0 / ZOOM, facing, act, _draw_time, float(i) * 1.37, 0.0, 0.0, Color.WHITE, Game.settings.motion)
 	draw_set_transform_matrix(_inv_xf())
 
 
@@ -351,7 +307,7 @@ func _draw_plates() -> void:
 			_steam(dp + Vector2(0, -18), 3, 10.0)
 		elif st == "fly":
 			var u := clampf(float(guest.time) / Shift.FLIGHT, 0.0, 1.0)
-			var start_p := _stage_pt(505.0, 392.0)
+			var start_p := _stage_pt(515.0, 392.0)
 			var cur := start_p.lerp(dp, u) - Vector2(0.0, sin(u * PI) * 86.0)
 			_glow(cur, 30.0, GOLD, 0.55)
 			var dtex: Texture2D = DISH_TEXS[_dish_idx(str(guest.dish))]
@@ -369,15 +325,9 @@ func _draw_departures_and_guard() -> void:
 		if age < 0.0:
 			continue
 		var x1120 := lerpf(420.0, 140.0, clampf(age / 2.2, 0.0, 1.0))
-		var pos := _stage_pt(x1120, 486.0)
-		var arch := _kind_archetype(str(actor.kind))
-		var tex: Texture2D = WALK_TEXS[arch]
-		draw_set_transform_matrix(_inv_xf() * Transform2D(0.0, Vector2(-1.0, 1.0), 0.0, pos))
-		if arch in ["gulu", "octo"]:
-			var fr := posmod(floori(_draw_time * 8.0), 6)
-			draw_texture_rect_region(tex, Rect2(-64.0, -96.0, 128.0, 128.0), Rect2(float(fr) * 280.0, 0.0, 280.0, 280.0))
-		else:
-			draw_texture_rect(tex, Rect2(-64.0, -96.0, 128.0, 128.0), false)
+		var pos := _stage_pt(x1120, 496.0)
+		var vid := _kind_visitor_id(str(actor.kind))
+		VisitorLive2D.draw_visitor(self, vid, _inv_xf() * pos, 106.0 / ZOOM, -1, "walk", _draw_time, 0.4, 0.0, 0.0, Color.WHITE, Game.settings.motion)
 		draw_set_transform_matrix(_inv_xf())
 
 	if shift.level("guard") > 0:

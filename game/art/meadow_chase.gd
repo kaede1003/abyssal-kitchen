@@ -2,6 +2,7 @@ extends RefCounted
 ## Native 1440 x 810 credits stage. The playhead is the only state, so
 ## seeking, looping, and stepping through the credits give the same pose.
 const Robot=preload("res://game/art/robot.gd")
+const Chef=preload("res://game/art/chef_live2d.gd")
 const Atlas=Robot.Atlas
 const PAPER:=Color("fff4d3")
 const INK:=Color("271b32")
@@ -107,45 +108,6 @@ static func _arc(t:float,a:float,b:float)->float:
 	return 4.*u*(1.-u)
 
 
-static func _part(c:CanvasItem,where:Transform2D,index:int,tint:=Color.WHITE)->void:
-	c.draw_set_transform_matrix(where)
-	Robot._part(c,index,tint)
-
-
-## Sample only the enamel jacket/backpack or boot of an existing coat.
-## These regions are in untrimmed atlas space relative to the sole pivot.
-static func _cut(c:CanvasItem,where:Transform2D,index:int,rect:Rect2,dest:Vector2,tint:Color)->void:
-	var row:Array=Atlas.PARTS[index]
-	var origin:=Vector2(row[0]-row[4],row[1]-row[5])
-	c.draw_set_transform_matrix(where)
-	c.draw_texture_rect_region(Robot.SHEET,Rect2(dest,rect.size),Rect2(origin+rect.position,rect.size),tint)
-
-
-static func _hinge(c:CanvasItem,at:Vector2,dim:bool)->void:
-	var copper:=Color("a24c28") if dim else Color("e38639")
-	c.draw_circle(at,5.,INK)
-	c.draw_circle(at,4.,copper)
-	c.draw_circle(at,2.9,Color("534058"))
-	c.draw_circle(at,1.6,LAMP)
-	c.draw_rect(Rect2(at+Vector2(-2.5,-3.1),Vector2(3,1)),PAPER)
-
-
-static func _limb(c:CanvasItem,space:Transform2D,a:Vector2,knee:Vector2,b:Vector2,wide:bool,dim:bool)->void:
-	c.draw_set_transform_matrix(space)
-	Robot._joint(c,a,knee,7. if wide else 6.)
-	Robot._joint(c,knee,b,6. if wide else 5.)
-	var sleeve:=space*Transform2D(knee.angle_to_point(b),knee.lerp(b,.53))
-	c.draw_set_transform_matrix(sleeve)
-	c.draw_rect(Rect2(-4,-4,8,8),INK)
-	c.draw_rect(Rect2(-3,-3,6,6),Color("8c6357"))
-	c.draw_rect(Rect2(-3,-3,5,4),Color("bbac92") if dim else Color("ffe1ac"))
-	c.draw_rect(Rect2(-3,-3,2,2),PAPER)
-	c.draw_rect(Rect2(1,-2,1,4),EDGE)
-	c.draw_rect(Rect2(-2,1,2,1),LAMP)
-	c.draw_set_transform_matrix(space)
-	_hinge(c,knee,dim)
-
-
 static func _bend(a:Vector2,b:Vector2,length:float,side:float)->Vector2:
 	var span:=a.distance_to(b)*.5
 	var reach:=sqrt(maxf(1.,length*length-span*span))
@@ -155,17 +117,24 @@ static func _bend(a:Vector2,b:Vector2,length:float,side:float)->Vector2:
 static func _leg(c:CanvasItem,space:Transform2D,hip:Vector2,sole:Vector2,angle:float,coat:int,far:bool)->void:
 	var ankle:=sole+Vector2(-1,-7).rotated(angle)
 	var knee:=_bend(hip,ankle,11.35,1.)
-	_limb(c,space,hip,knee,ankle,true,far)
-	var row:Array=Atlas.FRAMES[7*6+coat][0]
-	var boot:=space*Transform2D(angle,sole)
-	_cut(c,boot,row[0],Rect2(7,-13,19,13),Vector2(-7,-13),Color("b1a1ae") if far else Color.WHITE)
+	var tint:=Color(0.80,0.82,0.88,1.0) if far else Color.WHITE
+	var thigh_tex:=Chef.coat_tex(Chef.TEX_LEG_THIGH,coat,"leg_thigh")
+	var boot_tex:=Chef.coat_tex(Chef.TEX_LEG_BOOT,coat,"leg_boot")
+	var t_rot:=(knee-hip).angle()-Chef.THIGH_REST
+	var b_rot:=(sole-knee).angle()-Chef.BOOT_REST+angle*0.35
+	Chef._draw_part_piv(c,space,thigh_tex,hip,t_rot,Vector2(24.0,18.0),0.165,tint)
+	Chef._draw_part_piv(c,space,boot_tex,knee,b_rot,Vector2(38.0,19.0),0.165,tint)
 
 
 static func _arm(c:CanvasItem,space:Transform2D,from:Vector2,to:Vector2,coat:int,far:bool)->void:
 	var elbow:=_bend(from,to,12.,-1.)
-	_limb(c,space,from,elbow,to,false,far)
-	_part(c,space*Transform2D(.05,from),Atlas.TOOLS[coat][6])
-	_part(c,space*Transform2D(clampf((to-elbow).angle()*.37,-.45,.45),to),Atlas.TOOLS[coat][7])
+	var tint:=Color(0.80,0.82,0.88,1.0) if far else Color.WHITE
+	var up_tex:=Chef.coat_tex(Chef.TEX_ARM_UP,coat,"arm_up")
+	var fore_tex:=Chef.coat_tex(Chef.TEX_ARM_FORE,coat,"arm_fore")
+	var u_rot:=(elbow-from).angle()-Chef.ARM_UP_REST
+	var f_rot:=(to-elbow).angle()-Chef.ARM_FORE_REST
+	Chef._draw_part_piv(c,space,up_tex,from,u_rot,Vector2(38.0,26.0),0.155,tint)
+	Chef._draw_part_piv(c,space,fore_tex,elbow,f_rot,Vector2(36.0,22.0),0.145,tint)
 
 
 static func _ellipse(c:CanvasItem,at:Vector2,rx:float,ry:float,color:Color)->void:
@@ -406,14 +375,15 @@ func paint(c:CanvasItem,seconds:float)->void:
 	c.draw_polyline(PackedVector2Array([hem[0]+Vector2.UP,mid+Vector2.UP,streamer+Vector2.UP]),Color("ffd17f"),1.25)
 	c.draw_line(streamer+Vector2(4,-2),streamer+Vector2(-2,-4),INK,2.6)
 	c.draw_line(streamer+Vector2(4,-2),streamer+Vector2(-2,-4),Color("ff6953"),1.15)
-	# The original hand-painted shoulder, boots, visor and jacket are
-	# articulated around their own pivots instead of turning one sprite.
-	var jacket:Array=Atlas.FRAMES[2*6+coat][0]
-	_cut(c,root*body,jacket[0],Rect2(-30,-54,44,32),Vector2(-30,11),Color.WHITE)
-	c.draw_set_transform_matrix(root*body)
-	c.draw_rect(Rect2(-10,43,20,1),INK)
-	c.draw_rect(Rect2(-12,40,2,3),INK)
-	_part(c,root*head,Atlas.HEADS[view+eyes][coat*4+hat])
+	# Unified Live2D Chef Robot torso, jetpack, head, and swappable hat.
+	var jet_tex := Chef.coat_tex(Chef.TEX_JETPACK, coat, "jetpack")
+	Chef._draw_part_piv(c, root * body, jet_tex, Vector2(-13.0, 23.0), -0.06, Vector2(48.0, 66.0), 0.20, Color.WHITE)
+	var torso_tex := Chef.coat_tex(Chef.TEX_TORSO, coat, "torso")
+	Chef._draw_part_piv(c, root * body, torso_tex, Vector2(0.0, 41.0), 0.0, Vector2(68.0, 134.0), 0.235, Color.WHITE)
+	var expr := "hurt" if fallen > 0.4 else ("blink" if eyes == 4 else ("happy" if eyes == 1 else ("focus" if eyes == 2 else "normal")))
+	var gaze_dir := Vector2(0.0 if view == 0 else 0.7, clampf((_track(FLIGHT, t).y - (GROUND - 65.0 * SCALE)) / 240.0, -0.6, 0.5))
+	var head_space := root * head * Transform2D(0.0, Vector2(0.78, 0.78), 0.0, Vector2(0.0, 9.0))
+	Chef.draw_head_and_hat(c, head_space, Transform2D.IDENTITY, coat, hat, eyes % 4, t, gaze_dir, expr, -body_angle * 0.25, Color.WHITE)
 	var support:=_window(t,4.16,4.79,5.76,6.33)+_window(t,9.41,10.16,10.93,11.16)
 	var close:=body*Vector2(-5.-12.*run*sin(TAU*phase-.59),41.-4.*run)
 	close=close.lerp(hold-Vector2.from_angle(net_angle)*8.,support)

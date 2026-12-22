@@ -21,30 +21,35 @@ var _picker_cards: Array[Button] = []
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var view := Surface.new()
-	view.title = true
-	add_child(view)
-	var grad := Gradient.new()
-	grad.colors = PackedColorArray([Color("0c1429bb"),Color("141d3733"),Color("12182d00")])
-	grad.offsets = PackedFloat32Array([0,0.58,1.0])
-	var tex := GradientTexture2D.new()
-	tex.gradient = grad
-	var shade := TextureRect.new()
-	shade.texture = tex
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	UI.place(self,shade,Rect2(0,0,852,810))
-	var mark := Mark.new()
-	UI.place(self,mark,Rect2(69,106,556,160))
-	Instruments.label(self,"地 心 美 食",Rect2(150,258,386,60),36,UI.CREAM,UI.CENTER,9)
-	for x in [58,548]:
-		UI.swatch(self,Rect2(x-3,286,88,7),Color("2c273d"))
-		UI.swatch(self,Rect2(x,288,82,3),Color("ffe092"))
 	var last_time := -1
 	for i in range(1,4):
 		slots[i] = Game.storage.load_slot(i)
 		if not slots[i].is_empty() and (slots[i].saved_at>last_time or (slots[i].saved_at==last_time and Game.last_slot==i)):
 			last_time = slots[i].saved_at
 			most_recent = i
+	var view := Surface.new()
+	view.title = true
+	if most_recent > 0 and not slots[most_recent].is_empty():
+		var rec: Dictionary = slots[most_recent]
+		view.title_biome = clampi(int(rec.get("biome", 0)), 0, 2)
+		view.title_hull = clampi(int(rec.get("hull", 0)), 0, 4)
+		view.title_look = clampi(int(rec.get("look", 0)), 0, 95)
+	add_child(view)
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color("0a1122cc"),Color("121a3258"),Color("12182d00")])
+	grad.offsets = PackedFloat32Array([0,0.52,1.0])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	var shade := TextureRect.new()
+	shade.texture = tex
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	UI.place(self,shade,Rect2(0,0,760,810))
+	var mark := Mark.new()
+	UI.place(self,mark,Rect2(69,106,556,160))
+	Instruments.label(self,"地 心 美 食",Rect2(150,258,386,60),36,UI.CREAM,UI.CENTER,9)
+	for x in [58,548]:
+		UI.swatch(self,Rect2(x-3,286,88,7),Color("2c273d"))
+		UI.swatch(self,Rect2(x,288,82,3),Color("ffe092"))
 	layer = UI.layer(self)
 	_menu()
 	Instruments.label(self,"v"+str(ProjectSettings.get_setting("application/config/version")),Rect2(1284,751,126,40),18,UI.DIM,UI.RIGHT)

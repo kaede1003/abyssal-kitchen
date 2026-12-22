@@ -36,7 +36,7 @@ func _ready()->void:
 	camp.view.set_process(false)
 	camp.set_process(false)
 	var hud:=camp.hud
-	var tab:Button=hud.get_node("Atmosphere")
+	var tab:Control=hud.get_node("Atmosphere")
 	var meter:Meter=tab.get_child(0)
 	var profile:=Rect2(18,13,437,96)
 	verify(profile.encloses(tab.get_rect()),"Right edge of profile")
@@ -58,9 +58,7 @@ func _ready()->void:
 	Sun.advance(Game.s,600)
 	meter._process(.2)
 	verify(start!=meter.stamp and Game.s.day==shifts,"Fast-forward playback follows only planetary ticks")
-	tab.pressed.emit()
-	verify(camp.modal_id=="hangar","The weather instrument opens the hangar")
-	camp.close_modal()
+	verify(not (tab is Button),"The weather instrument is passive and non-clickable")
 	await _climates(camp)
 	camp.free()
 	_text()
@@ -81,7 +79,7 @@ func _climates(camp:Ship)->void:
 					break
 		verify(Game.s.climate==id,"Use the same planet as the sky reel")
 		camp.rebuild()
-		var tab:Button=camp.hud.get_node("Atmosphere")
+		var tab:Control=camp.hud.get_node("Atmosphere")
 		var meter:Meter=tab.get_child(0)
 		var have:={}
 		var origin:=roundi(Sun.period(Game.s)*float(id%4)/4.)

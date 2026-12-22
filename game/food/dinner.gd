@@ -494,39 +494,35 @@ func _begin() -> void:
 
 
 func _service() -> void:
-	# Stylized brass hands-free service monitor: ONLY 1x (normal) and 2x (fast), NO fast-forward skip!
-	Breeze.label(layer, "全自动经营中", Rect2(1136, 594, 274, 30), 20, Breeze.Gold, UI.CENTER)
-	for k in SPEEDS.size():
-		var rate: int = SPEEDS[k]
-		var bx := 1144 + k * 134
-		var label_txt := "1x 正常" if rate == 1 else "2x 快进"
-		var b := Breeze.key(layer, Rect2(bx, 640, 124, 52), _set_speed.bind(rate), "运营速度 %d 倍  (%d / X)" % [rate, k + 1], func(btn: Button):
-			var active := (not dinner_paused) and int(shift.d.speed) == rate
-			var hot := btn.is_hovered()
-			var bg := Color("1f465ee8") if active else (Color("183044d8") if hot else Color("0d1c2dc8"))
-			var rim := Breeze.Gold if active else (Breeze.Aqua if hot else Color("b48c5088"))
-			var st := UI.box(bg, rim, 10, 2 if (active or hot) else 1)
-			st.anti_aliasing = true
-			st.corner_detail = 6
-			btn.draw_style_box(st, Rect2(Vector2.ZERO, btn.size))
-			Breeze.text(btn, Vector2(0, 33), label_txt, 19, Breeze.Gold if active else Breeze.White, btn.size.x, UI.CENTER, false)
-		)
-		b.name = "Speed_%dx" % rate
-		speed_buttons.append(b)
-	# Live service progress indicator bar below the 1x/2x toggle
-	var prog_bar := UI.layer(layer, Rect2(1144, 712, 258, 56))
-	prog_bar.name = "ServiceProgress"
-	prog_bar.draw.connect(func():
+	# Centered animated '营业中...' status monitor + compact 1x/2x buttons neatly at the bottom!
+	var status_layer := UI.layer(layer, Rect2(1136, 594, 274, 122))
+	status_layer.name = "ServiceProgress"
+	status_layer.draw.connect(func():
 		var rep: Dictionary = shift.d.report
 		var done: int = int(rep.get("served", 0)) + int(rep.get("lost", 0))
 		var tot: int = maxi(1, int(rep.get("total", 1)))
 		var pct := clampf(float(done) / float(tot), 0.0, 1.0)
-		var status_txt := "已暂停" if dinner_paused else ("接待进度  %d / %d" % [done, tot])
-		Breeze.text(prog_bar, Vector2(0, 18), status_txt, 16, Color("ffbe68") if dinner_paused else Breeze.Fog, 258.0, UI.CENTER, false)
-		prog_bar.draw_rect(Rect2(8, 30, 242, 12), Color("07111fe8"))
-		prog_bar.draw_rect(Rect2(9, 31, 240.0 * pct, 10), Breeze.Gold if dinner_paused else Breeze.Aqua)
-		prog_bar.draw_rect(Rect2(8, 30, 242, 12), Color("d9a65888"), false, 1.2)
+		var dots := ".".repeat(1 + (posmod(floori(room.t * 2.2), 3) if Game.settings.motion else 2))
+		var title_txt := "已暂停" if dinner_paused else (L10n.t("营业中") + dots)
+		Breeze.text(status_layer, Vector2(0, 56), title_txt, 24, Color("ffbe68") if dinner_paused else Breeze.Gold, 274.0, UI.CENTER, false)
+		status_layer.draw_rect(Rect2(24, 82, 226, 8), Color("07111fe8"))
+		status_layer.draw_rect(Rect2(25, 83, 224.0 * pct, 6), Breeze.Gold if dinner_paused else Breeze.Aqua)
+		Breeze.text(status_layer, Vector2(0, 108), "%d / %d" % [done, tot], 14, Breeze.Fog, 274.0, UI.CENTER, false)
 	)
+	for k in SPEEDS.size():
+		var rate: int = SPEEDS[k]
+		var bx := 1164 + k * 114
+		var label_txt := "1x" if rate == 1 else "2x"
+		var b := Breeze.key(layer, Rect2(bx, 728, 102, 34), _set_speed.bind(rate), "运营速度 %d 倍  (%d / X)" % [rate, k + 1], func(btn: Button):
+			var active := (not dinner_paused) and int(shift.d.speed) == rate
+			var hot := btn.is_hovered()
+			var bg := Color("1f4258ee") if active else (Color("183044d8") if hot else Color("0d1c2dc0"))
+			var rim := Breeze.Gold if active else (Breeze.Aqua if hot else Color("4a6e8677"))
+			btn.draw_style_box(UI.box(bg, rim, 8, 2 if active else 1), Rect2(Vector2.ZERO, btn.size))
+			Breeze.text(btn, Vector2(0, 23), label_txt, 16, Breeze.Gold if active else Breeze.White, btn.size.x, UI.CENTER, false)
+		)
+		b.name = "Speed_%dx" % rate
+		speed_buttons.append(b)
 	for i in range(shift.d.slots.size()):
 		var card := Ticket.new()
 		card.setup(layer, i, shift.d.slots.size(), Callable())

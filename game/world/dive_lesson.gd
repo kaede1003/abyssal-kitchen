@@ -63,12 +63,14 @@ func home(c:Control,hot:bool,pressed:bool)->void:
 	if focus:
 		var pulse:=.4+.14*sin(age*5.) if Game.settings.motion else .46
 		Dial.shadow(c,mid,rect.size+Vector2(108,62),Color(Enamel.BRASS,pulse))
-	var btn_tex: Texture2D = UI.TEX_BTN_HOVER if hot else (UI.TEX_BTN_GOLD_IDLE if focus else UI.TEX_BTN_IDLE)
-	c.draw_style_box(UI.nine_slice(btn_tex, 14.0), rect)
+	var fill := Color("e6b04d") if focus and not hot else (Color("233750") if hot else Color("111f33e8"))
+	Dial.cut(c, Rect2(rect.position + Vector2(0, 2.5), rect.size), Color("03081490"), 9)
+	Dial.cut(c, rect, rim, 8)
+	Dial.cut(c, rect.grow(-1.5), fill, 7)
 	var ship:=Vector2(rect.position.x+31,mid.y)
 	Cast.item(c,ship,"ship",4.1 if hot else 3.8)
 	var px:=L10n.fit(UI.FONT,L10n.t("返航"),111,c.figure_px(24))
-	Dial.readout(c,mid-Vector2(1,1),"返航",px,Color("241418") if focus and not hot else (Dial.WHITE if hot else Enamel.GOLD))
+	Dial.readout(c,mid-Vector2(1,1),"返航",px,Color("1a110c") if focus and not hot else (Dial.WHITE if hot else Enamel.GOLD))
 	_key(c,mid+Vector2(80,-1),"R",true)
 
 

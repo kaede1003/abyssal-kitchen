@@ -72,17 +72,19 @@ static func make_theme() -> Theme:
 	th.default_font = FONT
 	th.default_font_size = 21
 	th.set_color("font_color","Label",CREAM)
-	var surface:=nine_slice(TEX_FRAME_BRASS, 20.0)
-	surface.content_margin_left=14.
-	surface.content_margin_right=14.
-	surface.content_margin_top=8.
-	surface.content_margin_bottom=8.
+	var surface := box(Color("0e1828f5"), Color("c99b56aa"), 8, 1)
+	surface.shadow_size = 6
+	surface.shadow_color = Color("040914aa")
+	surface.content_margin_left = 12.0
+	surface.content_margin_right = 12.0
+	surface.content_margin_top = 7.0
+	surface.content_margin_bottom = 7.0
 	th.set_stylebox("panel","TooltipPanel",surface)
 	th.set_font_size("font_size","TooltipLabel",Hover.font_px())
 	th.set_color("font_color","TooltipLabel",CREAM)
 	return th
 
-static func box(bg: Color, border: Color, radius: int=7, width: int=2, edge: int=0) -> StyleBoxFlat:
+static func box(bg: Color, border: Color, radius: int=8, width: int=1, edge: int=0) -> StyleBoxFlat:
 	var st := StyleBoxFlat.new()
 	st.bg_color = bg
 	st.border_color = border
@@ -90,7 +92,7 @@ static func box(bg: Color, border: Color, radius: int=7, width: int=2, edge: int
 	st.set_corner_radius_all(radius)
 	st.anti_aliasing = true
 	st.corner_detail = 6
-	st.shadow_color = Color(0.02,0.032,0.075,0.62)
+	st.shadow_color = Color(0.02,0.032,0.075,0.52)
 	st.shadow_size = 0
 	if edge>0:
 		st.border_width_bottom = edge
@@ -108,13 +110,13 @@ static func layer(parent: Node, rect: Rect2=RECT, block: bool=false) -> Control:
 	place(parent,control,rect,Control.MOUSE_FILTER_STOP if block else Control.MOUSE_FILTER_IGNORE)
 	return control
 
-static func panel(parent: Node, rect: Rect2, bg: Color=Color("0c182af5"), border: Color=Color("c89852cc"), radius: int=10) -> Panel:
+static func panel(parent: Node, rect: Rect2, bg: Color=Color("0e1828f2"), border: Color=Color("c99b568c"), radius: int=10) -> Panel:
 	var bg_panel := Panel.new()
-	if border.a > 0.05 and rect.size.x >= 56.0 and rect.size.y >= 56.0:
-		var use_ornate := rect.size.x >= 320.0 and rect.size.y >= 160.0
-		bg_panel.add_theme_stylebox_override("panel", nine_slice(TEX_FRAME_ORNATE if use_ornate else TEX_FRAME_BRASS, 22.0 if use_ornate else 18.0, Color(1, 1, 1, clampf(bg.a, 0.72, 1.0))))
-	else:
-		bg_panel.add_theme_stylebox_override("panel", box(bg, border, radius, 2 if border.a > 0 else 0))
+	var st := box(bg, border, radius, 1 if border.a > 0.05 else 0)
+	if rect.size.x >= 180.0 and rect.size.y >= 80.0:
+		st.shadow_size = 8
+		st.shadow_color = Color("03071280")
+	bg_panel.add_theme_stylebox_override("panel", st)
 	place(parent, bg_panel, rect)
 	return bg_panel
 
@@ -155,46 +157,46 @@ static func button(parent: Node, txt: String, rect: Rect2, callback: Callable, s
 	b.add_theme_font_size_override("font_size",font_size)
 	var fill := CREAM
 	var vivid := style in ["primary","mint"]
-	var m := minf(14.0, minf(rect.size.x, rect.size.y) * 0.28)
 	match style:
 		"primary":
-			fill = Color("28171c")
-			b.add_theme_stylebox_override("normal", nine_slice(TEX_BTN_GOLD_IDLE, m))
-			b.add_theme_stylebox_override("hover", nine_slice(TEX_BTN_GOLD_HOVER, m))
-			b.add_theme_stylebox_override("pressed", nine_slice(TEX_BTN_GOLD_PRESSED, m))
+			fill = Color("1f1410")
+			b.add_theme_stylebox_override("normal", box(Color("ebb14e"), Color("b87b26"), 8, 1, 3))
+			b.add_theme_stylebox_override("hover", box(Color("f7c868"), Color("ffe5a0"), 8, 1, 3))
+			b.add_theme_stylebox_override("pressed", box(Color("cf9334"), Color("9e641c"), 8, 1, 1))
 		"mint":
-			fill = Color("0c2030")
-			b.add_theme_stylebox_override("normal", nine_slice(TEX_BTN_MINT_IDLE, m))
-			b.add_theme_stylebox_override("hover", nine_slice(TEX_BTN_MINT_HOVER, m))
-			b.add_theme_stylebox_override("pressed", nine_slice(TEX_BTN_MINT_PRESSED, m))
+			fill = Color("0a1f28")
+			b.add_theme_stylebox_override("normal", box(Color("52d6bc"), Color("2b907d"), 8, 1, 3))
+			b.add_theme_stylebox_override("hover", box(Color("72ebd2"), Color("b8fff0"), 8, 1, 3))
+			b.add_theme_stylebox_override("pressed", box(Color("3bb59c"), Color("227364"), 8, 1, 1))
 		"danger":
-			b.add_theme_stylebox_override("normal", nine_slice(TEX_BTN_DANGER_IDLE, m))
-			b.add_theme_stylebox_override("hover", nine_slice(TEX_BTN_DANGER_HOVER, m))
-			b.add_theme_stylebox_override("pressed", nine_slice(TEX_BTN_DANGER_IDLE, m, Color(0.82, 0.82, 0.82, 1.0)))
+			b.add_theme_stylebox_override("normal", box(Color("b84440"), Color("7a2422"), 8, 1, 3))
+			b.add_theme_stylebox_override("hover", box(Color("d65650"), Color("ff9e96"), 8, 1, 3))
+			b.add_theme_stylebox_override("pressed", box(Color("943330"), Color("631d1b"), 8, 1, 1))
 		"selected":
 			fill = GOLD
-			b.add_theme_stylebox_override("normal", nine_slice(TEX_BTN_HOVER, m))
-			b.add_theme_stylebox_override("hover", nine_slice(TEX_BTN_HOVER, m, Color(1.08, 1.08, 1.08, 1.0)))
-			b.add_theme_stylebox_override("pressed", nine_slice(TEX_BTN_PRESSED, m))
+			b.add_theme_stylebox_override("normal", box(Color("1e3852f2"), Color("e8b968"), 8, 2))
+			b.add_theme_stylebox_override("hover", box(Color("254563f8"), Color("ffd484"), 8, 2))
+			b.add_theme_stylebox_override("pressed", box(Color("162b40f0"), Color("c99848"), 8, 2))
 		"link":
 			fill = DIM
 			b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-			b.add_theme_stylebox_override("hover", nine_slice(TEX_BTN_IDLE, m))
-			b.add_theme_stylebox_override("pressed", nine_slice(TEX_BTN_PRESSED, m))
+			b.add_theme_stylebox_override("hover", box(Color("1b3048cc"), Color("6fa8be77"), 8, 1))
+			b.add_theme_stylebox_override("pressed", box(Color("132438d8"), Color("53829677"), 8, 1))
 		"bare":
 			fill = DIM
 		_:
-			b.add_theme_stylebox_override("normal", nine_slice(TEX_BTN_IDLE, m, Color(1, 1, 1, 0.90 if style == "quiet" else 1.0)))
-			b.add_theme_stylebox_override("hover", nine_slice(TEX_BTN_HOVER, m))
-			b.add_theme_stylebox_override("pressed", nine_slice(TEX_BTN_PRESSED, m))
-	b.add_theme_stylebox_override("disabled", nine_slice(TEX_BTN_IDLE, m, Color(0.55, 0.58, 0.65, 0.72)))
-	b.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, Color("fffbdd"), 9, 2))
+			var base_bg := Color("162436d4") if style == "quiet" else Color("192b40e8")
+			b.add_theme_stylebox_override("normal", box(base_bg, Color("4b688488"), 8, 1, 2))
+			b.add_theme_stylebox_override("hover", box(Color("223a54f2"), Color("e5b96ecc"), 8, 1, 2))
+			b.add_theme_stylebox_override("pressed", box(Color("111e2ee8"), Color("b88e4acc"), 8, 1, 1))
+	b.add_theme_stylebox_override("disabled", box(Color("111c2aa8"), Color("30435666"), 8, 1))
+	b.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, Color("fffbdd"), 8, 2))
 	b.add_theme_color_override("font_color",fill)
 	b.add_theme_color_override("font_hover_color",fill if vivid else GOLD)
 	b.add_theme_color_override("font_hover_pressed_color",fill)
 	b.add_theme_color_override("font_pressed_color",fill)
 	b.add_theme_color_override("font_focus_color",fill)
-	b.add_theme_color_override("font_disabled_color",Color("7a8da2"))
+	b.add_theme_color_override("font_disabled_color",Color("6f8398"))
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.focus_mode = Control.FOCUS_NONE
 	b.clip_text = true

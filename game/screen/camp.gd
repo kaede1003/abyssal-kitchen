@@ -191,8 +191,6 @@ func _open_surface_shop(shop_data: Dictionary, visitor: Dictionary = {}) -> void
 	var m := Market.new()
 	m.setup(null, shop_data)
 	m.closed.connect(close_modal)
-	if not visitor.is_empty():
-		m.open_specials.connect(_open_visitor_dialog.bind(visitor, 1))
 	overlay = m
 	modal_id = "market"
 	hud.visible = false
@@ -480,6 +478,30 @@ func _goal() -> Array:
 	if mainland:
 		return ["fuel", "下一站的燃料", "用当天带回的食材招待客人。一份星酵可在船坞提炼两格燃料。"]
 	return ["fuel", "下一站的燃料", "每服务 3 位客人能获得一份星酵。在船坞用它提炼 2 格燃料。"]
+
+
+func open_goal(next: Array) -> void:
+	if next.size() > 3:
+		open_record(int(next[3]))
+		return
+	var title := str(next[1]) if next.size() > 1 else ""
+	if title.begins_with("黑匣子"):
+		open_device("journey")
+	elif title.begins_with("破层钻头") or title.contains("防毒面具"):
+		open_device("protection")
+	elif title.begins_with("升级牵引绳") or title.begins_with("古门在地下"):
+		open_book(0, "rope")
+	elif title.begins_with("把机库修起来"):
+		open_book(1, "hangar")
+	elif title.begins_with("风暴避险"):
+		open_device("hangar")
+	elif title.begins_with("可以启航") or title.begins_with("离港燃料") or title.begins_with("重燃引擎") or title.begins_with("下一站的燃料"):
+		open_book(3)
+	elif Game.s.evening and (title.begins_with("今日鲜货") or title.begins_with("晚市") or title.begins_with("听听食客")):
+		_open_restaurant_check()
+	else:
+		open_book(4)
+
 
 func _pause() -> void:
 	Game.menu_requested.emit("pause")
