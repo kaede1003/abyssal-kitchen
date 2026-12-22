@@ -167,31 +167,15 @@ static func zone_at(_x: float) -> Dictionary:
 	return {"id": "apron", "name": "飞船停机坪", "min": -APRON_LIMIT, "max": APRON_LIMIT, "color": Color("ffd480")}
 
 
-static func elevation(x: float, _seed_id: int = 42) -> float:
-	# Flat paved landing pad across the entire ship apron [-15, +15]; subtle gentle rise beyond edges.
-	var ax := absf(x)
-	if ax <= 15.2:
-		return 0.0
-	return clampf((ax - 15.2) * 0.65, 0.0, 5.5)
+static func elevation(_x: float, _seed_id: int = 42) -> float:
+	# Flush with Vista.land / Climate.landscape native planetary horizon at y = 206.
+	return 0.0
 
 
 static func build_layout(seed_id: int, _lim: float = APRON_LIMIT) -> Dictionary:
 	if _layout_cache.has(seed_id):
 		return _layout_cache[seed_id]
-	# Cozy landing-pad boundary markers framing the ship apron (only 4 kept HD surface props!)
-	var props := [
-		{"kind": "lantern_post", "x": -14.6, "scale": 1.0, "phase": 0.4, "tint": 0},
-		{"kind": "banner", "x": -16.4, "scale": 0.95, "phase": 1.1, "tint": 0},
-		{"kind": "cairn", "x": -12.9, "scale": 0.85, "phase": 0.2, "tint": 0},
-		{"kind": "flower", "x": -13.7, "scale": 0.90, "phase": 0.7, "tint": 1},
-		{"kind": "flower", "x": -15.6, "scale": 0.85, "phase": 2.1, "tint": 0},
-		{"kind": "lantern_post", "x": 14.6, "scale": 1.0, "phase": 1.9, "tint": 0},
-		{"kind": "banner", "x": 16.4, "scale": 0.95, "phase": 2.6, "tint": 1},
-		{"kind": "cairn", "x": 12.9, "scale": 0.85, "phase": 1.5, "tint": 1},
-		{"kind": "flower", "x": 13.7, "scale": 0.90, "phase": 2.4, "tint": 0},
-		{"kind": "flower", "x": 15.6, "scale": 0.85, "phase": 0.9, "tint": 1},
-	]
-	var layout := {"seed": seed_id, "props": props}
+	var layout := {"seed": seed_id, "props": []}
 	_layout_cache[seed_id] = layout
 	return layout
 

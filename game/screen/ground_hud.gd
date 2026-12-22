@@ -1,18 +1,117 @@
 extends RefCounted
-## Clean Ship-Apron Camp HUD:
-## - No surface combat HUD or ATV telemetry.
-## - Displays day/planet/sky clock, objective chip, resources, icon hub dock,
-##   live visiting Caravan/Quest NPC arrival strip, jump/talk/dive controls,
-##   and apron-only Dive Here / 19:00 Restaurant Open controls.
+## Stylized Abyssal-Starliner Ship-Apron Pre-Dive HUD:
+## - Top-center semi-circular Day/Night Celestial Dial with engraved hour ticks & Pause/1x/2x controls.
+## - Top-left brass porthole Captain & Atmosphere plaque + tucked Objective ribbon.
+## - Top-right brass Resource Ledger with compact Manual & Gear Menu buttons.
+## - Native 1440x810 HD delicate visitor overhead countdown rings & arrival bubbles.
+## - Prominent stylized 5-station Brass Command Console Dock + Ship Operations Launch Deck.
 
 const UI = preload("res://game/ui/ui.gd")
 const Ink = preload("res://game/ui/breeze.gd")
-const Dial = preload("res://game/ui/instruments.gd")
+const CelestialDial = preload("res://game/ui/celestial_dial.gd")
 const SkyMeter = preload("res://game/screen/sky_meter.gd")
 const Weather = preload("res://game/food/service_weather.gd")
 const Data = preload("res://game/field/records.gd")
 const SurfaceWorld = preload("res://game/world/surface_world.gd")
 const Portrait = preload("res://game/art/robot/wardrobe.png")
+
+
+static func _draw_gear_icon(b: Button, col: Color) -> void:
+	var c := b.size * 0.5
+	var r_out := 10.5
+	var r_in := 7.6
+	for i in 8:
+		var a := float(i) * TAU / 8.0
+		var p0 := c + Vector2(cos(a), sin(a)) * (r_in - 0.5)
+		var p1 := c + Vector2(cos(a), sin(a)) * r_out
+		b.draw_line(p0, p1, col, 3.2, true)
+	b.draw_arc(c, r_in, 0.0, TAU, 24, col, 2.6, true)
+	b.draw_circle(c, 3.2, Color("0a1728"))
+	b.draw_arc(c, 3.2, 0.0, TAU, 16, col, 1.4, true)
+
+
+static func _draw_book_icon(b: Button, col: Color) -> void:
+	var c := b.size * 0.5
+	b.draw_rect(Rect2(c.x - 10.0, c.y - 8.0, 9.0, 16.0), Color(col, 0.22))
+	b.draw_rect(Rect2(c.x + 1.0, c.y - 8.0, 9.0, 16.0), Color(col, 0.22))
+	b.draw_rect(Rect2(c.x - 10.0, c.y - 8.0, 9.0, 16.0), col, false, 1.8)
+	b.draw_rect(Rect2(c.x + 1.0, c.y - 8.0, 9.0, 16.0), col, false, 1.8)
+	b.draw_line(Vector2(c.x - 7.5, c.y - 3.5), Vector2(c.x - 3.5, c.y - 3.5), col, 1.3)
+	b.draw_line(Vector2(c.x - 7.5, c.y + 1.0), Vector2(c.x - 3.5, c.y + 1.0), col, 1.3)
+	b.draw_line(Vector2(c.x + 3.5, c.y - 3.5), Vector2(c.x + 7.5, c.y - 3.5), col, 1.3)
+	b.draw_line(Vector2(c.x + 3.5, c.y + 1.0), Vector2(c.x + 7.5, c.y + 1.0), col, 1.3)
+
+
+static func _draw_mini_tool_btn(b: Button, kind: String) -> void:
+	var hot := b.is_hovered()
+	var bg := Color("1c3a54ee") if hot else Color("0d1c2ee0")
+	var rim := Ink.Gold if hot else Color("b48c5099")
+	var st := UI.box(bg, rim, 10, 2 if hot else 1)
+	st.anti_aliasing = true
+	st.corner_detail = 6
+	b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
+	var col := Ink.Gold if hot else Ink.White
+	if kind == "book":
+		_draw_book_icon(b, col)
+	else:
+		_draw_gear_icon(b, col)
+
+
+static func _draw_delicate_countdown_ring(layer: Control, camp, v: Dictionary, center: Vector2) -> void:
+	var wait_total := maxf(1.0, float(v.get("wait_total", 30.0)))
+	var wait_left := clampf(float(v.get("wait_left", wait_total)), 0.0, wait_total)
+	var ratio := clampf(wait_left / wait_total, 0.0, 1.0)
+	var is_caravan := str(v.role) == "caravan"
+	var talking: bool = (not str(camp.active_visitor_uid).is_empty() and str(v.uid) == str(camp.active_visitor_uid))
+	var anim_t: float = camp.view.t if is_instance_valid(camp.view) else 0.0
+	var bob := sin(anim_t * 2.8 + float(v.phase)) * 2.2 if Game.settings.motion else 0.0
+	var c := center + Vector2(0.0, bob)
+
+	# Compact, jewel-fine proportions at native 1440x810 HD resolution (r=15.5px vs old chunky 26.4px!)
+	var r_bezel := 15.5
+	var r_arc := 12.2
+	var ring_col := Color("f7cb6a") if is_caravan else Color("68ecd4")
+	if ratio <= 0.22:
+		var urgent := 0.5 + 0.5 * sin(anim_t * 9.0)
+		ring_col = Color("ff655c").lerp(Color("ffbe86"), urgent * 0.45)
+	elif ratio <= 0.45:
+		ring_col = Color("ffaa4f")
+	if talking:
+		ring_col = Color("fff2b8")
+
+	# Subtle ambient aura & downward brass pin stem
+	layer.draw_circle(c, r_bezel + 4.5, Color(ring_col, 0.14 if talking else 0.09))
+	layer.draw_colored_polygon(
+		PackedVector2Array([c + Vector2(-3.2, r_bezel - 1.5), c + Vector2(3.2, r_bezel - 1.5), c + Vector2(0.0, r_bezel + 4.5)]),
+		Color("d8a458cc")
+	)
+	# Dark translucent glass medallion + hairline brass bezel
+	layer.draw_circle(c, r_bezel, Color("071222ea"))
+	layer.draw_arc(c, r_bezel, 0.0, TAU, 36, Color("d8a458b8"), 1.3, true)
+	# Recessed dim track ring
+	layer.draw_arc(c, r_arc, 0.0, TAU, 36, Color("294158b8"), 2.0, true)
+	# Crisp clockwise radial countdown arc (draining smoothly from 12 o'clock)
+	if ratio > 0.005:
+		var a0 := -PI * 0.5
+		var a1 := a0 + ratio * TAU
+		layer.draw_arc(c, r_arc, a0, a1, 36, ring_col, 2.3, true)
+		var tip := c + Vector2(cos(a1), sin(a1)) * r_arc
+		layer.draw_circle(tip, 2.0, Color("ffffffef"))
+
+	# Minimal, crystal-clear center micro-emblem
+	if is_caravan:
+		layer.draw_circle(c, 5.2, Color("c77c20"))
+		layer.draw_circle(c, 4.1, Color("ffd96e"))
+		layer.draw_rect(Rect2(c.x - 1.0, c.y - 2.4, 2.0, 4.8), Color("8a4d10"))
+		layer.draw_circle(c + Vector2(-1.4, -1.5), 1.1, Color("fffbe0"))
+	else:
+		var quest_ready: bool = (not Game.s.quest.is_empty() and Game.count(str(Game.s.quest.item)) >= int(Game.s.quest.qty))
+		if quest_ready:
+			var chk := PackedVector2Array([c + Vector2(-3.8, 0.4), c + Vector2(-0.8, 3.4), c + Vector2(4.4, -3.2)])
+			layer.draw_polyline(chk, Color("7cffc6"), 2.1, true)
+		else:
+			layer.draw_rect(Rect2(c.x - 1.2, c.y - 5.2, 2.4, 6.2), Color("fff1b0"))
+			layer.draw_circle(c + Vector2(0.0, 3.5), 1.35, Color("fff1b0"))
 
 
 static func render(camp) -> void:
@@ -23,59 +122,141 @@ static func render(camp) -> void:
 	var env: Dictionary = Data.db().skies[s.get("climate", 0)]
 	var Outfit = preload("res://game/core/outfit.gd")
 	var Meals = preload("res://game/core/shore_suppers.gd")
-	var Guests = preload("res://game/food/regulars.gd")
 
-	Ink.tint(hud, Rect2(0, 0, 1440, 136), Color("081020d8"))
-	Ink.tint(hud, Rect2(0, 626, 1440, 184), Color("070e20ea"), true)
+	Ink.tint(hud, Rect2(0, 0, 1440, 128), Color("070f1ec8"))
+	Ink.tint(hud, Rect2(0, 622, 1440, 188), Color("060d1ce6"), true)
 
-	# 1. Top-left compact status pill (Chef, Day, Planet, Sky Clock)
-	Ink.backplate(hud, Rect2(18, 14, 412, 86), .84)
+	# 1. Native 1440x810 HD Delicate Overhead Countdown Rings & Arrival Bubbles (under top/bottom HUD chrome)
+	if is_instance_valid(camp.view):
+		var ring_layer := UI.layer(hud, UI.RECT)
+		ring_layer.name = "VisitorRings"
+		ring_layer.draw.connect(func():
+			if not is_instance_valid(camp.view):
+				return
+			var seed_id: int = camp.view.scenery_seed()
+			for v in camp.visitors_mgr.get("visitors", []):
+				var st := str(v.get("state", ""))
+				if st not in ["greet", "waiting"]:
+					continue
+				var vx: float = camp.view._sx(float(v.x)) * 3.0
+				if vx < -40.0 or vx > 1480.0:
+					continue
+				var vy: float = (camp.view._gy(float(v.x), seed_id) - 43.0) * 3.0
+				_draw_delicate_countdown_ring(ring_layer, camp, v, Vector2(vx, vy))
+		)
+
+		var bubble_layer := UI.layer(hud, UI.RECT)
+		bubble_layer.name = "VisitorBubbles"
+		bubble_layer.draw.connect(func():
+			if not is_instance_valid(camp.view):
+				return
+			var seed_id: int = camp.view.scenery_seed()
+			for v in camp.visitors_mgr.get("visitors", []):
+				var btxt := str(v.get("bubble", ""))
+				var bt := float(v.get("bubble_t", 0.0))
+				if btxt.is_empty() or bt <= 0.0:
+					continue
+				var vx: float = camp.view._sx(float(v.x)) * 3.0
+				if vx < -60.0 or vx > 1500.0:
+					continue
+				var st := str(v.get("state", ""))
+				var vy: float = (camp.view._gy(float(v.x), seed_id) - (56.0 if st in ["greet", "waiting"] else 44.0)) * 3.0
+				var txt := L10n.t(btxt)
+				var a := clampf(bt * 1.4, 0.0, 1.0)
+				var tw := UI.FONT.get_string_size(txt, 0, -1, 16).x
+				var bw := clampf(tw + 30.0, 148.0, 420.0)
+				var bh := 36.0
+				var bx := clampf(vx - bw * 0.5, 18.0, 1422.0 - bw)
+				var by := vy - bh
+				var box := UI.box(Color(0.04, 0.08, 0.15, 0.92 * a), Color(0.84, 0.65, 0.36, 0.80 * a), 9, 2)
+				box.anti_aliasing = true
+				box.corner_detail = 6
+				bubble_layer.draw_style_box(box, Rect2(bx, by, bw, bh))
+				var tx := clampf(vx, bx + 20.0, bx + bw - 20.0)
+				bubble_layer.draw_colored_polygon(
+					PackedVector2Array([Vector2(tx - 7.0, by + bh - 1.0), Vector2(tx + 7.0, by + bh - 1.0), Vector2(tx, by + bh + 8.0)]),
+					Color(0.04, 0.08, 0.15, 0.92 * a)
+				)
+				bubble_layer.draw_string(UI.FONT, Vector2(bx + 14.0, by + 24.0), txt, HORIZONTAL_ALIGNMENT_CENTER, bw - 28.0, 16, Color(0.98, 0.95, 0.86, a))
+		)
+
+	# 2. Top-Center Stylized Semi-Circular Day/Night Celestial Astrolabe (Pause / 1x / 2x)
+	var dial := CelestialDial.new()
+	dial.setup("camp", true, camp.time_paused, camp.time_speed)
+	dial.pause_toggled.connect(camp.set_time_paused)
+	dial.speed_changed.connect(camp.set_time_speed)
+	hud.add_child(dial)
+
+	# 3. Top-Left Sculpted Brass Porthole Captain & Atmosphere Plaque
+	Ink.backplate(hud, Rect2(18, 14, 412, 86), .90)
 	var h: int = int(s.look)
-	var face := Ink.key(hud, Rect2(26, 20, 74, 74), camp.open_device.bind("chef"), "主厨机体  C", func(b):
-		var v := Vector2(0, -2 if b.is_hovered() else 0)
-		b.draw_texture_rect_region(Portrait, Rect2(Vector2(2, 2) + v, Vector2(70, 68)), Rect2(h % 16 * 128 + 33, h / 16 * 112 + 5, 56, 51))
+	var face := Ink.key(hud, Rect2(26, 20, 74, 74), camp.open_device.bind("chef"), "主厨机体  C", func(b: Button):
+		var c := b.size * 0.5
+		var hot := b.is_hovered()
+		b.draw_circle(c, 35.0, Color("0a1728"))
+		b.draw_arc(c, 35.0, 0.0, TAU, 36, Ink.Gold if hot else Ink.Brass, 2.2, true)
+		b.draw_arc(c, 31.5, 0.0, TAU, 32, Color("6de0da48"), 1.0, true)
+		var v := Vector2(0, -2 if hot else 0)
+		b.draw_texture_rect_region(Portrait, Rect2(Vector2(6, 5) + v, Vector2(62, 60)), Rect2(h % 16 * 128 + 33, h / 16 * 112 + 5, 56, 51))
 	)
 	face.name = "Profile"
-	Ink.label(hud, "第 %d 天" % s.day, Rect2(110, 19, 138, 40), 26)
+	Ink.label(hud, "第 %d 天" % s.day, Rect2(108, 20, 140, 38), 25, Ink.Gold)
 	var pname := Game.planet_name()
-	var day := Ink.link(hud, Rect2(108, 58, 144, 36), "guard" if s.protected_sky else "signal", pname,
+	var day := Ink.link(hud, Rect2(106, 57, 144, 36), "guard" if s.protected_sky else "signal", pname,
 		camp.open_device.bind("hangar"), ("故事模式" if s.mode == "story" else "无尽航行") + "\n" + pname,
-		Ink.Fog if s.protected_sky else Ink.Pink, 19)
+		Ink.Fog if s.protected_sky else Ink.Pink, 18)
 	day.name = "Planet"
 	var terms := Weather.caption(int(env.index), s.protected_sky, s.get("world", {}).has("continent"))
 	if not s.protected_sky:
-		terms += "\n加装 %d 星币" % int(env.cost)
+		terms += "\n机库停运  加装 %d 星币" % int(env.cost)
 	var meter := SkyMeter.new()
 	meter.conditions = "%s  %s  V\n%s" % [env.name, env.module, terms]
 	var forecast := Ink.key(hud, Rect2(256, 16, 168, 82), camp.open_device.bind("hangar"), "", meter.draw_meter)
 	forecast.name = "Atmosphere"
 	forecast.add_child(meter)
 
-	# 2. Top-center compact objective chip (+ quest ready chip)
+	# Tucked brass Objective Ribbon directly below Top-Left Captain Plaque (clear of Celestial Dial!)
 	var next: Array = camp._goal()
-	var obj_w := clampf(UI.FONT.get_string_size(L10n.t(next[1]), 0, -1, 20).x + 72.0, 190.0, 340.0)
-	Ink.backplate(hud, Rect2(444, 18, obj_w, 50), .78)
+	var obj_w := clampf(UI.FONT.get_string_size(L10n.t(next[1]), 0, -1, 18).x + 68.0, 186.0, 344.0)
+	Ink.backplate(hud, Rect2(18, 108, obj_w, 44), .84, false)
 	var target: Callable = camp.open_device.bind("journey") if next[1].begins_with("黑匣子") else camp.open_book.bind(4)
 	if next.size() > 3:
 		target = camp.open_record.bind(next[3])
-	Ink.link(hud, Rect2(456, 18, obj_w - 16, 49), next[0], next[1], target, next[2], Ink.Gold, 20).name = "GoalChip"
-	var chip_x := 454.0 + obj_w
-	if not s.quest.is_empty() and Game.count(s.quest.item) >= s.quest.qty and chip_x < 840.0:
-		Ink.backplate(hud, Rect2(chip_x, 18, 112, 50), .78)
-		Ink.link(hud, Rect2(chip_x + 10, 18, 98, 49), "journal", "可交付", camp.open_book.bind(4), Game.quest_text(), Ink.Aqua, 19).name = "QuestChip"
+	Ink.link(hud, Rect2(26, 108, obj_w - 14, 44), next[0], next[1], target, next[2], Ink.Gold, 18).name = "GoalChip"
+	var chip_x := 26.0 + obj_w
+	if not s.quest.is_empty() and Game.count(s.quest.item) >= s.quest.qty and chip_x < 450.0:
+		Ink.backplate(hud, Rect2(chip_x, 108, 108, 44), .84, false)
+		Ink.link(hud, Rect2(chip_x + 8, 108, 94, 44), "journal", "可交付", camp.open_book.bind(4), Game.quest_text(), Ink.Aqua, 17).name = "QuestChip"
 
-	# 3. Top-right resources + Manual + Pause pill
-	Ink.backplate(hud, Rect2(918, 14, 504, 64), .84)
+	# 4. Top-Right Sculpted Brass Resource Ledger + Manual & Gear Menu buttons
+	Ink.backplate(hud, Rect2(954, 14, 468, 68), .90)
 	var top := [["coin", str(s.credits), "星币", 2], ["star", str(s.rep), "口碑", 1], ["fuel", "%d/%d" % [s.fuel, s.max_fuel], "星际燃料", 3]]
-	var rx := [932, 1076, 1164]
-	var rw := [134, 82, 116]
+	var rx := [968, 1098, 1180]
+	var rw := [126, 78, 114]
 	for i in 3:
 		var tab: Array = top[i]
-		Ink.link(hud, Rect2(rx[i], 20, rw[i], 52), tab[0], tab[1], camp.open_book.bind(tab[3]), tab[2], Ink.White, 23)
-	Dial.key(hud, "book", Rect2(1284, 18, 60, 56), camp._manual, "随船手册  F1", "", "plain", 1.12)
-	Dial.key(hud, "pause", Rect2(1352, 18, 60, 56), camp._pause, "暂停  Esc", "", "plain", 1.12)
+		Ink.link(hud, Rect2(rx[i], 22, rw[i], 52), tab[0], tab[1], camp.open_book.bind(tab[3]), tab[2], Ink.White, 22)
+	UI.swatch(hud, Rect2(1300, 26, 1, 44), Color("d9a65855"))
+	Ink.key(hud, Rect2(1310, 24, 48, 48), camp._manual, "随船手册  F1", _draw_mini_tool_btn.bind("book")).name = "ManualBtn"
+	Ink.key(hud, Rect2(1364, 24, 48, 48), camp._pause, "系统菜单  Esc", _draw_mini_tool_btn.bind("gear")).name = "MenuBtn"
 
-	# 4. Bottom-left unified icon-first hub dock
+	# 5. Crisp Brass Interaction Capsule above the Hero Console Deck when near a Visitor
+	if is_instance_valid(camp.view) and not camp.view.nearby.is_empty():
+		var prompt_txt := SurfaceWorld.prompt_for_visitor(camp.view.nearby)
+		if not prompt_txt.is_empty():
+			var pw := clampf(UI.FONT.get_string_size(prompt_txt, 0, -1, 19).x + 52.0, 232.0, 460.0)
+			var cue_btn := Ink.key(hud, Rect2(720.0 - pw * 0.5, 622, pw, 44), camp.interact_surface, prompt_txt, func(b: Button):
+				var hot := b.is_hovered()
+				var st := UI.box(Color("0e2135f0") if hot else Color("091626eb"), Ink.Gold, 12, 2)
+				st.anti_aliasing = true
+				st.corner_detail = 6
+				b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
+				b.draw_line(Vector2(18, 2), Vector2(b.size.x - 18, 2), Color("fff0c255"), 1.0)
+				Ink.text(b, Vector2(0, 29), prompt_txt, 19, Ink.Gold if hot else Ink.White, b.size.x, UI.CENTER, false)
+			)
+			cue_btn.name = "SurfacePrompt"
+
+	# 6. HERO STYLIZED BOTTOM COMMAND CONSOLE (Dominant 5-Station Brass Ship Deck — NO redundant text bar!)
 	var has_prot := Outfit.enabled(s)
 	var pending_comm := 0
 	if s.world.has("journey"):
@@ -94,110 +275,56 @@ static func render(camp) -> void:
 				prot_ready = true
 				break
 	var dock_items: Array = [
-		{"name": "Workshop", "icon": "drill", "label": "工坊", "call": camp.open_book.bind(0), "tip": "工坊与餐厅  Tab\n装备、餐厅、仓库、船坞与日志", "mark": s.new_quest or Game.can_leave()}
+		{"name": "Workshop", "icon": "drill", "label": "工坊", "key": "Tab", "call": camp.open_book.bind(0), "tip": "工坊与餐厅  Tab\n装备、餐厅、仓库、船坞与日志", "mark": s.new_quest or Game.can_leave()}
 	]
 	if has_prot:
-		dock_items.append({"name": "Protection", "icon": "armor", "label": "防护", "call": camp.open_device.bind("protection"), "tip": "井下防护  U", "mark": prot_ready})
-	dock_items.append({"name": "Hangar", "icon": "ship", "label": "飞船", "call": camp.open_device.bind("hangar"), "tip": "星港船坞  V", "mark": not s.protected_sky})
-	dock_items.append({"name": "Pack", "icon": "pack", "label": "背包", "call": camp.open_device.bind("pack"), "tip": "随身背包  B", "mark": false})
-	var explore_mark: bool = pending_comm > 0 or supper_ready or (Guests.available() and not Guests.pinned().is_empty())
-	dock_items.append({"name": "Explore", "icon": "compass", "label": "探索", "call": camp.open_device.bind("explore"), "tip": "探索与档案", "mark": explore_mark})
-	var tile_w := 92
-	var tile_gap := 4
-	var dock_w := dock_items.size() * tile_w + (dock_items.size() - 1) * tile_gap + 22
-	Ink.backplate(hud, Rect2(18, 694, dock_w, 96), .86)
-	for i in dock_items.size():
+		dock_items.append({"name": "Protection", "icon": "armor", "label": "防护", "key": "U", "call": camp.open_device.bind("protection"), "tip": "井下防护  U", "mark": prot_ready})
+	dock_items.append({"name": "Hangar", "icon": "ship", "label": "飞船", "key": "V", "call": camp.open_device.bind("hangar"), "tip": "星港船坞  V", "mark": not s.protected_sky})
+	dock_items.append({"name": "Pack", "icon": "pack", "label": "背包", "key": "B", "call": camp.open_device.bind("pack"), "tip": "随身背包  B", "mark": false})
+	var explore_mark: bool = pending_comm > 0 or supper_ready
+	dock_items.append({"name": "Explore", "icon": "compass", "label": "探索", "key": "M", "call": camp.open_device.bind("explore"), "tip": "探索与档案", "mark": explore_mark})
+
+	var dock_rect := Rect2(20, 678, 826, 118)
+	Ink.backplate(hud, dock_rect, .92)
+	var count := dock_items.size()
+	var inner_pad := 18.0
+	var tile_gap := 12.0
+	var tile_w := floorf((dock_rect.size.x - inner_pad * 2.0 - tile_gap * float(count - 1)) / float(count))
+	for i in count:
 		var item: Dictionary = dock_items[i]
-		var b := Ink.tile(hud, Rect2(29 + i * (tile_w + tile_gap), 700, tile_w, 84), item.icon, item.label, item.call, item.tip, 19)
+		var tx := dock_rect.position.x + inner_pad + float(i) * (tile_w + tile_gap)
+		var b := Ink.tile(hud, Rect2(tx, 691, tile_w, 92), item.icon, item.label, item.call, item.tip, 21)
 		b.name = item.name
 		b.mark = item.mark
+		# Tiny brass hotkey crest in top-left of each sculpted instrument bay
+		Ink.label(b, str(item.key), Rect2(8, 4, 44, 20), 12, Color("d8b272a8"), HORIZONTAL_ALIGNMENT_LEFT)
 
-	# 5. Bottom-center Ship Apron & Visiting Caravans/Quest NPCs Strip
-	var bar_x := dock_w + 32.0
-	var bar_w := 982.0 - bar_x
-	if bar_w >= 260.0:
-		Ink.backplate(hud, Rect2(bar_x, 698, bar_w, 90), .84, false)
-		var bar := UI.layer(hud, Rect2(bar_x, 698, bar_w, 90))
-		var clock_str := SurfaceWorld.time_text(int(surf.minutes))
-		Ink.label(bar, clock_str, Rect2(14, 8, 86, 32), 23, Ink.Gold if open_hour else Ink.White)
-		# Active visitors summary on the right of the top row
-		var vis_list: Array = camp.visitors_mgr.get("visitors", [])
-		var active_names: Array[String] = []
-		for v in vis_list:
-			var st := str(v.get("state", ""))
-			if st in ["entering", "greet", "waiting"]:
-				var tag := L10n.t(str(v.name))
-				if st == "waiting":
-					tag += " %ds" % ceili(float(v.get("wait_left", 0.0)))
-				active_names.append(tag)
-		if active_names.is_empty():
-			Ink.label(bar, "飞船停机坪", Rect2(100, 11, bar_w - 116.0, 28), 18, Ink.Aqua, UI.RIGHT)
-		else:
-			Ink.label(bar, "   /   ".join(active_names), Rect2(100, 12, bar_w - 116.0, 28), 16, Ink.Gold, UI.RIGHT)
-		Ink.label(bar, "A/D 移动   空格 跳跃   E 访问来访者   Enter 飞船旁下井", Rect2(14, 52, bar_w - 28.0, 26), 15, Ink.Fog)
-
-	# 5b. Native 1440x810 HD arrival/farewell speech bubbles above visitors (razor-sharp text!)
-	if is_instance_valid(camp.view):
-		var bubble_layer := UI.layer(hud, UI.RECT)
-		bubble_layer.name = "VisitorBubbles"
-		bubble_layer.draw.connect(func():
-			if not is_instance_valid(camp.view):
-				return
-			var seed_id: int = camp.view.scenery_seed()
-			for v in camp.visitors_mgr.get("visitors", []):
-				var btxt := str(v.get("bubble", ""))
-				var bt := float(v.get("bubble_t", 0.0))
-				if btxt.is_empty() or bt <= 0.0:
-					continue
-				var vx: float = camp.view._sx(float(v.x)) * 3.0
-				if vx < -60.0 or vx > 1500.0:
-					continue
-				var st := str(v.get("state", ""))
-				var vy: float = (camp.view._gy(float(v.x), seed_id) - (62.0 if st in ["greet", "waiting"] else 46.0)) * 3.0
-				var txt := L10n.t(btxt)
-				var a := clampf(bt * 1.4, 0.0, 1.0)
-				var tw := UI.FONT.get_string_size(txt, 0, -1, 17).x
-				var bw := clampf(tw + 32.0, 160.0, 440.0)
-				var bh := 38.0
-				var bx := clampf(vx - bw * 0.5, 18.0, 1422.0 - bw)
-				var by := vy - bh
-				var box := UI.box(Color(0.05, 0.09, 0.16, 0.92 * a), Color(0.62, 0.84, 0.95, 0.78 * a), 9, 2)
-				box.anti_aliasing = true
-				box.corner_detail = 6
-				bubble_layer.draw_style_box(box, Rect2(bx, by, bw, bh))
-				var tx := clampf(vx, bx + 20.0, bx + bw - 20.0)
-				bubble_layer.draw_colored_polygon(
-					PackedVector2Array([Vector2(tx - 8.0, by + bh - 1.0), Vector2(tx + 8.0, by + bh - 1.0), Vector2(tx, by + bh + 9.0)]),
-					Color(0.05, 0.09, 0.16, 0.92 * a)
-				)
-				bubble_layer.draw_string(UI.FONT, Vector2(bx + 14.0, by + 26.0), txt, HORIZONTAL_ALIGNMENT_CENTER, bw - 28.0, 17, Color(0.98, 0.95, 0.86, a))
-		)
-
-	# 6. Crisp HD interaction prompt pill above the bottom bar
-	if is_instance_valid(camp.view) and not camp.view.nearby.is_empty():
-		var prompt_txt := SurfaceWorld.prompt_for_visitor(camp.view.nearby)
-		if not prompt_txt.is_empty():
-			var pw := clampf(UI.FONT.get_string_size(prompt_txt, 0, -1, 20).x + 48.0, 230.0, 460.0)
-			var cue_btn := Ink.key(hud, Rect2(720.0 - pw * 0.5, 642, pw, 44), camp.interact_surface, prompt_txt, func(b: Button):
-				var st := UI.box(Color("0a182ae6"), Ink.Gold, 10, 2)
-				st.anti_aliasing = true
-				st.corner_detail = 6
-				b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
-				Ink.text(b, Vector2(0, 29), prompt_txt, 19, Ink.Gold, b.size.x, UI.CENTER, false)
-			)
-			cue_btn.name = "SurfacePrompt"
-
-	# 7. Bottom-right primary action cluster (19:00 Restaurant Open + Apron Dive Here)
-	Ink.backplate(hud, Rect2(996, 694, 426, 96), .86)
+	# 7. Matching Right Stylized Launch & Service Operations Console
+	var ops_rect := Rect2(862, 678, 558, 118)
+	Ink.backplate(hud, ops_rect, .92)
 	var open_label := "19:00 营业" if open_hour else "提前营业"
 	var open_tip := "19:00 自动开店营业  N\n" + terms if open_hour else "提前营业  N（收摊后直接结束今天）\n" + terms
 	if not s.evening:
-		Ink.link(hud, Rect2(1010, 708, 152, 68), "dinner", open_label, camp._open_restaurant_check, open_tip, Ink.Aqua if open_hour else Ink.White, 21).name = "OpenShop"
+		var open_btn := Ink.key(hud, Rect2(880, 694, 212, 86), camp._open_restaurant_check, open_tip, func(b: Button):
+			var hot := b.is_hovered()
+			var bg := Color("1a394cf2") if hot else Color("0d1f32ec")
+			var rim := Ink.Gold if hot else (Ink.Aqua if open_hour else Ink.Brass)
+			var st := UI.box(bg, rim, 12, 2 if (hot or open_hour) else 1)
+			st.anti_aliasing = true
+			st.corner_detail = 6
+			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
+			b.draw_line(Vector2(14, 2), Vector2(b.size.x - 14, 2), Color("ffe6b044"), 1.0)
+			UI.Cast.item(b, Vector2(36, 43), "dinner", 2.9)
+			Ink.text(b, Vector2(64, 48), open_label, 22, Ink.Gold if hot else (Ink.Aqua if open_hour else Ink.White), 136, UI.CENTER)
+			Ink.text(b, Vector2(64, 70), "N", 13, Color("d8b272aa"), 136, UI.CENTER, false)
+		)
+		open_btn.name = "OpenShop"
+		UI.swatch(hud, Rect2(1102, 700, 1, 74), Color("d9a65855"))
 		preload("res://game/screen/first_shift.gd").offer(camp)
 		var here_x := roundi(float(surf.player_x))
 		var dig_tip := "在飞船周围当前位置（%d m）下井  Enter" % here_x
-		Ink.main(hud, Rect2(1174, 705, 234, 74), "drill", "在此下井", camp._primary, dig_tip).name = "DiveBtn"
+		Ink.main(hud, Rect2(1114, 694, 288, 86), "drill", "在此下井", camp._primary, dig_tip).name = "DiveBtn"
 	else:
 		preload("res://game/screen/first_shift.gd").offer(camp)
 		var act := "19:00 营业" if s.protected_sky else "舱内营业"
-		Ink.main(hud, Rect2(1014, 705, 394, 74), "dinner", act, camp._primary, open_tip).name = "OpenShop"
+		Ink.main(hud, Rect2(882, 694, 518, 86), "dinner", act, camp._primary, open_tip).name = "OpenShop"

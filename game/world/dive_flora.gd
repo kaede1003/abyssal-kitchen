@@ -409,7 +409,7 @@ func _drift(mine, dt: float) -> void:
 			bit.vel *= exp(-dt*6)
 
 
-func _shake(dive,stem:Plant,hand:bool)->void:
+func _shake(dive,stem:Plant,_hand:bool)->void:
 	if not _stirred.has(stem):_stirred.append(stem)
 	stem.velocity=16 if dive.actor.x<stem.root.x else -16
 	if stem.meal.is_empty():return
@@ -418,17 +418,7 @@ func _shake(dive,stem:Plant,hand:bool)->void:
 	var id:=stem.meal
 	stem.meal=""
 	dive.view.burst(stem.point(),FRUIT[stem.band],9,32)
-	if hand:
-		dive.award(id,1,stem.point())
-	else:
-		dive._store(stem.root-Vector2(0,5),"fruit",{id:1})
-		for cache in dive.caches:
-			if cache.kind=="fruit" and cache.x==stem.cell.x and cache.y==stem.cell.y:
-				cache.band=stem.band
-				cache.released=dive.elapsed
-				cache.direction=signf(stem.root.x-dive.actor.x)
-				cache.drop=stem.height*.63
-				break
+	dive.spawn_drop(id,1,stem.point(),FRUIT[stem.band])
 	Sound.fx("bell")
 
 
@@ -473,8 +463,7 @@ func _sever(dive, stem: Plant, point: Vector2, collect: bool,hand:=false,crushed
 	if stem.woody() and not crushed:
 		_shake(dive,stem,hand)
 		return
-	# Record the cut before issuing an award. A full pack makes a crate
-	# and still consumes the same bloom. Removing the ledge has no yield.
+	# Record the cut before issuing physical loot drops. Removing the ledge has no yield.
 	_cut(stem)
 	var tint: Color = LEAF[stem.band]
 	var close: bool = dive.actor.distance_squared_to(point) <= 340.0*340.0
@@ -488,8 +477,18 @@ func _sever(dive, stem: Plant, point: Vector2, collect: bool,hand:=false,crushed
 					"life":.27 + (i%4)*.079, "tint":col, "spin":float(i * 7)})
 	elif close:
 		dive.view.burst(point, tint, 3, 14)
-	if collect and not stem.meal.is_empty():
-		dive.award(stem.meal,1,point)
+	if collect:
+		var roll_h := absi(hash(Vector3i(dive.cave.seed_id, int(stem.key), dive.cave.day)))
+		var roll := float(roll_h % 100) / 100.0
+		if not stem.meal.is_empty():
+			if hand or roll < 0.84:
+				if hand:
+					dive.award(stem.meal, 1, point)
+				else:
+					dive.spawn_drop(stem.meal, 1, point, FRUIT[stem.band])
+		elif not hand and roll < 0.28:
+			var forage_id := "spice" if point.y > 700.0 else "cap"
+			dive.spawn_drop(forage_id, 1, point, FRUIT[stem.band])
 
 
 func _touch(dive, stem: Plant, cell: Vector2i) -> Vector2:
@@ -534,21 +533,20 @@ func tip(cell: Vector2i) -> String:
 	if not dive or not stem or not _standing(dive.cave,stem):
 		return ""
 	if stem.woody():
-		return stem.label+"\n"+("按 E 采摘或攻击摇落  ·  "+Game.item_name(stem.meal) if not stem.meal.is_empty() else "果实未熟  ·  无法砍倒")
-	var note := "靠近按 E 或左键剪取" if not stem.meal.is_empty() else "近身挥刃或左键割除"
-	var reward := "  ·  "+Game.item_name(stem.meal) if not stem.meal.is_empty() else ""
-	return stem.label + reward + "\n" + note
+		return stem.label+"\n"+("攻击或钻击摇落   "+Game.item_name(stem.meal) if not stem.meal.is_empty() else "果实未熟   无法砍倒")
+	var reward := "   "+Game.item_name(stem.meal) if not stem.meal.is_empty() else ""
+	return stem.label + reward + "\n攻击或钻击破坏   概率掉落材料"
 
 
-func strike(dive, origin: Vector2, tip_point: Vector2, ranged: bool, assisted:=false) -> void:
-	# Pulse range ends at the first monster or solid. A blade checks each
-	# plant in the rendered fan independently against the actual rock.
+func strike(dive, origin: Vector2, tip_point: Vector2, ranged: bool, _assisted:=false) -> void:
+	# Pulse range ends at the first monster or solid. A blade or drill checks each
+	# critter and plant in the sweep independently against the actual rock.
 	var reach := origin.distance_to(tip_point)
 	if reach < .01:
 		return
 	var direction := (tip_point-origin)/reach
 	var extent := Rect2(origin, Vector2.ZERO).expand(tip_point).grow(61.0 if ranged else reach + 61.0)
-	if not assisted and dive.life and not dive.fauna.boss_active:
+	if dive.life and not dive.fauna.boss_active:
 		_specimens(dive,origin,direction,reach,ranged,false)
 	for stem in _within(extent):
 		var samples:=ceili(stem.height/8.0)
@@ -573,18 +571,19 @@ static func _hits(d,origin:Vector2,axis:Vector2,reach:float,ranged:bool,point:Ve
 static func _specimens(d,origin:Vector2,axis:Vector2,reach:float,ranged:bool,explosion:bool)->void:
 	for j in range(d.life.actors.size()-1,-1,-1):
 		var m:Dictionary=d.life.actors[j]
-		if not m.awake or m.kind!=0 or not d.surveyed(d.tile_at(m.p)):continue
+		if not m.awake or not d.surveyed(d.tile_at(m.p)):continue
+		var hit_r:=maxf(9.0,maxf(m.size.x,m.size.y)*.62)
 		if explosion:
-			if m.p.distance_squared_to(origin)<reach*reach and d.fauna._visible(origin,m.p):d.life.take(d,j,false)
-		elif _hits(d,origin,axis,reach,ranged,m.p,m.size.x*.5):
-			d.life.take(d,j,true)
+			if m.p.distance_squared_to(origin)<reach*reach and d.fauna._visible(origin,m.p):d.life.destroy(d,j)
+		elif _hits(d,origin,axis,reach,ranged,m.p,hit_r):
+			d.life.destroy(d,j)
 
 
 func blast(dive, center: Vector2, radius: float) -> void:
 	if dive.life and not dive.fauna.boss_active:_specimens(dive,center,Vector2.ZERO,radius,false,true)
 	for plant in _within(Rect2(center,Vector2.ZERO).grow(radius+60.0)):
 		if center.distance_squared_to(plant.point()) < radius*radius and dive.rope.clear(center,plant.point(),Vector2.ONE*.45):
-			_sever(dive,plant,plant.point(),false)
+			_sever(dive,plant,plant.point(),true)
 
 
 func crush(dive, cell: Vector2i) -> void:

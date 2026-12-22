@@ -622,8 +622,9 @@ func _safe_spawn(cave, p: Vector2i, occupied: Array[Vector2i]) -> bool:
 	for target in points:
 		if p.distance_squared_to(target)<9:
 			return false
+	var min_sep := 4 if p.y >= 95 else (5 if p.y >= 55 else 8)
 	for other in occupied:
-		if p.distance_squared_to(other)<8:
+		if p.distance_squared_to(other)<min_sep:
 			return false
 	return true
 
@@ -636,7 +637,7 @@ func _spawn(cave,p: Vector2i,role: String,occupied: Array[Vector2i]) -> void:
 func _pack(cave, band: int, axis: int, occupied: Array[Vector2i]) -> void:
 	var zone: int = zones[band]
 	var side := -1 if _rng.randf()>.5 else 1
-	var pack_size := 2 if band < 4 else (3 if band < 10 else 4)
+	var pack_size := 2 if band < 3 else (3 if band < 7 else (4 if band < 11 else 5))
 	for ordinal in pack_size:
 		var spread := (ordinal / 2 + 1) * 4
 		var flank := side * (-spread if ordinal % 2 == 0 else spread)
@@ -691,11 +692,11 @@ func populate(cave, day: int) -> void:
 				_spawn(cave,p,"crab",occupied)
 				break
 	for band in range(1,16):
-		var groups := 4 if band < 4 else (6 if band < 10 else 8)
-		var span := maxi(28, half*2/groups)
+		var groups := 4 if band < 3 else (6 if band < 7 else (8 if band < 11 else 10))
+		var span := maxi(20, half*2/groups)
 		for group in groups:
-			var lo := -half + span * group + 10
-			var hi := mini(half - 10, lo + span - 20)
+			var lo := -half + span * group + 8
+			var hi := mini(half - 8, lo + span - 16)
 			if hi <= lo:continue
 			var x := _rng.randi_range(lo, hi)
 			_pack(cave,band,x,occupied)

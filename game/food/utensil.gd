@@ -101,5 +101,12 @@ func _draw() -> void:
 			figure.modulate = bright
 			figure.position.y = 4 if hover else 6
 		"pause":
-			for x in [12,27]:
-				Art.rounded(self,Rect2(x,12,8,25),bright,3)
+			var c := size * 0.5
+			var r_out := 11.5
+			var r_in := 8.2
+			for i in 8:
+				var a := float(i) * TAU / 8.0
+				draw_line(c + Vector2(cos(a), sin(a)) * (r_in - 0.5), c + Vector2(cos(a), sin(a)) * r_out, bright, 3.2, true)
+			draw_arc(c, r_in, 0.0, TAU, 24, bright, 2.8, true)
+			draw_circle(c, 3.4, Color("0a1728"))
+			draw_arc(c, 3.4, 0.0, TAU, 16, bright, 1.4, true)

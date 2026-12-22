@@ -33,9 +33,6 @@ func _collect()->Array[Dictionary]:
 	var medal_n:int=s.book.get("earned",{}).size()
 	items.append({"id":"book","icon":"journal","title":"图鉴","key":"G","badge":str(seen_n),"alert":false,"tint":Ink.Aqua})
 	items.append({"id":"medals","icon":"achievement","title":"成就","key":"H","badge":"%d / 96"%medal_n,"alert":false,"tint":Ink.Gold})
-	if Guests.available():
-		var pin:=Guests.pinned()
-		items.append({"id":"guestbook","icon":"dinner","title":"常客簿","key":"J","badge":"已留座" if not pin.is_empty() else "","alert":not pin.is_empty(),"tint":Ink.Gold})
 	if s.world.has("atlas"):
 		var sector:int=int(s.world.district)
 		var order:=Meals.request(s)

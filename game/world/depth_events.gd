@@ -9,7 +9,7 @@ const PRIZE:=["cap","crystal","relic","spice","chip","eel","relic","chip"]
 const AMOUNT:=[2,2,1,3,1,3,1,2]
 const CLUES:=[
 	"护送灯雀回井口，途中别直接返航。",
-	"金针扫过青弧时敲钟，连响三声。",
+	"激活周边三座潮音机关印，点亮古钟共鸣。",
 	"沿骨脊凿开三片琥珀，靠近取样。",
 	"贴近花丛，停火等蝶儿落脚。",
 	"开火蓄热，在金线内压下铸印。",
@@ -23,7 +23,7 @@ const NATIVES:=["jet","tune","pollinate","lens","forge","fossil"]
 const SPECIAL:=["逆风双籽","涨落双铃","月翼归巢","雷光星谱","余烬退火","双翼砂蛹"]
 const METHODS:=[
 	"喷气升空接青籽，松开喷气下落接金籽。",
-	"金针扫过青弧时敲钟，每响一声反向。",
+	"依序点亮三座潮音机关印，唤醒双铃共鸣。",
 	"靠近花心，停火，再退开三米让蝶归巢。",
 	"左镜会带动右镜。先后调节，让两针朝右。",
 	"开火烧红后停火，冷却到金区压印。",
@@ -73,13 +73,33 @@ static func entries(s:Dictionary)->Array:
 			if id=="cargo":clue=L10n.t("沿冰桥取卵，回井上升八米。勿喷气或跌撞。" if variant&1 else "沿冰桥取卵，回井上升八米。勿开火或跌撞。")
 			if id=="lens":clue=L10n.t("先转井口镜，再沿光轨调远镜。双针朝右。" if native else "先转井口镜，再沿光轨调远镜。双针朝上。")
 		result.append({"id":id,"title":SPECIAL[pick] if native else TITLES[kind],"x":shafts[j],"y":DEPTHS[j],"shaft":shafts[j],
-			"done":w.get("expeditions",{}).has(id),"clue":clue,"hint":clue+"  ·  "+reward,
+			"done":w.get("expeditions",{}).has(id),"clue":clue,"hint":clue+"   "+reward,
 			"kind":kind,"reward":reward,"prize":prize,"variant":variant,"native":native})
 	return result
 
 
 static func cell(item:Dictionary)->Vector2i:
 	return Vector2i(item.x,item.y)
+
+
+static func tune_seals(item:Dictionary)->Array[Vector2i]:
+	var origin:=cell(item)
+	var flip:=-1 if bool(int(item.get("variant",0))&1) else 1
+	return [
+		origin+Vector2i(-2*flip,0),
+		origin+Vector2i(2*flip,0),
+		origin+Vector2i(0,-2)
+	]
+
+
+func next_tune_seal()->Vector2i:
+	if current.is_empty() or task.get("id","")!="tune":return Vector2i.ZERO
+	var seals:=tune_seals(current)
+	var lit:Array=task.get("seals",[0,0,0])
+	for i in seals.size():
+		if i>=lit.size() or int(lit[i])==0:
+			return seals[i]
+	return seals[0]
 
 
 func setup(_d,save:Dictionary)->void:
@@ -100,6 +120,12 @@ func setup(_d,save:Dictionary)->void:
 				if save.stage>(1 if item.id=="cargo" else 0):return
 			current=item
 			task=save.duplicate(true)
+			if item.id=="tune":
+				var s_arr:Variant=task.get("seals",null)
+				if not (s_arr is Array) or s_arr.size()!=3:
+					task.seals=[0,0,0]
+					for k in mini(3,int(task.stage)):
+						task.seals[k]=1
 			return
 
 
@@ -128,6 +154,18 @@ func _begin(d,item:Dictionary)->void:
 	current=item
 	task={"id":item.id,"stage":0,"hp":d.hp,"low":d.actor.y,"age":0.,"heat":0.,
 		"a":1+posmod(item.variant,3),"b":1+posmod(item.variant+1,3)}
+	if item.id=="tune":
+		task.seals=[0,0,0]
+		# Resonate open the ancient shrine alcoves around the bell so all 3 mechanism seals are immediately clear!
+		var origin:=cell(item)
+		for seal in tune_seals(item):
+			var mid:=Vector2i((origin.x+seal.x)/2,(origin.y+seal.y)/2)
+			for spot in [mid,seal]:
+				var k:String=d.cave.tile(spot.x,spot.y)
+				if d.cave.solid(spot.x,spot.y) and k!="bedrock" and k!="gate":
+					d.cave.dig(spot.x,spot.y)
+		if d.has_method("sight_update"):d.sight_update()
+		elif d.view:d.view.queue_redraw()
 	if item.native and item.id=="lens":
 		task.a=2
 		task.b=3
@@ -136,7 +174,7 @@ func _begin(d,item:Dictionary)->void:
 		if width:task.reach=width
 	d.view.ring(d.center_of(cell(item)),Art.TINT[item.kind],27,.45)
 	Sound.fx("seal")
-	d.hint(item.title+"  ·  "+item.clue,3.1)
+	d.hint(item.title+"   "+item.clue,3.1)
 
 
 func _lose(d,reason:String)->void:
@@ -185,16 +223,39 @@ func goal()->float:
 	return fposmod((task.stage+1)*1.78+current.variant*.6,TAU)
 
 
+func _trigger_tune_seal(d,idx:int,seal:Vector2i)->void:
+	var lit:Array=task.get("seals",[0,0,0])
+	if lit.size()<3:lit=[0,0,0]
+	if int(lit[idx])!=0:return
+	if current.native:
+		# Native variant: harmonic sequence I -> II -> III (gentle hint, never resets progress!)
+		var expected:=0
+		for k in 3:
+			if int(lit[k])==0:
+				expected=k
+				break
+		if idx!=expected:
+			Sound.fx("deny")
+			d.hint("请先点亮第 %d 座潮音机关印" % (expected+1),1.6)
+			return
+	lit[idx]=1
+	task.seals=lit
+	_stamp(d,d.center_of(seal))
+	var rem:=3-int(task.stage)
+	if rem<=0:
+		_finish(d)
+	else:
+		d.hint("机关共鸣 %d / 3   还剩 %d 座潮音机关印" % [int(task.stage),rem],1.8)
+
+
 func _answer(d,p:Vector2)->void:
 	match task.id:
 		"tune":
-			if absf(angle_difference(tone(),goal()))<=.54:
-				_stamp(d,p)
-				if task.stage==3:_finish(d)
-			else:
-				task.stage=0
-				Sound.fx("deny")
-				d.hint("钟声散了  ·  金针与青弧相合时再敲",1.8)
+			# Pressing E on the central bell pulses guidance along conduits toward remaining seals (no penalty!)
+			var rem:=3-int(task.stage)
+			d.view.ring(p,Art.TINT[current.kind],30,.42)
+			Sound.fx("seal")
+			d.hint("还需激活周边 %d 座潮音机关印（靠近按 E 或点击）" % maxi(1,rem),2.0)
 		"forge":
 			if current.native and task.stage==0:d.hint("先把炉心烧红",1.5)
 			elif task.heat>=.58 and task.heat<=.88:_finish(d)
@@ -247,6 +308,17 @@ func _operate(d,far:bool)->void:
 
 func use(d,pointer:=Vector2.INF)->bool:
 	if nodes.is_empty() or d.recovering or d.hp<=0:return false
+	if task.get("id")=="tune":
+		var seals:=tune_seals(current)
+		var lit:Array=task.get("seals",[0,0,0])
+		var bell_d:float=d.actor.distance_to(d.center_of(cell(current)))
+		for i in seals.size():
+			if i<lit.size() and int(lit[i])!=0:continue
+			if _reachable(d,seals[i],pointer,32.0):
+				var seal_d:float=d.actor.distance_to(d.center_of(seals[i]))
+				if pointer.is_finite() or seal_d<bell_d:
+					_trigger_tune_seal(d,i,seals[i])
+					return true
 	if task.get("id")=="fossil" and _reachable(d,fossil(),pointer,36):
 		_stamp(d,d.center_of(fossil()))
 		if task.stage==3:_finish(d)
@@ -265,23 +337,31 @@ func use(d,pointer:=Vector2.INF)->bool:
 
 func tip(d,pointer:Vector2)->String:
 	if nodes.is_empty():return ""
+	if task.get("id")=="tune":
+		var seals:=tune_seals(current)
+		var lit:Array=task.get("seals",[0,0,0])
+		for i in seals.size():
+			var sc:Vector2i=seals[i]
+			if _visible(d,sc) and pointer.distance_to(d.center_of(sc))<=14:
+				if i<lit.size() and int(lit[i])!=0:return "潮音机关印 %d   已共鸣" % (i+1)
+				return "潮音机关印 %d   靠近按 E 或点击激活" % (i+1)
 	if task.has("reach") and _visible(d,remote()) and pointer.distance_to(d.center_of(remote()))<=13:
-		return current.title+"  ·  "+L10n.t("点击或按 E")+"\n"+current.clue
+		return current.title+"   "+L10n.t("点击或按 E")+"\n"+current.clue
 	if task.get("id")=="fossil":
 		var spot:=fossil()
 		if _visible(d,spot) and pointer.distance_to(d.center_of(spot))<=12:
-			return "凿开琥珀" if d.cave.solid(spot.x,spot.y) else "骨片  ·  E 取样"
+			return "凿开琥珀" if d.cave.solid(spot.x,spot.y) else "骨片   E 取样"
 	for item:Dictionary in nodes:
 		if item.done or pointer.distance_squared_to(d.center_of(cell(item)))>169:continue
 		var p:=cell(item)
 		if not _visible(d,p):continue
-		if d.cave.solid(p.x,p.y):return "岩层里有微光  ·  凿开调查"
+		if d.cave.solid(p.x,p.y):return "岩层里有微光   凿开调查"
 		var control:="点击或按 E"
 		var branch:bool=Game.s.world.get("atlas",{}).get("crosscut",false)
 		if item.id=="lens" and not branch:control+="，按朝向转镜"
 		elif item.id=="rescue" or (item.id=="cargo" and not branch):control+="，按 W 收绳"
 		elif item.id=="jet":control+="，按 F 喷气"
-		return item.title+"  ·  "+control+"\n"+item.hint
+		return item.title+"   "+control+"\n"+item.hint
 	return ""
 
 

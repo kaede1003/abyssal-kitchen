@@ -169,6 +169,8 @@ static func _line(d, lines: PackedVector2Array, a: Vector2, b: Vector2, ranged: 
 	lines.append(b)
 	if "flora" in d and d.flora:
 		d.flora.strike(d,a,b,ranged,assisted)
+	if "harvest" in d and d.harvest:
+		d.harvest.hit(d,a,b,ranged)
 
 
 static func _swing(f, gun:Dictionary, origin:Vector2, direction:Vector2,
@@ -223,8 +225,6 @@ static func _ray(f, gun: Dictionary, origin: Vector2, direction:Vector2,
 			tip=origin+direction*contact.distance
 			break
 	_line(f.dive,lines,origin,tip,true,assisted)
-	if precise and hits.is_empty() and not f.boss_active and "life" in f.dive and f.dive.life:
-		f.dive.life.pulse_cue(f.dive,origin,tip)
 	return seen.size()<=gun.pierce
 
 

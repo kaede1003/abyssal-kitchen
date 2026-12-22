@@ -485,6 +485,17 @@ func _draw_cable(c: CanvasItem) -> void:
 		var p: Vector2 = dive.cache_pos(cache) + Vector2(0, float(cache.get("_fy", 0.0))) - cam
 		if SCREEN.has_point(p):
 			_cache(c,p,dive.elapsed,cache)
+	if "drops" in dive:
+		for drop in dive.drops:
+			var p: Vector2 = Vector2(drop.p) - cam
+			if not SCREEN.has_point(p):
+				continue
+			var bob := sin(dive.elapsed * 5.2 + float(drop.age) * 2.0) * 1.6
+			var col: Color = drop.get("tint", Color("ffd97d"))
+			c.draw_rect(Rect2(p.x - 4.5, p.y + 4.0, 9.0, 1.8), Color("0a0d1acc"))
+			c.draw_circle(p + Vector2(0, bob), 8.5, Color(col, 0.16))
+			c.draw_circle(p + Vector2(0, bob), 5.4, Color(col, 0.28))
+			Cast.item(c, p + Vector2(0, bob), str(drop.id), 1.05)
 
 
 func _draw_weapons(c: CanvasItem) -> void:

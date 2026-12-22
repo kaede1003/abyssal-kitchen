@@ -619,12 +619,12 @@ func _spawn_life() -> void:
 				spawns.append({"x": tx, "y": p.y, "kind": "crab"})
 				break
 	var fauna := [["crab", "crab", "bat"], ["slime", "slime", "crab"], ["bat", "crab", "bat"]]
-	for floor_y in range(6, depth, 6):
-		var col_step := 8 if floor_y >= 18 else 11
+	for floor_y in range(6, depth, 5):
+		var col_step := 5 if floor_y >= 28 else (7 if floor_y >= 16 else 10)
 		for column in range(-47, 46, col_step):
 			for trial in range(12):
-				var x := _rng.randi_range(column, column + col_step - 2)
-				var y := _rng.randi_range(floor_y - 1, floor_y + 4)
+				var x := _rng.randi_range(column, mini(45, column + col_step - 1))
+				var y := _rng.randi_range(floor_y - 1, mini(depth - 2, floor_y + 3))
 				if y >= ceiling - 2 and y <= vault.y and absi(x - vault.x) <= 9:
 					continue
 				if y < 10 and absi(x) < 28:

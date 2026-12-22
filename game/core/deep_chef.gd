@@ -171,7 +171,8 @@ static func value(s:Dictionary,key:String,base:float)->float:
 
 static func equip(game,id:String)->bool:
 	var s:Dictionary=game.s
-	if not available(s) or s.phase!="dinner" or s.dinner.get("stage") not in ["prep","report"]:return false
+	if not available(s):return false
+	if s.phase!="base" and (s.phase!="dinner" or s.dinner.get("stage") not in ["prep","report"]):return false
 	if not id.is_empty() and not pages(s).has(id):return false
 	var book:=album(s)
 	if book.is_empty():return false

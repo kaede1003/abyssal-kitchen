@@ -41,26 +41,17 @@ func back() -> void:
 		owner_game.close_menu()
 
 func _pause() -> void:
-	var p := Ink.backplate(self,Rect2(466,84,508,642),.92)
-	UI.label(p,"旅程暂停",Rect2(50,24,408,64),36,UI.CREAM,UI.CENTER)
-	UI.label(p,"%s    第 %d 天    %s" % [Game.s.planet,Game.s.day,Game.PHASE_NAMES[Game.s.phase]],Rect2(29,87,450,38),19,UI.DIM,UI.CENTER)
-	Ink.main(p,Rect2(103,136,302,69),"ship","继续游戏",back,"返回    Esc")
-	var row_y := 211
-	Ink.link(p,Rect2(138,row_y,298,57),"journal","操作手册",draw_page.bind("help"),"打开手册    F1")
-	row_y += 57
-	# DEV_REPLAY_BEGIN
-	Ink.link(p,Rect2(138,row_y,298,57),"compass","录像舱",Game.menu_requested.emit.bind("replays"),"录制与回放    F8",Ink.Aqua)
-	row_y += 57
-	# DEV_REPLAY_END
-	Ink.link(p,Rect2(138,row_y,298,57),"options","游戏设置",draw_page.bind("settings"),"声音、画面与辅助")
-	row_y += 57
-	Ink.link(p,Rect2(138,row_y,298,57),"journal","制作名单",Game.menu_requested.emit.bind("credits"),"查看制作团队与开源致谢",Ink.Aqua)
-	row_y += 57
-	Ink.link(p,Rect2(138,row_y,298,57),"ship","保存并返回标题",owner_game.return_title,"保存当前航行")
-	row_y += 57
+	var p := Ink.backplate(self, Rect2(490, 184, 460, 442), 0.94)
+	UI.label(p, "旅程暂停", Rect2(40, 28, 380, 56), 34, Ink.Gold, UI.CENTER)
+	UI.swatch(p, Rect2(56, 94, 348, 2), Color("dfaa5c55"))
+	Ink.main(p, Rect2(74, 118, 312, 66), "ship", "继续游戏", back, "返回  Esc")
+	var row_y := 204
+	Ink.link(p, Rect2(104, row_y, 260, 58), "options", "游戏设置", draw_page.bind("settings"), "声音、画面与语言")
+	row_y += 66
+	Ink.link(p, Rect2(104, row_y, 260, 58), "ship", "保存并返回标题", owner_game.return_title, "保存当前航行")
+	row_y += 66
 	if not OS.has_feature("web"):
-		Ink.link(p,Rect2(138,row_y,298,57),"moon","退出游戏",draw_page.bind("quit"),"保存并退出",Ink.Fog)
-	UI.label(p,"存档 %02d    已自动保存" % Game.slot if Game.last_save_ok else "未能保存，请检查磁盘空间",Rect2(20,568,468,40),18,UI.MINT if Game.last_save_ok else UI.RED,UI.CENTER)
+		Ink.link(p, Rect2(104, row_y, 260, 58), "moon", "退出游戏", draw_page.bind("quit"), "保存并退出", Ink.Fog)
 
 func _exit_dialog() -> void:
 	var p := Ink.backplate(self,Rect2(410,249,620,312),.94)

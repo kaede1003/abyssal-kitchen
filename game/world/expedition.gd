@@ -98,6 +98,7 @@ var winch_speed := 0.0
 var _take_up := 0.0
 var elapsed := 0.0
 var caches: Array = []
+var drops: Array[Dictionary] = []
 var seen := PackedByteArray()
 var sight := Sight.new()
 var keepsake:=-1
@@ -443,13 +444,7 @@ func _dispatch(event: InputEvent) -> void:
 					collect_cache()
 					get_viewport().set_input_as_handled()
 					return
-				if fauna.free_guard.use_rift(fauna, tile_at(pointer())) or reflector.use(self,pointer()) or field_build.click(self,pointer()) or convoy.use(self,pointer()) or reef.use(self,pointer()) or wilds.use(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or harvest.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
-					get_viewport().set_input_as_handled()
-					return
-				if life and life.use(self, tile_at(pointer())):
-					get_viewport().set_input_as_handled()
-					return
-				if flora and flora.use(self, tile_at(pointer())):
+				if fauna.free_guard.use_rift(fauna, tile_at(pointer())) or reflector.use(self,pointer()) or field_build.click(self,pointer()) or convoy.use(self,pointer()) or reef.use(self,pointer()) or wilds.use(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
 					get_viewport().set_input_as_handled()
 					return
 				_left_held = true
@@ -465,9 +460,7 @@ func _interact()->void:
 	if _closest_cache()>=0:
 		collect_cache()
 		return
-	if shops.use(self,NONE) or harvest.use(self,NONE) or cave.sites.use(self,NONE):return
-	if life and life.use(self,NONE):return
-	if flora and flora.use(self,NONE):return
+	if shops.use(self,NONE) or cave.sites.use(self,NONE):return
 	collect_cache()
 
 
@@ -1243,6 +1236,12 @@ func _cancel_drill_if_idle(mine: Vector2) -> void:
 
 
 func _drill(dt: float) -> void:
+	if not aim.is_zero_approx():
+		var tip_p := actor + aim * REACH
+		if flora:
+			flora.strike(self, actor, tip_p, false, false)
+		if harvest:
+			harvest.hit(self, actor, tip_p, false)
 	var target := find_tile(aim)
 	# A steel grate can span air or liquid. Stop the cutting ray at its
 	# near face instead of sparking on a wall below it, or nothing at all.
@@ -1599,12 +1598,89 @@ func _step_caches(dt: float) -> void:
 			entry["_fy"] = fy
 
 
+func spawn_drop(id: String, qty: int, origin: Vector2, tint: Color = Color("ffd97d")) -> void:
+	if id.is_empty() or qty <= 0:
+		return
+	var h := absi(hash(Vector3i(roundi(origin.x * 10.0), roundi(origin.y * 10.0), drops.size() * 73 + hash(id))))
+	var side := -1.0 if (h % 2 == 0) else 1.0
+	var vx := side * (22.0 + float(h % 28))
+	var vy := -86.0 - float((h / 7) % 30)
+	drops.append({
+		"p": origin + Vector2(0.0, -3.0),
+		"vel": Vector2(vx, vy),
+		"id": id,
+		"qty": qty,
+		"age": 0.0,
+		"tint": tint
+	})
+	if view:
+		view.burst(origin, tint, 5, 28.0)
+
+
+func _step_drops(dt: float) -> void:
+	if drops.is_empty():
+		return
+	var i := drops.size() - 1
+	while i >= 0:
+		var drop: Dictionary = drops[i]
+		drop.age = float(drop.age) + dt
+		var p: Vector2 = drop.p
+		var v: Vector2 = drop.vel
+		# Gravity & cave floor bounce
+		v.y = minf(220.0, v.y + cave.gravity * 0.72 * dt)
+		var next_x := p.x + v.x * dt
+		var cx := tile_at(Vector2(next_x, p.y))
+		if cave.solid(cx.x, cx.y):
+			v.x = -v.x * 0.45
+		else:
+			p.x = next_x
+		var next_y := p.y + v.y * dt
+		var cy := tile_at(Vector2(p.x, next_y + 4.0))
+		if v.y > 0.0 and cave.solid(cy.x, cy.y):
+			p.y = float(cy.y) * TILE - 4.0
+			if absf(v.y) > 42.0:
+				v.y = -v.y * 0.34
+				v.x *= 0.65
+			else:
+				v.y = 0.0
+				v.x *= exp(-dt * 12.0)
+		else:
+			var top_c := tile_at(Vector2(p.x, next_y - 4.0))
+			if v.y < 0.0 and cave.solid(top_c.x, top_c.y):
+				v.y = 0.0
+			else:
+				p.y = next_y
+		# Walk-near magnetic pull & automatic pickup once briefly popped out
+		if float(drop.age) >= 0.22 and hp > 0.0 and not recovering:
+			var dist := p.distance_to(actor)
+			if dist <= 30.0:
+				p = p.move_toward(actor, 175.0 * dt)
+				dist = p.distance_to(actor)
+			if dist <= 16.0:
+				var need := int(drop.qty)
+				var taken := _carry(str(drop.id), need, p)
+				if taken >= need:
+					drops.remove_at(i)
+					i -= 1
+					continue
+				elif taken > 0:
+					drop.qty = need - taken
+				elif _full_time <= 0.0:
+					_full_time = 2.6
+					hint("背包已满   %s留在原地" % Game.item_name(str(drop.id)), 2.0)
+					Sound.fx("deny")
+		drop.p = p
+		drop.vel = v
+		i -= 1
+
+
 func _step_terrain(dt: float) -> void:
 	var events := cave.step(dt)
 	debris.tick(self,dt)
 	ambience.events(self,events)
 	shops.tick(self,dt)
 	_step_caches(dt)
+	_step_drops(dt)
 	if cave.get("sites") != null:
 		cave.get("sites").tick(self,dt)
 	if events.is_empty():

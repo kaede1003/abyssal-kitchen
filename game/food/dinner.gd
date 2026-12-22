@@ -1,6 +1,7 @@
 extends Control
 ## One shift from the printed menu to the final paper receipt. The live
 ## model persists under Game.s.dinner, including orders already in flight.
+const CelestialDial = preload("res://game/ui/celestial_dial.gd")
 const Guestbook=preload("res://game/food/regular_book.gd")
 var guestbook:Control
 const PrivateMenu=preload("res://game/food/chef_menu.gd")
@@ -34,6 +35,8 @@ const CUES := {
 var shift: Shift
 var room: Room
 var layer: Control
+var celestial_dial: Control
+var dinner_paused := false
 var stage := ""
 var closing := false
 var hints := true
@@ -70,10 +73,9 @@ var serve: Tool
 var tea: Tool
 var speed: Tool
 var speed_buttons: Array[Button] = []
-var fast_btn: Tool
 var speech: Control
 var speech_left := 0.0
-const SPEEDS := [1, 2, 4, 8]
+const SPEEDS := [1, 2]
 
 
 func _ready() -> void:
@@ -106,10 +108,10 @@ func _build() -> void:
 	seat_tags.clear()
 	seat_buttons.clear()
 	speed_buttons.clear()
-	fast_btn = null
 	serve = null
 	tea = null
 	speed = null
+	celestial_dial = null
 	room.focus_index = -1
 	speech = null
 	speech_left = 0.0
@@ -134,12 +136,16 @@ func _build() -> void:
 		Breeze.backplate(layer, Rect2(1121, 580, 303, 215))
 	layer.add_child(Art.new(stage, shift.d.slots.size()))
 	_header()
+	# Top-center stylized semi-circular Day/Night Celestial Dial with Pause / 1x / 2x controls
+	celestial_dial = CelestialDial.new()
+	celestial_dial.setup("dinner", true, dinner_paused, int(shift.d.speed))
+	celestial_dial.pause_toggled.connect(_set_dinner_paused)
+	celestial_dial.speed_changed.connect(_set_speed)
+	layer.add_child(celestial_dial)
 	match stage:
 		"prep": _prep()
 		"service": _service()
 		"report": _report()
-	if stage != "service": PrivateMenu.tag(layer, shift, _private_menu)
-	if stage != "service": Guestbook.tag(layer, Rect2(1167, 83, 250, 68), _book, shift.d.report.get("letters", []))
 	if stage != "service": boat_slip = BentoArt.tag(layer, shift, _toggle_boat)
 	if stage != "service" and Shift.Tasting.available(Game.s):
 		var y := 132
@@ -148,7 +154,7 @@ func _build() -> void:
 		tray = WildTray.new()
 		tray.attach(layer, shift, y, _taste)
 	guidance = Hint.new()
-	var action := _begin if stage == "prep" else _finish if stage == "report" else _fast_forward
+	var action := _begin if stage == "prep" else _finish if stage == "report" else Callable()
 	guidance.attach(layer, is_instance_valid(signboard), action)
 	if stage == "service":
 		guidance.visible = false
@@ -488,24 +494,39 @@ func _begin() -> void:
 
 
 func _service() -> void:
-	# Hands-free automated service console: speed pills (1x/2x/4x/8x) + instant fast-forward
-	Breeze.label(layer, "全自动经营中", Rect2(1136, 588, 274, 28), 18, Breeze.Aqua, UI.CENTER)
+	# Stylized brass hands-free service monitor: ONLY 1x (normal) and 2x (fast), NO fast-forward skip!
+	Breeze.label(layer, "全自动经营中", Rect2(1136, 594, 274, 30), 20, Breeze.Gold, UI.CENTER)
 	for k in SPEEDS.size():
 		var rate: int = SPEEDS[k]
-		var bx := 1136 + k * 69
-		var b := Breeze.key(layer, Rect2(bx, 622, 63, 42), _set_speed.bind(rate), "运营速度 %d 倍  (%d / X)" % [rate, k + 1], func(btn: Button):
-			var active := int(shift.d.speed) == rate
+		var bx := 1144 + k * 134
+		var label_txt := "1x 正常" if rate == 1 else "2x 快进"
+		var b := Breeze.key(layer, Rect2(bx, 640, 124, 52), _set_speed.bind(rate), "运营速度 %d 倍  (%d / X)" % [rate, k + 1], func(btn: Button):
+			var active := (not dinner_paused) and int(shift.d.speed) == rate
 			var hot := btn.is_hovered()
-			var bg := Color("244a62ee") if active else (Color("183044d8") if hot else Color("0d1c2dc8"))
-			var rim := Breeze.Gold if active else (Breeze.Aqua if hot else Color("547d9677"))
-			var st := UI.box(bg, rim, 8, 2 if active else 1)
+			var bg := Color("1f465ee8") if active else (Color("183044d8") if hot else Color("0d1c2dc8"))
+			var rim := Breeze.Gold if active else (Breeze.Aqua if hot else Color("b48c5088"))
+			var st := UI.box(bg, rim, 10, 2 if (active or hot) else 1)
+			st.anti_aliasing = true
+			st.corner_detail = 6
 			btn.draw_style_box(st, Rect2(Vector2.ZERO, btn.size))
-			Breeze.text(btn, Vector2(0, 29), "%dx" % rate, 19, Breeze.Gold if active else Breeze.White, btn.size.x, UI.CENTER, false)
+			Breeze.text(btn, Vector2(0, 33), label_txt, 19, Breeze.Gold if active else Breeze.White, btn.size.x, UI.CENTER, false)
 		)
 		b.name = "Speed_%dx" % rate
 		speed_buttons.append(b)
-	var fast_b := Breeze.main(layer, Rect2(1136, 686, 274, 80), "dinner", "快进结算", _fast_forward, "快速完成本场经营并直接结算  Space / Enter")
-	fast_b.name = "FastForward"
+	# Live service progress indicator bar below the 1x/2x toggle
+	var prog_bar := UI.layer(layer, Rect2(1144, 712, 258, 56))
+	prog_bar.name = "ServiceProgress"
+	prog_bar.draw.connect(func():
+		var rep: Dictionary = shift.d.report
+		var done: int = int(rep.get("served", 0)) + int(rep.get("lost", 0))
+		var tot: int = maxi(1, int(rep.get("total", 1)))
+		var pct := clampf(float(done) / float(tot), 0.0, 1.0)
+		var status_txt := "已暂停" if dinner_paused else ("接待进度  %d / %d" % [done, tot])
+		Breeze.text(prog_bar, Vector2(0, 18), status_txt, 16, Color("ffbe68") if dinner_paused else Breeze.Fog, 258.0, UI.CENTER, false)
+		prog_bar.draw_rect(Rect2(8, 30, 242, 12), Color("07111fe8"))
+		prog_bar.draw_rect(Rect2(9, 31, 240.0 * pct, 10), Breeze.Gold if dinner_paused else Breeze.Aqua)
+		prog_bar.draw_rect(Rect2(8, 30, 242, 12), Color("d9a65888"), false, 1.2)
+	)
 	for i in range(shift.d.slots.size()):
 		var card := Ticket.new()
 		card.setup(layer, i, shift.d.slots.size(), Callable())
@@ -534,30 +555,29 @@ func _tea() -> void:
 	pass
 
 
+func _set_dinner_paused(paused: bool) -> void:
+	dinner_paused = paused
+	if is_instance_valid(celestial_dial):
+		celestial_dial.set_state(dinner_paused, int(shift.d.speed))
+	var pb := layer.get_node_or_null("ServiceProgress")
+	if pb:
+		pb.queue_redraw()
+	for b in speed_buttons:
+		b.queue_redraw()
+
+
 func _set_speed(rate: int) -> void:
-	if rate in SPEEDS:
-		shift.d.speed = rate
-		Sound.fx("select")
-		_refresh()
-
-
-func _speed() -> void:
-	var idx := SPEEDS.find(int(shift.d.speed))
-	shift.d.speed = SPEEDS[(idx + 1) % SPEEDS.size()]
+	var clamped := 2 if rate >= 2 else 1
+	shift.d.speed = clamped
+	dinner_paused = false
+	if is_instance_valid(celestial_dial):
+		celestial_dial.set_state(false, clamped)
 	Sound.fx("select")
 	_refresh()
 
 
-func _fast_forward() -> void:
-	if stage != "service" or closing:
-		return
-	Sound.fx("select")
-	shift.fast_finish()
-	if shift.d.stage != stage:
-		_build()
-		Game.save_game()
-	else:
-		_refresh()
+func _speed() -> void:
+	_set_speed(2 if int(shift.d.speed) == 1 else 1)
 
 
 func _orders() -> void:
@@ -858,6 +878,9 @@ func _refresh() -> void:
 	if stage == "service":
 		yeast.text = "+%d" % r.yeast
 		_orders()
+		var pb := layer.get_node_or_null("ServiceProgress")
+		if pb:
+			pb.queue_redraw()
 	if stage != "service":
 		guidance.update(stage,shift,_leaving())
 
@@ -872,6 +895,8 @@ func _process(delta: float) -> void:
 		_refresh()
 	if stage != "service":
 		guidance.advance(delta,stage,shift,_leaving())
+	if dinner_paused:
+		return
 	var elapsed := minf(delta, 0.12) * (float(shift.d.speed) if stage == "service" else 1.0)
 	stage_time += elapsed
 	room.animate(elapsed)
@@ -906,14 +931,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		chef_menu.key_pressed(key)
 		return
-	if key in [KEY_K,KEY_UP] and stage!="service" and Shift.Chef.available(Game.s):
-		get_viewport().set_input_as_handled()
-		_private_menu()
-		return
-	if key==KEY_J and stage!="service":
-		_book()
-		get_viewport().set_input_as_handled()
-		return
 	if is_instance_valid(tray) and key in Shift.Tasting.KEYS:
 		var taste:=Shift.Tasting.KEYS.find(key)
 		if not tray.menu.has(taste):return
@@ -934,7 +951,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		"service":
 			if num >= 0 and num < SPEEDS.size(): _set_speed(SPEEDS[num])
 			elif key == KEY_X: _speed()
-			elif key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]: _fast_forward()
+			elif key == KEY_SPACE: _set_dinner_paused(not dinner_paused)
 			else: return
 		"report":
 			if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]: _finish()

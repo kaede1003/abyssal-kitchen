@@ -246,6 +246,10 @@ func setup(screen) -> void:
 	if "free_guard" in dive.fauna and dive.fauna.free_guard.enabled:
 		_target("conch", Rect2(20, 110, 79, 46), dive.summon_guard)
 		_target("conch_target", Rect2(101, 110, 204, 46), dive.cycle_guard)
+	var dial := preload("res://game/ui/celestial_dial.gd").new()
+	dial.setup("dive", false, false, 1)
+	dial.menu_requested.connect(func(): Game.menu_requested.emit("pause"))
+	_rail.add_child(dial)
 	_dialogs = UI.layer(self, UI.RECT, true)
 	_dialogs.hide()
 	tick(0.0)

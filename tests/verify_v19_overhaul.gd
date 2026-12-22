@@ -120,7 +120,7 @@ func _test_surface_roam_npcs_merchants_rover_and_1900() -> void:
 	Game.s.shop.hangar = 1
 	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
 	var layout := SurfaceWorld.build_layout(Game.cave_seed())
-	check(layout.props.size() == 10, "Ship apron boundary props generated (only 4 kept asset types)")
+	check(layout.props.is_empty(), "Seamless planet apron uses native planet ground with zero clashing boundary props")
 
 	var camp := Camp.new()
 	_mount_screen(camp)
@@ -256,17 +256,23 @@ func _test_automated_restaurant_consumption_and_brawls() -> void:
 	var dinner := Dinner.new()
 	_mount_screen(dinner)
 	check(dinner.stage == "service", "Dinner auto-starts directly in automated service stage")
-	check(dinner.speed_buttons.size() == 4, "4 speed buttons (1x/2x/4x/8x) available")
-	dinner._set_speed(4)
-	check(int(dinner.shift.d.speed) == 4, "Speed changes to 4x cleanly")
+	check(dinner.speed_buttons.size() == 2, "2 speed buttons (1x/2x only) available")
+	check(dinner.layer.get_node_or_null("FastForward") == null, "FastForward button removed")
+	dinner._set_speed(2)
+	check(int(dinner.shift.d.speed) == 2, "Speed changes to 2x cleanly")
 	# Advance partway so guests & brawl are visible for screenshot
 	dinner.shift.advance(7.0)
 	dinner.room.animate(2.0)
 	dinner._refresh()
 	await _snap(dinner, "09_dinner_auto_service.png")
-	# Fast-forward straight to settlement
-	dinner._fast_forward()
-	check(dinner.stage == "report", "Fast-forward transitions straight to settlement report")
+	# Step automated dinner smoothly at 2x until settlement report
+	for _step in 240:
+		if dinner.shift.d.stage != "service":
+			break
+		dinner.shift.advance(1.0)
+	if dinner.shift.d.stage != dinner.stage:
+		dinner._build()
+	check(dinner.stage == "report", "Automated 2x service transitions cleanly to settlement report")
 	var rep: Dictionary = dinner.shift.d.report
 	check(int(rep.served) > 0, "Automated service served guests with zero manual clicks")
 	check(Game.count("cap") < cap_before or Game.count("meat") < 3, "Main ingredients consumed during automated service")
@@ -289,7 +295,12 @@ func _test_automated_restaurant_consumption_and_brawls() -> void:
 	Game.start_dinner(true)
 	var dinner2 := Dinner.new()
 	_mount_screen(dinner2)
-	dinner2._fast_forward()
+	for _step2 in 240:
+		if dinner2.shift.d.stage != "service":
+			break
+		dinner2.shift.advance(1.0)
+	if dinner2.shift.d.stage != dinner2.stage:
+		dinner2._build()
 	var rep2: Dictionary = dinner2.shift.d.report
 	check(int(rep2.get("interventions", 0)) >= 1 and int(rep2.get("brawl_loss", 0)) == 0, "Lv2 security guard pacifies late-game brawl with zero loss")
 	dinner2.queue_free()

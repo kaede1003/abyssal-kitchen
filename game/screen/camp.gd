@@ -21,6 +21,8 @@ var modal_id := ""
 var nav_stack: Array[Dictionary] = []
 var visitors_mgr: Dictionary = {}
 var active_visitor_uid := ""
+var time_paused := false
+var time_speed := 1
 
 var _held_left := false
 var _held_right := false
@@ -47,16 +49,28 @@ func _show_instruments(alpha: float) -> void:
 func can_shift_shaft() -> bool:
 	return false
 
+func set_time_paused(paused: bool) -> void:
+	time_paused = paused
+	if is_instance_valid(hud):
+		var dial := hud.get_node_or_null("CelestialDial")
+		if dial:
+			dial.set_state(time_paused, time_speed)
+
+func set_time_speed(rate: int) -> void:
+	time_speed = 2 if rate >= 2 else 1
+	time_paused = false
+	if is_instance_valid(hud):
+		var dial := hud.get_node_or_null("CelestialDial")
+		if dial:
+			dial.set_state(time_paused, time_speed)
+
 func _hud_signature() -> String:
 	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-	var mins := int(surf.minutes) / 5
-	var v_sig := ""
-	for v in visitors_mgr.get("visitors", []):
-		v_sig += "%s:%s:%d;" % [str(v.id), str(v.state), ceili(float(v.wait_left)) / 2]
+	var mins := int(surf.minutes) / 15
 	var near_uid := str(view.nearby.get("uid", "")) if is_instance_valid(view) else ""
 	var q_item := str(Game.s.quest.get("item", ""))
 	var q_sig := q_item + ":" + str(Game.count(q_item) if not q_item.is_empty() else 0)
-	return "%d|%d|%s|%s|%s" % [mins, Game.s.credits, v_sig, near_uid, q_sig]
+	return "%d|%d|%s|%s" % [mins, Game.s.credits, near_uid, q_sig]
 
 func jump_surface() -> bool:
 	if is_instance_valid(overlay) or Game.s.phase != "base" or not is_instance_valid(view):
@@ -67,10 +81,21 @@ func _process(dt: float) -> void:
 	if Game.s.phase != "base":
 		return
 	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-	SurfaceWorld.tick_visitors(visitors_mgr, dt, float(surf.player_x), active_visitor_uid)
+	var sim_dt := 0.0 if time_paused else dt * float(time_speed)
+	if sim_dt > 0.0:
+		SurfaceWorld.tick_visitors(visitors_mgr, sim_dt, float(surf.player_x), active_visitor_uid)
+		if not is_instance_valid(overlay) and not Game.s.evening and int(surf.minutes) < SurfaceWorld.OPEN_MINUTES:
+			_time_acc += sim_dt * 0.55
+			if _time_acc >= 1.0:
+				var add := int(floorf(_time_acc))
+				_time_acc -= float(add)
+				surf.minutes = mini(SurfaceWorld.OPEN_MINUTES, int(surf.minutes) + add)
 	if is_instance_valid(view):
 		view.talking_uid = active_visitor_uid
 	if is_instance_valid(hud) and hud.visible:
+		var rl := hud.get_node_or_null("VisitorRings")
+		if rl:
+			rl.queue_redraw()
 		var bl := hud.get_node_or_null("VisitorBubbles")
 		if bl:
 			bl.queue_redraw()
@@ -101,8 +126,8 @@ func step_surface(dir: int, dt: float) -> void:
 		surf.player_x = clampf(float(surf.player_x) + float(dir) * SurfaceWorld.WALK_SPEED * dt, -lim, lim)
 		view.moving = true
 		Game.s.site_x = clampi(roundi(float(surf.player_x)), -int(lim), int(lim))
-		if not Game.s.evening and int(surf.minutes) < SurfaceWorld.OPEN_MINUTES:
-			_time_acc += dt * 1.4
+		if not time_paused and not Game.s.evening and int(surf.minutes) < SurfaceWorld.OPEN_MINUTES:
+			_time_acc += dt * float(time_speed) * 0.9
 			if _time_acc >= 1.0:
 				var add := int(floorf(_time_acc))
 				_time_acc -= float(add)
@@ -138,18 +163,18 @@ func interact_visitor(v: Dictionary) -> bool:
 	if is_instance_valid(view):
 		view.talking_uid = active_visitor_uid
 	if str(v.role) == "caravan":
-		_open_surface_shop(SurfaceWorld.visitor_shop(Game.s, v))
+		_open_surface_shop(SurfaceWorld.visitor_shop(Game.s, v), v)
 		return true
-	_open_visitor_dialog(v)
+	_open_visitor_dialog(v, 0)
 	return true
 
-func _open_visitor_dialog(v: Dictionary) -> void:
+func _open_visitor_dialog(v: Dictionary, start_tab := 0) -> void:
 	_held_left = false
 	_held_right = false
 	_teardown_overlay(false)
 	nav_stack.clear()
 	var dlg := VisitorDialog.new()
-	dlg.setup(v)
+	dlg.setup(v, start_tab)
 	dlg.closed.connect(close_modal)
 	dlg.open_commissions.connect(open_device.bind("journey"))
 	overlay = dlg
@@ -158,7 +183,7 @@ func _open_visitor_dialog(v: Dictionary) -> void:
 	UI.place(self, overlay, UI.RECT, Control.MOUSE_FILTER_STOP)
 	Sound.fx("open")
 
-func _open_surface_shop(shop_data: Dictionary) -> void:
+func _open_surface_shop(shop_data: Dictionary, visitor: Dictionary = {}) -> void:
 	_held_left = false
 	_held_right = false
 	_teardown_overlay(false)
@@ -166,6 +191,8 @@ func _open_surface_shop(shop_data: Dictionary) -> void:
 	var m := Market.new()
 	m.setup(null, shop_data)
 	m.closed.connect(close_modal)
+	if not visitor.is_empty():
+		m.open_specials.connect(_open_visitor_dialog.bind(visitor, 1))
 	overlay = m
 	modal_id = "market"
 	hud.visible = false

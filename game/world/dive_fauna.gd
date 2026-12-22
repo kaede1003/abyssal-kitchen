@@ -691,15 +691,15 @@ func tick(dt: float) -> void:
 			continue
 		var stats: Array = STATS[m.kind]
 		var distance := to_player.length()
-		var depth_aggro := 1.0 + (0.35 * smoothstep(14.0, float(maxi(40, _map_depth - 16)), float(m.p.y / 20.0)) if _continental and not boss else 0.0)
-		var notice:float=164.0 if m.elite else float(stats[5]) * depth_aggro
+		var depth_aggro := 1.0 + (0.65 * smoothstep(10.0, float(maxi(36, _map_depth - 14)), float(m.p.y / 20.0)) if not boss else 0.0)
+		var notice:float=172.0 if m.elite else float(stats[5]) * depth_aggro
 		if m.get("rematch",false) and not m.wake and distance>41:
 			# A cleared den stays quiet on later days. Projectiles can
 			# deliberately wake its occupant without a forced corridor fight.
 			m.state="idle"
 			if _free(m.p+Vector2.DOWN): _move(m,Vector2.ZERO,dt)
 			continue
-		var visible: bool = (not in_vault and distance < notice * (1.45 if m.wake else 1.0)
+		var visible: bool = (not in_vault and distance < notice * (1.60 if m.wake else 1.0)
 			and _visible(m.p, dive.actor))
 		if boss:
 			boss_active = in_vault
@@ -776,7 +776,7 @@ func tick(dt: float) -> void:
 				Sound.fx("roar")
 			m.wake = true
 			combat = true
-		elif distance > float(stats[5]) * 1.45:
+		elif distance > notice * 1.65:
 			m.wake = false
 		if m.state == "charge" or m.state == "strike":
 			m.timer -= dt
@@ -787,16 +787,16 @@ func tick(dt: float) -> void:
 					_strike(m)
 				else:
 					m.state = "idle"
-					m.cool = 1.36 if boss else 0.87
+					m.cool = 1.36 if boss else maxf(0.42, 0.85 - 0.085 * float(m.tier))
 					if boss and wyrm is Wardens:
 						wyrm.finish(self, m)
 		elif visible:
 			m.facing = -1 if to_player.x < 0.0 else 1
 			var attack_range:float=124.0 if m.elite else Hunt.reach(m,stats[4])
-			if m.cool <= 0.0 and distance <= attack_range * (1.0 if boss else 0.90):
+			if m.cool <= 0.0 and distance <= attack_range * (1.0 if boss else 0.96):
 				_prepare(m)
 			else:
-				m.state = "walk" if not boss and distance > float(stats[4]) * 0.70 else "idle"
+				m.state = "walk" if not boss and distance > float(stats[4]) * 0.65 else "idle"
 		elif not in_vault and m.alert>0.0 and not boss:
 			to_player=Vector2(m.track_x,m.track_y)-m.p
 			m.state="walk" if to_player.length()>14 else "idle"

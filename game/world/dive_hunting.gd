@@ -26,11 +26,11 @@ static func initialize(m: Dictionary, depth: int, half_width: int) -> void:
 
 static func reach(m: Dictionary, base: float) -> float:
 	match m.kind:
-		"crab": return (45.0+6*m.tier) if m.tier>0 else base
-		"mole": return 52 if m.echo>0.0 or m.tier>0 else base
-		"slime": return 52.0+8*m.tier
-		"bat": return 108 if m.cadence%2==1 and m.tier>0 else 62.0+7*m.tier
-		"golem": return base+8*m.tier
+		"crab": return (48.0+8*m.tier) if m.tier>0 else base
+		"mole": return (56.0+6*m.tier) if m.echo>0.0 or m.tier>0 else base
+		"slime": return 56.0+9*m.tier
+		"bat": return 114 if m.cadence%2==1 and m.tier>0 else 66.0+8*m.tier
+		"golem": return base+10*m.tier
 	return base
 
 
@@ -41,7 +41,7 @@ static func remember(f,m: Dictionary,seen: bool,dt: float) -> void:
 	if seen:
 		m.track_x = f.dive.actor.x
 		m.track_y = f.dive.actor.y
-		m.alert = 0.65+0.23*m.tier
+		m.alert = 0.85+0.30*m.tier
 
 
 static func _curve(a: Vector2,b: Vector2,arc: float,u: float) -> Vector2:
@@ -60,19 +60,19 @@ static func mark(f,m: Dictionary) -> bool:
 	var limit := 48.0
 	match m.kind:
 		"crab":
-			if m.tier == 0 or (m.round%2==1 and start.distance_to(aim)<26): return false
+			if m.tier == 0 or (m.tier < 2 and m.round%2==1 and start.distance_to(aim)<26): return false
 			pattern = "scuttle"
 			aim.y = start.y
-			aim.x += 9.0*m.facing
-			period = 0.66
-			limit = 54+5*m.tier
+			aim.x += 10.0*m.facing
+			period = 0.62
+			limit = 58+6*m.tier
 		"mole":
 			if m.echo<=0.0 and m.tier==0: return false
 			pattern = "rush"
-			period = 0.64
+			period = 0.60
 			aim.y = clampf(aim.y,start.y-14.0,start.y+12.0)
 			jump = 6.0
-			limit = 58.0
+			limit = 62.0+4*m.tier
 		"bat":
 			pattern = "dive"
 			period = 0.62

@@ -2,6 +2,7 @@ extends Control
 ## Stylized merchant & vending machine console with strict per-round finite stock.
 signal closed
 signal changed
+signal open_specials
 const Ink=preload("res://game/ui/breeze.gd")
 const UI=preload("res://game/ui/ui.gd")
 const Dial=preload("res://game/ui/instruments.gd")
@@ -41,6 +42,9 @@ func _ready()->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	var back:=Ink.link(self,Rect2(56,28,280,58),"","‹  "+("返回地表" if on_surface else "回到洞窟"),closed.emit,"返回  Esc",Ink.Fog,23)
 	back.name="Back"
+	if on_surface:
+		var sp_btn:=Ink.link(self,Rect2(878,32,212,50),"dinner","私房菜与常客 ›",open_specials.emit,"查看常客留席与私房菜预约",Ink.Gold,18)
+		sp_btn.name="OpenSpecials"
 	Dial.key(self,"close",Rect2(1332,26,64,64),closed.emit,"关闭  Esc","","plain",1.25)
 	var scroll:=ScrollContainer.new()
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED

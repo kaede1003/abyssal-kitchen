@@ -24,7 +24,21 @@ static func step(d,item:Dictionary)->void:
 	match item.id:
 		"rescue","cargo":reel=true
 		"tune":
-			if absf(angle_difference(events.tone(),events.goal()))<.42 and p.length()<31:_key(d)
+			var seal:Vector2i=events.next_tune_seal()
+			var end:Vector2=d.center_of(seal)
+			var delta:Vector2=end-d.actor
+			var closer:bool=delta.length()<d.actor.distance_to(origin)
+			if delta.length()<=30.0 and closer and not d.cave.solid(seal.x,seal.y) and d.fauna._visible(d.actor,end):
+				_key(d)
+			else:
+				steer=signi(roundi(delta.x)) if absf(delta.x)>5.0 else 0
+				down=delta.y>10.0
+				reel=delta.y< -10.0
+				if delta.y< -8.0 and absf(delta.x)>8.0:
+					reel=false
+					d.jet_tap()
+				if d.cave.solid(seal.x,seal.y):
+					mine=delta.normalized()
 		"fossil":
 			var cell:Vector2i=events.fossil()
 			var end:Vector2=d.center_of(cell)

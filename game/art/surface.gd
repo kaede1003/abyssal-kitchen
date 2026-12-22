@@ -19,14 +19,6 @@ const VisitorLive2D = preload("res://game/art/visitor_live2d.gd")
 const UI = preload("res://game/ui/ui.gd")
 const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
 
-# Kept apron boundary props only: [tex, display_h, sway_factor, glow_kind]
-const PROP_TEX := {
-	"lantern_post": [preload("res://game/art/surface/prop_lantern_post.png"), 34.0, 0.0, "lantern"],
-	"banner": [preload("res://game/art/surface/prop_banner.png"), 34.0, 0.35, ""],
-	"cairn": [preload("res://game/art/surface/prop_cairn.png"), 16.5, 0.0, ""],
-	"flower": [preload("res://game/art/surface/prop_flower.png"), 13.5, 0.85, ""],
-}
-
 const TILE_PX := 14.0
 const HOP := Mooring.DURATION
 
@@ -231,12 +223,11 @@ func _draw() -> void:
 	var seed_id := scenery_seed()
 	var biome: int = Game.s.biome
 	var surf := SurfaceWorld.ensure(Game.s, seed_id)
-	var layout := SurfaceWorld.build_layout(seed_id)
 
-	Vista.land(self, t, biome, camera, dusk, seed_id)
+	# Keep Vista.land's native hand-painted planetary ground intact for 100% planet cohesion!
+	Vista.land(self, t, biome, camera, dusk, seed_id, true)
 	_draw_apron_ground(seed_id, biome)
 	_draw_ship_and_pad(seed_id, biome)
-	_draw_apron_props(layout.props, seed_id)
 	_draw_visitors(surf, seed_id)
 	_draw_player(surf, seed_id)
 	_draw_dust(seed_id)
@@ -261,101 +252,82 @@ func _draw_title() -> void:
 	Cast.guest(self, Vector2(x + 106, 206), t + 0.4, "moss", -1)
 
 
-func _draw_apron_ground(seed_id: int, biome: int) -> void:
-	var deep_col := Color("1c172b").lerp(Color("110f20"), dusk * 0.5)
-	var mid_col := Color("3b2f45").lerp(Color("222036"), dusk * 0.5)
-	if biome == 1:
-		mid_col = Color("3a3954").lerp(Color("1e2236"), dusk * 0.5)
-	var poly := PackedVector2Array()
-	var top_pts := PackedVector2Array()
-	for i in range(0, 49):
-		var sx := float(i) * 10.0
-		var wx := cam_x + (sx - 240.0) / TILE_PX
-		var gy := _gy(wx, seed_id)
-		top_pts.append(Vector2(sx, gy))
-		poly.append(Vector2(sx, gy))
-	poly.append(Vector2(480.0, 270.0))
-	poly.append(Vector2(0.0, 270.0))
-	draw_colored_polygon(poly, deep_col)
-
-	var sub_poly := PackedVector2Array()
-	for pt in top_pts:
-		sub_poly.append(pt)
-	for i in range(top_pts.size() - 1, -1, -1):
-		sub_poly.append(top_pts[i] + Vector2(0.0, 14.0))
-	draw_colored_polygon(sub_poly, mid_col)
-
-	# Paved ship landing pad deck across [-14.2m, +14.2m]
-	var pad_l := _sx(-SurfaceWorld.APRON_LIMIT - 0.5)
-	var pad_r := _sx(SurfaceWorld.APRON_LIMIT + 0.5)
+func _draw_apron_ground(_seed_id: int, _biome: int) -> void:
+	# Flush, seamless beveled starship landing pad integrated directly onto the planet's own ground!
+	var pad_l := _sx(-SurfaceWorld.APRON_LIMIT - 0.15)
+	var pad_r := _sx(SurfaceWorld.APRON_LIMIT + 0.15)
+	var ramp_w := 24.0
 	var pad_y := 206.0
-	var pad_col := Color("6f7f96").lerp(Color("3f4d66"), dusk * 0.45)
-	draw_rect(Rect2(pad_l, pad_y - 1.0, pad_r - pad_l, 4.5), pad_col)
-	draw_rect(Rect2(pad_l, pad_y + 3.5, pad_r - pad_l, 2.0), pad_col.darkened(0.45))
-	draw_line(Vector2(pad_l, pad_y - 1.0), Vector2(pad_r, pad_y - 1.0), Color(pad_col.lightened(0.32), 0.55), 1.0)
-	# Subtle landing pad guide lights embedded along the apron edge
+	var pad_col := Color("59687c").lerp(Color("323f56"), dusk * 0.52)
+	var brass_trim := Color("b68d52").lerp(Color("6f573a"), dusk * 0.48)
+
+	# 1. Soft feathered contact shadow nesting the pad & ramps into the planetary soil
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(pad_l - ramp_w - 6.0, pad_y + 4.5),
+		Vector2(pad_r + ramp_w + 6.0, pad_y + 4.5),
+		Vector2(pad_r + ramp_w - 4.0, pad_y + 8.5),
+		Vector2(pad_l - ramp_w + 4.0, pad_y + 8.5)
+	]), Color(0.03, 0.05, 0.10, 0.24))
+	draw_rect(Rect2(pad_l - ramp_w * 0.7, pad_y + 3.0, (pad_r - pad_l) + ramp_w * 1.4, 3.2), Color(0.03, 0.05, 0.10, 0.34))
+
+	# 2. Sloped tapered access ramps blending smoothly into the planetary surface at both ends
+	var left_ramp := PackedVector2Array([
+		Vector2(pad_l - ramp_w, pad_y + 4.0),
+		Vector2(pad_l, pad_y - 0.5),
+		Vector2(pad_l, pad_y + 4.0)
+	])
+	var right_ramp := PackedVector2Array([
+		Vector2(pad_r, pad_y - 0.5),
+		Vector2(pad_r + ramp_w, pad_y + 4.0),
+		Vector2(pad_r, pad_y + 4.0)
+	])
+	draw_colored_polygon(left_ramp, pad_col.darkened(0.14))
+	draw_colored_polygon(right_ramp, pad_col.darkened(0.14))
+	draw_line(Vector2(pad_l - ramp_w, pad_y + 4.0), Vector2(pad_l, pad_y - 0.5), Color(brass_trim, 0.55), 0.9)
+	draw_line(Vector2(pad_r, pad_y - 0.5), Vector2(pad_r + ramp_w, pad_y + 4.0), Color(brass_trim, 0.55), 0.9)
+
+	# 3. Main metallic landing deck slab + brass plate seams
+	draw_rect(Rect2(pad_l, pad_y - 0.5, pad_r - pad_l, 3.2), pad_col)
+	draw_rect(Rect2(pad_l, pad_y + 2.7, pad_r - pad_l, 1.5), pad_col.darkened(0.42))
+	draw_line(Vector2(pad_l, pad_y - 0.5), Vector2(pad_r, pad_y - 0.5), Color(pad_col.lightened(0.32), 0.52), 0.8)
+	draw_line(Vector2(pad_l, pad_y + 2.6), Vector2(pad_r, pad_y + 2.6), Color(brass_trim, 0.42), 0.6)
+
+	# Subtle deck panel seams & flush guide LEDs
 	for k in range(-6, 7):
-		var lx := _sx(float(k) * 2.2)
+		var lx := _sx(float(k) * 2.25)
 		if lx < -4.0 or lx > 484.0:
 			continue
-		var pulse := 0.45 + 0.40 * sin(t * 2.8 + float(k) * 0.55)
-		var col := Color("7cf2e2") if abs(k) < 6 else Color("ffd470")
-		draw_rect(Rect2(lx - 1.5, pad_y + 0.5, 3.0, 1.5), Color(col, pulse * (0.65 + 0.35 * dusk)))
+		draw_line(Vector2(lx, pad_y - 0.3), Vector2(lx, pad_y + 2.6), Color(0.10, 0.14, 0.22, 0.45), 0.7)
+		var pulse := 0.40 + 0.38 * sin(t * 2.4 + float(k) * 0.55)
+		var col := Color("7cece0") if absi(k) < 6 else Color("f6c76d")
+		draw_rect(Rect2(lx - 1.2, pad_y + 0.7, 2.4, 1.0), Color(col, pulse * (0.58 + 0.36 * dusk)))
 
 
 func _draw_ship_and_pad(seed_id: int, biome: int) -> void:
 	var ship_sx := _sx(0.0)
 	var base := Vector2(ship_sx, 206.0)
-	# Glowing apron boundary bollards at ±APRON_LIMIT (14m)
+	# Sleek low-profile perimeter deck holo-anchors flush with the ramp shoulders at ±14m
 	for side in [-1, 1]:
 		var px := _sx(float(side) * SurfaceWorld.APRON_LIMIT)
 		var py := _gy(float(side) * SurfaceWorld.APRON_LIMIT, seed_id)
-		draw_rect(Rect2(px - 2.0, py - 11.0, 4.0, 11.0), Color("364257"))
-		draw_rect(Rect2(px - 1.0, py - 10.0, 2.0, 9.0), Color("70839b"))
-		var pulse := 0.55 + 0.45 * sin(t * 3.5 + float(side))
-		_draw_soft_glow(Vector2(px, py - 12.0), 6.5, Color("7cf2e2"), pulse * 0.65)
-		draw_circle(Vector2(px, py - 12.0), 1.8, Color(Color("b6fff4"), pulse))
+		var s := float(side)
+		var anchor := PackedVector2Array([
+			Vector2(px - 3.0 * s, py + 0.5),
+			Vector2(px + 2.5 * s, py + 0.5),
+			Vector2(px + 1.0 * s, py - 4.2),
+			Vector2(px - 1.5 * s, py - 4.8)
+		])
+		draw_colored_polygon(anchor, Color("313e52").lerp(Color("1c2636"), dusk * 0.45))
+		draw_line(Vector2(px - 1.5 * s, py - 4.8), Vector2(px + 1.0 * s, py - 4.2), Color("d9a658cc"), 0.8)
+		var pulse := 0.52 + 0.42 * sin(t * 3.0 + s)
+		_draw_soft_glow(Vector2(px, py - 5.2), 4.6, Color("7cf2e2"), pulse * 0.42)
+		draw_circle(Vector2(px, py - 5.2), 1.1, Color(Color("c6fff6"), pulse))
 	var style := Hulls.selected()
 	var seats: int = Interior.BASE_SEATS[style] + int(Game.s.shop.seats)
 	var hangar: int = maxi(1 if style == 4 else 0, Game.s.shop.hangar)
 	Vista.lander(self, base, t, 1, hangar, Game.s.shop.stove, 1.0, 0.0, false, biome, seats, false)
 	if not Game.s.get("exhibit", "").is_empty():
 		_showcase(Game.s.exhibit, Vector2(ship_sx - 148.0, 206.0))
-
-
-func _draw_apron_props(props: Array, seed_id: int) -> void:
-	var sway_base := sin(t * 1.9) if Game.settings.motion else 0.0
-	for prop in props:
-		var kind := str(prop.kind)
-		if not PROP_TEX.has(kind):
-			continue
-		var wx := float(prop.x)
-		var fx := _sx(wx)
-		if fx < -40.0 or fx > 520.0:
-			continue
-		var fy := _gy(wx, seed_id)
-		var entry: Array = PROP_TEX[kind]
-		var tex: Texture2D = entry[0]
-		var base_h := float(entry[1]) * float(prop.get("scale", 1.0))
-		var sway_fac := float(entry[2])
-		var glow_kind := str(entry[3])
-		var w := base_h * float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
-		var flip_x := -1.0 if (int(prop.get("tint", 0)) % 2 == 1 and kind != "lantern_post") else 1.0
-		var rot := clampf((sway_base + 0.35 * sin(t * 2.8 + float(prop.phase))) * 0.025 * sway_fac, -0.08, 0.08)
-
-		draw_rect(Rect2(fx - w * 0.34, fy - 0.5, w * 0.68, 2.0), Color("0a0f1c66"))
-		if glow_kind == "lantern":
-			var lx := fx + w * 0.22 * flip_x
-			var ly := fy - base_h * 0.56
-			var warm_a := (0.24 + 0.38 * dusk) * (0.9 + 0.1 * sin(t * 4.5 + float(prop.phase)))
-			_draw_soft_glow(Vector2(lx, ly), 22.0 + 10.0 * dusk, Color("ffbe5e"), warm_a * 0.72)
-
-		var tint := Color.WHITE
-		if dusk > 0.05 and glow_kind != "lantern":
-			tint = tint.lerp(tint.darkened(0.24), dusk * 0.58)
-		draw_set_transform(Vector2(fx, fy + 2.0), rot, Vector2(flip_x, 1.0))
-		draw_texture_rect(tex, Rect2(-w * 0.5, -base_h, w, base_h), false, tint)
-		draw_set_transform(Vector2.ZERO)
 
 
 func _draw_visitors(surf: Dictionary, seed_id: int) -> void:
@@ -373,69 +345,11 @@ func _draw_visitors(surf: Dictionary, seed_id: int) -> void:
 		var facing := int(v.facing)
 		# Soft ground shadow
 		draw_rect(Rect2(vx - 9.5, vy - 0.8, 19.0, 2.2), Color("0a0e1b99"))
-		# Live2D multi-part animated alien visitor!
+		# Live2D multi-part animated alien visitor! (Countdown ring rendered crisp in native 1440x810 HD HUD)
 		VisitorLive2D.draw_visitor(
 			self, str(v.id), Vector2(vx, vy + 1.5), 34.5,
 			facing, action, t, float(v.phase), look_x, dusk, Color.WHITE, Game.settings.motion
 		)
-		# Overhead radial countdown ring when waiting beside the ship!
-		var st := str(v.state)
-		if st in ["greet", "waiting"]:
-			_draw_countdown_ring(v, Vector2(vx, vy - 45.0))
-
-
-func _draw_countdown_ring(v: Dictionary, center: Vector2) -> void:
-	var wait_total := maxf(1.0, float(v.get("wait_total", 30.0)))
-	var wait_left := clampf(float(v.get("wait_left", wait_total)), 0.0, wait_total)
-	var ratio := clampf(wait_left / wait_total, 0.0, 1.0)
-	var is_caravan := str(v.role) == "caravan"
-	var is_talking := (not talking_uid.is_empty() and str(v.uid) == talking_uid)
-	var bob := sin(t * 3.0 + float(v.phase)) * 1.1 if Game.settings.motion else 0.0
-	var c := center + Vector2(0.0, bob)
-
-	var r_bg := 8.8
-	var r_arc := 7.8
-	var ring_col := Color("ffd468") if is_caravan else Color("68f0d4")
-	if ratio <= 0.22:
-		var urgent := 0.5 + 0.5 * sin(t * 10.0)
-		ring_col = Color("ff625c").lerp(Color("ffbe88"), urgent * 0.45)
-		r_bg += urgent * 0.65
-		r_arc += urgent * 0.65
-	elif ratio <= 0.45:
-		ring_col = Color("ffae4c")
-	if is_talking:
-		ring_col = Color("fff0a6")
-
-	# Soft luminous halo + dark circular badge background
-	_draw_soft_glow(c, 13.5, ring_col, 0.36 if is_talking else 0.24)
-	draw_circle(c, r_bg, Color("0b1526ec"))
-	# Dim track ring
-	draw_arc(c, r_arc, 0.0, TAU, 32, Color("314661cc"), 2.1, true)
-	# Active clockwise radial countdown arc (12 o'clock clockwise, draining down to 0)
-	if ratio > 0.005:
-		var start_a := -PI * 0.5
-		var end_a := start_a + ratio * TAU
-		draw_arc(c, r_arc, start_a, end_a, 32, ring_col, 2.3, true)
-		# Tiny bright leading dot at the end of the draining arc
-		var tip := c + Vector2(cos(end_a), sin(end_a)) * r_arc
-		draw_circle(tip, 1.4, Color("ffffff"))
-
-	# Role emblem inside the countdown ring
-	if is_caravan:
-		# Gleaming golden caravan coin emblem
-		draw_circle(c, 3.8, Color("d98c24"))
-		draw_circle(c, 3.0, Color("ffdb6e"))
-		draw_rect(Rect2(c.x - 0.8, c.y - 1.8, 1.6, 3.6), Color("9a5812"))
-		draw_circle(c + Vector2(-1.1, -1.2), 0.9, Color("fffbe0"))
-	else:
-		# Quest exclamation (!) or ready checkmark (✓) if main quest is deliverable
-		var quest_ready: bool = (not Game.s.quest.is_empty() and Game.count(str(Game.s.quest.item)) >= int(Game.s.quest.qty))
-		if quest_ready:
-			var chk := PackedVector2Array([c + Vector2(-2.6, 0.2), c + Vector2(-0.5, 2.4), c + Vector2(3.0, -2.2)])
-			draw_polyline(chk, Color("7cffc4"), 1.8, true)
-		else:
-			draw_rect(Rect2(c.x - 0.9, c.y - 3.6, 1.8, 4.4), Color("fff0a8"))
-			draw_circle(c + Vector2(0.0, 2.5), 1.0, Color("fff0a8"))
 
 
 func _draw_player(surf: Dictionary, seed_id: int) -> void:

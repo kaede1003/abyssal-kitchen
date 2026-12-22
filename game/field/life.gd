@@ -134,25 +134,10 @@ func paint(c:CanvasItem,cam:Vector2,_t:float) -> void:
 		if m.awake:Wildlife.draw(c,m,cam,dive.actor)
 
 
-# Peaceful fauna share the environment with hostile actors. A shot is
-# informative only: no free item, book entry or hidden silhouette reveal.
-func pulse_cue(dive,a:Vector2,b:Vector2)->void:
-	if dive.elapsed<_next_cue or a.is_equal_approx(b):return
-	var chosen:=Vector2.INF
-	var best:=INF
-	for m in actors:
-		if not m.awake or m.kind==0:continue
-		var p:Vector2=m.p
-		var gap:=p.distance_squared_to(a)
-		if gap>=best or not Rect2(dive.view.cam,Vector2(480,270)).has_point(p):continue
-		var touch:=Geometry2D.get_closest_point_to_segment(p,a,b)
-		if p.distance_to(touch)>.5*maxf(m.size.x,m.size.y):continue
-		if not _in_view(dive,dive.tile_at(p)):continue
-		best=gap
-		chosen=p
-	if not chosen.is_finite():return
-	_next_cue=dive.elapsed+2.5
-	dive.hud.float_text(chosen+Vector2.UP*12,"无伤害 · 靠近按 E 采收",Color("97f6c7"))
+# All cave critters, moths, squirrels, and mushrooms are destructible by weapon
+# attacks or drilling; no "no-damage / press E" cue is shown.
+func pulse_cue(_dive,_a:Vector2,_b:Vector2)->void:
+	return
 
 
 func _pick(dive,cell:Vector2i,interacting:bool) -> int:
@@ -188,6 +173,39 @@ func use(dive,cell:Vector2i) -> bool:
 	return used
 
 
+func destroy(dive,which:int)->bool:
+	if which<0 or which>=actors.size():return false
+	var m:=actors[which]
+	if _day.taken.has(m.id):return false
+	if m.kind==0 and "flora" in dive and dive.flora and dive.flora.grove.defend(dive,m):
+		return true
+	_day.taken[m.id]=true
+	actors.remove_at(which)
+	Game.observe(m.id)
+	if m.kind==0:
+		dive.view.burst(m.p,Color(m.spec.tag),10,56)
+		dive.view.burst(m.p,Color("ffcd76") if m.no==1 else m.light,8,44)
+	dive.view.burst(m.p,m.light,10,38)
+	dive.view.ring(m.p,m.light,16,.28)
+	Sound.fx("break",clampf((m.p.x-dive.actor.x)/225.0,-1.0,1.0))
+	# Probabilistic physical material drop (guaranteed for active quest item or first-ever discovery!)
+	var quest_need:bool=(not Game.s.quest.is_empty() and str(Game.s.quest.get("item",""))==str(m.raw))
+	var seed_h:=absi(hash(Vector3i(dive.cave.seed_id,dive.cave.day*31+actors.size(),hash(str(m.id)))))
+	var roll:=float(seed_h%100)/100.0
+	var dropped:=false
+	if quest_need or not bool(m.get("known",false)) or roll<0.82:
+		dive.spawn_drop(str(m.raw),1,m.p,m.light)
+		dropped=true
+	var bonus_roll:=float((seed_h/100)%100)/100.0
+	if bonus_roll<0.26:
+		var bonus_id:String="cap" if m.kind==0 else ("spice" if m.p.y>760.0 else "meat")
+		dive.spawn_drop(bonus_id,1,m.p+Vector2(4,-3),Color("ffdb80"))
+		dropped=true
+	if not dropped:
+		dive.hud.float_text(m.p+Vector2.UP*10,"碎裂",Color("8ea8ba"))
+	return true
+
+
 func take(dive,which:int,collect:bool)->bool:
 	var m:=actors[which]
 	if _day.taken.has(m.id):return false
@@ -216,8 +234,8 @@ func tip(cell:Vector2i) -> String:
 	var m:=actors[i]
 	var name:String=m.spec.name
 	if m.id in ["C008","C013","C015","C052","C149"]:name+="幼体"
-	var head:="%s   ·   %s"%[name,m.spec.body]
+	var head:="%s   %s"%[name,m.spec.body]
 	if m.kind==0:
 		var warning:String=dive.flora.grove.warning(m) if "flora" in dive and dive.flora else ""
-		return head+"\n"+warning+"近身采收或手动攻击  ·  "+str(m.spec.item)
-	return head+"\n"+str(m.spec.look)+"\n靠近后按 E 或左键采收"
+		return head+"\n"+warning+"攻击或钻击破坏   概率掉落 "+str(m.spec.item)
+	return head+"\n"+str(m.spec.look)+"\n攻击或钻击破坏   概率掉落材料（走近拾取）"

@@ -101,7 +101,7 @@ func example(item:Dictionary,planet:=0)->void:
 	var id:String=item.id
 	if id=="tune" and not planet:
 		key(KEY_E)
-		check(d.depth_events.task.stage==0,"Repeated use outside the beat is not a hit")
+		check(d.depth_events.task.stage==0 and d.depth_events.task.get("seals",[]).size()==3,"Central bell pulses guidance without auto-solving seals")
 	if id=="cargo":
 		d.advance(DT,0,false,false,Vector2.ZERO,Vector2.RIGHT)
 		check(d.depth_events.task.is_empty() and not Game.s.world.get("expeditions",{}).has(id),"Fracture is retryable")

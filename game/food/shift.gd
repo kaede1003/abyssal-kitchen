@@ -63,6 +63,12 @@ func _init() -> void:
 	# bread had to be a deliberate choice. An empty pantry keeps auto-pairing.
 	if not d.has("bread_only"):
 		d.bread_only = d.special == "bread" and (d.get("reserve", false) or best_dish() != "bread")
+	d.speed = 2 if int(d.get("speed", 1)) >= 2 else 1
+	if d.stage == "prep" and Game.s.get("world", {}) is Dictionary and Game.s.world.has("pending_private_course"):
+		var queued: Variant = Game.s.world.get("pending_private_course", {})
+		Game.s.world.erase("pending_private_course")
+		if queued is Dictionary and not str(queued.get("id", "")).is_empty():
+			reserve_course(str(queued.id), str(queued.get("sample", "")))
 
 
 func level(key: String) -> int:

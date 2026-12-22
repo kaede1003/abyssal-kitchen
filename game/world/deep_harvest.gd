@@ -20,8 +20,30 @@ func available(i:int)->bool:
 func tip(tile:Vector2i)->String:
 	var i:=beds.find(tile)
 	if not available(i):return ""
-	if i==1 and Outfit.level(Game.s,"mask")<1:return "毒沼琥珀   ·   需要防毒面具"
-	return Game.item_name(IDS[i])+"   ·   E 采集"
+	if i==1 and Outfit.level(Game.s,"mask")<1:return "毒沼琥珀   需要防毒面具"
+	return Game.item_name(IDS[i])+"   攻击或钻击破坏采集"
+
+func hit(d,origin:Vector2,tip_point:Vector2,_ranged:bool)->bool:
+	if beds.is_empty():return false
+	var any:=false
+	for i in beds.size():
+		if not available(i) or not d.surveyed(beds[i]):continue
+		var p:Vector2=d.center_of(beds[i])
+		var touch:=Geometry2D.get_closest_point_to_segment(p,origin,tip_point)
+		if p.distance_to(touch)>14.0 or not d.fauna._visible(origin,p):continue
+		if i==1 and Outfit.level(Game.s,"mask")<1:
+			d.hint("毒孢子   需要防毒面具")
+			return true
+		var id:String=IDS[i]
+		var total:=1 if i==1 else 3
+		picked[id]=Game.s.day
+		d.view.ring(p,LIGHT[i],18,.32)
+		d.view.burst(p,LIGHT[i],12,38)
+		Sound.fx("break",clampf((p.x-d.actor.x)/225.0,-1.0,1.0))
+		for k in total:
+			d.spawn_drop(id,1,p+Vector2((float(k)-float(total-1)*0.5)*5.0,-2.0),LIGHT[i])
+		any=true
+	return any
 
 func use(d,cell:Vector2i)->bool:
 	for i in beds.size():
@@ -29,7 +51,7 @@ func use(d,cell:Vector2i)->bool:
 		var p:Vector2=d.center_of(beds[i])
 		if p.distance_to(d.actor)>36.0 or not d.surveyed(beds[i]) or not d.fauna._visible(d.actor,p):continue
 		if i==1 and Outfit.level(Game.s,"mask")<1:
-			d.hint("毒孢子  ·  需要防毒面具")
+			d.hint("毒孢子   需要防毒面具")
 			return true
 		var id:String=IDS[i]
 		var qty:=Game.carry(id,1 if i==1 else 3)

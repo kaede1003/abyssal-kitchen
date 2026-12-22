@@ -68,23 +68,11 @@ func _ready() -> void:
 
 
 func _test_asset_cleanup_and_live2d_rigs() -> void:
-	# 1. Verify old unused surface PNGs & surface_combat.gd are completely gone
+	# 1. Verify old unused surface PNGs & clashing boundary props are completely gone
 	check(not FileAccess.file_exists("res://game/world/surface_combat.gd"), "Deleted obsolete surface_combat.gd")
-	var kept := ["prop_lantern_post.png", "prop_banner.png", "prop_cairn.png", "prop_flower.png"]
-	var dir := DirAccess.open("res://game/art/surface")
-	check(dir != null, "game/art/surface directory readable")
-	var png_files: Array[String] = []
-	if dir:
-		dir.list_dir_begin()
-		var fn := dir.get_next()
-		while not fn.is_empty():
-			if fn.ends_with(".png"):
-				png_files.append(fn)
-			fn = dir.get_next()
-		dir.list_dir_end()
-	check(png_files.size() == 4, "Exactly 4 active surface prop PNGs remain (found %d)" % png_files.size())
-	for k in kept:
-		check(k in png_files, "Kept active surface prop: " + k)
+	for removed in ["prop_lantern_post.png", "prop_banner.png", "prop_cairn.png", "prop_flower.png"]:
+		check(not FileAccess.file_exists("res://game/art/surface/" + removed), "Removed clashing surface prop: " + removed)
+	check(SurfaceWorld.build_layout(42).get("props", []).is_empty(), "Apron layout uses seamless planet terrain with zero clashing props")
 
 	# 2. Verify all 5 Live2D .motion3.json clips evaluate smoothly
 	for clip_name in ["idle", "walk", "greet", "talk", "bye"]:

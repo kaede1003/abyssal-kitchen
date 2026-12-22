@@ -253,9 +253,49 @@ static func foreground(events,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	var gauge:=here+Vector2(26 if here.x<400 else -26,-23)
 	match item.id:
 		"tune":
-			_dial(c,gauge,events.tone(),events.goal(),.54)
+			var seals:Array[Vector2i]=events.tune_seals(item)
+			var lit:Array=task.get("seals",[0,0,0])
+			var next_idx:=0
+			for k in 3:
+				if k>=lit.size() or int(lit[k])==0:
+					next_idx=k
+					break
+			for i in seals.size():
+				var sc:Vector2i=seals[i]
+				var sp:Vector2=(d.center_of(sc)-cam).round()
+				var active_seal:bool=(i<lit.size() and int(lit[i])!=0)
+				# Glowing energy conduit linking each mechanism pedestal to the central Tide Bell
+				if active_seal:
+					c.draw_line(p,sp,Color(HONEY,.40),3.2,true)
+					c.draw_line(p,sp,Color(LIME,.92),1.4,true)
+				else:
+					c.draw_dashed_line(p,sp,Color(tint,.52),1.2,3.0)
+				if not WINDOW.has_point(sp):continue
+				var pulse:=0.5+0.5*sin(t*4.2+float(i)*1.7)
+				var is_next:bool=(not active_seal) and (not item.native or i==next_idx)
+				_halo(c,sp,HONEY if active_seal else tint,15.0 if active_seal else (13.0 if is_next else 9.0))
+				# Sculpted brass-and-crystal mechanism pedestal
+				var oct:=PackedVector2Array([
+					sp+Vector2(-6,-3),sp+Vector2(-3,-6),sp+Vector2(3,-6),sp+Vector2(6,-3),
+					sp+Vector2(6,3),sp+Vector2(3,6),sp+Vector2(-3,6),sp+Vector2(-6,3)
+				])
+				c.draw_colored_polygon(oct,Color("162a3e") if active_seal else Color("0d192b"))
+				oct.append(oct[0])
+				c.draw_polyline(oct,HONEY if active_seal else (Color("f0c470") if is_next else Color("6e8fa3")),1.3,true)
+				c.draw_circle(sp,3.2 if active_seal else 2.4,LIME if active_seal else Color(tint,.55+.35*pulse))
+				c.draw_circle(sp,1.2,WHITE)
+				# Harmonic pip indicators (1..3 dots) above each pedestal
+				for pip in range(i+1):
+					var px:=sp.x+(float(pip)-float(i)*0.5)*3.4
+					c.draw_circle(Vector2(px,sp.y-9.5),1.1,HONEY if active_seal else (WHITE if is_next else Color("7aa0b8")))
+				if is_next:
+					c.draw_arc(sp,9.0+pulse*1.5,0.0,TAU,20,Color(HONEY,.55+.35*pulse),1.0,true)
+					_spark(c,sp-Vector2(0,13.0+pulse*1.5),HONEY)
+			# 3 resonant progress pips floating cleanly above the central Ancient Tide Bell
 			for i in 3:
-				c.draw_circle(gauge+Vector2(7*i-7,16),1.8,LIME if i<task.stage else Color("795253"))
+				var ok:bool=(i<lit.size() and int(lit[i])!=0)
+				c.draw_circle(p+Vector2(6*i-6,-18),2.0,LIME if ok else Color("3a5268"))
+				c.draw_arc(p+Vector2(6*i-6,-18),2.0,0.0,TAU,10,HONEY if ok else Color("7e9fb5"),.8,true)
 		"lens":
 			var goal:=0. if item.native else -PI*.5
 			for side in [-1,1]:
