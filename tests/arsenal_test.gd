@@ -131,34 +131,33 @@ func _bench() -> void:
 	crew.setup(false)
 	UI.place(self,crew,UI.RECT)
 	await get_tree().process_frame
-	_click(crew.buttons.go_armory)
-	bench=crew.bench
-	_click(bench.buttons.scatter)
-	check(bench.selected=="scatter" and bench._level==0,"Select locked gun")
+	_click(crew.buttons.mode_arms)
+	_click(crew.buttons.arm_scatter)
+	check(crew.selected_arm=="scatter" and A.level(Game.s,"scatter")==0,"Select locked gun")
 	await _shot("01-blueprint")
-	_click(bench.buttons.Bench)
+	_click(crew.buttons.upgrade)
 	check(Game.s.credits==7 and Game.s.gear.scatter==1 and Game.s.stock.stone==0,"First morning gun")
-	_click(bench.buttons.Use)
+	_click(crew.buttons.equip_main)
 	check(Game.s.weapon=="scatter" and Game.s.sidearm=="pulse","Assign primary")
 	for id in Game.Catalog.ITEMS:Game.give(id,4)
 	Game.give("credits",360)
 	for id in ["arc","siphon","focus","ward"]:
-		_click(bench.buttons[id])
-		bench._process(.5)
-		_click(bench.buttons.Bench)
-		_click(bench.buttons.Spare if id=="arc" else bench.buttons.Use)
+		_click(crew.buttons["arm_"+id])
+		crew._process(.5)
+		_click(crew.buttons.upgrade)
+		_click(crew.buttons.equip_spare if id=="arc" else crew.buttons.equip_main)
 	check(Game.s.sidearm=="arc" and Game.s.weapon=="scatter","Assign secondary")
 	check(Game.s.modules==["siphon","focus"],"Third part does not overwrite a pair")
-	_click(bench.buttons.focus)
+	_click(crew.buttons.arm_focus)
 	await _shot("02-modules")
-	_click(bench.buttons.Use)
-	_click(bench.buttons.ward)
-	_click(bench.buttons.Use)
+	_click(crew.buttons.equip_main)
+	_click(crew.buttons.arm_ward)
+	_click(crew.buttons.equip_main)
 	check(Game.s.modules==["siphon","ward"],"Remove and replace a module")
-	_click(bench.buttons.arc)
+	_click(crew.buttons.arm_arc)
 	await _shot("03-button")
-	_click(bench.buttons.Close)
-	check(not is_instance_valid(crew.bench),"Return to the equipment panel")
+	_click(crew.buttons.mode_gear)
+	check(crew.mode==0,"Return to gear tab")
 	await _shot("04-crew")
 	crew.free()
 	Game.start_dive()
@@ -276,8 +275,8 @@ func _key(code:Key) -> void:
 
 
 func _live() -> void:
-	# Real story run, no grants. Fabricate from day-one stock, carry the
-	# selected pair into the generated mine, then open the same console there.
+	# Real story run, no grants. Fabricate from day-one stock in the unified Equipment console,
+	# carry the selected pair into the generated mine, then open the same console there.
 	Game.new_game("story",42)
 	Game.go("base")
 	var camp=load("res://game/screen/camp.gd").new()
@@ -286,23 +285,26 @@ func _live() -> void:
 	var workshop=camp.overlay
 	await get_tree().process_frame
 	await _shot("05-upgrades")
-	var open:Button=workshop.find_child("Armory",true,false)
-	check(is_instance_valid(open),"Workshop exposes the weapon bay")
+	var open:Button=workshop.find_child("Profile",true,false)
+	check(is_instance_valid(open),"Workshop exposes the unified Equipment console")
 	if not open:
 		camp.free()
 		return
 	_click(open)
-	bench=workshop.confirm
-	check(is_instance_valid(bench),"Camp connection")
-	if not is_instance_valid(bench):
+	await get_tree().process_frame
+	var crew=camp.overlay.panel if is_instance_valid(camp.overlay) else null
+	check(is_instance_valid(crew),"Camp connection")
+	if not is_instance_valid(crew):
 		camp.free()
 		return
-	_click(bench.buttons.scatter)
+	_click(crew.buttons.mode_arms)
+	_click(crew.buttons.arm_scatter)
 	_key(KEY_F)
 	_key(KEY_ENTER)
 	check(Game.s.weapon=="scatter" and Game.s.sidearm=="pulse","Build and attach without grants")
 	_key(KEY_ESCAPE)
-	check(not is_instance_valid(workshop.confirm) and workshop.frame.visible,"Return to workshop")
+	await get_tree().process_frame
+	check(camp.modal_id=="workshop" and is_instance_valid(camp.overlay),"Return to workshop")
 	camp.free()
 	check(Game.start_dive(),"Begin actual expedition")
 	d=Dive.new()
@@ -319,16 +321,14 @@ func _live() -> void:
 	check(Game.s.weapon=="pulse" and A.spare(Game.s)=="scatter","Field Q swaps selected pair")
 	check(d.strike_cooldown==delay and d.firing_weapon=="scatter","Cannot skip recovery by switching")
 	d.show_card("chef")
-	var crew=d.hud._dialogs.get_child(0).panel
-	_click(crew.buttons.go_armory)
-	bench=crew.bench
-	check(bench.underground and not bench.buttons.Bench.visible,"Only owned gear in the cave")
-	_click(bench.buttons.scatter)
-	_click(bench.buttons.Use)
+	var field_crew=d.hud._dialogs.get_child(0).panel
+	_click(field_crew.buttons.mode_arms)
+	check(field_crew.underground and not field_crew.buttons.upgrade.visible,"Only owned gear in the cave")
+	_click(field_crew.buttons.arm_scatter)
+	_click(field_crew.buttons.equip_main)
 	check(Game.s.weapon=="scatter" and Game.s.sidearm=="pulse","Field choice is real")
 	_key(KEY_ESCAPE)
-	check(d.card=="chef" and not is_instance_valid(crew.bench),"Close bay only")
-	d.show_card("")
+	check(d.card=="","Escape closes equipment console underground")
 	for i in 38:d.advance(1.0/60.0)
 	d.advance(1.0/60.0,0,false,false,Vector2.ZERO,Vector2.LEFT)
 	d.sync_save()

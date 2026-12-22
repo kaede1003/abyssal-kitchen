@@ -15,7 +15,19 @@ const Artwork = preload("res://game/field/artwork.gd")
 const Records = preload("res://game/field/records.gd")
 const Catalog = preload("res://game/core/catalog.gd")
 const BAG = preload("res://game/field/images/field-kit.png")
+const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+const CANISTER_FRAMES := [
+	preload("res://game/art/v23/vfx/canister_0.png"),
+	preload("res://game/art/v23/vfx/canister_1.png"),
+	preload("res://game/art/v23/vfx/canister_2.png"),
+	preload("res://game/art/v23/vfx/canister_3.png"),
+	preload("res://game/art/v23/vfx/canister_4.png"),
+	preload("res://game/art/v23/vfx/canister_5.png"),
+	preload("res://game/art/v23/vfx/canister_6.png"),
+	preload("res://game/art/v23/vfx/canister_7.png"),
+]
 const FABRIC := Rect2(124, 21, 1152, 768)
+const CANISTER_RECT := Rect2(142.0, 387.0, 57.0, 66.0)
 const TYPE = Instruments.TYPE
 const COLUMNS := 6
 const PAGE_SIZE := 24
@@ -640,11 +652,26 @@ func _paper() -> void:
 	_purpose()
 
 
+var _anim_t := 0.0
+
+
+func _process(delta: float) -> void:
+	if not visible or not Game.settings.motion:
+		return
+	_anim_t += delta
+	queue_redraw()
+
+
 func _draw() -> void:
 	if tabs.is_empty():
 		return
 	draw_rect(UI.RECT, Color("030818e5"))
 	draw_texture_rect(BAG, FABRIC, false)
+	# Crisp 8-frame bubbling cyan energy canister animation seamlessly aligned over field-kit.png lantern
+	var c_frame: Texture2D = CANISTER_FRAMES[posmod(floori(_anim_t * 7.5), CANISTER_FRAMES.size())]
+	draw_texture_rect(c_frame, CANISTER_RECT, false)
+	var glow_a := 0.16 + 0.09 * sin(_anim_t * 4.2)
+	draw_texture_rect(SOFT_GLOW, CANISTER_RECT.grow(20.0), false, Color(0.28, 0.96, 0.94, glow_a))
 	_tabs()
 	_pockets()
 	_bottom()

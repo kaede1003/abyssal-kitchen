@@ -73,7 +73,7 @@ func key_pressed(code: Key) -> void:
 	elif code==KEY_Q and page==0:
 		_swap()
 	elif code==KEY_X and page==0:
-		_armory()
+		_open("chef")
 	elif code==KEY_U and preload("res://game/core/outfit.gd").enabled(Game.s):
 		_open("protection")
 	elif code==KEY_T and page==0 and Research.available(Game.s):
@@ -316,9 +316,8 @@ func _upgrades(host: Control) -> void:
 		var stats := "耐久 %d    供氧 %d 秒    绳长 %d 米\n载重 %s kg    容积 %d 格    攻击 %d" % [
 			Game.attr("hp"),Game.attr("oxygen"),Game.attr("rope"),L.number(Game.attr("weight")),Game.attr("volume"),Game.attr(s.weapon)]
 		var bar_items: Array = [
-			["Profile", "cook", "主厨机体", _open.bind("chef"), "人物装备    C\n" + stats, Ink.Fog],
+			["Profile", "cook", "主厨装备与宝石", _open.bind("chef"), "主厨装备、强化与宝石镶嵌    C\n" + stats, Ink.Gold],
 			["Swap", other, "换用" + Game.item_name(other), _swap, "切换主武器    Q", Ink.Aqua],
-			["Armory", "scatter", "武器配件", _armory, "打开武装台    X", Ink.Gold],
 		]
 		if Research.available(s):
 			bar_items.append(["Research", "chip", "舰载工艺", _open.bind("research"), "工艺研究    T", Ink.Aqua])
@@ -411,17 +410,7 @@ func _rig()->void:
 
 
 func _armory() -> void:
-	if is_instance_valid(confirm):return
-	var bench:=preload("res://game/field/armory.gd").new()
-	bench.setup(false)
-	confirm=bench
-	frame.hide()
-	bench.closed.connect(func():
-		handle_back()
-		_refresh()
-	)
-	UI.place(self,bench,UI.RECT,Control.MOUSE_FILTER_STOP)
-	Sound.fx("open")
+	_open("chef")
 
 
 func _swap() -> void:

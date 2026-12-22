@@ -24,7 +24,9 @@ const Robot = preload("res://game/art/robot.gd")
 const ChefLive2D = preload("res://game/art/chef_live2d.gd")
 const UI = preload("res://game/ui/ui.gd")
 
-const OUT_DIR := "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b0642dc6-2ff3-4b19-84e3-ff891fa86018/scratch/live_qa_v233"
+const Satchel = preload("res://game/field/satchel.gd")
+const Outfit = preload("res://game/screen/outfit.gd")
+const OUT_DIR := "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b0642dc6-2ff3-4b19-84e3-ff891fa86018/scratch/live_qa_v234"
 
 var checks := 0
 var errors := 0
@@ -47,9 +49,9 @@ class ChefBench extends Control:
 			{"name": "Idle", "action": "stand", "gear": "none", "phase": 0.0, "aim": 0.0, "swing": -1.0},
 			{"name": "Walk A", "action": "walk", "gear": "none", "phase": 0.25, "aim": 0.0, "swing": -1.0},
 			{"name": "Walk B", "action": "walk", "gear": "none", "phase": 0.75, "aim": 0.0, "swing": -1.0},
-			{"name": "Drill", "action": "dig", "gear": "drill", "phase": 0.4, "aim": 0.48, "swing": -1.0},
+			{"name": "Drill VFX", "action": "dig", "gear": "drill", "phase": 0.4, "aim": 0.24, "swing": -1.0},
 			{"name": "Cleaver", "action": "shoot", "gear": "blade", "phase": 0.45, "aim": -0.10, "swing": 0.45},
-			{"name": "Pulse", "action": "shoot", "gear": "pulse", "phase": 0.25, "aim": -0.08, "swing": 0.22},
+			{"name": "Pulse VFX", "action": "shoot", "gear": "pulse", "phase": 0.25, "aim": -0.06, "swing": 0.14},
 			{"name": "Jetpack", "action": "jet", "gear": "none", "phase": 0.5, "aim": 0.0, "swing": -1.0},
 			{"name": "Jump", "action": "jump", "gear": "none", "phase": 0.3, "aim": 0.0, "swing": -1.0},
 		]
@@ -61,21 +63,38 @@ class ChefBench extends Control:
 			var cx := 100.0 + i * 175.0
 			Robot.draw(self, Vector2(cx, base_y), clock, 1, item.action, item.gear, 5.2, float(item.aim), 0, float(item.swing), float(item.phase))
 			draw_set_transform_matrix(Transform2D.IDENTITY)
-			draw_string(UI.FONT, Vector2(cx - 50, base_y + 32), item.name, HORIZONTAL_ALIGNMENT_CENTER, 100, 20, Color("f6ebd2"))
-		var row2_y := 670.0
+			draw_string(UI.FONT, Vector2(cx - 55, base_y + 32), item.name, HORIZONTAL_ALIGNMENT_CENTER, 110, 20, Color("f6ebd2"))
+		var row2_y := 690.0
 		draw_line(Vector2(20, row2_y), Vector2(1420, row2_y), Color("58e2d8", 0.5), 2.0)
 		var hats := ["Hat 0: Toque", "Hat 1: Diver", "Hat 2: Viking", "Hat 3: Captain"]
 		for h in 4:
 			var cx := 115.0 + h * 200.0
-			Robot.draw(self, Vector2(cx, row2_y), clock, 1, "stand", "none", 5.2, 0.0, h * 4 + (h % 4), -1.0, 0.0)
+			Robot.draw(self, Vector2(cx, row2_y), clock, 1, "stand", "none", 5.8, 0.0, h * 4 + (h % 4), -1.0, 0.0)
 			draw_set_transform_matrix(Transform2D.IDENTITY)
 			draw_string(UI.FONT, Vector2(cx - 70, row2_y + 32), hats[h], HORIZONTAL_ALIGNMENT_CENTER, 140, 18, Color("f6ebd2"))
 		for k in 2:
 			var cx := 990.0 + k * 240.0
 			var kt := 0.9 if k == 0 else 2.25
-			ChefLive2D.draw_kitchen_chef(self, Vector2(cx, row2_y), kt, 0, true, 1.85)
+			ChefLive2D.draw_kitchen_chef(self, Vector2(cx, row2_y), kt, 0, true, 1.95, true)
 			draw_set_transform_matrix(Transform2D.IDENTITY)
-			draw_string(UI.FONT, Vector2(cx - 80, row2_y + 32), "Kitchen Stir" if k == 0 else "Kitchen Wok-Toss", HORIZONTAL_ALIGNMENT_CENTER, 160, 18, Color("ffcf70"))
+			draw_string(UI.FONT, Vector2(cx - 80, row2_y + 32), "Cook Stir (Legs)" if k == 0 else "Cook Toss (Legs)", HORIZONTAL_ALIGNMENT_CENTER, 160, 18, Color("ffcf70"))
+
+
+class CoatsBench extends Control:
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("101b2e"))
+		draw_string(UI.FONT, Vector2(40, 60), "v0.23.4 Selective Armor Coat Recoloring (Target Swatch vs Live Robot Chef)", HORIZONTAL_ALIGNMENT_LEFT, 1360, 26, Color("f5c469"))
+		var base_y := 520.0
+		draw_line(Vector2(40, base_y), Vector2(1400, base_y), Color("58e2d8", 0.45), 2.0)
+		for i in Outfit.COATS.size():
+			var cx := 130.0 + i * 235.0
+			var swatch := Color(Outfit.COLORS[i])
+			draw_circle(Vector2(cx, 150.0), 34.0, swatch, true, -1, true)
+			draw_arc(Vector2(cx, 150.0), 34.0, 0.0, TAU, 36, Color("f6ebd2"), 2.5, true)
+			Robot.draw(self, Vector2(cx, base_y), 1.2, 1, "stand", "none", 7.2, 0.0, i * 16, -1.0, 0.0)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+			draw_string(UI.FONT, Vector2(cx - 85, base_y + 42), "%d. %s" % [i, Outfit.COATS[i]], HORIZONTAL_ALIGNMENT_CENTER, 170, 22, Color("f6ebd2"))
+			draw_string(UI.FONT, Vector2(cx - 85, base_y + 72), "#" + Outfit.COLORS[i], HORIZONTAL_ALIGNMENT_CENTER, 170, 18, swatch)
 
 
 class PropsBench extends Control:
@@ -182,6 +201,9 @@ func _run() -> void:
 	_check(CelestialDial.NEEDLE_TEX != null and CelestialDial.NEEDLE_TEX.get_size() == Vector2(18, 95), "dial_needle.png 18x95 loaded")
 	_check(Robot.WALK_CYCLE_PX >= 18.0 and Robot.WALK_CYCLE_PX <= 24.0, "Robot.WALK_CYCLE_PX calibrated")
 	_check(ChefLive2D.TEX_HEAD != null and ChefLive2D.TEX_TORSO != null and ChefLive2D.TEX_WOK != null, "Live2D Chef rig textures loaded")
+	_check(ChefLive2D.TEX_DRILL_SPARKS.size() == 3 and ChefLive2D.TEX_MUZZLE_FLASH.size() == 3, "Formal Hi-Bit drill spark & muzzle flash frames loaded")
+	_check(ChefLive2D.TEX_WOK_FLAMES.size() == 3 and ChefLive2D.TEX_COOK_FOOD.size() == 3, "Formal Hi-Bit wok flame & gourmet food frames loaded")
+	_check(Satchel.CANISTER_FRAMES.size() == 8, "8-frame bubbling canister animation loaded")
 	_check(Hulls.V23_SHIPS.size() == 5 and Hulls.V23_SHIPS[0].get_size() == Vector2(1024, 512), "5 redesigned 1024x512 spaceships loaded")
 
 	if capture_screens:
@@ -191,6 +213,13 @@ func _run() -> void:
 		for _i in 3:
 			await get_tree().process_frame
 		await _snap("00_chef_poses_hats.png")
+
+		var cbench := CoatsBench.new()
+		cbench.size = Vector2(1440, 810)
+		_mount(cbench)
+		for _i in 3:
+			await get_tree().process_frame
+		await _snap("00b_coats_6_swatches.png")
 
 		var pbench := PropsBench.new()
 		pbench.size = Vector2(1440, 810)
@@ -274,6 +303,7 @@ func _run() -> void:
 	# 2b. Workshop Tabs: Equipment, Restaurant, Warehouse, Dock (zero center gap!)
 	camp.open_book(0)
 	for _i in 4: await get_tree().process_frame
+	_check(camp.overlay.find_child("Armory", true, false) == null, "Workshop Equipment removes standalone Armory button")
 	await _snap("03a_workshop_equipment.png")
 	camp.overlay.select(1)
 	for _i in 4: await get_tree().process_frame
@@ -305,14 +335,53 @@ func _run() -> void:
 	await _snap("05b_battle_kit_equipped.png")
 	camp.close_modal()
 
-	# 2d. Loadout Pedestal (equipment.gd) & Outfit Wardrobe (outfit.gd) & Hangar (hangar.gd)
+	# 2d. Unified Equipment Console (Mode 0 Heavy Kit + Mode 1 Weapons/Modules & Integrated Gems) + Outfit Cook + Satchel Canister + Hangar
+	Game.choose_kit("heavy")
+	Game.Arsenal.Gems.grant(Game.s, "ember", 1)
+	Game.Arsenal.Gems.grant(Game.s, "frost", 1)
+	Game.Arsenal.Gems.grant(Game.s, "rift", 1)
+	Game.Arsenal.Gems.set_pair(Game.s, Game.s.weapon, ["ember", "frost"])
 	camp.open_device("chef")
 	for _i in 4: await get_tree().process_frame
-	await _snap("06_equipment_pedestal.png")
+	var eq_panel = camp.overlay.panel
+	_check(not eq_panel.buttons.has("go_armory") and not eq_panel.buttons.has("lever"), "Unified Equipment removes standalone Armory and redundant swap lever")
+	_check(eq_panel.buttons.has("gem_slot_0") and eq_panel.buttons.has("upgrade"), "Unified Equipment integrates inline Upgrade & Gem Socketing")
+	await _snap("06a_equipment_gear_heavy_kit.png")
 
+	eq_panel._set_mode(1)
+	eq_panel._choose_arm(str(Game.s.weapon))
+	for _i in 4: await get_tree().process_frame
+	await _snap("06b_equipment_weapons_gems.png")
+
+	# Outfit Wardrobe: Raspberry Pink (coat 2) + Diver Helmet (hat 1) + Cook Pose (grounded full-body + formal flames + centered food!)
+	Game.s.look = 2 * 16 + 1 * 4 + 0
 	camp.open_device("outfit")
 	for _i in 4: await get_tree().process_frame
-	await _snap("07_outfit_wardrobe.png")
+	camp.overlay._show_idx = 1
+	camp.overlay._showcase = 1.65
+	camp.overlay._display.queue_redraw()
+	for _i in 4: await get_tree().process_frame
+	await _snap("07_outfit_cook_raspberry_diver.png")
+
+	# Satchel Screen + 4-frame bubbling canister strip!
+	camp.open_device("pack")
+	for _i in 4: await get_tree().process_frame
+	var sat = camp.overlay.panel
+	sat._anim_t = 0.0
+	sat.queue_redraw()
+	for _i in 3: await get_tree().process_frame
+	await _snap("07b_satchel_canister.png")
+	if capture_screens:
+		var strip := Image.create(4 * 120, 140, false, Image.FORMAT_RGBA8)
+		for f_idx in 4:
+			sat._anim_t = float(f_idx) * 0.25
+			sat.queue_redraw()
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var shot := get_viewport().get_texture().get_image()
+			var crop := shot.get_region(Rect2i(112, 355, 120, 140))
+			strip.blit_rect(crop, Rect2i(0, 0, 120, 140), Vector2i(f_idx * 120, 0))
+		strip.save_png(OUT_DIR.path_join("07c_canister_anim_strip.png"))
 
 	camp.open_device("hangar")
 	for _i in 4: await get_tree().process_frame

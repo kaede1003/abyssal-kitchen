@@ -1,10 +1,11 @@
 extends Control
-## Native control, statistics, navigation and input checks for the crew panel.
+## Native control, statistics, upgrade, gem socketing, and navigation checks for the unified Equipment panel.
 ## godot --headless res://tests/equipment_test.tscn
 const UI = preload("res://game/ui/ui.gd")
 const Field = preload("res://game/field/overlay.gd")
 const Equipment = preload("res://game/field/equipment.gd")
 const Robot = preload("res://game/art/robot.gd")
+const Gems = preload("res://game/world/gems.gd")
 
 var checks := 0
 var errors := 0
@@ -19,9 +20,9 @@ func _ready() -> void:
 	Game.settings.hints = true
 	Game.settings.motion = false
 	Game.settings.autopause = false
-	Sound.set_levels(0,0,0)
+	Sound.set_levels(0, 0, 0)
 	theme = UI.make_theme()
-	Game.s = Game._initial("story",173)
+	Game.s = Game._initial("story", 173)
 	Game.s.look = 84
 	await _mount(false)
 	_check_game_state()
@@ -30,7 +31,7 @@ func _ready() -> void:
 	_check_dive()
 	card.free()
 	await Sound.shutdown()
-	print("EQUIPMENT · %d checks | %d failed" % [checks,errors])
+	print("EQUIPMENT · %d checks | %d failed" % [checks, errors])
 	get_tree().quit(1 if errors else 0)
 
 
@@ -47,25 +48,24 @@ func _mount(below: bool) -> void:
 	destinations.clear()
 	returns = 0
 	card = Field.new()
-	card.setup(self if below else null,"chef")
-	card.closed.connect(func(): returns+=1)
+	card.setup(self if below else null, "chef")
+	card.closed.connect(func(): returns += 1)
 	card.navigate.connect(func(section: String): destinations.append(section))
-	UI.place(self,card,UI.RECT,Control.MOUSE_FILTER_STOP)
+	UI.place(self, card, UI.RECT, Control.MOUSE_FILTER_STOP)
 	panel = card.panel
 	await get_tree().process_frame
-	_check(panel.underground==below,"Mounted correct mode")
-	_check(panel.buttons.size()==(13 if below else 15),"Distinct sockets, lever and navigation")
-	_click("go_armory")
-	_check(is_instance_valid(panel.bench) and panel.bench.underground==below,"Shared weapon bay")
-	_key(KEY_ESCAPE)
-	_check(not is_instance_valid(panel.bench) and returns==0,"The first Escape closes only the bay")
+	_check(panel.underground == below, "Mounted correct mode")
+	_check(not panel.buttons.has("go_armory"), "Standalone Armory button removed")
+	_check(not panel.buttons.has("lever"), "Redundant weapon-swap lever removed")
+	_check(panel.buttons.has("mode_gear") and panel.buttons.has("mode_arms"), "Unified gear & weapon tabs exist")
+	_check(panel.buttons.has("gem_slot_0") and panel.buttons.has("gem_slot_1"), "Integrated weapon gem slots exist")
 	for id in panel.buttons:
-		_check(UI.RECT.encloses(panel.buttons[id].get_global_rect()),"Hit region "+id)
+		_check(UI.RECT.encloses(panel.buttons[id].get_global_rect()), "Hit region " + id)
 
 
 func show_card(section: String) -> void:
 	if section.is_empty():
-		returns+=1
+		returns += 1
 	else:
 		destinations.append(section)
 
@@ -75,14 +75,14 @@ func _click(name: String) -> void:
 	var move := InputEventMouseMotion.new()
 	move.position = point
 	move.global_position = point
-	get_viewport().push_input(move,true)
-	for pressed in [true,false]:
+	get_viewport().push_input(move, true)
+	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.position = point
 		event.global_position = point
 		event.pressed = pressed
-		get_viewport().push_input(event,true)
+		get_viewport().push_input(event, true)
 
 
 func _key(code: Key, echo := false) -> void:
@@ -90,80 +90,109 @@ func _key(code: Key, echo := false) -> void:
 	event.keycode = code
 	event.pressed = true
 	event.echo = echo
-	get_viewport().push_input(event,true)
+	get_viewport().push_input(event, true)
 
 
 func _check_game_state() -> void:
 	for style in 5:
 		Game.s.hull = style
-		for level in range(1,5):
+		for level in range(1, 5):
 			for id in Game.s.gear:
 				Game.s.gear[id] = level
-			for weapon in ["blade","pulse"]:
+			for weapon in ["blade", "pulse"]:
 				Game.s.weapon = weapon
 				panel._process(0)
-				_check(panel._gear(2)==weapon,"Current weapon")
-				_check(Robot._pose("aim",weapon)=="aim","Non-firing inspection pose")
+				_check(panel._gear(2) == weapon, "Current weapon")
+				_check(Robot._pose("aim", weapon) == "aim", "Non-firing inspection pose")
 				for i in Equipment.IDS.size():
 					var id := panel._gear(i)
-					_check(panel.buttons[Equipment.IDS[i]].tooltip_text.contains(Game.item_name(id)),"Gear hover name "+id)
+					_check(panel.buttons[Equipment.IDS[i]].tooltip_text.contains(Game.item_name(id)), "Gear hover name " + id)
 					var number := panel._value(i).trim_prefix("×").split(" ")[0].to_float()
-					_check(is_equal_approx(number,Game.attr(panel._attribute(i))),"Live property "+id)
+					_check(is_equal_approx(number, Game.attr(panel._attribute(i))), "Live property " + id)
 	Game.s.hull = 0
 	for id in Game.s.gear:
-		Game.s.gear[id] = 3 if id=="rope" else 2
+		Game.s.gear[id] = 3 if id == "rope" else 2
 	Game.s.weapon = "pulse"
 	panel._process(0)
-	var reference := ["135","200 s","62 m","×1.5","48 kg","15"]
+	var reference := ["135", "200 s", "62 m", "×1.5", "48 kg", "15"]
 	for row in Equipment.ORDER.size():
-		_check(panel._value(Equipment.ORDER[row])==reference[row],"Reference row %d" % row)
-	_check(panel.buttons.pack.tooltip_text.contains("36 格"),"Volume and weight are separate")
-	_check(panel.buttons.go_pack.tooltip_text!=panel.buttons.pack.tooltip_text,"Navigation doesn't overwrite slot")
-	for hints in [false,true]:
+		_check(panel._value(Equipment.ORDER[row]) == reference[row], "Reference row %d" % row)
+	_check(panel.buttons.pack.tooltip_text.contains("36 格"), "Volume and weight are separate")
+	_check(panel.buttons.go_pack.tooltip_text != panel.buttons.pack.tooltip_text, "Navigation doesn't overwrite slot")
+	for hints in [false, true]:
 		Game.settings.hints = hints
 		UI.refresh_hints(card)
 		for id in panel.buttons:
-			_check(panel.buttons[id].tooltip_text.is_empty()!=hints,"Hover preference "+id)
+			_check(panel.buttons[id].tooltip_text.is_empty() != hints, "Hover preference " + id)
 
 
 func _check_ground() -> void:
-	for index in [0,1,3,4,5]:
+	for index in [0, 1, 2, 3, 4, 5]:
 		_click(Equipment.IDS[index])
-		_check(panel.selected==index and Game.s.weapon=="pulse","Select gear without swapping")
-	_click("weapon")
-	_check(Game.s.weapon=="blade" and panel._value(2)=="24","Weapon socket changes attack")
-	_click("lever")
-	_check(Game.s.weapon=="pulse" and panel._value(2)=="15","Lever changes attack")
+		_check(panel.selected == index and Game.s.weapon == "pulse", "Select gear without swapping")
+	# Autonomous showcase does NOT change on hover!
+	var prev_show: int = panel._show_idx
+	_click("drill")
+	_check(panel._show_idx == prev_show, "Clicking/hovering gear does not override autonomous showcase")
+	# Inline upgrade right inside Equipment screen!
+	Game.give("credits", 500)
+	for item_id in Game.Catalog.ITEMS:
+		Game.give(item_id, 20)
+	panel.refresh()
+	var old_drill: int = int(Game.s.gear.drill)
+	_click("upgrade")
+	_check(int(Game.s.gear.drill) == old_drill + 1, "Inline upgrade increases drill level")
+	# Weapon swap via Q (no key repeat)
 	_key(KEY_Q)
-	_key(KEY_Q,true)
-	_check(Game.s.weapon=="blade","No key repeat")
-	for name in ["chef","pack","medals","outfit","gear"]:
-		_click("go_"+name)
-		_check(destinations.back()==name,"Surface navigation "+name)
+	_key(KEY_Q, true)
+	_check(Game.s.weapon == "blade", "No key repeat on Q")
+	# Mode 1: Weapon & Module tab + integrated Gem Socketing
+	_click("mode_arms")
+	_check(panel.mode == 1, "Switch to weapons & modules mode")
+	_click("arm_pulse")
+	_click("equip_main")
+	_check(Game.s.weapon == "pulse", "Equip primary weapon inside unified panel")
+	Gems.grant(Game.s, "rift", 1)
+	Gems.grant(Game.s, "ember", 1)
+	panel.refresh()
+	_click("gem_rift")
+	_click("gem_ember")
+	_check(Gems.installed(Game.s, "pulse") == ["rift", "ember"], "Socket two gems inline")
+	_click("gem_swap")
+	_check(Gems.installed(Game.s, "pulse") == ["ember", "rift"], "Swap gem order inline")
+	_click("gem_clear")
+	_check(Gems.installed(Game.s, "pulse").is_empty(), "Clear gems inline")
+	# Navigation rail (concise 4 items: chef, pack, medals, outfit)
+	for name in ["chef", "pack", "medals", "outfit"]:
+		_click("go_" + name)
+		_check(destinations.back() == name, "Surface navigation " + name)
 	_click("portrait")
-	_check(destinations.back()=="outfit","Reconfigure via portrait")
+	_check(destinations.back() == "outfit", "Reconfigure via portrait")
 	_key(KEY_B)
 	_key(KEY_H)
-	_check(destinations.slice(-2)==["pack","medals"],"Navigation shortcuts")
+	_check(destinations.slice(-2) == ["pack", "medals"], "Navigation shortcuts")
 	_click("close")
 	panel.handle_back()
-	_check(returns==1,"Closed once")
+	_check(returns == 1, "Closed once")
 
 
 func _check_dive() -> void:
-	_check(not panel.buttons.has("go_outfit") and not panel.buttons.has("go_gear"),"Surface tabs absent underground")
+	_check(not panel.buttons.has("go_outfit") and not panel.buttons.has("go_gear"), "Surface tabs absent underground")
+	_check(not panel.buttons.upgrade.visible, "Upgrade hidden underground")
 	panel._jump("outfit")
 	panel._jump("gear")
 	_click("portrait")
-	_check(destinations.is_empty(),"No upgrade or customization during expedition")
+	_check(destinations.is_empty(), "No upgrade or customization during expedition")
 	var previous: String = Game.s.weapon
 	_key(KEY_Q)
-	_check(Game.s.weapon!=previous,"Swap while checking gear underground")
-	_click("lever")
-	_check(Game.s.weapon==previous,"Swap back")
-	_check(Game.s.look==84,"No appearance writes")
+	_check(Game.s.weapon != previous, "Swap while checking gear underground")
+	_click("mode_arms")
+	_click("arm_" + previous)
+	_click("equip_main")
+	_check(Game.s.weapon == previous, "Re-equip previous weapon underground")
+	_check(Game.s.look == 84, "No appearance writes")
 	_click("go_pack")
 	_click("go_medals")
-	_check(destinations==["pack","medals"],"Expedition routes")
+	_check(destinations == ["pack", "medals"], "Expedition routes")
 	_key(KEY_ESCAPE)
-	_check(returns==1,"Escape restores play")
+	_check(returns == 1, "Escape restores play")

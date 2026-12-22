@@ -133,8 +133,24 @@ func _shuffle() -> void:
 	Sound.fx("select")
 
 
+const SHOW_ACTIONS := [
+	["dig", "drill", 2.4],
+	["cook", "none", 3.2],
+	["shoot", "blade", 1.7],
+	["shoot", "pulse", 1.9],
+	["wave", "none", 2.2],
+]
+var _show_idx := -1
+var _idle_wait := 10.0
+
+
 func _preview() -> void:
-	_showcase = 0.0 if _showcase < 0.0 else -1.0
+	var next := _rng.randi_range(0, SHOW_ACTIONS.size() - 1)
+	if next == _show_idx:
+		next = (next + 1) % SHOW_ACTIONS.size()
+	_show_idx = next
+	_showcase = 0.0
+	_idle_wait = 10.0
 	Sound.fx("click")
 	_display.queue_redraw()
 
@@ -190,11 +206,21 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if _showcase >= 0:
+	if _showcase >= 0.0 and _show_idx >= 0:
 		_showcase += delta
-		if _showcase >= 4.2:
-			_showcase = -1
+		var dur: float = float(SHOW_ACTIONS[_show_idx][2])
+		if _showcase >= dur:
+			_showcase = -1.0
+			_show_idx = -1
+			_idle_wait = 10.0
 		_display.queue_redraw()
+	elif Game.settings.motion:
+		_idle_wait -= delta
+		if _idle_wait <= 0.0:
+			var next := _rng.randi_range(0, SHOW_ACTIONS.size() - 1)
+			_show_idx = next
+			_showcase = 0.0
+			_idle_wait = 10.0
 	if Game.settings.motion:
 		_clock += delta
 		_display.queue_redraw()
@@ -290,12 +316,17 @@ func _actor(b: Button) -> void:
 		var dot := Vector2(462, 214) + Vector2(cos(angle) * 161, sin(angle) * 137)
 		var a := 0.16 + 0.24 * (1 + sin(_clock * 2.7 + i))
 		b.draw_rect(Rect2(dot.round(), Vector2(2, 2)), Color(0.71, 0.94, 1.0, a))
-	for j in 11:
-		var w := 82 - roundi(1.4 * j * j / 3)
-		b.draw_rect(Rect2(feet + Vector2(-w, j - 5), Vector2(w * 2, 2)), Color("140d2078"))
-	if _showcase < 0.0:
+	b.draw_set_transform(feet + Vector2(0.0, 3.0), 0.0, Vector2(1.0, 0.24))
+	b.draw_circle(Vector2.ZERO, 66.0, Color("140d2088"), true, -1, true)
+	b.draw_set_transform_matrix(Transform2D.IDENTITY)
+	if _showcase < 0.0 or _show_idx < 0:
 		Robot.draw(b, feet, _clock, 1, "idle", "none", 11.4, 0.0, look)
 		return
-	var index := mini(3, floori(_showcase / 1.05))
-	var action: String = ["walk", "dig", "cook", "wave"][index]
-	Robot.draw(b, feet, _showcase, 1, action, "drill" if action == "dig" else "none", 11.4, 0.0, look)
+	var spec: Array = SHOW_ACTIONS[_show_idx]
+	var act: String = spec[0]
+	var prop: String = spec[1]
+	var sw := fposmod(_showcase * 1.35, 1.0) if act == "shoot" else -1.0
+	if act == "cook":
+		ChefLive2D.draw_kitchen_chef(b, feet, _showcase + 0.6, look, true, ChefLive2D.RIG_TO_LOGICAL * 11.4, true)
+	else:
+		Robot.draw(b, feet, _showcase, 1, act, prop, 11.4, 0.0, look, sw)
