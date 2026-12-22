@@ -189,12 +189,9 @@ func _album(camp)->void:
 	camp.handle_back()
 
 func _drive(camp,shaft:int)->void:
-	var x:=clampi(shaft,-int(SurfaceWorld.limit(Game.s)),int(SurfaceWorld.limit(Game.s)))
-	if Game.s.site_x!=x or absf(float(SurfaceWorld.ensure(Game.s,Game.cave_seed()).player_x)-float(x))>0.5:
-		var rover:=SurfaceWorld.ensure_rover(Game.s)
+	var x:=clampi(shaft,-1000,1000)
+	if Game.s.site_x!=x or absf(float(SurfaceWorld.ensure(Game.s,Game.cave_seed()).player_x)-clampf(float(x),-SurfaceWorld.APRON_LIMIT,SurfaceWorld.APRON_LIMIT))>0.5:
 		camp.view.move_to(x)
-		if rover.owned and rover.mounted and not rover.broken:
-			rover.x=float(x)
 		if not film.enabled:
 			camp.view._process(.2)
 		else:
@@ -377,8 +374,6 @@ func _dinner(course:="")->bool:
 	# Return beside the ship before opening 19:00 automated dinner service
 	var surf:=SurfaceWorld.ensure(Game.s,Game.cave_seed())
 	surf.player_x=0.0
-	var rover:=SurfaceWorld.ensure_rover(Game.s)
-	rover.mounted=false
 	var old_cash:int=Game.s.credits
 	var clues:int=Game.s.clues
 	var yeast:=Game.count("yeast")
@@ -1157,10 +1152,8 @@ func _jump()->bool:
 	for job in Game.Records.db().jobs:
 		if job.type=="访古" and Game.s.book.seen.has(job.id):grants+=int(job.credit)
 	grants+=_commission_income()
-	var surface_bounty:int=int(Game.s.get("surface",{}).get("bounty",0))
-	if surface_bounty==0 and Game.s.get("surface",{}).get("talked",{}).size()>0:
-		surface_bounty=12
-	grants+=surface_bounty
+	var visitor_bounty:int=int(Game.s.get("surface",{}).get("visitor_bounty",0))
+	grants+=visitor_bounty
 	print("Commissions ",grants," plain supply dives ",days_mined," objective dives ",Game.s.stats.dives-days_mined," · ",Game.s.get("discoveries",{}))
 	if not _check(Game.s.credits==initial+sales+grants-spent and sales==Game.s.stats.earned,"No outside capital"):return false
 	if not _check(dishes.size()>=5 and dishes.get("bread",0)*2<Game.s.stats.served,"A varied menu without relying on emergency bread"):return false
@@ -1240,65 +1233,19 @@ func _jump()->bool:
 	return _check(Game.s.day==2 and Game.s.report.served>0 and Game.s.phase=="base","Continue morning on second world")
 
 func _surface_showcase()->bool:
-	# Day 1 surface exploration: talk to local resident & chop down a stylized breakable tree/shroom
+	# Day 1 ship-apron check: jump on landing pad & talk to arriving Live2D Quest NPC
 	var camp:=Camp.new()
 	camp.size=Vector2(1440,810)
 	add_child(camp)
-	var layout:=SurfaceWorld.build_layout(Game.cave_seed(),SurfaceWorld.limit(Game.s))
-	if not layout.residents.is_empty():
-		_note("talk")
-		camp.view.move_to(roundi(float(layout.residents[0].x)))
-		_check(camp.interact_surface(),"Talk to surface resident")
-		camp._close_dialogue()
-	var prop:Dictionary={}
-	for fp in layout.flora:
-		if str(fp.kind) in ["tree","giant_shroom"] and not SurfaceWorld.is_flora_broken(Game.s,str(fp.id)):
-			prop=fp
-			break
-	if not prop.is_empty():
-		_note("chop")
-		camp.view.move_to(roundi(float(prop.x))-1)
-		_check(camp.chop_nearest_tree() and camp.chop_nearest_tree(),"Chop stylized breakable surface tree")
-	# Engage and defeat the nearest territorial surface beast outside the ship safe zone
-	camp.combat.ensure_foes(Game.cave_seed(),SurfaceWorld.limit(Game.s))
-	var foe:Dictionary={}
-	var best_d:=9999.0
-	for f in camp.combat.foes:
-		if bool(f.alive) and absf(float(f.wx))<best_d:
-			best_d=absf(float(f.wx))
-			foe=f
-	if not foe.is_empty():
-		_note("surface_hunt")
-		var stand_x:int=roundi(float(foe.wx)-(2.2 if float(foe.wx)>0.0 else -2.2))
-		camp.view.move_to(stand_x)
-		camp.rebuild()
-		for _i in 24:
-			if not bool(foe.alive):break
-			var cur_px:float=float(SurfaceWorld.ensure(Game.s,Game.cave_seed()).player_x)
-			if absf(float(foe.wx)-cur_px)>2.4:
-				camp.view.move_to(roundi(float(foe.wx)-(1.8 if float(foe.wx)>0.0 else -1.8)))
-			camp.combat.attack_cd=0.0
-			camp.combat.attack(camp,float(foe.wx))
-			camp.combat.tick(camp,0.12)
-		_check(not bool(foe.alive),"Defeat surface territorial beast in field combat")
-	camp.free()
-	return failed==0
-
-func _craft_and_mount_rover()->bool:
-	if not SurfaceWorld.rover_unlocked(Game.s):return true
-	var rover:=SurfaceWorld.ensure_rover(Game.s)
-	if rover.owned:return true
-	var cost:Dictionary=SurfaceWorld.ROVER_CRAFT_COST.duplicate()
-	if not await _provision(cost):return false
-	_note("rover_craft")
-	if not _check(Game.craft_rover(),"Craft single-unit ATV in Dock"):return false
-	spent+=int(cost.get("credits",0))
-	_note("rover_mount")
-	var camp:=Camp.new()
-	camp.size=Vector2(1440,810)
-	add_child(camp)
-	camp.view.move_to(roundi(float(SurfaceWorld.ensure_rover(Game.s).x)))
-	_check(camp.toggle_rover(),"Mount ATV on surface")
+	_note("apron_visit")
+	_check(camp.jump_surface(),"Jump on ship apron")
+	var qv:Dictionary=SurfaceWorld.spawn_visitor(camp.visitors_mgr,"quest_courier",1)
+	if not qv.is_empty():
+		qv.x=float(qv.stop_x)
+		qv.state="waiting"
+		camp.view.move_to(roundi(float(qv.x)))
+		_check(camp.interact_visitor(qv) and camp.modal_id=="visitor","Talk to arriving Quest NPC on ship apron")
+		camp.close_modal()
 	camp.free()
 	return failed==0
 
@@ -1342,7 +1289,6 @@ func _rescue()->bool:
 		if relic_route and (not await _hunt(23) or not await _upgrade("jet",1)):return false
 		for id in ["hangar","stove","seats","guard"]:
 			if not await _upgrade(id,1):return false
-		if not await _craft_and_mount_rover():return false
 		if not await _chapter(1):return false
 		if not await _ruins(40,[6]):return false
 		for id in ["armor","oxygen","pack"]:
@@ -1350,7 +1296,6 @@ func _rescue()->bool:
 	else:
 		for id in ["hangar","stove","seats","guard","rope","armor","oxygen","pack","bit"]:
 			if not await _upgrade(id,1 if id in ["hangar","stove","seats","guard","bit"] else 2):return false
-		if not await _craft_and_mount_rover():return false
 		if relic_route and (not await _hunt(23) or not await _upgrade("jet",1)):return false
 		if not await _chapter(1):return false
 	return await _hunt(26) and await _fix()

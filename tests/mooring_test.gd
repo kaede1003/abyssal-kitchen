@@ -119,17 +119,16 @@ func _boundaries()->void:
 
 func _return_from_dive()->void:
 	var camp:=_camp("story",42)
-	Game.s.surface.player_x=24.0
-	Game.s.site_x=24
+	Game.s.surface.player_x=-9.0
+	Game.s.site_x=-9
 	camp.free()
 	var site:int=Game.s.site_x
-	check(site==24 and Game.start_dive(),"Leave from chosen surface position")
+	check(site==-9 and Game.start_dive(),"Leave from chosen apron position")
 	Game.finish_dive(false,1)
-	check(absf(float(Game.s.surface.player_x)-24.0)<0.5,"Emerge back at drill spot after dive")
+	check(absf(float(Game.s.surface.player_x)+9.0)<0.5,"Emerge back at apron drill spot after dive")
+	check(absf(float(Game.s.surface.player_x))<=14.0,"Surface player position stays bounded to ship apron")
 	Game.test_mode=false
-	check(not Game.start_dinner(),"Cannot open restaurant while far away from ship")
-	Game.s.surface.player_x=0.0
-	check(Game.start_dinner(),"Can open restaurant once back beside ship")
+	check(Game.start_dinner(),"Can open 19:00 restaurant directly around ship apron")
 	Game.test_mode=true
 	Game.finish_dinner({"served":3,"earned":30,"base":30,"tips":0,"lost":0,"yeast":0,"clue":0,"aliens":0,"market":false})
 

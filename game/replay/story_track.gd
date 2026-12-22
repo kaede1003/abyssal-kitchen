@@ -31,7 +31,7 @@ static func accepts(phase:String,data:Array)->bool:
 			return data.size()==2 and data[1] is int and data[1] in [0,1]
 		"merchant_buy":
 			return data.size()==4 and data[1] is int and data[1] in [0,1] and data[2] is String and data[3] is int and data[3] in range(1,20)
-		"rover_craft","rover_mount","chop","talk","surface_hunt":
+		"apron_visit":
 			return data.size()==1
 		"report","redeem":
 			return data.size()==2 and data[1] is String and preload("res://game/core/commissions.gd").REPORTS.any(func(r):return r[0]==data[1])
@@ -77,6 +77,8 @@ static func _base(camp,data:Array)->bool:
 			var idx:int=data[1]
 			if idx<0 or idx>=surf.shops.size():return false
 			var st:Dictionary=surf.shops[idx]
+			st.visitor_id="caravan_trader" if idx==0 else "caravan_mystic"
+			st.visitor_name="咕噜商长" if idx==0 else "星瞳秘商"
 			camp.view.move_to(roundi(float(st.x)))
 			camp._open_surface_shop(st)
 			return camp.modal_id=="market" and is_instance_valid(camp.overlay)
@@ -90,64 +92,19 @@ static func _base(camp,data:Array)->bool:
 				if not Sales.buy(null,st,str(data[2])):return false
 			if camp.overlay.has_method("_refresh"):camp.overlay._refresh()
 			return true
-		"rover_craft":
-			if not _bench(camp,3) or not Game.craft_rover():return false
-		"rover_mount":
+		"apron_visit":
 			if is_instance_valid(camp.overlay):camp.close_modal(false)
-			var rover:=SurfaceWorld.ensure_rover(Game.s)
-			if not rover.owned or rover.broken:return false
-			if not rover.mounted:camp.view.move_to(roundi(float(rover.x)))
-			return camp.toggle_rover()
-		"talk":
-			if is_instance_valid(camp.overlay):camp.close_modal(false)
-			var layout:=SurfaceWorld.build_layout(Game.cave_seed(),SurfaceWorld.limit(Game.s))
-			if layout.residents.is_empty():return false
-			camp.view.move_to(roundi(float(layout.residents[0].x)))
-			return camp.interact_surface()
-		"chop":
-			if is_instance_valid(camp.overlay):camp.close_modal(false)
-			var surf:=SurfaceWorld.ensure(Game.s,Game.cave_seed())
-			var layout:=SurfaceWorld.build_layout(Game.cave_seed(),SurfaceWorld.limit(Game.s))
-			var prop:Dictionary={}
-			for fp in layout.flora:
-				if str(fp.kind) in ["tree","giant_shroom"] and not SurfaceWorld.is_flora_broken(Game.s,str(fp.id)):
-					prop=fp
-					break
-			if prop.is_empty():return false
-			camp.view.move_to(roundi(float(prop.x))-1)
-			var r1:bool=camp.chop_nearest_tree()
-			var r2:bool=camp.chop_nearest_tree()
-			return r1 and r2
-		"surface_hunt":
-			if is_instance_valid(camp.overlay):camp.close_modal(false)
-			camp.combat.ensure_foes(Game.cave_seed(),SurfaceWorld.limit(Game.s))
-			var foe:Dictionary={}
-			var best_d:=9999.0
-			for f in camp.combat.foes:
-				if bool(f.alive) and absf(float(f.wx))<best_d:
-					best_d=absf(float(f.wx))
-					foe=f
-			if foe.is_empty():return false
-			var stand_x:int=roundi(float(foe.wx)-(2.2 if float(foe.wx)>0.0 else -2.2))
-			camp.view.move_to(stand_x)
-			camp.rebuild()
-			for _i in 24:
-				if not bool(foe.alive):break
-				var cur_px:float=float(SurfaceWorld.ensure(Game.s,Game.cave_seed()).player_x)
-				if absf(float(foe.wx)-cur_px)>2.4:
-					camp.view.move_to(roundi(float(foe.wx)-(1.8 if float(foe.wx)>0.0 else -1.8)))
-				camp.combat.attack_cd=0.0
-				camp.combat.attack(camp,float(foe.wx))
-				camp.combat.tick(camp,0.12)
-			camp.rebuild()
-			return not bool(foe.alive)
+			camp.jump_surface()
+			var qv:Dictionary=SurfaceWorld.spawn_visitor(camp.visitors_mgr,"quest_courier",1)
+			if qv.is_empty():return false
+			qv.x=float(qv.stop_x)
+			qv.state="waiting"
+			camp.view.move_to(roundi(float(qv.x)))
+			return camp.interact_visitor(qv)
 		"well":
 			if Game.s.evening:return false
-			var x:int=clampi(int(data[1]),-int(SurfaceWorld.limit(Game.s)),int(SurfaceWorld.limit(Game.s)))
-			var rover:=SurfaceWorld.ensure_rover(Game.s)
+			var x:int=clampi(int(data[1]),-1000,1000)
 			camp.view.move_to(x)
-			if rover.owned and rover.mounted and not rover.broken:
-				rover.x=float(x)
 			camp.rebuild()
 			return Game.s.site_x==x
 		"report":

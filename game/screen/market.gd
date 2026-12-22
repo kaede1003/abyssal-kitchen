@@ -189,20 +189,30 @@ func _draw()->void:
 	Ink.text(self,Vector2(1152,66),str(Game.s.credits),26,Ink.Gold,160)
 	Ink.text(self,Vector2(420,56),heading,28,Ink.White,540,UI.CENTER)
 	Ink.text(self,Vector2(420,82),caption,16,Ink.Aqua,540,UI.CENTER)
-	# Left showcase console for stall/vending art
+	# Left showcase console for Live2D caravan visitor (surface) or stall/vending art (cave)
 	Ink.console_frame(self,Rect2(44,114,572,650),0.90,Stand.PAINT[stand_kind])
-	for i in 8:draw_circle(Vector2(330,412),250-24*i,Color(Stand.PAINT[stand_kind],.022))
-	var factor:=3.05 if stand_kind not in [0,2,5] else 3.15
-	art.draw(self,Vector2(330,636),stand_kind,clock,factor)
+	var vid:String=str(shop.get("visitor_id",""))
+	if on_surface and not vid.is_empty():
+		var VisitorLive2D = preload("res://game/art/visitor_live2d.gd")
+		var p_rect := Rect2(84, 148, 492, 444)
+		var v_act := "greet" if reveal > 0.0 else "talk"
+		VisitorLive2D.draw_portrait(self, vid, p_rect, v_act, clock)
+		var v_name := str(shop.get("visitor_name", heading))
+		Ink.text(self, Vector2(84, 632), v_name, 26, Ink.Gold, 492, UI.CENTER)
+		Ink.text(self, Vector2(84, 662), "对话购物期间商队将停留等候", 16, Ink.Aqua, 492, UI.CENTER)
+	else:
+		for i in 8:draw_circle(Vector2(330,412),250-24*i,Color(Stand.PAINT[stand_kind],.022))
+		var factor:=3.05 if stand_kind not in [0,2,5] else 3.15
+		art.draw(self,Vector2(330,636),stand_kind,clock,factor)
 	if reveal>0:
-		Ink.pill(self,Rect2(130,680,400,44),last,Ink.Gold,20)
+		Ink.pill(self,Rect2(130,686,400,44),last,Ink.Gold,20)
 	elif dive:
 		Cast.item(self,Vector2(170,704),"heart",2.1)
 		Ink.text(self,Vector2(196,712),"%d / %d"%[ceili(dive.hp),dive.hp_max],19,Ink.White,124)
 		Cast.item(self,Vector2(360,704),"air",2.1)
 		Ink.text(self,Vector2(384,712),"%d s"%ceili(dive.oxygen),19,Ink.Aqua,124)
 	else:
-		Ink.text(self,Vector2(80,710),"限量特供  售完后本回合不再补货",17,Ink.Fog,500,UI.CENTER)
+		Ink.text(self,Vector2(80,716),"限量特供  售完后本回合不再补货",17,Ink.Fog,500,UI.CENTER)
 	# Right stock shelf console
 	Ink.console_frame(self,Rect2(638,114,758,650),0.92,Ink.Gold)
 	Ink.text(self,Vector2(670,156),"今日限量货架",24,Ink.Gold,260,HORIZONTAL_ALIGNMENT_LEFT,false)

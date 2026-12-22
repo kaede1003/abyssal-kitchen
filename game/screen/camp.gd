@@ -10,9 +10,8 @@ const Device = preload("res://game/field/overlay.gd")
 const Ink = preload("res://game/ui/breeze.gd")
 const Art = preload("res://game/field/artwork.gd")
 const SurfaceWorld = preload("res://game/world/surface_world.gd")
-const SurfaceCombat = preload("res://game/world/surface_combat.gd")
-const Arsenal = preload("res://game/world/arsenal.gd")
 const Market = preload("res://game/screen/market.gd")
+const VisitorDialog = preload("res://game/screen/visitor_dialog.gd")
 
 var view: Node2D
 var hud: Control
@@ -20,23 +19,20 @@ var overlay: Control
 var dialogue_box: Control
 var modal_id := ""
 var nav_stack: Array[Dictionary] = []
-var combat := SurfaceCombat.new()
+var visitors_mgr: Dictionary = {}
+var active_visitor_uid := ""
 
 var _held_left := false
 var _held_right := false
-var _held_attack := false
 var _time_acc := 0.0
-var _hazard_cd := 0.0
-var _stall_warned := false
 var _hud_sig := ""
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	SurfaceWorld.ensure(Game.s, Game.cave_seed())
-	combat.sync_stats()
-	combat.ensure_foes(Game.cave_seed(), SurfaceWorld.limit(Game.s))
+	visitors_mgr = SurfaceWorld.create_visitor_manager(Game.cave_seed(), Game.s.day)
 	view = Surface.new()
-	view.combat = combat
+	view.visitors_mgr = visitors_mgr
 	add_child(view)
 	hud = UI.layer(self)
 	view.instruments.connect(_show_instruments)
@@ -53,274 +49,119 @@ func can_shift_shaft() -> bool:
 
 func _hud_signature() -> String:
 	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-	var rover := SurfaceWorld.ensure_rover(Game.s)
-	var z := SurfaceWorld.zone_at(float(surf.player_x))
-	var dist := SurfaceWorld.ship_distance(Game.s)
-	var near := SurfaceWorld.near_ship(Game.s)
 	var mins := int(surf.minutes) / 5
-	var rhp := int(roundf(float(rover.hp) / 5.0))
-	var rfuel := int(roundf(float(rover.fuel) / 5.0))
-	var wep := str(Game.s.get("weapon", "blade"))
-	var mag := Arsenal.Magazines.counter(Game.s, wep)
-	var med_q := int(Game.s.get("consumables", {}).get("med", 0))
-	var bomb_q := int(Game.s.get("consumables", {}).get("bomb", 0))
-	var tgt := combat.active_target()
-	var t_sig := "%s:%d" % [str(tgt.get("id", "")), ceili(float(tgt.get("hp", 0.0)))] if not tgt.is_empty() else ""
-	var prompt_sig := str(view.nearby.get("prompt", "")) if is_instance_valid(view) else ""
-	return "%s|%s|%d|%d|%s|%s|%d|%d|%s|%d|%s|%s|%d|%d|%s|%s" % [
-		z.id, str(near), dist / 2, mins, str(rover.owned), str(rover.mounted), rhp, rfuel, str(rover.broken),
-		ceili(combat.hp), wep, mag, med_q, bomb_q, t_sig, prompt_sig
-	]
+	var v_sig := ""
+	for v in visitors_mgr.get("visitors", []):
+		v_sig += "%s:%s:%d;" % [str(v.id), str(v.state), ceili(float(v.wait_left)) / 2]
+	var near_uid := str(view.nearby.get("uid", "")) if is_instance_valid(view) else ""
+	var q_item := str(Game.s.quest.get("item", ""))
+	var q_sig := q_item + ":" + str(Game.count(q_item) if not q_item.is_empty() else 0)
+	return "%d|%d|%s|%s|%s" % [mins, Game.s.credits, v_sig, near_uid, q_sig]
 
-func _mouse_world_x() -> float:
-	if not is_instance_valid(view):
-		return NAN
-	var mpos := get_local_mouse_position()
-	return float(view.cam_x) + (mpos.x / 3.0 - 240.0) / float(Surface.TILE_PX)
-
-func _combat_swap_weapon() -> void:
-	combat.swap_weapon()
-	rebuild()
-
-func _combat_use_supply(id: String) -> void:
-	if combat.use_supply(id, self):
-		rebuild()
-
-func combat_attack(aim_wx: float = NAN) -> bool:
-	var ok := combat.attack(self, aim_wx)
-	if ok:
-		rebuild()
-	return ok
+func jump_surface() -> bool:
+	if is_instance_valid(overlay) or Game.s.phase != "base" or not is_instance_valid(view):
+		return false
+	return view.trigger_jump()
 
 func _process(dt: float) -> void:
-	if Game.s.phase != "base" or is_instance_valid(overlay):
+	if Game.s.phase != "base":
+		return
+	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
+	SurfaceWorld.tick_visitors(visitors_mgr, dt, float(surf.player_x), active_visitor_uid)
+	if is_instance_valid(view):
+		view.talking_uid = active_visitor_uid
+	if is_instance_valid(hud) and hud.visible:
+		var bl := hud.get_node_or_null("VisitorBubbles")
+		if bl:
+			bl.queue_redraw()
+	if is_instance_valid(overlay):
 		if is_instance_valid(view):
 			view.moving = false
-		_held_attack = false
 		return
 	var left := _held_left
 	var right := _held_right
-	var fire_held := _held_attack
 	# DEV_REPLAY_BEGIN
 	if not Game.replay_playing:
 		left = left or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
 		right = right or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
-		fire_held = fire_held or Input.is_key_pressed(KEY_K)
 	# DEV_REPLAY_ELSE
 	# left = left or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
 	# right = right or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
-	# fire_held = fire_held or Input.is_key_pressed(KEY_K)
 	# DEV_REPLAY_END
 	var dir := int(right) - int(left)
 	step_surface(dir, dt)
-	if fire_held and combat.is_combat_zone():
-		combat.attack(self, _mouse_world_x() if _held_attack else NAN)
 
 func step_surface(dir: int, dt: float) -> void:
 	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-	var rover := SurfaceWorld.ensure_rover(Game.s)
-	var lim := SurfaceWorld.limit(Game.s)
-	if _hazard_cd > 0.0:
-		_hazard_cd = maxf(0.0, _hazard_cd - dt)
+	var lim := SurfaceWorld.APRON_LIMIT
+	view.move_dir = dir
 	if dir != 0:
 		_close_dialogue()
-		surf.facing = dir
-		if rover.owned and rover.mounted and not rover.broken:
-			if float(rover.fuel) <= 0.01:
-				view.moving = false
-				if not _stall_warned:
-					_stall_warned = true
-					Game.notice("全地形车燃料耗尽，按 F 下车或回船坞补油")
-					Sound.fx("deny")
-			else:
-				_stall_warned = false
-				rover.fuel = maxf(0.0, float(rover.fuel) - SurfaceWorld.ROVER_FUEL_BURN * dt)
-				surf.player_x = clampf(float(surf.player_x) + float(dir) * SurfaceWorld.ROVER_SPEED * dt, -lim, lim)
-				rover.x = float(surf.player_x)
-				view.moving = true
-				_check_surface_hazards(surf, rover, dir)
-		else:
-			_stall_warned = false
-			surf.player_x = clampf(float(surf.player_x) + float(dir) * SurfaceWorld.WALK_SPEED * dt, -lim, lim)
-			view.moving = true
-			_check_surface_hazards(surf, rover, dir)
+		surf.facing = 1 if dir > 0 else -1
+		surf.player_x = clampf(float(surf.player_x) + float(dir) * SurfaceWorld.WALK_SPEED * dt, -lim, lim)
+		view.moving = true
 		Game.s.site_x = clampi(roundi(float(surf.player_x)), -int(lim), int(lim))
 		if not Game.s.evening and int(surf.minutes) < SurfaceWorld.OPEN_MINUTES:
-			_time_acc += dt * 1.65
+			_time_acc += dt * 1.4
 			if _time_acc >= 1.0:
 				var add := int(floorf(_time_acc))
 				_time_acc -= float(add)
 				surf.minutes = mini(SurfaceWorld.OPEN_MINUTES, int(surf.minutes) + add)
 	else:
 		view.moving = false
-		_stall_warned = false
-	combat.tick(self, dt)
-	view.nearby = SurfaceWorld.nearby_interactable(Game.s, Game.cave_seed(), view.t)
+	view.nearby = SurfaceWorld.nearest_visitor(visitors_mgr, float(surf.player_x))
 	var sig := _hud_signature()
 	if sig != _hud_sig:
 		_hud_sig = sig
 		rebuild()
-
-func _check_surface_hazards(surf: Dictionary, rover: Dictionary, _dir: int) -> void:
-	if _hazard_cd > 0.0:
-		return
-	var px := float(surf.player_x)
-	var layout := SurfaceWorld.build_layout(Game.cave_seed(), SurfaceWorld.limit(Game.s))
-	var mounted := bool(rover.owned and rover.mounted and not rover.broken)
-	if mounted:
-		for hz in layout.hazards:
-			if absf(px - float(hz.x)) <= 1.35:
-				_hazard_cd = 1.7
-				_damage_rover(rover, 8.0, "驶过崎岖岩障，车辆耐久磨损")
-				return
-		# Driving ATV into an intact breakable tree/shroom/cactus/crystal rams & snaps it down!
-		for prop in layout.flora:
-			if not bool(prop.get("breakable", false)):
-				continue
-			if bool(surf.chopped.get(str(prop.id), false)):
-				continue
-			if absf(px - float(prop.x)) <= 1.75:
-				_chop_flora(prop, 2, true)
-				if float(rover.hp) > 12.0:
-					rover.hp = maxf(10.0, float(rover.hp) - 2.0)
-				return
-
-func _chop_flora(prop: Dictionary, dmg: int = 1, by_rover: bool = false) -> bool:
-	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-	var res := SurfaceWorld.hit_flora(Game.s, prop, dmg)
-	if res.is_empty():
-		return false
-	var dir := 1.0 if float(prop.x) >= float(surf.player_x) else -1.0
-	if by_rover:
-		dir = float(surf.get("facing", 1))
-	if is_instance_valid(view):
-		view.trigger_flora_hit(prop, dir, bool(res.broken))
-	if bool(res.broken):
-		Sound.fx("break")
-		var loot := str(res.loot)
-		if not loot.is_empty():
-			Game.give(loot, 1)
-			if by_rover:
-				Game.notice("全地形车撞断%s，获得 %s ×1" % [str(res.label), Game.item_name(loot)])
-			else:
-				Game.notice("%s%s，获得 %s ×1" % [str(res.verb), str(res.label), Game.item_name(loot)])
-		Game.save_game()
-		rebuild()
-	else:
-		Sound.fx("hit")
-	return true
-
-func chop_nearest_tree() -> bool:
-	if is_instance_valid(overlay) or Game.s.phase != "base":
-		return false
-	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-	var prop := SurfaceWorld.nearest_choppable(Game.s, Game.cave_seed(), float(surf.player_x), 3.8)
-	if prop.is_empty():
-		return false
-	return _chop_flora(prop, 1, false)
-
-func _damage_rover(rover: Dictionary, amount: float, msg: String) -> void:
-	rover.hp = maxf(0.0, float(rover.hp) - amount)
-	if is_instance_valid(view):
-		view.flash_hit()
-	if float(rover.hp) <= 0.01:
-		rover.hp = 0.0
-		rover.broken = true
-		rover.mounted = false
-		Sound.fx("break")
-		Game.notice("全地形车已损毁，请前往船坞修复或重新铸造")
-		Game.save_game()
-		rebuild()
-	else:
-		Sound.fx("hit")
-		Game.notice(msg + "（剩余 %d%%）" % roundi(100.0 * float(rover.hp) / maxf(1.0, float(rover.hp_max))))
 
 func _close_dialogue() -> void:
 	if is_instance_valid(dialogue_box):
 		dialogue_box.queue_free()
 		dialogue_box = null
 
-func _show_dialogue(speaker: String, zone: String, line: String) -> void:
-	_close_dialogue()
-	dialogue_box = UI.layer(self, Rect2(310, 526, 820, 148), true)
-	Ink.backplate(dialogue_box, Rect2(Vector2.ZERO, dialogue_box.size), .94)
-	Ink.label(dialogue_box, speaker, Rect2(28, 16, 360, 34), 23, Ink.Gold)
-	Ink.label(dialogue_box, zone, Rect2(540, 18, 250, 30), 17, Ink.Aqua, UI.RIGHT)
-	UI.swatch(dialogue_box, Rect2(26, 54, 768, 2), Color("628da855"))
-	UI.paragraph(dialogue_box, line, Rect2(28, 64, 764, 68), 20, Ink.White)
-	Ink.label(dialogue_box, "E 继续  /  移动离开", Rect2(560, 118, 232, 24), 14, Ink.Fog, UI.RIGHT)
-	Sound.fx("select")
-
 func interact_surface() -> bool:
 	if is_instance_valid(overlay) or Game.s.phase != "base":
 		return false
 	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-	var hit := SurfaceWorld.nearby_interactable(Game.s, Game.cave_seed(), view.t)
+	var hit := SurfaceWorld.nearest_visitor(visitors_mgr, float(surf.player_x))
 	if hit.is_empty():
 		return false
-	match str(hit.type):
-		"shop":
-			_close_dialogue()
-			_open_surface_shop(hit.data)
-			return true
-		"npc":
-			var npc: Dictionary = hit.data
-			var idx := int(surf.talked.get(npc.id, 0))
-			var lines: Array = npc.lines
-			var line := str(lines[idx % lines.size()])
-			surf.talked[npc.id] = idx + 1
-			_show_dialogue(str(npc.name), str(npc.zone), line)
-			return true
-		"wildlife":
-			var w: Dictionary = hit.data
-			surf.foraged[w.id] = true
-			var loot := str(w.loot)
-			if not loot.is_empty():
-				Game.give(loot, 1)
-				Game.notice("%s很亲人，拾获 %s ×1" % [str(w.name), Game.item_name(loot)])
-				Sound.fx("pickup")
-				Game.save_game()
-			return true
-		"flora":
-			return _chop_flora(hit.data, 1, false)
-		"rover_broken":
-			Game.notice("全地形车已损毁，请前往船坞修复或重新铸造")
-			Sound.fx("deny")
-			return true
-		"rover":
-			return toggle_rover()
-	return false
+	return interact_visitor(hit)
 
-func toggle_rover() -> bool:
-	if is_instance_valid(overlay) or Game.s.phase != "base":
+func interact_visitor(v: Dictionary) -> bool:
+	if v.is_empty() or Game.s.phase != "base":
 		return false
-	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-	var rover := SurfaceWorld.ensure_rover(Game.s)
-	if not rover.owned:
+	if str(v.get("state", "")) not in ["greet", "waiting"]:
 		return false
-	if rover.mounted:
-		rover.mounted = false
-		Game.notice("已离开全地形车")
-		Sound.fx("select")
-		rebuild()
+	active_visitor_uid = str(v.uid)
+	if is_instance_valid(view):
+		view.talking_uid = active_visitor_uid
+	if str(v.role) == "caravan":
+		_open_surface_shop(SurfaceWorld.visitor_shop(Game.s, v))
 		return true
-	if absf(float(surf.player_x) - float(rover.x)) > 6.5:
-		return false
-	if rover.broken:
-		Game.notice("全地形车已损毁，请前往船坞修复或重新铸造")
-		Sound.fx("deny")
-		return true
-	rover.mounted = true
-	surf.player_x = float(rover.x)
-	Sound.fx("select")
-	Game.notice("已驾驶全地形车（A/D 行驶，F 下车）")
-	rebuild()
+	_open_visitor_dialog(v)
 	return true
+
+func _open_visitor_dialog(v: Dictionary) -> void:
+	_held_left = false
+	_held_right = false
+	_teardown_overlay(false)
+	nav_stack.clear()
+	var dlg := VisitorDialog.new()
+	dlg.setup(v)
+	dlg.closed.connect(close_modal)
+	dlg.open_commissions.connect(open_device.bind("journey"))
+	overlay = dlg
+	modal_id = "visitor"
+	hud.visible = false
+	UI.place(self, overlay, UI.RECT, Control.MOUSE_FILTER_STOP)
+	Sound.fx("open")
 
 func _open_surface_shop(shop_data: Dictionary) -> void:
 	_held_left = false
 	_held_right = false
-	_teardown_overlay()
+	_teardown_overlay(false)
 	nav_stack.clear()
 	var m := Market.new()
 	m.setup(null, shop_data)
@@ -337,10 +178,14 @@ func rebuild() -> void:
 	_hud_sig = _hud_signature()
 	Ground.render(self)
 
-func _teardown_overlay() -> void:
+func _teardown_overlay(clear_visitor := true) -> void:
 	_held_left = false
 	_held_right = false
 	_close_dialogue()
+	if clear_visitor:
+		active_visitor_uid = ""
+		if is_instance_valid(view):
+			view.talking_uid = ""
 	if is_instance_valid(overlay):
 		overlay.hide()
 		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -349,7 +194,7 @@ func _teardown_overlay() -> void:
 		overlay = null
 
 func _snapshot_overlay() -> Dictionary:
-	if not is_instance_valid(overlay) or modal_id in ["", "haul", "skip", "market"]:
+	if not is_instance_valid(overlay) or modal_id in ["", "haul", "skip", "market", "visitor"]:
 		return {}
 	if modal_id == "workshop":
 		return {"kind": "workshop", "page": overlay.page, "pick": overlay.pick.duplicate()}
@@ -548,13 +393,13 @@ func _goal() -> Array:
 	if s.evening and s.clues < 2:
 		return ["dinner", "听听食客的故事", "返回飞船旁 19:00 开店，招待三位客人打听古门线索。"]
 	if s.clues == 0:
-		return ["drill", "第一顿晚餐", "地表自由走动，随时按 Enter 下井采灯菇和铜矿。R 返航。"]
+		return ["drill", "第一顿晚餐", "在飞船周围按 Enter 下井采灯菇和铜矿。R 返航。"]
 	if s.clues == 1 and mainland:
 		return ["signal", "古门传闻 1/3", "带回今日食材做晚餐，招待三位客人。机库需要岩板 2、铜矿 2 和 75 星币。"]
 	if s.clues == 1:
 		return ["signal", "古门传闻 1/3", "服务 3 人。机库需岩板 2、铜矿 2 和 75 星币。"]
 	if s.clues == 2 and s.shop.hangar == 0:
-		return ["hangar", "把机库修起来", "到「餐厅」装机库，星际客人才会来，同时解锁全地形车。"]
+		return ["hangar", "把机库修起来", "到「餐厅」装机库，星际客人才会来。"]
 	if s.clues == 2 and mainland:
 		return ["signal", "星际来客 2/3", "用今日收获做晚餐，招待至少三人，其中一位要来自太空。"]
 	if s.clues == 2:
@@ -599,7 +444,7 @@ func _goal() -> Array:
 		var gate := Cave.vault_column(Game.cave_seed(), s.world.has("continent"))
 		var where := "%s %d 米" % ["西" if gate < 0 else "东", absi(gate)]
 		if Game.attr("rope") < Game.gate_depth() + 12:
-			return ["rope", "古门在地下 %d 米" % Game.gate_depth(), "延长牵引绳，可步行到地表%s处直接下井。" % where]
+			return ["rope", "古门在地下 %d 米" % Game.gate_depth(), "延长牵引绳，在飞船旁下井深入探明古门位置。"]
 		return ["core", "古门入口 " + where, Game.Records.row(s.warden).counter]
 	if s.repaired < 3:
 		if Game.count("core") == 0:
@@ -727,16 +572,14 @@ func _primary() -> void:
 		_open_restaurant_check()
 	else:
 		var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-		var lim := int(SurfaceWorld.limit(Game.s))
-		Game.s.site_x = clampi(roundi(float(surf.player_x)), -lim, lim)
+		var lim := int(SurfaceWorld.APRON_LIMIT)
+		# Only snap site_x to physical apron coordinates when not programmatically targeted at a deep chapter column
+		if absi(int(Game.s.site_x)) <= lim:
+			Game.s.site_x = clampi(roundi(float(surf.player_x)), -lim, lim)
 		Game.start_dive()
 
 func _skip_prompt() -> void:
 	if is_instance_valid(overlay):
-		return
-	if not SurfaceWorld.near_ship(Game.s):
-		Sound.fx("deny")
-		Game.notice("需返回飞船旁才能营业（距飞船 %d m）" % SurfaceWorld.ship_distance(Game.s))
 		return
 	if SurfaceWorld.is_open_hour(Game.s):
 		Game.start_dinner()
@@ -752,7 +595,7 @@ func _skip_prompt() -> void:
 	var now_str := SurfaceWorld.time_text(int(SurfaceWorld.ensure(Game.s, Game.cave_seed()).minutes))
 	UI.label(p, "提前开店营业？", Rect2(40, 32, 608, 52), 32, Ink.Gold)
 	UI.paragraph(p, "当前时间 %s，正式营业时间为晚上 19:00。\n提前开店在收摊后会直接结束今天，每天只能经营一次。" % now_str, Rect2(40, 102, 608, 114), 21, Ink.Fog)
-	UI.button(p, "继续探索", Rect2(44, 246, 276, 62), close_modal)
+	UI.button(p, "继续整备", Rect2(44, 246, 276, 62), close_modal)
 	UI.button(p, "确认提前营业", Rect2(364, 246, 280, 62), Game.start_dinner, "primary")
 
 func _debrief() -> void:
@@ -809,10 +652,7 @@ func _debrief() -> void:
 			UI.label(card, Game.item_name(id), Rect2(64, 7, 156, 28), 19, Ink.White)
 			UI.label(card, "×%d" % data.haul[id], Rect2(214, 15, 56, 32), 21, Ink.Gold, UI.RIGHT)
 		UI.label(p, "已入仓 %d 种（可上下滚动查看全部）" % data.haul.size(), Rect2(42, 386, 480, 30), 17, Ink.Fog)
-	var near_ship := SurfaceWorld.near_ship(Game.s)
-	if not data.dead and not near_ship:
-		UI.label(p, "当前位于井口（距飞船 %d m），返回飞船旁即可在 19:00 营业" % SurfaceWorld.ship_distance(Game.s), Rect2(42, 422, 876, 32), 19, Ink.Gold)
-	elif not data.dead and Game.s.world.has("atlas"):
+	if not data.dead and Game.s.world.has("atlas"):
 		var s := Game.s
 		var D = preload("res://game/core/districts.gd")
 		var Meals = preload("res://game/core/shore_suppers.gd")
@@ -848,10 +688,7 @@ func _debrief() -> void:
 		var strip := UI.label(p, note_text, Rect2(42, 422, 876, 34), 18, note_col)
 		UI.tip(strip, note_tip)
 	Ink.link(p, Rect2(64, 470, 273, 76), "repair", "地表整备", close_modal, "返回地表  Esc", Ink.White, 24)
-	if near_ship:
-		Ink.main(p, Rect2(618, 472, 286, 72), "dinner", "19:00 营业", Game.start_dinner, "自动开店营业  Enter")
-	else:
-		Ink.main(p, Rect2(618, 472, 286, 72), "compass", "返回地表", close_modal, "先返回飞船旁再开店  Enter")
+	Ink.main(p, Rect2(618, 472, 286, 72), "dinner", "19:00 营业", Game.start_dinner, "自动开店营业  Enter")
 
 func handle_back() -> bool:
 	if is_instance_valid(dialogue_box):
@@ -865,33 +702,16 @@ func handle_back() -> bool:
 	return true
 
 func _unhandled_input(e: InputEvent) -> void:
-	var in_wild: bool = (not is_instance_valid(overlay)) and Game.s.phase == "base" and combat.is_combat_zone()
 	if e is InputEventMouseButton:
 		var me := e as InputEventMouseButton
-		if me.button_index == MOUSE_BUTTON_RIGHT:
-			if not me.pressed:
-				_held_attack = false
-			elif in_wild and is_instance_valid(view):
-				_held_attack = true
-				combat_attack(_mouse_world_x())
-				var vp_rm := get_viewport()
-				if vp_rm: vp_rm.set_input_as_handled()
-				return
-		elif me.pressed and me.button_index == MOUSE_BUTTON_LEFT and not is_instance_valid(overlay) and Game.s.phase == "base" and is_instance_valid(view):
-			var click_sx: float = me.position.x / 3.0
-			var click_wx: float = float(view.cam_x) + (click_sx - 240.0) / float(Surface.TILE_PX)
-			var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-			if absf(click_wx - float(surf.player_x)) <= 7.0:
-				var prop := SurfaceWorld.nearest_choppable(Game.s, Game.cave_seed(), click_wx, 2.5)
-				if not prop.is_empty() and _chop_flora(prop, 1, false):
+		if me.pressed and me.button_index == MOUSE_BUTTON_LEFT and not is_instance_valid(overlay) and Game.s.phase == "base" and is_instance_valid(view):
+			if me.position.y > 106.0 and me.position.y < 690.0:
+				var click_sx: float = me.position.x / 3.0
+				var click_wx: float = float(view.cam_x) + (click_sx - 240.0) / float(Surface.TILE_PX)
+				var clicked := SurfaceWorld.nearest_visitor(visitors_mgr, click_wx, 2.2)
+				if not clicked.is_empty() and interact_visitor(clicked):
 					var vp_m := get_viewport()
 					if vp_m: vp_m.set_input_as_handled()
-					return
-			# Outside ship safe zone, left-clicking in the wilds also fires/swings equipped weapon!
-			if in_wild and me.position.y > 106.0 and me.position.y < 690.0:
-				if combat_attack(click_wx):
-					var vp_atk := get_viewport()
-					if vp_atk: vp_atk.set_input_as_handled()
 					return
 	if not e is InputEventKey:
 		return
@@ -913,10 +733,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if is_instance_valid(overlay):
 		if modal_id == "haul" and e.keycode == KEY_ENTER:
 			if vp: vp.set_input_as_handled()
-			if SurfaceWorld.near_ship(Game.s):
-				Game.start_dinner()
-			else:
-				close_modal()
+			Game.start_dinner()
 		elif modal_id == "skip" and e.keycode == KEY_ENTER:
 			if vp: vp.set_input_as_handled()
 			Game.start_dinner()
@@ -924,40 +741,15 @@ func _unhandled_input(e: InputEvent) -> void:
 			if vp: vp.set_input_as_handled()
 			overlay.key_pressed(e.keycode)
 		return
-	# Combat hotkeys when roaming outside the ship's safe apron
-	if in_wild:
-		match e.keycode:
-			KEY_K:
-				if vp: vp.set_input_as_handled()
-				combat_attack()
-				return
-			KEY_SPACE:
-				if vp: vp.set_input_as_handled()
-				combat.jump()
-				return
-			KEY_Q:
-				if vp: vp.set_input_as_handled()
-				_combat_swap_weapon()
-				return
-			KEY_R:
-				if vp: vp.set_input_as_handled()
-				if combat.reload_weapon():
-					rebuild()
-				return
-			KEY_1:
-				if vp: vp.set_input_as_handled()
-				_combat_use_supply("med")
-				return
-			KEY_3:
-				if vp: vp.set_input_as_handled()
-				_combat_use_supply("bomb")
-				return
 	if e.keycode >= KEY_1 and e.keycode <= KEY_5:
 		if vp: vp.set_input_as_handled()
 		open_book(e.keycode - KEY_1)
 		return
 	match e.keycode:
-		KEY_ENTER, KEY_SPACE:
+		KEY_SPACE, KEY_W, KEY_UP:
+			if vp: vp.set_input_as_handled()
+			jump_surface()
+		KEY_ENTER:
 			if vp: vp.set_input_as_handled()
 			_primary()
 		KEY_N:
@@ -969,8 +761,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				change_district(1)
 		KEY_F:
 			if vp: vp.set_input_as_handled()
-			if not toggle_rover():
-				open_device("chapters")
+			open_device("chapters")
 		KEY_Q:
 			if vp: vp.set_input_as_handled()
 			change_district(-1)

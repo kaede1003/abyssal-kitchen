@@ -177,28 +177,10 @@ func _camp(part:Dictionary)->bool:
 		_step(["merchant_buy",shop_idx,item_id,qty],34)
 		_step(["dismiss"],16)
 		return true
-	if action=="rover_craft":
-		pending.title="船坞 · 铸造全地形车"
-		_step(["book","repair",""],58)
-		_step(["rover_craft"],66)
+	if action=="apron_visit":
+		pending.title="飞船停机坪 · 来访专员"
+		_step(["apron_visit"],96)
 		_step(["dismiss"],16)
-		return true
-	if action=="rover_mount":
-		pending.title="驾驶全地形车"
-		_step(["rover_mount"],54)
-		return true
-	if action=="talk":
-		pending.title="地表见闻 · 居民对话"
-		_step(["talk"],96)
-		_step(["dismiss"],16)
-		return true
-	if action=="chop":
-		pending.title="地表采伐 · 砍倒巨木"
-		_step(["chop"],64)
-		return true
-	if action=="surface_hunt":
-		pending.title="地表生态 · 野外作战"
-		_step(["surface_hunt"],88)
 		return true
 	_step(["book",action,id],40 if action=="buy" else 88)
 	match action:

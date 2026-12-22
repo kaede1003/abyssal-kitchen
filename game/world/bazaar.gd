@@ -17,13 +17,13 @@ const GOODS := [
 	["ore","crystal","chip","spice","eel","bomb"]
 ]
 const SURFACE_GOODS := {
-	10: ["cap","stone","ore","meat","med","air","rover_fuel"],
+	10: ["cap","stone","ore","meat","med","air"],
 	11: ["spice","eel","crystal","chip","bomb","scatter","lance","market"]
 }
 const QUOTAS := {
 	"cap":3,"stone":3,"ore":3,"meat":2,"spice":2,"eel":2,"crystal":2,"chip":1,
 	"air":2,"med":2,"bomb":2,"scatter":2,"lance":2,
-	"heal":2,"refill":2,"forge":1,"rover_fuel":2,"market":2
+	"heal":2,"refill":2,"forge":1,"market":2
 }
 const FAVOURS := {
 	"heal":["应急修补","med",35,"恢复 35 点生命，现场修复。"],
@@ -87,18 +87,6 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 			var fit_v:=floori((Game.attr("volume")-Game.volume())/Game.unit_volume(id))
 			if mini(fit_w,fit_v)<1:
 				row.reason="背包空间不足"
-	elif id=="rover_fuel":
-		row.icon="fuel"
-		row.label="全地形车燃料"
-		row.cost=22
-		row.tip="为全地形车补充 50% 燃料。"
-		var rover:Dictionary=s.get("rover",{})
-		var fuel:=float(rover.get("fuel",0.0))
-		var fuel_max:=float(rover.get("fuel_max",100.0))
-		row.stock="%d%%"%roundi(100.0*fuel/maxf(1.0,fuel_max)) if rover.get("owned",false) else "未持有"
-		if not rover.get("owned",false):row.reason="尚未铸造车辆"
-		elif rover.get("broken",false):row.reason="车辆已损毁"
-		elif fuel>=fuel_max-0.5:row.reason="油箱已满"
 	elif id=="market":
 		row.icon="fuel"
 		row.label="黑市燃料"
@@ -180,10 +168,6 @@ static func buy(d,shop:Dictionary,id:String)->bool:
 			Game.give(id,1)
 		else:
 			if Game.carry(id,1)<=0:return false
-	elif id=="rover_fuel":
-		var rover:Dictionary=Game.s.get("rover",{})
-		if not rover.get("owned",false) or rover.get("broken",false):return false
-		rover.fuel=minf(float(rover.get("fuel_max",100.0)),float(rover.get("fuel",0.0))+50.0)
 	elif id=="market":
 		if not Game.s.market or Game.s.market_left<=0 or Game.s.fuel>=Game.s.max_fuel:return false
 		Game.s.market_left-=1

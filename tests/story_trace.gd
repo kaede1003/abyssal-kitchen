@@ -56,7 +56,7 @@ func _note(label:String,args:Array=[])->void:
 			goal_no=args[0]
 			place=args[1].get("title",args[2].get("title","井下 %d"%goal_no))
 		"camp":_part("启程",100,{"shaft":args[0]})
-		"buy","upgrade","repair","fuel","launch","materials","tune","rig","merchant","rover_craft","rover_mount","talk","chop","surface_hunt":
+		"buy","upgrade","repair","fuel","launch","materials","tune","rig","merchant","apron_visit":
 			_part(label,80,{"action":label,"args":args})
 		"dive":
 			_part(place,0,{"goal":goal_no})

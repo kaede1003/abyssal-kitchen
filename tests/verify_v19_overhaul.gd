@@ -119,99 +119,53 @@ func _test_surface_roam_npcs_merchants_rover_and_1900() -> void:
 	Game.give("chip", 3)
 	Game.s.shop.hangar = 1
 	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-	var layout := SurfaceWorld.build_layout(Game.cave_seed(), SurfaceWorld.limit(Game.s))
-	check(layout.residents.size() == 4, "4 surface residents generated")
-	check(layout.wildlife.size() >= 8, "8 surface wildlife creatures generated")
-	check(layout.flora.size() >= 70, "Rich surface vegetation generated")
-
-	# Craft single ATV & verify max 1 unit rule
-	check(SurfaceWorld.rover_unlocked(Game.s), "ATV unlocked after hangar upgrade")
-	check(Game.craft_rover(), "ATV crafted successfully")
-	check(not Game.craft_rover(), "Cannot craft second ATV while first is intact")
+	var layout := SurfaceWorld.build_layout(Game.cave_seed())
+	check(layout.props.size() == 10, "Ship apron boundary props generated (only 4 kept asset types)")
 
 	var camp := Camp.new()
 	_mount_screen(camp)
-	# Walk west toward oasis & resident
-	camp.step_surface(-1, 2.4)
-	check(float(surf.player_x) < -15.0, "Character walks freely west on surface")
-	check(SurfaceWorld.zone_at(float(surf.player_x)).id == "oasis", "Entered Spore Oasis landform")
-	# Move directly beside resident & talk
-	surf.player_x = float(layout.residents[0].x)
+	# Walk west and verify strictly clamped to ship apron (-14m..+14m)
+	camp.step_surface(-1, 3.0)
+	check(absf(float(surf.player_x) - (-SurfaceWorld.APRON_LIMIT)) < 0.05, "Character clamped strictly to ship apron edge (-14m)")
+	# Verify Chef jump works cleanly on surface
+	check(camp.jump_surface(), "Chef jumps cleanly on ship apron")
+	camp.view._process(0.15)
+	check(camp.view.jump_y > 8.0, "Chef rises smoothly during surface jump")
+	for _f in 40:
+		camp.view._process(0.03)
+	check(camp.view.jump_y == 0.0, "Chef lands cleanly back on apron deck")
+
+	# Spawn off-screen Caravan & Quest NPC, verify walk-in, countdown ring & interaction
+	var cv := SurfaceWorld.spawn_visitor(camp.visitors_mgr, "caravan_trader", -1)
+	var qv := SurfaceWorld.spawn_visitor(camp.visitors_mgr, "quest_courier", 1)
+	check(not cv.is_empty() and not qv.is_empty(), "Caravan & Quest NPC spawned from off-screen edges")
+	for _s in 90:
+		SurfaceWorld.tick_visitors(camp.visitors_mgr, 0.05, float(surf.player_x))
+	check(str(cv.state) in ["greet", "waiting"] and str(qv.state) in ["greet", "waiting"], "Visitors walk in and pause beside ship")
+	surf.player_x = float(qv.x)
 	camp.step_surface(0, 0.05)
-	check(camp.interact_surface(), "Resident dialogue triggers on E")
-	check(is_instance_valid(camp.dialogue_box), "Resident dialogue card displayed")
-	camp._close_dialogue()
+	check(camp.interact_surface() and camp.modal_id == "visitor", "Quest NPC Live2D modal opens on E")
+	camp.close_modal()
 
-	# Mount ATV & drive east, verifying fuel burn and faster speed
-	var r := SurfaceWorld.ensure_rover(Game.s)
-	surf.player_x = float(r.x)
-	check(camp.toggle_rover() and r.mounted, "Mounted ATV near vehicle")
-	var fuel_before := float(r.fuel)
-	var x_before := float(surf.player_x)
-	camp.step_surface(1, 1.5)
-	check(float(surf.player_x) > x_before + 25.0, "ATV travels faster than walking")
-	check(float(r.fuel) < fuel_before, "ATV consumes fuel while driving")
-
-	# Snapshot free-roam surface with stylized intact trees/mushrooms & ATV parked near oasis/apron edge
-	surf.player_x = -20.0
-	r.x = -16.0
-	r.mounted = false
-	camp.view.cam_x = -19.0
-	camp.step_surface(0, 0.05)
-	await _snap(camp, "01_surface_roam_rover.png")
-
-	# Verify stylized trees/giant shrooms can be chopped/broken with 2 hits -> stump + loot + falling FX
-	var tree_prop: Dictionary = {}
-	for fp in layout.flora:
-		if str(fp.kind) in ["tree", "giant_shroom"] and float(fp.x) < -13.0 and float(fp.x) > -50.0:
-			tree_prop = fp
-			break
-	check(not tree_prop.is_empty(), "Found stylized breakable tree/shroom in oasis")
-	if not tree_prop.is_empty():
-		var fid := str(tree_prop.id)
-		var loot_id := str(SurfaceWorld.flora_info(str(tree_prop.kind)).loot)
-		var loot_before := Game.count(loot_id)
-		surf.player_x = float(tree_prop.x) - 1.2
-		camp.view.cam_x = float(tree_prop.x)
-		camp.step_surface(0, 0.05)
-		check(camp.chop_nearest_tree(), "First chop strikes breakable tree")
-		check(not SurfaceWorld.is_flora_broken(Game.s, fid), "Tree survives first chop with 1/2 HP")
-		check(camp.chop_nearest_tree(), "Second chop breaks tree into stump")
-		check(SurfaceWorld.is_flora_broken(Game.s, fid), "Broken tree persisted in surf.chopped")
-		check(Game.count(loot_id) == loot_before + 1, "Breaking tree awards surface loot")
-		camp.view._process(0.18)
-		await _snap(camp, "11_surface_trees_chopped.png")
-
-	# Verify ATV break -> cannot mount -> hangar repair restores intact & parked at ship
-	camp._damage_rover(r, 120.0, "test wreck")
-	check(r.broken and not r.mounted, "ATV enters broken state at 0 HP")
-	check(Game.repair_rover(), "Hangar repairs broken ATV using materials")
-	check(not r.broken and float(r.hp) >= 99.0 and absf(float(r.x) - 6.0) < 0.1, "Repaired ATV restored beside ship")
-
-	# Verify dig-anywhere & return away from ship -> must return near ship to open restaurant
-	surf.player_x = -36.0
+	# Verify apron-only manual diving & surfacing sets clock >= 19:00
+	surf.player_x = -8.0
 	camp.step_surface(0, 0.05)
 	camp._primary()
-	check(Game.s.phase == "dive" and Game.s.site_x == -36, "Digging from -36 enters shaft at -36")
+	check(Game.s.phase == "dive" and Game.s.site_x == -8, "Digging from apron -8m enters shaft at -8m")
 	Game.finish_dive(false, 12)
 	check(Game.s.phase == "base" and Game.s.evening, "Surfaced to evening base")
 	check(int(SurfaceWorld.ensure(Game.s, Game.cave_seed()).minutes) >= SurfaceWorld.OPEN_MINUTES, "Surfacing sets clock >= 19:00")
-	check(not SurfaceWorld.near_ship(Game.s), "Surfaced at drill site away from ship")
-	# Temporarily test non-test_mode proximity gate
-	Game.test_mode = false
-	check(not Game.start_dinner(), "Opening restaurant blocked when far from ship")
-	Game.test_mode = true
 	camp.queue_free()
 	await get_tree().process_frame
 
-	# Workshop Dock ATV Bay screenshot
+	# Workshop Dock view (verifying ATV bay was cleanly removed)
 	Game.s.evening = false
 	Game.s.debrief = {}
 	surf.player_x = 0.0
 	var camp2 := Camp.new()
 	_mount_screen(camp2)
 	camp2.open_book(3)
-	await _snap(camp2, "03_workshop_dock_atv.png")
+	await _snap(camp2, "03_workshop_dock.png")
 	camp2.queue_free()
 	await get_tree().process_frame
 

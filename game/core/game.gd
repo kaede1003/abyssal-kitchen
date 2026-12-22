@@ -455,8 +455,6 @@ const Rig=preload("res://game/core/rig.gd")
 func start_dive() -> bool:
 	if s.phase!="base" or s.evening:
 		return false
-	var rover:=SurfaceWorld.ensure_rover(s)
-	rover.mounted=false
 	s.dive = {}
 	s.harvest = {}
 	s.bag = {}
@@ -527,8 +525,6 @@ func finish_dive(dead: bool, depth: int) -> void:
 	surf.minutes=maxi(int(surf.minutes),SurfaceWorld.OPEN_MINUTES)
 	var lim:=SurfaceWorld.limit(s)
 	surf.player_x=0.0 if dead else clampf(float(s.site_x),-lim,lim)
-	var rover:=SurfaceWorld.ensure_rover(s)
-	rover.mounted=false
 	inc("dives")
 	if dead:
 		inc("deaths")
@@ -564,11 +560,6 @@ func finish_dive(dead: bool, depth: int) -> void:
 func start_dinner(force: bool=false) -> bool:
 	if s.phase!="base":
 		return false
-	if not force and not test_mode and not SurfaceWorld.near_ship(s):
-		notice("需返回飞船旁才能营业（距飞船 %d m）"%SurfaceWorld.ship_distance(s))
-		return false
-	var rover:=SurfaceWorld.ensure_rover(s)
-	rover.mounted=false
 	PlanetSky.settle(s,false)
 	if not s.evening:Research.open_night(s,false)
 	elif local_food_count()>0:Research.open_night(s,true)
@@ -840,50 +831,6 @@ func repair() -> bool:
 	log_line("船坞维修  "+work[0])
 	Steam.mark_timeline_event(L10n.t("船体修复"), str(work[0]), "steam_star", 65)
 	return _done(work[0]+"完成","upgrade")
-
-func craft_rover() -> bool:
-	if s.phase!="base" or not SurfaceWorld.rover_unlocked(s):
-		return false
-	var r:=SurfaceWorld.ensure_rover(s)
-	if r.owned and not r.broken:
-		return false
-	if not pay(SurfaceWorld.ROVER_CRAFT_COST):
-		return false
-	var reforged:bool=r.owned and r.broken
-	r.owned=true
-	r.broken=false
-	r.mounted=false
-	r.x=6.0
-	r.hp=r.hp_max
-	r.fuel=r.fuel_max
-	log_line("船坞重铸全地形车。" if reforged else "船坞铸造全地形车，地表探索提速。")
-	return _done("全地形车已重新铸造" if reforged else "全地形车已铸造完成","upgrade")
-
-func repair_rover() -> bool:
-	if s.phase!="base":
-		return false
-	var r:=SurfaceWorld.ensure_rover(s)
-	if not r.owned or (not r.broken and r.hp>=r.hp_max-0.5):
-		return false
-	if not pay(SurfaceWorld.ROVER_REPAIR_COST):
-		return false
-	r.broken=false
-	r.mounted=false
-	r.hp=r.hp_max
-	r.x=6.0
-	log_line("机库修复全地形车并拖回飞船旁。")
-	return _done("全地形车已修复并停靠船旁","upgrade")
-
-func refuel_rover() -> bool:
-	if s.phase!="base":
-		return false
-	var r:=SurfaceWorld.ensure_rover(s)
-	if not r.owned or r.broken or r.fuel>=r.fuel_max-0.5:
-		return false
-	if not pay(SurfaceWorld.ROVER_REFUEL_COST):
-		return false
-	r.fuel=r.fuel_max
-	return _done("全地形车燃料已加满","upgrade")
 
 func make_fuel(source: String="yeast") -> bool:
 	if s.fuel>=s.max_fuel:
