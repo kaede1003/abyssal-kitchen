@@ -243,39 +243,76 @@ func _dock(level: int, openness: float, live: bool) -> void:
 			c.draw_texture_rect_region(Craft.ATLAS, Rect2(at, Vector2(24 * dir, 32) * unit), Rect2(392 + 28 * step, 0, 24, 32))
 
 
+const SMOKE_TEXS := [
+	preload("res://game/art/v23/vfx/smoke_0.png"),
+	preload("res://game/art/v23/vfx/smoke_1.png"),
+	preload("res://game/art/v23/vfx/smoke_2.png"),
+	preload("res://game/art/v23/vfx/smoke_3.png"),
+]
+const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+
+
 func _chimney_smoke(ship_x: float, ship_y: float, ship_w: float, ship_h: float) -> void:
 	if not Game.settings.motion:
 		return
 	var stacks: Array[Vector2] = []
 	match hull:
-		0:
+		0: # F01 Pepper: curved brass chimney on upper-right roof
 			stacks = [
-				Vector2(ship_x + ship_w * (142.0 / 512.0), ship_y + ship_h * (133.0 / 256.0)),
-				Vector2(ship_x + ship_w * (161.0 / 512.0), ship_y + ship_h * (131.0 / 256.0)),
+				Vector2(ship_x + ship_w * (342.0 / 512.0), ship_y + ship_h * (52.0 / 256.0)),
 			]
-		2:
+		1: # F02 Silverfin: dorsal exhaust dome vent
 			stacks = [
-				Vector2(ship_x + ship_w * (118.0 / 512.0), ship_y + ship_h * (127.0 / 256.0)),
-				Vector2(ship_x + ship_w * (190.0 / 512.0), ship_y + ship_h * (147.0 / 256.0)),
+				Vector2(ship_x + ship_w * (306.0 / 512.0), ship_y + ship_h * (98.0 / 256.0)),
 			]
-		_:
+		2: # F03 Hearthcore: twin industrial dorsal vents
 			stacks = [
-				Vector2(ship_x + ship_w * 0.44, ship_y + ship_h * 0.42),
+				Vector2(ship_x + ship_w * (258.0 / 512.0), ship_y + ship_h * (86.0 / 256.0)),
+				Vector2(ship_x + ship_w * (314.0 / 512.0), ship_y + ship_h * (86.0 / 256.0)),
 			]
+		3: # F04 Starsail: forward dorsal lounge vent
+			stacks = [
+				Vector2(ship_x + ship_w * (358.0 / 512.0), ship_y + ship_h * (128.0 / 256.0)),
+			]
+		4: # F05 Abyssal Whale: rear dorsal exhaust mast
+			stacks = [
+				Vector2(ship_x + ship_w * (146.0 / 512.0), ship_y + ship_h * (68.0 / 256.0)),
+			]
+	var warm_col := Color("ffe8cc") if hull in [0, 2] else Color("dff6ff")
+	var shadow_col := Color("8d8aa6") if hull in [0, 2] else Color("7092b0")
 	for si in stacks.size():
 		var orig: Vector2 = stacks[si]
-		var puff_count := 6 if hull in [0, 2] else 4
-		for i in puff_count:
-			var u := fposmod(t * 0.36 + float(i) / float(puff_count) + float(si) * 0.29, 1.0)
-			var drift_x := -u * (30.0 + float(si) * 5.0) + sin(u * 4.5 + float(i) * 1.7 + t * 0.7) * (3.5 * u)
-			var rise_y := -u * (34.0 + float(si % 2) * 7.0)
-			var r := (2.6 + u * 7.2) * unit
-			var alpha := sin(u * PI) * (0.28 if hull in [0, 2] else 0.20)
-			var p_pos := _at(orig.x + drift_x, orig.y + rise_y)
-			var col := Color("f0e8dc") if hull == 0 else (Color("ffe6c4") if hull == 2 else Color("e0f4f8"))
-			c.draw_circle(p_pos, r * 1.12, Color(col, alpha * 0.42))
-			c.draw_circle(p_pos, r * 0.76, Color(col, alpha * 0.80))
-			c.draw_circle(p_pos + Vector2(-r * 0.18, -r * 0.18), r * 0.38, Color("fffdf6", alpha * 0.55))
+		# Warm vent aura right at chimney mouth
+		var mouth_p := _at(orig.x, orig.y - 2.0)
+		var g_r := 14.0 * unit
+		c.draw_texture_rect(SOFT_GLOW, Rect2(mouth_p - Vector2(g_r, g_r), Vector2(g_r * 2.0, g_r * 2.0)), false, Color(GOLD if hull in [0, 2] else MINT, 0.22 + 0.08 * sin(t * 3.1 + float(si))))
+		# 3-layer volumetric billowing smoke plumes: deep base shadow -> mid creamy plume -> sunlit rising curls
+		var puff_count := 7 if hull in [0, 2] else 5
+		for layer in 3:
+			for i in puff_count:
+				var rate := 0.26 + float(layer) * 0.07
+				var u := fposmod(t * rate + float(i) / float(puff_count) + float(si) * 0.37 + float(layer) * 0.19, 1.0)
+				var drift_x := -u * (52.0 + float(layer) * 14.0 + float(si) * 8.0) + sin(u * 5.2 + float(i) * 1.9 + t * 0.9) * (6.0 * u)
+				var rise_y := -u * (54.0 + float(layer) * 16.0) - (1.0 - pow(1.0 - u, 2.0)) * 8.0
+				var tex_idx := clampi(floori(u * 4.0) if layer > 0 else mini(3, 1 + floori(u * 3.0)), 0, 3)
+				var stex: Texture2D = SMOKE_TEXS[tex_idx]
+				var base_w := (14.0 + u * 34.0) * (1.14 if layer == 0 else (1.0 if layer == 1 else 0.78))
+				var base_h := base_w * (float(stex.get_height()) / maxf(1.0, float(stex.get_width())))
+				var alpha := sin(pow(u, 0.75) * PI) * (0.34 if layer == 0 else (0.56 if layer == 1 else 0.44))
+				var col := shadow_col if layer == 0 else (warm_col if layer == 1 else Color("fffaf0"))
+				var px := orig.x + drift_x + (3.0 if layer == 0 else (-2.5 if layer == 2 else 0.0))
+				var py := orig.y + rise_y + (2.5 if layer == 0 else (-3.0 if layer == 2 else 0.0))
+				var draw_pos := _at(px, py)
+				var sz := Vector2(base_w, base_h) * unit
+				c.draw_texture_rect(stex, Rect2(draw_pos - sz * 0.5, sz), false, Color(col, alpha))
+		# Rising warm kitchen embers from chimney mouth
+		for e in 4:
+			var eu := fposmod(t * 0.62 + float(e) * 0.25 + float(si) * 0.41, 1.0)
+			var ex := orig.x - eu * 24.0 + sin(eu * 9.0 + float(e) * 2.3) * 4.5
+			var ey := orig.y - 3.0 - eu * 36.0
+			var ep := _at(ex, ey)
+			var ea := sin(eu * PI) * 0.85
+			c.draw_circle(ep, maxf(0.8, 1.15 * unit), Color(GOLD if e % 2 == 0 else CORAL, ea))
 
 
 func draw(hangar: int, stove: int, deployment: float, thrust: float, damaged: bool,

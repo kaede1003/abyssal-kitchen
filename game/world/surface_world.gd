@@ -213,28 +213,52 @@ static func create_visitor_manager(seed_id: int, day: int) -> Dictionary:
 	}
 
 
-static func _pick_open_slot(mgr: Dictionary) -> int:
-	# Slot -1 = left apron (-9.2..-5.2), Slot +1 = right apron (+5.4..+9.4)
-	var has_left := false
-	var has_right := false
+const QUEUE_SLOTS := [6.8, 10.2, 13.4]
+
+
+static func _next_queue_index(mgr: Dictionary) -> int:
+	var taken := {}
 	for v in mgr.visitors:
-		if int(v.side) < 0:
-			has_left = true
-		else:
-			has_right = true
-	if not has_left and not has_right:
-		return -1 if (int(mgr.serial) % 2 == 0) else 1
-	if not has_left:
-		return -1
-	if not has_right:
-		return 1
-	return 0
+		var q_idx := int(v.get("queue_slot", -1))
+		if q_idx >= 0 and str(v.state) != "leaving":
+			taken[q_idx] = true
+	for i in QUEUE_SLOTS.size():
+		if not taken.has(i):
+			return i
+	return -1
+
+
+static func _repack_queue(mgr: Dictionary) -> void:
+	# Smoothly step queued right-side visitors forward when a front slot frees up!
+	var queued: Array = []
+	for v in mgr.visitors:
+		if int(v.get("queue_slot", -1)) >= 0 and str(v.state) in ["entering", "greet", "waiting"]:
+			queued.append(v)
+	queued.sort_custom(func(a, b): return int(a.get("queue_slot", 99)) < int(b.get("queue_slot", 99)))
+	for i in queued.size():
+		var v: Dictionary = queued[i]
+		v.queue_slot = i
+		var want_x: float = QUEUE_SLOTS[mini(i, QUEUE_SLOTS.size() - 1)]
+		if absf(float(v.stop_x) - want_x) > 0.05:
+			v.stop_x = want_x
+			if str(v.state) == "waiting" and absf(float(v.x) - want_x) > 0.12:
+				v.state = "entering"
+				v.state_t = 0.0
 
 
 static func spawn_visitor(mgr: Dictionary, forced_id: String = "", forced_side: int = 0) -> Dictionary:
-	var side := forced_side if forced_side != 0 else _pick_open_slot(mgr)
-	if side == 0:
-		return {}
+	var q_slot := -1
+	var side := 1
+	var stop_x := 6.8
+	if forced_side < 0:
+		side = -1
+		stop_x = -10.2 - float(int(mgr.serial) % 3) * 0.55
+	else:
+		q_slot = _next_queue_index(mgr)
+		if q_slot < 0:
+			return {}
+		side = 1
+		stop_x = QUEUE_SLOTS[q_slot]
 	var vid := forced_id
 	if vid.is_empty():
 		var active_ids: Array = []
@@ -251,7 +275,6 @@ static func spawn_visitor(mgr: Dictionary, forced_id: String = "", forced_side: 
 			vid = str(q[0])
 	var sp := visitor_spec(vid)
 	mgr.serial = int(mgr.serial) + 1
-	var stop_x := (-10.2 - float(int(mgr.serial) % 3) * 0.65) if side < 0 else (9.8 + float(int(mgr.serial) % 3) * 0.65)
 	var v := {
 		"uid": "%s_%d" % [vid, int(mgr.serial)],
 		"id": vid,
@@ -261,6 +284,7 @@ static func spawn_visitor(mgr: Dictionary, forced_id: String = "", forced_side: 
 		"accent": sp.accent,
 		"shop_idx": int(sp.get("shop_idx", -1)),
 		"side": side,
+		"queue_slot": q_slot,
 		"x": float(side) * VIEWPORT_EDGE_X,
 		"stop_x": stop_x,
 		"facing": -side, # Walks inward toward the ship!
@@ -280,15 +304,15 @@ static func spawn_visitor(mgr: Dictionary, forced_id: String = "", forced_side: 
 static func tick_visitors(mgr: Dictionary, dt: float, player_x: float, paused_uid: String = "") -> void:
 	if mgr.is_empty():
 		return
-	# Advance spawn scheduler (keep 1-2 visitors rotating smoothly across left/right apron slots)
-	if mgr.visitors.size() < 2:
+	# Advance orderly right-side arrival queue (up to 3 visitors lined up neatly beside the ship!)
+	if _next_queue_index(mgr) >= 0:
 		mgr.next_spawn = maxf(0.0, float(mgr.next_spawn) - dt)
 		if float(mgr.next_spawn) <= 0.0:
 			var spawned := spawn_visitor(mgr)
 			if not spawned.is_empty():
-				# Second visitor arrives shortly after first so both Caravan & Quest NPC feel lively!
-				mgr.next_spawn = 4.2 if mgr.visitors.size() == 1 else 6.5
+				mgr.next_spawn = 3.2 if mgr.visitors.size() < 2 else 6.8
 
+	var departed_any := false
 	var vi: int = mgr.visitors.size() - 1
 	while vi >= 0:
 		var v: Dictionary = mgr.visitors[vi]
@@ -306,20 +330,27 @@ static func tick_visitors(mgr: Dictionary, dt: float, player_x: float, paused_ui
 				v.x = move_toward(float(v.x), target_x, VISITOR_WALK_SPEED * dt)
 				if absf(float(v.x) - target_x) <= 0.08:
 					v.x = target_x
-					v.state = "greet"
-					v.state_t = 0.0
-					v.facing = 1 if player_x >= float(v.x) else -1
-					var sp := visitor_spec(str(v.id))
-					v.bubble = str(sp.greet)
-					v.bubble_t = 3.2
+					v.facing = -int(v.side)
+					if not bool(v.get("greeted", false)):
+						v.greeted = true
+						v.state = "greet"
+						v.state_t = 0.0
+						var sp := visitor_spec(str(v.id))
+						v.bubble = str(sp.greet)
+						v.bubble_t = 3.2
+					else:
+						v.state = "waiting"
+						v.state_t = 0.0
 			"greet":
 				v.facing = 1 if player_x >= float(v.x) else -1
 				if float(v.state_t) >= 1.35 or is_talking:
 					v.state = "waiting"
 					v.state_t = 0.0
 			"waiting":
-				if absf(player_x - float(v.x)) <= 9.5:
+				if absf(player_x - float(v.x)) <= 5.5:
 					v.facing = 1 if player_x >= float(v.x) else -1
+				else:
+					v.facing = -int(v.side)
 				if not is_talking:
 					v.wait_left = maxf(0.0, float(v.wait_left) - dt)
 					if float(v.wait_left) <= 0.0:
@@ -332,15 +363,20 @@ static func tick_visitors(mgr: Dictionary, dt: float, player_x: float, paused_ui
 				if float(v.state_t) >= 1.05:
 					v.state = "leaving"
 					v.state_t = 0.0
+					v.queue_slot = -1
 					v.facing = int(v.side) # Turn outward toward viewport edge!
+					departed_any = true
 			"leaving":
 				var exit_x := float(v.side) * (VIEWPORT_EDGE_X + 1.5)
 				v.facing = 1 if exit_x >= float(v.x) else -1
 				v.x = move_toward(float(v.x), exit_x, VISITOR_WALK_SPEED * dt)
 				if absf(float(v.x) - exit_x) <= 0.15:
 					mgr.visitors.remove_at(vi)
-					mgr.next_spawn = minf(float(mgr.next_spawn), 4.5)
+					mgr.next_spawn = minf(float(mgr.next_spawn), 3.8)
+					departed_any = true
 		vi -= 1
+	if departed_any:
+		_repack_queue(mgr)
 
 
 static func visitor_action(v: Dictionary, paused_uid: String = "") -> String:

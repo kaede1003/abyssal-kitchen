@@ -2,6 +2,7 @@ extends RefCounted
 ## Native field textures supply the characters and objects. The overlay uses
 ## a separate, thin foreground pass so the hose cannot hide a moving cue.
 const Field=preload("res://game/field/artwork.gd")
+const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
 const INK:=Color("0c1325")
 const HONEY:=Color("ffcf74")
 const WHITE:=Color("fff7df")
@@ -12,9 +13,8 @@ const WINDOW:=Rect2(-38,-38,556,346)
 
 
 static func _halo(c:CanvasItem,p:Vector2,color:Color,span:=18.)->void:
-	for i in range(4,0,-1):
-		var r:=span*i*.25
-		c.draw_circle(p,r,Color(color,.13-.019*i))
+	var r := span * 1.15
+	c.draw_texture_rect(SOFT_GLOW, Rect2(p - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), false, Color(color.r, color.g, color.b, 0.42))
 
 
 static func _dot(c:CanvasItem,p:Vector2,size:Vector2,col:Color)->void:
@@ -273,24 +273,20 @@ static func foreground(events,d,c:CanvasItem,cam:Vector2,t:float)->void:
 				if not WINDOW.has_point(sp):continue
 				var pulse:=0.5+0.5*sin(t*4.2+float(i)*1.7)
 				var is_next:bool=(not active_seal) and (not item.native or i==next_idx)
-				_halo(c,sp,HONEY if active_seal else tint,15.0 if active_seal else (13.0 if is_next else 9.0))
-				# Sculpted brass-and-crystal mechanism pedestal
-				var oct:=PackedVector2Array([
-					sp+Vector2(-6,-3),sp+Vector2(-3,-6),sp+Vector2(3,-6),sp+Vector2(6,-3),
-					sp+Vector2(6,3),sp+Vector2(3,6),sp+Vector2(-3,6),sp+Vector2(-6,3)
-				])
-				c.draw_colored_polygon(oct,Color("162a3e") if active_seal else Color("0d192b"))
-				oct.append(oct[0])
-				c.draw_polyline(oct,HONEY if active_seal else (Color("f0c470") if is_next else Color("6e8fa3")),1.3,true)
-				c.draw_circle(sp,3.2 if active_seal else 2.4,LIME if active_seal else Color(tint,.55+.35*pulse))
-				c.draw_circle(sp,1.2,WHITE)
+				_halo(c,sp,HONEY if active_seal else tint,17.0 if active_seal else (14.0 if is_next else 10.0))
+				# Formal Hi-Bit Runed Stone Obelisk pedestal (dormant vs floating crystal activated)
+				var ob_tex:Texture2D = preload("res://game/art/v23/props/obelisk_lit.png") if active_seal else preload("res://game/art/v23/props/obelisk_dim.png")
+				var ob_h:=24.0 if active_seal else 18.0
+				var ob_w:=ob_h*(float(ob_tex.get_width())/maxf(1.0,float(ob_tex.get_height())))
+				var bob_y:=-1.0*pulse if active_seal else 0.0
+				c.draw_texture_rect(ob_tex,Rect2(sp.x-ob_w*0.5,sp.y-ob_h*0.72+bob_y,ob_w,ob_h),false)
 				# Harmonic pip indicators (1..3 dots) above each pedestal
 				for pip in range(i+1):
 					var px:=sp.x+(float(pip)-float(i)*0.5)*3.4
-					c.draw_circle(Vector2(px,sp.y-9.5),1.1,HONEY if active_seal else (WHITE if is_next else Color("7aa0b8")))
+					c.draw_circle(Vector2(px,sp.y-ob_h*0.80),1.15,HONEY if active_seal else (WHITE if is_next else Color("7aa0b8")))
 				if is_next:
-					c.draw_arc(sp,9.0+pulse*1.5,0.0,TAU,20,Color(HONEY,.55+.35*pulse),1.0,true)
-					_spark(c,sp-Vector2(0,13.0+pulse*1.5),HONEY)
+					c.draw_arc(sp-Vector2(0,4.0),10.0+pulse*1.5,0.0,TAU,20,Color(HONEY,.55+.35*pulse),1.0,true)
+					_spark(c,sp-Vector2(0,ob_h*0.92+pulse*1.5),HONEY)
 			# 3 resonant progress pips & v2.3 Hi-Bit Tide Bell (strip_tide_bell_3seal.png)
 			var lit_count := 0
 			for i in 3:

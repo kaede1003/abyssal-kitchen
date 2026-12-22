@@ -17,17 +17,17 @@ const Interior=preload("res://game/food/interior.gd")
 const STAGE:=Rect2(30,96,944,531)
 const PAPER:=Rect2(996,28,414,751)
 const INK:=Color("091324")
-const IVORY:=Color("ffedce")
-const TEXT:=Color("39212b")
-const BROWN:=Color("79452f")
-const RUST:=Color("a83819")
-const BRASS:=Color("c88d5a")
-const FOREST:=Color("14685a")
+const IVORY:=Color("f4efe6")
+const TEXT:=Color("eef5fa")
+const BROWN:=Color("9db6cd")
+const RUST:=Color("ff9e72")
+const BRASS:=Color("4a6882")
+const FOREST:=Color("6deed7")
 const STEEL:=Color("546981")
-const BASE:=Color("101b2d")
+const BASE:=Color("0d192b")
 const GOLD:=Color("ffc56e")
 const LEAF:=Color("7aead5")
-const SHIP_SCALE:=1.36
+const SHIP_SCALE:=1.34
 const TITLES:=["客席","油箱","载重","钻速","油耗"]
 const STAT_ICONS:=["seats","fuel","pack","drill","core"]
 const STAT_TIPS:=["餐厅原装客席，不计扩建","最多可携带的燃料","相对标准舱的背包负重上限","以胡椒号的钻速为基准","相同航程的燃料消耗，越低越省油"]
@@ -132,16 +132,16 @@ func _ready() -> void:
 	_switch("book",Rect2(1280,565,94,40),_book)
 	_switch("deploy",Rect2(1025,686,356,65),_accept)
 	_label("fleet",Rect2(233,21,121,52),24,GOLD,UI.CENTER)
-	_label("coins",Rect2(1174,42,151,45),24,BROWN,UI.RIGHT)
-	_label("name",Rect2(1025,86,357,58),46,TEXT)
-	_label("role",Rect2(1027,145,354,32),22,BROWN)
-	_label("skill",Rect2(1063,310,314,34),22,RUST)
+	_label("coins",Rect2(1174,42,151,45),24,GOLD,UI.RIGHT)
+	_label("name",Rect2(1025,86,357,58),42,TEXT)
+	_label("role",Rect2(1027,145,354,32),20,BROWN)
+	_label("skill",Rect2(1063,310,314,34),21,GOLD)
 	_paragraph("power",Rect2(1027,344,354,66),TEXT,17)
 	_paragraph("cost",Rect2(1027,412,354,60),BROWN,17)
 	_label("device",Rect2(1090,485,286,30),21,TEXT)
 	_label("native",Rect2(1148,518,228,26),18,BROWN)
-	_label("permit",Rect2(1025,566,247,36),23,FOREST)
-	_paragraph("unlock",Rect2(1026,604,352,72),TEXT,18)
+	_label("permit",Rect2(1025,566,247,36),22,FOREST)
+	_paragraph("unlock",Rect2(1026,604,352,72),BROWN,18)
 	_label("weather",Rect2(110,536,504,42),24,IVORY,HORIZONTAL_ALIGNMENT_LEFT,4)
 	_label("effect",Rect2(110,578,518,34),20,UI.CREAM,HORIZONTAL_ALIGNMENT_LEFT,3)
 	_refresh()
@@ -437,24 +437,11 @@ func _diorama_hull() -> void:
 	var open:=smoothstep(0,1,phase)
 	var airborne:=1.0-smoothstep(.02,.43,open)
 	var foot:=roundf(206*f)
-	var pos:=Vector2(544+roundf(airborne*12),foot-roundf(airborne*(43.0+2.5*sin(t*2.4))))
+	var pos:=Vector2(512+roundf(airborne*10),foot-roundf(airborne*(40.0+2.5*sin(t*2.4))))
+	# Render the crisp redesigned Hi-Bit spaceship cleanly on the testing pad (NO broken legacy rooftop overlay!)
 	Hulls.new(c,pos,t,1,SHIP_SCALE,selected).draw(2,1,open if permit else 0.0,.85*airborne,false,Callable(),_crew.amount if permit else 1)
 	if not permit:
 		return
-	if open>.965:
-		var room:Vector2=pos-_crew.pivot*SHIP_SCALE
-		var guests:=["jelly","mole","pilot","slug"]
-		var dishes:=["soup","grill","rice","skewer"]
-		for i in range(_crew.amount):
-			var seat:=Vector2(_crew.seat(i),_crew.floor_y)
-			Cast.guest(c,room+seat*SHIP_SCALE,t+i,guests[(i+selected)%4],-1 if i%2 else 1,"sit" if i%2 else "eat",_crew.guest_size*SHIP_SCALE)
-		Cast.chef(c,room+Vector2(_crew.chef_x,_crew.floor_y)*SHIP_SCALE,t,_crew.direction,"cook","none",1.62*SHIP_SCALE)
-		var area:=Rect2(room,_crew.area.size*SHIP_SCALE)
-		Hulls.counter(c,selected,area)
-		Interior.settings(c,area,selected,_crew.amount,1)
-		for i in range(_crew.amount):
-			Cast.item(c,room+Vector2(_crew.seat(i),_crew.deck+1)*SHIP_SCALE,dishes[(i+selected)%4],1.03*SHIP_SCALE)
-		c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	if climate>0 and open>.65:
 		var show:=1.0 if not Game.settings.motion else smoothstep(0,.42,_equipment_age)
 		var actual:=minf(open,.65+.35*show)
@@ -478,67 +465,42 @@ func _draw_floor_bar() -> void:
 
 
 func _draw() -> void:
-	draw_rect(UI.RECT,Color("0a1324"))
-	for i in range(205):
+	draw_rect(UI.RECT,Color("091222"))
+	for i in range(160):
 		var x:=posmod(i*89+179,1440)
 		var y:=posmod(i*157+i*i*13,810)
-		draw_rect(Rect2(x,y,2 if i%4==0 else 1,1),Color("91bac765"))
-	# A single brushed-steel cradle carries the whole fleet.
-	draw_rect(Rect2(24,641,957,139),Color("111f32"))
-	for i in range(4):
-		draw_rect(Rect2(30,648+i*21,946,1),Color("7182a32b"))
-	draw_rect(Rect2(28,727,949,3),Color("405169"))
-	draw_rect(Rect2(28,730,949,2),INK)
-	for i in range(5):
-		var x:=58+189*i
-		for end in [0,108]:
-			draw_rect(Rect2(x+end,725,21,4),Color("67758b"))
-			draw_rect(Rect2(x+end,724,14,2),Color("a3b0bd"))
-	draw_rect(Rect2(26,780,953,4),Color("26374b"))
-	draw_rect(STAGE.grow(7),Color("060b17"))
-	draw_rect(STAGE.grow(4),Color("475b73"))
-	draw_rect(STAGE.grow(2),Color("142235"))
-	for x in [STAGE.position.x-4,STAGE.end.x-33]:
-		for y in [STAGE.position.y-4,STAGE.end.y]:
-			draw_rect(Rect2(x,y,37,4),GOLD)
+		draw_rect(Rect2(x,y,2 if i%4==0 else 1,1),Color("91bac750"))
+	# Sleek unified dark-slate fleet dock cradle
+	draw_style_box(UI.box(Color("0d1a2ce8"),Color("3d5a74"),12,1),Rect2(24,640,956,142))
+	draw_rect(Rect2(36,728,932,1),Color("2f4b66"))
+	# Single-rim stage viewport frame
+	draw_style_box(UI.box(Color("08111f"),Color("4d6d88"),10,2),STAGE.grow(3))
 	Cast.item(self,Vector2(57,49),"hangar",3.85)
 	Dial.print_at(self,Vector2(87,61),"星港船坞",30,IVORY,135,UI.CENTER,0)
-	draw_rect(Rect2(355,25,2,48),Color("425266"))
-	# Perforated paper register, fastened into the starboard console.
-	draw_rect(PAPER.grow(6),Color("0a0a18"))
-	draw_rect(Rect2(PAPER.position+Vector2(0,6),PAPER.size),Color("7c402a"))
-	draw_rect(PAPER,Color("dda065"))
-	draw_rect(PAPER.grow(-3),IVORY)
-	draw_rect(PAPER.grow(-7),BRASS,false,2)
-	for y in range(42,761,5):draw_rect(Rect2(1006,y,394,1),Color("bc5b2708"))
-	for x in [1012,1385]:
-		for y in [43,754]:
-			draw_rect(Rect2(x-1,y,8,7),Color("ab6e4e"))
-			draw_rect(Rect2(x,y-1,6,6),Color("f1c38a"))
-			draw_rect(Rect2(x+1,y+1,4,2),Color("6f4b3c"))
+	draw_rect(Rect2(355,25,2,48),Color("3b556e"))
+	# Unified dark-slate single-rim starboard ship console (NO legacy beige parchment!)
+	draw_style_box(UI.box(Color("0d192bf2"),Color("4d6d88"),14,1),PAPER)
 	var spec:Dictionary=_ships[selected]
 	var permit:=Game.owned(selected)
-	Dial.print_at(self,Vector2(1026,74),"船籍  "+(str(spec.id) if permit else "？？？"),24,RUST,153,HORIZONTAL_ALIGNMENT_LEFT,0)
+	Dial.print_at(self,Vector2(1026,74),"船籍  "+(str(spec.id) if permit else "？？？"),22,LEAF,153,HORIZONTAL_ALIGNMENT_LEFT,0)
 	if not at_title:Cast.item(self,Vector2(1207,64),"coin",2.4)
 	if permit:
-		for y in [186,307,476]:
-			draw_rect(Rect2(1025,y,356,2),Color("d5a377"))
-		for j in range(43):draw_rect(Rect2(1029+j*8,556,5,2),BRASS)
+		for y in [184,307,476,556]:
+			draw_rect(Rect2(1025,y,356,1),Color("2d4761"))
 		Cast.item(self,Vector2(1040,327),"repair",2.2)
 		draw_texture_rect(Art.texture(_skies[int(spec.guard)].moduleId),Rect2(1024,486,54,54),false)
 		var pill:=Rect2(1090,521,50,20)
-		draw_style_box(UI.box(Color("d9b385"),Color("b27b4f"),6,1),pill)
-		Dial.print_at(self,Vector2(pill.position.x,pill.position.y+15),"原装",13,TEXT,pill.size.x,UI.CENTER,0)
+		draw_style_box(UI.box(Color("163048"),Color("52899e"),6,1),pill)
+		Dial.print_at(self,Vector2(pill.position.x,pill.position.y+15),"原装",13,LEAF,pill.size.x,UI.CENTER,0)
 	else:
-		draw_rect(Rect2(1025,186,356,2),Color("d5a377"))
+		draw_rect(Rect2(1025,184,356,1),Color("2d4761"))
 		var cx:=1203.0
 		var cy:=386.0
-		draw_circle(Vector2(cx,cy),56,Color("ead1ad"))
-		draw_arc(Vector2(cx,cy),56,0,TAU,48,BRASS,2.5,true)
-		# Crisp centered padlock silhouette
-		draw_arc(Vector2(cx,cy-10),16,PI,TAU,20,STEEL,7,true)
-		draw_rect(Rect2(cx-24,cy-8,48,38),STEEL)
-		draw_rect(Rect2(cx-21,cy-5,42,32),Color("6b7c93"))
+		draw_circle(Vector2(cx,cy),56,Color("112238"))
+		draw_arc(Vector2(cx,cy),56,0,TAU,48,Color("4b6a85"),2.0,true)
+		draw_arc(Vector2(cx,cy-10),16,PI,TAU,20,Color("7e9bb5"),6,true)
+		draw_rect(Rect2(cx-24,cy-8,48,38),Color("354c66"))
+		draw_rect(Rect2(cx-21,cy-5,42,32),Color("54708c"))
 		draw_circle(Vector2(cx,cy+8),5,INK)
 		draw_rect(Rect2(cx-2.5,cy+10,5,11),INK)
 		Dial.print_at(self,Vector2(1025,478),"？？？",28,BROWN,356,UI.CENTER,0)
@@ -551,8 +513,8 @@ static func _lock(b:Button,x:int,y:int) -> void:
 	b.draw_rect(Rect2(x-10,y-6,20,15),INK)
 	b.draw_rect(Rect2(x-8,y-5,16,12),Color("c6753a"))
 	b.draw_rect(Rect2(x-7,y-5,14,9),Color("ffcb70"))
-	b.draw_rect(Rect2(x-2,y-3,4,4),BROWN)
-	b.draw_rect(Rect2(x-1,y,2,2),BROWN)
+	b.draw_rect(Rect2(x-2,y-3,4,4),Color("3c2419"))
+	b.draw_rect(Rect2(x-1,y,2,2),Color("3c2419"))
 
 
 func _ship_mark(b:Button,index:int,hot:bool) -> void:
@@ -564,22 +526,15 @@ func _ship_mark(b:Button,index:int,hot:bool) -> void:
 		art.position.y=2-(4 if hot and ready and Game.settings.motion else 0)
 		art.modulate=Color.WHITE if ready or hot or current else Color(0.86,0.9,0.96,0.95)
 	if current:
-		b.draw_rect(Rect2(1,1,185,131),Color("ffb76010"))
-		for x in [6,163]:
-			b.draw_rect(Rect2(x,1,19,3),GOLD)
-			b.draw_rect(Rect2(x,125,19,3),GOLD)
-		for x in [6,179]:
-			b.draw_rect(Rect2(x,2,3,12),GOLD)
-			b.draw_rect(Rect2(x,114,3,12),GOLD)
-	if hot or current:
-		b.draw_rect(Rect2(19,80,150,5),GOLD if current else STEEL)
-		b.draw_rect(Rect2(32,81,122,2),IVORY if current else UI.DIM)
+		b.draw_style_box(UI.box(Color("193149cc"),GOLD,10,2),Rect2(4,2,180,128))
+	elif hot:
+		b.draw_style_box(UI.box(Color("14273cb0"),Color("567b99"),10,1),Rect2(4,2,180,128))
 	if not ready:_lock(b,159,66)
 	elif not at_title and index==int(Game.s.get("hull",0)):
-		b.draw_rect(Rect2(23,66,12,8),INK)
-		b.draw_rect(Rect2(25,68,8,4),LEAF)
+		b.draw_rect(Rect2(20,66,12,8),INK)
+		b.draw_rect(Rect2(22,68,8,4),LEAF)
 	var label_txt:=str(_ships[index].name) if ready else "？？？"
-	Dial.print_at(b,Vector2(0,115),label_txt,24,GOLD if current else (IVORY if ready else UI.DIM),188,UI.CENTER,0)
+	Dial.print_at(b,Vector2(0,115),label_txt,22,GOLD if current else (IVORY if ready else UI.DIM),188,UI.CENTER,0)
 
 
 func _draw_stat_bar(b:Button,j:int,spec:Dictionary) -> void:
@@ -588,12 +543,12 @@ func _draw_stat_bar(b:Button,j:int,spec:Dictionary) -> void:
 	var value_txt:String=[str(int(spec.seats)),str(int(spec.fuel)),"%d%%"%roundi(spec.weight*100),"%d%%"%roundi(spec.drill*100),"%d%%"%roundi(spec.burn*100)][j]
 	var bright:=roundi(raw*100.0)
 	var score:=0 if j<2 else signi((bright-100)*(-1 if j==4 else 1))
-	var fill_col:=Color("248470") if score>0 else (Color("c24a2b") if score<0 else Color("c98b44"))
-	if j<2:fill_col=Color("297987") if j==0 else Color("cc8536")
+	var fill_col:=Color("4de2c8") if score>0 else (Color("ff886b") if score<0 else Color("f0be6a"))
+	if j<2:fill_col=Color("58dce8") if j==0 else Color("f0be6a")
 	Cast.item(b,Vector2(11,10),STAT_ICONS[j],1.45)
 	Dial.print_at(b,Vector2(26,16),TITLES[j],16,BROWN,58,HORIZONTAL_ALIGNMENT_LEFT,0)
 	var track:=Rect2(88,5,196,11)
-	b.draw_style_box(UI.box(Color("dfc399"),Color("a97950"),5,1),track)
+	b.draw_style_box(UI.box(Color("091424"),Color("324d66"),5,1),track)
 	var frac:=clampf(float(ratios[j]),0.08,1.0)
 	var bar_w:=roundf((track.size.x-2.0)*frac)
 	b.draw_style_box(UI.box(fill_col,Color(0,0,0,0),4,0),Rect2(track.position.x+1,track.position.y+1,bar_w,track.size.y-2))
@@ -601,8 +556,8 @@ func _draw_stat_bar(b:Button,j:int,spec:Dictionary) -> void:
 		b.draw_rect(Rect2(track.position.x+3,track.position.y+2,bar_w-4,2),fill_col.lightened(0.28))
 	if j>=2:
 		var tick_x:=roundf(track.position.x+track.size.x*(1.0/1.30))
-		b.draw_rect(Rect2(tick_x,track.position.y-1,2,track.size.y+2),Color("6f442c"))
-	Dial.print_at(b,Vector2(290,16),value_txt,17,FOREST if score>0 else (RUST if score<0 else TEXT),64,UI.RIGHT,0)
+		b.draw_rect(Rect2(tick_x,track.position.y-1,2,track.size.y+2),Color("86a4bf"))
+	Dial.print_at(b,Vector2(290,16),value_txt,17,LEAF if score>0 else (RUST if score<0 else TEXT),64,UI.RIGHT,0)
 
 
 func _button_art(b:Button,key:String) -> void:
@@ -618,8 +573,7 @@ func _button_art(b:Button,key:String) -> void:
 		var index:=key.right(1).to_int()
 		var chosen_weather:=index==climate
 		if chosen_weather or hot:
-			Dial.badge(b,Rect2(4,1,62,58),Color("233951" if hot else "182e45"),7)
-			b.draw_rect(Rect2(11,59,48,4),GOLD if chosen_weather else STEEL)
+			b.draw_style_box(UI.box(Color("1c354ee8") if hot else Color("14283ee0"),GOLD if chosen_weather else Color("5c819e"),9,2 if chosen_weather else 1),Rect2(4,1,62,58))
 		b.draw_texture_rect(Art.texture(_skies[index].moduleId),Rect2(12,6+delta,46,46),false,Color.WHITE if chosen_weather or hot else Color("bed6f0"))
 		if not at_title and index==int(Game.s.get("climate",0)):
 			b.draw_rect(Rect2(54,7,8,8),INK)
@@ -638,44 +592,40 @@ func _button_art(b:Button,key:String) -> void:
 			while font_px>18 and Dial.TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px).x>190:
 				font_px-=1
 			var w:=minf(227.0,Dial.TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px).x+48)
-			Dial.badge(b,Rect2(0,delta,w,47),Color("0b162ccf" if not hot else "213958ee"),7)
+			b.draw_style_box(UI.box(Color("1a324ae8") if hot else Color("0c1a2de0"),GOLD if hot else Color("4a6a84"),8,1),Rect2(0,delta,w,47))
 			b.draw_rect(Rect2(12,19+delta,8,8),LEAF if _local() else GOLD)
 			Dial.print_at(b,Vector2(30,32+delta),text,font_px,IVORY,191,HORIZONTAL_ALIGNMENT_LEFT,0)
 		"fold","trial":
-			Dial.badge(b,rect,Color("1d3145ed") if hot else Color("09192bd9"),7)
+			b.draw_style_box(UI.box(Color("1c344ce8") if hot else Color("0c1a2de0"),GOLD if hot else Color("4a6a84"),8,1),rect)
 			var text:=("收舱" if deployed else "展开") if key=="fold" else ("模拟关闭" if _safe() else "模拟通电")
 			if key=="fold":
 				Dial.mark(b,"land",Vector2(28,24+delta),GOLD,.88)
-				Dial.print_at(b,Vector2(48,33+delta),text,24,IVORY,67,UI.CENTER,0)
+				Dial.print_at(b,Vector2(48,33+delta),text,22,IVORY,67,UI.CENTER,0)
 			else:
-				b.draw_rect(Rect2(12,b.size.y-3,b.size.x-24,2),GOLD if hot else STEEL)
-				Dial.print_at(b,Vector2(0,34+delta),text,21,GOLD if hot else IVORY,b.size.x,UI.CENTER,0)
+				Dial.print_at(b,Vector2(0,34+delta),text,20,GOLD if hot else IVORY,b.size.x,UI.CENTER,0)
 		"back":
-			Dial.badge(b,rect.grow(-4),RUST if hot else BROWN,6)
-			Dial.mark(b,"close",Vector2(23,24+delta),IVORY,.86)
+			b.draw_style_box(UI.box(Color("263d55") if hot else Color("132438"),GOLD if hot else Color("4d6d88"),8,1),rect.grow(-2))
+			Dial.mark(b,"close",Vector2(23,24+delta),GOLD if hot else IVORY,.86)
 		"book":
-			Dial.print_at(b,Vector2(0,28+delta),"图鉴",21,RUST if hot else BROWN,b.size.x-3,UI.RIGHT,0)
-			b.draw_rect(Rect2(44,32+delta,44,2),RUST if hot else BRASS)
+			b.draw_style_box(UI.box(Color("1a324ae0") if hot else Color("102236c0"),GOLD if hot else Color("4a6a84"),8,1),Rect2(4,2+delta,b.size.x-8,b.size.y-4))
+			Dial.print_at(b,Vector2(0,28+delta),"图鉴",19,GOLD if hot else LEAF,b.size.x,UI.CENTER,0)
 		"buy","deploy":
 			var main:=key=="deploy"
-			var fill:=Color("c7441e" if main else "ffbf5e")
-			var ink:=IVORY if main else TEXT
-			var shade:=Color("71281d" if main else "8d512b")
+			var fill:=Color("c7582a" if main else "d9993c")
+			var ink:=Color("fff8e8") if main else Color("121b2b")
+			var rim:=GOLD if not b.disabled else Color("3b526a")
 			if b.disabled:
-				fill=Color("dec29a" if main else "3f4652")
-				shade=Color("ae8157" if main else "182132")
-				ink=BROWN if main else UI.DIM
-			elif hot:fill=fill.lightened(.12)
-			Dial.badge(b,rect,shade,7)
-			Dial.badge(b,rect.grow(-3),fill,5)
-			b.draw_rect(Rect2(8,4+delta,b.size.x-16,3),fill.lightened(.26))
-			b.draw_rect(Rect2(5,b.size.y-9+delta,b.size.x-10,6),fill.darkened(.22))
+				fill=Color("182638")
+				ink=Color("69829c")
+			elif hot:
+				fill=fill.lightened(.12)
+			b.draw_style_box(UI.box(fill,rim,10,2 if not b.disabled else 1),rect)
 			if main:
 				var text:=_current()
 				if not Game.owned(selected):_lock(b,98,32+delta)
-				Dial.print_at(b,Vector2(0,39+delta),text,24,ink,b.size.x,UI.CENTER,0)
+				Dial.print_at(b,Vector2(0,39+delta),text,23,ink,b.size.x,UI.CENTER,0)
 			else:
 				var price:=int(sky.cost)
 				Cast.item(b,Vector2(74,25+delta),"coin",1.95)
-				Dial.print_at(b,Vector2(12,32+delta),"加装",21,ink,54,UI.CENTER,0)
-				Dial.print_at(b,Vector2(92,32+delta),str(price),24,ink,61,UI.CENTER,0)
+				Dial.print_at(b,Vector2(12,32+delta),"加装",20,ink,54,UI.CENTER,0)
+				Dial.print_at(b,Vector2(92,32+delta),str(price),23,ink,61,UI.CENTER,0)

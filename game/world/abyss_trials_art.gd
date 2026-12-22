@@ -2,6 +2,7 @@ extends RefCounted
 ## Field sprites are drawn under the pilot. Only action cues, water spray
 ## and the escort lamp appear above the rope. Layers use world pixels.
 const Etch=preload("res://game/world/depth_event_art.gd")
+const TEX_LEVER: Texture2D = preload("res://game/art/v23/props/lever_brass.png")
 const TINT:=[Color("8ae7e8"),Color("ffbe76"),Color("f8d570"),Color("eda4fd")]
 const SPRITES:=["A028","A018","A022","C070"]
 const INK:=Color("14172d")
@@ -28,17 +29,14 @@ static func paint(rig,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	if kind==3:
 		Etch._icon(c,SPRITES[kind],p+Vector2(0,glow*2),22.,glow*.09)
 	else:
-		for s in [-1,1]:
-			var at:=p+Vector2(8*s,0)
-			Etch._dot(c,at,Vector2(3,17),INK)
-			Etch._dot(c,at,Vector2(1,15),shade.darkened(.5))
-			for k in [-1,1]:
-				Etch._dot(c,at+Vector2(-s,6*k),Vector2(3,3),shade)
-				Etch._dot(c,at+Vector2(-s,6*k-1),Vector2(2,1),WHITE)
-		Etch._dot(c,p,Vector2(14,15),INK)
-		Etch._dot(c,p+Vector2(0,6),Vector2(13,1),shade.darkened(.1))
-		Etch._icon(c,SPRITES[kind],p,16.,t*.62 if kind==0 else 0.)
-	if rig.task.is_empty():Etch._spark(c,p+Vector2(0,-14+glow),WHITE)
+		# Formal Hi-Bit brass trial console/lever sprite with emblem badge
+		var active_now: bool = not rig.task.is_empty()
+		var sz := Vector2(22.0, 22.0)
+		c.draw_set_transform(p + Vector2(0.0, 1.0), 0.0, Vector2(-1.0 if active_now else 1.0, 1.0))
+		c.draw_texture_rect(TEX_LEVER, Rect2(-sz * 0.5, sz), false, Color(1.0, 1.0, 1.0, 1.0))
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
+		Etch._icon(c,SPRITES[kind],p + Vector2(0.0, -11.0 + glow * 1.2),13.,t*.62 if kind==0 else 0.)
+	if rig.task.is_empty():Etch._spark(c,p+Vector2(0,-18+glow),WHITE)
 
 
 static func _arrow(c:CanvasItem,p:Vector2,v:Vector2,tone:Color)->void:

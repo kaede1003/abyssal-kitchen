@@ -114,27 +114,37 @@ static func _bend(a:Vector2,b:Vector2,length:float,side:float)->Vector2:
 	return a.lerp(b,.5)+a.direction_to(b).orthogonal()*reach*side
 
 
+const MC_LEG_S := 0.175
+const MC_ARM_S := 0.165
+const MC_L_THIGH := 71.3 * MC_LEG_S
+const MC_L_SHIN := 85.2 * MC_LEG_S
+const MC_L_ARM_UP := 86.6 * MC_ARM_S
+const MC_L_ARM_FORE := 112.0 * MC_ARM_S
+
+
 static func _leg(c:CanvasItem,space:Transform2D,hip:Vector2,sole:Vector2,angle:float,coat:int,far:bool)->void:
-	var ankle:=sole+Vector2(-1,-7).rotated(angle)
-	var knee:=_bend(hip,ankle,11.35,1.)
+	# Exact 2-bone IK: knee bends cleanly forward (-1.0 in right-facing Y-down coords),
+	# boot sole touches `sole` directly on the meadow grass with zero floating gap!
+	var knee:=Chef._solve_2bone_ik(hip,sole,MC_L_THIGH,MC_L_SHIN,-1.0)
 	var tint:=Color(0.80,0.82,0.88,1.0) if far else Color.WHITE
 	var thigh_tex:=Chef.coat_tex(Chef.TEX_LEG_THIGH,coat,"leg_thigh")
 	var boot_tex:=Chef.coat_tex(Chef.TEX_LEG_BOOT,coat,"leg_boot")
 	var t_rot:=(knee-hip).angle()-Chef.THIGH_REST
-	var b_rot:=(sole-knee).angle()-Chef.BOOT_REST+angle*0.35
-	Chef._draw_part_piv(c,space,thigh_tex,hip,t_rot,Vector2(24.0,18.0),0.165,tint)
-	Chef._draw_part_piv(c,space,boot_tex,knee,b_rot,Vector2(38.0,19.0),0.165,tint)
+	var b_rot:=(sole-knee).angle()-Chef.BOOT_REST+angle*0.32
+	Chef._draw_part_piv(c,space,thigh_tex,hip,t_rot,Vector2(24.0,18.0),MC_LEG_S,tint)
+	Chef._draw_part_piv(c,space,boot_tex,knee,b_rot,Vector2(38.0,19.0),MC_LEG_S,tint)
 
 
-static func _arm(c:CanvasItem,space:Transform2D,from:Vector2,to:Vector2,coat:int,far:bool)->void:
-	var elbow:=_bend(from,to,12.,-1.)
+static func _arm(c:CanvasItem,space:Transform2D,from:Vector2,to:Vector2,coat:int,far:bool,bend_sign:=1.0)->void:
+	# Exact 2-bone IK: bend_sign=+1.0 bends elbow naturally down/back (NEVER hyperextending into face!)
+	var elbow:=Chef._solve_2bone_ik(from,to,MC_L_ARM_UP,MC_L_ARM_FORE,bend_sign)
 	var tint:=Color(0.80,0.82,0.88,1.0) if far else Color.WHITE
 	var up_tex:=Chef.coat_tex(Chef.TEX_ARM_UP,coat,"arm_up")
 	var fore_tex:=Chef.coat_tex(Chef.TEX_ARM_FORE,coat,"arm_fore")
 	var u_rot:=(elbow-from).angle()-Chef.ARM_UP_REST
 	var f_rot:=(to-elbow).angle()-Chef.ARM_FORE_REST
-	Chef._draw_part_piv(c,space,up_tex,from,u_rot,Vector2(38.0,26.0),0.155,tint)
-	Chef._draw_part_piv(c,space,fore_tex,elbow,f_rot,Vector2(36.0,22.0),0.145,tint)
+	Chef._draw_part_piv(c,space,up_tex,from,u_rot,Vector2(38.0,26.0),MC_ARM_S,tint)
+	Chef._draw_part_piv(c,space,fore_tex,elbow,f_rot,Vector2(36.0,22.0),MC_ARM_S,tint)
 
 
 static func _ellipse(c:CanvasItem,at:Vector2,rx:float,ry:float,color:Color)->void:
@@ -281,18 +291,21 @@ static func _foot(far:bool,phase:float,run:float,jump:float,crash:float,sit:floa
 	var u:=fposmod(phase+(.5 if far else 0.),1.)
 	var arc:=clampf((u-.47)/.53,0.,1.)
 	var swing:=arc*arc*arc*(10.+arc*(-15.+6.*arc))
-	var pitch:=-.23*sin(TAU*arc)*run
-	var x:=(8. if far else -8.)+run*(.235-u+swing)*43.
-	var y:=-pow(maxf(0.,sin(PI*arc)),1.35)*run*10.
-	x=lerpf(x,20. if far else -16.,jump)
-	y=lerpf(y,-6. if far else -16.,jump)
-	pitch=lerpf(pitch,-.48 if far else .71,jump)
-	x=lerpf(x,-17. if far else -24.,crash)
-	y=lerpf(y,(-10. if far else -21.)+settle*(6. if far else 13.),crash)
-	pitch=lerpf(pitch,.98 if far else .74,crash)
-	x=lerpf(x,31. if far else 19.,sit)
-	y=lerpf(y,-5.2,sit)
-	pitch=lerpf(pitch,-.73 if far else -.52,sit)
+	var pitch:=-.20*sin(TAU*arc)*run
+	# Exact stride distance matches `phase = (x - 936) * facing / (43 * SCALE)` -> zero foot-sliding!
+	var x:=(5.5 if far else -5.5)+run*(.235-u+swing)*43.
+	var y:=-pow(maxf(0.,sin(PI*arc)),1.35)*run*9.0
+	x=lerpf(x,18. if far else -15.,jump)
+	y=lerpf(y,-5.5 if far else -14.,jump)
+	pitch=lerpf(pitch,-.42 if far else .62,jump)
+	x=lerpf(x,-14. if far else -21.,crash)
+	y=lerpf(y,(-8. if far else -17.)+settle*(5. if far else 11.),crash)
+	pitch=lerpf(pitch,.82 if far else .64,crash)
+	# Natural 3/4 seated grass perspective: both legs extend comfortably forward within 2-bone reach,
+	# heels/soles resting cleanly ON the meadow grass (y=0) with natural relaxed knee bend!
+	x=lerpf(x,23.5 if far else 15.0,sit)
+	y=lerpf(y,-1.5 if far else 0.5,sit)
+	pitch=lerpf(pitch,-.22 if far else -.15,sit)
 	return Vector3(x,y,pitch)
 
 
@@ -329,17 +342,20 @@ func paint(c:CanvasItem,seconds:float)->void:
 	brace+=_window(t,4.95,5.56,5.73,6.38)+_window(t,7.1,7.52,7.54,7.81)
 	brace+=_window(t,8.62,8.89,8.91,9.26)+_window(t,9.57,9.95,9.99,10.16)
 	var phase:=(x-936.)*facing/(43.*SCALE)
-	var hip_y:=-26.+4.8*brace-2.7*run*absf(sin(TAU*phase))+.58*sin(10.*w)
-	hip_y=lerpf(hip_y,-17.-settle*1.5,fallen)
-	hip_y=lerpf(hip_y,-8.2+.8*breath,folding)
+	# Standing/running hip strictly inside 2-bone IK reach so boots NEVER hover above grass shadow!
+	var hip_y:=-23.6+3.8*brace-2.2*run*absf(sin(TAU*phase))+.45*sin(10.*w)
+	hip_y=lerpf(hip_y,-15.5-settle*1.5,fallen)
+	hip_y=lerpf(hip_y,-11.4+.6*breath,folding)
 	var tilt:=_track(ATTITUDE,t)
-	var body_angle:=tilt.x+.04*run*sin(phase*TAU)+.052*breath
-	var head_angle:=tilt.y+.049*breath+.019*sin(9.*w)
+	var body_angle:=tilt.x+.04*run*sin(phase*TAU)+.048*breath
+	var head_angle:=tilt.y+.045*breath+.018*sin(9.*w)
 	var hip:=Vector2(0,hip_y)
 	var body:=Transform2D(body_angle,hip).translated_local(Vector2(0,-39))
 	var head:=body*Transform2D(head_angle,Vector2(.64*sin(6.*w),breath*1.4))
 	var root:=Transform2D(0.,Vector2(facing,1.)*SCALE,0.,Vector2(x,GROUND-leap*SCALE))
 	var hold:=_track(GRIP,t)+Vector2(.2,2.)*(run*sin(TAU*phase)+.43*breath)
+	# While resting on grass, far hand rests naturally forward by lap/grass
+	hold=hold.lerp(Vector2(15.0,-6.5+breath*.5),sitting)
 	var net_angle:=_track(SHAFT,t).x+.025*sin(w*8.)*(1.-fallen)*(1.-folding)
 	var loose:=_window(t,11.12,11.57,21.11,21.41)
 	var abandoned:=Vector2((x-918.)/SCALE,-3.35)
@@ -350,7 +366,7 @@ func paint(c:CanvasItem,seconds:float)->void:
 	var view:=0 if turn>.4 else 5
 	crown=root*head*Vector2([-1.,4.,-2.,0.][hat],[-29.,-26.,-27.,-26.][hat])
 	gaze=root*head*Vector2(0. if view==0 else 8.,-1.)
-	var shadow:=Vector2(x+facing*fallen*23.,GROUND+2.)
+	var shadow:=Vector2(x+facing*(fallen*23.+sitting*6.),GROUND+2.)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	_ellipse(c,shadow,51.+18.*fallen-11.*jump,7.,Color("45703d38"))
 	_ellipse(c,shadow,36.+14.*fallen-16.*jump,4.,Color("304f494c"))
@@ -362,10 +378,12 @@ func paint(c:CanvasItem,seconds:float)->void:
 	if t>=11. and t<11.9:_leaf_trail(c,t,917.,11.,9,-1.)
 	var far:=_foot(true,phase,run,jump,fallen,folding,settle)
 	var near:=_foot(false,phase,run,jump,fallen,folding,settle)
-	_leg(c,root,body*Vector2(5,39),Vector2(far.x,far.y),far.z,coat,true)
-	_leg(c,root,body*Vector2(-5,39),Vector2(near.x,near.y),near.z,coat,false)
+	var seated_front := folding > 0.35
+	_leg(c,root,body*Vector2(4.5,38.5),Vector2(far.x,far.y),far.z,coat,true)
+	if not seated_front:
+		_leg(c,root,body*Vector2(-4.5,38.5),Vector2(near.x,near.y),near.z,coat,false)
 	net_mouth=_net(c,root,grip,net_angle,t,vx*facing,-leap)
-	_arm(c,root,body*Vector2(9,23),hold,coat,true)
+	_arm(c,root,body*Vector2(9,23),hold,coat,true,1.0)
 	c.draw_set_transform_matrix(root*body)
 	var streamer:=Vector2(-39.-5.*run,17.-2.65*sin(7.*w)-6.*run)
 	var mid:=Vector2(-27.-4.*run,17.+3.*sin(7.*w+.91)-5.*run)
@@ -380,16 +398,22 @@ func paint(c:CanvasItem,seconds:float)->void:
 	Chef._draw_part_piv(c, root * body, jet_tex, Vector2(-13.0, 23.0), -0.06, Vector2(48.0, 66.0), 0.20, Color.WHITE)
 	var torso_tex := Chef.coat_tex(Chef.TEX_TORSO, coat, "torso")
 	Chef._draw_part_piv(c, root * body, torso_tex, Vector2(0.0, 41.0), 0.0, Vector2(68.0, 134.0), 0.235, Color.WHITE)
+	if seated_front:
+		# Draw near leg cleanly IN FRONT of the apron hem when seated so 3/4 seated perspective reads naturally!
+		_leg(c,root,body*Vector2(-2.5,39.0),Vector2(near.x,near.y),near.z,coat,false)
 	var expr := "hurt" if fallen > 0.4 else ("blink" if eyes == 4 else ("happy" if eyes == 1 else ("focus" if eyes == 2 else "normal")))
 	var gaze_dir := Vector2(0.0 if view == 0 else 0.7, clampf((_track(FLIGHT, t).y - (GROUND - 65.0 * SCALE)) / 240.0, -0.6, 0.5))
 	var head_space := root * head * Transform2D(0.0, Vector2(0.78, 0.78), 0.0, Vector2(0.0, 9.0))
 	Chef.draw_head_and_hat(c, head_space, Transform2D.IDENTITY, coat, hat, eyes % 4, t, gaze_dir, expr, -body_angle * 0.25, Color.WHITE)
 	var support:=_window(t,4.16,4.79,5.76,6.33)+_window(t,9.41,10.16,10.93,11.16)
-	var close:=body*Vector2(-5.-12.*run*sin(TAU*phase-.59),41.-4.*run)
+	var close:=body*Vector2(-5.-11.*run*sin(TAU*phase-.59),44.-3.*run)
 	close=close.lerp(hold-Vector2.from_angle(net_angle)*8.,support)
-	close=close.lerp(Vector2(26,-4.),fallen)
-	close=close.lerp(Vector2(-16,-4.),sitting)
-	close=close.lerp(body*Vector2(-8,10),_window(t,17.84,18.4,19.55,20.16))
-	_arm(c,root,body*Vector2(-7,23),close,coat,false)
+	close=close.lerp(Vector2(22.,-3.),fallen)
+	# Relaxed seated hand resting softly forward on bent knee (zero behind-the-back kinked elbow!)
+	close=close.lerp(Vector2(8.5,-9.5+breath*.5),sitting)
+	# Gentle joyful chest-wonder gesture when butterfly perches on Chef's hat
+	var wonder:=_window(t,17.84,18.4,19.55,20.16)
+	close=close.lerp(Vector2(10.0,-22.0),wonder)
+	_arm(c,root,body*Vector2(-7,23),close,coat,false,1.0)
 	butterfly=_butterfly(c,t,crown)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)

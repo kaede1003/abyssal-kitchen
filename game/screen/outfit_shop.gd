@@ -126,7 +126,6 @@ func _refresh() -> void:
 	Ink.backplate(frame,Rect2(34,39,364,732),.90)
 	Ink.backplate(frame,Rect2(939,39,466,73),.90,false)
 	Ink.backplate(frame,Rect2(939,128,466,643),.90)
-	L.label(frame,"井下防护",67,65,208,61,32,Ink.White)
 	var owned:=0
 	for i in Outfit.IDS.size():
 		var id:String=Outfit.IDS[i]
@@ -136,7 +135,15 @@ func _refresh() -> void:
 		row.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 		row.name="Kit_"+id
 		entries[id]=row
-	L.label(frame,"已装 %d 项"%owned,255,71,109,54,21,Ink.Aqua,UI.RIGHT)
+	if Game.s.world.get("journey",false):
+		# Clean top-left segmented switcher: [井下防护 (active) | 战备] — zero clutter in top-right coin header!
+		var prot_tab:=L.tab(frame,Rect2(50,58,176,62),"armor","井下防护",Callable(),"当前页：井下防护",true,21)
+		prot_tab.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var kit_tab:=L.tab(frame,Rect2(236,58,146,62),"blade","战备",combat_requested.emit,"长战整备    6  手柄 Y\n探索图纸、制作与切换战备。",false,21)
+		kit_tab.name="BattleKit"
+	else:
+		L.label(frame,"井下防护",67,65,208,61,32,Ink.White)
+		L.label(frame,"已装 %d 项"%owned,255,71,109,54,21,Ink.Aqua,UI.RIGHT)
 	L.rule(frame,69,137,292)
 	L.rule(frame,69,697,292)
 	UI.icon(frame,"rope",Vector2(88,732),3)
@@ -149,10 +156,7 @@ func _refresh() -> void:
 	_ruler()
 	UI.icon(frame,"coin",Vector2(985,75),3.4)
 	var funds:=str(Game.s.credits)
-	L.label(frame,funds,1017,45,157,59,26 if funds.length()<9 else 20,Ink.Gold)
-	if Game.s.world.get("journey",false):
-		L.action(frame,"BattleKit",Rect2(1167,39,161,72),"blade","战备",combat_requested.emit,
-			"长战整备    6  手柄 Y\n探索图纸、制作与切换战备。")
+	L.label(frame,funds,1017,45,250,59,26 if funds.length()<9 else 20,Ink.Gold)
 	Dial.key(frame,"close",Rect2(1337,45,56,58),handle_back,"返回    Esc","","plain",1.22)
 	_order()
 

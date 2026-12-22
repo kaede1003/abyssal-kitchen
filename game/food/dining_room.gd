@@ -186,10 +186,13 @@ func hit_area(i: int) -> Rect2:
 	return Rect2(roundf(left), roundf(top), roundf(right) - roundf(left), roundf(at.y + 14) - roundf(top))
 
 
+const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+
+
 func _glow(pos: Vector2, r: float, col: Color, a: float) -> void:
-	draw_circle(pos, r, Color(col, a * 0.16))
-	draw_circle(pos, r * 0.62, Color(col, a * 0.28))
-	draw_circle(pos, r * 0.30, Color(col.lightened(0.30), a * 0.40))
+	if a <= 0.005 or r <= 0.5:
+		return
+	draw_texture_rect(SOFT_GLOW, Rect2(pos - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), false, Color(col, clampf(a * 0.85, 0.0, 1.0)))
 
 
 func _steam(pos: Vector2, count: int, spread := 18.0) -> void:
@@ -212,16 +215,16 @@ func _draw_chef_and_crew() -> void:
 				helper_busy = true
 			else:
 				cooking = true
-	# Rich 60fps Live2D Skeletal Chef standing behind the wooden bar counter,
-	# wok positioned cleanly to the RIGHT over the stove burner (NEVER overlapping face!)
-	var chef_pos := _stage_pt(468.0, 444.0)
+	# Rich 60fps Live2D Skeletal Chef elevated cleanly behind the wooden bar counter
+	# so the wok, burner flames, tossing ingredients & gripping spatula read 100% clearly!
+	var chef_pos := _stage_pt(468.0, 424.0)
 	var look := int(Game.s.get("look", 0))
-	ChefLive2D.draw_kitchen_chef(self, _inv_xf() * chef_pos, _draw_gestures, look, cooking, 1.48 / ZOOM)
+	ChefLive2D.draw_kitchen_chef(self, _inv_xf() * chef_pos, _draw_gestures, look, cooking, 1.54 / ZOOM)
 	draw_set_transform_matrix(_inv_xf())
 
 	# Live2D Sous-Chef helper when hired
 	if shift.level("cook") > 0:
-		var hp := _stage_pt(612.0, 446.0)
+		var hp := _stage_pt(614.0, 434.0)
 		var h_act := "greet" if helper_busy else "idle"
 		VisitorLive2D.draw_visitor(self, "quest_courier", _inv_xf() * hp, 114.0 / ZOOM, -1, h_act, _draw_gestures, 0.8, -0.4, 0.0, Color.WHITE, Game.settings.motion)
 		draw_set_transform_matrix(_inv_xf())
@@ -231,13 +234,14 @@ func _draw_chef_and_crew() -> void:
 
 func _draw_seated_guest(i: int, guest: Dictionary) -> void:
 	var sx1120 := _seat_x1120(i)
-	var sp := _stage_pt(sx1120, 446.0)
+	var sp := _stage_pt(sx1120, 456.0)
 	var vid := _kind_visitor_id(str(guest.kind))
 	var st := str(guest.state)
 	var live_act := "eat" if st == "eat" else ("brawl" if st == "brawl" else "sit")
-	# Exact same Live2D character as walking-in, cleanly seated ON TOP of wooden barstool (zero leg penetration!)
-	var anchor := sp + Vector2(0.0, 2.0 if vid == "caravan_jelly" else 8.0)
-	var gh := 106.0
+	# Exact same Live2D character as walking-in: hips rest squarely ON wooden barstool seat,
+	# legs/boots clearly visible dangling naturally in front of the stool!
+	var anchor := sp + Vector2(0.0, 0.0 if vid == "caravan_jelly" else 14.0)
+	var gh := 108.0
 	VisitorLive2D.draw_visitor(self, vid, _inv_xf() * anchor, gh / ZOOM, 1, live_act, _draw_time, float(i) * 1.37, 0.15, 0.0, Color.WHITE, Game.settings.motion)
 	draw_set_transform_matrix(_inv_xf())
 

@@ -351,13 +351,10 @@ func _draw_hero() -> void:
 		var facing := 1 if offset.x>=0 else -1
 		var pitch := clampf(atan2(offset.y,absf(offset.x)),-1.25,.65)
 		var drill := _hover("drill") or (selected==0 and not _hover("weapon") and not _hover("lever"))
-		var feet := PIVOT-Vector2(19*facing,0)
-		Robot.draw(_hero,feet,_time,facing,"aim","drill" if drill else Game.s.weapon,11.84,pitch,look)
+		var feet := PIVOT-Vector2(14*facing,0)
+		Robot.draw(_hero,feet,_time,facing,"aim","drill" if drill else Game.s.weapon,11.2,pitch,look)
 		return
-	var src := Rect2(128*(look%16),112*(look/16),128,112)
-	var point := PIVOT-Vector2(61,101)*3.11
-	var y := roundf(1.6*sin(_time*3.3))
-	_hero.draw_texture_rect_region(LOOKS,Rect2(point.round()+Vector2(0,y),Vector2(398,348)),src)
+	Robot.draw(_hero,PIVOT,_time,1,"idle","none",11.2,0.0,look)
 
 
 func _cycle_kit(step:int)->void:

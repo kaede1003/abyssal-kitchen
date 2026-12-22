@@ -4,6 +4,8 @@ extends RefCounted
 const Paint=preload("res://game/world/intercept_run_art.gd")
 const Ink=preload("res://game/world/depth_event_art.gd")
 const Signs=preload("res://game/world/abyss_trials_art.gd")
+const TEX_OBELISK_DIM: Texture2D = preload("res://game/art/v23/props/obelisk_dim.png")
+const TEX_OBELISK_LIT: Texture2D = preload("res://game/art/v23/props/obelisk_lit.png")
 const NIGHT:=Color("191730")
 const LILAC:=Color("9c99ef")
 const SLATE:=Color("3b4166")
@@ -67,29 +69,21 @@ static func _window(c:CanvasItem,p:Vector2,quiet:bool,passed:bool,ready:bool,t:f
 	var hue:=JADE if passed else (Color("ff7064") if quiet else GOLD)
 	var beacon:=p-Vector2(0,13)
 	var wave:=sin(t*5.)
-	Ink._halo(c,beacon,hue,11.+1.5*wave)
-	_bar(c,p,-6,6,12,4,NIGHT)
-	_bar(c,p,-5,7,10,2,WINE if quiet else BRASS)
-	_bar(c,p,-3,7,6,1,hue)
+	Ink._halo(c,beacon,hue,14.+1.6*wave)
+	var ob_tex: Texture2D = TEX_OBELISK_LIT if (passed or not quiet) else TEX_OBELISK_DIM
+	var ob_tint: Color = Color(0.85, 1.0, 0.95) if passed else (Color(1.0, 0.72, 0.70) if quiet else Color(1.0, 0.94, 0.76))
+	c.draw_texture_rect(ob_tex, Rect2(p + Vector2(-9.0, -14.0), Vector2(18.0, 24.0)), false, ob_tint)
 	if not passed:
-		if ready:c.draw_dashed_line(beacon,p+Vector2(0,7),Color(JADE,.62),1.,2.)
+		if ready:
+			c.draw_dashed_line(beacon,p+Vector2(0,7),Color(JADE,.62),1.,2.)
 		else:
-			c.draw_line(beacon,p+Vector2(0,7),Color(hue,.28),5.)
-			c.draw_line(beacon,p+Vector2(0,7),Color(hue,.87),.85)
+			c.draw_line(beacon,p+Vector2(0,7),Color(hue,.26),4.)
+			c.draw_line(beacon,p+Vector2(0,7),Color(hue,.82),.85)
 			Ink._dot(c,p+Vector2(0,-2.+wave*8.),Vector2(5,1),PEARL)
-	c.draw_circle(beacon,5.6,NIGHT)
-	if quiet:
-		c.draw_circle(beacon,4.4,WINE)
-		c.draw_circle(beacon,3.1,hue)
-		c.draw_circle(beacon-Vector2(1.,1.),2.6,NIGHT)
-		for j in 2:
-			var r:=7.+fposmod(t*9.+j*6.,12.)
-			if not passed:c.draw_arc(beacon,r,.88,2.28,13,Color(hue,(19.-r)*.06),.9)
-	else:
-		Paint._lens(c,beacon,3.2,hue)
-		for i in 8:
-			var arm:=Vector2.from_angle(PI*.25*i+t*.48)
-			c.draw_line(beacon+arm*4.,beacon+arm*6.,hue,.9)
+		if quiet:
+			for j in 2:
+				var r:=7.+fposmod(t*9.+j*6.,12.)
+				c.draw_arc(beacon,r,.88,2.28,13,Color(hue,(19.-r)*.06),.9)
 
 
 static func _hunter(e,d,c:CanvasItem,cam:Vector2,t:float)->void:

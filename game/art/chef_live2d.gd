@@ -27,6 +27,7 @@ const TEX_SPATULA: Texture2D = preload("res://game/art/v23/chef/rig/tool_spatula
 const TEX_CLEAVER: Texture2D = preload("res://game/art/v23/chef/rig/tool_cleaver.png")
 const TEX_DRILL: Texture2D = preload("res://game/art/v23/chef/rig/tool_drill.png")
 
+const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
 const RIG_TO_LOGICAL := 0.285
 const LEG_S := 0.185
 const TORSO_S := 0.275
@@ -35,9 +36,9 @@ const JET_S := 0.245
 const ARM_S := 0.195
 
 const L_THIGH := 71.3 * LEG_S
-const L_SHIN := 83.2 * LEG_S
+const L_SHIN := 85.2 * LEG_S
 const L_ARM_UP := 86.6 * ARM_S
-const L_ARM_FORE := 104.3 * ARM_S
+const L_ARM_FORE := 112.0 * ARM_S
 
 const THIGH_REST := 1.486
 const BOOT_REST := 1.499
@@ -187,21 +188,27 @@ static func draw_head_and_hat(c: CanvasItem, space: Transform2D, head_xf: Transf
 	# Live visor face right on top of the blank glossy dark visor!
 	var visor_c := Vector2(6.2, -13.2) + gaze * 1.8
 	_draw_visor_eyes(c, visor_c, 0.94, eye, expr, blink, t, tint)
-	# Single clean swappable hat mounted directly on head crown pivot (ZERO double hat!)
+	# Subtle curved forehead contact shadow right where the hat band hugs the helmet dome
 	var hat_tex: Texture2D = TEX_HATS[clampi(hat, 0, 3)]
-	var hat_rot := clampf(hat_lag, -0.24, 0.24)
-	var hat_xf := head_xf * Transform2D(hat_rot, Vector2(0.0, -29.5))
-	c.draw_set_transform_matrix(space * hat_xf)
+	var hat_rot := clampf(hat_lag, -0.22, 0.22)
+	c.draw_arc(Vector2(1.0, -16.5), 18.0, PI * 1.15, PI * 1.88, 16, Color(INK, 0.34 * tint.a), 2.8, true)
+	# Single clean swappable hat seated snugly over the crown brow (ZERO floating gap!)
 	match hat:
-		0: # Puffy white chef toque
-			var sz0 := hat_tex.get_size() * (HEAD_S * 0.94)
-			c.draw_texture_rect(hat_tex, Rect2(-sz0.x * 0.52, -sz0.y * 0.72, sz0.x, sz0.y), false, tint)
-		2: # Viking horned headband
-			var sz2 := hat_tex.get_size() * (HEAD_S * 1.05)
-			c.draw_texture_rect(hat_tex, Rect2(-sz2.x * 0.52, -sz2.y * 0.58, sz2.x, sz2.y), false, tint)
-		3: # Starliner captain cap
-			var sz3 := hat_tex.get_size() * (HEAD_S * 1.04)
-			c.draw_texture_rect(hat_tex, Rect2(-sz3.x * 0.45, -sz3.y * 0.68, sz3.x, sz3.y), false, tint)
+		0: # Chef Toque — snug wide pleated band hugging the dome right above the visor
+			var hat_xf := head_xf * Transform2D(hat_rot + 0.07, Vector2(0.5, -24.8))
+			c.draw_set_transform_matrix(space * hat_xf)
+			var sz0 := hat_tex.get_size() * (HEAD_S * 1.08)
+			c.draw_texture_rect(hat_tex, Rect2(-sz0.x * 0.52, -sz0.y * 0.80, sz0.x, sz0.y), false, tint)
+		2: # Viking horned headband — wraps tightly across the brow
+			var hat_xf := head_xf * Transform2D(hat_rot, Vector2(0.5, -24.5))
+			c.draw_set_transform_matrix(space * hat_xf)
+			var sz2 := hat_tex.get_size() * (HEAD_S * 1.12)
+			c.draw_texture_rect(hat_tex, Rect2(-sz2.x * 0.52, -sz2.y * 0.68, sz2.x, sz2.y), false, tint)
+		3: # Starliner captain cap — snug dark brim just above the glossy visor
+			var hat_xf := head_xf * Transform2D(hat_rot + 0.04, Vector2(1.0, -24.2))
+			c.draw_set_transform_matrix(space * hat_xf)
+			var sz3 := hat_tex.get_size() * (HEAD_S * 1.12)
+			c.draw_texture_rect(hat_tex, Rect2(-sz3.x * 0.45, -sz3.y * 0.72, sz3.x, sz3.y), false, tint)
 
 
 static func _draw_visor_eyes(c: CanvasItem, center: Vector2, sc: float, eye: int, expr: String, blink: float, t: float, tint: Color) -> void:
@@ -347,7 +354,7 @@ static func _draw_slash_arc(c: CanvasItem, space: Transform2D, origin: Vector2, 
 static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: String, gear: String, size: float, aim: float, look: int, swing: float = -1.0, clip_phase: float = -1.0) -> void:
 	var pose := _pose(action, gear)
 	if pose == "cook":
-		draw_kitchen_chef(canvas, p, t, look, true, size * 3.1)
+		draw_kitchen_chef(canvas, p, t, look, true, RIG_TO_LOGICAL * size)
 		return
 	look = clampi(look, 0, 95)
 	var coat := look / 16
@@ -360,22 +367,24 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 
 	var tint := Color.WHITE
 	var far_tint := Color(0.84, 0.85, 0.92, 1.0)
-	var breath := sin(t * 3.0)
-	var hip_y := -28.0 + breath * 0.65
+	var breath := sin(t * 2.8)
+	# Grounded, planted idle stance: hip strictly inside 2-bone reach so BOTH boot soles
+	# sit 100% flat & flush on y = 0 (zero floating gap above shadow) with natural relaxed arms!
+	var hip_y := -25.6 + breath * 0.45
 	var hip_x := 0.0
-	var torso_rot := breath * 0.015
-	var head_rot := -breath * 0.012
-	var apron_sway := sin(t * 2.2) * 1.1
-	var hat_lag := -torso_rot * 0.75
+	var torso_rot := breath * 0.012
+	var head_rot := -breath * 0.010
+	var apron_sway := sin(t * 2.0) * 0.85
+	var hat_lag := -torso_rot * 0.65
 	var gaze := Vector2(0.35, 0.0)
 	var expr := "normal"
 
-	var foot_far := Vector2(6.5, 0.0)
-	var foot_near := Vector2(-6.5, 0.0)
+	var foot_far := Vector2(6.2, 0.0)
+	var foot_near := Vector2(-6.2, 0.0)
 	var pitch_far := 0.0
 	var pitch_near := 0.0
-	var hand_far := Vector2(18.0, -34.0 + breath * 0.9)
-	var hand_near := Vector2(-13.5, -31.5 + breath * 0.9)
+	var hand_far := Vector2(16.0, -21.5 + breath * 0.55)
+	var hand_near := Vector2(-15.0, -20.5 + breath * 0.55)
 	var arm_bend_far := 1.0
 	var arm_bend_near := 1.0
 
@@ -395,20 +404,20 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 		var s_far := sin(ph + PI)
 		var lift_near := maxf(0.0, -cos(ph))
 		var lift_far := maxf(0.0, -cos(ph + PI))
-		foot_near = Vector2(s_near * 13.5, -lift_near * 7.5)
-		foot_far = Vector2(s_far * 13.5, -lift_far * 7.5)
-		pitch_near = -cos(ph) * 0.28
-		pitch_far = -cos(ph + PI) * 0.28
-		hip_y = -27.2 - absf(sin(ph)) * 2.2
-		torso_rot = 0.085 + sin(ph) * 0.035
-		head_rot = -0.05 + sin(ph * 2.0) * 0.025
-		apron_sway = -3.8 - sin(ph) * 2.8
-		hat_lag = -0.09 - sin(ph) * 0.06
-		hand_near = Vector2(-4.0 - s_near * 13.0, -31.5 - absf(s_near) * 2.5)
-		hand_far = Vector2(8.0 - s_far * 12.0, -32.0 - absf(s_far) * 2.5)
+		foot_near = Vector2(s_near * 13.0, -lift_near * 7.2)
+		foot_far = Vector2(s_far * 13.0, -lift_far * 7.2)
+		pitch_near = -cos(ph) * 0.26
+		pitch_far = -cos(ph + PI) * 0.26
+		hip_y = -25.4 - absf(sin(ph)) * 1.8
+		torso_rot = 0.08 + sin(ph) * 0.032
+		head_rot = -0.045 + sin(ph * 2.0) * 0.022
+		apron_sway = -3.4 - sin(ph) * 2.5
+		hat_lag = -0.08 - sin(ph) * 0.055
+		hand_near = Vector2(-4.0 - s_near * 12.5, -26.0 - absf(s_near) * 2.5)
+		hand_far = Vector2(8.0 - s_far * 11.5, -26.5 - absf(s_far) * 2.5)
 	elif is_air:
 		var flutter := sin(t * (14.0 if pose == "jet" else 5.5))
-		hip_y = -30.5 + flutter * 1.1
+		hip_y = -29.0 + flutter * 1.1
 		torso_rot = 0.14 if pose == "jet" else (0.10 if pose == "fall" else 0.06)
 		head_rot = -0.08
 		apron_sway = -5.5 + flutter * 1.6
@@ -417,34 +426,34 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 		foot_far = Vector2(8.5, -8.0 - flutter * 1.5)
 		pitch_near = 0.35
 		pitch_far = 0.25
-		hand_near = Vector2(-15.0, -36.0 + flutter * 1.8)
-		hand_far = Vector2(18.0, -38.0 - flutter * 1.8)
+		hand_near = Vector2(-15.0, -34.0 + flutter * 1.8)
+		hand_far = Vector2(18.0, -36.0 - flutter * 1.8)
 		if pose == "jet":
 			expr = "focus"
 	elif pose == "climb":
 		var uc := fposmod(clip_phase, 1.0) if clip_phase >= 0.0 else fposmod(t * 1.5, 1.0)
 		var pc := uc * TAU
 		var alt := sin(pc)
-		hip_y = -28.0 + absf(alt) * 2.5
+		hip_y = -26.5 + absf(alt) * 2.2
 		torso_rot = alt * 0.05
 		foot_near = Vector2(-5.0, -4.0 - maxf(0.0, alt) * 8.0)
 		foot_far = Vector2(6.0, -4.0 - maxf(0.0, -alt) * 8.0)
-		hand_near = Vector2(-2.0, -56.0 - maxf(0.0, -alt) * 14.0)
-		hand_far = Vector2(12.0, -56.0 - maxf(0.0, alt) * 14.0)
+		hand_near = Vector2(-2.0, -54.0 - maxf(0.0, -alt) * 14.0)
+		hand_far = Vector2(12.0, -54.0 - maxf(0.0, alt) * 14.0)
 		arm_bend_near = -1.0
 		arm_bend_far = -1.0
 	elif pose == "land":
 		var ul := clampf(clip_phase, 0.0, 1.0) if clip_phase >= 0.0 else 0.35
 		var drop := sin(ul * PI)
-		hip_y = -28.0 + drop * 6.8
+		hip_y = -25.6 + drop * 6.2
 		torso_rot = drop * 0.14
 		hat_lag = drop * 0.16
-		foot_near = Vector2(-8.5, 0.0)
-		foot_far = Vector2(8.5, 0.0)
-		hand_near = Vector2(-17.0, -26.0 + drop * 4.0)
-		hand_far = Vector2(19.0, -28.0 + drop * 4.0)
+		foot_near = Vector2(-8.2, 0.0)
+		foot_far = Vector2(8.2, 0.0)
+		hand_near = Vector2(-16.5, -22.0 + drop * 4.0)
+		hand_far = Vector2(18.5, -23.0 + drop * 4.0)
 	elif pose == "hurt":
-		hip_y = -27.5
+		hip_y = -26.0
 		hip_x = -3.0
 		torso_rot = -0.22
 		head_rot = -0.18
@@ -452,12 +461,12 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 		expr = "hurt"
 		tint = Color(1.65, 1.38, 1.38, 1.0)
 		far_tint = Color(1.42, 1.18, 1.20, 1.0)
-		hand_near = Vector2(-18.0, -44.0)
-		hand_far = Vector2(16.0, -48.0)
+		hand_near = Vector2(-18.0, -42.0)
+		hand_far = Vector2(16.0, -46.0)
 	elif pose == "wave":
 		expr = "happy"
 		var wv := sin(t * 9.5)
-		hand_far = Vector2(22.0 + wv * 6.0, -68.0 + absf(wv) * 3.0)
+		hand_far = Vector2(22.0 + wv * 6.0, -64.0 + absf(wv) * 3.0)
 		arm_bend_far = 1.0
 		head_rot = 0.06 * wv
 
@@ -475,21 +484,21 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 			torso_rot -= wu * 0.16
 			head_rot += wu * 0.08
 			slash_ang = tool_angle - 1.55 * wu
-			weapon_hand = Vector2(-4.0 - wu * 8.0, -56.0 - wu * 10.0)
+			weapon_hand = Vector2(-4.0 - wu * 8.0, -54.0 - wu * 10.0)
 		elif su < 0.62:
 			var au := smoothstep(0.20, 0.62, su)
 			torso_rot += lerpf(-0.16, 0.20, au)
 			hip_x += sin(au * PI) * 4.0
 			apron_sway -= sin(au * PI) * 5.0
 			slash_ang = lerpf(tool_angle - 1.55, tool_angle + 1.38, au)
-			weapon_hand = Vector2(2.0, -46.0) + Vector2.from_angle(slash_ang) * 26.0
+			weapon_hand = Vector2(2.0, -44.0) + Vector2.from_angle(slash_ang) * 26.0
 		else:
 			var ru := (su - 0.62) / 0.38
 			torso_rot += lerpf(0.20, 0.0, ru)
 			slash_ang = lerpf(tool_angle + 1.38, tool_angle - 0.35, ru)
-			weapon_hand = Vector2(2.0, -46.0) + Vector2.from_angle(slash_ang) * lerpf(26.0, 20.0, ru)
+			weapon_hand = Vector2(2.0, -44.0) + Vector2.from_angle(slash_ang) * lerpf(26.0, 20.0, ru)
 		hand_near = weapon_hand
-		hand_far = Vector2(14.0, -34.0) - Vector2.from_angle(slash_ang) * 6.0
+		hand_far = Vector2(14.0, -32.0) - Vector2.from_angle(slash_ang) * 6.0
 		tool_angle = slash_ang
 		draw_cleaver = true
 		gaze = Vector2.from_angle(clampf(aim, -1.0, 1.0)) * 0.9
@@ -501,7 +510,7 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 		else:
 			tool_angle = 0.12 + 0.04 * sin(t * 4.0)
 		var dir_v := Vector2.from_angle(tool_angle)
-		weapon_hand = Vector2(6.0, -44.0) + dir_v * (16.0 - vib)
+		weapon_hand = Vector2(6.0, -42.0) + dir_v * (16.0 - vib)
 		hand_near = weapon_hand
 		hand_far = weapon_hand + dir_v * 7.5 + Vector2(0.0, -2.5)
 		draw_drill = true
@@ -515,14 +524,14 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 		elif action not in ["aim", "reload"]:
 			tool_angle = 0.12 + 0.03 * sin(t * 4.0)
 		var dir_v := Vector2.from_angle(tool_angle)
-		weapon_hand = Vector2(5.0, -45.0) + dir_v * (15.5 - recoil)
+		weapon_hand = Vector2(5.0, -43.0) + dir_v * (15.5 - recoil)
 		hand_near = weapon_hand
 		hand_far = weapon_hand + dir_v * 11.0
 		draw_gun = true
 		gaze = dir_v * 0.85
 	elif show_tool and gear == "blade":
 		tool_angle = -0.45 + 0.04 * sin(t * 4.0)
-		weapon_hand = Vector2(18.0, -40.0 + breath * 0.8)
+		weapon_hand = Vector2(18.0, -38.0 + breath * 0.8)
 		hand_near = weapon_hand
 		draw_cleaver = true
 
@@ -530,8 +539,8 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 	var torso_xf := Transform2D(torso_rot, Vector2(hip_x, hip_y))
 	var neck_pos := torso_xf * Vector2(1.5, -31.5)
 	var head_xf := Transform2D(torso_rot * 0.45 + head_rot, neck_pos)
-	var hip_far := torso_xf * Vector2(6.0, -1.0)
-	var hip_near := torso_xf * Vector2(-6.0, -1.0)
+	var hip_far := torso_xf * Vector2(5.6, -1.0)
+	var hip_near := torso_xf * Vector2(-5.6, -1.0)
 	var sh_far := torso_xf * Vector2(9.5, -24.5)
 	var sh_near := torso_xf * Vector2(-10.5, -24.5)
 
@@ -567,7 +576,6 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 		canvas.draw_set_transform_matrix(gun_xf)
 		var su := clampf(swing, 0.0, 1.0) if swing >= 0.0 else 0.0
 		if gear == "pulse":
-			# Clean ceramic-and-coral Pulse Carbine with glowing cyan plasma rail
 			canvas.draw_rect(Rect2(-8, -9, 34, 13), INK)
 			canvas.draw_rect(Rect2(-6, -7, 30, 9), Color("46536b"))
 			canvas.draw_rect(Rect2(-4, -8, 16, 4), Color("e6744c"))
@@ -594,10 +602,21 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## Rich 60fps Live2D Skeletal Kitchen Cooking Choreography for the Night Diner!
-## Features continuous 4-phase motion: Stir-Fry -> Energetic Wok-Toss with flying
-## ingredients -> Flip & Seasoning Shimmer -> Happy Aroma Check!
-## Stove flames & glow stay strictly UNDER the cast-iron wok — NEVER over Chef's face!
+## Draw a compact gloved finger-wrap cap over a tool handle so the spatula/wok stays
+## visually welded INSIDE Chef's hand (dual-layer grip).
+static func _draw_grip_fingers(c: CanvasItem, space: Transform2D, hand_pos: Vector2, rot: float, tint := Color.WHITE) -> void:
+	c.draw_set_transform_matrix(space * Transform2D(rot, hand_pos))
+	c.draw_circle(Vector2(0.0, 0.0), 4.6, INK * tint)
+	c.draw_circle(Vector2(0.0, 0.0), 3.4, Color("5c667a") * tint)
+	c.draw_circle(Vector2(-0.8, -0.8), 1.6, Color("9cb0c8") * tint)
+
+
+## Rich 60fps Live2D Skeletal Master Wok Choreography for the Night Diner!
+## Mathematically welds left hand onto the wok handle & right hand around the wooden spatula:
+## Phase 1: Figure-8 sizzling stir-fry with spatula blade actively folding food inside wok
+## Phase 2: Dynamic dip + upward Wok-Toss with parabolic flying colorful ingredients & wok hei flame
+## Phase 3: Cushioned wok catch & sizzling spice-shimmer fold
+## Phase 4: Proud aroma check & happy nod!
 static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, look: int, cooking: bool, scale_px := 1.48) -> void:
 	look = clampi(look, 0, 95)
 	var coat := look / 16
@@ -606,99 +625,107 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 	var s := scale_px
 	var space := Transform2D(0.0, Vector2(s, s), 0.0, base_pos)
 
-	var cycle := fposmod(t, 6.0)
+	var cycle := fposmod(t, 6.4)
 	var breath := sin(t * 3.0)
-	var hip_y := -28.0 + breath * 0.7
-	var torso_rot := breath * 0.02
-	var head_rot := sin(t * 1.6) * 0.03
-	var hat_lag := -torso_rot * 0.8
-	var apron_sway := sin(t * 2.4) * 1.2
-	var gaze := Vector2(0.55, 0.10)
+	var hip_y := -26.0 + breath * 0.6
+	var torso_rot := breath * 0.018
+	var head_rot := sin(t * 1.6) * 0.025
+	var hat_lag := -torso_rot * 0.75
+	var apron_sway := sin(t * 2.4) * 1.1
+	var gaze := Vector2(0.60, 0.14)
 	var expr := "normal"
 
-	# Wok sits cleanly to Chef's RIGHT (x ≈ +44, y ≈ -36) over the stove burner — clear of face!
-	var wok_pos := Vector2(44.0, -34.0)
+	# Wok sits clearly to Chef's RIGHT above the wooden counter (x ≈ +42, y ≈ -36)
+	var wok_pos := Vector2(42.0, -36.0)
 	var wok_rot := 0.04
-	var hand_far := Vector2(26.0, -40.0) # Far hand grips wok handle
-	var hand_near := Vector2(22.0, -44.0) # Near hand grips wooden spatula
-	var spat_rot := 0.25
+	var hand_near := Vector2(20.0, -48.0)
+	# Spatula sprite points blade at -45 deg (-0.785 rad); blade_ang is world direction of spatula blade!
+	var blade_ang := 0.85
 	var toss_u := -1.0
 	var flare := 0.0
 	var season_u := -1.0
+	var sizzle_mix := 0.0
 
 	if cooking:
-		if cycle < 1.8:
-			# Phase 1: Brisk rhythmic stir-fry sizzle
-			var stir := t * 9.0
-			hip_y = -28.0 + sin(stir) * 1.4
-			torso_rot = 0.06 + sin(stir * 0.5) * 0.035
-			wok_pos = Vector2(44.0 + cos(stir) * 2.2, -34.5 + sin(stir) * 1.2)
-			wok_rot = 0.05 + sin(stir) * 0.06
-			hand_far = wok_pos + Vector2(-17.0, -6.0)
-			hand_near = wok_pos + Vector2(-13.0 + cos(stir) * 6.0, -21.0 + sin(stir) * 3.5)
-			spat_rot = 2.38 + sin(stir) * 0.26
-			gaze = Vector2(0.85, 0.25)
-			flare = 0.55 + 0.25 * sin(t * 15.0)
-		elif cycle < 3.2:
-			# Phase 2: Energetic Master Wok-Toss! Ingredients arc high into the air!
-			var u := (cycle - 1.8) / 1.4
-			var dip := sin(clampf(u / 0.25, 0.0, 1.0) * PI) if u < 0.25 else 0.0
-			var flick := sin(clampf((u - 0.20) / 0.35, 0.0, 1.0) * PI) if (u >= 0.20 and u < 0.55) else 0.0
-			hip_y = -28.0 + dip * 4.5 - flick * 3.8
-			torso_rot = 0.08 + dip * 0.09 - flick * 0.14
-			hat_lag = dip * 0.14 - flick * 0.22
-			apron_sway = -3.0 * flick + 2.0 * dip
-			wok_pos = Vector2(44.0 + flick * 3.5, -34.0 + dip * 3.5 - flick * 9.5)
-			wok_rot = 0.05 + dip * 0.10 - flick * 0.32
-			hand_far = wok_pos + Vector2(-17.0, -5.5)
-			hand_near = Vector2(18.0 + flick * 12.0, -48.0 - flick * 16.0)
-			spat_rot = 0.55 - flick * 0.45
-			if u >= 0.24 and u <= 0.94:
-				toss_u = (u - 0.24) / 0.70
-				head_rot = -0.22 * sin(toss_u * PI)
-				gaze = Vector2(0.80, -0.75 * sin(toss_u * PI))
+		if cycle < 2.0:
+			# Phase 1: Rhythmic figure-8 stir-fry inside the sizzling wok!
+			var stir := t * 7.8
+			sizzle_mix = 1.0
+			hip_y = -26.0 + sin(stir) * 1.5
+			torso_rot = 0.06 + sin(stir * 0.5) * 0.032
+			wok_pos = Vector2(42.0 + cos(stir) * 2.2, -36.0 + sin(stir) * 1.2)
+			wok_rot = 0.04 + sin(stir) * 0.055
+			# Right hand orbits smoothly above left rim, aiming wooden spatula blade straight into wok bowl!
+			hand_near = wok_pos + Vector2(-14.0 + cos(stir) * 4.5, -18.0 + sin(stir * 2.0) * 2.2)
+			var bowl_pt := wok_pos + Vector2(3.5 + sin(stir) * 5.0, -2.5)
+			blade_ang = (bowl_pt - hand_near).angle()
+			gaze = Vector2(0.88, 0.24)
+			flare = 0.58 + 0.22 * sin(t * 15.0)
+		elif cycle < 3.6:
+			# Phase 2: Anticipation Dip -> Energetic Upward Wok-Toss -> Smooth Catch!
+			var u := (cycle - 2.0) / 1.6
+			var dip := sin(clampf(u / 0.24, 0.0, 1.0) * PI) if u < 0.24 else 0.0
+			var flick := sin(clampf((u - 0.18) / 0.34, 0.0, 1.0) * PI) if (u >= 0.18 and u < 0.52) else 0.0
+			var catch_dip := sin(clampf((u - 0.74) / 0.24, 0.0, 1.0) * PI) if (u >= 0.74 and u < 0.98) else 0.0
+			hip_y = -26.0 + (dip + catch_dip * 0.7) * 4.2 - flick * 3.5
+			torso_rot = 0.07 + dip * 0.09 - flick * 0.14 + catch_dip * 0.06
+			hat_lag = dip * 0.13 - flick * 0.20 + catch_dip * 0.10
+			apron_sway = -3.2 * flick + 2.0 * dip
+			wok_pos = Vector2(42.0 + flick * 3.8 - catch_dip * 1.5, -36.0 + dip * 3.6 - flick * 10.5 + catch_dip * 3.0)
+			wok_rot = 0.04 + dip * 0.10 - flick * 0.34 + catch_dip * 0.12
+			# Right hand lifts spatula gracefully aside while watching the tossing food arc!
+			hand_near = Vector2(18.0 + flick * 5.0, -52.0 - flick * 9.0 + dip * 3.0)
+			blade_ang = lerpf(0.35, -0.58, flick)
+			if u >= 0.22 and u <= 0.92:
+				toss_u = (u - 0.22) / 0.70
+				head_rot = -0.24 * sin(toss_u * PI)
+				gaze = Vector2(0.82, -0.78 * sin(toss_u * PI))
 			if u > 0.72:
 				expr = "happy"
-			flare = 0.85 * flick + 0.40
-		elif cycle < 4.5:
-			# Phase 3: Flip & Golden Seasoning Shimmer
-			var u := (cycle - 3.2) / 1.3
-			var shake := sin(u * PI * 6.0)
-			hip_y = -28.0 + sin(u * PI * 2.0) * 1.2
-			torso_rot = 0.05 + shake * 0.025
-			wok_pos = Vector2(44.0, -34.5 + sin(u * PI * 4.0) * 1.0)
-			wok_rot = 0.04 + sin(u * PI * 4.0) * 0.05
-			hand_far = wok_pos + Vector2(-17.0, -6.0)
-			hand_near = wok_pos + Vector2(-10.0 + shake * 5.0, -24.0 + absf(shake) * 3.0)
-			spat_rot = 2.10 + shake * 0.28
+			flare = 0.92 * flick + 0.42
+		elif cycle < 5.0:
+			# Phase 3: Folding stir & golden seasoning sparkle!
+			var u := (cycle - 3.6) / 1.4
+			var shake := sin(u * PI * 5.0)
+			sizzle_mix = 0.85
+			hip_y = -26.0 + sin(u * PI * 2.0) * 1.2
+			torso_rot = 0.05 + shake * 0.024
+			wok_pos = Vector2(42.0 + shake * 1.4, -36.0 + absf(shake) * 1.1)
+			wok_rot = 0.03 + shake * 0.05
+			hand_near = wok_pos + Vector2(-13.0 + shake * 4.0, -19.5 + absf(shake) * 2.2)
+			var bowl_pt := wok_pos + Vector2(2.5 - shake * 4.0, -3.0)
+			blade_ang = (bowl_pt - hand_near).angle()
 			season_u = u
-			gaze = Vector2(0.82, 0.18)
-			flare = 0.65 + 0.25 * sin(t * 18.0)
+			gaze = Vector2(0.84, 0.18)
+			flare = 0.64 + 0.24 * sin(t * 18.0)
 		else:
-			# Phase 4: Aroma Check & Cheerful Proud Nod!
-			var u := (cycle - 4.5) / 1.5
+			# Phase 4: Proud Aroma Check & Cheerful Smile!
+			var u := (cycle - 5.0) / 1.4
 			var nod := sin(u * PI * 2.0)
 			expr = "happy"
-			hip_y = -28.0 - absf(nod) * 1.8
-			torso_rot = -0.04 + nod * 0.04
-			head_rot = nod * 0.10
-			hat_lag = -nod * 0.14
-			wok_pos = Vector2(44.0, -34.0)
-			wok_rot = 0.03
-			hand_far = wok_pos + Vector2(-17.0, -6.0)
-			hand_near = Vector2(18.0 + nod * 3.0, -56.0 - absf(nod) * 4.0)
-			spat_rot = 0.25 + nod * 0.22
-			gaze = Vector2(0.35, -0.10)
-			flare = 0.35
+			hip_y = -26.0 - absf(nod) * 1.6
+			torso_rot = -0.03 + nod * 0.035
+			head_rot = nod * 0.09
+			hat_lag = -nod * 0.13
+			wok_pos = Vector2(42.0, -36.0)
+			wok_rot = 0.02
+			hand_near = Vector2(20.0 + nod * 2.5, -54.0 - absf(nod) * 3.5)
+			blade_ang = -0.45 + nod * 0.18
+			gaze = Vector2(0.42, -0.08)
+			flare = 0.36
 	else:
-		# Cozy idle behind counter: looking warmly at incoming guests, gentle spatula sway
+		# Cozy idle behind counter: warm gaze toward guests, spatula held relaxed near stove
 		var sway := sin(t * 2.1)
-		torso_rot = sway * 0.03
-		head_rot = sin(t * 1.2) * 0.06
+		torso_rot = sway * 0.024
+		head_rot = sin(t * 1.2) * 0.05
 		gaze = Vector2(sin(t * 0.9) * 0.65, 0.05)
-		hand_far = Vector2(22.0, -36.0 + breath * 1.0)
-		hand_near = Vector2(-12.0 + sway * 3.0, -40.0 + breath * 1.2)
-		spat_rot = -0.25 + sway * 0.15
+		hand_near = Vector2(9.0 + sway * 2.0, -34.0 + breath * 1.0)
+		blade_ang = -0.45 + sway * 0.10
+
+	# Mathematically lock Chef's far (left) hand onto the EXACT rotated wooden wok handle grip!
+	var wok_xf := Transform2D(wok_rot, wok_pos)
+	var hand_far := wok_xf * Vector2(-15.5, -10.8) if cooking else Vector2(22.0, -36.0 + breath * 1.0)
+	var spat_rot := blade_ang + 0.785398
 
 	var torso_xf := Transform2D(torso_rot, Vector2(0.0, hip_y))
 	var neck_pos := torso_xf * Vector2(1.5, -31.5)
@@ -707,18 +734,15 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 	var sh_near := torso_xf * Vector2(-10.5, -24.5)
 	var far_tint := Color(0.86, 0.87, 0.94, 1.0)
 
-	# 1. Soft radial stove burner glow & crisp flame tongues STRICTLY UNDER the wok (NEVER on Chef's face!)
+	# 1. Smooth radial stove burner glow & crisp flame tongues STRICTLY UNDER the wok
 	if cooking:
 		canvas.draw_set_transform_matrix(space)
-		var burner := Vector2(46.0, -24.5)
-		for g in 5:
-			var frac := float(g + 1) / 5.0
-			var rad := (8.0 + 18.0 * frac) * (1.0 + flare * 0.25)
-			var ga := (0.065 - 0.011 * float(g)) * (0.8 + flare * 0.5)
-			canvas.draw_circle(burner, rad, Color("ff9e42", ga))
+		var burner := Vector2(44.0, -25.5)
+		var gr := 26.0 * (1.0 + flare * 0.25)
+		canvas.draw_texture_rect(SOFT_GLOW, Rect2(burner - Vector2(gr, gr), Vector2(gr * 2.0, gr * 2.0)), false, Color("ff9e42", 0.38 + flare * 0.22))
 		for i in 5:
 			var fx := burner.x - 10.0 + float(i) * 5.0
-			var fh := (6.5 + 4.5 * flare) * (0.75 + 0.35 * sin(t * 20.0 + float(i) * 1.7))
+			var fh := (6.5 + 4.8 * flare) * (0.75 + 0.35 * sin(t * 20.0 + float(i) * 1.7))
 			canvas.draw_colored_polygon(PackedVector2Array([
 				Vector2(fx - 2.6, burner.y + 1.5), Vector2(fx + 2.6, burner.y + 1.5), Vector2(fx, burner.y + 1.5 - fh)
 			]), Color("ff6c2b", 0.88))
@@ -726,7 +750,7 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 				Vector2(fx - 1.3, burner.y + 1.5), Vector2(fx + 1.3, burner.y + 1.5), Vector2(fx, burner.y + 1.5 - fh * 0.56)
 			]), Color("fff09a", 0.94))
 
-	# 2. Jetpack behind torso + Far arm reaching toward the wok handle
+	# 2. Jetpack behind torso + Far arm welded to the wok handle!
 	_draw_jetpack(canvas, space, torso_xf, coat, false, t, Color.WHITE)
 	_draw_arm(canvas, space, sh_far, hand_far, coat, far_tint, 1.0)
 
@@ -737,22 +761,33 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 	# 4. Head + Animated Live2D Cyan Eyes + Swappable Hat with spring bounce
 	draw_head_and_hat(canvas, space, head_xf, coat, hat, eye, t, gaze, expr, hat_lag, Color.WHITE)
 
-	# 5. Cast-iron Wok (flipped horizontally so handle goes left into Chef's hand and pan sits right over burner!)
+	# 5. Cast-iron Wok + sizzling food inside rim + flying wok-toss morsels + wok hei flame!
 	if cooking:
 		_draw_part_piv(canvas, space, TEX_WOK, wok_pos, wok_rot, Vector2(68.0, 56.0), 0.34, Color.WHITE, true)
-		# Soft flame lick rising ONLY from inside the wok rim during wok-toss / high sizzle
+		# Gripped left fingers wrapped cleanly over the wok handle end!
+		_draw_grip_fingers(canvas, space, hand_far, wok_rot, far_tint)
+		# Sizzling colorful food bits bubbling inside the wok during stir-fry!
+		if sizzle_mix > 0.1 and toss_u < 0.0:
+			canvas.draw_set_transform_matrix(space * wok_xf)
+			var bits := [Color("ff7a52"), Color("82e872"), Color("ffd864"), Color("ff9eb8")]
+			for b in 4:
+				var bx := -5.0 + float(b) * 3.8 + sin(t * 9.0 + float(b) * 1.9) * 2.4
+				var by := -5.0 - absf(sin(t * 11.0 + float(b) * 1.4)) * 3.6
+				canvas.draw_circle(Vector2(bx, by), 2.3, INK)
+				canvas.draw_circle(Vector2(bx, by), 1.6, bits[b])
+		# Soft wok hei flame lick rising from inside the wok rim during high sizzle/toss
 		if flare > 0.45:
 			canvas.draw_set_transform_matrix(space)
 			var w_top := wok_pos + Vector2(3.0, -5.0)
 			for i in 3:
 				var lx := w_top.x - 6.0 + float(i) * 6.0 + sin(t * 16.0 + float(i)) * 1.5
-				var lh := (5.0 + 7.5 * (flare - 0.35)) * (0.7 + 0.3 * sin(t * 22.0 + float(i) * 2.3))
+				var lh := (5.0 + 8.0 * (flare - 0.35)) * (0.7 + 0.3 * sin(t * 22.0 + float(i) * 2.3))
 				canvas.draw_colored_polygon(PackedVector2Array([
 					Vector2(lx - 2.4, w_top.y), Vector2(lx + 2.4, w_top.y), Vector2(lx, w_top.y - lh)
-				]), Color("ff9238", 0.72))
+				]), Color("ff9238", 0.74))
 				canvas.draw_colored_polygon(PackedVector2Array([
 					Vector2(lx - 1.1, w_top.y), Vector2(lx + 1.1, w_top.y), Vector2(lx, w_top.y - lh * 0.58)
-				]), Color("fff5b0", 0.85))
+				]), Color("fff5b0", 0.88))
 		# Tossed colorful pixel ingredients arcing smoothly out of the wok & caught!
 		if toss_u >= 0.0:
 			canvas.draw_set_transform_matrix(space)
@@ -761,13 +796,13 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 				var mu := clampf((toss_u - float(m) * 0.045) / 0.78, 0.0, 1.0)
 				if mu <= 0.0 or mu >= 1.0:
 					continue
-				var arc_h := (24.0 + float(m % 3) * 7.5) * sin(mu * PI)
-				var mx := wok_pos.x - 4.0 + float(m - 2) * 4.2 + sin(mu * PI) * float(m - 2) * 1.8
+				var arc_h := (26.0 + float(m % 3) * 8.0) * sin(mu * PI)
+				var mx := wok_pos.x - 4.0 + float(m - 2) * 4.4 + sin(mu * PI) * float(m - 2) * 1.9
 				var my := wok_pos.y - 4.0 - arc_h
 				var mc: Color = morsel_cols[m]
-				canvas.draw_circle(Vector2(mx, my), 2.8, INK)
+				canvas.draw_circle(Vector2(mx, my), 2.9, INK)
 				canvas.draw_circle(Vector2(mx, my), 2.1, mc)
-				canvas.draw_circle(Vector2(mx - 0.6, my - 0.6), 0.8, Color("fffbe6"))
+				canvas.draw_circle(Vector2(mx - 0.6, my - 0.6), 0.85, Color("fffbe6"))
 		# Golden seasoning shimmer sparkles in Phase 3
 		if season_u >= 0.0:
 			canvas.draw_set_transform_matrix(space)
@@ -780,13 +815,14 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 		canvas.draw_set_transform_matrix(space)
 		for st in 4:
 			var su := fposmod(t * 0.65 + float(st) * 0.25, 1.0)
-			var sp_p := wok_pos + Vector2(-4.0 + float(st - 1) * 4.5 + sin(su * 6.0 + float(st)) * 3.5, -8.0 - su * 36.0)
+			var sp_p := wok_pos + Vector2(-4.0 + float(st - 1) * 4.5 + sin(su * 6.0 + float(st)) * 3.5, -9.0 - su * 36.0)
 			var sr := 2.4 + su * 4.2
 			canvas.draw_circle(sp_p, sr, Color("fff2d8", 0.30 * (1.0 - su)))
 
-	# 6. Wooden spatula + Near arm in foreground!
-	_draw_part_piv(canvas, space, TEX_SPATULA, hand_near, spat_rot, Vector2(26.0, 94.0), 0.26, Color.WHITE)
+	# 6. Dual-layer gripped wooden spatula: Near arm behind -> Spatula handle welded at hand_near -> Gripped finger cap on top!
 	_draw_arm(canvas, space, sh_near, hand_near, coat, Color.WHITE, 1.0)
+	_draw_part_piv(canvas, space, TEX_SPATULA, hand_near, spat_rot, Vector2(26.0, 90.0), 0.265, Color.WHITE)
+	_draw_grip_fingers(canvas, space, hand_near, blade_ang, Color.WHITE)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

@@ -20,6 +20,15 @@ const UI = preload("res://game/ui/ui.gd")
 const CRISP_SHADER = preload("res://game/art/pixel_crisp.gdshader")
 const TITLE_HERO: Texture2D = preload("res://game/art/v23/stages/title_hero.jpg")
 const CAMP_BG: Texture2D = preload("res://game/art/v23/stages/camp_apron_bg.jpg")
+const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+const TEX_MOON: Texture2D = preload("res://game/art/v23/vfx/moon.png")
+const TEX_SUN: Texture2D = preload("res://game/art/v23/vfx/sun.png")
+const TEX_LANTERNS := [
+	preload("res://game/art/v23/vfx/lantern_0.png"),
+	preload("res://game/art/v23/vfx/lantern_1.png"),
+	preload("res://game/art/v23/vfx/lantern_2.png"),
+	preload("res://game/art/v23/vfx/lantern_3.png"),
+]
 
 const TILE_PX := 12.0
 const CHEF_SCALE := 1.24
@@ -248,10 +257,8 @@ func _gy(wx: float, seed_id: int) -> float:
 func _draw_soft_glow(pos: Vector2, radius: float, col: Color, alpha: float) -> void:
 	if alpha <= 0.005 or radius <= 0.5:
 		return
-	draw_circle(pos, radius, Color(col, alpha * 0.16))
-	draw_circle(pos, radius * 0.72, Color(col, alpha * 0.24))
-	draw_circle(pos, radius * 0.46, Color(col.lightened(0.18), alpha * 0.34))
-	draw_circle(pos, radius * 0.24, Color(col.lightened(0.42), alpha * 0.46))
+	var sz := Vector2(radius * 2.0, radius * 2.0)
+	draw_texture_rect(SOFT_GLOW, Rect2(pos - Vector2(radius, radius), sz), false, Color(col, clampf(alpha * 0.85, 0.0, 1.0)))
 
 
 func _biome_sky_tint(biome: int, night_f: float) -> Color:
@@ -310,20 +317,24 @@ func _draw_title() -> void:
 	var sky_tint := _biome_sky_tint(title_biome, night_f)
 	draw_texture_rect(CAMP_BG, Rect2(0.0, 0.0, 480.0, 270.0), false, sky_tint)
 
-	# Celestial sun / crescent moon arcing smoothly across the planetary sky
+	# Formal Hi-Bit Crescent Moon & Radiant Sun arcing smoothly across the planetary sky
 	var orb_u := fposmod(day_phase + 0.25, 1.0)
 	var is_moon := night_f > 0.52
-	var arc_x := lerpf(185.0, 455.0, orb_u)
-	var arc_y := 112.0 - sin(orb_u * PI) * 82.0
+	var arc_x := lerpf(185.0, 445.0, orb_u)
+	var arc_y := 106.0 - sin(orb_u * PI) * 72.0
 	if is_moon:
-		_draw_soft_glow(Vector2(arc_x, arc_y), 24.0, Color("9ce8ff"), (night_f - 0.45) * 0.72)
-		draw_circle(Vector2(arc_x, arc_y), 6.2, Color("f0f8ff", clampf((night_f - 0.4) * 1.4, 0.0, 0.95)))
-		draw_circle(Vector2(arc_x + 2.2, arc_y - 1.2), 5.0, Color("1a2442", clampf((night_f - 0.4) * 1.4, 0.0, 0.95)))
+		var moon_a := clampf((night_f - 0.42) * 1.45, 0.0, 0.98)
+		_draw_soft_glow(Vector2(arc_x, arc_y), 34.0, Color("9ce8ff"), moon_a * 0.48)
+		var mh := 26.0
+		var mw := mh * (float(TEX_MOON.get_width()) / maxf(1.0, float(TEX_MOON.get_height())))
+		draw_texture_rect(TEX_MOON, Rect2(arc_x - mw * 0.5, arc_y - mh * 0.5, mw, mh), false, Color(1.0, 1.0, 1.0, moon_a))
 	else:
 		var sun_a := clampf((0.62 - night_f) * 1.6, 0.0, 1.0)
 		var sun_col := Color("ffe699") if title_biome != 2 else Color("d4f2ff")
-		_draw_soft_glow(Vector2(arc_x, arc_y), 32.0, sun_col, sun_a * 0.65)
-		draw_circle(Vector2(arc_x, arc_y), 7.2, Color("fffbe6", sun_a))
+		_draw_soft_glow(Vector2(arc_x, arc_y), 42.0, sun_col, sun_a * 0.56)
+		var sh := 30.0
+		var sw := sh * (float(TEX_SUN.get_width()) / maxf(1.0, float(TEX_SUN.get_height())))
+		draw_texture_rect(TEX_SUN, Rect2(arc_x - sw * 0.5, arc_y - sh * 0.5, sw, sh), false, Color(1.0, 1.0, 1.0, sun_a))
 
 	# Biome-specific atmospheric magic (twinkling stars, emerald spores, or frost auroras & snow)
 	for i in 22:
@@ -334,7 +345,6 @@ func _draw_title() -> void:
 		if sa > 0.05:
 			draw_circle(Vector2(sx, sy), 0.85 if i % 3 else 1.25, Color("fffbe6", sa))
 	if title_biome == 1:
-		# Emerald marsh drifting bioluminescent spores
 		for i in 14:
 			var fi := float(i)
 			var mx := fposmod(190.0 + fi * 22.0 + sin(anim_t * 0.7 + fi) * 12.0, 480.0)
@@ -342,7 +352,6 @@ func _draw_title() -> void:
 			var ma := (0.35 + 0.45 * night_f) * (0.5 + 0.5 * sin(anim_t * 3.0 + fi))
 			draw_circle(Vector2(mx, my), 1.4, Color("7cffcf", ma))
 	elif title_biome == 2:
-		# Frost aurora shimmer & drifting snow
 		for i in 16:
 			var fi := float(i)
 			var fx := fposmod(fi * 33.0 - anim_t * (6.0 + float(i % 3) * 2.0), 480.0)
@@ -352,49 +361,53 @@ func _draw_title() -> void:
 	# Parked Starliner Diner centered on the right half (x=312) so left side frames logo cleanly!
 	var pad_y := 216.0
 	var ship_x := 312.0
-	var lantern_a := 0.32 + 0.68 * night_f
-	_draw_soft_glow(Vector2(ship_x, 202.0), 72.0, Color("ffbe62"), 0.18 + 0.34 * night_f)
+	var lantern_a := 0.35 + 0.65 * night_f
+	_draw_soft_glow(Vector2(ship_x, 200.0), 82.0, Color("ffbe62"), 0.18 + 0.32 * night_f)
 
-	# Draw the player's Starliner Diner first, then drape festive glowing Night-Market lanterns cleanly overhead!
-	Hulls.new(self, Vector2(ship_x, pad_y), anim_t, 1, 0.66, clampi(title_hull, 0, 4)).draw(1, 2, 1.0, 0.0, false, Callable(), 5, false)
+	# Draw the player's Starliner Diner first, then drape ornate Hi-Bit Night-Market lanterns overhead!
+	Hulls.new(self, Vector2(ship_x, pad_y), anim_t, 1, 0.68, clampi(title_hull, 0, 4)).draw(1, 2, 1.0, 0.0, false, Callable(), 5, false)
 
-	var pole_l := Vector2(182.0, pad_y)
-	var pole_r := Vector2(442.0, pad_y)
+	var pole_l := Vector2(180.0, pad_y)
+	var pole_r := Vector2(446.0, pad_y)
 	for pole: Vector2 in [pole_l, pole_r]:
-		draw_rect(Rect2(pole.x - 1.5, pole.y - 62.0, 3.0, 62.0), Color("36281c"))
-		draw_circle(Vector2(pole.x, pole.y - 63.0), 2.2, Color("f0be6a"))
+		draw_rect(Rect2(pole.x - 1.6, pole.y - 68.0, 3.2, 68.0), Color("2a201c"))
+		draw_rect(Rect2(pole.x - 0.8, pole.y - 68.0, 1.2, 68.0), Color("5a4434"))
+		draw_circle(Vector2(pole.x, pole.y - 69.0), 2.4, Color("f0be6a"))
 	var cable := PackedVector2Array()
 	for k in 17:
 		var u := float(k) / 16.0
 		var cx := lerpf(pole_l.x, pole_r.x, u)
-		var cy := pad_y - 62.0 + sin(u * PI) * 14.0 + sin(anim_t * 1.8 + u * 4.0) * 0.8
+		var cy := pad_y - 68.0 + sin(u * PI) * 14.0 + sin(anim_t * 1.8 + u * 4.0) * 0.7
 		cable.append(Vector2(cx, cy))
-	draw_polyline(cable, Color("2e2420", 0.85), 1.0, true)
+	draw_polyline(cable, Color("2e2420", 0.88), 1.1, true)
 	var lantern_cols := [Color("ff9e4c"), Color("ffd86e"), Color("ff7864"), Color("7ceef0")]
 	for k in range(1, 16, 2):
 		var lp: Vector2 = cable[k]
-		var lc: Color = lantern_cols[(k / 2) % lantern_cols.size()]
-		var sway := sin(anim_t * 2.6 + float(k)) * 0.9
-		var lpos := lp + Vector2(sway, 3.8)
-		_draw_soft_glow(lpos, 12.0, lc, 0.28 + 0.45 * lantern_a)
-		draw_rect(Rect2(lpos.x - 2.0, lpos.y - 2.6, 4.0, 5.2), lc.lerp(Color("fff8dc"), 0.28 * lantern_a))
-		draw_rect(Rect2(lpos.x - 1.6, lpos.y - 3.0, 3.2, 0.9), Color("2c1e1c"))
-		draw_rect(Rect2(lpos.x - 1.6, lpos.y + 2.2, 3.2, 0.9), Color("2c1e1c"))
+		var idx := (k / 2) % TEX_LANTERNS.size()
+		var ltex: Texture2D = TEX_LANTERNS[idx]
+		var lc: Color = lantern_cols[idx]
+		var sway_ang := sin(anim_t * 2.2 + float(k) * 0.9) * 0.08
+		var lh := 15.5
+		var lw := lh * (float(ltex.get_width()) / maxf(1.0, float(ltex.get_height())))
+		_draw_soft_glow(lp + Vector2(sin(sway_ang) * 7.0, 8.0), 17.0, lc, 0.24 + 0.42 * lantern_a)
+		draw_set_transform(lp, sway_ang, Vector2.ONE)
+		draw_texture_rect(ltex, Rect2(-lw * 0.5, -0.5, lw, lh), false, Color(1.0, 1.0, 1.0, 0.96))
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
-	# Living Night Market cast: strolling/chatting Live2D Visitors + lively Chef!
-	# 1. Strolling Caravan Trader looping across the night market plaza
+	# Living Night Market cast: strolling/chatting Live2D Visitors + lively Chef grounded cleanly on deck!
 	var walk1_u := fposmod(anim_t * 0.048 + 0.15, 1.0)
 	var w1_going_right := walk1_u < 0.5
 	var w1_x := lerpf(192.0, 300.0, walk1_u * 2.0) if w1_going_right else lerpf(300.0, 192.0, (walk1_u - 0.5) * 2.0)
-	VisitorLive2D.draw_visitor(self, "caravan_trader", Vector2(w1_x, pad_y), 31.0, 1 if w1_going_right else -1, "walk", anim_t, 0.4, 0.0, night_f * 0.5, Color.WHITE, Game.settings.motion)
-	# 2. Cat Critic happily tasting & chatting by the right awning counter
-	VisitorLive2D.draw_visitor(self, "quest_critic", Vector2(364.0, pad_y), 30.0, -1, "talk", anim_t, 1.2, -0.4, night_f * 0.5, Color.WHITE, Game.settings.motion)
-	# 3. Starlight Jellyfish floating peacefully near the lantern pole
+	draw_rect(Rect2(w1_x - 8.5, pad_y - 0.8, 17.0, 2.0), Color("0a0e1b99"))
+	VisitorLive2D.draw_visitor(self, "caravan_trader", Vector2(w1_x, pad_y + 0.4), 31.0, 1 if w1_going_right else -1, "walk", anim_t, 0.4, 0.0, night_f * 0.5, Color.WHITE, Game.settings.motion)
+	draw_rect(Rect2(364.0 - 8.5, pad_y - 0.8, 17.0, 2.0), Color("0a0e1b99"))
+	VisitorLive2D.draw_visitor(self, "quest_critic", Vector2(364.0, pad_y + 0.4), 30.0, -1, "talk", anim_t, 1.2, -0.4, night_f * 0.5, Color.WHITE, Game.settings.motion)
 	var jf_x := 412.0 + sin(anim_t * 0.65) * 14.0
-	VisitorLive2D.draw_visitor(self, "caravan_jelly", Vector2(jf_x, pad_y), 30.0, -1 if cos(anim_t * 0.65) < 0.0 else 1, "greet", anim_t, 2.1, -0.2, night_f * 0.4, Color.WHITE, Game.settings.motion)
-	# 4. Fluff Scholar browsing by the left ramp
-	VisitorLive2D.draw_visitor(self, "quest_scholar", Vector2(226.0, pad_y), 29.0, 1, "idle", anim_t, 3.0, 0.5, night_f * 0.5, Color.WHITE, Game.settings.motion)
-	# 5. Our Live2D Chef bustling cheerfully between the diner window and greeting guests!
+	draw_rect(Rect2(jf_x - 7.5, pad_y - 0.8, 15.0, 1.8), Color("0a0e1b78"))
+	VisitorLive2D.draw_visitor(self, "caravan_jelly", Vector2(jf_x, pad_y + 0.4), 30.0, -1 if cos(anim_t * 0.65) < 0.0 else 1, "greet", anim_t, 2.1, -0.2, night_f * 0.4, Color.WHITE, Game.settings.motion)
+	draw_rect(Rect2(226.0 - 8.5, pad_y - 0.8, 17.0, 2.0), Color("0a0e1b99"))
+	VisitorLive2D.draw_visitor(self, "quest_scholar", Vector2(226.0, pad_y + 0.4), 29.0, 1, "idle", anim_t, 3.0, 0.5, night_f * 0.5, Color.WHITE, Game.settings.motion)
+	# Live2D Chef bustling cheerfully between the diner window and greeting guests!
 	var chef_cycle := fposmod(anim_t, 12.0)
 	var chef_x := 318.0
 	var chef_act := "wave"
@@ -420,6 +433,7 @@ func _draw_title() -> void:
 		chef_x = 288.0
 		chef_act = "stand"
 		chef_face = 1
+	draw_rect(Rect2(chef_x - 8.0, pad_y - 0.8, 16.0, 2.0), Color("0a0e1baa"))
 	Cast.Robot.draw(self, Vector2(chef_x, pad_y), anim_t, chef_face, chef_act, "none", 1.12, 0.0, title_look, -1.0, chef_phase)
 
 	# Warm drifting night-market fireflies / aroma motes
@@ -444,18 +458,18 @@ func _draw_apron_ground(_seed_id: int, _biome: int) -> void:
 		draw_rect(Rect2(lx - 1.5, pad_y - 0.5, 3.0, 1.0), Color(col, pulse * (0.58 + 0.35 * dusk)))
 
 
-func _draw_ship_and_pad(seed_id: int, biome: int) -> void:
+func _draw_ship_and_pad(seed_id: int, _biome: int) -> void:
 	var ship_sx := _sx(0.0)
 	var base := Vector2(ship_sx, 216.0)
 	# Warm golden under-ship ambiance pooling gently onto the girder deck
-	_draw_soft_glow(Vector2(ship_sx, 204.0), 48.0, Color("ffbe68"), 0.16 + 0.28 * dusk)
+	_draw_soft_glow(Vector2(ship_sx, 204.0), 54.0, Color("ffbe68"), 0.18 + 0.28 * dusk)
 	# Minimal brass-capped edge beacons mounted squarely ON the girder pad corners (x=72, x=408)!
 	for side in [-1, 1]:
 		var px := _sx(float(side) * SurfaceWorld.APRON_LIMIT)
 		var py := _gy(float(side) * SurfaceWorld.APRON_LIMIT, seed_id)
 		var pulse := 0.55 + 0.40 * sin(t * 3.0 + float(side))
 		draw_rect(Rect2(px - 1.5, py - 5.5, 3.0, 5.5), Color("36281c"))
-		_draw_soft_glow(Vector2(px, py - 6.0), 6.0, Color("7cf2e2"), pulse * (0.45 + 0.32 * dusk))
+		_draw_soft_glow(Vector2(px, py - 6.0), 8.0, Color("7cf2e2"), pulse * (0.45 + 0.32 * dusk))
 		draw_circle(Vector2(px, py - 6.0), 1.3, Color(Color("d8fff8"), pulse))
 	var style := Hulls.selected()
 	var seats: int = Interior.BASE_SEATS[style] + int(Game.s.shop.seats)
@@ -478,11 +492,13 @@ func _draw_visitors(surf: Dictionary, seed_id: int) -> void:
 		var action := SurfaceWorld.visitor_action(v, talking_uid)
 		var look_x := clampf((player_x - float(v.x)) / 7.5, -1.0, 1.0)
 		var facing := int(v.facing)
-		# Soft ground shadow
-		draw_rect(Rect2(vx - 9.5, vy - 0.8, 19.0, 2.2), Color("0a0e1b99"))
-		# Live2D multi-part animated alien visitor! (Countdown ring rendered crisp in native 1440x810 HD HUD)
+		# Soft grounded oval contact shadow directly under planted boots (zero hover, zero blocky bar!)
+		draw_set_transform(Vector2(vx, vy + 0.5), 0.0, Vector2(1.0, 0.24))
+		draw_circle(Vector2.ZERO, 9.5, Color("070c1878"), true, -1, true)
+		draw_circle(Vector2.ZERO, 6.0, Color("04071099"), true, -1, true)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
 		VisitorLive2D.draw_visitor(
-			self, str(v.id), Vector2(vx, vy + 1.5), 34.5,
+			self, str(v.id), Vector2(vx, vy + 0.5), 34.5,
 			facing, action, t, float(v.phase), look_x, dusk, Color.WHITE, Game.settings.motion
 		)
 
@@ -492,7 +508,10 @@ func _draw_player(surf: Dictionary, seed_id: int) -> void:
 	var py := _gy(float(surf.player_x), seed_id)
 	var facing := int(surf.get("facing", 1))
 	var sh_sc := clampf(1.0 - jump_y / 44.0, 0.42, 1.0)
-	draw_rect(Rect2(px - 8.5 * sh_sc, py - 1.0, 17.0 * sh_sc, 2.2), Color("161224bb"))
+	draw_set_transform(Vector2(px, py + 0.2), 0.0, Vector2(1.0, 0.24))
+	draw_circle(Vector2.ZERO, 9.0 * sh_sc, Color("070c1882"), true, -1, true)
+	draw_circle(Vector2.ZERO, 5.5 * sh_sc, Color("040710aa"), true, -1, true)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 	var pose := "idle"
 	var clip_phase := -1.0

@@ -152,13 +152,15 @@ func _refresh(offset := Vector2.ZERO) -> void:
 			Ink.backplate(frame,Rect2(40,196,886,590),.92)
 			Ink.backplate(frame,Rect2(944,196,456,590),.92)
 	elif page==2:
-		Ink.backplate(frame,Rect2(34,120,476,666),.92)
+		Ink.backplate(frame,Rect2(40,120,886,666),.92)
 		Ink.backplate(frame,Rect2(944,120,456,666),.92)
 	elif page==3:
 		Ink.backplate(frame,Rect2(40,120,520,666),.92)
+		Ink.backplate(frame,Rect2(576,120,352,666),.90)
 		Ink.backplate(frame,Rect2(944,120,456,666),.92)
 	else:
 		Ink.backplate(frame,Rect2(40,120,434,548),.92)
+		Ink.backplate(frame,Rect2(490,120,438,548),.90)
 		Ink.backplate(frame,Rect2(944,120,456,666),.92)
 		Ink.backplate(frame,Rect2(40,680,886,106),.90,false)
 	var has_prot:=preload("res://game/core/outfit.gd").enabled(Game.s)
@@ -205,6 +207,84 @@ func _attribute_text(id: String, level: int) -> String:
 	return str(C.ATTRS[property][level-1])+units[id]
 
 
+func _showcase_center(host: Control, chosen: String, equipment: bool) -> void:
+	var s := Game.s
+	var box := Rect2(490, 120, 438, 548)
+	var stage := UI.layer(host, box)
+	stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if equipment:
+		var gear_tool := chosen if chosen in ["drill", "pulse", "blade"] else str(s.weapon)
+		stage.draw.connect(func():
+			var cx := box.size.x * 0.5
+			var floor_y := 326.0
+			# Subtle illuminated holo-pad beneath live grounded Chef
+			stage.draw_set_transform(Vector2(cx, floor_y + 4.0), 0.0, Vector2(1.0, 0.24))
+			stage.draw_circle(Vector2.ZERO, 122.0, Color("071526e8"), true, -1, true)
+			stage.draw_arc(Vector2.ZERO, 118.0, 0.0, TAU, 64, Color("5edec866"), 3.0, true)
+			stage.draw_arc(Vector2.ZERO, 88.0, 0.0, TAU, 48, Color("f0be6a44"), 2.0, true)
+			stage.draw_set_transform_matrix(Transform2D.IDENTITY)
+			stage.draw_set_transform(Vector2(cx, floor_y + 3.0), 0.0, Vector2(1.0, 0.22))
+			stage.draw_circle(Vector2.ZERO, 52.0, Color("040a14bb"), true, -1, true)
+			stage.draw_set_transform_matrix(Transform2D.IDENTITY)
+			Cast.chef(stage, Vector2(cx, floor_y), 0.25, 1, "idle", gear_tool, 8.2)
+			# Clean header pill
+			Ink.text(stage, Vector2(20, 38), "主厨装备总览", 21, Ink.Aqua, box.size.x - 40, UI.CENTER)
+			stage.draw_rect(Rect2(24, 366, box.size.x - 48, 1), Color("2f4b66"))
+		)
+		# Crisp 2x3 core spec readout grid at bottom of center panel
+		var specs := [
+			["armor", "耐久", str(int(round(Game.attr("hp"))))],
+			["oxygen", "供氧", "%d 秒" % int(Game.attr("oxygen"))],
+			["rope", "绳长", "%d 米" % int(Game.attr("rope"))],
+			["drill", "钻速", "×" + L.number(Game.attr("drill"))],
+			["pack", "载重", "%s kg" % L.number(Game.attr("weight"))],
+			[str(s.weapon), "攻击", str(int(round(Game.attr(str(s.weapon)))))],
+		]
+		for k in specs.size():
+			var col := k % 2
+			var row := k / 2
+			var sx := 512 + col * 202
+			var sy := 502 + row * 48
+			UI.icon(host, specs[k][0], Vector2(sx + 18, sy + 20), 2.2)
+			L.label(host, specs[k][1], sx + 44, sy + 2, 68, 36, 18, Ink.Fog)
+			L.label(host, specs[k][2], sx + 106, sy + 2, 82, 36, 19, Ink.Gold if specs[k][0] == chosen else Ink.White, UI.RIGHT)
+	else:
+		var Hulls_ref = preload("res://game/art/hulls.gd")
+		var ship_tex: Texture2D = Hulls_ref.V23_SHIPS[Hulls_ref.selected()]
+		stage.draw.connect(func():
+			var cx := box.size.x * 0.5
+			Ink.text(stage, Vector2(20, 38), "%s    第 %d 站" % [s.ship_name, s.visited], 21, Ink.Aqua, box.size.x - 40, UI.CENTER)
+			# Subtle deck pad & crisp full spaceship render
+			stage.draw_set_transform(Vector2(cx, 286.0), 0.0, Vector2(1.0, 0.18))
+			stage.draw_circle(Vector2.ZERO, 165.0, Color("071526e0"), true, -1, true)
+			stage.draw_arc(Vector2.ZERO, 160.0, 0.0, TAU, 64, Color("f0be6a55"), 3.0, true)
+			stage.draw_set_transform_matrix(Transform2D.IDENTITY)
+			var dst := Rect2(22, 92, box.size.x - 44, 198)
+			var sz := ship_tex.get_size()
+			var sc := minf(dst.size.x / sz.x, dst.size.y / sz.y)
+			var draw_sz := sz * sc
+			stage.draw_texture_rect(ship_tex, Rect2(dst.get_center() - draw_sz * 0.5, draw_sz), false)
+			stage.draw_rect(Rect2(24, 344, box.size.x - 48, 1), Color("2f4b66"))
+		)
+		var seats: int = s.base_seats + int(s.shop.seats)
+		var shop_specs := [
+			["seats", "客席", "%d 席" % seats],
+			["stove", "炉灶", _attribute_text("stove", int(s.shop.stove))],
+			["hangar", "机库", _attribute_text("hangar", int(s.shop.hangar))],
+			["cook", "帮厨", _attribute_text("cook", int(s.shop.cook))],
+			["guard", "保安", _attribute_text("guard", int(s.shop.guard))],
+			["coin", "口碑", "%d / 100" % int(s.rep)],
+		]
+		for k in shop_specs.size():
+			var col := k % 2
+			var row := k / 2
+			var sx := 512 + col * 202
+			var sy := 482 + row * 52
+			UI.icon(host, shop_specs[k][0], Vector2(sx + 18, sy + 20), 2.2)
+			L.label(host, shop_specs[k][1], sx + 44, sy + 2, 68, 36, 18, Ink.Fog)
+			L.label(host, shop_specs[k][2], sx + 106, sy + 2, 82, 36, 19, Ink.Gold if shop_specs[k][0] == chosen else Ink.White, UI.RIGHT)
+
+
 func _upgrades(host: Control) -> void:
 	var equipment := page==0
 	var group: Dictionary = C.GEAR if equipment else C.SHOP
@@ -229,6 +309,7 @@ func _upgrades(host: Control) -> void:
 		else:
 			tip += "\n还缺  "+Game.cost_text(cost,true)
 		L.row(host,Rect2(EDGE-12,144+i*step,382,step-4),id,Game.item_name(id),badge,chosen==id,possible,id==s.weapon,_pick.bind(id),tip)
+	_showcase_center(host, chosen, equipment)
 	_upgrade_detail(host,chosen,int(levels[chosen]),equipment)
 	if equipment:
 		var other: String = Game.Arsenal.spare(s)
@@ -353,12 +434,13 @@ func _swap() -> void:
 func _warehouse(host: Control) -> void:
 	var key: String = pick[page]
 	var keys:=C.ITEMS.keys()
-	var start:=11 if keys.find(key)>=11 else 0
-	for i in mini(11,keys.size()-start):
-		var id: String = keys[i+start]
+	# Full 5-column grid filling the left+center 886px console cleanly — zero empty center void!
+	for i in keys.size():
+		var id: String = keys[i]
 		var n := Game.count(id)
-		L.token(host,Rect2(44+150*(i%3),142+122*(i/3),143,117),id,Game.item_name(id),n,key==id,n>0,_pick.bind(id),Game.item_tip(id))
-	L.link(host,"CargoPage",Rect2(56,635,346,48),"pack","特殊物资  ›" if start==0 else "‹  常用物资",_pick.bind(keys[11] if start==0 else keys[0]),"切换库存页",Ink.Aqua,20)
+		var col := i % 5
+		var row := i / 5
+		L.token(host,Rect2(56+170*col,138+136*row,160,126),id,Game.item_name(id),n,key==id,n>0,_pick.bind(id),Game.item_tip(id))
 	var item: Array = C.ITEMS[key]
 	L.display(host,Vector2(RIGHT+61,208),key)
 	L.label(host,item[0],RIGHT+148,159,260,60,36)
@@ -386,9 +468,9 @@ func _warehouse(host: Control) -> void:
 	var stock: Dictionary = Game.s.consumables
 	for i in C.SUPPLIES.size():
 		var supply: String = C.SUPPLIES.keys()[i]
-		var icon := UI.icon(host,supply,Vector2(EDGE+8+116*i,730),3)
+		var icon := UI.icon(host,supply,Vector2(EDGE+8+168*i,730),3)
 		UI.tip(icon,Game.item_name(supply))
-		L.label(host,"×%d" % stock[supply],EDGE+32+116*i,700,66,60,21)
+		L.label(host,"×%d" % stock[supply],EDGE+36+168*i,700,82,60,21)
 	L.link(host,"AllStock",Rect2(RIGHT,695,WIDTH,66),"pack","查看全部仓库物资",_open.bind("pack"),"查看物资与采集品    B",Ink.Aqua)
 
 
@@ -435,6 +517,57 @@ func _popup(title: String, width: float, animate: bool, right:=332.0) -> void:
 		L.appear(confirm,Vector2(-12,0))
 
 
+func _dock_center_ship(host: Control) -> void:
+	var s := Game.s
+	var box := Rect2(576, 120, 352, 666)
+	var Hulls_ref = preload("res://game/art/hulls.gd")
+	var ship_tex: Texture2D = Hulls_ref.V23_SHIPS[Hulls_ref.selected()]
+	var stage := UI.layer(host, box)
+	stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var ready := Game.can_leave()
+	var rep_ratio := clampf(float(s.repaired) / 3.0, 0.0, 1.0)
+	var fuel_ratio := clampf(float(s.fuel) / float(maxi(1, s.max_fuel)), 0.0, 1.0)
+	var clue_ratio := clampf(float(s.clues) / 3.0, 0.0, 1.0)
+	stage.draw.connect(func():
+		var cx := box.size.x * 0.5
+		Ink.text(stage, Vector2(18, 42), s.ship_name, 22, Ink.Aqua, box.size.x - 36, UI.CENTER)
+		Ink.text(stage, Vector2(18, 68), "%s    第 %d 站" % [s.planet, s.visited], 16, Ink.Fog, box.size.x - 36, UI.CENTER)
+		# Crisp landing pad halo + redesigned Spaceship
+		stage.draw_set_transform(Vector2(cx, 286.0), 0.0, Vector2(1.0, 0.18))
+		stage.draw_circle(Vector2.ZERO, 138.0, Color("071526e0"), true, -1, true)
+		stage.draw_arc(Vector2.ZERO, 134.0, 0.0, TAU, 64, Color("5edec866") if ready else Color("f0be6a55"), 3.0, true)
+		stage.draw_set_transform_matrix(Transform2D.IDENTITY)
+		var dst := Rect2(18, 108, box.size.x - 36, 180)
+		var sz := ship_tex.get_size()
+		var sc := minf(dst.size.x / sz.x, dst.size.y / sz.y)
+		var draw_sz := sz * sc
+		stage.draw_texture_rect(ship_tex, Rect2(dst.get_center() - draw_sz * 0.5, draw_sz), false)
+		stage.draw_rect(Rect2(24, 340, box.size.x - 48, 1), Color("2f4b66"))
+		# Stylized readiness gauge rows
+		var rows := [
+			["船体修复", "%d / 3" % int(s.repaired), rep_ratio, Ink.Aqua if s.repaired >= 3 else Ink.Gold],
+			["航行燃料", "%d / %d" % [int(s.fuel), int(s.max_fuel)], fuel_ratio, Ink.Aqua if s.fuel >= Game.minimum_fuel() else Ink.Gold],
+		]
+		if s.mode == "story":
+			rows.append(["古门情报", "%d / 3" % int(s.clues), clue_ratio, Ink.Aqua if s.clues >= 3 else Ink.Gold])
+		else:
+			rows.append(["餐馆口碑", "%d / 100" % int(s.rep), clampf(float(s.rep) / 100.0, 0.0, 1.0), Ink.Gold])
+		for k in rows.size():
+			var ry := 372.0 + float(k) * 68.0
+			Ink.text(stage, Vector2(28, ry + 18), rows[k][0], 18, Ink.Fog, 140.0)
+			Ink.text(stage, Vector2(160, ry + 18), rows[k][1], 18, rows[k][3], box.size.x - 188.0, UI.RIGHT)
+			var bar := Rect2(28, ry + 32, box.size.x - 56, 12)
+			stage.draw_rect(bar, Color("0b1829"))
+			stage.draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(rows[k][2]), bar.size.y)), rows[k][3])
+			stage.draw_rect(bar, Color("3c5a75"), false, 1.0)
+		# Departure status pill at bottom
+		var pill := Rect2(44, 594, box.size.x - 88, 46)
+		var st := UI.box(Color("0e2b2a") if ready else Color("172336"), Ink.Aqua if ready else Ink.Brass, 10, 1)
+		stage.draw_style_box(st, pill)
+		Ink.text(stage, Vector2(pill.position.x, pill.position.y + 30), "航行就绪" if ready else "整备检查中", 18, Ink.Aqua if ready else Ink.Gold, pill.size.x, UI.CENTER)
+	)
+
+
 func _dock(host: Control) -> void:
 	var s := Game.s
 	L.label(host,s.ship_name,EDGE,154,347,66,35)
@@ -456,16 +589,17 @@ func _dock(host: Control) -> void:
 			note=note.replace(" ×1","").replace("   ","  ")
 			if active:
 				L.label(host,["供氧 +35s","钻速 +15%","启航"][i],EDGE+214,y,100,50,19,Ink.Aqua)
-		var details := L.para(host,note,Rect2(EDGE+3,y+48,493,57),19,Ink.Pink if active and not missing.is_empty() else Ink.Fog)
+		var details := L.para(host,note,Rect2(EDGE+3,y+48,468,57),19,Ink.Pink if active and not missing.is_empty() else Ink.Fog)
 		UI.tip(details,job[1]+"\n"+Game.cost_text(job[2]))
 		if active:
 			L.link(host,"Repair",Rect2(EDGE+327,y-4,132,57),"repair","维修",_fix,job[1]+"\n所需  "+Game.cost_text(job[2]),Ink.Gold,23,missing.is_empty())
 		else:
 			L.label(host,"已修复" if done else "待修复",EDGE+298,y,123,50,20,Ink.Aqua if done else L.BLUE,UI.RIGHT)
 		if i+1<C.REPAIRS.size():
-			L.rule(host,EDGE,y+111,428)
+			L.rule(host,EDGE,y+111,454)
 	L.link(host,"Hangar",Rect2(EDGE,691,225,71),"ship","换舰与防护",_open.bind("hangar"),"前往停机坪    V")
 	L.link(host,"Restock",Rect2(325,691,179,71),"pack","材料补给",select.bind(2),"随船仓库    3",Ink.Fog,21)
+	_dock_center_ship(host)
 	L.label(host,"星际燃料",RIGHT,154,257,66,31)
 	L.label(host,"%d / %d" % [s.fuel,s.max_fuel],RIGHT+228,155,WIDTH-228,66,27,Ink.Gold,UI.RIGHT)
 	var pitch: float = float(WIDTH)/s.max_fuel

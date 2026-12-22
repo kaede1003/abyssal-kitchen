@@ -287,40 +287,35 @@ func tick(d,dt:float)->void:
 	if task.t>=CYCLE and task.hits>=2 and task.charge>=2:
 		_next(d)
 
+const TEX_BRAZIER_CYAN: Texture2D = preload("res://game/art/v23/props/brazier_cyan.png")
+const TEX_BRAZIER_GOLD: Texture2D = preload("res://game/art/v23/props/brazier_gold.png")
+const TEX_SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+
+
 func _beacon(c,at:Vector2,dt:float,complete:int)->void:
 	var lit_all:bool=complete>=ROUNDS
 	var tint:=Color("ffb75e") if lit_all else SAFE
 	var glow_col:=Color("ff9e42") if lit_all else Color("5ef2c2")
-	var bob:=roundf(1.4*sin(3.0*dt))
-	var p:=at+Vector2(0,-19+bob)
+	var bob:=sin(2.6*dt)*0.8
+	var p:=at+Vector2(0,-14+bob)
+	var pulse:=0.85+0.15*sin(dt*5.5)
+	var gr:=22.0 if lit_all else 18.0
+	c.draw_texture_rect(TEX_SOFT_GLOW,Rect2(p-Vector2(gr,gr+4.0),Vector2(gr*2.0,gr*2.0)),false,Color(glow_col,(0.48 if lit_all else 0.36)*pulse))
+	var btex:Texture2D=TEX_BRAZIER_GOLD if lit_all else TEX_BRAZIER_CYAN
+	var bh:=30.0
+	var bw:=bh*(float(btex.get_width())/maxf(1.0,float(btex.get_height())))
+	c.draw_texture_rect(btex,Rect2(p.x-bw*0.5,p.y-bh*0.64,bw,bh),false)
+	# Rising ember motes above the cauldron flame
+	for s in 3:
+		var u:=fposmod(dt*.82+float(s)*.33,1.0)
+		var sp:=p+Vector2(sin(dt*4.0+float(s)*2.4)*4.5,-10.0-u*12.0)
+		Stage.dot(c,sp,.75,Color(tint,(1.0-u)*.90))
+	# Four lit gem progress pips subtly inset along the plinth bottom
 	var ink:=Color("101325")
-	Stage.halo(c,p+Vector2(0,-2),17.0 if lit_all else 14.0,glow_col,.44 if lit_all else .30)
-	# Sculpted iron-and-brass brazier cradle floating above the opened chest.
-	var bowl:=PackedVector2Array([p+Vector2(-7,1),p+Vector2(7,1),p+Vector2(5,5),p+Vector2(-5,5)])
-	c.draw_colored_polygon(PackedVector2Array([p+Vector2(-8,0),p+Vector2(8,0),p+Vector2(6,6),p+Vector2(-6,6)]),ink)
-	c.draw_colored_polygon(bowl,Color("8d462e"))
-	c.draw_line(p+Vector2(-6,1),p+Vector2(6,1),Color("ffc776"),1.2)
-	c.draw_rect(Rect2(p+Vector2(-2,5),Vector2(4,2)),ink)
-	# Animated layered flame tongue.
-	var sway:=sin(dt*6.2)*1.1
-	var tip_y:=-9.5 if lit_all else -7.5
-	var tip_h:=tip_y-0.8*sin(dt*10.5)
-	var flame_ink:=PackedVector2Array([p+Vector2(-5.5,1),p+Vector2(-6,-3),p+Vector2(sway,tip_h-1.2),p+Vector2(6,-3),p+Vector2(5.5,1)])
-	var flame_out:=PackedVector2Array([p+Vector2(-4.5,1),p+Vector2(-4.8,-2.5),p+Vector2(sway,tip_h),p+Vector2(4.8,-2.5),p+Vector2(4.5,1)])
-	var flame_mid:=PackedVector2Array([p+Vector2(-3.0,1),p+Vector2(-3.0,-2),p+Vector2(sway*.6,tip_h+2.6),p+Vector2(3.0,-2),p+Vector2(3.0,1)])
-	c.draw_colored_polygon(flame_ink,ink)
-	c.draw_colored_polygon(flame_out,Color("ff8438") if lit_all else Color("49d6ad"))
-	c.draw_colored_polygon(flame_mid,Color("ffe078") if lit_all else Color("b4ffdf"))
-	c.draw_circle(p+Vector2(sway*.3,-1.2),1.7,Color("fffbe6"))
-	for s in 2:
-		var u:=fposmod(dt*.85+s*.5,1.0)
-		var sp:=p+Vector2(sin(dt*4.0+s*3.1)*4.0,-4.0-u*10.0)
-		Stage.dot(c,sp,.65,Color(tint,(1.0-u)*.85))
-	# Four crisp progress pips beneath the brazier.
 	for k in ROUNDS:
-		var v:=p+Vector2(-6.5+4.3*k,8.0)
-		c.draw_rect(Rect2(v-Vector2(1.5,1.5),Vector2(3.4,3.4)),ink)
-		c.draw_rect(Rect2(v-Vector2(1.0,1.0),Vector2(2.4,2.4)),tint if k<complete else Color("546978"))
+		var v:=p+Vector2(-6.0+4.0*float(k),11.0)
+		c.draw_circle(v,1.8,ink)
+		c.draw_circle(v,1.15,tint if k<complete else Color("3b4e60"))
 
 
 # Trace out from the marked gap and terminate the warning in the last

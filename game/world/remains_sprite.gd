@@ -50,78 +50,30 @@ func place(body:Dictionary,point:Vector2)->void:
 	queue_redraw()
 
 
-func _body(xf:Transform2D,fold:float,twitch:float)->void:
-	var kind:String=event.kind
-	var piv:Dictionary=Beast.Layout.BEAST_PIVOTS[kind]
-	var scale4:=xf.scaled_local(Vector2.ONE*.25)
+func _v23_corpse(xf:Transform2D,kind:String,fold:float,twitch:float)->void:
+	draw_set_transform_matrix(xf)
+	var wob:=twitch*0.09
 	match kind:
 		"crab":
-			for sign_ in [-1,1]:
-				var arm:="claw_l" if sign_==-1 else "claw_r"
-				var angle:float=sign_*(.66*fold-.34*twitch)
-				var pose:=Beast._pivot(Transform2D.IDENTITY,piv[arm],angle,Vector2.ONE,Vector2(0,6.*fold))
-				Beast._part(self,scale4,"crab_"+arm,pose,ink)
-			Beast._part(self,scale4,"crab_body",Transform2D.IDENTITY,ink)
-		"bat":
-			for sign_ in [-1,1]:
-				var key:="wing_l" if sign_==-1 else "wing_r"
-				var angle:float=sign_*(-.42*fold+.43*twitch)
-				var pose:=Beast._pivot(Transform2D.IDENTITY,piv[key],angle,Vector2(1.-fold*.60,1.-fold*.34),Vector2(-sign_*6.,3.)*fold)
-				Beast._part(self,scale4,"bat_"+key,pose,ink)
-			Beast._part(self,scale4,"bat_body",Transform2D.IDENTITY,ink)
+			var sz:=29.0
+			draw_set_transform_matrix(xf * Transform2D(wob, Vector2(1.0 + fold * 0.08, 1.0 - fold * 0.14), 0.0, Vector2.ZERO))
+			draw_texture_rect_region(Beast.V23_CRAB_STRIP, Rect2(-sz * 0.5, -sz * 0.86, sz, sz), Rect2(0.0, 0.0, 280.0, 280.0), ink)
+		"bat", "moth":
+			var sz:=27.0
+			draw_set_transform_matrix(xf * Transform2D(wob, Vector2(1.0 - fold * 0.14, 1.0 - fold * 0.18), 0.0, Vector2.ZERO))
+			draw_texture_rect_region(Beast.V23_MOTH_STRIP, Rect2(-sz * 0.5, -sz * 0.82, sz, sz), Rect2(0.0, 0.0, 280.0, 280.0), ink)
 		"slime":
-			var pose:=Beast._pivot(Transform2D.IDENTITY,piv.drop,fold*.77+.26*twitch,Vector2.ONE,Vector2(0,10)*fold)
-			Beast._part(self,scale4,"slime_drop",pose,ink)
-			Beast._part(self,scale4,"slime_body",Transform2D.IDENTITY,ink)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-
-
-func _golem(root:Vector2,stretch:Vector2,fold:float)->void:
-	# Settle as separate stone masses. Each fist rolls to its own stop,
-	# the chest topples between them, then the head drops onto the rubble.
-	var lean:=signf(event.turn*event.side)
-	var base:=Transform2D(0.,Vector2(event.side,1)*event.scale*stretch*.25,0.,root)
-	for side:float in [-1.,1.]:
-		var key:="golem_arm_l" if side<0 else "golem_arm_r"
-		var pivot:=Vector2(-33,-49) if side<0 else Vector2(34,-46)
-		var roll:=smoothstep(.04,.83 if lean==side else 1.,fold)
-		var dx:float=side*(4.+7.*sin(PI*roll))
-		var arc:=Vector2(dx,-18.6-pivot.y)*roll
-		var arm:=Beast._pivot(Transform2D.IDENTITY,pivot,-side*1.53*roll,Vector2.ONE,arc)
-		Beast._part(self,base,key,arm,ink)
-	var torso:=Beast._pivot(Transform2D.IDENTITY,Vector2(2,-29),event.turn*event.side*fold,
-		Vector2(1.-fold*.17,1.),Vector2(-4.*lean,3.)*fold+Vector2.UP*sin(PI*fold)*9.)
-	Beast._part(self,base,"golem_body",torso,ink)
-	var drop:=smoothstep(.12,.60,event.age) if motion else 1.
-	var shift:=Vector2(26.*lean,22.)*drop+Vector2.UP*sin(PI*drop)*8.
-	var skull:=Beast._pivot(Transform2D.IDENTITY,Vector2(2,-74),lean*.67*drop,Vector2.ONE,shift)
-	Beast._part(self,base,"golem_head",skull,ink)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-
-
-func _mole(xf:Transform2D,twitch:float)->void:
-	draw_set_transform_matrix(xf.scaled_local(Vector2(-.246,.246)))
-	draw_texture(Mole,Vector2(-58,-96),ink)
-	if motion and event.age<.46:
-		for j in 2:
-			var root:=Vector2(-28,-30) if j==0 else Vector2(15,-27)
-			var tip:=Vector2(-48,-9) if j==0 else Vector2(1,-3)
-			var at:=root.lerp(tip,.5+.4*twitch)
-			draw_line(at-Vector2(4,2),at+Vector2(4,2),Color(WARM,1.-event.age/.46),3.)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-
-
-func _hound(feet:Vector2,angle:float,stretch:Vector2,recoil:float,fold:float)->void:
-	# Jaw opens on recoil. Tuck the paws beneath the rotating trunk.
-	var src:Rect2=Hound.Shapes.AREAS[107]
-	var top:=Vector2(-12,-17)
-	draw_set_transform(feet,angle,Vector2(-event.side,1)*stretch*event.scale)
-	for i in 4:
-		var tuck:=Vector2((1.5-i)*.8,-3.)*fold
-		Hound._slice(self,src,top,Rect2(15+i*15,48,15,20),ink,tuck)
-	Hound._slice(self,src,top,Rect2(0,0,96,37),ink)
-	Hound._slice(self,src,top,Rect2(0,37,33,11),ink,Vector2(0,2.1*recoil))
-	Hound._slice(self,src,top,Rect2(33,37,63,11),ink)
+			var sz:=26.0
+			draw_texture_rect(Beast.V23_SLIME_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, ink)
+		"golem":
+			var sz:=34.0
+			draw_texture_rect(Beast.V23_GOLEM_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, ink)
+		"hound":
+			var sz:=30.0
+			draw_texture_rect(Beast.V23_HOUND_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, ink)
+		_:
+			var sz:=25.0
+			draw_texture_rect(Beast.V23_GECKO_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, ink)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -145,9 +97,6 @@ func _pose()->void:
 		recoil=0.
 	var stretch:=Vector2(1.+squash,1.-squash)
 	var root:=Vector2(0.,event.radius)
-	if kind=="golem":
-		_golem(root,stretch,fold)
-		return
 	if kind=="slime":stretch*=Vector2(1.+fold*.36,1.-fold*.5)
 	if kind=="mole":stretch.x*=1.-fold*.2
 	var offset:=root-Vector2(0.,(lerpf(8.,event.pivot,fold)+1.45*sin(PI*fold))*s)
@@ -155,12 +104,9 @@ func _pose()->void:
 	if kind=="slime":feet=root
 	if kind in Native.KINDS:
 		Native.body(self,feet,kind,event.side,angle,s,ink)
-	elif kind=="hound":
-		_hound(feet,angle,stretch,recoil,fold)
 	else:
 		var xf:=Transform2D(angle,Vector2(s*event.side,s)*stretch,0.,feet)
-		if kind=="mole":_mole(xf,twitch)
-		else:_body(xf,fold,twitch)
+		_v23_corpse(xf,kind,fold,twitch)
 
 
 func _dust(at:Vector2,age:float,r:float,col:Color,underwater:bool)->void:

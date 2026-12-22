@@ -590,22 +590,25 @@ static func draw_destiny(c: CanvasItem, rect: Rect2, room: Dictionary, t: float,
 		draw_portal(c, rift_pos, t, Color("7b6cff"), Color("55f6ff"), not room.state.get("rift_cleared", false))
 
 
+const TEX_PORTAL_ARCH: Texture2D = preload("res://game/art/v23/props/portal_arch.png")
+const TEX_SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+
+
 static func draw_portal(c: CanvasItem, at: Vector2, t: float, outer_col: Color, inner_col: Color, active: bool) -> void:
 	var pulse := 0.5 + 0.5 * sin(t * 3.8)
-	var r := 16.0 if active else 12.0
-	_glow(c, at, r * 2.2, outer_col, 0.28 + pulse * 0.12 if active else 0.12)
-	c.draw_circle(at, r, Color("09061a", 0.92))
+	var glow_r := 36.0 if active else 22.0
+	c.draw_texture_rect(TEX_SOFT_GLOW, Rect2(at - Vector2(glow_r, glow_r + 6.0), Vector2(glow_r * 2.0, glow_r * 2.0)), false, Color(outer_col, (0.48 + pulse * 0.18) if active else 0.18))
+	var ph := 42.0
+	var pw := ph * (float(TEX_PORTAL_ARCH.get_width()) / maxf(1.0, float(TEX_PORTAL_ARCH.get_height())))
+	var tint := Color.WHITE if active else Color(0.55, 0.62, 0.75, 0.85)
+	c.draw_texture_rect(TEX_PORTAL_ARCH, Rect2(at.x - pw * 0.5, at.y - ph * 0.72, pw, ph), false, tint)
 	if active:
-		c.draw_arc(at, r + 2.0, t * 1.6, t * 1.6 + PI * 1.45, 28, outer_col, 2.0, true)
-		c.draw_arc(at, r - 1.5, -t * 2.3, -t * 2.3 + PI * 1.35, 24, inner_col, 1.5, true)
-		c.draw_arc(at, r * 0.58, t * 3.4, t * 3.4 + PI * 1.15, 18, Color("e6ffff", 0.85), 1.1, true)
+		var vc := at + Vector2(0.0, -ph * 0.22)
 		for k in 8:
-			var ang := t * 2.1 + k * TAU / 8.0
-			var dist := r * (1.28 - fposmod(t * 0.75 + k * 0.125, 1.0) * 0.95)
-			var mp := at + Vector2.from_angle(ang) * dist
+			var ang := t * 2.1 + float(k) * TAU / 8.0
+			var dist := 16.0 * (1.15 - fposmod(t * 0.75 + float(k) * 0.125, 1.0) * 0.85)
+			var mp := vc + Vector2.from_angle(ang) * dist
 			_spot(c, mp - Vector2(0.8, 0.8), inner_col if k % 2 == 0 else Color("f6eaff"), 1.6)
-	else:
-		c.draw_arc(at, r, 0.0, TAU, 24, Color(outer_col, 0.45), 1.2, true)
 
 
 

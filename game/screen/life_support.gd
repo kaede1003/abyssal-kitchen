@@ -32,8 +32,6 @@ func _ready()->void:
 	Ink.backplate(self,Rect2(38,34,1364,84),.90,false)
 	L.label(self,"战备",102,43,170,66,36,Ink.Gold)
 	UI.icon(self,"blade",Vector2(69,76),4.1)
-	L.link(self,"Protection",Rect2(1124,45,186,60),"armor","井下防护",protection.emit,
-		"返回井下防护    U",Ink.Fog,23)
 	Dial.key(self,"close",Rect2(1328,44,57,59),handle_back,
 		"返回防护台    Esc" if from_bench else "返回营地    Esc","","plain",1.22)
 	station=UI.layer(self,Rect2(0,122,683,418))
@@ -99,52 +97,67 @@ func _toggle()->void:
 func _display()->void:
 	var c:=station
 	var t:=clock
-	var tint:Color=COLORS[selected]
+	var active:=Support.slot(Game.s)
+	var equipped:=active>=0
+	var tint:Color=COLORS[active] if equipped else Color("5c7894")
+	var pad_tint:Color=COLORS[selected] if equipped else Color("4a6b86")
 	var floor_at:=Vector2(323,331)
 	var center:=Vector2(475,166)
 	var sheen:=flash*2. if Game.settings.motion else 0.
 	L._glow(c,Vector2(319,203),287,Color(DEEP,.82))
-	L._glow(c,Vector2(286,236),169,Color(tint,.21))
-	# The inspection lift and the socket share one electrical circuit.
+	L._glow(c,Vector2(286,236),169,Color(pad_tint,.19 if equipped else .10))
+	# Inspection lift and shared battle-kit socket circuit
 	c.draw_set_transform(floor_at,0.,Vector2(1,.24))
 	for part in [[39.,DEEP],[25.,STEEL],[17.,Color("1d3045")],[0.,DEEP]]:
 		c.draw_circle(Vector2(0,part[0]),201,part[1],true,-1,true)
-	c.draw_arc(Vector2.ZERO,189,0.,TAU,96,tint,4.,true)
+	c.draw_arc(Vector2.ZERO,189,0.,TAU,96,pad_tint,4.,true)
 	for j in 8:
-		var a:=j*PI/4.+t*.23
-		c.draw_arc(Vector2.ZERO,169,a,a+.34,14,Color(tint,.5),6.,true)
+		var a:=j*PI/4.+t*(.23 if equipped else .06)
+		c.draw_arc(Vector2.ZERO,169,a,a+.34,14,Color(pad_tint,.50 if equipped else .24),6.,true)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
-	# Two glints travelling along the cable lead the eye to the kit.
+	# Power cable: unpowered slate when empty, energized with gliding beads when equipped!
 	var wire:=PackedVector2Array([Vector2(411,330),Vector2(446,330),Vector2(475,301),center])
-	c.draw_polyline(wire,Color(DEEP,.8),7.)
-	c.draw_polyline(wire,Color(tint,.45),2.)
-	for k in 2:
-		var a:=fposmod(t*.97+k*.5,1.)
-		var bead:=Vector2(475,301-a*42.)
-		L._diamond(c,bead,3.5,Color(tint,sin(a*PI)))
+	c.draw_polyline(wire,Color(DEEP,.82),7.)
+	c.draw_polyline(wire,Color(tint,.55 if equipped else .28),2.)
+	if equipped:
+		for k in 2:
+			var a:=fposmod(t*.97+k*.5,1.)
+			var bead:=Vector2(475,301-a*42.)
+			L._diamond(c,bead,3.5,Color(tint,sin(a*PI)))
 	for k in 6:
 		var p:=Vector2(180+52*k,358+floorf(15.*sin(k*PI/5.)))
 		c.draw_rect(Rect2(p-Vector2(10,3),Vector2(20,6)),DEEP)
-		c.draw_rect(Rect2(p-Vector2(8,2),Vector2(16,3)),Color(tint,.64+.29*sin(t*1.8-k)))
-	L._glow(c,Vector2(260,336),97,Color(tint,.17))
+		c.draw_rect(Rect2(p-Vector2(8,2),Vector2(16,3)),Color(pad_tint,(.64+.29*sin(t*1.8-k)) if equipped else .26))
+	L._glow(c,Vector2(260,336),97,Color(pad_tint,.17))
 	c.draw_set_transform(Vector2(260,338),0.,Vector2(1,.19))
 	c.draw_circle(Vector2.ZERO,62,Color("050b18db"),true,-1,true)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	Cast.chef(c,Vector2(260,337),t,1,"idle","none",7.9)
-	L._glow(c,center,176,Color(tint,.31+sheen*.28))
-	c.draw_circle(center,94,Color("0c1e35ed"),true,-1,true)
-	c.draw_arc(center,92,0.,TAU,86,Color(tint,.67),2.,true)
-	for k in 3:
-		var offset:=TAU*k/3.+t*.23
-		c.draw_arc(center,103,offset,offset+1.31,26,tint,2.2,true)
-		L._diamond(c,center+Vector2.from_angle(offset)*103,5,tint)
-	for k in 10:
-		var progress:=fposmod(t*.38+k*.71,1.)
-		var pos:=Vector2(475+sin(k*2.4)*65.,317-progress*86)
-		L._diamond(c,pos,2.+k%2,Color(tint,sin(PI*progress)*.85))
-	if sheen>0.:
-		c.draw_arc(center,109+(1.-sheen)*56.,0.,TAU,72,Color(tint,sheen*.7),3.,true)
-	Cast.item(c,center+Vector2(0,roundf(sin(2.3*t)*4.)),Support.ICONS[selected],10.7)
+	# Central Battle Kit Socket: strictly EMPTY when unequipped, illuminated with equipped module when active!
+	if equipped:
+		L._glow(c,center,176,Color(tint,.34+sheen*.28))
+		c.draw_circle(center,94,Color("0c1e35ed"),true,-1,true)
+		c.draw_arc(center,92,0.,TAU,86,Color(tint,.72),2.2,true)
+		for k in 3:
+			var offset:=TAU*k/3.+t*.23
+			c.draw_arc(center,103,offset,offset+1.31,26,tint,2.2,true)
+			L._diamond(c,center+Vector2.from_angle(offset)*103,5,tint)
+		for k in 10:
+			var progress:=fposmod(t*.38+k*.71,1.)
+			var pos:=Vector2(475+sin(k*2.4)*65.,317-progress*86)
+			L._diamond(c,pos,2.+k%2,Color(tint,sin(PI*progress)*.85))
+		if sheen>0.:
+			c.draw_arc(center,109+(1.-sheen)*56.,0.,TAU,72,Color(tint,sheen*.7),3.,true)
+		Cast.item(c,center+Vector2(0,roundf(sin(2.3*t)*4.)),Support.ICONS[active],10.7)
+	else:
+		c.draw_circle(center,94,Color("071222ee"),true,-1,true)
+		c.draw_arc(center,92,0.,TAU,86,Color("3c556e"),1.8,true)
+		for k in 12:
+			var a0:=TAU*float(k)/12.0
+			c.draw_arc(center,72,a0,a0+0.30,10,Color("38526a",0.65),1.8,true)
+		c.draw_circle(center,36,Color("050d1ae6"),true,-1,true)
+		c.draw_arc(center,36,0.,TAU,32,Color("324a62",0.6),1.2,true)
+		Ink.text(c,Vector2(center.x-68,center.y+8),"未装配",20,Color("7390aa"),136,UI.CENTER)
 
 
 func _module(b:Button,i:int)->void:
@@ -177,12 +190,12 @@ func _refresh()->void:
 	var rank:=Support.rank(Game.s,selected)
 	var active:=Support.slot(Game.s)
 	var tone:Color=COLORS[selected]
-	var word:String="仅可装配一件" if active<0 else "使用中  "+Support.NAMES[active]+" "+RANKS[Support.rank(Game.s,active)]
-	var socket:=L.label(details,word,225,47,435,62,22,Ink.Aqua)
+	var word:String="战备槽空闲" if active<0 else "使用中  "+Support.NAMES[active]+" "+RANKS[Support.rank(Game.s,active)]
+	var socket:=L.label(details,word,225,47,435,62,22,Ink.Aqua if active>=0 else Ink.Fog)
 	socket.name="Socket"
 	UI.tip(socket,"任一时刻只装一件。切换免费，保留所有已制作的战备。")
-	UI.icon(details,"coin",Vector2(913,76),3.3)
-	L.label(details,str(Game.s.credits),947,48,175,58,26 if Game.s.credits<100000000 else 20,Ink.Gold)
+	UI.icon(details,"coin",Vector2(1100,76),3.3)
+	L.label(details,str(Game.s.credits),1134,48,175,58,26 if Game.s.credits<100000000 else 20,Ink.Gold)
 	for i in 3:
 		var hint:String=Support.NAMES[i]+"    ← →\n"+Support.tip(i,maxi(1,Support.rank(Game.s,i)))
 		UI.tip(buttons[i],hint)
