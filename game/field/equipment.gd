@@ -1,8 +1,10 @@
 extends Control
-## Unified Character Equipment, Upgrade, Weapon/Module & Gem Socketing Console.
-## Consolidates all gear inspection, surface upgrades, weapon/module loadout,
-## descent kit selection, and weapon gem socketing into one clean dark-slate screen
-## (removing the bloated standalone Armory popup).
+## Unified Character Equipment, Surface Upgrade & Composable Weapon Gem Socket Console.
+## - Mode 0 (装备强化): Clean core equipment inspection & inline surface upgrading (NO gem panel).
+## - Mode 1 (武器配件): Weapons (distinct 3..5 circular gem sockets per weapon + lightweight bag gem
+##   popover picker — shows "空" when empty!) & combat modules.
+## - Right rail: concise 3 tabs (人物, 背包, 成就) — NO redundant 造型 shortcut (click Chef directly).
+## - Center stage: autonomous random action + 10s grounded idle loop (NO hover tool swap, NO bottom hint pill).
 signal closed
 signal navigate(section: String)
 
@@ -25,19 +27,17 @@ const TABS := [
 	["chef", "cook", "人物", "C"],
 	["pack", "pack", "背包", "B"],
 	["medals", "achievement", "成就", "H"],
-	["outfit", "", "造型", ""],
 ]
 
 const GOLD := Color("f5c469")
 const MINT := Color("69e8d3")
-const PAPER := Color("f6ebd2")
+const PAPER := Color("fff8e8")
 const FOG := Color("9bb4cc")
 const PINK := Color("ff8e7a")
-const INK := Color("0a1322")
 const WEAPON := 2
 
-const STAGE_PIVOT := Vector2(670.0, 608.0)
-const CHEF_SCALE := 9.6
+const STAGE_PIVOT := Vector2(670.0, 620.0)
+const CHEF_SCALE := 9.8
 
 # Autonomous showcase actions: [action, gear_override, duration_s]
 const AUTO_SHOWS := [
@@ -49,16 +49,32 @@ const AUTO_SHOWS := [
 ]
 const IDLE_WAIT := 10.0
 
+const MAX_CIRCLES := 5
+const PICKER_RECT := Rect2(906, 388, 396, 382)
+const PICKER_PER_PAGE := 9
+
 var underground := false
 var mode := 0 # 0 = 装备强化, 1 = 武器配件
-var selected := WEAPON # index into IDS when mode==0
-var selected_arm := "" # weapon or module id when mode==1
+var selected := WEAPON
+var selected_arm := ""
 var buttons := {}
 var _time := 0.0
 var _closing := false
 var _last := []
 var _feedback := ""
 var _feedback_t := 0.0
+
+# Lightweight floating gem picker state (anchored under circular sockets on Mode 1)
+var _picker_slot := -1
+var _picker_page := 0
+var _picker_items: Array[String] = []
+var _picker_layer: Control
+var _picker_btns: Array[Button] = []
+var _picker_backdrop: Button
+var _picker_unequip: Button
+var _picker_close: Button
+var _picker_prev: Button
+var _picker_next: Button
 
 # Autonomous random showcase loop (ZERO mouse-hover gear swap, ZERO cursor turning!)
 var _show_idx := -1
@@ -80,6 +96,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_rng.randomize()
+	Gems._ensure()
 	if selected_arm.is_empty():
 		selected_arm = str(Game.s.weapon)
 	_hero = UI.layer(self)
@@ -90,6 +107,7 @@ func _ready() -> void:
 	_hero.draw.connect(_draw_hero)
 	draw.connect(_hero.queue_redraw)
 	_build_buttons()
+	_build_picker_overlay()
 	refresh()
 
 
@@ -104,19 +122,18 @@ func _build_buttons() -> void:
 	_button("mode_arms", Rect2(386, 30, 152, 48), _set_mode.bind(1), "武器与战斗配件")
 	_button("close", Rect2(1344, 24, 66, 66), handle_back, "关闭    Esc")
 
-	# Right vertical rail (concise 4 items on surface, 3 underground — NO Armory / NO Upgrade clutter!)
-	var rail_count := 3 if underground else TABS.size()
-	for i in rail_count:
+	# Right vertical rail (concise 3 items ONLY: 人物, 背包, 成就 — NO redundant 造型 button!)
+	for i in TABS.size():
 		var tab: Array = TABS[i]
-		var hint: String = ["人物装备    C", "背包    B", "成就    H", "更改主厨造型"][i]
-		_button("go_" + tab[0], Rect2(1338, 126 + i * 102, 82, 92), _jump.bind(tab[0]), hint)
-		buttons["go_" + tab[0]].accessibility_name = tab[2]
+		var hint: String = ["人物装备    C", "背包    B", "成就    H"][i]
+		_button("go_" + str(tab[0]), Rect2(1338, 126 + i * 102, 82, 92), _jump.bind(str(tab[0])), hint)
+		buttons["go_" + str(tab[0])].accessibility_name = str(tab[2])
 
-	# Left column buttons — Mode 0: 6 core equipment rows
+	# Left column — Mode 0: 6 core equipment rows
 	for i in IDS.size():
 		_button(IDS[i], Rect2(54, 156 + i * 74, 376, 66), _choose_gear.bind(i), "")
 
-	# Left column buttons — Mode 1: 5 weapons + 4 modules
+	# Left column — Mode 1: 5 weapons + 4 modules
 	for i in Gear.WEAPONS.size():
 		var wid: String = Gear.WEAPONS[i]
 		_button("arm_" + wid, Rect2(54, 156 + i * 68, 376, 60), _choose_arm.bind(wid), "")
@@ -126,7 +143,7 @@ func _build_buttons() -> void:
 		var row := i / 2
 		_button("arm_" + pid, Rect2(54 + col * 192, 540 + row * 112, 184, 102), _choose_arm.bind(pid), "")
 
-	# Center column: Kit selector (cleanly ABOVE Chef head — zero text overlap!) & click portrait for Outfit
+	# Center column: Kit selector (cleanly ABOVE Chef's tall hat!) + click Chef portrait for Outfit
 	if Kit.available(Game.s):
 		_button("kit", Rect2(526, 126, 288, 52), _cycle_kit.bind(1), "")
 		if not underground and Kit.can_change(Game.s):
@@ -134,24 +151,58 @@ func _build_buttons() -> void:
 			_button("kit_right", Rect2(816, 126, 44, 52), _cycle_kit.bind(1), "")
 		else:
 			buttons.kit.mouse_default_cursor_shape = Control.CURSOR_HELP
-	_button("portrait", Rect2(536, 300, 268, 330), _portrait_pressed, "点击播放演示动作" if underground else "更改主厨造型")
+	_button("portrait", Rect2(536, 300, 268, 348), _portrait_pressed, "点击播放演示动作" if underground else "点击主厨更换造型")
 
-	# Right column top: inline Upgrade / Build & Equip Main / Spare / Toggle Module
-	# Rects are dynamically arranged on the single action row y=336..388 in refresh() so they NEVER overlap material costs!
-	_button("upgrade", Rect2(912, 336, 384, 52), _do_upgrade, "强化装备")
-	_button("equip_main", Rect2(912, 336, 102, 52), _equip_selected.bind(false), "设为主手武器")
-	_button("equip_spare", Rect2(1022, 336, 102, 52), _equip_selected.bind(true), "设为副手武器")
+	# Right column: up to 5 circular weapon gem sockets (Mode 1 unlocked weapon ONLY!)
+	for i in MAX_CIRCLES:
+		_button("gem_circle_" + str(i), Rect2(912 + i * 74, 294, 58, 58), _open_picker.bind(i), "点击镶嵌或更换宝石")
 
-	# Right column bottom: Integrated Weapon Gem Socketing (2 active slots + swap + clear + 6 gem cards)
-	_button("gem_slot_0", Rect2(912, 474, 134, 62), _remove_gem.bind(0), "取下触发槽宝石")
-	_button("gem_swap", Rect2(1054, 484, 44, 42), _swap_gems, "交换宝石顺序")
-	_button("gem_slot_1", Rect2(1106, 474, 134, 62), _remove_gem.bind(1), "取下效果槽宝石")
-	_button("gem_clear", Rect2(1248, 484, 48, 42), _clear_gems, "清空当前武器宝石")
-	for i in Gems.IDS.size():
-		var gid: String = Gems.IDS[i]
+	# Right column action buttons (positioned dynamically in refresh() — zero overlap with costs!)
+	_button("upgrade", Rect2(912, 448, 384, 54), _do_upgrade, "强化装备")
+	_button("equip_main", Rect2(912, 448, 102, 54), _equip_selected.bind(false), "设为主手武器")
+	_button("equip_spare", Rect2(1022, 448, 102, 54), _equip_selected.bind(true), "设为副手武器")
+
+
+func _build_picker_overlay() -> void:
+	_picker_layer = Control.new()
+	_picker_layer.name = "GemPickerPopover"
+	_picker_layer.visible = false
+	_picker_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_picker_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	UI.place(self, _picker_layer, UI.RECT, Control.MOUSE_FILTER_STOP)
+	_picker_layer.draw.connect(_draw_picker)
+
+	# Fullscreen transparent click-outside dismissal layer behind the popover card
+	_picker_backdrop = _make_bare_btn(_picker_layer, UI.RECT, _close_picker, "")
+	_picker_backdrop.mouse_default_cursor_shape = Control.CURSOR_ARROW
+
+	_picker_close = _make_bare_btn(_picker_layer, Rect2(PICKER_RECT.end.x - 42, PICKER_RECT.position.y + 10, 32, 32), _close_picker, "关闭")
+	_picker_unequip = _make_bare_btn(_picker_layer, Rect2(PICKER_RECT.end.x - 122, PICKER_RECT.position.y + 10, 74, 32), _picker_clear_slot, "卸下当前槽位宝石")
+	_picker_prev = _make_bare_btn(_picker_layer, Rect2(PICKER_RECT.position.x + 16, PICKER_RECT.end.y - 42, 68, 30), _picker_turn.bind(-1), "上一页")
+	_picker_next = _make_bare_btn(_picker_layer, Rect2(PICKER_RECT.end.x - 84, PICKER_RECT.end.y - 42, 68, 30), _picker_turn.bind(1), "下一页")
+
+	_picker_btns.clear()
+	for i in PICKER_PER_PAGE:
 		var col := i % 3
 		var row := i / 3
-		_button("gem_" + gid, Rect2(912 + col * 130, 588 + row * 90, 122, 82), _pick_gem.bind(gid), "")
+		var br := Rect2(PICKER_RECT.position.x + 14 + col * 124, PICKER_RECT.position.y + 56 + row * 94, 118, 86)
+		var b := _make_bare_btn(_picker_layer, br, _picker_choose.bind(i), "")
+		_picker_btns.append(b)
+
+
+func _make_bare_btn(parent: Control, box: Rect2, action: Callable, tip: String) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.pressed.connect(action)
+	b.mouse_entered.connect(_picker_layer.queue_redraw)
+	b.mouse_exited.connect(_picker_layer.queue_redraw)
+	UI.place(parent, b, box, Control.MOUSE_FILTER_STOP)
+	if not tip.is_empty():
+		UI.tip(b, tip)
+	return b
 
 
 func _button(key: String, box: Rect2, action: Callable, tip: String) -> void:
@@ -203,14 +254,20 @@ func _active_id() -> String:
 	return _gear(selected) if mode == 0 else selected_arm
 
 
-func _gem_weapon() -> String:
-	if mode == 1 and selected_arm in Gear.WEAPONS and Gear.level(Game.s, selected_arm) > 0:
-		return selected_arm
-	return str(Game.s.weapon)
+func _showing_sockets() -> bool:
+	return mode == 1 and selected_arm in Gear.WEAPONS and Gear.level(Game.s, selected_arm) > 0
+
+
+func _socket_center(index: int, total: int) -> Vector2:
+	# Distribute 3, 4, or 5 circular sockets evenly across right panel inner width (x=912..1296, center=1104)!
+	var step := 94.0 if total <= 3 else (82.0 if total == 4 else 76.0)
+	var span := step * float(total - 1)
+	var start_x := 1104.0 - span * 0.5
+	return Vector2(start_x + float(index) * step, 322.0)
 
 
 func _state() -> Array:
-	var key := [Game.s.weapon, Gear.spare(Game.s), Game.s.get("hull", 0), Game.s.get("look", 0), Kit.current(Game.s), Game.s.credits, Game.s.modules.duplicate(), Gems.installed(Game.s, _gem_weapon())]
+	var key := [Game.s.weapon, Gear.spare(Game.s), Game.s.get("hull", 0), Game.s.get("look", 0), Kit.current(Game.s), Game.s.credits, Game.s.modules.duplicate(), Gems.installed(Game.s, selected_arm if selected_arm in Gear.WEAPONS else str(Game.s.weapon))]
 	for id in Game.s.gear:
 		key.append(Game.s.gear[id])
 	return key
@@ -237,7 +294,7 @@ func refresh() -> void:
 		var b: Button = buttons["arm_" + wid]
 		b.visible = not is_gear
 		var lv := Gear.level(Game.s, wid)
-		var tag := "图纸" if lv == 0 else "%d 级" % lv
+		var tag := "图纸" if lv == 0 else "%d 级 · %d 槽" % [lv, Gems.max_slots(wid)]
 		var ammo := Gear.Magazines.tip(Game.s, wid)
 		UI.tip(b, "%s  %s\n%s%s" % [Gear.LABELS[wid], tag, Gear.DESCRIPTIONS[wid], ("\n" + ammo) if not ammo.is_empty() else ""])
 	for pid in Gear.PARTS:
@@ -247,11 +304,28 @@ func refresh() -> void:
 		var tag := "图纸" if lv == 0 else "%d 级" % lv
 		UI.tip(b, "%s  %s\n%s" % [Gear.LABELS[pid], tag, Gear.DESCRIPTIONS[pid]])
 
-	# Detail panel action buttons
+	# Circular weapon gem sockets (strictly visible ONLY in Mode 1 for unlocked weapons!)
+	var show_sock := _showing_sockets()
+	var scount := Gems.max_slots(selected_arm) if show_sock else 0
+	var fitted := Gems.installed(Game.s, selected_arm) if show_sock else []
+	for i in MAX_CIRCLES:
+		var b: Button = buttons["gem_circle_" + str(i)]
+		b.visible = show_sock and i < scount
+		if b.visible:
+			var sc := _socket_center(i, scount)
+			_place_btn(b, Rect2(sc - Vector2(29.0, 29.0), Vector2(58.0, 58.0)))
+			if i < fitted.size():
+				var gid: String = fitted[i]
+				UI.tip(b, "%s  (%s)\n%s\n点击更换或卸下" % [Gems.label(gid), Gems.CAT_LABELS.get(Gems.category(gid), ""), Gems.description(gid)])
+			else:
+				UI.tip(b, "宝石槽位 %d（空）\n点击从背包中选择宝石镶嵌" % (i + 1))
+
+	# Detail panel action buttons (positioned below circular sockets in Mode 1, or compact in Mode 0!)
 	var cur := _active_id()
 	var lv := Gear.level(Game.s, cur) if (cur in Gear.WEAPONS or cur in Gear.PARTS) else int(Game.s.gear.get(cur, 1))
 	var cost := Game.upgrade_cost(cur)
 	var can_up := not underground and not cost.is_empty() and Game.has(cost)
+	var action_y := 456.0 if show_sock else 348.0
 	buttons.upgrade.visible = not underground and not cost.is_empty()
 	buttons.upgrade.disabled = not can_up
 	if buttons.upgrade.visible:
@@ -265,44 +339,113 @@ func refresh() -> void:
 	buttons.equip_spare.visible = (mode == 1) and lv > 0 and is_wep
 	if buttons.equip_main.visible and buttons.equip_spare.visible:
 		if buttons.upgrade.visible:
-			_place_btn(buttons.equip_main, Rect2(912, 336, 102, 52))
-			_place_btn(buttons.equip_spare, Rect2(1022, 336, 102, 52))
-			_place_btn(buttons.upgrade, Rect2(1132, 336, 164, 52))
+			_place_btn(buttons.equip_main, Rect2(912, action_y, 102, 52))
+			_place_btn(buttons.equip_spare, Rect2(1022, action_y, 102, 52))
+			_place_btn(buttons.upgrade, Rect2(1132, action_y, 164, 52))
 		else:
-			_place_btn(buttons.equip_main, Rect2(912, 336, 188, 52))
-			_place_btn(buttons.equip_spare, Rect2(1108, 336, 188, 52))
+			_place_btn(buttons.equip_main, Rect2(912, action_y, 188, 52))
+			_place_btn(buttons.equip_spare, Rect2(1108, action_y, 188, 52))
 	elif buttons.equip_main.visible:
 		if buttons.upgrade.visible:
-			_place_btn(buttons.equip_main, Rect2(912, 336, 186, 52))
-			_place_btn(buttons.upgrade, Rect2(1106, 336, 190, 52))
+			_place_btn(buttons.equip_main, Rect2(912, action_y, 186, 52))
+			_place_btn(buttons.upgrade, Rect2(1106, action_y, 190, 52))
 		else:
-			_place_btn(buttons.equip_main, Rect2(912, 336, 384, 52))
+			_place_btn(buttons.equip_main, Rect2(912, action_y, 384, 52))
 	elif buttons.upgrade.visible:
-		_place_btn(buttons.upgrade, Rect2(912, 336, 384, 52))
+		_place_btn(buttons.upgrade, Rect2(912, action_y, 384, 52))
 	if buttons.equip_main.visible:
-		if is_part:
-			UI.tip(buttons.equip_main, "卸下配件" if cur in Game.s.modules else "装上配件")
-		else:
-			UI.tip(buttons.equip_main, "设为主手武器")
+		UI.tip(buttons.equip_main, ("卸下配件" if cur in Game.s.modules else "装上配件") if is_part else "设为主手武器")
 	if buttons.equip_spare.visible:
 		UI.tip(buttons.equip_spare, "设为副手武器")
 
-	# Integrated Gem Socketing tooltips
-	for i in Gems.IDS.size():
-		var gid: String = Gems.IDS[i]
-		var b: Button = buttons["gem_" + gid]
-		var fee: Array = Gems.TRIBUTE[gid]
-		var tip := "%s\n%s\n%s  %s ×%d  %d 星币" % [Gems.LABELS[gid], Gems.DESCRIPTIONS[gid], Gems.MERCHANT[gid], Game.item_name(fee[0]), fee[1], Gems.price(Game.s, gid)]
-		if not Gems.unlocked(Game.s, gid):
-			tip += "\n须先击败 " + Game.bounty(Gems.DEEDS[gid])
-		UI.tip(b, tip)
+	if _picker_slot >= 0:
+		if not show_sock or _picker_slot >= scount:
+			_close_picker()
+		else:
+			_sync_picker()
 
 	queue_redraw()
+
+
+func _open_picker(slot_idx: int) -> void:
+	if not _showing_sockets():
+		return
+	_picker_slot = slot_idx
+	_picker_page = 0
+	_picker_layer.visible = true
+	Sound.fx("select")
+	_sync_picker()
+
+
+func _close_picker() -> void:
+	if _picker_slot < 0 and not _picker_layer.visible:
+		return
+	_picker_slot = -1
+	_picker_layer.visible = false
+	queue_redraw()
+
+
+func _sync_picker() -> void:
+	var gun := selected_arm
+	_picker_items = Gems.available_for(Game.s, gun)
+	var fitted := Gems.installed(Game.s, gun)
+	var has_current := _picker_slot >= 0 and _picker_slot < fitted.size()
+	_picker_unequip.visible = has_current
+	var total_pages := maxi(1, ceili(float(_picker_items.size()) / float(PICKER_PER_PAGE)))
+	_picker_page = clampi(_picker_page, 0, total_pages - 1)
+	_picker_prev.visible = total_pages > 1
+	_picker_next.visible = total_pages > 1
+	_picker_prev.disabled = _picker_page <= 0
+	_picker_next.disabled = _picker_page + 1 >= total_pages
+	var start := _picker_page * PICKER_PER_PAGE
+	for i in PICKER_PER_PAGE:
+		var idx := start + i
+		var b := _picker_btns[i]
+		if idx < _picker_items.size():
+			var gid := _picker_items[idx]
+			b.visible = true
+			UI.tip(b, "%s  [%s]\n%s" % [Gems.label(gid), Gems.CAT_LABELS.get(Gems.category(gid), ""), Gems.description(gid)])
+		else:
+			b.visible = false
+	_picker_layer.queue_redraw()
+
+
+func _picker_turn(step: int) -> void:
+	_picker_page += step
+	Sound.fx("click")
+	_sync_picker()
+
+
+func _picker_choose(btn_idx: int) -> void:
+	var idx := _picker_page * PICKER_PER_PAGE + btn_idx
+	if _picker_slot < 0 or idx < 0 or idx >= _picker_items.size():
+		return
+	var gid := _picker_items[idx]
+	if Gems.set_slot(Game.s, selected_arm, _picker_slot, gid):
+		if not underground:
+			Game.save_game()
+		Sound.fx("servo")
+		_notice("已镶嵌 " + Gems.label(gid))
+		_close_picker()
+		refresh()
+
+
+func _picker_clear_slot() -> void:
+	if _picker_slot < 0:
+		return
+	if Gems.set_slot(Game.s, selected_arm, _picker_slot, ""):
+		if not underground:
+			Game.save_game()
+		Sound.fx("back")
+		_notice("已卸下宝石")
+		_close_picker()
+		refresh()
 
 
 func _set_mode(next_mode: int) -> void:
 	if mode == next_mode:
 		return
+	_close_picker()
 	mode = clampi(next_mode, 0, 1)
 	if mode == 1 and selected_arm.is_empty():
 		selected_arm = str(Game.s.weapon)
@@ -317,6 +460,7 @@ func _choose_gear(index: int) -> void:
 
 
 func _choose_arm(id: String) -> void:
+	_close_picker()
 	selected_arm = id
 	Sound.fx("select")
 	refresh()
@@ -356,59 +500,6 @@ func _equip_selected(secondary: bool) -> void:
 	refresh()
 
 
-func _pick_gem(gid: String) -> void:
-	var gun := _gem_weapon()
-	var pair := Gems.installed(Game.s, gun)
-	if gid in pair:
-		_remove_gem(pair.find(gid))
-		return
-	if Gems.count(Game.s, gid) <= Gems.used(Game.s, gid):
-		_notice("先从另一件武器取下" if Gems.count(Game.s, gid) > 0 else "可在" + Gems.MERCHANT[gid] + "换取")
-		Sound.fx("deny")
-		return
-	var next_pair := pair.duplicate()
-	if next_pair.size() == 2:
-		next_pair.pop_back()
-	next_pair.append(gid)
-	if Gems.set_pair(Game.s, gun, next_pair):
-		if not underground:
-			Game.save_game()
-		Sound.fx("servo")
-		refresh()
-
-
-func _remove_gem(slot_idx: int) -> void:
-	var gun := _gem_weapon()
-	var pair := Gems.installed(Game.s, gun)
-	if slot_idx < pair.size():
-		var next_pair := pair.duplicate()
-		next_pair.remove_at(slot_idx)
-		if Gems.set_pair(Game.s, gun, next_pair):
-			if not underground:
-				Game.save_game()
-			Sound.fx("servo")
-			refresh()
-
-
-func _swap_gems() -> void:
-	var gun := _gem_weapon()
-	var pair := Gems.installed(Game.s, gun)
-	if pair.size() == 2 and Gems.set_pair(Game.s, gun, [pair[1], pair[0]]):
-		if not underground:
-			Game.save_game()
-		Sound.fx("servo")
-		refresh()
-
-
-func _clear_gems() -> void:
-	var gun := _gem_weapon()
-	if not Gems.installed(Game.s, gun).is_empty() and Gems.set_pair(Game.s, gun, []):
-		if not underground:
-			Game.save_game()
-		Sound.fx("back")
-		refresh()
-
-
 func _notice(msg: String) -> void:
 	_feedback = msg
 	_feedback_t = 2.0
@@ -425,6 +516,9 @@ func _trigger_random_show() -> void:
 
 
 func _portrait_pressed() -> void:
+	if _picker_slot >= 0:
+		_close_picker()
+		return
 	if underground:
 		_trigger_random_show()
 		Sound.fx("select")
@@ -435,11 +529,15 @@ func _portrait_pressed() -> void:
 
 func _jump(section: String) -> void:
 	if not _closing and (not underground or section in ["chef", "pack", "medals", "map"]):
+		_close_picker()
 		Sound.fx("click")
 		navigate.emit(section)
 
 
 func handle_back() -> bool:
+	if _picker_slot >= 0:
+		_close_picker()
+		return true
 	if not _closing:
 		_closing = true
 		closed.emit()
@@ -483,6 +581,11 @@ func _kit_hints() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if _closing or not is_visible_in_tree() or not event is InputEventKey or not event.pressed or event.echo:
 		return
+	if _picker_slot >= 0:
+		if event.keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			_close_picker()
+		return
 	if event.keycode in [KEY_LEFT, KEY_RIGHT] and not underground and Kit.can_change(Game.s):
 		get_viewport().set_input_as_handled()
 		_cycle_kit(1 if event.keycode == KEY_RIGHT else -1)
@@ -524,7 +627,6 @@ func _process(delta: float) -> void:
 	if not Game.settings.motion:
 		return
 	_time += delta
-	# Autonomous random showcase: play 1 random action with matching prop -> wait 10s in grounded idle -> next action!
 	if _show_idx >= 0:
 		_show_t += delta
 		var dur: float = float(AUTO_SHOWS[_show_idx][2])
@@ -541,7 +643,6 @@ func _process(delta: float) -> void:
 
 func _draw_hero() -> void:
 	var look := Robot.current_look(self)
-	# Strictly autonomous facing=1 grounded showcase (NEVER swaps tool on mouse hover, NEVER rotates toward cursor!)
 	if _show_idx >= 0:
 		var spec: Array = AUTO_SHOWS[_show_idx]
 		var act: String = spec[0]
@@ -558,11 +659,11 @@ func _draw_hero() -> void:
 	Robot.draw(_hero, STAGE_PIVOT, _time, 1, "idle", "none", CHEF_SCALE, 0.0, look)
 
 
-func _txt(p: Vector2, line: String, sz: int, col: Color, w: float, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+func _txt(p: Vector2, line: String, sz: int, col: Color, w: float, align := HORIZONTAL_ALIGNMENT_LEFT, target: CanvasItem = self, shadow := true) -> void:
 	var text := L10n.t(line)
-	while sz > 14 and UI.FONT.get_string_size(text, 0, -1, sz).x > w:
+	while sz > 13 and UI.FONT.get_string_size(text, 0, -1, sz).x > w:
 		sz -= 1
-	Ink.text(self, p, text, sz, col, w, align)
+	Ink.text(target, p, text, sz, col, w, align, shadow)
 
 
 func _panel_bg(r: Rect2, alpha := 0.94) -> void:
@@ -612,7 +713,6 @@ func _draw_left_panel() -> void:
 			_txt(r.position + Vector2(256, 40), rank_txt, 18, GOLD if chosen else PAPER, 96, UI.RIGHT)
 			if can_up:
 				draw_circle(r.position + Vector2(362, 33), 4.5, MINT)
-		# Compact 2x3 live stat summary card at bottom of left panel
 		draw_rect(Rect2(54, 608, 376, 1), Color("2b445e"))
 		_txt(Vector2(58, 634), "机体实时参数", 17, FOG, 200)
 		for k in ORDER.size():
@@ -626,7 +726,7 @@ func _draw_left_panel() -> void:
 			_txt(Vector2(sx + 92, sy + 24), _value(idx), 17, GOLD if idx == selected else PAPER, 86, UI.RIGHT)
 	else:
 		_txt(Vector2(58, 140), "主副武器", 20, MINT, 180)
-		_txt(Vector2(246, 140), "点击配置与强化", 16, FOG, 182, UI.RIGHT)
+		_txt(Vector2(246, 140), "点击配置与镶嵌", 16, FOG, 182, UI.RIGHT)
 		for i in Gear.WEAPONS.size():
 			var wid: String = Gear.WEAPONS[i]
 			var lv := Gear.level(Game.s, wid)
@@ -639,7 +739,16 @@ func _draw_left_panel() -> void:
 			var rim := GOLD if chosen else (MINT if is_main else Color("2b435c"))
 			draw_style_box(UI.box(bg, rim, 9, 2 if chosen else 1), r)
 			Cast.item(self, r.position + Vector2(32, 30), wid, 2.9)
-			_txt(r.position + Vector2(66, 36), Gear.LABELS[wid], 20, GOLD if chosen else (PAPER if lv > 0 else FOG), 146)
+			_txt(r.position + Vector2(66, 30), Gear.LABELS[wid], 19, GOLD if chosen else (PAPER if lv > 0 else FOG), 144)
+			# Mini socket dot preview under weapon name showing distinct 3 / 4 / 5 slot counts!
+			var scount := Gems.max_slots(wid)
+			var fitted := Gems.installed(Game.s, wid)
+			for si in scount:
+				var dp := r.position + Vector2(72.0 + float(si) * 14.0, 47.0)
+				if si < fitted.size():
+					draw_circle(dp, 4.0, Gems.tint(fitted[si]))
+				else:
+					draw_arc(dp, 3.6, 0.0, TAU, 16, Color("486985"), 1.3, true)
 			if is_main or is_spare:
 				var pill := Rect2(r.position + Vector2(218, 16), Vector2(58, 28))
 				draw_style_box(UI.box(Color("154946") if is_main else Color("4a3818"), MINT if is_main else GOLD, 6, 1), pill)
@@ -670,7 +779,7 @@ func _draw_left_panel() -> void:
 
 func _draw_center_stage() -> void:
 	_panel_bg(Rect2(464, 104, 412, 682), 0.92)
-	# 1. Dedicated Upper Kit Card (y=120..248 -> 90+ px clear ABOVE Chef's tall hat! ZERO overlap!)
+	# Dedicated Upper Kit Card (y=120..248 -> 90+ px clear ABOVE Chef's tall hat! ZERO overlap!)
 	var kit_box := Rect2(480, 120, 380, 128)
 	draw_style_box(UI.box(Color("0b1627e8"), Color("33506c"), 10, 1), kit_box)
 	if Kit.available(Game.s):
@@ -694,7 +803,7 @@ func _draw_center_stage() -> void:
 		_txt(Vector2(492, 174), "主厨机体", 24, MINT, 356, UI.CENTER)
 		_txt(Vector2(492, 208), "状态在线", 17, FOG, 356, UI.CENTER)
 
-	# 2. Illuminated Grounded Holo-Pedestal under Chef
+	# Illuminated Grounded Holo-Pedestal under Chef (NO redundant bottom hint text pill!)
 	draw_set_transform(STAGE_PIVOT + Vector2(0.0, 5.0), 0.0, Vector2(1.0, 0.24))
 	draw_circle(Vector2.ZERO, 134.0, Color("071526e8"), true, -1, true)
 	draw_arc(Vector2.ZERO, 130.0, 0.0, TAU, 64, Color("5edec866"), 3.0, true)
@@ -702,25 +811,24 @@ func _draw_center_stage() -> void:
 	draw_circle(Vector2.ZERO, 54.0, Color("040a14bb"), true, -1, true)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
-	# 3. Clean footer status hint below pedestal
-	var sub_txt := "点击更换主厨造型" if not underground else "点击切换演示动作"
+	# Transient toast ONLY when a user action produces feedback (e.g., upgrade/socket confirmation)
 	if not _feedback.is_empty() and _feedback_t > 0.0:
-		sub_txt = _feedback
-	var pill := Rect2(530, 718, 280, 42)
-	draw_style_box(UI.box(Color("102033"), GOLD if (_feedback_t > 0.0 or _hover("portrait")) else Color("34516c"), 9, 1), pill)
-	_txt(Vector2(pill.position.x, pill.position.y + 28), sub_txt, 17, GOLD if _feedback_t > 0.0 else FOG, pill.size.x, UI.CENTER)
+		var pill := Rect2(530, 718, 280, 40)
+		draw_style_box(UI.box(Color("112338e8"), GOLD, 9, 1), pill)
+		_txt(Vector2(pill.position.x, pill.position.y + 27), _feedback, 17, GOLD, pill.size.x, UI.CENTER)
 
 
 func _draw_right_panel() -> void:
 	_panel_bg(Rect2(892, 104, 424, 682), 0.94)
-	# TOP HALF: Selected Gear / Weapon Detail + Inline Upgrade & Equip!
 	var id := _active_id()
 	var is_wep := id in Gear.WEAPONS
 	var is_part := id in Gear.PARTS
 	var lv := Gear.level(Game.s, id) if (is_wep or is_part) else int(Game.s.gear.get(id, 1))
 	var cost := Game.upgrade_cost(id)
 	var can_up := not underground and not cost.is_empty() and Game.has(cost)
+	var show_sock := _showing_sockets()
 
+	# Selected item emblem + name + rank
 	draw_circle(Vector2(946, 158), 32.0, Color("0c1a2c"), true, -1, true)
 	draw_arc(Vector2(946, 158), 32.0, 0.0, TAU, 40, GOLD, 1.8, true)
 	Cast.item(self, Vector2(946, 158), id, 3.6)
@@ -728,11 +836,8 @@ func _draw_right_panel() -> void:
 	var rank_str := "未制造" if lv == 0 else ("已满级" if cost.is_empty() else "%d 级" % lv)
 	_txt(Vector2(994, 182), rank_str, 18, GOLD, 160)
 
-	var desc := ""
-	if is_wep or is_part:
-		desc = Gear.DESCRIPTIONS[id]
-	else:
-		desc = Catalog.GEAR[id][1]
+	# Concise non-clipping single-line description
+	var desc: String = str(Gear.DESCRIPTIONS[id]) if (is_wep or is_part) else str(Catalog.GEAR[id][1])
 	var tdesc := L10n.t(desc)
 	if UI.FONT.get_string_size(tdesc, 0, -1, 16).x > 384.0 and tdesc.contains("。"):
 		var sents := tdesc.split("。", false)
@@ -764,7 +869,35 @@ func _draw_right_panel() -> void:
 	if not stat_next.is_empty():
 		_txt(Vector2(1156, 258), stat_next, 19, MINT, 140, UI.RIGHT)
 
-	# Material costs row (when upgradeable on surface)
+	# Circular Weapon Gem Sockets right inside the Weapon Detail Card (Mode 1 unlocked weapon ONLY!)
+	if show_sock:
+		draw_rect(Rect2(912, 274, 384, 1), Color("274059"))
+		var scount := Gems.max_slots(id)
+		var fitted := Gems.installed(Game.s, id)
+		for i in scount:
+			var sc := _socket_center(i, scount)
+			if i > 0:
+				var prev_sc := _socket_center(i - 1, scount)
+				var mid := (prev_sc + sc) * 0.5
+				draw_line(prev_sc + Vector2(28.0, 0.0), sc - Vector2(28.0, 0.0), Color("3c5e7c"), 1.6, true)
+				draw_circle(mid, 2.2, Color("69e8d399"))
+			var has_g := i < fitted.size()
+			var active_slot := _picker_slot == i
+			var hot_s := _hover("gem_circle_" + str(i))
+			var gcol: Color = Gems.tint(fitted[i]) if has_g else Color("4a6e8d")
+			var bg := Color("19324b") if (active_slot or hot_s) else (Color("112337") if has_g else Color("0a1525"))
+			var rim := GOLD if active_slot else (gcol if has_g else (MINT if hot_s else Color("3a5975")))
+			draw_circle(sc, 27.0, bg, true, -1, true)
+			draw_arc(sc, 27.0, 0.0, TAU, 36, rim, 2.4 if (has_g or active_slot or hot_s) else 1.5, true)
+			if has_g:
+				Gems.icon(self, sc, fitted[i], 42.0)
+			else:
+				draw_line(sc + Vector2(-7, 0), sc + Vector2(7, 0), Color("5c82a3"), 2.0, true)
+				draw_line(sc + Vector2(0, -7), sc + Vector2(0, 7), Color("5c82a3"), 2.0, true)
+		_txt(Vector2(912, 376), Gems.combo_summary(fitted), 15, MINT if not fitted.is_empty() else FOG, 384, UI.CENTER)
+
+	# Material costs row (cleanly below sockets in Mode 1 or below stats in Mode 0)
+	var cost_y := 418.0 if show_sock else 310.0
 	if not underground and not cost.is_empty():
 		var keys := cost.keys()
 		var cw := 384.0 / float(maxi(1, keys.size()))
@@ -773,21 +906,21 @@ func _draw_right_panel() -> void:
 			var req := int(cost[cid])
 			var have := Game.count(cid)
 			var cx := 912.0 + float(i) * cw
-			Cast.item(self, Vector2(cx + 16, 304), "coin" if cid == "credits" else cid, 2.2)
-			_txt(Vector2(cx + 36, 311), "%d/%d" % [have, req], 16, MINT if have >= req else PINK, cw - 38)
+			Cast.item(self, Vector2(cx + 16, cost_y - 6.0), "coin" if cid == "credits" else cid, 2.2)
+			_txt(Vector2(cx + 36, cost_y + 1.0), "%d/%d" % [have, req], 16, MINT if have >= req else PINK, cw - 38)
 	elif cost.is_empty():
-		_txt(Vector2(912, 310), "已强化至最高等级", 17, MINT, 384)
+		_txt(Vector2(912, cost_y), "已强化至最高等级", 17, MINT, 384)
 	else:
-		_txt(Vector2(912, 310), "返回地表后可制造与强化", 17, FOG, 384)
+		_txt(Vector2(912, cost_y), "返回地表后可制造与强化", 17, FOG, 384)
 
-	# Action buttons (Equip Main/Spare + Upgrade/Build) — strictly on row y=336..388, ZERO overlap with costs!
+	# Action buttons (high-contrast crisp warm-ivory text on rich burnt-copper primary button — ZERO muddy black-on-yellow!)
 	if buttons.equip_spare.visible:
 		var r_sp: Rect2 = buttons.equip_spare.get_rect()
 		var is_sp := id == Gear.spare(Game.s)
 		var hot_sp := _hover("equip_spare")
-		draw_style_box(UI.box(Color("283446") if is_sp else (Color("1b334b") if hot_sp else Color("122235")), GOLD if (is_sp or hot_sp) else Color("43607b"), 8, 1), r_sp)
+		draw_style_box(UI.box(Color("27394f") if is_sp else (Color("1b334b") if hot_sp else Color("122235")), GOLD if (is_sp or hot_sp) else Color("43607b"), 9, 2 if is_sp else 1), r_sp)
 		var sp_lbl := "已副手" if (is_sp and r_sp.size.x < 130.0) else ("当前副手" if is_sp else ("副手" if r_sp.size.x < 130.0 else "设为副手"))
-		_txt(r_sp.position + Vector2(0, 33), sp_lbl, 17, GOLD if is_sp else PAPER, r_sp.size.x, UI.CENTER)
+		_txt(r_sp.position + Vector2(0, 33), sp_lbl, 17, GOLD if is_sp else PAPER, r_sp.size.x, UI.CENTER, self, false)
 
 	if buttons.equip_main.visible:
 		var r_m: Rect2 = buttons.equip_main.get_rect()
@@ -800,83 +933,107 @@ func _draw_right_panel() -> void:
 			lbl_m = "已主手" if active_m else "主手"
 		else:
 			lbl_m = "当前主手" if active_m else "设为主手"
-		draw_style_box(UI.box(Color("154946") if active_m else (Color("1c3852") if hot_m else Color("122437")), MINT if (active_m or hot_m) else Color("456480"), 9, 1), r_m)
-		_txt(r_m.position + Vector2(0, 33), lbl_m, 17, MINT if active_m else PAPER, r_m.size.x, UI.CENTER)
+		draw_style_box(UI.box(Color("16524d") if active_m else (Color("1d3a54") if hot_m else Color("122437")), MINT if (active_m or hot_m) else Color("456480"), 9, 2 if active_m else 1), r_m)
+		_txt(r_m.position + Vector2(0, 33), lbl_m, 17, Color("dcfff8") if active_m else PAPER, r_m.size.x, UI.CENTER, self, false)
 
 	if buttons.upgrade.visible:
 		var r_u: Rect2 = buttons.upgrade.get_rect()
 		var hot_u := _hover("upgrade")
-		var fill_u := (Color("e3a844") if hot_u else Color("c98d2e")) if can_up else Color("182433")
+		var fill_u := (Color("df7732") if hot_u else Color("c75d24")) if can_up else Color("182433")
 		var rim_u := GOLD if can_up else Color("33485e")
 		draw_style_box(UI.box(fill_u, rim_u, 9, 2 if can_up else 1), r_u)
-		_txt(r_u.position + Vector2(0, 34), "制造" if lv == 0 else "强化", 20, Color("101724") if can_up else FOG, r_u.size.x, UI.CENTER)
+		_txt(r_u.position + Vector2(0, 34), "制造" if lv == 0 else "强化", 21, PAPER if can_up else FOG, r_u.size.x, UI.CENTER, self, false)
 
-	# BOTTOM HALF: Integrated Weapon Gem Socketing (NO separate Armory / JewelDial!)
-	draw_rect(Rect2(912, 408, 384, 1), Color("2f4b66"))
-	var gun := _gem_weapon()
-	var pair := Gems.installed(Game.s, gun)
-	_txt(Vector2(912, 444), "宝石镶嵌", 22, GOLD, 130)
-	Cast.item(self, Vector2(1144, 437), gun, 2.3)
-	_txt(Vector2(1164, 444), Gear.LABELS.get(gun, Game.item_name(gun)), 18, MINT, 132, UI.RIGHT)
-
-	# 2 active Gem Sockets + Swap + Clear (symmetrically aligned inside x=912..1296)
-	var slot_titles := ["触发槽", "效果槽"]
-	for i in 2:
-		var sr: Rect2 = buttons["gem_slot_" + str(i)].get_rect()
-		var hot_s := _hover("gem_slot_" + str(i))
-		var has_g := i < pair.size()
-		var gcol: Color = Gems.TINT[pair[i]] if has_g else Color("3c5a75")
-		draw_style_box(UI.box(Color("15283d") if hot_s else Color("0d1b2c"), gcol if (has_g or hot_s) else Color("324d68"), 9, 2 if has_g else 1), sr)
-		if has_g:
-			Gems.icon(self, sr.position + Vector2(30, 31), pair[i], 38)
-			_txt(sr.position + Vector2(56, 28), Gems.LABELS[pair[i]], 16, PAPER, 74)
-			_txt(sr.position + Vector2(56, 49), slot_titles[i], 13, gcol, 74)
+	# Clean lower summary card when Mode 0 or Mode 1 (NO bloated gem catalog panel!)
+	var sep_y := 532.0 if show_sock else 428.0
+	draw_rect(Rect2(912, sep_y, 384, 1), Color("28415a"))
+	if mode == 0:
+		_txt(Vector2(912, sep_y + 34), "当前属性总览", 18, MINT, 384)
+		var rows_info := [
+			["钻探效率", _value(0), "机体耐久", _value(1)],
+			["武器伤害", _value(2), "牵引绳长", _value(3)],
+			["供氧续航", _value(4), "背包载重", _value(5)],
+		]
+		for ri in rows_info.size():
+			var row_y := sep_y + 74.0 + float(ri) * 52.0
+			var box_l := Rect2(912, row_y - 24, 184, 42)
+			var box_r := Rect2(1112, row_y - 24, 184, 42)
+			draw_style_box(UI.box(Color("0b1727"), Color("263e56"), 8, 1), box_l)
+			draw_style_box(UI.box(Color("0b1727"), Color("263e56"), 8, 1), box_r)
+			_txt(Vector2(924, row_y + 3), rows_info[ri][0], 15, FOG, 84)
+			_txt(Vector2(1008, row_y + 3), rows_info[ri][1], 17, PAPER, 76, UI.RIGHT)
+			_txt(Vector2(1124, row_y + 3), rows_info[ri][2], 15, FOG, 84)
+			_txt(Vector2(1208, row_y + 3), rows_info[ri][3], 17, PAPER, 76, UI.RIGHT)
+	elif show_sock:
+		var fitted := Gems.installed(Game.s, id)
+		_txt(Vector2(912, sep_y + 34), "当前连锁效果  (%d / %d 槽)" % [fitted.size(), Gems.max_slots(id)], 18, GOLD, 384)
+		if fitted.is_empty():
+			_txt(Vector2(912, sep_y + 82), "未镶嵌宝石，点击上方圆形槽位从背包选装。", 16, FOG, 384)
 		else:
-			_txt(sr.position + Vector2(0, 29), "+ " + slot_titles[i], 16, FOG, sr.size.x, UI.CENTER)
-			_txt(sr.position + Vector2(0, 49), "空槽", 13, Color("56728c"), sr.size.x, UI.CENTER)
+			for gi in fitted.size():
+				var gid: String = fitted[gi]
+				var gy := sep_y + 52.0 + float(gi) * 38.0
+				Gems.icon(self, Vector2(928, gy + 12), gid, 28.0)
+				_txt(Vector2(950, gy + 18), Gems.label(gid), 16, Gems.tint(gid), 96)
+				_txt(Vector2(1048, gy + 18), Gems.short_tag(gid), 15, PAPER, 244)
+	else:
+		_txt(Vector2(912, sep_y + 36), "战斗配件说明" if is_part else "武器蓝图说明", 18, MINT, 384)
+		_txt(Vector2(912, sep_y + 72), "最多同时装配 2 件战斗配件，对主副手均生效。" if is_part else "制造解锁后即可在上方圆形槽位自由组合宝石。", 16, FOG, 384)
 
-	var r_sw: Rect2 = buttons.gem_swap.get_rect()
-	var hot_sw := _hover("gem_swap")
-	draw_style_box(UI.box(Color("1a324a") if hot_sw else Color("102033"), GOLD if hot_sw else Color("3d5c78"), 8, 1), r_sw)
-	_txt(r_sw.position + Vector2(0, 29), "⇄", 20, GOLD if pair.size() == 2 else FOG, r_sw.size.x, UI.CENTER)
 
-	var r_cl: Rect2 = buttons.gem_clear.get_rect()
-	var hot_cl := _hover("gem_clear")
-	draw_style_box(UI.box(Color("2b1c26") if hot_cl else Color("102033"), PINK if hot_cl else Color("3d5c78"), 8, 1), r_cl)
-	_txt(r_cl.position + Vector2(0, 27), "清", 16, PINK if not pair.is_empty() else FOG, r_cl.size.x, UI.CENTER)
+func _draw_picker() -> void:
+	if not _picker_layer.visible:
+		return
+	var c := _picker_layer
+	c.draw_rect(UI.RECT, Color(0.02, 0.04, 0.08, 0.45))
+	c.draw_style_box(UI.box(Color("0c192cf5"), GOLD, 12, 2), PICKER_RECT)
+	_txt(PICKER_RECT.position + Vector2(18, 33), "背包宝石 · 槽位 %d" % (_picker_slot + 1), 19, GOLD, 220, HORIZONTAL_ALIGNMENT_LEFT, c, false)
 
-	# Concise synergy line
-	var syn := "点击下方已获宝石即可镶嵌"
-	if pair.size() == 2:
-		syn = "%s 触发  →  %s 生效" % [Gems.LABELS[pair[0]], Gems.LABELS[pair[1]]]
-	elif pair.size() == 1:
-		syn = "%s 生效中（可再嵌 1 颗）" % Gems.LABELS[pair[0]]
-	_txt(Vector2(912, 568), syn, 16, MINT if not pair.is_empty() else FOG, 384, UI.CENTER)
+	# Close X button
+	var r_cl := _picker_close.get_rect()
+	c.draw_style_box(UI.box(Color("1c3048") if _picker_close.is_hovered() else Color("112033"), GOLD if _picker_close.is_hovered() else Color("446380"), 7, 1), r_cl)
+	Dial.mark(c, "close", r_cl.get_center(), PAPER, 0.65)
 
-	# 3x2 Grid of all 6 Gems
-	for i in Gems.IDS.size():
-		var gid: String = Gems.IDS[i]
-		var col := i % 3
-		var row := i / 3
-		var gr := Rect2(912 + col * 130, 588 + row * 90, 122, 82)
-		var hot_g := _hover("gem_" + gid)
-		var fitted := gid in pair
-		var rem := Gems.count(Game.s, gid) - Gems.used(Game.s, gid)
-		var gcol: Color = Gems.TINT[gid]
-		var bg := Color("193248") if fitted else (Color("14283e") if hot_g else Color("0c1828"))
-		var rim := gcol if (fitted or hot_g) else Color("2b435c")
-		draw_style_box(UI.box(bg, rim, 9, 2 if fitted else 1), gr)
-		Gems.icon(self, gr.position + Vector2(30, 34), gid, 40)
-		if rem <= 0 and not fitted:
-			draw_circle(gr.position + Vector2(30, 34), 20.0, Color("07101ca8"))
-		_txt(gr.position + Vector2(56, 33), Gems.LABELS[gid], 16, PAPER if (fitted or rem > 0) else FOG, 62)
-		var sub_g := "已嵌" if fitted else ("余 %d" % rem if rem > 0 else "未获")
-		_txt(gr.position + Vector2(56, 56), sub_g, 14, gcol if fitted else (MINT if rem > 0 else Color("5c758f")), 62)
+	# Unequip button (only if current slot holds a gem)
+	if _picker_unequip.visible:
+		var r_un := _picker_unequip.get_rect()
+		c.draw_style_box(UI.box(Color("45232b") if _picker_unequip.is_hovered() else Color("2a1820"), PINK, 7, 1), r_un)
+		_txt(r_un.position + Vector2(0, 22), "卸下", 15, PINK, r_un.size.x, UI.CENTER, c, false)
+
+	c.draw_rect(Rect2(PICKER_RECT.position.x + 14, PICKER_RECT.position.y + 48, PICKER_RECT.size.x - 28, 1), Color("2b4662"))
+
+	# Empty bag state -> cleanly shows "空"
+	if _picker_items.is_empty():
+		_txt(Vector2(PICKER_RECT.position.x, PICKER_RECT.position.y + 210), "空", 36, FOG, PICKER_RECT.size.x, UI.CENTER, c, false)
+		return
+
+	var start := _picker_page * PICKER_PER_PAGE
+	for i in PICKER_PER_PAGE:
+		var idx := start + i
+		if idx >= _picker_items.size():
+			break
+		var gid := _picker_items[idx]
+		var br := _picker_btns[i].get_rect()
+		var hot := _picker_btns[i].is_hovered()
+		var gcol := Gems.tint(gid)
+		c.draw_style_box(UI.box(Color("18324c") if hot else Color("0f1f33"), gcol if hot else Color("33506b"), 9, 2 if hot else 1), br)
+		Gems.icon(c, br.position + Vector2(br.size.x * 0.5, 29.0), gid, 44.0)
+		_txt(br.position + Vector2(4, 64), Gems.label(gid), 15, PAPER, br.size.x - 8, UI.CENTER, c, false)
+		_txt(br.position + Vector2(4, 80), Gems.short_tag(gid), 12, gcol, br.size.x - 8, UI.CENTER, c, false)
+
+	# Pager footer when player owns > 9 gems
+	var total_pages := maxi(1, ceili(float(_picker_items.size()) / float(PICKER_PER_PAGE)))
+	if total_pages > 1:
+		for btn: Button in [_picker_prev, _picker_next]:
+			var r := btn.get_rect()
+			c.draw_style_box(UI.box(Color("19314a") if btn.is_hovered() and not btn.disabled else Color("102033"), Color("4a6d8c"), 7, 1), r)
+		_txt(_picker_prev.get_rect().position + Vector2(0, 21), "上一页", 14, PAPER if not _picker_prev.disabled else FOG, _picker_prev.size.x, UI.CENTER, c, false)
+		_txt(_picker_next.get_rect().position + Vector2(0, 21), "下一页", 14, PAPER if not _picker_next.disabled else FOG, _picker_next.size.x, UI.CENTER, c, false)
+		_txt(Vector2(PICKER_RECT.position.x, PICKER_RECT.end.y - 21), "%d / %d" % [_picker_page + 1, total_pages], 15, GOLD, PICKER_RECT.size.x, UI.CENTER, c, false)
 
 
 func _draw_rail() -> void:
-	var rail_count := 3 if underground else TABS.size()
-	for i in rail_count:
+	for i in TABS.size():
 		var tab: Array = TABS[i]
 		var key: String = "go_" + str(tab[0])
 		var r := Rect2(1338, 126 + i * 102, 82, 92)
@@ -886,14 +1043,8 @@ func _draw_rail() -> void:
 		var rim := GOLD if active else (MINT if hot else Color("334f6b"))
 		draw_style_box(UI.box(bg, rim, 10, 2 if active else 1), r)
 		var ic := Vector2(r.position.x + r.size.x * 0.5, r.position.y + 34.0)
-		if tab[0] == "outfit":
-			var look := Robot.current_look(self)
-			var sp := Transform2D(0.0, Vector2(0.88, 0.88), 0.0, ic + Vector2(-2.0, 14.0))
-			ChefLive2D.draw_head_and_hat(self, sp, Transform2D.IDENTITY, look / 16, (look / 4) % 4, look % 4, _time, Vector2(0.2, 0.0), "normal", 0.0, Color.WHITE)
-			draw_set_transform_matrix(Transform2D.IDENTITY)
-		else:
-			Cast.item(self, ic, tab[1], 3.1)
-		_txt(Vector2(r.position.x, r.position.y + 78), tab[2], 18, GOLD if (active or hot) else PAPER, r.size.x, UI.CENTER)
+		Cast.item(self, ic, str(tab[1]), 3.1)
+		_txt(Vector2(r.position.x, r.position.y + 78), str(tab[2]), 18, GOLD if (active or hot) else PAPER, r.size.x, UI.CENTER)
 
 
 func _draw() -> void:

@@ -37,17 +37,50 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 					if not f._target_exposed(m,center):continue
 				elif not f._target_visible(m,center):continue
 			if part.z>0:targets.append({"m":m,"p":center,"r":part.z})
+	var chain: Dictionary = gun.get("gem_chain", {})
+	var bursts := maxi(1, int(chain.get("bursts", 1)))
 	if not ranged:
-		_swing(f,gun,origin,direction,targets,hits,lines,assisted)
+		for _b in bursts:
+			_swing(f,gun,origin,direction,targets,hits,lines,assisted)
+			if bool(chain.get("backfire", false)):
+				_swing(f,gun,origin,-direction,targets,hits,lines,assisted)
 		if hits.is_empty() and "fracture" in d:
 			d.fracture.contact(d,gun,origin,origin+direction*gun.reach,.05,walls)
 	else:
-		var count:int=gun.count if id=="scatter" else 1
-		for i in count:
-			var bias:=0.0 if count==1 else lerpf(-gun.spread,gun.spread,float(i)/(count-1))
-			var axis:=direction.rotated(bias)
-			if _ray(f,gun,origin,axis,targets,hits,lines,assisted,precise) and "fracture" in d:
-				d.fracture.contact(d,gun,origin,origin+axis*gun.reach,.5 if precise else .05,walls)
+		var count:int = gun.count if (id == "scatter" or int(chain.get("count_add", 0)) > 0) else 1
+		var spread:float = gun.spread if gun.spread > 0.0 else (0.14 if count > 1 else 0.0)
+		var base_dir := direction
+		# Seeker homing gem gently bends base aim toward nearest visible enemy within 32 deg!
+		if bool(chain.get("homing", false)) and not targets.is_empty():
+			var best_ang := 0.56
+			var seek_dir := base_dir
+			for tg in targets:
+				var to_t: Vector2 = tg.p - origin
+				if to_t.length() > gun.reach or to_t.is_zero_approx(): continue
+				var ang := absf(base_dir.angle_to(to_t))
+				if ang < best_ang and f._visible(origin, tg.p):
+					best_ang = ang
+					seek_dir = to_t.normalized()
+			base_dir = seek_dir
+		for b_i in bursts:
+			var burst_shift := (float(b_i) - float(bursts - 1) * 0.5) * 0.07
+			for i in count:
+				var bias:=0.0 if count==1 else lerpf(-spread,spread,float(i)/(count-1))
+				var axis:=base_dir.rotated(bias + burst_shift)
+				if _ray(f,gun,origin,axis,targets,hits,lines,assisted,precise) and "fracture" in d:
+					d.fracture.contact(d,gun,origin,origin+axis*gun.reach,.5 if precise else .05,walls)
+				# Ricochet wall bounce extra segment!
+				var bounces := int(chain.get("bounces", 0))
+				if bounces > 0 and lines.size() >= 2:
+					var wall_pt: Vector2 = lines[lines.size() - 1]
+					var bounce_dir := Vector2(-axis.x, axis.y)
+					if absf(axis.y) > absf(axis.x): bounce_dir = Vector2(axis.x, -axis.y)
+					_ray(f, gun, wall_pt - axis * 2.0, bounce_dir, targets, hits, lines, assisted, false)
+			if bool(chain.get("backfire", false)):
+				_ray(f,gun,origin,-base_dir,targets,hits,lines,assisted,false)
+			if bool(chain.get("boomerang", false)) and lines.size() >= 2:
+				var far_pt: Vector2 = lines[lines.size() - 1]
+				_ray(f,gun,far_pt,-base_dir,targets,hits,lines,assisted,false)
 		if id=="arc" and not hits.is_empty():
 			_chain(f,gun,targets,hits,lines,assisted)
 	resolve(f,gun,hits,origin)
@@ -57,8 +90,8 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 	# Signals listen to the resolved primary ray. A non-piercing hit
 	# shortens it even when that hit killed the blocker. Side pellets
 	# and secondary lightning arcs must not switch a different track.
-	if ranged and "saga" in d:
-		var middle:=int(gun.count)/2 if id=="scatter" else 0
+	if ranged and "saga" in d and lines.size() >= 2:
+		var middle:=mini(lines.size() / 2 - 1, int(gun.count)/2 if id=="scatter" else 0)
 		var ray:=lines[middle*2+1]-lines[middle*2]
 		if not ray.is_zero_approx():
 			d.saga.on_shot(d,ray.normalized(),ray.length())
@@ -70,8 +103,9 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 	if d.view.has_method("weapon_fx"):
 		d.view.weapon_fx(gun,direction,lines)
 	elif ranged:
+		var beam_col: Color = chain.get("tint", Arsenal.TINT[id]) if not gun.get("gems", []).is_empty() else Arsenal.TINT[id]
 		for i in range(0,lines.size(),2):
-			d.view.beam(lines[i],lines[i+1],Arsenal.TINT[id],1.0,.16)
+			d.view.beam(lines[i],lines[i+1],beam_col,1.35 if bool(chain.get("giant",false)) else 1.0,.18)
 	else:
 		d.view.slash(origin,direction,gun.reach)
 
@@ -208,12 +242,13 @@ static func intersection(origin:Vector2, direction:Vector2, length:float, center
 
 static func _ray(f, gun: Dictionary, origin: Vector2, direction:Vector2,
 		targets:Array, hits:Array, lines:PackedVector2Array, assisted:bool, precise:=false) -> bool:
-	var tip:Vector2=f.dive.rope.clip(origin,origin+direction*gun.reach,f.SENSOR) if precise else f._trace(origin,direction,gun.reach)
+	var phasing := bool(gun.get("gem_chain", {}).get("phase", false))
+	var tip:Vector2 = (origin + direction * gun.reach) if phasing else (f.dive.rope.clip(origin,origin+direction*gun.reach,f.SENSOR) if precise else f._trace(origin,direction,gun.reach))
 	var length:=origin.distance_to(tip)
 	var contacts: Array=[]
 	for t in targets:
 		var distance:=intersection(origin,direction,length,t.p,t.r)
-		if distance<0 or not f._visible(origin,origin+direction*distance):continue
+		if distance<0 or (not phasing and not f._visible(origin,origin+direction*distance)):continue
 		contacts.append({"t":t,"distance":distance})
 	contacts.sort_custom(func(a,b):return a.distance<b.distance)
 	var seen: Array=[]

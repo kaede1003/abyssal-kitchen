@@ -56,9 +56,12 @@ func _mount(below: bool) -> void:
 	await get_tree().process_frame
 	_check(panel.underground == below, "Mounted correct mode")
 	_check(not panel.buttons.has("go_armory"), "Standalone Armory button removed")
+	_check(not panel.buttons.has("go_outfit"), "Redundant Outfit right-rail button removed")
 	_check(not panel.buttons.has("lever"), "Redundant weapon-swap lever removed")
+	_check(not panel.buttons.has("gem_slot_0"), "Old bottom gem panel removed")
 	_check(panel.buttons.has("mode_gear") and panel.buttons.has("mode_arms"), "Unified gear & weapon tabs exist")
-	_check(panel.buttons.has("gem_slot_0") and panel.buttons.has("gem_slot_1"), "Integrated weapon gem slots exist")
+	_check(panel.buttons.has("gem_circle_0") and panel.buttons.has("gem_circle_4"), "Up to 5 circular gem sockets exist")
+	_check(not panel.buttons.gem_circle_0.visible, "Circular gem sockets hidden on Mode 0 Gear page")
 	for id in panel.buttons:
 		_check(UI.RECT.encloses(panel.buttons[id].get_global_rect()), "Hit region " + id)
 
@@ -71,7 +74,11 @@ func show_card(section: String) -> void:
 
 
 func _click(name: String) -> void:
-	var point: Vector2 = panel.buttons[name].get_global_rect().get_center()
+	_click_btn(panel.buttons[name])
+
+
+func _click_btn(btn: Control) -> void:
+	var point: Vector2 = btn.get_global_rect().get_center()
 	var move := InputEventMouseMotion.new()
 	move.position = point
 	move.global_position = point
@@ -123,7 +130,8 @@ func _check_game_state() -> void:
 		Game.settings.hints = hints
 		UI.refresh_hints(card)
 		for id in panel.buttons:
-			_check(panel.buttons[id].tooltip_text.is_empty() != hints, "Hover preference " + id)
+			if panel.buttons[id].visible:
+				_check(panel.buttons[id].tooltip_text.is_empty() != hints, "Hover preference " + id)
 
 
 func _check_ground() -> void:
@@ -146,24 +154,37 @@ func _check_ground() -> void:
 	_key(KEY_Q)
 	_key(KEY_Q, true)
 	_check(Game.s.weapon == "blade", "No key repeat on Q")
-	# Mode 1: Weapon & Module tab + integrated Gem Socketing
+	# Mode 1: Weapon & Module tab + per-weapon circular gem sockets + lightweight bag picker
 	_click("mode_arms")
 	_check(panel.mode == 1, "Switch to weapons & modules mode")
+	_click("arm_blade")
+	_check(panel.buttons.gem_circle_2.visible and not panel.buttons.gem_circle_3.visible, "Blade has 3 circular sockets")
 	_click("arm_pulse")
+	_check(panel.buttons.gem_circle_3.visible and not panel.buttons.gem_circle_4.visible, "Pulse has 4 circular sockets")
 	_click("equip_main")
 	_check(Game.s.weapon == "pulse", "Equip primary weapon inside unified panel")
-	Gems.grant(Game.s, "rift", 1)
+	# Empty picker check when player owns no gems
+	_click("gem_circle_0")
+	_check(panel._picker_layer.visible and panel._picker_items.is_empty(), "Empty gem picker opens showing 空")
+	_click_btn(panel._picker_close)
+	_check(not panel._picker_layer.visible, "Close empty gem picker cleanly")
+	# Populated picker check with 64-gem catalog entries
+	Gems.grant(Game.s, "twin_fork", 1)
 	Gems.grant(Game.s, "ember", 1)
+	Gems.grant(Game.s, "seeker_eye", 1)
 	panel.refresh()
-	_click("gem_rift")
-	_click("gem_ember")
-	_check(Gems.installed(Game.s, "pulse") == ["rift", "ember"], "Socket two gems inline")
-	_click("gem_swap")
-	_check(Gems.installed(Game.s, "pulse") == ["ember", "rift"], "Swap gem order inline")
-	_click("gem_clear")
-	_check(Gems.installed(Game.s, "pulse").is_empty(), "Clear gems inline")
-	# Navigation rail (concise 4 items: chef, pack, medals, outfit)
-	for name in ["chef", "pack", "medals", "outfit"]:
+	_click("gem_circle_0")
+	_check(panel._picker_layer.visible and panel._picker_items.size() == 3, "Picker lists 3 available bag gems")
+	_click_btn(panel._picker_btns[0])
+	_check(not panel._picker_layer.visible and Gems.installed(Game.s, "pulse").size() == 1, "Pick 1st gem from popover")
+	_click("gem_circle_1")
+	_click_btn(panel._picker_btns[0])
+	_check(Gems.installed(Game.s, "pulse").size() == 2, "Pick 2nd gem from popover")
+	_click("gem_circle_0")
+	_click_btn(panel._picker_unequip)
+	_check(Gems.installed(Game.s, "pulse").size() == 1, "Unequip gem from circular socket via popover")
+	# Navigation rail (concise 3 items: chef, pack, medals; Outfit via portrait click!)
+	for name in ["chef", "pack", "medals"]:
 		_click("go_" + name)
 		_check(destinations.back() == name, "Surface navigation " + name)
 	_click("portrait")

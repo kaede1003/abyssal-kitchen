@@ -120,8 +120,7 @@ func _ready() -> void:
 		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		art.show_behind_parent=true
-		UI.place(_buttons["ship%d"%i],art,Rect2(6,4,176,76))
+		UI.place(_buttons["ship%d"%i],art,Rect2(10,12,168,78))
 		_ship_arts.append(art)
 		_switch("stat%d"%i,Rect2(1025,193+i*22,356,21),Callable())
 	_switch("back",Rect2(1346,41,47,47),handle_back)
@@ -523,18 +522,27 @@ func _ship_mark(b:Button,index:int,hot:bool) -> void:
 	if index<_ship_arts.size():
 		var art:=_ship_arts[index]
 		art.material=null if ready else _sil_mat
-		art.position.y=2-(4 if hot and ready and Game.settings.motion else 0)
-		art.modulate=Color.WHITE if ready or hot or current else Color(0.86,0.9,0.96,0.95)
+		art.position.y=10-(3 if (hot or current) and ready and Game.settings.motion else 0)
+		if ready:
+			art.modulate=Color(1.08,1.06,1.02,1.0) if current else (Color.WHITE if hot else Color(0.76,0.80,0.88,0.94))
+		else:
+			art.modulate=Color(0.92,0.95,1.0,0.92) if (current or hot) else Color(0.74,0.78,0.84,0.88)
 	if current:
-		b.draw_style_box(UI.box(Color("193149cc"),GOLD,10,2),Rect2(4,2,180,128))
+		b.draw_style_box(UI.box(Color("1c3552"),GOLD,10,2),Rect2(4,2,180,128))
+		b.draw_texture_rect(Hulls.SOFT_GLOW,Rect2(14,-6,160,114),false,Color("ffda88",0.44 if ready else 0.16))
+		b.draw_rect(Rect2(14,4,160,2),Color("ffe4a0",0.55))
 	elif hot:
-		b.draw_style_box(UI.box(Color("14273cb0"),Color("567b99"),10,1),Rect2(4,2,180,128))
-	if not ready:_lock(b,159,66)
+		b.draw_style_box(UI.box(Color("142840"),Color("6da0c4"),10,1),Rect2(4,2,180,128))
+		b.draw_texture_rect(Hulls.SOFT_GLOW,Rect2(24,2,140,98),false,Color("8ee8ff",0.18 if ready else 0.08))
+	else:
+		b.draw_style_box(UI.box(Color("0b1626c0"),Color("28405a"),10,1),Rect2(4,2,180,128))
+	if not ready:
+		_lock(b,162,22)
 	elif not at_title and index==int(Game.s.get("hull",0)):
-		b.draw_rect(Rect2(20,66,12,8),INK)
-		b.draw_rect(Rect2(22,68,8,4),LEAF)
+		b.draw_style_box(UI.box(Color("0d2b2e"),LEAF,5,1),Rect2(12,8,12,10))
+		b.draw_rect(Rect2(15,11,6,4),LEAF)
 	var label_txt:=str(_ships[index].name) if ready else "？？？"
-	Dial.print_at(b,Vector2(0,115),label_txt,22,GOLD if current else (IVORY if ready else UI.DIM),188,UI.CENTER,0)
+	Dial.print_at(b,Vector2(0,117),label_txt,21,GOLD if current else (IVORY if ready else UI.DIM),188,UI.CENTER,0)
 
 
 func _draw_stat_bar(b:Button,j:int,spec:Dictionary) -> void:

@@ -236,20 +236,32 @@ func paint(canvas:CanvasItem,camera:Vector2,e:Dictionary)->void:
 	salt=sin(e.a.x*.29+e.a.y*.57)*3.1
 	fade=1.0-smoothstep(.42,1,u)
 	pulse=1-smoothstep(0,.36,u)
-	var trigger:Color=Gems.TINT[e.first]
-	_light(p,22+6*pulse,color,.35)
+	var trigger:Color=Gems.tint(str(e.get("first","ember")))
+	_light(p,24+8*pulse,color,.42)
 	_links(e.id,e.rays)
 	match e.id:
-		"ember":_coals(p,1)
-		"frost":_ice()
-		"storm":
+		"ember","lava_core","oil_amber","meteor_garnet","blast_dynamite":
+			_coals(p,1.15 if e.id=="meteor_garnet" else 1.0)
+		"frost","shatter_ice","aqua_pearl","chrono_glass":
+			_ice()
+		"storm","static_cage","plasma_core","drone_core","dual_bar","triad_core":
 			for j in 3:
 				var v:=axis.rotated(TAU*j/3+u*2.4)
-				_bolt(p,_clip(p,p+v*(10+5*pulse)),2.2)
-			_glint(p,7,GOLD)
-		"vine":_leaves()
-		"echo":_ripples()
-		"rift":_rift()
+				_bolt(p,_clip(p,p+v*(12+6*pulse)),2.2)
+			_glint(p,7,GOLD if e.id=="storm" else color)
+		"vine","venom_beryl","spore_jade","heal_spore","chef_truffle":
+			_leaves()
+		"echo","gravity_onyx","quake_topaz","bounce_ring","expire_nova","solar_flare","sun_flare","aegis_shield":
+			_ripples()
+		"rift","abyss_curse","crystal_rose","kill_bloom","beam_prism","chaos_prism","hit_spark","crit_surge":
+			_rift()
+		_:
+			# Crisp prismatic burst + glowing rays for any trajectory/summon/utility gem
+			_ripples()
+			for j in 6:
+				var v:=axis.rotated(TAU*float(j)/6.0+u*1.8)
+				_streak(p,_clip(p,p+v*(11.0+7.0*pulse)),color,1.1,0.85)
+			_glint(p,6.5,WHITE)
 	for k in 4:
 		var q:=p+axis.rotated(k*PI*.5+.5+u*.7)*(8+u*13)
 		if _open(p,q):_pixel(q,trigger,1,2)

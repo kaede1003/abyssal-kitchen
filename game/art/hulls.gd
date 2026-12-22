@@ -124,42 +124,175 @@ func _shine(x: float, y: float, r: int, color: Color) -> void:
 	_tile(x, y, 1, 1, CREAM)
 
 
-func _engines(power: float, gear: float, damaged: bool, vertical: bool) -> void:
-	var frame := posmod(floori(t * 13), 4)
-	var burn := power * (.55 + .26 * sin(t * 18.0) if damaged else 1.0)
-	var src := Rect2(192 * frame, 64 * hull + 8, 128, 46)
-	for nozzle: Vector4 in TRAILS[hull]:
-		var w := maxf(4, roundf(nozzle.z * burn * 1.15))
-		var h := maxf(4, roundf(nozzle.w * lerpf(1.4, 2.8, burn)))
-		_part(WAKE, src, nozzle.x - w, nozzle.y - h * .5, w * 1.143, h)
+const EXHAUST_H := [
+	preload("res://game/art/v23/vfx/exhaust_h_0.png"),
+	preload("res://game/art/v23/vfx/exhaust_h_1.png"),
+]
+const EXHAUST_V := [
+	preload("res://game/art/v23/vfx/exhaust_v_0.png"),
+	preload("res://game/art/v23/vfx/exhaust_v_1.png"),
+]
+# Exact pixel-measured thruster coordinates [u, v, diameter_ratio] on ship_0..4.png (1024x512)
+const V23_NOZZLES := [
+	[[0.043, 0.469, 0.116], [0.043, 0.645, 0.116]],                         # 0: 胡椒号 (twin rear bells)
+	[[0.074, 0.492, 0.082], [0.043, 0.590, 0.120], [0.074, 0.693, 0.082]],  # 1: 银鳍号 (tri-jet delta cluster)
+	[[0.039, 0.402, 0.130], [0.114, 0.668, 0.116]],                         # 2: 炉心号 (twin heavy forge engines)
+	[[0.043, 0.613, 0.104], [0.057, 0.746, 0.104]],                         # 3: 星帆号 (twin starlight nacelles)
+	[[0.061, 0.523, 0.104], [0.043, 0.656, 0.132], [0.061, 0.789, 0.104]],  # 4: 深渊巨鲸号 (triple dreadnought drives)
+]
+const V23_VTOL := [
+	[[0.356, 0.754, 0.066], [0.627, 0.758, 0.066]], # 0: 胡椒号
+	[[0.361, 0.766, 0.064], [0.674, 0.758, 0.064]], # 1: 银鳍号
+	[[0.420, 0.773, 0.072], [0.676, 0.773, 0.072]], # 2: 炉心号
+	[[0.376, 0.791, 0.064], [0.679, 0.785, 0.064]], # 3: 星帆号
+	[[0.415, 0.828, 0.070], [0.701, 0.824, 0.070]], # 4: 深渊巨鲸号
+]
+# [outer_glow_color, plume_tint, spark_color, smoke_color]
+const V23_PLUME_PAL := [
+	[Color("ff9e44"), Color("ffffff"), Color("ffe37a"), Color("ffd4b0")], # 0: warm plasma-gold
+	[Color("44dcff"), Color("dcf8ff"), Color("9efcff"), Color("c8ecff")], # 1: ice-cyan ion
+	[Color("ff6a26"), Color("fff0dc"), Color("ffcf5c"), Color("ffb996")], # 2: furnace amber
+	[Color("4cf0d8"), Color("e6fffb"), Color("ffe88c"), Color("d0f5f0")], # 3: solar-teal
+	[Color("48b2ff"), Color("e2f4ff"), Color("ffd46c"), Color("bfd8f5")], # 4: hyperdrive azure
+]
+
+
+func _engines(power: float, gear: float, damaged: bool, vertical: bool,
+		ship_x: float, ship_y: float, ship_w: float, ship_h: float) -> void:
+	var pal: Array = V23_PLUME_PAL[hull]
+	var glow_col: Color = pal[0]
+	var plume_tint: Color = pal[1]
+	var spark_col: Color = pal[2]
+	var smoke_col: Color = pal[3]
+	var burn := power * (0.58 + 0.28 * sin(t * 18.0) if damaged else 1.0)
+	var frame := posmod(floori(t * 14.0), 2)
+	var h_tex: Texture2D = EXHAUST_H[frame]
+	var h_alt: Texture2D = EXHAUST_H[1 - frame]
+	var v_tex: Texture2D = EXHAUST_V[frame]
+	var nozzles: Array = V23_NOZZLES[hull]
+
+	# === A. Rear Main Thrusters (5 volumetric particle layers aligned to exact nozzle bells) ===
+	for ni in nozzles.size():
+		var nz: Array = nozzles[ni]
+		var nx := ship_x + ship_w * float(nz[0])
+		var ny := ship_y + ship_h * float(nz[1])
+		var diam := ship_h * float(nz[2])
+		var jitter := 0.90 + 0.14 * sin(t * 23.0 + float(ni) * 2.1)
+		var plume_h := diam * lerpf(1.25, 1.78, burn) * (0.94 + 0.08 * cos(t * 19.0 + float(ni)))
+		var plume_w := plume_h * 2.08 * lerpf(0.72, 1.24, burn) * jitter
+
+		# Layer 1: Wide outer nozzle bloom & plasma heat-haze halo
+		var bloom_p := _at(nx - plume_w * 0.16, ny)
+		var bloom_rx := plume_w * 0.58 * unit
+		var bloom_ry := plume_h * 0.82 * unit
+		c.draw_texture_rect(SOFT_GLOW, Rect2(bloom_p - Vector2(bloom_rx, bloom_ry), Vector2(bloom_rx * 2.0, bloom_ry * 2.0)), false, Color(glow_col, 0.36 * burn))
+
+		# Layer 2: Multi-layered billowing exhaust vapor clouds streaming rearward
+		for si in 6:
+			var age := fposmod(t * 2.4 + float(si) / 6.0 + float(ni) * 0.29, 1.0)
+			var sx := nx - plume_w * (0.28 + age * 1.18)
+			var sy := ny + sin(age * 7.5 + float(si) * 2.1 + float(ni)) * diam * (0.28 + age * 0.55)
+			var sw := diam * (0.68 + age * 1.65)
+			var stex: Texture2D = SMOKE_TEXS[(si + ni) % SMOKE_TEXS.size()]
+			var sh := sw * (float(stex.get_height()) / maxf(1.0, float(stex.get_width())))
+			var sp := _at(sx, sy)
+			var ssz := Vector2(sw, sh) * unit
+			var sa := sin(pow(age, 0.65) * PI) * 0.34 * burn
+			c.draw_texture_rect(stex, Rect2(sp - ssz * 0.5, ssz), false, Color(smoke_col.lerp(glow_col, (1.0 - age) * 0.45), sa))
+
+		# Layer 3: Primary crisp Hi-Bit shock-diamond jet plume anchored flush to nozzle rim
+		var tuck := diam * 0.24
+		_part(h_tex, Rect2(Vector2.ZERO, h_tex.get_size()), nx - plume_w + tuck, ny - plume_h * 0.5, plume_w, plume_h, Color(plume_tint, 0.96))
+
+		# Layer 4: Tighter white-hot inner plasma core & nozzle mouth flare
+		var core_w := plume_w * 0.66
+		var core_h := plume_h * 0.66
+		_part(h_alt, Rect2(Vector2.ZERO, h_alt.get_size()), nx - core_w + tuck * 0.85, ny - core_h * 0.5, core_w, core_h, Color(1.0, 1.0, 1.0, 0.72 * burn))
+		var mouth_p := _at(nx + tuck * 0.15, ny)
+		var mr := diam * 0.56 * unit
+		c.draw_texture_rect(SOFT_GLOW, Rect2(mouth_p - Vector2(mr, mr), Vector2(mr * 2.0, mr * 2.0)), false, Color("e6ffff", 0.55 * burn))
+
+		# Layer 5: High-velocity streaking ion/ember sparks shooting aft
+		for ki in 7:
+			var ku := fposmod(t * 3.6 + float(ki) / 7.0 + float(ni) * 0.43, 1.0)
+			var spread := sin(float(ki) * 3.7 + float(ni) * 1.9)
+			var kx := nx - plume_w * (0.14 + ku * 1.48)
+			var ky := ny + spread * diam * (0.20 + ku * 0.72)
+			var ka := (1.0 - ku) * 0.92 * burn
+			var kcol := Color(spark_col if ki % 2 == 0 else Color("a8faff"), ka)
+			var p0 := _at(kx, ky)
+			var p1 := _at(kx - (5.0 + (1.0 - ku) * 9.0), ky + spread * 1.6)
+			c.draw_line(p0, p1, kcol, maxf(1.0, (1.45 - ku * 0.65) * unit), true)
+			c.draw_circle(p0, maxf(0.85, (1.25 - ku * 0.5) * unit), Color(1.0, 0.98, 0.90, ka))
+
+	# === B. Ventral VTOL Lift Thrusters (aligned to exact belly ports during retract/hover/takeoff) ===
 	if not vertical:
 		return
-	var jets: Vector4 = LIFT[hull]
-	var h := roundf(52 * burn)
-	for k in 2:
-		var x := jets[k]
-		var y := jets.z
-		if hull == 1:
-			x += (11 if k == 1 else -11) * gear
-			y += 30 * gear
-		var width := roundf(jets.w * 2.8)
-		var height := minf(h, 73 - gear * (y - 174))
-		_part(WAKE, Rect2(192 * frame + 135, 64 * hull, 52, 64), x - width * .5, y - 5, width, height + 7)
+	var vtols: Array = V23_VTOL[hull]
+	for vi in vtols.size():
+		var vt: Array = vtols[vi]
+		var vx := ship_x + ship_w * float(vt[0])
+		var vy := ship_y + ship_h * float(vt[1])
+		var v_diam := ship_w * float(vt[2])
+		var v_jit := 0.92 + 0.12 * sin(t * 25.0 + float(vi) * 2.7)
+		var vw := v_diam * lerpf(1.05, 1.42, burn)
+		var vh := minf(vw * 2.15 * lerpf(0.65, 1.18, burn) * v_jit, maxf(16.0, (ANCHOR.y + 38.0 - vy) * (1.0 - gear * 0.45)))
+
+		# VTOL outer aura
+		var vb_p := _at(vx, vy + vh * 0.25)
+		var vb_r := Vector2(vw * 0.95, vh * 0.72) * unit
+		c.draw_texture_rect(SOFT_GLOW, Rect2(vb_p - vb_r, vb_r * 2.0), false, Color(glow_col, 0.34 * burn))
+
+		# VTOL billowing ground-wash vapor puffs spreading laterally across the pad!
+		for si in 5:
+			var age := fposmod(t * 2.6 + float(si) / 5.0 + float(vi) * 0.33, 1.0)
+			var side := -1.0 if (si + vi) % 2 == 0 else 1.0
+			var sx := vx + side * age * v_diam * 1.85
+			var sy := vy + vh * (0.45 + age * 0.62) - age * 3.0
+			var sw := v_diam * (0.52 + age * 1.15)
+			var stex: Texture2D = SMOKE_TEXS[(si + vi * 2) % SMOKE_TEXS.size()]
+			var sh := sw * (float(stex.get_height()) / maxf(1.0, float(stex.get_width())))
+			var sp := _at(sx, sy)
+			var ssz := Vector2(sw, sh) * unit
+			var sa := sin(pow(age, 0.6) * PI) * 0.30 * burn
+			c.draw_texture_rect(stex, Rect2(sp - ssz * 0.5, ssz), false, Color(smoke_col, sa))
+
+		# Crisp Hi-Bit vertical VTOL plume seated cleanly at belly port
+		_part(v_tex, Rect2(Vector2.ZERO, v_tex.get_size()), vx - vw * 0.5, vy - v_diam * 0.18, vw, vh, Color(plume_tint, 0.94))
+		# Bright belly mouth core glow
+		var vm_p := _at(vx, vy + 1.0)
+		var vmr := v_diam * 0.50 * unit
+		c.draw_texture_rect(SOFT_GLOW, Rect2(vm_p - Vector2(vmr, vmr), Vector2(vmr * 2.0, vmr * 2.0)), false, Color("eaffff", 0.50 * burn))
+
+		# Downward + ground-rebound spark particles
+		for ki in 5:
+			var ku := fposmod(t * 3.4 + float(ki) / 5.0 + float(vi) * 0.51, 1.0)
+			var sp_dir := sin(float(ki) * 2.9 + float(vi))
+			var kx := vx + sp_dir * v_diam * (0.22 + ku * 1.25)
+			var ky := vy + ku * vh * 1.08
+			var ka := (1.0 - ku) * 0.88 * burn
+			c.draw_circle(_at(kx, ky), maxf(0.8, (1.2 - ku * 0.45) * unit), Color(spark_col, ka))
 
 
-func _smoke() -> void:
-	var nozzle: Vector4 = TRAILS[hull][0]
+func _smoke(ship_x: float, ship_y: float, ship_w: float, ship_h: float) -> void:
+	var nz: Array = V23_NOZZLES[hull][0]
+	var nx := ship_x + ship_w * float(nz[0])
+	var ny := ship_y + ship_h * float(nz[1])
 	for i in 6:
 		var age := fposmod(t * .81 + i / 6.0, 1.0)
-		var width := 24 + roundf(age * 71)
-		var x := nozzle.x - roundf(age * 235 + width * .5)
-		var y := nozzle.y - roundf(age * (86 + sin(t * 2) * 34))
-		_part(Craft.ATLAS, Rect2(i % 4 * 16, 304, 16, 16), x, y, width, width, Color(1, 1, 1, 1 - age))
-	for i in 13:
-		var age := fposmod(t * 1.72 + i / 13.0, 1.0)
-		var x := nozzle.x - age * (78 + 22 * (i % 6))
-		var y := nozzle.y + sin(i * 2.1) * age * 80 - age * 27
-		_tile(roundf(x), roundf(y), 4, 3, Color(1, .5 + .36 * age, .23, 1 - age))
+		var width := 20.0 + roundf(age * 62.0)
+		var sx := nx - roundf(age * 195.0)
+		var sy := ny - roundf(age * (68.0 + sin(t * 2.0) * 24.0))
+		var stex: Texture2D = SMOKE_TEXS[i % SMOKE_TEXS.size()]
+		var sh := width * (float(stex.get_height()) / maxf(1.0, float(stex.get_width())))
+		var sp := _at(sx, sy)
+		var ssz := Vector2(width, sh) * unit
+		c.draw_texture_rect(stex, Rect2(sp - ssz * 0.5, ssz), false, Color(0.55, 0.52, 0.58, (1.0 - age) * 0.72))
+	for i in 12:
+		var age := fposmod(t * 1.72 + i / 12.0, 1.0)
+		var sx := nx - age * (74.0 + 20.0 * (i % 6))
+		var sy := ny + sin(i * 2.1) * age * 62.0 - age * 22.0
+		c.draw_circle(_at(sx, sy), maxf(1.0, (1.6 - age * 0.7) * unit), Color(1.0, 0.5 + 0.36 * age, 0.23, 1.0 - age))
 
 
 func _surface_details(damaged: bool, open: float) -> void:
@@ -319,18 +452,18 @@ func draw(hangar: int, stove: int, deployment: float, thrust: float, damaged: bo
 		restaurant := Callable(), seats := 3, orbital := false) -> void:
 	var d := clampf(deployment, 0.0, 1.0)
 	var power := clampf(thrust, 0.0, 1.0)
-	if not orbital and d >= .21 and power < .01:
-		_tile(150, 234, 344, 7, Color("0a0d1a62"))
-		_tile(195, 236, 254, 4, Color("0e11227a"))
-	if damaged:
-		_smoke()
-	if power > .01:
-		_engines(power, smoothstep(.0,.21,d), damaged, not orbital)
 	var v23_tex: Texture2D = V23_SHIPS[hull]
 	var ship_w := 342.0 if not orbital else 390.0
 	var ship_h := ship_w * (float(v23_tex.get_height()) / maxf(1.0, float(v23_tex.get_width())))
 	var ship_x := ANCHOR.x - ship_w * 0.50
 	var ship_y := ANCHOR.y - ship_h * (238.0 / 256.0)
+	if not orbital and d >= .21 and power < .01:
+		_tile(150, 234, 344, 7, Color("0a0d1a62"))
+		_tile(195, 236, 254, 4, Color("0e11227a"))
+	if damaged:
+		_smoke(ship_x, ship_y, ship_w, ship_h)
+	if power > .01:
+		_engines(power, smoothstep(.0,.21,d), damaged, not orbital, ship_x, ship_y, ship_w, ship_h)
 	if not orbital and power < 0.01:
 		_chimney_smoke(ship_x, ship_y, ship_w, ship_h)
 	_part(v23_tex, Rect2(Vector2.ZERO, v23_tex.get_size()), ship_x, ship_y, ship_w, ship_h)

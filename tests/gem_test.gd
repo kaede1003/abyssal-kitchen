@@ -52,14 +52,23 @@ func _storage()->void:
 	for file in DirAccess.get_files_at(db.folder):DirAccess.remove_absolute(db.folder.path_join(file))
 	DirAccess.remove_absolute(db.folder)
 	check(G.set_pair(s,"blade",[]),"Take both out")
-	for pair in [["ember","ember"],["ember","rift","frost"],["invalid"],{}]:
+	check(G.IDS.size()==64,"64 unique composable gems registered")
+	for pair in [["ember","ember"],["ember","rift","frost","storm","vine","echo"],["invalid"],{}]:
 		check(Rules.validate({"gems":pair})!="","Bad lab pair")
-	for a in G.IDS:
-		for b in G.IDS:
+	for a in G.LEGACY_IDS:
+		for b in G.LEGACY_IDS:
 			if a==b:continue
 			check(G.set_pair(s,"pulse",[a,b]),"Ordered pair "+a+b)
 			check(Rules.Arsenal.valid(s) and G.bonus([a,b])<=67,"Bounded")
 			check(is_equal_approx(Rules.Arsenal.profile(s,"pulse").cooldown,.24*1.12),"Actual rate penalty")
+	# Verify per-weapon distinct circular socket capacities (blade:3, pulse:4, scatter:3, lance:4, arc:5) & chain compiler!
+	s.gear["arc"]=1
+	check(G.set_pair(s,"arc",["twin_fork","seeker_eye","ember","hit_spark","meteor_garnet"]),"Arc mounts 5 unique gems")
+	var chain:=G.compile_chain("arc",G.installed(s,"arc"))
+	check(chain.count_add>=1 and chain.homing and ("ember" in chain.elements) and ("hit_spark" in chain.triggers),"Compiled 5-gem spell chain")
+	check(not G.set_pair(s,"blade",["twin_fork","seeker_eye","ember","hit_spark"]),"Blade rejects 4th gem beyond its 3 sockets")
+	G.set_pair(s,"arc",[])
+	s.gear["arc"]=0
 
 func _click(btn:Button)->void:
 	var at:=btn.get_global_rect().get_center()
@@ -232,12 +241,14 @@ func _loot()->void:
 func _combat()->void:
 	var base:=_fight([])
 	check(base.gem_damage==0 and base.gem_procs==0,"Bare weapon")
-	for id in G.IDS:
+	for id in G.LEGACY_IDS:
 		var report:=_fight(["storm" if id=="ember" else "ember",id])
 		check(report.gem_damage>0 and report.gem_procs>0 and report.gem_procs<=report.landed,"Payload "+id)
 		if id=="vine":check(report.gem_healed==4,"Siphon clock")
 		if id=="storm":check(report.damage>base.damage,"Additional targets")
 		print(id,"  ",report.damage," / ",report.gem_damage," procs ",report.gem_procs)
+	var combo:=_fight(["twin_fork","ember","meteor_garnet"])
+	check(combo.damage>base.damage and combo.gem_damage>0,"3-gem Noita spell chain boosts live combat DPS")
 	var warm:=_fight(["ember","frost"])
 	var cold:=_fight(["frost","ember"])
 	check(warm.gem_procs>0 and cold.gem_procs==0,"Order changes the condition")

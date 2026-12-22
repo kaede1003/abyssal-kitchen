@@ -63,6 +63,8 @@ func _ready() -> void:
 	size = Vector2(DIAL_W, DIAL_H)
 	position = Vector2((1440.0 - DIAL_W) * 0.5, -1.0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if mode != "dinner":
+		_sample_sky_minutes()
 	_build_buttons()
 
 
@@ -108,12 +110,16 @@ func _on_speed_click(rate: int) -> void:
 			b.queue_redraw()
 
 
+func _sample_sky_minutes() -> void:
+	var sky := PlanetSky.sample(Game.s)
+	clock_minutes = float(posmod(floori(float(sky.get("phase", 0.275)) * 1440.0 + 0.000001), 1440))
+	is_evening = float(sky.get("night", 0.0)) >= 0.5 or bool(Game.s.get("evening", false))
+
+
 func _process(dt: float) -> void:
 	anim_t += dt
 	if mode == "camp":
-		var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-		clock_minutes = float(surf.minutes)
-		is_evening = bool(Game.s.evening)
+		_sample_sky_minutes()
 	elif mode == "dinner":
 		is_evening = true
 		var prog := 0.0
@@ -123,9 +129,7 @@ func _process(dt: float) -> void:
 			prog = clampf(float(rep.get("served", 0) + rep.get("lost", 0)) / tot, 0.0, 1.0)
 		clock_minutes = 1140.0 + prog * 240.0 # 19:00 -> 23:00 starry dinner arc
 	else:
-		var sky := PlanetSky.sample(Game.s)
-		clock_minutes = fposmod(float(sky.get("phase", 0.35)) * 1440.0, 1440.0)
-		is_evening = float(sky.get("night", 0.0)) >= 0.5
+		_sample_sky_minutes()
 	queue_redraw()
 
 

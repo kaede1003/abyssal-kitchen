@@ -344,7 +344,7 @@ func _tooltips() -> void:
 	if not feed.is_empty():_regions.weapon.tooltip_text+="\n"+feed
 	if not extras.is_empty():_regions.weapon.tooltip_text+="\n"+"  ·  ".join(extras)
 	var stones:=PackedStringArray()
-	for gem in gun.get("gems",[]):stones.append(Game.Arsenal.Gems.LABELS[gem])
+	for gem in gun.get("gems",[]):stones.append(Game.Arsenal.Gems.label(gem))
 	if not stones.is_empty():_regions.weapon.tooltip_text+="\n"+" → ".join(stones)
 	_regions.med.tooltip_text = "1   医疗包    ·    恢复 55% 生命"
 	if dive.cave.continental:

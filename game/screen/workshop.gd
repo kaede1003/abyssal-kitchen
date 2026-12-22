@@ -17,7 +17,7 @@ const Research=preload("res://game/core/research.gd")
 const RigBench=preload("res://game/screen/rig_bench.gd")
 const NAV := ["装备","餐厅","仓库","船坞","日志"]
 const SYMBOLS := ["drill","stove","pack","repair","journal"]
-const SUBPAGES := ["quest","log","trophies"]
+const SUBPAGES := ["quest","log"]
 const EDGE := 68
 const RIGHT := 973
 const WIDTH := 400
@@ -138,8 +138,6 @@ func _refresh(offset := Vector2.ZERO) -> void:
 	var logs: bool = page==4 and pick[4]=="log"
 	if logs:
 		L.shade(frame,1630,480,.53)
-	elif page==4 and pick[4]=="trophies":
-		L.shade(frame,1235,830,.18)
 	else:
 		L.shade(frame,945 if page in [2,3,4] else 828,878,.14)
 	# Clean single-rim matte console plates around top bar and content regions
@@ -679,12 +677,15 @@ func _freight()->void:
 
 func _journal(host: Control) -> void:
 	var active: String = pick[4]
-	var names := ["委托与情报","航行记录","成就  %d / %d" % [Game.s.achievements.size(),C.REWARDS.size()]]
-	var sub_w := [204, 184, 212]
+	if active not in SUBPAGES:
+		active = "quest"
+		pick[4] = active
+	var names := ["委托与情报","航行记录"]
+	var sub_w := [204, 184]
 	var sx := 56.0
 	for i in SUBPAGES.size():
 		var key: String = SUBPAGES[i]
-		var button := L.tab(host,Rect2(sx,124,sub_w[i],56),["signal","journal","achievement"][i],names[i],_pick.bind(key),names[i],active==key,20)
+		var button := L.tab(host,Rect2(sx,124,sub_w[i],56),["signal","journal"][i],names[i],_pick.bind(key),names[i],active==key,20)
 		button.name = "Journal_"+key
 		sx += sub_w[i] + 12.0
 	if Freight.accessible(Game.s):
@@ -696,7 +697,6 @@ func _journal(host: Control) -> void:
 	match active:
 		"quest": _quest(host)
 		"log": _logs(host)
-		"trophies": _trophies(host)
 
 
 func _quest(host: Control) -> void:

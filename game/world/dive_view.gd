@@ -896,7 +896,7 @@ func _cache(c: CanvasItem, p: Vector2, t: float, entry: Dictionary) -> void:
 
 func crystal(id:String,first:String,p:Vector2,axis:Vector2,rays:PackedVector2Array)->void:
 	_effects.append({"kind":"gem","id":id,"first":first,"a":p,"axis":axis,"rays":rays,
-		"age":0.0,"ttl":.31*float(impact_options().get("duration",1)),"color":preload("res://game/world/gems.gd").TINT[id]})
+		"age":0.0,"ttl":.31*float(impact_options().get("duration",1)),"color":preload("res://game/world/gems.gd").tint(id)})
 
 
 func _combat_fx(c: CanvasItem) -> void:

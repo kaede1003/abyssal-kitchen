@@ -85,11 +85,9 @@ func _ready() -> void:
 	dusk = _target_dusk(surf)
 
 
-func _target_dusk(surf: Dictionary) -> float:
-	if Game.s.evening:
-		return 1.0
-	var mins := float(surf.get("minutes", SurfaceWorld.DAWN_MINUTES))
-	return clampf((mins - 960.0) / 180.0, 0.0, 1.0)
+func _target_dusk(_surf: Dictionary) -> float:
+	var sky := Game.PlanetSky.sample(Game.s)
+	return clampf(float(sky.night) + float(sky.sunset) * 0.42 + float(sky.dawn) * 0.25, 0.0, 1.0)
 
 
 func trigger_jump() -> bool:
@@ -279,6 +277,257 @@ func _biome_sky_tint(biome: int, night_f: float) -> Color:
 	return dusk_c.lerp(night_c, (night_f - 0.5) * 2.0)
 
 
+func _camp_sky_tint(biome: int, sky: Dictionary, weather_lvl: int) -> Color:
+	var night_f := clampf(float(sky.get("night", 0.0)), 0.0, 1.0)
+	var dawn_f := clampf(float(sky.get("dawn", 0.0)), 0.0, 1.0)
+	var sunset_f := clampf(float(sky.get("sunset", 0.0)), 0.0, 1.0)
+	var base := _biome_sky_tint(biome, night_f)
+	if dawn_f > 0.01:
+		base = base.lerp(Color("ffd6b8"), dawn_f * 0.52)
+	if sunset_f > 0.01:
+		base = base.lerp(Color("ffad78"), sunset_f * 0.62)
+	if weather_lvl > 0:
+		var cid := int(sky.get("id", 0))
+		var overcast := Color("687c99")
+		match cid:
+			1: overcast = Color("c99866") # sandstorm amber
+			2: overcast = Color("5a848c") # rainforest rain
+			3: overcast = Color("869eb8") # snowstorm slate
+			5: overcast = Color("5a528a") # violet thunderhead
+			6: overcast = Color("587a5e") # spore miasma
+			7: overcast = Color("884c3e") # ash & ember haze
+		base = base.lerp(overcast, 0.14 * float(weather_lvl))
+	return base
+
+
+func _draw_camp_celestials(sky: Dictionary, biome: int, weather_lvl: int, anim_t: float) -> void:
+	var phase := float(sky.get("phase", 0.35))
+	var night_f := clampf(float(sky.get("night", 0.0)), 0.0, 1.0)
+	var dawn_f := clampf(float(sky.get("dawn", 0.0)), 0.0, 1.0)
+	var sunset_f := clampf(float(sky.get("sunset", 0.0)), 0.0, 1.0)
+	var cloud_veil := 1.0 - float(weather_lvl) * 0.24
+
+	# Smooth feathered Dawn / Sunset horizon glow + Night indigo canopy (ZERO hard horizontal seams!)
+	if dawn_f > 0.02:
+		for s_idx in 3:
+			var gx := 90.0 + float(s_idx) * 150.0
+			draw_texture_rect(SOFT_GLOW, Rect2(gx - 140.0, 56.0, 280.0, 140.0), false, Color("ffb480", dawn_f * 0.24 * cloud_veil))
+	if sunset_f > 0.02:
+		for s_idx in 3:
+			var gx := 90.0 + float(s_idx) * 150.0
+			draw_texture_rect(SOFT_GLOW, Rect2(gx - 150.0, 52.0, 300.0, 146.0), false, Color("ff7e48", sunset_f * 0.28 * cloud_veil))
+	if night_f > 0.04:
+		for band in 8:
+			var ba := (1.0 - float(band) / 8.0) * night_f * 0.30
+			draw_rect(Rect2(0.0, float(band) * 24.0, 480.0, 24.5), Color("0a1332", ba))
+
+	# Twinkling stars across the upper planetary sky at twilight & night
+	var star_vis := clampf(night_f * 1.15 - 0.08, 0.0, 0.95) * cloud_veil
+	if star_vis > 0.03:
+		for i in 26:
+			var fi := float(i)
+			var sx := fposmod(fi * 37.0 + 19.0, 480.0)
+			var sy := fposmod(fi * 23.0 + 9.0, 102.0)
+			var tw := 0.45 + 0.55 * sin(anim_t * 2.4 + fi * 1.7)
+			draw_circle(Vector2(sx, sy), 0.85 if i % 3 else 1.25, Color("fffbe6", star_vis * tw))
+
+	# Arcing Sun (05:15..18:45) and Crescent Moon (18:15..05:45) locked to PlanetSky phase!
+	var sun_u := (phase - 0.22) / 0.56
+	if sun_u >= 0.0 and sun_u <= 1.0:
+		var sx := lerpf(42.0, 438.0, sun_u)
+		var sy := 112.0 - sin(sun_u * PI) * 76.0
+		var sun_a := sin(sun_u * PI) * clampf(1.25 - night_f, 0.0, 1.0) * cloud_veil
+		var sun_col := Color("ffbf70") if (dawn_f > 0.35 or sunset_f > 0.35) else (Color("d4f2ff") if biome == 2 else Color("ffe89e"))
+		_draw_soft_glow(Vector2(sx, sy), 42.0, sun_col, sun_a * 0.55)
+		var sh := 28.0
+		var sw := sh * (float(TEX_SUN.get_width()) / maxf(1.0, float(TEX_SUN.get_height())))
+		draw_texture_rect(TEX_SUN, Rect2(sx - sw * 0.5, sy - sh * 0.5, sw, sh), false, Color(1.0, 1.0, 1.0, clampf(sun_a * 1.15, 0.0, 0.98)))
+
+	var moon_phase := fposmod(phase + 0.5, 1.0)
+	var moon_u := (moon_phase - 0.22) / 0.56
+	if moon_u >= 0.0 and moon_u <= 1.0:
+		var mx := lerpf(48.0, 432.0, moon_u)
+		var my := 112.0 - sin(moon_u * PI) * 74.0
+		var moon_a := sin(moon_u * PI) * clampf(night_f * 1.35 + 0.12, 0.0, 0.98) * cloud_veil
+		_draw_soft_glow(Vector2(mx, my), 34.0, Color("9ce8ff"), moon_a * 0.46)
+		var mh := 24.0
+		var mw := mh * (float(TEX_MOON.get_width()) / maxf(1.0, float(TEX_MOON.get_height())))
+		draw_texture_rect(TEX_MOON, Rect2(mx - mw * 0.5, my - mh * 0.5, mw, mh), false, Color(1.0, 1.0, 1.0, moon_a))
+
+
+func _draw_sky_clouds(sky: Dictionary, weather_lvl: int, anim_t: float) -> void:
+	var cid := int(sky.get("id", 0))
+	var wind := float(sky.get("wind", 0.25))
+	var night_f := clampf(float(sky.get("night", 0.0)), 0.0, 1.0)
+	var sunset_f := clampf(float(sky.get("sunset", 0.0)), 0.0, 1.0)
+	var count := 4 if weather_lvl == 0 else (9 if weather_lvl == 1 else 14)
+	var col_top := Color("f0f4fc") if weather_lvl == 0 else (Color("b2c2d6") if weather_lvl == 1 else Color("687c99"))
+	if cid == 1:
+		col_top = Color("dfa974")
+	elif cid == 5 and weather_lvl >= 1:
+		col_top = Color("7662a4")
+	elif cid == 6 and weather_lvl >= 1:
+		col_top = Color("729c76")
+	elif cid == 7 and weather_lvl >= 1:
+		col_top = Color("86564c")
+	if sunset_f > 0.1:
+		col_top = col_top.lerp(Color("ffad78"), sunset_f * 0.52)
+	if night_f > 0.1:
+		col_top = col_top.lerp(Color("283658"), night_f * 0.62)
+	var col_bot := col_top.darkened(0.32)
+	var alpha_base := 0.22 if weather_lvl == 0 else (0.48 if weather_lvl == 1 else 0.76)
+	var drift_speed := (6.5 + absf(wind) * 16.0) * (-1.0 if wind < -0.05 else 1.0)
+	# Soft overcast storm ceiling gradient during level 2 rain/storms
+	if weather_lvl >= 2:
+		for band in 5:
+			var ba := (1.0 - float(band) / 5.0) * 0.42
+			draw_rect(Rect2(0.0, float(band) * 14.0, 480.0, 14.5), Color(col_bot, ba))
+	# Formal Hi-Bit volumetric painted cloud sprites (SMOKE_TEXS) layered with soft shading — ZERO vector ovals!
+	for i in count:
+		var fi := float(i)
+		var span := 620.0
+		var cx := fposmod(fi * (span / float(count)) + anim_t * drift_speed * (0.65 + float(i % 3) * 0.22) + 48.0, span) - 70.0
+		var cy := 10.0 + float((i * 19) % 36) + (6.0 if weather_lvl == 2 else 0.0)
+		var cw := 78.0 + float((i * 17) % 44) + float(weather_lvl) * 24.0
+		var ch := cw * (0.40 + float(i % 3) * 0.05)
+		var tex_a: Texture2D = Hulls.SMOKE_TEXS[i % Hulls.SMOKE_TEXS.size()]
+		var tex_b: Texture2D = Hulls.SMOKE_TEXS[(i + 2) % Hulls.SMOKE_TEXS.size()]
+		# Shaded belly puff + sunlit crown puff
+		draw_texture_rect(tex_b, Rect2(cx - cw * 0.46, cy - ch * 0.34 + 3.0, cw * 0.96, ch * 0.90), false, Color(col_bot, alpha_base * 0.72))
+		draw_texture_rect(tex_a, Rect2(cx - cw * 0.50, cy - ch * 0.50, cw, ch), false, Color(col_top, alpha_base))
+
+
+func _draw_camp_weather(sky: Dictionary, weather_lvl: int, anim_t: float, pad_y: float) -> void:
+	if weather_lvl <= 0:
+		return
+	var cid := int(sky.get("id", 0))
+	var wind := float(sky.get("wind", 0.35))
+	var gust_x := wind * (24.0 + float(weather_lvl) * 18.0)
+	var is_rain := (cid == 0 and weather_lvl >= 2) or cid == 2 or (cid == 4 and weather_lvl >= 2) or (cid == 5 and weather_lvl >= 2)
+
+	# 1. Atmospheric overcast haze / wet pad sheen
+	if is_rain:
+		var haze_col := Color("4a6282") if cid != 5 else Color("4a3c74")
+		draw_rect(Rect2(0.0, 0.0, 480.0, 270.0), Color(haze_col, 0.12 if weather_lvl == 1 else 0.19))
+		# Wet reflective sheen across steel landing pad girder deck
+		draw_rect(Rect2(60.0, pad_y - 0.5, 360.0, 2.2), Color("b8e4ff", 0.14 + 0.06 * sin(anim_t * 3.0)))
+
+		# Midground & Foreground slanted rain streaks!
+		var drops_far := 42 if weather_lvl == 1 else 74
+		var drops_near := 26 if weather_lvl == 1 else 52
+		var rain_col := Color("b8e6ff") if cid != 5 else Color("d8c4ff")
+		if cid == 2:
+			rain_col = Color("a6f2e8")
+		var slant_dx := clampf(gust_x * 0.32, -14.0, 14.0)
+		if absf(slant_dx) < 3.5:
+			slant_dx = -5.0
+		for i in drops_far:
+			var fi := float(i)
+			var fall_spd := 195.0 + float((i * 17) % 55)
+			var py := fposmod(fi * 29.0 + anim_t * fall_spd, pad_y + 18.0) - 14.0
+			var px := fposmod(fi * 53.0 + anim_t * slant_dx * 10.5, 510.0) - 15.0
+			var ln := 10.0 + float(i % 4) * 2.4
+			draw_line(Vector2(px, py), Vector2(px + slant_dx * 0.45, py + ln), Color(rain_col, 0.36), 0.75, true)
+		for i in drops_near:
+			var fi := float(i)
+			var fall_spd := 255.0 + float((i * 23) % 75)
+			var py := fposmod(fi * 37.0 + anim_t * fall_spd + 11.0, pad_y + 24.0) - 18.0
+			var px := fposmod(fi * 67.0 + anim_t * slant_dx * 13.5 + 19.0, 520.0) - 20.0
+			var ln := 14.0 + float(i % 5) * 2.8
+			draw_line(Vector2(px, py), Vector2(px + slant_dx * 0.58, py + ln), Color(rain_col.lightened(0.28), 0.68), 1.15, true)
+
+		# Raindrop splash rings & micro-rebound droplets popping along the landing pad (y=216)
+		var splashes := 14 if weather_lvl == 1 else 26
+		for i in splashes:
+			var fi := float(i)
+			var u := fposmod(anim_t * (2.6 + float(i % 4) * 0.45) + fi * 0.17, 1.0)
+			var sx := 32.0 + fposmod(fi * 41.0 + floorf(anim_t * 2.0 + fi) * 73.0, 416.0)
+			var sy := pad_y + float((i % 3) - 1) * 1.2
+			var rad := 1.4 + u * 5.2
+			var sa := (1.0 - u) * 0.72
+			draw_set_transform(Vector2(sx, sy), 0.0, Vector2(1.0, 0.34))
+			draw_arc(Vector2.ZERO, rad, 0.0, TAU, 16, Color(rain_col.lightened(0.35), sa), 1.0, true)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+			if u < 0.55:
+				var hop := sin((u / 0.55) * PI) * 4.2
+				draw_circle(Vector2(sx - rad * 0.55, sy - hop), 0.75, Color(rain_col.lightened(0.45), sa))
+				draw_circle(Vector2(sx + rad * 0.55, sy - hop * 0.85), 0.7, Color(rain_col.lightened(0.45), sa))
+
+	# 2. Thunderstorms (Climate 5): periodic jagged lightning bolts & cloud-rim flash
+	if cid == 5 and weather_lvl >= 2:
+		var bolt_phase := fposmod(anim_t * 0.42, 1.0)
+		if bolt_phase < 0.11:
+			var flash := sin((bolt_phase / 0.11) * PI)
+			draw_rect(Rect2(0.0, 0.0, 480.0, 270.0), Color("e6d4ff", flash * 0.24))
+			var bx := 96.0 + fposmod(floorf(anim_t * 0.42) * 137.0, 290.0)
+			var pts := PackedVector2Array([
+				Vector2(bx, 6.0), Vector2(bx - 12.0, 42.0), Vector2(bx + 7.0, 74.0),
+				Vector2(bx - 16.0, 118.0), Vector2(bx + 4.0, 152.0)
+			])
+			draw_polyline(pts, Color("c49eff", flash * 0.65), 3.6, true)
+			draw_polyline(pts, Color("ffffff", flash * 0.96), 1.4, true)
+
+	# 3. Sandstorms (Climate 1): sweeping ochre wind streaks & tumbling grit
+	if cid == 1:
+		draw_rect(Rect2(0.0, 0.0, 480.0, 270.0), Color("d99852", 0.12 * float(weather_lvl)))
+		var dir := -1.0 if wind < 0.0 else 1.0
+		var streaks := 24 if weather_lvl == 1 else 48
+		for i in streaks:
+			var fi := float(i)
+			var spd := (140.0 + float((i * 19) % 90)) * dir
+			var sx := fposmod(fi * 43.0 + anim_t * spd, 520.0) - 20.0
+			var sy := fposmod(fi * 27.0 + sin(anim_t * 2.0 + fi) * 8.0, 240.0)
+			var ln := 18.0 + float(i % 5) * 7.0
+			draw_line(Vector2(sx, sy), Vector2(sx + ln * dir, sy + 2.8), Color("f5cb86", 0.26 + 0.18 * float(weather_lvl)), 1.0, true)
+
+	# 4. Snow & Whiteout Blizzard (Climate 3)
+	if cid == 3:
+		draw_rect(Rect2(0.0, 0.0, 480.0, 270.0), Color("d4ecff", 0.08 * float(weather_lvl)))
+		var flakes := 38 if weather_lvl == 1 else 78
+		for i in flakes:
+			var fi := float(i)
+			var fx := fposmod(fi * 37.0 + anim_t * (gust_x * 1.15 + sin(anim_t * 1.8 + fi) * 14.0), 496.0) - 8.0
+			var fy := fposmod(fi * 29.0 + anim_t * (28.0 + float((i * 11) % 34)), pad_y + 12.0) - 6.0
+			var r := 0.9 if i % 3 else 1.65
+			draw_circle(Vector2(fx, fy), r, Color("eef9ff", 0.58 + 0.28 * float(i % 2)))
+
+	# 5. Tide Spray & Mist (Climate 4)
+	if cid == 4:
+		var mist := 22 if weather_lvl == 1 else 40
+		for i in mist:
+			var fi := float(i)
+			var sx := fposmod(fi * 41.0 + anim_t * (55.0 + float(i % 4) * 16.0), 500.0) - 10.0
+			var sy := 155.0 + fposmod(fi * 17.0 + sin(anim_t * 2.2 + fi) * 10.0, 72.0)
+			draw_circle(Vector2(sx, sy), 1.3 + float(i % 3) * 0.5, Color("a8f4f2", 0.34 + 0.14 * float(weather_lvl)))
+
+	# 6. Spore Miasma (Climate 6)
+	if cid == 6:
+		draw_rect(Rect2(0.0, 120.0, 480.0, 150.0), Color("4ea860", 0.10 * float(weather_lvl)))
+		var spores := 28 if weather_lvl == 1 else 54
+		for i in spores:
+			var fi := float(i)
+			var sx := fposmod(fi * 39.0 + anim_t * (12.0 + wind * 22.0) + sin(anim_t * 1.6 + fi) * 12.0, 490.0) - 5.0
+			var sy := pad_y + 8.0 - fposmod(fi * 23.0 + anim_t * (16.0 + float(i % 5) * 4.0), 175.0)
+			var pulse := 0.45 + 0.55 * sin(anim_t * 3.2 + fi * 1.4)
+			var col := Color("9eff7a") if i % 2 == 0 else Color("68f2c2")
+			_draw_soft_glow(Vector2(sx, sy), 4.5, col, 0.28 * pulse)
+			draw_circle(Vector2(sx, sy), 1.15, Color(col.lightened(0.35), 0.78 * pulse))
+
+	# 7. Volcanic Ash & Blazing Ember Rain (Climate 7)
+	if cid == 7:
+		draw_rect(Rect2(0.0, 0.0, 480.0, 270.0), Color("8a3420", 0.09 * float(weather_lvl)))
+		var cnt := 30 if weather_lvl == 1 else 56
+		for i in cnt:
+			var fi := float(i)
+			var ex := fposmod(fi * 43.0 + anim_t * (gust_x * 0.9 - 14.0), 500.0) - 10.0
+			var ey := fposmod(fi * 29.0 + anim_t * (38.0 + float((i * 13) % 48)), pad_y + 10.0) - 8.0
+			if weather_lvl >= 2 and i % 2 == 0:
+				draw_line(Vector2(ex, ey), Vector2(ex + 3.0, ey - 6.5), Color("ff7836", 0.82), 1.25, true)
+				draw_circle(Vector2(ex, ey), 1.2, Color("ffea8a", 0.92))
+			else:
+				draw_circle(Vector2(ex, ey), 1.05, Color("b4a6a2", 0.55))
+
+
 func _draw() -> void:
 	if title:
 		_draw_title()
@@ -286,24 +535,27 @@ func _draw() -> void:
 	var seed_id := scenery_seed()
 	var biome: int = Game.s.biome
 	var surf := SurfaceWorld.ensure(Game.s, seed_id)
+	var sky := Game.PlanetSky.sample(Game.s)
+	var force := float(sky.get("force", 0.0))
+	var weather_lvl := 0 if force < 0.30 else (1 if force < 0.67 else 2)
+	var anim_t := t if Game.settings.motion else 0.0
+	dusk = clampf(float(sky.get("night", 0.0)) + float(sky.get("sunset", 0.0)) * 0.42 + float(sky.get("dawn", 0.0)) * 0.25, 0.0, 1.0)
 
-	# Full orthographic steel girder landing pad locked firmly to the ship (ZERO sliding!)
-	var sky_tint := _biome_sky_tint(biome, dusk)
+	# 1. Orthographic steel girder landing pad tinted continuously by live PlanetSky day/night & weather!
+	var sky_tint := _camp_sky_tint(biome, sky, weather_lvl)
 	draw_texture_rect(CAMP_BG, Rect2(0.0, 0.0, 480.0, 270.0), false, sky_tint)
-	# Gentle twinkling stars in upper night sky
-	if Game.settings.motion:
-		for i in 14:
-			var fi := float(i)
-			var sx := fposmod(fi * 37.0 + 17.0, 480.0)
-			var sy := fposmod(fi * 23.0 + 9.0, 95.0)
-			var sa := (0.25 + 0.58 * dusk) * (0.4 + 0.6 * sin(t * 2.4 + fi * 1.7))
-			draw_circle(Vector2(sx, sy), 0.9 if i % 3 else 1.3, Color("fffbe6", sa))
+	# 2. Arcing Sun, Crescent Moon, Stars, Dawn/Sunset horizon glow, and drifting Cloud Banks
+	_draw_camp_celestials(sky, biome, weather_lvl, anim_t)
+	_draw_sky_clouds(sky, weather_lvl, anim_t)
+	# 3. Ground apron, Starliner Diner, Visitors, Chef, and footstep dust
 	_draw_apron_ground(seed_id, biome)
 	_draw_ship_and_pad(seed_id, biome)
 	_draw_visitors(surf, seed_id)
 	_draw_player(surf, seed_id)
 	_draw_dust(seed_id)
 	_draw_ambient_motes()
+	# 4. Foreground planetary Weather VFX (slanted rain + pad splashes, snow, sandstorm, lightning, spores, embers)
+	_draw_camp_weather(sky, weather_lvl, anim_t, 216.0)
 	if transit and transit.opacity > 0.0:
 		draw_rect(Rect2(0, 0, 480, 270), Color(0.014, 0.02, 0.05, transit.opacity))
 

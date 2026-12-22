@@ -122,14 +122,22 @@ func _field() -> void:
 		_click(wallet.action)
 	_check(supplies == ["med","air","bomb"], "Route supply requests")
 	_check(Game.s.consumables.med == 2 and drops.size() == 2, "The component spends nothing directly")
-	for dest in ["chef","medals","map"]:
-		_click(wallet.sections[dest])
-	_check(requests == ["chef","medals","map"], "Field navigation")
+	_check(wallet.sections.is_empty(), "No right-edge page shortcuts in Satchel")
 	Game.s.bag = {}
 	Game.s.consumables = {}
+	Game.s.gems = Satchel.Gems.fresh()
 	wallet.refresh()
 	_check(wallet.current.is_empty() and not wallet.action.visible, "Empty bag")
 	_check(wallet.category == 0 and wallet.selection.is_empty(), "No stale filter")
+	# Verify owned weapon gems appear under 宝石 tab cleanly and cannot be dropped underground
+	Satchel.Gems.grant(Game.s, "twin_fork", 1)
+	Satchel.Gems.grant(Game.s, "meteor_garnet", 2)
+	wallet.refresh()
+	_check(wallet.tabs[5].visible and not wallet.tabs[5].disabled, "Gems tab active when owning gems")
+	_click(wallet.tabs[5])
+	_check(wallet.filtered.size() == 2 and not wallet.action.visible, "Gems listed and protected from underground drop")
+	Game.s.gems = Satchel.Gems.fresh()
+	wallet.refresh()
 	await _frame("empty")
 
 
@@ -137,6 +145,7 @@ func _warehouse() -> void:
 	Game.s.phase = "base"
 	Game.s.stock = {}
 	Game.s.field_stock = {}
+	Game.s.gems = Satchel.Gems.fresh()
 	Game.s.bag = {"stone":1}
 	var data: Array = Satchel.Records.db().items
 	for entry in data:
@@ -144,7 +153,7 @@ func _warehouse() -> void:
 	Game.s.field_stock.D031 = 999999
 	var before := JSON.stringify(Game.s)
 	wallet.setup(false)
-	_check(not wallet.action.visible and not wallet.sections.map.visible, "Warehouse is read-only")
+	_check(not wallet.action.visible and wallet.sections.is_empty(), "Warehouse is read-only without side shortcuts")
 	_check(wallet.rows.size() == data.size() and wallet.pages == ceili(data.size()/24.0), "All field entries paginate")
 	_check(wallet.page == 0 and wallet.previous.visible and wallet.previous.disabled, "First page")
 	await _frame("warehouse")

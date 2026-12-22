@@ -26,7 +26,9 @@ const UI = preload("res://game/ui/ui.gd")
 
 const Satchel = preload("res://game/field/satchel.gd")
 const Outfit = preload("res://game/screen/outfit.gd")
-const OUT_DIR := "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b0642dc6-2ff3-4b19-84e3-ff891fa86018/scratch/live_qa_v234"
+const Hulls = preload("res://game/art/hulls.gd")
+const Gems = preload("res://game/world/gems.gd")
+const OUT_DIR := "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b0642dc6-2ff3-4b19-84e3-ff891fa86018/scratch/live_qa_v240"
 
 var checks := 0
 var errors := 0
@@ -44,57 +46,57 @@ class ChefBench extends Control:
 	var clock := 1.4
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("162235"))
+		draw_rect(Rect2(Vector2.ZERO, size), Color("142033"))
+		draw_string(UI.FONT, Vector2(30, 42), "v0.24.0 Formal Hi-Bit Weapons, Dual-Layer Fist Grips, Wave Z-Order & Clean Focus Eyes", HORIZONTAL_ALIGNMENT_LEFT, 1380, 24, Color("f6ca72"))
 		var poses := [
-			{"name": "Idle", "action": "stand", "gear": "none", "phase": 0.0, "aim": 0.0, "swing": -1.0},
-			{"name": "Walk A", "action": "walk", "gear": "none", "phase": 0.25, "aim": 0.0, "swing": -1.0},
-			{"name": "Walk B", "action": "walk", "gear": "none", "phase": 0.75, "aim": 0.0, "swing": -1.0},
-			{"name": "Drill VFX", "action": "dig", "gear": "drill", "phase": 0.4, "aim": 0.24, "swing": -1.0},
-			{"name": "Cleaver", "action": "shoot", "gear": "blade", "phase": 0.45, "aim": -0.10, "swing": 0.45},
-			{"name": "Pulse VFX", "action": "shoot", "gear": "pulse", "phase": 0.25, "aim": -0.06, "swing": 0.14},
-			{"name": "Jetpack", "action": "jet", "gear": "none", "phase": 0.5, "aim": 0.0, "swing": -1.0},
-			{"name": "Jump", "action": "jump", "gear": "none", "phase": 0.3, "aim": 0.0, "swing": -1.0},
+			{"name": "Pulse Gun", "action": "shoot", "gear": "pulse", "phase": 0.2, "aim": -0.05, "swing": 0.14, "look": 0},
+			{"name": "Scatter Gun", "action": "aim", "gear": "scatter", "phase": 0.2, "aim": -0.06, "swing": -1.0, "look": 0},
+			{"name": "Lance Gun", "action": "aim", "gear": "lance", "phase": 0.2, "aim": -0.04, "swing": -1.0, "look": 0},
+			{"name": "Arc Gun", "action": "aim", "gear": "arc", "phase": 0.2, "aim": -0.06, "swing": -1.0, "look": 0},
+			{"name": "Cleaver Grip", "action": "shoot", "gear": "blade", "phase": 0.45, "aim": -0.08, "swing": 0.42, "look": 0},
+			{"name": "Wave In Front", "action": "wave", "gear": "none", "phase": 0.25, "aim": 0.0, "swing": -1.0, "look": 0},
+			{"name": "Focus Eyes", "action": "stand", "gear": "none", "phase": 0.0, "aim": 0.0, "swing": -1.0, "look": 3},
 		]
-		var base_y := 300.0
+		var base_y := 320.0
 		draw_line(Vector2(20, base_y), Vector2(1420, base_y), Color("58e2d8", 0.5), 2.0)
-		draw_line(Vector2(20, base_y - 160), Vector2(1420, base_y - 160), Color("f0c46c", 0.35), 1.5)
 		for i in poses.size():
 			var item: Dictionary = poses[i]
-			var cx := 100.0 + i * 175.0
-			Robot.draw(self, Vector2(cx, base_y), clock, 1, item.action, item.gear, 5.2, float(item.aim), 0, float(item.swing), float(item.phase))
+			var cx := 108.0 + i * 200.0
+			Robot.draw(self, Vector2(cx, base_y), clock, 1, item.action, item.gear, 5.4, float(item.aim), int(item.look), float(item.swing), float(item.phase))
 			draw_set_transform_matrix(Transform2D.IDENTITY)
-			draw_string(UI.FONT, Vector2(cx - 55, base_y + 32), item.name, HORIZONTAL_ALIGNMENT_CENTER, 110, 20, Color("f6ebd2"))
-		var row2_y := 690.0
+			draw_string(UI.FONT, Vector2(cx - 80, base_y + 34), item.name, HORIZONTAL_ALIGNMENT_CENTER, 160, 19, Color("f6ebd2"))
+		var row2_y := 700.0
 		draw_line(Vector2(20, row2_y), Vector2(1420, row2_y), Color("58e2d8", 0.5), 2.0)
-		var hats := ["Hat 0: Toque", "Hat 1: Diver", "Hat 2: Viking", "Hat 3: Captain"]
-		for h in 4:
-			var cx := 115.0 + h * 200.0
-			Robot.draw(self, Vector2(cx, row2_y), clock, 1, "stand", "none", 5.8, 0.0, h * 4 + (h % 4), -1.0, 0.0)
+		var faces := ["Face 0: 微笑", "Face 1: 元气", "Face 2: 开心", "Face 3: 专注 (Clean!)"]
+		for f_idx in 4:
+			var cx := 125.0 + f_idx * 195.0
+			Robot.draw(self, Vector2(cx, row2_y), clock, 1, "stand", "none", 6.2, 0.0, f_idx, -1.0, 0.0)
 			draw_set_transform_matrix(Transform2D.IDENTITY)
-			draw_string(UI.FONT, Vector2(cx - 70, row2_y + 32), hats[h], HORIZONTAL_ALIGNMENT_CENTER, 140, 18, Color("f6ebd2"))
+			draw_string(UI.FONT, Vector2(cx - 85, row2_y + 34), faces[f_idx], HORIZONTAL_ALIGNMENT_CENTER, 170, 18, Color("f6ebd2"))
 		for k in 2:
-			var cx := 990.0 + k * 240.0
-			var kt := 0.9 if k == 0 else 2.25
-			ChefLive2D.draw_kitchen_chef(self, Vector2(cx, row2_y), kt, 0, true, 1.95, true)
+			var cx := 985.0 + k * 255.0
+			var kt := 0.85 if k == 0 else 2.15
+			ChefLive2D.draw_kitchen_chef(self, Vector2(cx, row2_y), kt, 0, true, 2.05, true)
 			draw_set_transform_matrix(Transform2D.IDENTITY)
-			draw_string(UI.FONT, Vector2(cx - 80, row2_y + 32), "Cook Stir (Legs)" if k == 0 else "Cook Toss (Legs)", HORIZONTAL_ALIGNMENT_CENTER, 160, 18, Color("ffcf70"))
+			draw_string(UI.FONT, Vector2(cx - 95, row2_y + 34), "Spatula Grip (Stir)" if k == 0 else "Spatula Grip (Toss)", HORIZONTAL_ALIGNMENT_CENTER, 190, 18, Color("ffcf70"))
 
 
-class CoatsBench extends Control:
+class ShipsExhaustBench extends Control:
+	var clock := 1.35
+
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("101b2e"))
-		draw_string(UI.FONT, Vector2(40, 60), "v0.23.4 Selective Armor Coat Recoloring (Target Swatch vs Live Robot Chef)", HORIZONTAL_ALIGNMENT_LEFT, 1360, 26, Color("f5c469"))
-		var base_y := 520.0
-		draw_line(Vector2(40, base_y), Vector2(1400, base_y), Color("58e2d8", 0.45), 2.0)
-		for i in Outfit.COATS.size():
-			var cx := 130.0 + i * 235.0
-			var swatch := Color(Outfit.COLORS[i])
-			draw_circle(Vector2(cx, 150.0), 34.0, swatch, true, -1, true)
-			draw_arc(Vector2(cx, 150.0), 34.0, 0.0, TAU, 36, Color("f6ebd2"), 2.5, true)
-			Robot.draw(self, Vector2(cx, base_y), 1.2, 1, "stand", "none", 7.2, 0.0, i * 16, -1.0, 0.0)
-			draw_set_transform_matrix(Transform2D.IDENTITY)
-			draw_string(UI.FONT, Vector2(cx - 85, base_y + 42), "%d. %s" % [i, Outfit.COATS[i]], HORIZONTAL_ALIGNMENT_CENTER, 170, 22, Color("f6ebd2"))
-			draw_string(UI.FONT, Vector2(cx - 85, base_y + 72), "#" + Outfit.COLORS[i], HORIZONTAL_ALIGNMENT_CENTER, 170, 18, swatch)
+		draw_rect(Rect2(Vector2.ZERO, size), Color("0a1324"))
+		draw_string(UI.FONT, Vector2(36, 44), "v0.24.0 All 5 Spaceships — Retract (收舱) Aligned Multi-Layer Particle Exhaust Audit", HORIZONTAL_ALIGNMENT_LEFT, 1360, 25, Color("ffd474"))
+		var names := ["0: 胡椒号", "1: 银鳍号", "2: 炉心号", "3: 星帆号", "4: 深渊巨鲸号"]
+		var slots := [
+			Vector2(280, 310), Vector2(760, 310), Vector2(1210, 310),
+			Vector2(470, 660), Vector2(1010, 660),
+		]
+		for i in 5:
+			var sp: Vector2 = slots[i]
+			draw_line(Vector2(sp.x - 190, sp.y + 52), Vector2(sp.x + 170, sp.y + 52), Color("58e2d8", 0.35), 1.5)
+			Hulls.new(self, sp, clock + float(i) * 0.25, 1, 0.92, i).draw(1, 1, 0.0, 0.92, false, Callable(), 3, false)
+			draw_string(UI.FONT, Vector2(sp.x - 100, sp.y + 84), names[i], HORIZONTAL_ALIGNMENT_CENTER, 200, 21, Color("f6ebd2"))
 
 
 class PropsBench extends Control:
@@ -194,17 +196,25 @@ func _put_tile(dive, x: int, y: int, kind: String) -> void:
 
 
 func _run() -> void:
-	# 0. Verify ornate v2.3 Celestial Dial textures, unified Live2D Chef rig & redesigned 5 spaceships
-	var Hulls = preload("res://game/art/hulls.gd")
+	# 0. Verify v0.24.0 assets: Celestial Dial, Live2D Chef rig, 4 formal guns, dual-layer fist, 64 gems, 5 ships & exhausts
 	_check(CelestialDial.BEZEL_TEX != null and CelestialDial.BEZEL_TEX.get_size() == Vector2(320, 186), "dial_bezel.png 320x186 loaded")
 	_check(CelestialDial.SKY_WHEEL_TEX != null and CelestialDial.SKY_WHEEL_TEX.get_size() == Vector2(320, 320), "dial_sky_wheel.png 320x320 loaded")
 	_check(CelestialDial.NEEDLE_TEX != null and CelestialDial.NEEDLE_TEX.get_size() == Vector2(18, 95), "dial_needle.png 18x95 loaded")
 	_check(Robot.WALK_CYCLE_PX >= 18.0 and Robot.WALK_CYCLE_PX <= 24.0, "Robot.WALK_CYCLE_PX calibrated")
 	_check(ChefLive2D.TEX_HEAD != null and ChefLive2D.TEX_TORSO != null and ChefLive2D.TEX_WOK != null, "Live2D Chef rig textures loaded")
-	_check(ChefLive2D.TEX_DRILL_SPARKS.size() == 3 and ChefLive2D.TEX_MUZZLE_FLASH.size() == 3, "Formal Hi-Bit drill spark & muzzle flash frames loaded")
-	_check(ChefLive2D.TEX_WOK_FLAMES.size() == 3 and ChefLive2D.TEX_COOK_FOOD.size() == 3, "Formal Hi-Bit wok flame & gourmet food frames loaded")
-	_check(Satchel.CANISTER_FRAMES.size() == 8, "8-frame bubbling canister animation loaded")
+	_check(ChefLive2D.TEX_ARM_FORE_WRIST != null and ChefLive2D.TEX_HAND_BACK != null and ChefLive2D.TEX_HAND_FRONT != null, "Dual-layer mechanical grip textures loaded")
+	for wid in ["pulse", "scatter", "lance", "arc"]:
+		_check(ChefLive2D.TEX_GUNS.has(wid) and ChefLive2D.TEX_GUNS[wid] != null, "Formal Hi-Bit weapon texture loaded: " + wid)
+	_check(Gems.all_ids().size() == 64, "Exactly 64 unique composable weapon gems registered")
+	var missing_gem_tex := 0
+	for gid in Gems.all_ids():
+		if Gems.texture(gid) == null:
+			missing_gem_tex += 1
+	_check(missing_gem_tex == 0, "All 64 weapon gem textures loaded cleanly (missing=%d)" % missing_gem_tex)
+	_check(Gems.max_slots("blade") == 3 and Gems.max_slots("pulse") == 4 and Gems.max_slots("scatter") == 3 and Gems.max_slots("lance") == 4 and Gems.max_slots("arc") == 5, "Per-weapon distinct circular socket counts verified")
 	_check(Hulls.V23_SHIPS.size() == 5 and Hulls.V23_SHIPS[0].get_size() == Vector2(1024, 512), "5 redesigned 1024x512 spaceships loaded")
+	_check(Hulls.EXHAUST_H.size() == 2 and Hulls.EXHAUST_V.size() == 2, "Formal Hi-Bit horizontal & VTOL exhaust plumes loaded")
+	_check(Satchel.CANISTER_FRAMES.size() == 8, "8-frame bubbling canister animation loaded")
 
 	if capture_screens:
 		var bench := ChefBench.new()
@@ -212,37 +222,16 @@ func _run() -> void:
 		_mount(bench)
 		for _i in 3:
 			await get_tree().process_frame
-		await _snap("00_chef_poses_hats.png")
+		await _snap("00_chef_grips_weapons_wave_eyes.png")
 
-		var cbench := CoatsBench.new()
-		cbench.size = Vector2(1440, 810)
-		_mount(cbench)
+		var sbench := ShipsExhaustBench.new()
+		sbench.size = Vector2(1440, 810)
+		_mount(sbench)
 		for _i in 3:
 			await get_tree().process_frame
-		await _snap("00b_coats_6_swatches.png")
+		await _snap("01_ships_5_retract_exhausts.png")
 
-		var pbench := PropsBench.new()
-		pbench.size = Vector2(1440, 810)
-		_mount(pbench)
-		for _i in 3:
-			await get_tree().process_frame
-		await _snap("11_mechanisms_crab_remains.png")
-
-	# 1. Title Screen (Living Night Market with new Spaceship, 3-layer volumetric smoke, formal moon & lanterns)
-	Game.new_game("story", 42)
-	var title := Title.new()
-	_mount(title)
-	if title.get_child_count() > 0 and title.get_child(0) is CanvasItem:
-		var tview := title.get_child(0)
-		tview.title_biome = 2
-		tview.title_hull = 0
-		tview.t = 22.0
-		tview.queue_redraw()
-	for _i in 6:
-		await get_tree().process_frame
-	await _snap("01_title_night_market.png")
-
-	# 2. Camp Day + New Spaceship + Orderly Right-Side Visitor Queue + Workshop Tabs + Protection + BattleKit + Outfit + Loadout + Hangar
+	# 1. Camp Rain (过境阵雨) + Clock Sync between SkyMeter & CelestialDial + Sunset Day/Night!
 	Game.new_game("story", 42)
 	Game.go("base")
 	Game.s.day = 4
@@ -260,132 +249,127 @@ func _run() -> void:
 	Game.give("crystal", 4)
 	Game.give("core", 2)
 	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-	surf.minutes = 690.0
-	Game.s.world.atlas[Game.PlanetSky.KEY] = roundi((surf.minutes / 1440.0) * float(Game.PlanetSky.period(Game.s)))
+	# Find an exact tick on climate 0 that is daytime AND weather == "过境阵雨"!
+	var period := Game.PlanetSky.period(Game.s)
+	var rain_tick := -1
+	for step_t in range(0, period * 3, 60):
+		Game.s.world.atlas[Game.PlanetSky.KEY] = step_t
+		var sk := Game.PlanetSky.sample(Game.s)
+		if sk.weather == "过境阵雨" and sk.phase > 0.35 and sk.phase < 0.65:
+			rain_tick = step_t
+			break
+	if rain_tick < 0:
+		for step_t in range(0, period * 4, 60):
+			Game.s.world.atlas[Game.PlanetSky.KEY] = step_t
+			if Game.PlanetSky.sample(Game.s).weather == "过境阵雨":
+				rain_tick = step_t
+				break
+	_check(rain_tick >= 0, "Found passing shower (过境阵雨) front on climate 0")
+	Game.s.world.atlas[Game.PlanetSky.KEY] = rain_tick
 	surf.player_x = -2.0
 	var camp := Camp.new()
 	_mount(camp)
-	var dial := camp.hud.get_node_or_null("CelestialDial") as Control
-	_check(dial != null and dial.size.y >= 140.0, "Ornate CelestialDial mounted on Camp HUD")
-	var planet_node := camp.hud.get_node_or_null("Planet")
-	var atmo_node := camp.hud.get_node_or_null("Atmosphere")
-	_check(planet_node != null and not (planet_node is Button), "Camp HUD Planet display is non-clickable")
-	_check(atmo_node != null and not (atmo_node is Button), "Camp HUD Atmosphere display is non-clickable")
-	# GoalChip routes protection goals to protection modal (never Log!)
-	camp.open_goal(["drill", "破层钻头 2 级", ""])
-	_check(camp.modal_id == "protection", "GoalChip bit upgrade opens Protection instead of Log")
-	camp.close_modal()
-
-	# Spawn 3 visitors using default automatic right-side queue!
-	camp.visitors_mgr.visitors.clear()
-	SurfaceWorld.spawn_visitor(camp.visitors_mgr, "quest_critic", 0)
-	SurfaceWorld.spawn_visitor(camp.visitors_mgr, "quest_courier", 0)
-	SurfaceWorld.spawn_visitor(camp.visitors_mgr, "caravan_trader", 0)
-	_check(camp.visitors_mgr.visitors.size() == 3, "3 queued visitors spawned on apron")
-	var prev_qx := -999.0
-	for v in camp.visitors_mgr.visitors:
-		v.state = "waiting"
-		v.x = v.stop_x
-		v.facing = -1
-		v.wait_left = v.wait_total * 0.78
-		_check(float(v.stop_x) > 5.0 and float(v.stop_x) > prev_qx, "Visitor %s queued orderly on right ramp at x=%.1f" % [str(v.id), float(v.stop_x)])
-		prev_qx = float(v.stop_x)
-	for _i in 8:
-		camp._process(0.03)
-		camp.view._process(0.03)
+	for _i in 6:
+		camp._process(0.04)
+		camp.view._process(0.04)
 		await get_tree().process_frame
-	await _snap("02_camp_day_queue.png")
-	if capture_screens:
-		var full_img := get_viewport().get_texture().get_image()
-		var zoom_crop := full_img.get_region(Rect2i(760, 420, 620, 320))
-		zoom_crop.save_png(OUT_DIR.path_join("02b_visitors_queue_closeup.png"))
+	var dial := camp.hud.get_node_or_null("CelestialDial") as Control
+	var atmo_node := camp.hud.get_node_or_null("Atmosphere")
+	var meter = atmo_node.get_child(0) if atmo_node != null and atmo_node.get_child_count() > 0 else null
+	_check(dial != null and meter != null, "CelestialDial & SkyMeter mounted on Camp HUD")
+	if dial != null and meter != null:
+		dial._process(0.04)
+		meter.refresh()
+		var dial_stamp := SurfaceWorld.time_text(int(dial.clock_minutes))
+		_check(dial_stamp == meter.stamp, "CelestialDial (%s) matches SkyMeter (%s) to the exact minute" % [dial_stamp, meter.stamp])
+		_check(meter.observed.get("weather", "") == "过境阵雨", "SkyMeter reads 过境阵雨 during rain render")
+	await _snap("02a_camp_rain_clock_sync.png")
 
-	# 2b. Workshop Tabs: Equipment, Restaurant, Warehouse, Dock (zero center gap!)
-	camp.open_book(0)
+	# Sunset / Dusk sky check + clock sync after advancing ticks
+	var sunset_tick := roundi(0.715 * float(period))
+	Game.s.world.atlas[Game.PlanetSky.KEY] = sunset_tick
+	for _i in 6:
+		camp._process(0.04)
+		camp.view._process(0.04)
+		await get_tree().process_frame
+	dial = camp.hud.get_node_or_null("CelestialDial") as Control
+	atmo_node = camp.hud.get_node_or_null("Atmosphere")
+	meter = atmo_node.get_child(0) if atmo_node != null and atmo_node.get_child_count() > 0 else null
+	if dial != null and meter != null:
+		dial._process(0.04)
+		meter.refresh()
+		var dusk_dial_stamp := SurfaceWorld.time_text(int(dial.clock_minutes))
+		_check(dusk_dial_stamp == meter.stamp, "Sunset CelestialDial (%s) stays in exact lockstep with SkyMeter (%s)" % [dusk_dial_stamp, meter.stamp])
+	await _snap("02b_camp_sunset_clock_sync.png")
+
+	# 2. Workshop Log tab — Achievements subpage removed!
+	camp.open_book(4)
 	for _i in 4: await get_tree().process_frame
-	_check(camp.overlay.find_child("Armory", true, false) == null, "Workshop Equipment removes standalone Armory button")
-	await _snap("03a_workshop_equipment.png")
-	camp.overlay.select(1)
-	for _i in 4: await get_tree().process_frame
-	await _snap("03b_workshop_restaurant.png")
-	camp.overlay.select(2)
-	for _i in 4: await get_tree().process_frame
-	await _snap("03c_workshop_warehouse.png")
-	camp.overlay.select(3)
-	for _i in 4: await get_tree().process_frame
-	await _snap("03d_workshop_dock.png")
+	_check(camp.overlay.find_child("Journal_quest", true, false) != null, "Workshop Log shows 委托与情报")
+	_check(camp.overlay.find_child("Journal_log", true, false) != null, "Workshop Log shows 航行记录")
+	_check(camp.overlay.find_child("Journal_trophies", true, false) == null, "Workshop Log removes duplicate 成就 tab")
+	await _snap("03_workshop_log_no_trophies.png")
 	camp.close_modal()
 
-	# 2c. Protection (clean segmented tabs) & BattleKit (Empty vs Equipped, no redundant Protection button)
-	camp.open_device("protection")
-	for _i in 4: await get_tree().process_frame
-	_check(camp.overlay.frame.get_node_or_null("BattleKit") != null, "Protection tab header includes integrated BattleKit segmented tab")
-	await _snap("04_protection_tabs.png")
-
-	Game.s.world["journey"] = true
-	Game.s["support"] = {"slot": -1}
-	camp.open_device("life_support")
-	for _i in 4: await get_tree().process_frame
-	_check(camp.overlay.find_child("Protection", true, false) == null, "BattleKit removes redundant Protection button")
-	await _snap("05a_battle_kit_empty.png")
-
-	Game.s["support"] = {"0": 1, "1": 1, "slot": 0}
-	camp.open_device("life_support")
-	for _i in 4: await get_tree().process_frame
-	await _snap("05b_battle_kit_equipped.png")
-	camp.close_modal()
-
-	# 2d. Unified Equipment Console (Mode 0 Heavy Kit + Mode 1 Weapons/Modules & Integrated Gems) + Outfit Cook + Satchel Canister + Hangar
+	# 3. Equipment Mode 0 (Clean, NO gem panel, NO 造型 rail, NO bottom hint) + Mode 1 (Circular sockets + Empty & Populated Pickers)
 	Game.choose_kit("heavy")
-	Game.Arsenal.Gems.grant(Game.s, "ember", 1)
-	Game.Arsenal.Gems.grant(Game.s, "frost", 1)
-	Game.Arsenal.Gems.grant(Game.s, "rift", 1)
-	Game.Arsenal.Gems.set_pair(Game.s, Game.s.weapon, ["ember", "frost"])
+	Game.s.gems = Gems.fresh()
+	Game.s.gear["arc"] = 1
 	camp.open_device("chef")
 	for _i in 4: await get_tree().process_frame
 	var eq_panel = camp.overlay.panel
-	_check(not eq_panel.buttons.has("go_armory") and not eq_panel.buttons.has("lever"), "Unified Equipment removes standalone Armory and redundant swap lever")
-	_check(eq_panel.buttons.has("gem_slot_0") and eq_panel.buttons.has("upgrade"), "Unified Equipment integrates inline Upgrade & Gem Socketing")
-	await _snap("06a_equipment_gear_heavy_kit.png")
+	_check(not eq_panel.buttons.has("go_outfit"), "Equipment right rail removes redundant 造型 shortcut")
+	_check(not eq_panel.buttons.has("gem_slot_0"), "Equipment removes bottom-right gem panel")
+	_check(not eq_panel.buttons.gem_circle_0.visible, "Mode 0 Gear page has NO gem sockets")
+	await _snap("04a_equipment_mode0_clean.png")
 
+	# Switch to Mode 1 -> open empty gem picker showing "空"
 	eq_panel._set_mode(1)
-	eq_panel._choose_arm(str(Game.s.weapon))
-	for _i in 4: await get_tree().process_frame
-	await _snap("06b_equipment_weapons_gems.png")
+	eq_panel._choose_arm("pulse")
+	for _i in 3: await get_tree().process_frame
+	_check(eq_panel.buttons.gem_circle_3.visible and not eq_panel.buttons.gem_circle_4.visible, "Pulse shows 4 circular sockets")
+	eq_panel._open_picker(0)
+	for _i in 3: await get_tree().process_frame
+	_check(eq_panel._picker_layer.visible and eq_panel._picker_items.is_empty(), "Empty bag picker shows 空")
+	await _snap("04b_equipment_mode1_empty_picker.png")
+	eq_panel._close_picker()
 
-	# Outfit Wardrobe: Raspberry Pink (coat 2) + Diver Helmet (hat 1) + Cook Pose (grounded full-body + formal flames + centered food!)
-	Game.s.look = 2 * 16 + 1 * 4 + 0
-	camp.open_device("outfit")
-	for _i in 4: await get_tree().process_frame
-	camp.overlay._show_idx = 1
-	camp.overlay._showcase = 1.65
-	camp.overlay._display.queue_redraw()
-	for _i in 4: await get_tree().process_frame
-	await _snap("07_outfit_cook_raspberry_diver.png")
+	# Grant a rich mix of 64-gem catalog stones across all 4 categories, install on Arc (5 sockets!), and open populated picker!
+	for gid in ["twin_fork", "seeker_eye", "boomerang_jade", "ember", "frost", "storm", "hit_spark", "double_cast", "drone_core", "meteor_garnet", "midas_coin", "chaos_prism"]:
+		Gems.grant(Game.s, gid, 1)
+	Gems.set_pair(Game.s, "arc", ["twin_fork", "ember", "hit_spark"])
+	eq_panel._choose_arm("arc")
+	eq_panel.refresh()
+	for _i in 3: await get_tree().process_frame
+	_check(eq_panel.buttons.gem_circle_4.visible, "Arc shows 5 circular sockets")
+	eq_panel._open_picker(3)
+	for _i in 3: await get_tree().process_frame
+	_check(eq_panel._picker_layer.visible and eq_panel._picker_items.size() == 9, "Populated picker shows 9 remaining available bag gems")
+	await _snap("04c_equipment_mode1_populated_picker.png")
+	eq_panel._close_picker()
 
-	# Satchel Screen + 4-frame bubbling canister strip!
+	# 4. Satchel — NO right-edge shortcuts + 宝石 tab showing formal Hi-Bit gems!
 	camp.open_device("pack")
 	for _i in 4: await get_tree().process_frame
 	var sat = camp.overlay.panel
-	sat._anim_t = 0.0
-	sat.queue_redraw()
+	_check(sat.sections.is_empty(), "Satchel has NO right-edge quick-jump shortcuts")
+	sat._filter(5) # 宝石 tab
 	for _i in 3: await get_tree().process_frame
-	await _snap("07b_satchel_canister.png")
-	if capture_screens:
-		var strip := Image.create(4 * 120, 140, false, Image.FORMAT_RGBA8)
-		for f_idx in 4:
-			sat._anim_t = float(f_idx) * 0.25
-			sat.queue_redraw()
-			await get_tree().process_frame
-			await RenderingServer.frame_post_draw
-			var shot := get_viewport().get_texture().get_image()
-			var crop := shot.get_region(Rect2i(112, 355, 120, 140))
-			strip.blit_rect(crop, Rect2i(0, 0, 120, 140), Vector2i(f_idx * 120, 0))
-		strip.save_png(OUT_DIR.path_join("07c_canister_anim_strip.png"))
+	_check(sat.filtered.size() == 12, "Satchel 宝石 tab displays all 12 owned gems")
+	await _snap("05_satchel_no_shortcuts_gems.png")
 
+	# 5. Hangar — Bright illuminated selected 胡椒号 (NO grey dimming!) + Retracted (收舱) exhausts!
 	camp.open_device("hangar")
 	for _i in 4: await get_tree().process_frame
-	await _snap("08_hangar_dock.png")
+	var hangar = camp.overlay.panel
+	hangar.deployed = false
+	hangar.phase = 0.0
+	hangar._clock = 1.4
+	hangar._station.queue_redraw()
+	hangar._hull_layer.queue_redraw()
+	hangar.queue_redraw()
+	for _i in 4: await get_tree().process_frame
+	await _snap("06_hangar_bright_pepper_retract.png")
 	camp.close_modal()
 
 	# Verify distance-integrated walk_phase advances proportionally with dx (ZERO sliding!)

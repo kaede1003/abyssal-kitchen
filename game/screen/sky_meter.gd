@@ -27,6 +27,7 @@ var twilight:=""
 var gust:=0
 var level:=0
 var delay:=0.
+var _last_ticks:=-1
 
 
 func _ready()->void:
@@ -35,13 +36,16 @@ func _ready()->void:
 
 func _process(dt:float)->void:
 	if not get_parent().is_visible_in_tree():return
+	var now_ticks:=PlanetSky.ticks(Game.s)
 	delay-=dt
-	if delay<=0.:
+	if now_ticks!=_last_ticks or delay<=0.:
+		_last_ticks=now_ticks
 		delay=.125
 		refresh()
 
 
 func refresh()->void:
+	_last_ticks=PlanetSky.ticks(Game.s)
 	display(PlanetSky.sample(Game.s))
 
 

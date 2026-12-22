@@ -167,13 +167,27 @@ func checkpoint() -> bool:
 
 # Captured chapters and normal play both advance in fixed steps. Sitting
 # at a shaft is still planet time, pausing the game stops the sky.
+func _sky_step() -> int:
+	if phase == "base" and is_instance_valid(screen):
+		if bool(screen.get("time_paused")):
+			return 0
+		if is_instance_valid(screen.get("overlay")):
+			return 0
+		return 2 if int(screen.get("time_speed")) >= 2 else 1
+	return 1
+
+
 func _physics_process(_dt:float)->void:
 	# DEV_REPLAY_BEGIN
 	if Game.playing and not Game.replay_playing and not get_tree().paused and phase==Game.s.phase:
-		Game.PlanetSky.advance(Game.s)
+		var step := _sky_step()
+		if step > 0:
+			Game.PlanetSky.advance(Game.s, step)
 	# DEV_REPLAY_ELSE
 	# if Game.playing and not get_tree().paused and phase==Game.s.phase:
-	# 	Game.PlanetSky.advance(Game.s)
+	# 	var step := _sky_step()
+	# 	if step > 0:
+	# 		Game.PlanetSky.advance(Game.s, step)
 	# DEV_REPLAY_END
 
 

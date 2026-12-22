@@ -128,8 +128,8 @@ func _gems()->void:
 	_title(69,"镶嵌    %d / 2"%pair.size())
 	S.word(body,Rect2(205,66,84,36),"反转",change.bind("gems",[pair.back(),pair.front()] if pair.size()==2 else pair.duplicate()),"交换触发与效果",pair.size()==2,17)
 	S.word(body,Rect2(292,66,84,36),"取下",change.bind("gems",[]),"清空两孔",false,17)
-	for i in Gems.IDS.size():
-		var id:String=Gems.IDS[i]
+	for i in Gems.LEGACY_IDS.size():
+		var id:String=Gems.LEGACY_IDS[i]
 		var spot:=Vector2(i%2*192,118+i/2*53)
 		S.Breeze.key(body,Rect2(spot,Vector2(185,46)),_gem.bind(id),Gems.DESCRIPTIONS[id],func(b):
 			var ink:Color=Gems.TINT[id]

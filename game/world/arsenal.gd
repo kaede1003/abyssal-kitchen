@@ -193,7 +193,13 @@ static func profile(state: Dictionary, id: String="", tweaks: Dictionary={}, alt
 			"siphon": data.heal=benefit
 			"ward": data.guard=benefit
 	data.gems=Gems.installed(state,id)
+	data.gem_chain=Gems.compile_chain(id,data.gems)
 	data.cooldown*=Gems.tax(data.gems)
+	data.count+=int(data.gem_chain.count_add)
+	data.spread+=float(data.gem_chain.spread_add)
+	data.pierce+=int(data.gem_chain.pierce_add)
+	data.reach*=float(data.gem_chain.reach_mult)
+	data.power=roundi(float(data.power)*float(data.gem_chain.dmg_mult))
 	if alternate and MODES.has(id):_alternate(data)
 	for field in ["power","cooldown","reach","count","spread","pierce","heal","guard","chain_distance","chain_scale"]:
 		if tweaks.has(field) and (tweaks[field] is int or tweaks[field] is float) and is_finite(tweaks[field]):

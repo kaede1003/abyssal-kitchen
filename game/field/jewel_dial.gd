@@ -30,8 +30,8 @@ func _ready()->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	_btn("Back",Vector2(1387,82),Vector2(68,68),closed.emit,"回到武装台    Esc")
 	_btn("Done",Vector2(1068,581),Vector2(238,73),closed.emit,"回到武装台    R")
-	for i in Gems.IDS.size():
-		var id:String=Gems.IDS[i]
+	for i in Gems.LEGACY_IDS.size():
+		var id:String=Gems.LEGACY_IDS[i]
 		_btn(id,RIM[i],Vector2(90,87),_pick.bind(id),_source(id,i))
 	for i in 2:
 		_btn("slot"+str(i),SLOTS[i],Vector2(98,101),_remove.bind(i),"取下宝石")
@@ -102,7 +102,7 @@ func _input(event:InputEvent)->void:
 		KEY_BACKSPACE:_clear()
 		KEY_Q:_swap()
 		_:
-			if event.keycode>=KEY_1 and event.keycode<=KEY_6:_pick(Gems.IDS[event.keycode-KEY_1])
+			if event.keycode>=KEY_1 and event.keycode<=KEY_6:_pick(Gems.LEGACY_IDS[event.keycode-KEY_1])
 
 func _process(dt:float)->void:
 	if Game.settings.motion:elapsed+=dt
@@ -143,7 +143,7 @@ func _wheel()->void:
 	_bezel(center,57,tone,true)
 	Cast.item(self,center,gun,6.6)
 	for i in 6:
-		var id:String=Gems.IDS[i]
+		var id:String=Gems.LEGACY_IDS[i]
 		var at:Vector2=RIM[i]
 		var hot:=_hot(id)
 		var fitted:=id in _pair

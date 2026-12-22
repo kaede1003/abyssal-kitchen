@@ -34,11 +34,19 @@ const FAVOURS := {
 static func ids(shop:Dictionary)->Array:
 	if shop.is_empty():return []
 	var k:=int(shop.get("kind",-1))
+	var base:Array=[]
 	if shop.get("surface",false):
-		return SURFACE_GOODS.get(k,[])
-	if k>=0 and k<GOODS.size():
-		return GOODS[k]
-	return []
+		base=SURFACE_GOODS.get(k,[]).duplicate()
+		for gid in Gems.merchant_stock(Game.s, k):
+			if gid not in base:
+				base.append(gid)
+	elif k>=0 and k<GOODS.size():
+		base=GOODS[k].duplicate()
+		if k < 6:
+			for gid in Gems.merchant_stock(Game.s, k):
+				if gid not in base:
+					base.insert(maxi(0, base.size() - 1), gid)
+	return base
 
 static func quote(d,shop:Dictionary,id:String)->Dictionary:
 	if shop.is_empty() or not id in ids(shop):return {}
@@ -122,9 +130,9 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 				row.token="ore"
 				row.fee=2
 				row.stock="+24 星币"
-	elif id in Gems.IDS:
-		row.label=Gems.LABELS[id]
-		row.tip=Gems.DESCRIPTIONS[id]
+	elif id in Gems.all_ids():
+		row.label=Gems.label(id)
+		row.tip=Gems.description(id)
 		row.cost=Gems.price(s,id)
 		row.stock="持有 %d"%Gems.count(s,id)
 		row.token=Gems.TRIBUTE[id][0]
@@ -157,7 +165,7 @@ static func buy(d,shop:Dictionary,id:String)->bool:
 		if shop.day!=Game.s.day or not Game.s.world.has("shops") or not is_same(d.shops.sites,Game.s.world.shops.sites):return false
 	var row:=quote(d,shop,id)
 	if row.is_empty() or not row.reason.is_empty() or row.left<=0:return false
-	if id in Gems.IDS:
+	if id in Gems.all_ids():
 		if not Gems.grant(Game.s,id):return false
 	elif id in Mag.ORDERS:
 		if Mag.grant(Game.s,id,row.qty)!=row.qty:return false

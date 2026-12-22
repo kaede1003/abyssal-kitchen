@@ -77,19 +77,20 @@ func jump_surface() -> bool:
 		return false
 	return view.trigger_jump()
 
+func _sync_surface_clock(surf: Dictionary) -> void:
+	var sky := Game.PlanetSky.sample(Game.s)
+	var mins := posmod(floori(float(sky.phase) * 1440.0 + 0.000001), 1440)
+	surf.minutes = mins
+
+
 func _process(dt: float) -> void:
 	if Game.s.phase != "base":
 		return
 	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
+	_sync_surface_clock(surf)
 	var sim_dt := 0.0 if time_paused else dt * float(time_speed)
 	if sim_dt > 0.0:
 		SurfaceWorld.tick_visitors(visitors_mgr, sim_dt, float(surf.player_x), active_visitor_uid)
-		if not is_instance_valid(overlay) and not Game.s.evening and int(surf.minutes) < SurfaceWorld.OPEN_MINUTES:
-			_time_acc += sim_dt * 0.55
-			if _time_acc >= 1.0:
-				var add := int(floorf(_time_acc))
-				_time_acc -= float(add)
-				surf.minutes = mini(SurfaceWorld.OPEN_MINUTES, int(surf.minutes) + add)
 	if is_instance_valid(view):
 		view.talking_uid = active_visitor_uid
 	if is_instance_valid(hud) and hud.visible:
@@ -118,6 +119,7 @@ func _process(dt: float) -> void:
 
 func step_surface(dir: int, dt: float) -> void:
 	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
+	_sync_surface_clock(surf)
 	var lim := SurfaceWorld.APRON_LIMIT
 	view.move_dir = dir
 	if dir != 0:
@@ -126,12 +128,6 @@ func step_surface(dir: int, dt: float) -> void:
 		surf.player_x = clampf(float(surf.player_x) + float(dir) * SurfaceWorld.WALK_SPEED * dt, -lim, lim)
 		view.moving = true
 		Game.s.site_x = clampi(roundi(float(surf.player_x)), -int(lim), int(lim))
-		if not time_paused and not Game.s.evening and int(surf.minutes) < SurfaceWorld.OPEN_MINUTES:
-			_time_acc += dt * float(time_speed) * 0.9
-			if _time_acc >= 1.0:
-				var add := int(floorf(_time_acc))
-				_time_acc -= float(add)
-				surf.minutes = mini(SurfaceWorld.OPEN_MINUTES, int(surf.minutes) + add)
 	else:
 		view.moving = false
 	view.nearby = SurfaceWorld.nearest_visitor(visitors_mgr, float(surf.player_x))

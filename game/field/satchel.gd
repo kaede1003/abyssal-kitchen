@@ -14,6 +14,7 @@ const Cast = preload("res://game/art/cast.gd")
 const Artwork = preload("res://game/field/artwork.gd")
 const Records = preload("res://game/field/records.gd")
 const Catalog = preload("res://game/core/catalog.gd")
+const Gems = preload("res://game/world/gems.gd")
 const BAG = preload("res://game/field/images/field-kit.png")
 const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
 const CANISTER_FRAMES := [
@@ -45,7 +46,7 @@ const RED := Color("913a29")
 const COPPER := Color("954921")
 const RULE := Color("b4724399")
 const RARITY := ["常见", "少见", "稀有", "珍奇"]
-const TABS := ["全部", "食材", "素材", "矿材", "补给", "其他"]
+const TABS := ["全部", "食材", "素材", "矿材", "补给", "宝石"]
 # Category, origin, rarity, and an optional quick recipe.
 const BASICS := {
 	"stone":["矿材", "浅层岩脉", 1, ""],
@@ -73,7 +74,7 @@ static var _zones := {}
 static var _shine: GradientTexture2D
 
 var underground := false
-var show_navigation := true
+var show_navigation := false
 var closing := false
 var category := 0
 var sorted := false
@@ -269,6 +270,30 @@ func _gather(contents: Dictionary, from_field: bool) -> void:
 		inventory_types += 1
 
 
+func _gather_gems() -> void:
+	var stock: Dictionary = Game.s.get("gems", {}).get("stock", {})
+	if stock.is_empty():
+		return
+	for id in Gems.all_ids():
+		var qty := int(stock.get(id, 0))
+		if qty <= 0:
+			continue
+		var cat: String = Gems.category(id)
+		var cat_label: String = Gems.CAT_LABELS.get(cat, "武装宝石")
+		var origin: String = str(Gems.MERCHANT.get(id, "深渊探索"))
+		var row := {
+			"id": id, "qty": qty, "name": Gems.label(id), "kind": "宝石",
+			"zone": cat_label, "rank": Gems.tier(id),
+			"mass": 0.0, "volume": 0, "origin": origin,
+			"icon": "", "use": Gems.description(id),
+			"detail": Gems.short_tag(id), "supply": false, "is_gem": true,
+			"group": 5, "order": rows.size(),
+		}
+		rows.append(row)
+		available[5] = true
+		inventory_types += 1
+
+
 func refresh() -> void:
 	if not is_node_ready() and tabs.is_empty():
 		return
@@ -279,6 +304,7 @@ func refresh() -> void:
 		_gather(Game.s.get("field_stock", {}), true)
 	_gather(Game.s.bag if underground else Game.s.stock, false)
 	_gather(Game.s.consumables, false)
+	_gather_gems()
 	var count := 6 if available.has(5) else 5
 	for i in tabs.size():
 		tabs[i].position.x = 242 + (70 if count == 6 else 83) * i
@@ -366,9 +392,10 @@ func _select(index: int) -> void:
 	if index < active_slots:
 		current = filtered[page * PAGE_SIZE + index]
 		selection = current.id
-		action.visible = underground
+		var is_gem: bool = bool(current.get("is_gem", false))
+		action.visible = underground and not is_gem
 		action.accessibility_name = "使用" if current.supply else "放下 1 份"
-		if underground:
+		if underground and not is_gem:
 			UI.tip(action, "使用%s" % current.name if current.supply else "放回脚边，可再次拾取。")
 	else:
 		selection = ""
@@ -388,7 +415,7 @@ func _unhighlight(index: int) -> void:
 
 
 func _act() -> void:
-	if not underground or current.is_empty():
+	if not underground or current.is_empty() or bool(current.get("is_gem", false)):
 		return
 	if current.supply:
 		use_supply.emit(selection)
@@ -487,18 +514,7 @@ func _tabs() -> void:
 
 
 func _picture(id: String, p: Vector2, edge: float) -> void:
-	if not _stock_data.has(id):
-		Cast.item(self, p, id, edge / 12.0)
-		return
-	var texture := Artwork.texture(id)
-	if texture == null:
-		return
-	var size_px := Vector2.ONE * edge
-	var rect := Rect2((p - size_px * .5).round(), size_px)
-	var shadow := rect
-	shadow.position.y += roundf(edge * .052)
-	draw_texture_rect(texture, shadow, false, Color("59281838") if p.x > 830 else Color("030a1ba9"))
-	draw_texture_rect(texture, rect, false)
+	_picture_on(self, id, p, edge)
 
 
 func _thread(p: Vector2) -> void:
@@ -582,7 +598,7 @@ static func _lines(copy: String) -> PackedStringArray:
 
 
 func _purpose() -> void:
-	var y := 575 if underground else 594
+	var y := 575 if (underground and action.visible) else 594
 	if not current.icon.is_empty():
 		var width := minf(208, _measure(L10n.t(current.use),21))
 		var x := PRODUCT_CENTER.x - (width + 51) * .5
@@ -593,7 +609,7 @@ func _purpose() -> void:
 		for i in parts.size():
 			var top := y - 13 + 24*i - 12*(parts.size()-1)
 			_text(parts[i], Rect2(PAPER.position.x,top,PAPER.size.x,26), 20, PRINT, UI.CENTER,0,UI.FONT)
-	if underground:
+	if underground and action.visible:
 		var tint := Color("ce5328") if action.is_hovered() else RED
 		var caption := "使用" if current.supply else "放下 1 份"
 		var w := _measure(L10n.t(caption),22)
@@ -604,11 +620,14 @@ func _purpose() -> void:
 
 
 func _picture_on(c: CanvasItem, id: String, p: Vector2, edge: float) -> void:
-	if not _stock_data.has(id):
-		Cast.item(c, p, id, edge / 12.0)
-		return
-	var texture := Artwork.texture(id)
+	var texture: Texture2D = null
+	if _stock_data.has(id):
+		texture = Artwork.texture(id)
+	elif id in Gems.all_ids():
+		texture = Gems.texture(id)
 	if texture == null:
+		if not _stock_data.has(id):
+			Cast.item(c, p, id, edge / 12.0)
 		return
 	var size_px := Vector2.ONE * edge
 	var rect := Rect2((p - size_px * .5).round(), size_px)
