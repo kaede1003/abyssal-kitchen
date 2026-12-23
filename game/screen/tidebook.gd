@@ -109,7 +109,7 @@ func _select(index:int)->void:
 	elif row.choice==1:
 		L.label(controls,("已习得 "+Tasting.TECHNIQUE[selected]) if ready else ("晚市供应 "+Tasting.TITLE[selected]),776,628,490,58,24,Ink.Gold,UI.RIGHT)
 	else:
-		var note:="修复船体后开放"+coast if locked else ("坐标 "+well+"  深 %d m"%row.y)
+		var note:="修复船体后开放"+coast if locked else ("坐标 "+well+"  深 %d m"%Game.depth_meters(row.y))
 		L.label(controls,note,860,628,414,58,21,Ink.Fog if locked else tone,UI.RIGHT)
 	if not need.is_empty():
 		L.link(controls,"Kit",Rect2(584,630,382,52),"drill" if need=="bit" else ("armor" if need=="mask" else need),"建议升级"+str(Kit.LABEL.get(need,"牵引绳")),_supply,"查看所需材料    T",Ink.Gold)
@@ -149,7 +149,7 @@ func _ribbon(b:Button,i:int)->void:
 	if strong:b.draw_rect(Rect2(0,0,5,106),tone)
 	var row:Dictionary=rows[i]
 	Ink.text(b,Vector2(26,42),row.title,25,tone if strong else Ink.White,236)
-	var depth_txt:="%d m"%row.y
+	var depth_txt:="%d m"%Game.depth_meters(row.y)
 	Ink.text(b,Vector2(26,78),depth_txt,20,Ink.Fog,86)
 	if row.done:
 		Ink.pill(b,Rect2(114,58,86,26),row.choices[row.choice],tone,14)

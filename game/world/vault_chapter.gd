@@ -5,8 +5,8 @@ const Paths=preload("res://game/world/crosscut_paths.gd")
 const Art=preload("res://game/world/vault_chapter_art.gd")
 const Rail=preload("res://game/world/rail_recovery.gd")
 const SITES:=[
-	{"port":13,"x":40,"y":121,"title":"双月星盘","hint":"凿通两翼，转轮让月影重合金星。近轮转一格，远轮转两格。回到主轴选留星图或拆镜。","note":"双月重合，船坞穹顶浮起一片消失百年的星海。","icon":"crystal","choices":["留星图","拆星镜"]},
-	{"port":15,"x":-60,"y":134,"title":"余烬列车","hint":"直射一侧轨灯发车，凿通轨道，到站钻开车闸。去上层换轨，射另一盏灯送火。","note":"轨道重新发烫。月轮坑的第一班列车捎来了一袋热栗子。","icon":"cinder","choices":["送铸坊","送古库"]}]
+	{"port":13,"x":40,"y":262,"title":"双月星盘","hint":"凿通两翼，转轮让月影重合金星。近轮转一格，远轮转两格。回到主轴选留星图或拆镜。","note":"双月重合，船坞穹顶浮起一片消失百年的星海。","icon":"crystal","choices":["留星图","拆星镜"]},
+	{"port":15,"x":-60,"y":318,"title":"余烬列车","hint":"直射一侧轨灯发车，凿通轨道，到站钻开车闸。去上层换轨，射另一盏灯送火。","note":"轨道重新发烫。月轮坑的第一班列车捎来了一袋热栗子。","icon":"cinder","choices":["送铸坊","送古库"]}]
 const TILE:=20.
 const CLEARANCE:=5.
 const SPEED:=75.

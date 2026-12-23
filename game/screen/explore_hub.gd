@@ -83,10 +83,6 @@ func _build()->void:
 		b.name="Hub_"+str(item.id)
 		b.mouse_entered.connect(_focus_card.bind(i))
 		_buttons.append(b)
-		if item.get("district",false) and D.unlocked(Game.s)>0 and not Game.s.evening:
-			for dx:int in [-1,1]:
-				var arrow:=Dial.key(plate,"left" if dx<0 else "right",Rect2(rect.position.x+(8 if dx<0 else rect.size.x-42),rect.end.y-36,34,30),district_step.emit.bind(dx),"Q" if dx<0 else "E","","plain",0.82)
-				arrow.name="DistrictPrev" if dx<0 else "DistrictNext"
 	_focus_idx=clampi(_focus_idx,0,maxi(0,_cards.size()-1))
 
 

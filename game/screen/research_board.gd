@@ -237,8 +237,6 @@ func _draw() -> void:
 				draw_line(center+stem,center+Vector2(side*89,stem.y),Color(tone,.48),2)
 				L._diamond(self,center+stem,4,tone)
 		UI.Cast.item(self,center,"achievement",6)
-	UI.Cast.item(self,Vector2(124,711),"ship",3)
-	Ink.text(self,Vector2(161,720),"每舱可装配一项工艺，换星后保留。",21,STEEL,627)
 
 
 func _unhandled_input(event: InputEvent) -> void:

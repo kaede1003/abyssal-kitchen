@@ -4,7 +4,7 @@ extends "res://game/world/chapter_base.gd"
 const Loom=preload("res://game/world/trench_loom.gd")
 var loom:Loom
 const Art=preload("res://game/world/trench_chapter_art.gd")
-const SITES:=[{"port":18,"x":60,"y":169,"title":"昨日的餐桌","icon":"feast",
+const SITES:=[{"port":18,"x":60,"y":368,"title":"昨日的餐桌","icon":"feast",
 	"hint":"翻轮也会翻动相邻齿轮。点亮四颗星，把警报或晚餐送往昨天。",
 	"note":"失事前收到的信号，竟然来自这间古老的机械厨房。",
 	"choices":["回传警报","送去晚餐"],

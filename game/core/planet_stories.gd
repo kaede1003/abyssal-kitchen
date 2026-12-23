@@ -199,11 +199,11 @@ static func _locate(item:Dictionary,cell:Vector2i,stops:Array)->void:
 		if absi(x-cell.x)<absi(nearest-cell.x):nearest=x
 	item.x=nearest
 	item.y=cell.y
-	item.field+=" · %d 米"%cell.y
+	item.field+=" · %d 米"%Game.depth_meters(cell.y)
 
 
 static func _place(cell:Vector2i)->String:
-	return "%s%d 格，深 %d 米"%["东" if cell.x>0 else "西",absi(cell.x),cell.y]
+	return "%s%d 格，深 %d 米"%["东" if cell.x>0 else "西",absi(cell.x),Game.depth_meters(cell.y)]
 
 
 # A retrofitted chart can have too few intact deep rooms. Only once the

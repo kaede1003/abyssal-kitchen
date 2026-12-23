@@ -23,7 +23,7 @@ const SIGNALS:=[
 	"两颗干扰星之间露出一线黑夜。把船头对准那里，今晚就能回家。"]
 const CREW:=["doctor","engineer","lookout"]
 const OPERATIONS:=["bellows","skiff","seam"]
-const DEPTHS:=[12,36,68,107,86,40,80,126]
+const DEPTHS:=[28,92,184,294,238,108,212,336]
 const ELITES:=["elite/26","elite/58","elite/92"]
 const DRILLS:={2:0,4:1,6:2}
 const EVENTS:=["rescue","tune","fossil","pollinate","forge","jet","cargo","lens"]
@@ -69,7 +69,7 @@ static func missing(s:Dictionary)->int:
 # recovery before the winch and the drill can reach it.
 static func recommended(s:Dictionary)->int:
 	var depth:int=load("res://game/core/outfit.gd").depth_limit(s)
-	var reach:int=[24,52,100,220][clampi(int(s.gear.rope),1,4)-1]
+	var reach:int=Game.rope_range(int(s.gear.rope))
 	for i in [0,1,5,2,6,3,7,4]:
 		if i>=size(s) or solved(s,i):continue
 		if i>=5 and s.repaired<[0,1,2][i-5]:continue

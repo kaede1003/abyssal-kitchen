@@ -312,12 +312,10 @@ func _upgrades(host: Control) -> void:
 	_showcase_center(host, chosen, equipment)
 	_upgrade_detail(host,chosen,int(levels[chosen]),equipment)
 	if equipment:
-		var other: String = Game.Arsenal.spare(s)
 		var stats := "耐久 %d    供氧 %d 秒    绳长 %d 米\n载重 %s kg    容积 %d 格    攻击 %d" % [
 			Game.attr("hp"),Game.attr("oxygen"),Game.depth_meters(int(Game.attr("rope"))),L.number(Game.attr("weight")),Game.attr("volume"),Game.attr(s.weapon)]
 		var bar_items: Array = [
 			["Profile", "cook", "主厨装备与宝石", _open.bind("chef"), "主厨装备、强化与宝石镶嵌    C\n" + stats, Ink.Gold],
-			["Swap", other, "换用" + Game.item_name(other), _swap, "切换主武器    Q", Ink.Aqua],
 		]
 		if Research.available(s):
 			bar_items.append(["Research", "chip", "舰载工艺", _open.bind("research"), "工艺研究    T", Ink.Aqua])

@@ -5,10 +5,10 @@ const Ports=preload("res://game/core/districts.gd")
 const Scripts:=[preload("res://game/world/wild_root.gd"),preload("res://game/world/wild_shoal.gd"),
 	preload("res://game/world/wild_drift.gd"),preload("res://game/world/wild_crown.gd")]
 const HOMES:=[
-	{"port":0,"x":-60,"y":16,"title":"菇伞苗圃","icon":"cap","hint":"顺菌丝凿到伞根取穗，收绳去上层嫁接。回母床留种，在大伞采鲜。"},
-	{"port":3,"x":60,"y":38,"title":"飞鳍洄湾","icon":"eel","hint":"凿开两岸鱼巢，L 引群入汇流口。护送回湾，朝左 E 留种，朝右 E 采鲜。"},
-	{"port":7,"x":-40,"y":79,"title":"浮鲸葬谷","icon":"relic","hint":"凿开鲸颚，E 卸尾锚。踩骨让琥珀入环，按 L 锁定。下潜取心，E 尾留种、颚采鲜。"},
-	{"port":12,"x":40,"y":104,"title":"冠羽猎场","icon":"meat","hint":"探侧巢，射寄甲。引枭撞蜂群，避扑破冠。护送种荚留种，钻开采鲜。"}]
+	{"port":0,"x":-60,"y":32,"title":"菇伞苗圃","icon":"cap","hint":"顺菌丝凿到伞根取穗，收绳去上层嫁接。回母床留种，在大伞采鲜。"},
+	{"port":3,"x":60,"y":92,"title":"飞鳍洄湾","icon":"eel","hint":"凿开两岸鱼巢，L 引群入汇流口。护送回湾，朝左 E 留种，朝右 E 采鲜。"},
+	{"port":7,"x":-40,"y":196,"title":"浮鲸葬谷","icon":"relic","hint":"凿开鲸颚，E 卸尾锚。踩骨让琥珀入环，按 L 锁定。下潜取心，E 尾留种、颚采鲜。"},
+	{"port":12,"x":40,"y":286,"title":"冠羽猎场","icon":"meat","hint":"探侧巢，射寄甲。引枭撞蜂群，避扑破冠。护送种荚留种，钻开采鲜。"}]
 const GIFTS:=[{"ore":2,"stone":2,"cap":2},{"crystal":2,"ore":2,"meat":2},
 	{"chip":1,"crystal":3,"eel":2},{"relic":1,"chip":2,"spice":2}]
 const NAMES:=["孢灯","浪鳍","鲸笛","猎羽"]

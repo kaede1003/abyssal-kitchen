@@ -21,16 +21,16 @@
     "Voltar p/ abrir",
     "К кораблю для смены"
   ],
-  "19:00 营业": [
-    "19:00 營業",
-    "Open 19:00",
-    "19:00 開店",
-    "19:00 개점",
-    "Ouvrir 19h00",
-    "19:00 öffnen",
-    "Abrir 19:00",
-    "Abrir 19:00",
-    "Открыть 19:00"
+  "开店营业": [
+    "開店營業",
+    "Open Diner",
+    "開店営業",
+    "개점 영업",
+    "Ouvrir le resto",
+    "Restaurant öffnen",
+    "Abrir local",
+    "Abrir salão",
+    "Открыть зал"
   ],
   "提前营业": [
     "提前營業",
@@ -230,16 +230,16 @@
     "Aproxime-se da nave para abrir (%d m)",
     "Подойдите к кораблю для открытия (%d м)"
   ],
-  "当前位于井口（距飞船 %d m），返回飞船旁即可在 19:00 营业": [
-    "當前位於井口（距飛船 %d m），返回飛船旁即可在 19:00 營業",
-    "At shaft (%d m from ship); return to ship for 19:00 service",
-    "坑口にいます（船から %d m）。戻れば19:00開店できます",
-    "갱구에 있습니다(선박 %d m). 복귀 후 19:00 개점 가능",
-    "Au puits (%d m du vaisseau), revenez ouvrir à 19h00",
-    "Am Schacht (%d m zum Schiff), ab 19:00 am Schiff öffnen",
-    "En el pozo (%d m de la nave), vuelve para abrir a las 19:00",
-    "No poço (%d m da nave), volte para abrir às 19:00",
-    "У шахты (%d м от корабля), вернитесь к 19:00"
+  "当前位于井口（距飞船 %d m），返回飞船旁即可开店营业": [
+    "當前位於井口（距飛船 %d m），返回飛船旁即可開店營業",
+    "At shaft (%d m from ship); return to ship to open service",
+    "坑口にいます（船から %d m）。戻れば開店できます",
+    "갱구에 있습니다(선박 %d m). 복귀 후 개점 가능",
+    "Au puits (%d m du vaisseau), revenez ouvrir le service",
+    "Am Schacht (%d m zum Schiff), zum Öffnen zurückkehren",
+    "En el pozo (%d m de la nave), vuelve para abrir",
+    "No poço (%d m da nave), volte para abrir",
+    "У шахты (%d м от корабля), вернитесь чтобы открыть зал"
   ],
   "先返回飞船旁再开店  Enter": [
     "先返回飛船旁再開店  Enter",
@@ -263,16 +263,16 @@
     "Abrir mais cedo?",
     "Открыть раньше?"
   ],
-  "当前时间 %s，正式营业时间为晚上 19:00。\n提前开店在收摊后会直接结束今天，每天只能经营一次。": [
-    "當前時間 %s，正式營業時間為晚上 19:00。\n提前開店在收攤後會直接結束今天，每天只能經營一次。",
-    "Current time is %s; regular opening is 19:00.\nOpening early ends the day at closing (once per day).",
-    "現在 %s です。通常開店は 19:00 です。\n早めの開店は閉店後に一日が終了します（1日1回限り）。",
-    "현재 시각은 %s이며 정식 개점은 19:00입니다.\n조기 개점 시 마감 후 하루가 종료됩니다(1일 1회).",
-    "Il est %s (ouverture normale à 19h00).\nOuvrir tôt termine la journée à la fermeture (1 fois/jour).",
-    "Es ist %s (regulär ab 19:00).\nFrühes Öffnen beendet den Tag nach Schluss (1x täglich).",
-    "Son las %s (apertura regular 19:00).\nAbrir antes termina el día al cerrar (una vez al día).",
-    "São %s (abertura normal 19:00).\nAbrir cedo encerra o dia ao fechar (uma vez por dia).",
-    "Сейчас %s, обычное открытие в 19:00.\nРаннее открытие завершит день после закрытия (раз в день)."
+  "当前时间 %s，尚未进入晚市营业时段。\n提前开店在收摊后会直接结束今天，每天只能经营一次。": [
+    "當前時間 %s，尚未進入晚市營業時段。\n提前開店在收攤後會直接結束今天，每天只能經營一次。",
+    "Current time is %s; evening dinner service hasn't started yet.\nOpening early ends the day at closing (once per day).",
+    "現在 %s です。夜の営業時間はまだ始まっていません。\n早めの開店は閉店後に一日が終了します（1日1回限り）。",
+    "현재 시각은 %s이며 아직 저녁 영업 시간이 아닙니다.\n조기 개점 시 마감 후 하루가 종료됩니다(1일 1회).",
+    "Il est %s, le service du soir n'a pas encore commencé.\nOuvrir tôt termine la journée à la fermeture (1 fois/jour).",
+    "Es ist %s, der Abendbetrieb hat noch nicht begonnen.\nFrühes Öffnen beendet den Tag nach Schluss (1x täglich).",
+    "Son las %s y aún no empieza el servicio nocturno.\nAbrir antes termina el día al cerrar (una vez al día).",
+    "São %s e o serviço noturno ainda não começou.\nAbrir cedo encerra o dia ao fechar (uma vez por dia).",
+    "Сейчас %s, вечерняя смена ещё не началась.\nРаннее открытие завершит день после закрытия (раз в день)."
   ],
   "确认提前营业": [
     "確認提前營業",
@@ -296,16 +296,16 @@
     "Abrir cedo  N (encerra o dia)\n",
     "Открыть рано  N (завершит день)\n"
   ],
-  "19:00 自动开店营业  N\n": [
-    "19:00 自動開店營業  N\n",
-    "19:00 Auto-Service  N\n",
-    "19:00 自動営業を開始  N\n",
-    "19:00 자동 영업 개점  N\n",
-    "Service auto 19h00  N\n",
-    "19:00 Auto-Service  N\n",
-    "Servicio auto 19:00  N\n",
-    "Serviço auto 19:00  N\n",
-    "Авто-открытие 19:00  N\n"
+  "夜宵开店营业  N\n": [
+    "宵夜開店營業  N\n",
+    "Open Night Diner  N\n",
+    "夜の営業を開始  N\n",
+    "야식당 영업 개점  N\n",
+    "Ouvrir le service du soir  N\n",
+    "Abendbetrieb starten  N\n",
+    "Abrir servicio nocturno  N\n",
+    "Abrir serviço noturno  N\n",
+    "Открыть вечернюю смену  N\n"
   ],
   "自动开店营业  Enter": [
     "自動開店營業  Enter",
@@ -1715,16 +1715,16 @@
     "Mais a oeste fica o Mercador místico, com estoque raro limitado por dia.",
     "Дальше на запад стоит Таинственный торговец — редкий товар ограничен."
   ],
-  "返航后记得回到飞船旁边，晚上 19:00 餐馆开张最热闹。": [
-    "返航後記得回到飛船旁邊，晚上 19:00 餐館開張最熱鬧。",
-    "Remember to return by the ship after surfacing — dinner rush starts at 19:00.",
-    "帰還したら船のそばへ戻ってくださいね。19:00の開店が一番賑わいます。",
-    "귀환 후에는 꼭 선박 곁으로 돌아오세요. 19:00 개점이 가장 활기찹니다.",
-    "Revenez près du vaisseau après la remontée : le dîner démarre à 19h00.",
-    "Komm nach dem Auftauchen zurück ans Schiff — ab 19:00 beginnt der Abendbetrieb.",
-    "Al regresar, vuelve junto a la nave: el servicio de las 19:00 es el mejor.",
-    "Ao voltar, fique perto da nave — o movimento das 19:00 é o melhor.",
-    "После подъёма вернитесь к кораблю — в 19:00 начинается ужин."
+  "返航后记得回到飞船旁边，晚市餐馆开张最热闹。": [
+    "返航後記得回到飛船旁邊，晚市餐館開張最熱鬧。",
+    "Remember to return by the ship after surfacing — evening service is the liveliest.",
+    "帰還したら船のそばへ戻ってくださいね。夜の開店が一番賑わいます。",
+    "귀환 후에는 꼭 선박 곁으로 돌아오세요. 저녁 개점이 가장 활기찹니다.",
+    "Revenez près du vaisseau après la remontée — le service du soir est le plus animé.",
+    "Komm nach dem Auftauchen zurück ans Schiff — der Abendbetrieb ist am lebhaftesten.",
+    "Al regresar, vuelve junto a la nave: el servicio nocturno es el más animado.",
+    "Ao voltar, fique perto da nave — o movimento da noite é o melhor.",
+    "После подъёма вернитесь к кораблю — вечерняя смена самая оживлённая."
   ],
   "如果白天就提前营业，收摊后会直接结束这一天，每天只能开一次店。": [
     "如果白天就提前營業，收攤後會直接結束這一天，每天只能開一次店。",
@@ -1803,16 +1803,16 @@
     "Os caranguejos-rubros são bravos — cuidado ao passar de ATV!",
     "Красные крабы вспыльчивы — берегите корпус вездехода!"
   ],
-  "风蚀驿站常有远道而来的商旅，晚上 19:00 后飞船餐厅灯火最亮。": [
-    "風蝕驛站常有遠道而來的商旅，晚上 19:00 後飛船餐廳燈火最亮。",
-    "Travelers pass through Windswept Post often — your ship's bistro shines brightest after 19:00.",
-    "風食の宿場には旅人がよく立ち寄ります。19:00以降の船の食堂が一番明るいですね。",
-    "풍식 역참엔 나그네가 많아요. 19:00 이후 선박 식당 불빛이 가장 환하죠.",
-    "Les voyageurs abondent au Relais venteux ; le bistro brille dès 19h00.",
-    "Am Windposten ziehen Reisende vorbei — ab 19:00 leuchtet das Bistro am hellsten.",
-    "Muchos viajeros pasan por Posta ventosa; el bistro brilla más tras las 19:00.",
-    "Viajantes passam pelo Posto dos ventos; o bistrô brilha mais após as 19:00.",
-    "Через Ветреный пост идут путники — после 19:00 огни бистро светят ярче всего."
+  "风蚀驿站常有远道而来的商旅，入夜后飞船餐厅灯火最亮。": [
+    "風蝕驛站常有遠道而來的商旅，入夜後飛船餐廳燈火最亮。",
+    "Travelers pass through Windswept Post often — your ship's bistro shines brightest at night.",
+    "風食の宿場には旅人がよく立ち寄ります。夜になると船の食堂が一番明るいですね。",
+    "풍식 역참엔 나그네가 많아요. 밤이 되면 선박 식당 불빛이 가장 환하죠.",
+    "Les voyageurs passent souvent par le Poste des vents — votre bistro brille de mille feux la nuit.",
+    "Am Windposten ziehen Reisende vorbei — nachts leuchtet das Bistro am hellsten.",
+    "Muchos viajeros pasan por Posta ventosa; el bistró brilla más al caer la noche.",
+    "Viajantes passam pelo Posto dos ventos; o bistrô brilha mais à noite.",
+    "Через Ветреный пост идут путники — ночью огни бистро светят ярче всего."
   ],
   "荒野古木": [
     "荒野古木",
@@ -2606,16 +2606,16 @@
     "Miau~ Segui esse cheirinho até aqui! O cardápio já está pronto?",
     "Мяу~ Пришла на чудесный аромат! Меню на вечер готово?"
   ],
-  "期待今晚 19:00 的热菜，我先去转转啦喵～": [
-    "期待今晚 19:00 的熱菜，我先去轉轉啦喵～",
-    "Can't wait for 19:00 dinner—I'll stroll around first, meow~",
-    "今夜19:00の温かい料理を楽しみにしてるよ、また後でねにゃ～",
-    "오늘 19:00 따뜻한 요리가 기대돼요, 잠깐 둘러보고 올게요 야옹~",
-    "Hâte de goûter au service de 19h00, je repasse plus tard miaou~",
-    "Ich freue mich auf 19:00 – bis später, miau~",
-    "¡Espero con ansias la cena de las 19:00! Luego vuelvo, miau~",
-    "Mal posso esperar pelo jantar das 19:00 — já volto, miau~",
-    "Жду горячий ужин в 19:00 — еще загляну, мяу~"
+  "期待今晚的热菜，我先去转转啦喵～": [
+    "期待今晚的熱菜，我先去轉轉啦喵～",
+    "Can't wait for tonight's hot dishes—I'll stroll around first, meow~",
+    "今夜の温かい料理を楽しみにしてるよ、また後でねにゃ～",
+    "오늘 밤 따뜻한 요리가 기대돼요, 잠깐 둘러보고 올게요 야옹~",
+    "J'ai hâte de goûter aux plats chauds de ce soir — à plus tard, miaou~",
+    "Ich freue mich auf die warmen Gerichte heute Abend – bis später, miau~",
+    "¡Espero con ansias los platos calientes de esta noche! Luego vuelvo, miau~",
+    "Mal posso esperar pelos pratos quentes de hoje — já volto, miau~",
+    "Жду горячие блюда сегодня вечером — ещё загляну, мяу~"
   ],
   "星港货运网急需本地井下的鲜活食材与矿石样本，接单交付即可领取丰厚星币与口碑！": [
     "星港貨運網急需本地井下的鮮活食材與礦石樣本，接單交付即可領取豐厚星幣與口碑！",
@@ -2672,16 +2672,16 @@
     "Os clientes exigem frescor! Compartilhe carne fresca para degustação e eu elogio o restaurante.",
     "Галактические гурманы ценят свежесть! Угостите свежим мясом, и я подниму рейтинг ресторана."
   ],
-  "听说只要在晚上 19:00 准时开店，整条航线的饕客都会循着香味赶来呢。": [
-    "聽說只要在晚上 19:00 準時開店，整條航線的饕客都會循著香味趕來呢。",
-    "Word is, opening right at 19:00 draws foodies from across the whole star lane!",
-    "夜19:00きっかりに開店すると、航路中の美食家たちが香りを辿って集まるそうよ。",
-    "저녁 19:00 정각에 문을 열면 항로 전체의 미식가들이 냄새를 맡고 몰려온다더군요.",
-    "On dit qu'en ouvrant à 19h00 pile, les gourmets de toute la route stellaire accourent !",
-    "Es heißt, wenn man pünktlich um 19:00 öffnet, strömen Feinschmecker der ganzen Route herbei!",
-    "¡Dicen que abrir a las 19:00 en punto atrae a los glotones de toda la ruta!",
-    "Dizem que abrir pontualmente às 19:00 atrai clientes de toda a rota estelar!",
-    "Говорят, если открыть зал ровно в 19:00, сбегутся гурманы со всей трассы!"
+  "听说只要每晚准时开店，整条航线的饕客都会循着香味赶来呢。": [
+    "聽說只要每晚準時開店，整條航線的饕客都會循著香味趕來呢。",
+    "Word is, opening on time each evening draws foodies from across the whole star lane!",
+    "毎晩きちんと開店すると、航路中の美食家たちが香りを辿って集まるそうよ。",
+    "매일 밤 제때 문을 열면 항로 전체의 미식가들이 냄새를 맡고 몰려온다더군요.",
+    "On dit qu'ouvrir à l'heure chaque soir attire les gourmets de toute la route stellaire !",
+    "Es heißt, wenn man jeden Abend pünktlich öffnet, strömen Feinschmecker der ganzen Route herbei!",
+    "¡Dicen que abrir a tiempo cada noche atrae a los glotones de toda la ruta!",
+    "Dizem que abrir pontualmente toda noite atrai clientes de toda a rota estelar!",
+    "Говорят, если открываться вовремя каждый вечер, сбегутся гурманы со всей трассы!"
   ],
   "星港急件：回收 2 份铜矿": [
     "星港急件：回收 2 份銅礦",

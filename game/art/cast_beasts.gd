@@ -46,10 +46,63 @@ static func _spark(c: CanvasItem, p: Vector2, col: Color, radius: float = 4.0) -
 
 const V23_CRAB_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_crab_slam.png")
 const V23_MOTH_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_moth_hover.png")
-const V23_SLIME_TEX: Texture2D = preload("res://game/art/v23/creatures/spitter.png")
-const V23_GOLEM_TEX: Texture2D = preload("res://game/art/v23/creatures/beetle.png")
-const V23_HOUND_TEX: Texture2D = preload("res://game/art/v23/creatures/hound.png")
-const V23_GECKO_TEX: Texture2D = preload("res://game/art/v23/creatures/gecko.png")
+const V23_SLIME_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_slime.png")
+const V23_GOLEM_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_golem.png")
+const V23_HOUND_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_hound.png")
+const V23_MOLE_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_mole.png")
+const V23_GECKO_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_gecko.png")
+
+const SPECIES_SIZE := {
+	"crab": 29.0,
+	"bat": 27.0,
+	"moth": 27.0,
+	"slime": 28.0,
+	"golem": 34.0,
+	"hound": 30.0,
+	"mole": 31.0,
+	"gecko": 28.0,
+}
+
+const SPECIES_YOFF := {
+	"crab": 0.90,
+	"bat": 0.84,
+	"moth": 0.84,
+	"slime": 0.92,
+	"golem": 0.92,
+	"hound": 0.92,
+	"mole": 0.92,
+	"gecko": 0.92,
+}
+
+
+static func strip_for(kind: String) -> Texture2D:
+	match kind:
+		"crab": return V23_CRAB_STRIP
+		"bat", "moth": return V23_MOTH_STRIP
+		"slime": return V23_SLIME_STRIP
+		"golem": return V23_GOLEM_STRIP
+		"hound": return V23_HOUND_STRIP
+		"mole": return V23_MOLE_STRIP
+		_: return V23_GECKO_STRIP
+
+
+static func _strip_frame(kind: String, action: String, t: float) -> int:
+	if kind == "crab":
+		match action:
+			"strike": return 4 + posmod(floori(t * 14.0), 2)
+			"windup": return 2 + posmod(floori(t * 10.0), 2)
+			"hurt": return 2
+			_: return posmod(floori(t * (7.5 if action == "walk" else 2.8)), 2)
+	if kind in ["bat", "moth"]:
+		return posmod(floori(t * (14.0 if action in ["walk", "strike"] else 9.0)), 6)
+	# Dedicated 6-frame strips: 0=idle, 1=walk/move, 2=windup, 3=strike, 4=hurt, 5=defeated
+	match action:
+		"hurt": return 4
+		"strike": return 3
+		"windup": return 2
+		"walk": return posmod(floori(t * 7.8), 2)
+		_: return 0 if fposmod(t * 1.4, 2.0) < 1.35 else 1
+
 
 static func pose(r: Rig, t: float, kind: String, action: String) -> void:
 	var c := r.canvas
@@ -57,9 +110,8 @@ static func pose(r: Rig, t: float, kind: String, action: String) -> void:
 	var hurt := action == "hurt"
 	var ready := action == "windup"
 	var strike := action == "strike"
-	var walk := action == "walk"
 	# Crisp pure-white overbright impact flash (matching Chapter 04 Hitstop Lab!)
-	var flash := Color(2.5, 2.5, 2.6, 1.0) if hurt else r.ink
+	var flash := Color(2.4, 2.4, 2.5, 1.0) if hurt else r.ink
 	if kind == "boss":
 		if hurt:
 			r.ink = Color(2.2, 2.2, 2.4, 1.0)
@@ -72,55 +124,25 @@ static func pose(r: Rig, t: float, kind: String, action: String) -> void:
 		c.draw_set_transform_matrix(r.basis)
 		return
 
-	# Hi-Bit v2.3 creature rendering with lively animation & attack tells
+	# Hi-Bit v2.62 6-frame articulated sprite strip rendering (zero crude whole-sprite squash!)
 	var sc := r.density
-	var sq := Vector2.ONE
-	var dy := 0.0
 	var dx := 0.0
+	var dy := 0.0
 	if hurt:
-		sq = Vector2(1.14, 0.88)
-		dx = -3.0 * sc
+		dx = -2.2 * sc
 	elif ready:
-		sq = Vector2(1.09, 0.92)
-		dy = 1.2 * sc
-		dx = sin(t * 38.0) * 0.8 * sc
+		dx = sin(t * 36.0) * 0.55 * sc
 	elif strike:
-		sq = Vector2(0.94, 1.08)
-		dx = 3.5 * sc
-	elif walk:
-		dy = -absf(sin(t * 10.0)) * 2.2 * sc
-	else:
-		dy = sin(t * 3.4) * 0.8 * sc
+		dx = 2.4 * sc
+	elif kind in ["bat", "moth"]:
+		dy = -6.0 * sc + sin(t * 6.0) * 2.2 * sc
 
-	c.draw_set_transform_matrix(r.basis * Transform2D(0.0, sq, 0.0, Vector2(dx, dy)))
-	match kind:
-		"crab":
-			var frame := 0
-			if strike:
-				frame = 4 + posmod(floori(t * 14.0), 2)
-			elif ready:
-				frame = 2 + posmod(floori(t * 10.0), 2)
-			else:
-				frame = posmod(floori(t * (7.5 if walk else 2.6)), 2)
-			var sz := 29.0 * sc
-			c.draw_texture_rect_region(V23_CRAB_STRIP, Rect2(-sz * 0.5, -sz * 0.86, sz, sz), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), flash)
-		"bat", "moth":
-			var frame := posmod(floori(t * (14.0 if (walk or strike) else 9.0)), 6)
-			var sz := 27.0 * sc
-			var hover := -6.0 * sc + sin(t * 6.0) * 2.5 * sc
-			c.draw_texture_rect_region(V23_MOTH_STRIP, Rect2(-sz * 0.5, -sz * 0.82 + hover, sz, sz), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), flash)
-		"slime":
-			var sz := 26.0 * sc
-			c.draw_texture_rect(V23_SLIME_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, flash)
-		"golem":
-			var sz := 34.0 * sc
-			c.draw_texture_rect(V23_GOLEM_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, flash)
-		"hound":
-			var sz := 30.0 * sc
-			c.draw_texture_rect(V23_HOUND_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, flash)
-		_:
-			var sz := 25.0 * sc
-			c.draw_texture_rect(V23_GECKO_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, flash)
+	c.draw_set_transform_matrix(r.basis * Transform2D(0.0, Vector2(dx, dy)))
+	var strip := strip_for(kind)
+	var frame := _strip_frame(kind, action, t)
+	var sz: float = float(SPECIES_SIZE.get(kind, 28.0)) * sc
+	var yoff: float = float(SPECIES_YOFF.get(kind, 0.92))
+	c.draw_texture_rect_region(strip, Rect2(-sz * 0.5, -sz * yoff, sz, sz), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), flash)
 
 	c.draw_set_transform_matrix(hd)
 	if hurt:

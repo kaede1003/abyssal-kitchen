@@ -17,54 +17,41 @@ static func _pixel(c: CanvasItem, p: Vector2, color: Color, w := 1.0, h := 1.0) 
 static func _mole(c: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: String) -> void:
 	var moving: bool = action in ["walk", "burrow"]
 	var mining: bool = m.state == "dig"
-	var stride := sin(t * (17 if moving else 5))
-	var stroke := sin(t * 39) if mining else 0.0
-	var lift := -1.45 * absf(stride) if moving else 0.35 * stride
-	var forward := 1.8 * stroke if mining else (1.9 if action == "strike" else -0.4)
-	var tilt := 0.055 * stride + 0.083 * stroke
-	if action == "windup":
-		tilt = -0.18
-		forward = -1.6
-	if mining:
-		tilt += clampf((m.target.y - m.p.y) * 0.024, -0.41, 0.41)
 	var facing := int(m.facing)
-	var scale := 0.40 if m.elite else 0.246
-	var breath := 0.024 * sin(t * (7.0 if moving else 3.8))
-	var stretch := Vector2(1.0 + breath, 1.0 - breath)
-	if action == "windup":
-		stretch = Vector2(1.08, 0.92)
-	elif action == "strike":
-		stretch = Vector2(0.94, 1.06)
-	c.draw_set_transform(feet + Vector2(forward * facing, lift), tilt * facing, Vector2(-facing * stretch.x, stretch.y) * scale)
-	var pigment := Color("ff9695") if action == "hurt" else Color.WHITE
-	for side in [-1, 1]:
-		var foot := Vector2(side * 17 + stride * side * 9, -9 - maxf(0.0, cos(t * 17.0) * side) * 6).round()
-		c.draw_line(Vector2(side * 15, -24), foot, INK, 11)
-		c.draw_line(Vector2(side * 15, -24), foot, Color("8a5a35"), 7)
-		c.draw_line(Vector2(side * 14, -24), foot + Vector2(-1, -1), Color("bd8449"), 3)
-		c.draw_rect(Rect2(foot - Vector2(8, 5), Vector2(16, 10)), INK)
-		c.draw_rect(Rect2(foot - Vector2(6, 3), Vector2(12, 6)), Color("a47140"))
-		c.draw_rect(Rect2(foot - Vector2(6, 3), Vector2(9, 3)), Color("d9a35b"))
-	c.draw_texture(MOLE, Vector2(-58, -96), pigment)
-	# Two opposite-phase highlights travel down the brass augers.
-	for i in 2:
-		var root := Vector2(-29, -30) if i == 0 else Vector2(15, -27)
-		var tip := Vector2(-48, -9) if i == 0 else Vector2(1, -3)
-		var spin := t * (6.0 if mining else 1.2) + 0.5 * i
-		for j in 2:
-			var f := fposmod(spin + 0.5 * j, 1.0)
-			var center := root.lerp(tip, f)
-			var edge := Vector2(6.0, 3.0 + sin(spin * TAU) * 2.4) * (1.0 - f * 0.66)
-			c.draw_line(center - edge, center + edge, Color(CREAM, 0.85 if mining else 0.55), 2.2)
-	# The ear-crystal lights up as soon as the drill is heard, before a tile
-	# is targeted. Its wave is directional and never used as a control prompt.
+	var scale := 1.66 if m.elite else 1.0
+	var sz: float = float(Cast.Beasts.SPECIES_SIZE["mole"]) * scale
+	var yoff: float = float(Cast.Beasts.SPECIES_YOFF["mole"])
+	var frame := 0
+	if action == "hurt":
+		frame = 4
+	elif action == "strike" or mining:
+		frame = 3 if (not mining or posmod(floori(t * 12.0), 2) == 0) else 2
+	elif action == "windup":
+		frame = 2
+	elif moving:
+		frame = posmod(floori(t * 8.5), 2)
+	else:
+		frame = 0 if fposmod(t * 1.4, 2.0) < 1.35 else 1
+	var tilt := clampf((m.target.y - m.p.y) * 0.018, -0.28, 0.28) if mining else 0.0
+	var dx := (1.6 * sin(t * 28.0) if mining else (2.2 if action == "strike" else (-1.8 if action == "hurt" else 0.0))) * scale
+	var pigment := Color(2.3, 2.1, 2.1, 1.0) if action == "hurt" else Color.WHITE
+	c.draw_set_transform(feet + Vector2(dx * facing, 0.0), tilt * facing, Vector2(facing, 1.0))
+	c.draw_texture_rect_region(Cast.Beasts.V23_MOLE_STRIP, Rect2(-sz * 0.5, -sz * yoff, sz, sz), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), pigment)
+	# Spinning auger glint sparks when actively drilling rock!
+	if mining or action == "strike":
+		for i in 3:
+			var sp := fposmod(t * 7.5 + float(i) * 0.33, 1.0)
+			var gx := sz * (0.28 + sp * 0.16)
+			var gy := -sz * (0.30 + sin(sp * TAU + float(i)) * 0.12)
+			c.draw_circle(Vector2(gx, gy), (1.3 - sp * 0.7) * scale, Color(CREAM, 0.92 * (1.0 - sp)))
+	# Directional ear-crystal echo ring when drill vibration is heard
 	if m.echo > 0.0:
-		var ear := Vector2(52, -69)
+		var ear := Vector2(-sz * 0.18, -sz * 0.62)
 		var pulse := fposmod(t * 1.9, 1.0)
-		c.draw_circle(ear, 9.0 + 3.0 * sin(t * 11), Color("ff9c3b56"))
-		c.draw_arc(ear, 8.0 + 20.0 * pulse, -2.3, -0.52, 8, Color(HOT, 1.0 - pulse), 3.3)
-		c.draw_line(ear + Vector2(-5, 0), ear + Vector2(5, 0), Color("ffe9a7"), 2.8)
-		c.draw_line(ear + Vector2(0, -6), ear + Vector2(0, 6), CREAM, 2.8)
+		c.draw_circle(ear, (3.2 + sin(t * 11.0)) * scale, Color("ff9c3b56"))
+		c.draw_arc(ear, (3.0 + 7.5 * pulse) * scale, -2.3, -0.52, 8, Color(HOT, 1.0 - pulse), 1.4 * scale)
+		c.draw_line(ear + Vector2(-2.0, 0.0) * scale, ear + Vector2(2.0, 0.0) * scale, Color("ffe9a7"), 1.2 * scale)
+		c.draw_line(ear + Vector2(0.0, -2.4) * scale, ear + Vector2(0.0, 2.4) * scale, CREAM, 1.2 * scale)
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

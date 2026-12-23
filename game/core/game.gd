@@ -545,7 +545,7 @@ func finish_dive(dead: bool, depth: int) -> void:
 		FireArchive.resolve(self)
 		Journey.collect(self)
 		PlanetStories.collect(self)
-		log_line("安全返航，本次最深 %d 米。" % depth)
+		log_line("安全返航，本次最深 %d 米。" % depth_meters(depth))
 	if depth>=40:
 		achieve("deep")
 	else:
@@ -648,7 +648,7 @@ func bounty(depth:int)->String:
 	var chart:=local_chart()
 	if chart.is_empty():return BOUNTIES[depth]
 	var p:Vector2i=chart.hunts[Routes.TROPHIES.find(depth)]
-	return "%s  ·  %s，深 %d m"%[BOUNTIES[depth].get_slice(" ",0),Routes.coordinate(p),p.y]
+	return "%s  ·  %s，深 %d m"%[BOUNTIES[depth].get_slice(" ",0),Routes.coordinate(p),depth_meters(p.y)]
 
 
 func bit_source(level:int)->Array:
@@ -656,7 +656,7 @@ func bit_source(level:int)->Array:
 	var chart:=local_chart()
 	if chart.is_empty():return fixed
 	var p:Vector2i=chart.beds[1] if level==5 else chart.hunts[[2,4,6].find(level)]
-	return ["%s · %d m"%[Routes.coordinate(p),p.y],fixed[1]]
+	return ["%s · %d m"%[Routes.coordinate(p),depth_meters(p.y)],fixed[1]]
 
 
 func item_tip(id:String)->String:

@@ -565,7 +565,9 @@ func _draw() -> void:
 		return
 	var seed_id := scenery_seed()
 	var biome: int = Game.s.biome
-	var surf := SurfaceWorld.ensure(Game.s, seed_id)
+	# Always read surface state with Game.cave_seed() (NEVER ship_seed/scenery_seed),
+	# otherwise story mode on District > 0 resets surf.player_x = 0.0 every single frame!
+	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
 	var sky := Game.PlanetSky.sample(Game.s)
 	var force := float(sky.get("force", 0.0))
 	var weather_lvl := 0 if force < 0.30 else (1 if force < 0.67 else 2)

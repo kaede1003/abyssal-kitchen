@@ -34,7 +34,7 @@ var inlays:InlayBook
 # The two mirrors are well off-axis. A 52 m line can reach the clam
 # but cannot complete the folded path back from the light source.
 static func _reach(item:Dictionary)->int:
-	return item.y+(20 if item.index==2 else 0)
+	return item.y+(36 if item.index==2 else 0)
 
 
 static func _route(item:Dictionary)->String:
@@ -138,7 +138,7 @@ func _draw_chapter(b:Button,i:int)->void:
 		b.draw_line(Vector2(2,19),Vector2(2,48),tone,4)
 	Cast.item(b,Vector2(38,32),item.icon,3.0 if hot else 2.5)
 	Ink.text(b,Vector2(78,41),item.title,23,tone if hot else Ink.White,188)
-	Ink.text(b,Vector2(250,40),"%d m"%item.y,20,Ink.Fog,72,UI.RIGHT)
+	Ink.text(b,Vector2(242,40),"%d m"%Game.depth_meters(item.y),20,Ink.Fog,84,UI.RIGHT)
 	if item.done:
 		b.draw_polyline(PackedVector2Array([Vector2(337,32),Vector2(344,40),Vector2(358,23)]),Ink.Aqua,3)
 	elif item.port>Ports.unlocked(Game.s):
@@ -224,7 +224,7 @@ func _refresh()->void:
 	var on:=Parts.slot(Game.s)==index
 	var tuned:=Parts.tuned(Game.s,index)
 	var gear:String=Parts.NAMES[index]
-	var loc:=("东" if item.x>0 else "西")+str(absi(item.x))+" 井  地下 "+str(item.y)+" 米"
+	var loc:=("东" if item.x>0 else "西")+str(absi(item.x))+" 井  地下 "+str(Game.depth_meters(item.y))+" 米"
 	var cost:Dictionary=Parts.COSTS[index]
 	var text:=str(item.note if item.done else item.hint)
 	var hint:=Game.cost_text(Game.Chapters.GIFTS[index][preview])

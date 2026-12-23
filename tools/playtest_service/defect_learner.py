@@ -241,15 +241,15 @@ def train_visual_mlp() -> dict:
     sample_w = np.where(y > 0.5, len(y) / (2.0 * pos_n), len(y) / (2.0 * neg_n)).astype(np.float32)
 
     rng = np.random.default_rng(2026)
-    in_dim, hid_dim = Xn.shape[1], 16
+    in_dim, hid_dim = Xn.shape[1], 24
     W1 = (rng.normal(0.0, 0.25, size=(in_dim, hid_dim))).astype(np.float32)
     b1 = np.zeros((1, hid_dim), dtype=np.float32)
     W2 = (rng.normal(0.0, 0.25, size=(hid_dim, 1))).astype(np.float32)
     b2 = np.zeros((1, 1), dtype=np.float32)
 
     lr = 0.08
-    l2 = 0.015
-    for _epoch in range(900):
+    l2 = 0.008
+    for _epoch in range(1400):
         z1 = Xn @ W1 + b1
         a1 = np.tanh(z1)
         z2 = a1 @ W2 + b2

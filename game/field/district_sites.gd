@@ -59,7 +59,7 @@ static func report(world:Dictionary)->Dictionary:
 			result.next=id
 			for p in data.layout:
 				if int(p[0])!=int(id.substr(1)):continue
-				result.hint="%s · %s %d 格 · 深 %d m"%[NAMES[int(trail[id].type)],"东" if p[1]>0 else "西",absi(p[1]),p[2]+7]
+				result.hint="%s · %s %d 格 · 深 %d m"%[NAMES[int(trail[id].type)],"东" if p[1]>0 else "西",absi(p[1]),Game.depth_meters(int(p[2])+7)]
 				break
 	result.complete=result.cleared==4
 	if result.complete:result.hint="四碑共鸣  ·  矿道回响已连通"

@@ -177,17 +177,18 @@ static func draw_visitor(
 		c: CanvasItem, visitor_id: String, foot_pos: Vector2, disp_h: float,
 		facing: int, action: String, t: float, phase: float = 0.0,
 		look_x: float = 0.0, dusk: float = 0.0, tint: Color = Color.WHITE,
-		motion_enabled: bool = true, walk_phase: float = -1.0, hide_prop: bool = false) -> void:
+		motion_enabled: bool = true, walk_phase: float = -1.0, hide_prop: bool = false, hit_u: float = -1.0) -> void:
 	var rig: Dictionary = RigData.RIGS.get(visitor_id, {})
 	if rig.is_empty():
 		return
 	var anim_t := t if motion_enabled else 0.0
-	var is_seated := action in ["sit", "eat", "brawl"]
+	var is_hit := (action == "hit") or (hit_u >= 0.0)
+	var is_seated := action in ["sit", "eat", "brawl", "hit"]
 	var clip_action := "talk" if action == "eat" else ("idle" if is_seated else action)
 	var p := sample_motion(clip_action, anim_t, phase)
 	var is_walk := action == "walk"
-	var is_happy := action in ["greet", "talk", "bye", "eat"]
-	var is_brawl := action == "brawl"
+	var is_happy := (not is_hit) and (action in ["greet", "talk", "bye", "eat"])
+	var is_brawl := action == "brawl" and not is_hit
 	var breath := float(p.breath)
 	var step := float(p.step)
 	var rise := float(p.rise)
@@ -218,22 +219,31 @@ static func draw_visitor(
 	var w_u := fposmod(walk_phase, 1.0) if walk_phase >= 0.0 else fposmod(anim_t * 1.45 + phase * 0.16, 1.0)
 	# Keep torso bob subtle so grounded stance never pulls boots off the deck!
 	var body_bob := -absf(sin(w_u * TAU)) * 3.4 if is_walk else (breath - 0.5) * 2.0
-	if action == "eat":
+	var hit_p := clampf(hit_u, 0.0, 1.0) if hit_u >= 0.0 else 0.45
+	var hit_recoil := sin(hit_p * PI) if is_hit else 0.0
+	var hit_jolt := sin(hit_p * TAU * 4.0) * (1.0 - hit_p * 0.5) if is_hit else 0.0
+	if is_hit:
+		body_bob = -hit_recoil * 12.0 + absf(hit_jolt) * 4.0
+		body_x += hit_recoil * 5.2 + hit_jolt * 2.4
+	elif action == "eat":
 		body_bob = -absf(sin(anim_t * 6.4 + phase)) * 5.2
 	elif is_brawl:
 		body_bob = sin(anim_t * 28.0 + phase) * 3.5
 		body_x += sin(anim_t * 32.0 + phase) * 2.0
-	var body_sx := 1.0 + squash * 0.020
-	var body_sy := 1.0 - squash * 0.020
+	var body_sx := 1.0 + squash * 0.020 + (hit_recoil * 0.12 if is_hit else 0.0)
+	var body_sy := 1.0 - squash * 0.020 - (hit_recoil * 0.10 if is_hit else 0.0)
 	var body_rot := angle_z * (0.040 if is_happy else 0.022) + (sin(anim_t * 24.0) * 0.07 if is_brawl else 0.0)
+	if is_hit:
+		# Snap torso sharply back away from guard's baton strike!
+		body_rot = 0.28 * hit_recoil + hit_jolt * 0.08
 
 	if str(rig.get("kind", "biped")) == "jelly":
 		_draw_jelly_rig(c, base_xf, visitor_id, rig, parts, anim_t, phase, is_walk, is_happy, is_seated,
-			breath, rise, squash, angle_z, body_x, prop_wave, cloth, gaze, blink_amt, dusk, dusk_tint)
+			breath, rise, squash, angle_z, body_x, prop_wave, cloth, gaze, blink_amt, dusk, dusk_tint, is_hit, hit_p)
 	else:
 		_draw_biped_rig(c, base_xf, visitor_id, rig, parts, anim_t, phase, is_walk, is_happy, is_seated,
 			breath, w_u, rise, squash, angle_z, body_x, prop_wave, cloth, gaze, blink_amt,
-			body_bob, body_sx, body_sy, body_rot, dusk, dusk_tint, hide_prop)
+			body_bob, body_sx, body_sy, body_rot, dusk, dusk_tint, hide_prop, is_hit, hit_p)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -243,17 +253,20 @@ static func _draw_biped_rig(
 		breath: float, walk_u: float, _rise: float, _squash: float, angle_z: float, body_x: float,
 		prop_wave: float, cloth: float, gaze: float, blink_amt: float,
 		body_bob: float, body_sx: float, body_sy: float, body_rot: float,
-		dusk: float, tint: Color, hide_prop: bool = false) -> void:
+		dusk: float, tint: Color, hide_prop: bool = false, is_hit: bool = false, hit_p: float = 0.0) -> void:
 	var leg_y := float(rig.leg_y)
 	var seat_drop := 6.0 if is_seated else 0.0
 	var body_piv := Vector2(float(rig.anchor_x), leg_y)
 	var torso_xf := _piv(Transform2D.IDENTITY, body_piv, body_rot, Vector2(body_sx, body_sy), Vector2(body_x * 2.0, body_bob + seat_drop))
+	var hit_rec := sin(hit_p * PI) if is_hit else 0.0
 
 	# 1. Back layer (backpack+lantern / flowing cape / avian wing / curling cat tail)
 	if parts.has("back"):
 		var bp := Vector2(float(rig.back_piv[0]), float(rig.back_piv[1]))
 		var b_rot := cloth * (0.12 if visitor_id in ["quest_courier", "quest_critic"] else 0.065)
-		if visitor_id == "quest_courier" and (is_walk or is_happy):
+		if is_hit:
+			b_rot = -0.38 * hit_rec
+		elif visitor_id == "quest_courier" and (is_walk or is_happy):
 			b_rot = sin(anim_t * 11.0 + phase) * 0.16 - 0.04
 		elif visitor_id == "quest_critic":
 			b_rot = sin(anim_t * (5.0 if is_happy else 2.8) + phase) * 0.16
@@ -261,7 +274,7 @@ static func _draw_biped_rig(
 		var use_cloth := visitor_id in ["caravan_mystic", "quest_scholar"]
 		_draw_mesh_part(c, base_xf, visitor_id, "back", parts.back, back_xf, tint,
 			3 if use_cloth else 1, 4 if use_cloth else 1,
-			cloth * 4.2 if use_cloth else 0.0,
+			(cloth * 4.2 + (12.0 * hit_rec if is_hit else 0.0)) if use_cloth else 0.0,
 			3.8 if use_cloth else 0.0, anim_t * 4.0 + phase, true)
 		var glow: Dictionary = rig.get("glow", {})
 		if str(glow.get("part", "")) == "back":
@@ -292,38 +305,38 @@ static func _draw_biped_rig(
 		_draw_mesh_part(c, base_xf, visitor_id, "body", parts.body, torso_xf, tint,
 			3, 3, body_x * 2.0 + gaze * 1.5, 0.0, 0.0, false, (breath - 0.5) * 0.038)
 
-	# 3b. Seated legs/boots drawn IN FRONT of lower hem, dangling naturally over the front of the barstool!
+	# 3b. Seated legs/boots drawn IN FRONT of lower hem, kicking upward in shock when hit!
 	if is_seated:
 		var swing_spd := 5.2 if is_happy else 2.2
 		var swing_amp := 0.14 if is_happy else 0.05
-		var l_sw := sin(anim_t * swing_spd + phase) * swing_amp
-		var r_sw := sin(anim_t * swing_spd + phase + 1.8) * swing_amp
+		var l_sw := (-0.52 * hit_rec - sin(hit_p * 24.0) * 0.14) if is_hit else sin(anim_t * swing_spd + phase) * swing_amp
+		var r_sw := (-0.34 * hit_rec + sin(hit_p * 24.0) * 0.14) if is_hit else sin(anim_t * swing_spd + phase + 1.8) * swing_amp
 		var seat_scl := Vector2(0.95, 0.92)
 		if parts.has("leg_l"):
-			var ll_xf := _piv(torso_xf, ll_piv, -0.14 + l_sw, seat_scl, Vector2(3.0, 1.5))
+			var ll_xf := _piv(torso_xf, ll_piv, -0.14 + l_sw, seat_scl, Vector2(3.0 - 4.0 * hit_rec, 1.5 - 5.0 * hit_rec))
 			_draw_mesh_part(c, base_xf, visitor_id, "leg_l", parts.leg_l, ll_xf, tint)
 		if parts.has("leg_r"):
-			var lr_xf := _piv(torso_xf, lr_piv, -0.08 + r_sw, seat_scl, Vector2(4.0, 1.5))
+			var lr_xf := _piv(torso_xf, lr_piv, -0.08 + r_sw, seat_scl, Vector2(4.0 - 2.0 * hit_rec, 1.5 - 3.5 * hit_rec))
 			_draw_mesh_part(c, base_xf, visitor_id, "leg_r", parts.leg_r, lr_xf, tint)
 
-	# 4. Head articulating on neck pivot + Live2D 2.5D gaze-turn parallax + facial expressions!
+	# 4. Head articulating on neck pivot — snaps sharply backward in shock on guard strike!
 	var neck := Vector2(float(rig.neck[0]), float(rig.neck[1]))
-	var head_rot := angle_z * 0.075 + gaze * 0.048
-	var head_shift := Vector2(gaze * 2.4, -breath * 1.1)
+	var head_rot := (0.34 * hit_rec + sin(hit_p * 30.0) * 0.09) if is_hit else (angle_z * 0.075 + gaze * 0.048)
+	var head_shift := Vector2(8.5 * hit_rec, -6.0 * hit_rec) if is_hit else Vector2(gaze * 2.4, -breath * 1.1)
 	var head_xf := _piv(torso_xf, neck, head_rot, Vector2.ONE, head_shift)
 	if parts.has("head"):
 		_draw_mesh_part(c, base_xf, visitor_id, "head", parts.head, head_xf, tint,
-			3, 3, gaze * 3.2 + angle_z * 1.4,
+			3, 3, (gaze * 3.2 + angle_z * 1.4) + (6.0 * hit_rec if is_hit else 0.0),
 			2.0 if visitor_id == "quest_scholar" else 0.0, anim_t * 3.2 + phase, false, (breath - 0.5) * 0.015)
-	_draw_face_live2d(c, base_xf * head_xf, visitor_id, rig, anim_t, phase, gaze, blink_amt, is_happy, tint)
+	_draw_face_live2d(c, base_xf * head_xf, visitor_id, rig, anim_t, phase, gaze, blink_amt, is_happy, tint, is_hit, hit_p)
 
-	# 5. Signature interactive prop (floating crystal orb / holo clipboard / firefly jar / golden spoon)
+	# 5. Signature interactive prop (flails upward in shock when struck by guard!)
 	if parts.has("prop") and not hide_prop:
 		var pp := Vector2(float(rig.prop_piv[0]), float(rig.prop_piv[1]))
 		var is_float_orb := visitor_id == "caravan_mystic"
 		var is_wrist_locked := visitor_id in ["quest_scholar", "quest_critic"]
-		var p_rot := prop_wave * (0.06 if is_float_orb else (0.055 if is_wrist_locked else 0.11))
-		var p_shift := Vector2(
+		var p_rot := (-0.58 * hit_rec) if is_hit else prop_wave * (0.06 if is_float_orb else (0.055 if is_wrist_locked else 0.11))
+		var p_shift := Vector2(4.0 * hit_rec, -14.0 * hit_rec) if is_hit else Vector2(
 			sin(anim_t * 2.8 + phase) * 2.6 if is_float_orb else (0.0 if is_wrist_locked else prop_wave * 1.1),
 			(cos(anim_t * 3.4 + phase) * 5.5 - 2.0) if is_float_orb else (-breath * 0.6 if is_wrist_locked else (-absf(prop_wave) * 2.0 - breath * 0.9))
 		)
@@ -350,14 +363,15 @@ static func _draw_jelly_rig(
 		anim_t: float, phase: float, is_walk: bool, is_happy: bool, is_seated: bool,
 		breath: float, rise: float, squash: float, angle_z: float, body_x: float,
 		prop_wave: float, cloth: float, gaze: float, blink_amt: float,
-		dusk: float, tint: Color) -> void:
+		dusk: float, tint: Color, is_hit: bool = false, hit_p: float = 0.0) -> void:
 	var pulse := anim_t * (5.8 if is_walk else 3.2) + phase
-	var float_y := (-1.5 + sin(pulse) * 2.5) if is_seated else (-5.5 + sin(pulse) * 4.5 - rise * (4.0 if is_walk else 2.0))
-	var bell_sx := 1.0 + 0.048 * cos(pulse) + squash * 0.022
-	var bell_sy := 1.0 - 0.048 * cos(pulse) - squash * 0.022
-	var bell_rot := (0.055 if is_walk else 0.0) + angle_z * 0.055 + gaze * 0.04
+	var hit_rec := sin(hit_p * PI) if is_hit else 0.0
+	var float_y := (-1.5 + sin(pulse) * 2.5 - hit_rec * 12.0) if is_seated else (-5.5 + sin(pulse) * 4.5 - rise * (4.0 if is_walk else 2.0))
+	var bell_sx := 1.0 + 0.048 * cos(pulse) + squash * 0.022 + (0.16 * hit_rec if is_hit else 0.0)
+	var bell_sy := 1.0 - 0.048 * cos(pulse) - squash * 0.022 - (0.14 * hit_rec if is_hit else 0.0)
+	var bell_rot := (0.36 * hit_rec + sin(hit_p * 28.0) * 0.08) if is_hit else ((0.055 if is_walk else 0.0) + angle_z * 0.055 + gaze * 0.04)
 	var bell_piv := Vector2(float(rig.neck[0]), float(rig.neck[1]))
-	var bell_xf := _piv(Transform2D.IDENTITY, bell_piv, bell_rot, Vector2(bell_sx, bell_sy), Vector2(body_x * 2.2, float_y))
+	var bell_xf := _piv(Transform2D.IDENTITY, bell_piv, bell_rot, Vector2(bell_sx, bell_sy), Vector2(body_x * 2.2 + 7.0 * hit_rec, float_y))
 
 	# Soft bioluminescent aura behind jellyfish bell
 	var glow: Dictionary = rig.get("glow", {})
@@ -368,23 +382,23 @@ static func _draw_jelly_rig(
 	# 1. Unified Tentacles + Spice Pouch driven by 6×5 Live2D silky sinusoidal mesh deformation!
 	if parts.has("tentacles"):
 		var t_piv := Vector2(float(rig.tent_piv[0]), float(rig.tent_piv[1]))
-		var t_xf := _piv(bell_xf, t_piv, (0.12 if is_walk else 0.0) + cloth * 0.05)
+		var t_xf := _piv(bell_xf, t_piv, (-0.28 * hit_rec) if is_hit else ((0.12 if is_walk else 0.0) + cloth * 0.05))
 		_draw_mesh_part(c, base_xf, visitor_id, "tentacles", parts.tentacles, t_xf, tint,
-			6, 5, (-10.0 if is_walk else 0.0) + cloth * 4.5,
-			7.5 if is_walk else 5.2, pulse * 1.15, true)
+			6, 5, ((-10.0 if is_walk else 0.0) + cloth * 4.5) + (16.0 * hit_rec if is_hit else 0.0),
+			12.0 if is_hit else (7.5 if is_walk else 5.2), pulse * (2.2 if is_hit else 1.15), true)
 
 	# 2. Translucent Starry Bell & Mint Face with 2.5D elastic mesh!
 	if parts.has("head"):
 		_draw_mesh_part(c, base_xf, visitor_id, "head", parts.head, bell_xf, tint,
 			4, 3, gaze * 2.8, 0.0, 0.0, false, (breath - 0.5) * 0.036)
-	_draw_face_live2d(c, base_xf * bell_xf, visitor_id, rig, anim_t, phase, gaze, blink_amt, is_happy, tint)
+	_draw_face_live2d(c, base_xf * bell_xf, visitor_id, rig, anim_t, phase, gaze, blink_amt, is_happy, tint, is_hit, hit_p)
 
-	# 3. Miniature Brass Captain Cap seated snugly on top of the bell (zero gap!)
+	# 3. Miniature Brass Captain Cap pops slightly up in shock when hit!
 	if parts.has("prop"):
 		var cap_piv := Vector2(float(rig.prop_piv[0]), float(rig.prop_piv[1]))
-		var cap_rot := prop_wave * 0.06 - cos(pulse - 0.5) * 0.025
-		var cap_dy := -maxf(0.0, sin(pulse - 0.6)) * 0.6
-		var cap_xf := _piv(bell_xf, cap_piv, cap_rot, Vector2.ONE, Vector2(0.0, cap_dy))
+		var cap_rot := (-0.34 * hit_rec) if is_hit else (prop_wave * 0.06 - cos(pulse - 0.5) * 0.025)
+		var cap_dy := (-12.0 * hit_rec) if is_hit else (-maxf(0.0, sin(pulse - 0.6)) * 0.6)
+		var cap_xf := _piv(bell_xf, cap_piv, cap_rot, Vector2.ONE, Vector2(3.0 * hit_rec, cap_dy))
 		_draw_mesh_part(c, base_xf, visitor_id, "prop", parts.prop, cap_xf, tint)
 
 
@@ -398,18 +412,31 @@ static func _draw_oval(c: CanvasItem, center: Vector2, rx: float, ry: float, col
 
 static func _draw_face_live2d(
 		c: CanvasItem, head_xform: Transform2D, visitor_id: String, rig: Dictionary,
-		anim_t: float, phase: float, gaze: float, blink_amt: float, is_happy: bool, tint: Color) -> void:
+		anim_t: float, phase: float, gaze: float, blink_amt: float, is_happy: bool, tint: Color,
+		is_hit: bool = false, hit_p: float = 0.0) -> void:
 	c.draw_set_transform_matrix(head_xform)
 	var eyes: Array = rig.get("eyes", [])
 	var lid_col := Color(str(rig.get("lid", "#deb58f"))) * tint
 	var is_glow_eyes := bool(rig.get("glow_eyes", false))
 
-	for e in eyes:
+	for ei in eyes.size():
+		var e: Array = eyes[ei]
 		var ex := float(e[0])
 		var ey := float(e[1])
 		var rx := float(e[2])
 		var ry := float(e[3]) if e.size() > 3 else rx
-		if is_happy and sin(anim_t * 3.8 + phase) > 0.62 and visitor_id not in ["caravan_jelly", "quest_critic"]:
+		if is_hit:
+			# Crisp anime > < wince/stun eyes when struck by the security guard!
+			_draw_oval(c, Vector2(ex, ey), rx + 1.0, ry + 1.0, lid_col)
+			var wince_col := Color("ffe87a") if is_glow_eyes else INK
+			var sx := -1.0 if ei == 0 else 1.0
+			var pts := PackedVector2Array([
+				Vector2(ex - sx * rx * 0.68, ey - ry * 0.56),
+				Vector2(ex + sx * rx * 0.52, ey),
+				Vector2(ex - sx * rx * 0.68, ey + ry * 0.56),
+			])
+			c.draw_polyline(pts, wince_col * tint, 3.2, true)
+		elif is_happy and sin(anim_t * 3.8 + phase) > 0.62 and visitor_id not in ["caravan_jelly", "quest_critic"]:
 			# Joyful Live2D curved ^ ^ smile eyes with full-coverage oval lid strictly inside eye socket/glasses!
 			_draw_oval(c, Vector2(ex, ey), rx + 0.8, ry + 0.8, lid_col)
 			var arc_col := Color("ffcf58") if is_glow_eyes else INK
@@ -440,8 +467,18 @@ static func _draw_face_live2d(
 			else:
 				c.draw_circle(Vector2(gx + 0.8, gy), maxf(1.4, rx * 0.24), Color("ffffffd8") * tint)
 
-	# Subtle animated mouth pulse while talking + joyful floating sparkles
-	if is_happy and rig.has("mouth") and not is_glow_eyes:
+	# Shocked open mouth + orbiting dizzy stars during guard hit-react!
+	if is_hit:
+		if rig.has("mouth") and not is_glow_eyes:
+			var mp := Vector2(float(rig.mouth[0]), float(rig.mouth[1]))
+			_draw_oval(c, mp, 4.6, 5.2, INK)
+			_draw_oval(c, mp + Vector2(0.0, 0.8), 3.2, 3.6, Color("d95868"))
+		var crown_c := Vector2(float(rig.anchor_x), float(rig.neck[1]) - 78.0)
+		for k in 3:
+			var ang := hit_p * TAU * 1.8 + float(k) * TAU / 3.0
+			var sp := crown_c + Vector2(cos(ang) * 28.0, sin(ang) * 8.0)
+			_draw_spark(c, sp, Color("ffe66e") if k % 2 == 0 else Color("7ef8ff"), 5.8)
+	elif is_happy and rig.has("mouth") and not is_glow_eyes:
 		var talk_open := maxf(0.0, sin(anim_t * 14.0 + phase))
 		if talk_open > 0.45:
 			var mp := Vector2(float(rig.mouth[0]), float(rig.mouth[1]))

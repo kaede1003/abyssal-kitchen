@@ -4,7 +4,7 @@ extends RefCounted
 const Catalog=preload("res://game/core/catalog.gd")
 const Art=preload("res://game/world/depth_event_art.gd")
 enum { LIFT, PULL, STRIKE, TURN }
-const DEPTHS:=[9,19,27,33,39,42,45,47,54,55,59,62,65,72,75,79,82,90,95,99,102,104,110,114]
+const DEPTHS:=[22,42,60,74,88,100,112,124,140,152,166,178,192,206,220,234,248,266,282,298,312,326,342,356]
 # These are recovered notes, one per harbour. A second landing never
 # randomises an already read note. The paired field signals still vary.
 const LETTERS:=[
@@ -43,12 +43,12 @@ var start:=Vector2i.ZERO
 static func _supply(distance:int)->Dictionary:
 	# Replacement value grows with the planned trip (depth plus crosscut),
 	# not time spent or repeated drills. No elites, seals or gem grants.
-	if distance<24:return {"ore":1,"stone":2}
-	if distance<48:return {"ore":2,"crystal":1}
-	if distance<66:return {"ore":2,"crystal":2}
-	if distance<88:return {"chip":1,"crystal":2}
-	if distance<110:return {"chip":2,"crystal":1}
-	if distance<126:return {"chip":2,"relic":1}
+	if distance<64:return {"ore":1,"stone":2}
+	if distance<120:return {"ore":2,"crystal":1}
+	if distance<172:return {"ore":2,"crystal":2}
+	if distance<228:return {"chip":1,"crystal":2}
+	if distance<284:return {"chip":2,"crystal":1}
+	if distance<336:return {"chip":2,"relic":1}
 	return {"chip":3,"relic":1}
 
 static func entry(s:Dictionary)->Dictionary:

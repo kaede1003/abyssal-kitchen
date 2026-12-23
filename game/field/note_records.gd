@@ -32,20 +32,20 @@ static func name_of(e: Dictionary) -> String:
 
 static func anchor(zone: int) -> String:
 	if zone==14:
-		return "古门下方 · 深 %d m"%(Game.gate_depth()+11)
+		return "古门下方 · 深 %d m"%Game.depth_meters(Game.gate_depth()+11)
 	return Biome.hint(zone,Game.cave_seed(),Game.s.climate)
 
 
 static func boss_position(e: Dictionary) -> String:
 	if e.id != Game.s.warden:return "无尽航行"
 	var x := Cave.vault_column(Game.cave_seed(),Game.s.world.has("continent"))
-	return "横坐标 %+d · 深 %d m" % [x,Game.gate_depth()]
+	return "横坐标 %+d · 深 %d m" % [x,Game.depth_meters(Game.gate_depth())]
 
 
 static func ruin_hint(e: Dictionary) -> String:
 	for layout in Game.s.world.get("sites",{}).get("layout",[]):
 		if int(layout[0])==int(e.id.substr(1)):
-			return "%s %d 格 · 深 %d m" % ["西" if layout[1]<0 else "东",absi(int(layout[1])),int(layout[2])+4]
+			return "%s %d 格 · 深 %d m" % ["西" if layout[1]<0 else "东",absi(int(layout[1])),Game.depth_meters(int(layout[2])+4)]
 	return "随行星分布"
 
 
@@ -193,14 +193,14 @@ static func build(e: Dictionary) -> Dictionary:
 				v.note=Native.INFO[local]
 				for slot in Game.s.world.get("life",{}).get("roster",[]):
 					if slot.id==e.id:
-						v.location="%s %d 格 · 深 %d m"%["西" if slot.x<0 else "东",absi(slot.x),slot.y]
+						v.location="%s %d 格 · 深 %d m"%["西" if slot.x<0 else "东",absi(slot.x),Game.depth_meters(slot.y)]
 						break
 			if e.id=="C108" and Game.s.world.has("continent"):
 				v.note_title="咬合锁臂"
 				v.note="亮齿时按 L 低照或收绳。扑空后伤害翻倍，击败可回收齿圈。"
 				for slot in Game.s.world.get("life",{}).get("roster",[]):
 					if slot.id=="C108":
-						v.location="%s %d 格 · 深 %d m"%["西" if slot.x<0 else "东",absi(slot.x),slot.y]
+						v.location="%s %d 格 · 深 %d m"%["西" if slot.x<0 else "东",absi(slot.x),Game.depth_meters(slot.y)]
 						break
 			v.links=[[e.terrain.node,"地貌"],[e.rawId,"产物"],[e.outId,"成品"]]
 			v.recipe=e.id

@@ -51,29 +51,17 @@ func place(body:Dictionary,point:Vector2)->void:
 
 
 func _v23_corpse(xf:Transform2D,kind:String,fold:float,twitch:float)->void:
-	draw_set_transform_matrix(xf)
-	var wob:=twitch*0.09
-	match kind:
-		"crab":
-			var sz:=29.0
-			draw_set_transform_matrix(xf * Transform2D(wob, Vector2(1.0 + fold * 0.08, 1.0 - fold * 0.14), 0.0, Vector2.ZERO))
-			draw_texture_rect_region(Beast.V23_CRAB_STRIP, Rect2(-sz * 0.5, -sz * 0.86, sz, sz), Rect2(0.0, 0.0, 280.0, 280.0), ink)
-		"bat", "moth":
-			var sz:=27.0
-			draw_set_transform_matrix(xf * Transform2D(wob, Vector2(1.0 - fold * 0.14, 1.0 - fold * 0.18), 0.0, Vector2.ZERO))
-			draw_texture_rect_region(Beast.V23_MOTH_STRIP, Rect2(-sz * 0.5, -sz * 0.82, sz, sz), Rect2(0.0, 0.0, 280.0, 280.0), ink)
-		"slime":
-			var sz:=26.0
-			draw_texture_rect(Beast.V23_SLIME_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, ink)
-		"golem":
-			var sz:=34.0
-			draw_texture_rect(Beast.V23_GOLEM_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, ink)
-		"hound":
-			var sz:=30.0
-			draw_texture_rect(Beast.V23_HOUND_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, ink)
-		_:
-			var sz:=25.0
-			draw_texture_rect(Beast.V23_GECKO_TEX, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false, ink)
+	# Strict 1:1 alive-to-dead scale parity for EVERY species — ZERO shrinking on death!
+	var strip:Texture2D = Beast.strip_for(kind)
+	var sz:float = float(Beast.SPECIES_SIZE.get(kind, 28.0))
+	var yoff:float = float(Beast.SPECIES_YOFF.get(kind, 0.92))
+	var frame := 0
+	if kind in ["slime", "golem", "hound", "mole", "gecko"]:
+		# Transition cleanly from Hurt recoil (frame 4) -> Full-size Defeated pose (frame 5)
+		frame = 4 if fold < 0.30 else 5
+	var wob := twitch * 0.04
+	draw_set_transform_matrix(xf * Transform2D(wob, Vector2.ZERO))
+	draw_texture_rect_region(strip, Rect2(-sz * 0.5, -sz * yoff, sz, sz), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), ink)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -81,31 +69,32 @@ func _pose()->void:
 	var s:float=event.scale
 	var t:float=event.age
 	var kind:String=event.kind
-	var thud:float=0. if event.touch<0 else (1.-smoothstep(.0,.13,t-event.touch))
-	var fold:=smoothstep(.035,.51,t)
-	var twitch:=sin(27.*t)*(1.-smoothstep(.03,.55,t))
-	twitch+=.20*sin(34.*t)*smoothstep(.53,.62,t)*(1.-smoothstep(.62,.91,t))
+	var fold:=smoothstep(.035,.48,t)
+	var twitch:=sin(27.*t)*(1.-smoothstep(.03,.52,t))
+	twitch+=.18*sin(34.*t)*smoothstep(.53,.62,t)*(1.-smoothstep(.62,.90,t))
 	var recoil:=sin(PI*clampf(t/.15,0.,1.))
-	var angle:float=event.turn*(smoothstep(.045,.42 if event.heavy else .53,t)-.055*recoil)
-	var squash:=.09*recoil+.15*thud
-	if event.crush:squash+=.24*(1.-fold)
+	var has_defeated_frame := kind in ["slime", "golem", "hound", "mole", "gecko"]
+	# Dedicated defeated-pose strips settle cleanly upright/on-side on the cave floor at 100% scale;
+	# crab & moth tumble smoothly onto their shell/side at 100% scale (ZERO shrinking!).
+	var angle:float = 0.0
+	if has_defeated_frame:
+		angle = clampf(event.turn, -1.0, 1.0) * 0.16 * (1.0 - fold)
+	else:
+		angle = event.turn * (smoothstep(.045, .42 if event.heavy else .53, t) - .055 * recoil)
 	if not motion:
-		angle=event.turn
-		twitch=0.
-		squash=0.
-		fold=1.
-		recoil=0.
-	var stretch:=Vector2(1.+squash,1.-squash)
+		angle = 0.0 if has_defeated_frame else event.turn
+		twitch = 0.0
+		fold = 1.0
+		recoil = 0.0
 	var root:=Vector2(0.,event.radius)
-	if kind=="slime":stretch*=Vector2(1.+fold*.36,1.-fold*.5)
-	if kind=="mole":stretch.x*=1.-fold*.2
-	var offset:=root-Vector2(0.,(lerpf(8.,event.pivot,fold)+1.45*sin(PI*fold))*s)
-	var feet:=offset+Vector2(0.,8.*s*stretch.y).rotated(angle)
-	if kind=="slime":feet=root
+	var feet:=root
+	if not has_defeated_frame:
+		var offset:=root-Vector2(0.,(lerpf(8.,event.pivot,fold)+1.45*sin(PI*fold))*s)
+		feet=offset+Vector2(0.,8.*s).rotated(angle)
 	if kind in Native.KINDS:
 		Native.body(self,feet,kind,event.side,angle,s,ink)
 	else:
-		var xf:=Transform2D(angle,Vector2(s*event.side,s)*stretch,0.,feet)
+		var xf:=Transform2D(angle,Vector2(s*event.side,s),0.,feet)
 		_v23_corpse(xf,kind,fold,twitch)
 
 

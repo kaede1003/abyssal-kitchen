@@ -237,14 +237,20 @@ static func render(camp) -> void:
 		Ink.backplate(hud, Rect2(chip_x, 108, 108, 44), .86, false)
 		Ink.link(hud, Rect2(chip_x + 8, 108, 94, 44), "journal", "可交付", camp.open_book.bind(4), Game.quest_text(), Ink.Aqua, 17).name = "QuestChip"
 
-	# 4. Top-Right Resource Ledger + Manual & Gear Menu buttons
+	# 4. Top-Right Resource Ledger (read-only static counters, non-clickable!) + Manual & Gear Menu buttons
 	Ink.backplate(hud, Rect2(954, 14, 468, 68), .90)
-	var top := [["coin", str(s.credits), "星币", 2], ["star", str(s.rep), "口碑", 1], ["fuel", "%d/%d" % [s.fuel, s.max_fuel], "星际燃料", 3]]
-	var rx := [968, 1098, 1180]
-	var rw := [126, 78, 114]
-	for i in 3:
-		var tab: Array = top[i]
-		Ink.link(hud, Rect2(rx[i], 22, rw[i], 52), tab[0], tab[1], camp.open_book.bind(tab[3]), tab[2], Ink.White, 22)
+	var ledger := UI.layer(hud, Rect2(954, 14, 344, 68))
+	ledger.name = "ResourceLedger"
+	var top := [["coin", str(s.credits)], ["star", str(s.rep)], ["fuel", "%d/%d" % [s.fuel, s.max_fuel]]]
+	var rx := [14.0, 144.0, 226.0]
+	var rw := [126.0, 78.0, 114.0]
+	ledger.draw.connect(func():
+		for i in 3:
+			var tab: Array = top[i]
+			var bx: float = rx[i]
+			UI.Cast.item(ledger, Vector2(bx + 18.0, 34.0), tab[0], 2.55)
+			Ink.text(ledger, Vector2(bx + 38.0, 42.0), tab[1], 22, Ink.White, rw[i] - 38.0)
+	)
 	UI.swatch(hud, Rect2(1300, 26, 1, 44), Color("d9a65848"))
 	Ink.key(hud, Rect2(1310, 24, 48, 48), camp._manual, "随船手册  F1", _draw_mini_tool_btn.bind("book")).name = "ManualBtn"
 	Ink.key(hud, Rect2(1364, 24, 48, 48), camp._pause, "系统菜单  Esc", _draw_mini_tool_btn.bind("gear")).name = "MenuBtn"
@@ -307,8 +313,8 @@ static func render(camp) -> void:
 	# 7. Matching Right Launch & Service Operations Console
 	var ops_rect := Rect2(862, 678, 558, 118)
 	Ink.backplate(hud, ops_rect, .92)
-	var open_label := "19:00 营业" if open_hour else "提前营业"
-	var open_tip := "19:00 自动开店营业  N\n" + terms if open_hour else "提前营业  N（收摊后直接结束今天）\n" + terms
+	var open_label := "开店营业" if open_hour else "提前营业"
+	var open_tip := "夜宵开店营业  N\n" + terms if open_hour else "提前营业  N（收摊后直接结束今天）\n" + terms
 	if not s.evening:
 		var open_btn := Ink.key(hud, Rect2(880, 694, 212, 86), camp._open_restaurant_check, open_tip, func(b: Button):
 			var pressed := b.button_pressed
@@ -346,7 +352,7 @@ static func render(camp) -> void:
 		dive_btn.name = "DiveBtn"
 	else:
 		preload("res://game/screen/first_shift.gd").offer(camp)
-		var act := "19:00 营业" if s.protected_sky else "舱内营业"
+		var act := "开店营业" if s.protected_sky else "舱内营业"
 		var open_ev := Ink.key(hud, Rect2(882, 694, 518, 86), camp._primary, open_tip, func(b: Button):
 			var pressed := b.button_pressed
 			var hot := b.is_hovered()

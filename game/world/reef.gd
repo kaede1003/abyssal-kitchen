@@ -83,7 +83,7 @@ static func manifest(s:Dictionary,pending:Dictionary={})->Array:
 	var ledger:Dictionary=w.atlas.get("reef",{})
 	var result:=[]
 	var depth:=Cave.dimensions(Ports.seed_for(s,PORT),false).y
-	var levels:=[112,125,mini(139,depth-21),mini(153,depth-7)]
+	var levels:=[252,286,mini(324,depth-36),mini(362,depth-14)]
 	var choices:={}
 	for i in 4:
 		var hand:Dictionary=pending.get(str(i),{})
@@ -103,7 +103,7 @@ static func nest(s:Dictionary)->Dictionary:
 	var rows:=manifest(s)
 	if rows.is_empty():return {}
 	var row:Dictionary=rows[2].duplicate()
-	row.merge({"index":4,"title":NAMES[4],"id":"reef_4","x":80,"y":96,"icon":"crystal",
+	row.merge({"index":4,"title":NAMES[4],"id":"reef_4","x":80,"y":228,"icon":"crystal",
 		"choices":CHOICES[4],"hint":"按 E 惊巢。击退首群后向上收绳 4 米，横钻金色孵化囊。清场后回巢向上钻断晶丝，按 E 收翅。"},true)
 	row.choice=s.world.atlas.get("reef",{}).get("4",{}).get("choice",-1)
 	row.done=row.choice>=0

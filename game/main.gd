@@ -80,7 +80,7 @@ func _mount(to: String) -> void:
 	screen = source.new()
 	screen.process_mode = Node.PROCESS_MODE_PAUSABLE
 	screen.name = "PlayScreen"
-	if to=="dive":screen.pad=pad
+	if to in ["dive", "base"]: screen.pad = pad
 	UI.place(self,screen,UI.RECT)
 	move_child(screen,0)
 	last_save = 0.0

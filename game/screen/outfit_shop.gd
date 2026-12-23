@@ -45,7 +45,11 @@ const MID := Vector2(669,344)
 func _risk_text(id:String)->String:
 	var text:String=RISK.get(id,"")
 	if not RISK_ZONES.has(id) or not Game.s.world.has("continent"):return text
-	var plan:Dictionary=preload("res://game/world/habitats.gd").layers(Game.cave_seed())
+	var habitats := preload("res://game/world/habitats.gd")
+	var plan:Dictionary=habitats.layers(Game.cave_seed())
+	if plan.is_empty():
+		Game._prepare_biomes()
+		plan=habitats.layers(Game.cave_seed())
 	if plan.is_empty():return text
 	var best:=-1
 	for i in plan.zones.size():

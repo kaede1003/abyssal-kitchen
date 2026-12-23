@@ -24,10 +24,14 @@ var active_visitor_uid := ""
 var time_paused := false
 var time_speed := 1
 
+var pad
 var _held_left := false
 var _held_right := false
 var _time_acc := 0.0
 var _hud_sig := ""
+
+static func _key_held(code: Key) -> bool:
+	return Input.is_key_pressed(code) or Input.is_physical_key_pressed(code)
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -103,21 +107,19 @@ func _process(dt: float) -> void:
 		if is_instance_valid(view):
 			view.moving = false
 		return
-	# Live keyboard state is the source of truth. The latched flags only
-	# drive replays and on-screen buttons: a key-up swallowed by a focused
-	# Control, a modal or a focus switch used to leave one latched forever,
-	# cancelling the opposite key and pinning the chef in a frozen stride.
+	# Live keyboard + physical scancode state is the source of truth (immune to
+	# Windows Chinese IME composition interception and swallowed key-ups).
 	var left := _held_left
 	var right := _held_right
 	# DEV_REPLAY_BEGIN
 	if not Game.replay_playing:
-		left = Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
-		right = Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+		left = _key_held(KEY_A) or _key_held(KEY_LEFT) or (pad != null and pad.move.x < -0.35)
+		right = _key_held(KEY_D) or _key_held(KEY_RIGHT) or (pad != null and pad.move.x > 0.35)
 		_held_left = left
 		_held_right = right
 	# DEV_REPLAY_ELSE
-	# left = Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
-	# right = Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+	# left = _key_held(KEY_A) or _key_held(KEY_LEFT) or (pad != null and pad.move.x < -0.35)
+	# right = _key_held(KEY_D) or _key_held(KEY_RIGHT) or (pad != null and pad.move.x > 0.35)
 	# DEV_REPLAY_END
 	var dir := int(right) - int(left)
 	step_surface(dir, dt)
@@ -412,7 +414,7 @@ func _goal() -> Array:
 		var amount := Game.local_food_count()
 		if amount > 0:
 			var lead := "第三条情报还需要星际来客。" if s.clues == 2 else "当晚可获一条情报。"
-			return ["dinner", "今日鲜货 %d 份" % amount, "回到飞船旁 19:00 营业，招待三位客人可得一份星酵。" + lead]
+			return ["dinner", "今日鲜货 %d 份" % amount, "回到飞船旁开店营业，招待三位客人可得一份星酵。" + lead]
 		if s.clues > 0:
 			return ["dinner", "晚市整备补给", "今晚可以赚星币。明日带回灯菇或蟹肉做招牌，继续打听情报。"]
 	if mainland and s.mode == "endless" and s.clues == 0:
@@ -420,7 +422,7 @@ func _goal() -> Array:
 	if s.mode == "endless" and s.clues == 0:
 		return ["compass", "第 %d 站 巡回餐厅" % s.visited, "经营换星酵，在船坞提炼燃料后换星。也可留下挑战守卫。"]
 	if s.evening and s.clues < 2:
-		return ["dinner", "听听食客的故事", "返回飞船旁 19:00 开店，招待三位客人打听古门线索。"]
+		return ["dinner", "听听食客的故事", "返回飞船旁开店营业，招待三位客人打听古门线索。"]
 	if s.clues == 0:
 		return ["drill", "第一顿晚餐", "在飞船周围按 Enter 下井采灯菇和铜矿。R 返航。"]
 	if s.clues == 1 and mainland:
@@ -647,7 +649,7 @@ func _skip_prompt() -> void:
 	Ink.backplate(p, Rect2(Vector2.ZERO, p.size), .94)
 	var now_str := SurfaceWorld.time_text(int(SurfaceWorld.ensure(Game.s, Game.cave_seed()).minutes))
 	UI.label(p, "提前开店营业？", Rect2(40, 32, 608, 52), 32, Ink.Gold)
-	UI.paragraph(p, "当前时间 %s，正式营业时间为晚上 19:00。\n提前开店在收摊后会直接结束今天，每天只能经营一次。" % now_str, Rect2(40, 102, 608, 114), 21, Ink.Fog)
+	UI.paragraph(p, "当前时间 %s，尚未进入晚市营业时段。\n提前开店在收摊后会直接结束今天，每天只能经营一次。" % now_str, Rect2(40, 102, 608, 114), 21, Ink.Fog)
 	UI.button(p, "继续整备", Rect2(44, 246, 276, 62), close_modal)
 	UI.button(p, "确认提前营业", Rect2(364, 246, 280, 62), Game.start_dinner, "primary")
 
@@ -663,14 +665,14 @@ func _debrief() -> void:
 	Ink.backplate(p, Rect2(Vector2.ZERO, p.size), .94)
 	UI.icon(p, "heart" if data.dead else "pack", Vector2(64, 58), 4)
 	UI.label(p, "克隆舱已激活" if data.dead else "返航清单", Rect2(108, 25, 480, 60), 31, UI.RED if data.dead else UI.MINT)
-	UI.label(p, "本次最深  %d 米" % data.depth, Rect2(640, 38, 278, 40), 21, UI.DIM, UI.RIGHT)
+	UI.label(p, "本次最深  %d 米" % Game.depth_meters(int(data.depth)), Rect2(640, 38, 278, 40), 21, UI.DIM, UI.RIGHT)
 	UI.swatch(p, Rect2(38, 106, 884, 2), Color("5b85a066"))
 	if data.dead:
 		var lost: Array = Game.s.world.get("lost", [])
 		var note := "背包留在了井下。"
 		if not lost.is_empty():
 			var pt: Dictionary = lost.back()
-			note = "遗失包  横坐标 %d  地下 %d 米" % [pt.x, pt.y]
+			note = "遗失包  横坐标 %d  地下 %d 米" % [pt.x, Game.depth_meters(int(pt.y))]
 		UI.paragraph(p, note, Rect2(52, 152, 840, 168), 24, UI.CREAM)
 	elif data.haul.is_empty():
 		UI.paragraph(p, "空手返航，井道已记录。", Rect2(52, 152, 840, 157), 24, UI.CREAM)
@@ -741,7 +743,7 @@ func _debrief() -> void:
 		var strip := UI.label(p, note_text, Rect2(42, 422, 876, 34), 18, note_col)
 		UI.tip(strip, note_tip)
 	Ink.link(p, Rect2(64, 470, 273, 76), "repair", "地表整备", close_modal, "返回地表  Esc", Ink.White, 24)
-	Ink.main(p, Rect2(618, 472, 286, 72), "dinner", "19:00 营业", Game.start_dinner, "自动开店营业  Enter")
+	Ink.main(p, Rect2(618, 472, 286, 72), "dinner", "开店营业", Game.start_dinner, "开店营业  Enter")
 
 func handle_back() -> bool:
 	if is_instance_valid(dialogue_box):
@@ -753,6 +755,17 @@ func handle_back() -> bool:
 		return true
 	close_modal()
 	return true
+
+func _input(e: InputEvent) -> void:
+	if not e is InputEventKey or is_instance_valid(overlay) or Game.s.phase != "base":
+		return
+	var code: Key = e.keycode if e.keycode != KEY_NONE else e.physical_keycode
+	var pcode: Key = e.physical_keycode
+	if (code in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D] or pcode in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D]) and e.pressed:
+		# Release focused HUD buttons BEFORE Godot's GUI focus navigation consumes arrow keys.
+		var fv := get_viewport()
+		if fv and fv.gui_get_focus_owner():
+			fv.gui_release_focus()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
@@ -768,18 +781,15 @@ func _unhandled_input(e: InputEvent) -> void:
 					return
 	if not e is InputEventKey:
 		return
-	if e.keycode in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D] and e.pressed and not is_instance_valid(overlay):
-		# A button keeping keyboard focus would eat arrow keys as UI
-		# navigation; walking always wins on the open apron.
-		var fv := get_viewport()
-		if fv and fv.gui_get_focus_owner():fv.gui_release_focus()
-	if e.keycode in [KEY_LEFT, KEY_A]:
+	var code: Key = e.keycode if e.keycode != KEY_NONE else e.physical_keycode
+	var pcode: Key = e.physical_keycode
+	if code in [KEY_LEFT, KEY_A] or pcode in [KEY_LEFT, KEY_A]:
 		_held_left = e.pressed
 		if not is_instance_valid(overlay):
 			var vp_l := get_viewport()
 			if vp_l: vp_l.set_input_as_handled()
 			return
-	elif e.keycode in [KEY_RIGHT, KEY_D]:
+	elif code in [KEY_RIGHT, KEY_D] or pcode in [KEY_RIGHT, KEY_D]:
 		_held_right = e.pressed
 		if not is_instance_valid(overlay):
 			var vp_r := get_viewport()
@@ -789,21 +799,21 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	var vp := get_viewport()
 	if is_instance_valid(overlay):
-		if modal_id == "haul" and e.keycode == KEY_ENTER:
+		if modal_id == "haul" and code == KEY_ENTER:
 			if vp: vp.set_input_as_handled()
 			Game.start_dinner()
-		elif modal_id == "skip" and e.keycode == KEY_ENTER:
+		elif modal_id == "skip" and code == KEY_ENTER:
 			if vp: vp.set_input_as_handled()
 			Game.start_dinner()
 		elif modal_id in ["workshop", "protection", "life_support"]:
 			if vp: vp.set_input_as_handled()
-			overlay.key_pressed(e.keycode)
+			overlay.key_pressed(code)
 		return
-	if e.keycode >= KEY_1 and e.keycode <= KEY_5:
+	if code >= KEY_1 and code <= KEY_5:
 		if vp: vp.set_input_as_handled()
-		open_book(e.keycode - KEY_1)
+		open_book(code - KEY_1)
 		return
-	match e.keycode:
+	match code:
 		KEY_SPACE, KEY_W, KEY_UP:
 			if vp: vp.set_input_as_handled()
 			jump_surface()
@@ -815,14 +825,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			_open_restaurant_check()
 		KEY_E:
 			if vp: vp.set_input_as_handled()
-			if not interact_surface():
-				change_district(1)
+			interact_surface()
 		KEY_F:
 			if vp: vp.set_input_as_handled()
 			open_device("chapters")
-		KEY_Q:
-			if vp: vp.set_input_as_handled()
-			change_district(-1)
 		KEY_M:
 			if vp: vp.set_input_as_handled()
 			open_device("district")

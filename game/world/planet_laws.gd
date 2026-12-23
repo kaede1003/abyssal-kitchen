@@ -51,7 +51,7 @@ static func guide(s:Dictionary,kind:int)->String:
 	var mark:Array=s.world.get("law_marks",{}).get(key,[])
 	var line:="下井后可定位"
 	if mark.size()==2:
-		line="%s %d 格 · 深 %d 米"%["东" if mark[0]>0 else "西",absi(mark[0]),mark[1]]
+		line="%s %d 格 · 深 %d 米"%["东" if mark[0]>0 else "西",absi(mark[0]),Game.depth_meters(int(mark[1]))]
 	var study:="" if s.get("discoveries",{}).has("law/"+key) else "。首次记录，工艺 +3"
 	return line+"  ·  "+CHALLENGES[kind]+"，可得"+reward+study
 

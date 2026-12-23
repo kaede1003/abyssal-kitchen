@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Extensible data-driven acceptance playtest rule registry for Abyssal Kitchen. Every new issue reported during user acceptance testing is appended here as a permanent automated check (static_guard, ui_geometry, pixel_roi, or gameplay_stage) and evaluated on every playtest run.",
+  "description": "Extensible data-driven acceptance playtest rule registry for Abyssal Kitchen. Every new issue reported during user acceptance testing is appended here as a permanent automated check (code_pattern, ui_geometry, pixel_roi, or pixel_global) and evaluated on every playtest run.",
   "rules": [
     {
       "id": "R001",
@@ -159,6 +159,226 @@
         "min_mean_lum": 4.0
       },
       "fix_pattern": "chroma_key_edge_cleanup"
+    },
+    {
+      "id": "R015",
+      "category": "stability",
+      "screen": "camp",
+      "title": "地表渲染与移动统一使用 Game.cave_seed() 禁止非0矿区每帧重置 player_x",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/art/surface.gd",
+      "must_contain": "SurfaceWorld.ensure(Game.s, Game.cave_seed())",
+      "must_not_contain": "SurfaceWorld.ensure(Game.s, scenery_seed())",
+      "fix_pattern": "unify_surface_world_seed_for_movement"
+    },
+    {
+      "id": "R016",
+      "category": "stability",
+      "screen": "camp",
+      "title": "地表移动同时兼容 physical_keycode 防止 Windows 中文输入法锁死按键",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/camp.gd",
+      "must_contain": "Input.is_physical_key_pressed",
+      "fix_pattern": "physical_keycode_ime_immunity"
+    },
+    {
+      "id": "R017",
+      "category": "ui",
+      "screen": "wardrobe",
+      "title": "造型馆禁止弹出遮挡角色的提示文本，且切换颜色/帽子/表情不打断播放动作",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/outfit.gd",
+      "must_not_contain": "试看勘探与料理动作",
+      "fix_pattern": "remove_occluding_tooltip_and_preserve_animation"
+    },
+    {
+      "id": "R018",
+      "category": "animation",
+      "screen": "diner_kitchen",
+      "title": "炒菜动作使用 IK 腕部距离锁死，手腕永不脱离小臂穿帮",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/art/chef_live2d.gd",
+      "must_contain": "var locked_spat := _draw_arm_spatula_back",
+      "fix_pattern": "ik_clamp_and_return_locked_wrist_grip"
+    },
+    {
+      "id": "R019",
+      "category": "ui",
+      "screen": "equipment",
+      "title": "装备强化栏仅保留 5 项核心装备（移除热能刃），多武器强化统一归入武器配件栏",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/field/equipment.gd",
+      "must_contain": "const IDS := [\"drill\", \"armor\", \"rope\", \"oxygen\", \"pack\"]",
+      "must_not_contain": "const WEAPON := 2",
+      "fix_pattern": "split_core_gear_and_multi_weapon_tabs"
+    },
+    {
+      "id": "R020",
+      "category": "ui",
+      "screen": "workshop",
+      "title": "工坊底栏移除多余的换用武器快捷按钮（统一在主厨装备页切换）",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_not_contain": "\"换用\" + Game.item_name",
+      "fix_pattern": "remove_redundant_cross_screen_shortcut"
+    },
+    {
+      "id": "R021",
+      "category": "ui",
+      "screen": "research_board",
+      "title": "工艺研究面板移除底部多余解释文案",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/research_board.gd",
+      "must_not_contain": "每舱可装配一项工艺",
+      "fix_pattern": "trim_verbose_explanatory_copy"
+    },
+    {
+      "id": "R022",
+      "category": "animation",
+      "screen": "night_diner",
+      "title": "帮厨佩戴像素风格厨师帽并位于护目镜上方，保安击打闹事食客触发完整骨骼受击动作",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/food/dining_room.gd",
+      "must_contain": "const SOUS_HAT: Texture2D",
+      "fix_pattern": "pixel_hat_anchor_and_skeletal_hit_reaction"
+    },
+    {
+      "id": "R023",
+      "category": "ui",
+      "screen": "explore_hub",
+      "title": "探索中心移除矿区卡片左右快捷切换箭头",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/explore_hub.gd",
+      "must_not_contain": "DistrictPrev",
+      "fix_pattern": "remove_unwanted_quick_switch_arrows"
+    },
+    {
+      "id": "R024",
+      "category": "ui",
+      "screen": "camp_hud",
+      "title": "营地右上角金币/口碑/燃料仅静态展示不可点击，且全营地 HUD 不显示 19:00 设定文案",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/ground_hud.gd",
+      "must_contain": "ledger.name = \"ResourceLedger\"",
+      "must_not_contain": "19:00",
+      "fix_pattern": "static_ledger_and_clean_natural_copy"
+    },
+    {
+      "id": "R025",
+      "category": "ui",
+      "screen": "camp",
+      "title": "营地确认弹窗与引导文案不暴露内部设定文本 19:00",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/camp.gd",
+      "must_not_contain": "19:00",
+      "fix_pattern": "static_ledger_and_clean_natural_copy"
+    },
+    {
+      "id": "R026",
+      "category": "logic",
+      "screen": "chapter_book",
+      "title": "深井航记全部 8 章按 2000m 真实矿井深度重排并以 depth_meters 显示",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/chapter_book.gd",
+      "must_contain": "Game.depth_meters(item.y)",
+      "must_not_contain": "\"%d m\"%item.y",
+      "fix_pattern": "realign_chapters_and_events_to_2000m"
+    },
+    {
+      "id": "R027",
+      "category": "animation",
+      "screen": "dive_monsters",
+      "title": "全部地底怪物使用 6 帧精细序列帧资产替换整体缩放平移",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/art/cast_beasts.gd",
+      "must_contain": "V23_MOLE_STRIP",
+      "must_not_contain": "V23_SLIME_TEX",
+      "fix_pattern": "upgrade_monsters_to_6frame_strips"
+    },
+    {
+      "id": "R028",
+      "category": "animation",
+      "screen": "dive_remains",
+      "title": "全部怪物死亡后严格保持 1:1 原怪物尺寸，禁止死亡缩小",
+      "source": "round2_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/world/remains_sprite.gd",
+      "must_contain": "Beast.SPECIES_SIZE.get(kind",
+      "must_not_contain": "1.-fold*.5",
+      "fix_pattern": "preserve_1to1_corpse_scale_on_death"
+    },
+    {
+      "id": "R029",
+      "category": "visual",
+      "screen": "wardrobe",
+      "title": "造型馆主厨中心区域无弹窗遮挡视觉回归检测",
+      "source": "round2_acceptance",
+      "check_type": "pixel_roi",
+      "shot": "13_wardrobe_default",
+      "roi": "wardrobe_chef_stage",
+      "box": [440, 180, 990, 650],
+      "fix_pattern": "remove_occluding_tooltip_and_preserve_animation"
+    },
+    {
+      "id": "R030",
+      "category": "visual",
+      "screen": "equipment",
+      "title": "装备强化左栏 5 项核心装备布局视觉回归检测",
+      "source": "round2_acceptance",
+      "check_type": "pixel_roi",
+      "shot": "12_equipment_gear",
+      "roi": "equipment_core_rows",
+      "box": [40, 120, 445, 590],
+      "fix_pattern": "split_core_gear_and_multi_weapon_tabs"
+    },
+    {
+      "id": "R031",
+      "category": "visual",
+      "screen": "camp_hud",
+      "title": "营地右上角静态资源栏与右下角开店按钮视觉回归检测",
+      "source": "round2_acceptance",
+      "check_type": "pixel_roi",
+      "shot": "05_camp_idle",
+      "roi": "camp_ledger_header",
+      "box": [950, 10, 1425, 86],
+      "fix_pattern": "static_ledger_and_clean_natural_copy"
+    },
+    {
+      "id": "R032",
+      "category": "visual",
+      "screen": "chapter_book",
+      "title": "深井航记 2000m 章节深度列表视觉回归检测",
+      "source": "round2_acceptance",
+      "check_type": "pixel_roi",
+      "shot": "27b_chapter_book",
+      "roi": "chapter_book_list",
+      "box": [330, 140, 745, 725],
+      "fix_pattern": "realign_chapters_and_events_to_2000m"
+    },
+    {
+      "id": "R033",
+      "category": "visual",
+      "screen": "monster_shop_audit",
+      "title": "怪物存活与死亡1:1尺寸对照、深渊商店、炒菜手腕与帮厨帽子审计图",
+      "source": "round2_acceptance",
+      "check_type": "pixel_roi",
+      "shot": "38_monster_shop_audit_sheet",
+      "roi": "monster_shop_full",
+      "box": [20, 20, 1420, 790],
+      "fix_pattern": "preserve_1to1_corpse_scale_on_death"
     }
   ]
 }

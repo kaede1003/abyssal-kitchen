@@ -60,11 +60,6 @@ static func station(camp)->void:
 			c.draw_circle(Vector2(276,20),3.2,Ink.Gold)
 	)
 	b.name="Signal"
-	if available>0 and not s.evening:
-		for direction:int in [-1,1]:
-			var dest:=posmod(sector+direction,available+1)
-			var tip:String="前往"+D.NAMES[dest]+("    Q" if direction<0 else "    E")
-			Dial.key(camp.hud,"left" if direction<0 else "right",Rect2(551 if direction<0 else 829,625,59,58),camp.change_district.bind(direction),tip,"","plain",1.0)
 
 func _ready()->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
@@ -540,7 +535,7 @@ func _suppers(s:Dictionary)->void:
 		hint="已备妥，今晚试试把它选作招牌菜。"
 	elif not order.targets.is_empty():
 		var spot:Vector2i=order.targets.front()
-		hint="入口线索   ·   %s %d 格，深 %d 米"%["东" if spot.x>=0 else "西",absi(spot.x),spot.y]
+		hint="入口线索   ·   %s %d 格，深 %d 米"%["东" if spot.x>=0 else "西",absi(spot.x),Game.depth_meters(spot.y)]
 	line(790,428,Meals.BANDS[rank]+("  ·  还需复燃 %d 处遗灶"%order.left if order.left else "  ·  炉火已齐"),23,TEAL)
 	line(790,468,hint,21,FADE)
 	Cast.item(self,Vector2(804,507),order.dish,1.75)

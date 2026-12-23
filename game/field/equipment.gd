@@ -19,10 +19,10 @@ const Cast = preload("res://game/art/cast.gd")
 const Robot = preload("res://game/art/robot.gd")
 const ChefLive2D = preload("res://game/art/chef_live2d.gd")
 
-const IDS := ["drill", "armor", "weapon", "rope", "oxygen", "pack"]
-const ATTRS := ["drill", "hp", "weapon", "rope", "oxygen", "weight"]
-const TITLES := ["钻速", "耐久", "攻击", "绳长", "供氧", "载重"]
-const ORDER := [1, 4, 3, 0, 5, 2]
+const IDS := ["drill", "armor", "rope", "oxygen", "pack"]
+const ATTRS := ["drill", "hp", "rope", "oxygen", "weight"]
+const TITLES := ["钻速", "耐久", "绳长", "供氧", "载重"]
+const ORDER := [1, 3, 2, 0, 4]
 const TABS := [
 	["chef", "cook", "人物", "C"],
 	["pack", "pack", "背包", "B"],
@@ -34,7 +34,6 @@ const MINT := Color("69e8d3")
 const PAPER := Color("fff8e8")
 const FOG := Color("9bb4cc")
 const PINK := Color("ff8e7a")
-const WEAPON := 2
 
 const STAGE_PIVOT := Vector2(670.0, 620.0)
 const CHEF_SCALE := 9.8
@@ -55,7 +54,7 @@ const PICKER_PER_PAGE := 9
 
 var underground := false
 var mode := 0 # 0 = 装备强化, 1 = 武器配件
-var selected := WEAPON
+var selected := 0
 var selected_arm := ""
 var buttons := {}
 var _time := 0.0
@@ -129,9 +128,9 @@ func _build_buttons() -> void:
 		_button("go_" + str(tab[0]), Rect2(1338, 126 + i * 102, 82, 92), _jump.bind(str(tab[0])), hint)
 		buttons["go_" + str(tab[0])].accessibility_name = str(tab[2])
 
-	# Left column — Mode 0: 6 core equipment rows
+	# Left column — Mode 0: 5 core non-weapon equipment rows (weapons live strictly in Mode 1!)
 	for i in IDS.size():
-		_button(IDS[i], Rect2(54, 156 + i * 74, 376, 66), _choose_gear.bind(i), "")
+		_button(IDS[i], Rect2(54, 156 + i * 84, 376, 74), _choose_gear.bind(i), "")
 
 	# Left column — Mode 1: 5 weapons + 4 modules
 	for i in Gear.WEAPONS.size():
@@ -232,11 +231,11 @@ func _hover(key: String) -> bool:
 
 
 func _gear(index: int) -> String:
-	return str(Game.s.weapon) if index == WEAPON else IDS[index]
+	return IDS[clampi(index, 0, IDS.size() - 1)]
 
 
 func _attribute(index: int) -> String:
-	return str(Game.s.weapon) if index == WEAPON else ATTRS[index]
+	return ATTRS[clampi(index, 0, ATTRS.size() - 1)]
 
 
 func _value(index: int) -> String:
@@ -244,9 +243,9 @@ func _value(index: int) -> String:
 	var number := str(roundi(value)) if is_equal_approx(value, roundf(value)) else String.num(value, 2)
 	match index:
 		0: return "×" + number
-		3: return str(Game.depth_meters(roundi(value))) + " m"
-		4: return number + " s"
-		5: return number + " kg"
+		2: return str(Game.depth_meters(roundi(value))) + " m"
+		3: return number + " s"
+		4: return number + " kg"
 	return number
 
 
@@ -277,14 +276,13 @@ func refresh() -> void:
 	_last = _state()
 	_kit_hints()
 	var is_gear := mode == 0
+	selected = clampi(selected, 0, IDS.size() - 1)
 	for i in IDS.size():
 		buttons[IDS[i]].visible = is_gear
 		var id := _gear(i)
-		var desc: String = Gear.DESCRIPTIONS[id] if i == WEAPON else Catalog.GEAR[id][1]
-		if i == 5:
+		var desc: String = Catalog.GEAR[id][1]
+		if i == 4:
 			desc = "容积 %d 格" % int(Game.attr("volume"))
-		elif i == WEAPON:
-			desc += preload("res://game/world/reef_gun.gd").suffix(Game.s, id)
 		var head := "%s  %d 级" % [Game.item_name(id), int(Game.s.gear[id])]
 		var hint := "%s\n%s %s\n%s" % [head, TITLES[i], _value(i), desc]
 		buttons[IDS[i]].accessibility_name = head
@@ -700,36 +698,46 @@ func _draw_left_panel() -> void:
 			var lv := int(Game.s.gear[id])
 			var cost := Game.upgrade_cost(id)
 			var can_up := not underground and not cost.is_empty() and Game.has(cost)
-			var r := Rect2(54, 156 + i * 74, 376, 66)
+			var r := Rect2(54, 156 + i * 84, 376, 74)
 			var chosen := i == selected
 			var hot := _hover(IDS[i])
 			var bg := Color("1a334c") if chosen else (Color("13263b") if hot else Color("0c1828"))
 			var rim := GOLD if chosen else (MINT if hot else Color("2b435c"))
 			draw_style_box(UI.box(bg, rim, 9, 2 if chosen else 1), r)
-			Cast.item(self, r.position + Vector2(34, 33), id, 3.0)
-			_txt(r.position + Vector2(68, 30), Game.item_name(id), 20, GOLD if chosen else PAPER, 165)
-			_txt(r.position + Vector2(68, 53), "%s  %s" % [TITLES[i], _value(i)], 16, MINT if chosen else FOG, 185)
+			Cast.item(self, r.position + Vector2(36, 37), id, 3.1)
+			_txt(r.position + Vector2(72, 33), Game.item_name(id), 20, GOLD if chosen else PAPER, 165)
+			_txt(r.position + Vector2(72, 57), "%s  %s" % [TITLES[i], _value(i)], 16, MINT if chosen else FOG, 185)
 			var rank_txt := "满级" if cost.is_empty() else "%d 级" % lv
-			_txt(r.position + Vector2(256, 40), rank_txt, 18, GOLD if chosen else PAPER, 96, UI.RIGHT)
+			_txt(r.position + Vector2(256, 44), rank_txt, 18, GOLD if chosen else PAPER, 96, UI.RIGHT)
 			if can_up:
-				draw_circle(r.position + Vector2(362, 33), 4.5, MINT)
-		draw_rect(Rect2(54, 608, 376, 1), Color("2b445e"))
-		_txt(Vector2(58, 634), "机体实时参数", 17, FOG, 200)
-		for k in ORDER.size():
-			var idx: int = ORDER[k]
+				draw_circle(r.position + Vector2(362, 37), 4.5, MINT)
+		draw_rect(Rect2(54, 596, 376, 1), Color("2b445e"))
+		_txt(Vector2(58, 624), "机体实时参数", 17, FOG, 200)
+		var core_stats := [
+			["armor", "耐久", _value(1), selected == 1],
+			["oxygen", "供氧", _value(3), selected == 3],
+			["rope", "绳长", _value(2), selected == 2],
+			["drill", "钻速", _value(0), selected == 0],
+			["pack", "载重", _value(4), selected == 4],
+			["pack", "容积", "%d 格" % int(Game.attr("volume")), selected == 4],
+		]
+		for k in core_stats.size():
+			var st: Array = core_stats[k]
 			var col := k % 2
 			var row := k / 2
 			var sx := 56.0 + float(col) * 190.0
-			var sy := 648.0 + float(row) * 42.0
-			Cast.item(self, Vector2(sx + 16, sy + 18), _gear(idx), 1.9)
-			_txt(Vector2(sx + 36, sy + 24), TITLES[idx], 15, FOG, 78)
-			_txt(Vector2(sx + 114, sy + 24), _value(idx), 17, GOLD if idx == selected else PAPER, 66, UI.RIGHT)
+			var sy := 640.0 + float(row) * 44.0
+			Cast.item(self, Vector2(sx + 16, sy + 18), st[0], 1.9)
+			_txt(Vector2(sx + 36, sy + 24), st[1], 15, FOG, 74)
+			_txt(Vector2(sx + 110, sy + 24), st[2], 17, GOLD if st[3] else PAPER, 70, UI.RIGHT)
 	else:
-		_txt(Vector2(58, 140), "主副武器", 20, MINT, 180)
-		_txt(Vector2(246, 140), "点击配置与镶嵌", 16, FOG, 182, UI.RIGHT)
+		_txt(Vector2(58, 140), "主副武器", 20, MINT, 160)
+		_txt(Vector2(218, 140), "点击强化与镶嵌", 16, FOG, 210, UI.RIGHT)
 		for i in Gear.WEAPONS.size():
 			var wid: String = Gear.WEAPONS[i]
 			var lv := Gear.level(Game.s, wid)
+			var wcost := Game.upgrade_cost(wid)
+			var wcan_up := not underground and not wcost.is_empty() and Game.has(wcost)
 			var r := Rect2(54, 156 + i * 68, 376, 60)
 			var chosen := selected_arm == wid
 			var hot := _hover("arm_" + wid)
@@ -750,11 +758,13 @@ func _draw_left_panel() -> void:
 				else:
 					draw_arc(dp, 3.6, 0.0, TAU, 16, Color("486985"), 1.3, true)
 			if is_main or is_spare:
-				var pill := Rect2(r.position + Vector2(218, 16), Vector2(58, 28))
+				var pill := Rect2(r.position + Vector2(214, 16), Vector2(56, 28))
 				draw_style_box(UI.box(Color("154946") if is_main else Color("4a3818"), MINT if is_main else GOLD, 6, 1), pill)
 				_txt(pill.position + Vector2(0, 20), "主手" if is_main else "副手", 15, MINT if is_main else GOLD, pill.size.x, UI.CENTER)
-			var rtxt := "未制造" if lv == 0 else "%d 级" % lv
-			_txt(r.position + Vector2(282, 36), rtxt, 17, PAPER if lv > 0 else FOG, 78, UI.RIGHT)
+			var rtxt := "未制造" if lv == 0 else ("满级" if wcost.is_empty() else "%d 级" % lv)
+			_txt(r.position + Vector2(276, 36), rtxt, 17, PAPER if lv > 0 else FOG, 74, UI.RIGHT)
+			if wcan_up:
+				draw_circle(r.position + Vector2(362, 30), 4.2, MINT)
 
 		draw_rect(Rect2(54, 504, 376, 1), Color("2b445e"))
 		_txt(Vector2(58, 530), "战斗配件  (%d / 2)" % Game.s.modules.size(), 19, MINT, 360)
@@ -948,11 +958,11 @@ func _draw_right_panel() -> void:
 	var sep_y := 532.0 if show_sock else 428.0
 	draw_rect(Rect2(912, sep_y, 384, 1), Color("28415a"))
 	if mode == 0:
-		_txt(Vector2(912, sep_y + 34), "当前属性总览", 18, MINT, 384)
+		_txt(Vector2(912, sep_y + 34), "核心属性总览", 18, MINT, 384)
 		var rows_info := [
 			["钻探效率", _value(0), "机体耐久", _value(1)],
-			["武器伤害", _value(2), "牵引绳长", _value(3)],
-			["供氧续航", _value(4), "背包载重", _value(5)],
+			["牵引绳长", _value(2), "供氧续航", _value(3)],
+			["背包载重", _value(4), "背包容积", "%d 格" % int(Game.attr("volume"))],
 		]
 		for ri in rows_info.size():
 			var row_y := sep_y + 74.0 + float(ri) * 52.0

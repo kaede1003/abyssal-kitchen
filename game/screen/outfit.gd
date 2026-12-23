@@ -56,7 +56,7 @@ func _ready() -> void:
 	crisp.shader = preload("res://game/art/pixel_crisp.gdshader")
 	image.material = crisp
 	UI.place(self, image, STAGE)
-	_display = _switch("display", 0, STAGE, "试看勘探与料理动作", _preview)
+	_display = _switch("display", 0, STAGE, "", _preview)
 	for i in HATS.size():
 		_switch("hat", i, Rect2(30 + 241 * i, 584, 229, 195), "试戴" + HATS[i], _choose.bind("hat", i))
 	_label("造型工坊", Rect2(1035, 53, 190, 44), 24, Ink.Aqua)
@@ -96,7 +96,8 @@ func _switch(kind: String, choice: int, rect: Rect2, tip: String, callback: Call
 		button.material = mat
 	for mode in ["normal", "hover", "pressed", "focus", "disabled"]:
 		button.add_theme_stylebox_override(mode, StyleBoxEmpty.new())
-	UI.tip(button, tip)
+	if not tip.is_empty():
+		UI.tip(button, tip)
 	UI.place(self, button, rect, Control.MOUSE_FILTER_STOP)
 	_choices.append(button)
 	return button
@@ -121,14 +122,12 @@ func _variant(kind: String, choice: int) -> int:
 
 func _choose(kind: String, choice: int) -> void:
 	look = _variant(kind, choice)
-	_showcase = -1.0
 	_refresh()
 	Sound.fx("select")
 
 
 func _shuffle() -> void:
 	look = (look + _rng.randi_range(1, Robot.LOOKS - 1)) % Robot.LOOKS
-	_showcase = -1.0
 	_refresh()
 	Sound.fx("select")
 

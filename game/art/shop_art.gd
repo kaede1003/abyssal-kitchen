@@ -330,15 +330,13 @@ func draw(canvas:CanvasItem,foot:Vector2,code:int,t:float,factor:float,broken_t:
 	kind=code
 	color=PAINT[code]
 	clock=t
-	var sz := 162.0 * factor
+	var sz := 172.0 * factor
 	if broken_t >= 0.0:
 		var settle := clampf(broken_t / 0.35, 0.0, 1.0)
-		var tilt := (0.14 if code % 2 == 0 else -0.13) * settle + sin(broken_t * 36.0) * 0.06 * maxf(0.0, 1.0 - broken_t / 0.45)
-		var sx := 1.0 + 0.10 * sin(settle * PI) * maxf(0.0, 1.0 - broken_t / 0.45)
-		var sy := 1.0 - 0.12 * sin(settle * PI) * maxf(0.0, 1.0 - broken_t / 0.45)
-		base = Transform2D(tilt, Vector2(sx, sy), 0.0, foot)
+		var tilt := (0.10 if code % 2 == 0 else -0.10) * settle + sin(broken_t * 32.0) * 0.04 * maxf(0.0, 1.0 - broken_t / 0.45)
+		base = Transform2D(tilt, Vector2.ONE, 0.0, foot)
 		c.draw_set_transform_matrix(base)
-		c.draw_texture_rect(VENDING_BROKEN, Rect2(-sz * 0.5, -sz * 0.90, sz, sz), false)
+		c.draw_texture_rect(VENDING_BROKEN, Rect2(-sz * 0.5, -sz * 0.955, sz, sz), false)
 		c.draw_set_transform(Vector2.ZERO)
 		base = Transform2D(0.0, Vector2.ONE * factor, 0.0, (foot - Vector2(80, 137) * factor).round())
 		c.draw_set_transform_matrix(base)
@@ -346,7 +344,11 @@ func draw(canvas:CanvasItem,foot:Vector2,code:int,t:float,factor:float,broken_t:
 		c.draw_set_transform(Vector2.ZERO)
 		c = null
 		return
-	var glow_col := color.lightened(0.20)
-	c.draw_texture_rect(_halo(), Rect2(foot + Vector2(-sz * 0.58, -sz * 1.02), Vector2(sz * 1.16, sz * 1.16)), false, Color(glow_col, 0.22))
-	c.draw_texture_rect(VENDING_OK, Rect2(foot.x - sz * 0.5, foot.y - sz * 0.90, sz, sz), false)
+	var pulse := 0.88 + 0.12 * sin(t * 2.6 + float(code))
+	# Cohesive cavern crystal lantern halo (cyan) + warm supply bay glow (amber)
+	var cyan_r := sz * 0.34 * pulse
+	c.draw_texture_rect(_halo(), Rect2(foot + Vector2(-cyan_r, -sz * 0.72 - cyan_r), Vector2(cyan_r * 2.0, cyan_r * 2.0)), false, Color("6cf2ff", 0.30 * pulse))
+	var warm_r := sz * 0.44
+	c.draw_texture_rect(_halo(), Rect2(foot + Vector2(-warm_r - sz * 0.04, -sz * 0.38 - warm_r), Vector2(warm_r * 2.0, warm_r * 2.0)), false, Color("ffb35c", 0.22 * pulse))
+	c.draw_texture_rect(VENDING_OK, Rect2(foot.x - sz * 0.5, foot.y - sz * 0.955, sz, sz), false)
 	c = null

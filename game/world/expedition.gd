@@ -604,10 +604,10 @@ func jet_tap() -> void:
 
 
 func _controls() -> Dictionary:
-	var left := Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
-	var right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
-	var up := Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
-	var down := Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	var left := Input.is_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
+	var right := Input.is_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+	var up := Input.is_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	var down := Input.is_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
 	if pad:
 		left=left or pad.move.x < -.35
 		right=right or pad.move.x > .35
@@ -617,7 +617,7 @@ func _controls() -> Dictionary:
 	var use_pointer := (pointer() - actor).normalized()
 	var mine := Vector2.ZERO
 	var shot := Vector2.ZERO
-	var assist := Input.is_key_pressed(KEY_K) or (pad and pad.shoot and pad.aim.is_zero_approx())
+	var assist := Input.is_key_pressed(KEY_K) or Input.is_physical_key_pressed(KEY_K) or (pad and pad.shoot and pad.aim.is_zero_approx())
 	if _right_held:
 		shot = use_pointer
 	elif assist:
@@ -628,7 +628,7 @@ func _controls() -> Dictionary:
 		mine = use_pointer
 	elif pad and pad.drill and not pad.aim.is_zero_approx():
 		mine = pad.aim.normalized()
-	elif Input.is_key_pressed(KEY_J) or hud.drill_held() or (pad and pad.drill):
+	elif Input.is_key_pressed(KEY_J) or Input.is_physical_key_pressed(KEY_J) or hud.drill_held() or (pad and pad.drill):
 		mine = Vector2(steer, int(down) - int(up)).normalized()
 		if mine.is_zero_approx():
 			mine = Vector2(facing, 0)

@@ -141,29 +141,29 @@ static func step(f,m:Dictionary,dt:float,in_vault:bool)->void:
 	m.state="walk" if absf(delta.x)>38 else "idle"
 	f._move(m,delta,dt)
 
-# Native 96x68 sprite. Split the two jaws and paws at transparent seams.
+# Formal 6-frame Hi-Bit shadow hound strip matching exact 1:1 alive/corpse species size.
 static func sprite(c:CanvasItem,feet:Vector2,side:int,t:float,state:String,jaw:float,tint:Color,scale:=1.0)->void:
-	var src:Rect2=Shapes.AREAS[107]
-	var flip:=Vector2(-side,1)*scale
-	var bob:=sin(17*t)*.65 if state=="walk" else sin(4*t)*.28
-	c.draw_set_transform(feet,0,flip)
-	var top:=Vector2(-12,-17+bob)
-	if state=="tunnel":
-		c.draw_texture_rect_region(LifeArt.ATLAS,Rect2(-12,-5,24,5),Rect2(src.position,Vector2(96,20)),tint)
+	var beasts := preload("res://game/art/cast_beasts.gd")
+	var sz: float = float(beasts.SPECIES_SIZE["hound"]) * scale
+	var yoff: float = float(beasts.SPECIES_YOFF["hound"])
+	var frame := 0
+	if tint.r > 1.25:
+		frame = 4
+	elif state == "tunnel":
+		frame = 3
+	elif state == "mark":
+		frame = 2 if jaw < 0.72 else 3
+	elif state == "walk":
+		frame = posmod(floori(t * 8.2), 2)
 	else:
-		_slice(c,src,top,Rect2(0,0,96,37),tint)
-		_slice(c,src,top,Rect2(0,37,33,11),tint,Vector2(0,2.1*jaw))
-		_slice(c,src,top,Rect2(33,37,63,11),tint)
-		for i in 4:
-			var stride:=sin(t*17+PI*i) if state=="walk" else 0.0
-			_slice(c,src,top,Rect2(15+i*15,48,15,20),tint,Vector2(stride*1.15,-bob-absf(stride)))
-		if state=="mark":
-			c.draw_rect(Rect2(top+Vector2(1.6,8.2),Vector2(6.7,1.1)),Color("fff7cd"))
-			c.draw_rect(Rect2(top+Vector2(1.6,10.3+2.1*jaw),Vector2(6.7,1.0)),RUST)
+		frame = 0 if fposmod(t * 1.4, 2.0) < 1.35 else 1
+	c.draw_set_transform(feet, 0.0, Vector2(side, 1.0))
+	if state == "tunnel":
+		# Emerging dorsal ridge bursting from the cave floor while burrowing
+		c.draw_texture_rect_region(beasts.V23_HOUND_STRIP, Rect2(-sz * 0.5, -sz * 0.34, sz, sz * 0.36), Rect2(float(frame) * 280.0, 96.0, 280.0, 102.0), tint)
+	else:
+		c.draw_texture_rect_region(beasts.V23_HOUND_STRIP, Rect2(-sz * 0.5, -sz * yoff, sz, sz), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), tint)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
-
-static func _slice(c:CanvasItem,src:Rect2,top:Vector2,part:Rect2,tint:Color,shift:=Vector2.ZERO)->void:
-	c.draw_texture_rect_region(LifeArt.ATLAS,Rect2(top+part.position*.25+shift,part.size*.25),Rect2(src.position+part.position,part.size),tint)
 
 static func draw(f,c:CanvasItem,m:Dictionary,feet:Vector2,t:float)->void:
 	var d=f.dive

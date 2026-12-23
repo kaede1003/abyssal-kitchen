@@ -2,8 +2,8 @@ extends "res://game/world/chapter_base.gd"
 ## The host rock is never stamped over. Two existing strata are selected
 ## on activation and kept in the save, even after the pilot opens a tunnel.
 const SITES:=[
-	{"port":4,"x":-20,"y":50,"title":"月弧育珠","hint":"沿绳上探，给月苔采光。凿通折返光路，按菌冠颜色调灯，回母贝育珠。","note":"第一盏珍珠灯，送给了晚归的矿工。","icon":"pearls","choices":["海蓝珠","日珀珠"],"endings":["把海蓝珠挂在舱口。最后一批矿工踩着蓝光回来，靴跟上结了薄霜。","日珀珠煨暖了灶边的菌床。夜里摘下的第一朵菇，带着阳光的味道。"]},
-	{"port":6,"x":-10,"y":76,"title":"雾林伏猎","hint":"戴面具取香，凿通猎道。隔着食茧花用脉冲枪直射电甲虫，诱它撞破花壳。","note":"食茧花退开了，雾林里重新响起翅膀的嗡鸣。","icon":"antitoxin","choices":["采茧","放飞"],"endings":["取下带电的茧丝，缠在鱼篓上。三尾银鳗循着微光游进来。","松开茧丝，小蛾领你绕过毒雾。一枚古老的路标藏在林子尽头。"]}]
+	{"port":4,"x":-20,"y":112,"title":"月弧育珠","hint":"沿绳上探，给月苔采光。凿通折返光路，按菌冠颜色调灯，回母贝育珠。","note":"第一盏珍珠灯，送给了晚归的矿工。","icon":"pearls","choices":["海蓝珠","日珀珠"],"endings":["把海蓝珠挂在舱口。最后一批矿工踩着蓝光回来，靴跟上结了薄霜。","日珀珠煨暖了灶边的菌床。夜里摘下的第一朵菇，带着阳光的味道。"]},
+	{"port":6,"x":-10,"y":156,"title":"雾林伏猎","hint":"戴面具取香，凿通猎道。隔着食茧花用脉冲枪直射电甲虫，诱它撞破花壳。","note":"食茧花退开了，雾林里重新响起翅膀的嗡鸣。","icon":"antitoxin","choices":["采茧","放飞"],"endings":["取下带电的茧丝，缠在鱼篓上。三尾银鳗循着微光游进来。","松开茧丝，小蛾领你绕过毒雾。一枚古老的路标藏在林子尽头。"]}]
 const Outfit=preload("res://game/core/outfit.gd")
 const Ink=preload("res://game/world/canopy_chapter_art.gd")
 const BLUE:=Color("72e8ff")

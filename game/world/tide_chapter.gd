@@ -3,13 +3,13 @@ extends "res://game/world/chapter_base.gd"
 ## an excavated tile, live sight and the player's actual position.
 const Art=preload("res://game/world/tide_chapter_art.gd")
 const SITES:=[
-	{"port":0,"x":-10,"y":13,"title":"蜜帆果园","icon":"cap",
+	{"port":0,"x":-10,"y":28,"title":"蜜帆果园","icon":"cap",
 	"hint":"向上钻开花囊，接住金粉。带蜜蜂授粉，再送蜜回巢。",
 	"note":"井下的老果树藏了一勺蜜，给第一位客人。",
 	"choices":["暖蜜花","露水花"],
 	"endings":["蜂群跟着喷气的暖风绕了三圈。回到船上，厨帽里多了一块金黄的蜂巢。",
 		"一滴花露顺着绳子滚到井口。第二天，舷窗上开了一朵冰蓝色的小花。"]},
-	{"port":0,"x":40,"y":28,"title":"风琴焙坊","icon":"bread",
+	{"port":0,"x":40,"y":64,"title":"风琴焙坊","icon":"bread",
 	"hint":"凿通风道，接通进风口。拨动连杆，两端亮烤日轮酥，只亮中央烤月牙酥。",
 	"note":"风琴响了，烤炉里又飘出了麦香。",
 	"choices":["日轮酥","月牙酥"],

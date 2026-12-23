@@ -34,7 +34,7 @@ func setup(d,site:Dictionary)->void:
 		var sx:=roundi(float(shop.get("x",0)))
 		caption=str(shop.get("zone","地表驿站"))+"  "+("%s %d m"%["西" if sx<0 else "东",absi(sx)] if sx!=0 else "着陆坡")
 	else:
-		caption="%s %d m  深 %d m"%["西" if int(shop.get("x",0))<0 else "东",absi(int(shop.get("x",0))),int(shop.get("y",0))]
+		caption="%s %d m  深 %d m"%["西" if int(shop.get("x",0))<0 else "东",absi(int(shop.get("x",0))),Game.depth_meters(int(shop.get("y",0)))]
 	if dive:closed.connect(dive.show_card.bind(""))
 
 func _ready()->void:

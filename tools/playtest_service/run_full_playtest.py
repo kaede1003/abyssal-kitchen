@@ -132,7 +132,7 @@ def analyze_shots(shots_dir: Path, manifest: list, run_dir: Path) -> dict:
         "18_workshop_dock", "19_workshop_log", "20_equipment_gem_slots",
         "21_gem_picker_popover", "22_protection_shop", "23_hangar_birds_f0",
         "25_hangar_takeoff", "26_explore_hub", "27_journey_log",
-        "31_dive_map", "32_dive_guide", "33_dive_achievements",
+        "27b_chapter_book", "31_dive_map", "32_dive_guide", "33_dive_achievements",
     ]
     gameplay_tags = [
         "05_camp_idle", "06_camp_walk_right", "07_camp_jump",
@@ -175,6 +175,10 @@ def analyze_shots(shots_dir: Path, manifest: list, run_dir: Path) -> dict:
     rig_p = shots_dir / "37_rig_audit_sheet.png"
     if rig_p.exists():
         sheets["rig_audit_sheet"] = str(rig_p)
+
+    ms_p = shots_dir / "38_monster_shop_audit_sheet.png"
+    if ms_p.exists():
+        sheets["monster_shop_audit_sheet"] = str(ms_p)
 
     return {"checks": visual_checks, "findings": pixel_findings, "sheets": sheets}
 

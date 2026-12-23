@@ -17,6 +17,11 @@ extends Node
 const ChefLive2D = preload("res://game/art/chef_live2d.gd")
 const VisitorLive2D = preload("res://game/art/visitor_live2d.gd")
 const GuardLive2D = preload("res://game/art/guard_live2d.gd")
+const Cast = preload("res://game/art/cast.gd")
+const CastBeasts = preload("res://game/art/cast_beasts.gd")
+const ShopArt = preload("res://game/art/shop_art.gd")
+const RemainsSprite = preload("res://game/world/remains_sprite.gd")
+const DiningRoom = preload("res://game/food/dining_room.gd")
 const Outfit = preload("res://game/core/outfit.gd")
 const Gems = preload("res://game/world/gems.gd")
 const Arsenal = preload("res://game/world/arsenal.gd")
@@ -440,6 +445,21 @@ func _stage_02_camp_movement_dial_npcs() -> void:
 	var numeric_speed := _find(camp, func(c: Control): return c is Button and str((c as Button).text) in ["1x", "2x", "×1", "×2", "1×", "2×"])
 	_record("ui", numeric_speed == null, "Camp has no numeric 1x/2x speed buttons")
 
+	# Round-2 check: top-right coin/star/fuel ResourceLedger must NOT be clickable, and zero "19:00" text anywhere on Camp HUD!
+	var ledger_box := Rect2(954, 14, 344, 68)
+	var clickable_ledger := _find(camp.hud, func(c: Control):
+		if not (c is BaseButton): return false
+		var r := c.get_global_rect()
+		return ledger_box.intersects(r) and r.size.x < 360.0
+	)
+	_record("ui", clickable_ledger == null, "Camp top-right Coin/Star/Fuel ledger has zero clickable buttons")
+	var stray_1900 := _find(camp.hud, func(c: Control):
+		if c is Label and "19:00" in (c as Label).text: return true
+		if c is Button and ("19:00" in (c as Button).text or "19:00" in c.tooltip_text): return true
+		return "19:00" in c.tooltip_text
+	)
+	_record("ui", stray_1900 == null, "Camp HUD exposes zero literal 19:00 spec text")
+
 	# Click Dial speed buttons (re-query each time because camp.refresh() rebuilds HUD!)
 	var b2x := _find_by_name(camp, "DialSpeed2x")
 	if b2x:
@@ -472,6 +492,23 @@ func _stage_02_camp_movement_dial_npcs() -> void:
 	await _hold(KEY_A, 16)
 	var x2 := float(surf.player_x)
 	_record("stability", x2 < x1 - 1.8, "Camp A walks left (%.2f -> %.2f m)" % [x1, x2])
+
+	# Round-2 critical regression test: walk on District 4 (苔冠丘, where ship_seed != cave_seed!)
+	var old_dist := int(Game.s.world.get("district", 0))
+	Game.s.world.district = 4
+	camp.rebuild()
+	await _frames(6)
+	var d4_surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
+	d4_surf.player_x = 0.0
+	await _hold(KEY_D, 18)
+	var d4_x1 := float(d4_surf.player_x)
+	await _hold(KEY_A, 18)
+	var d4_x2 := float(d4_surf.player_x)
+	_record("stability", d4_x1 > 1.8 and d4_x2 < d4_x1 - 1.8, "Camp District 4 (ship_seed!=cave_seed) walks smoothly (0 -> %.2f -> %.2f m)" % [d4_x1, d4_x2])
+	Game.s.world.district = old_dist
+	camp.rebuild()
+	await _frames(6)
+	surf = SurfaceWorld.ensure(Game.s, Game.cave_seed())
 
 	# Jump (sample peak jump_y every frame so llvmpipe frame pacing doesn't miss the apex)
 	var max_jy := 0.0
@@ -564,7 +601,8 @@ func _stage_03_wardrobe_character() -> void:
 	_record("ui", mode0_gem == null, "Mode 0 (装备强化) hides gem sockets cleanly")
 	var eq0_panel: Control = camp.overlay.get("panel") if camp.overlay.get("panel") != null else camp.overlay
 	if eq0_panel and eq0_panel.has_method("_value"):
-		_record("logic", str(eq0_panel._value(3)) == "600 m", "Equipment Mode 0 displays 2000m-scaled rope length (%s)" % str(eq0_panel._value(3)))
+		_record("ui", eq0_panel.IDS.size() == 5 and not ("weapon" in eq0_panel.IDS), "Equipment Mode 0 holds strictly 5 core items (no weapon row)")
+		_record("logic", str(eq0_panel._value(2)) == "600 m", "Equipment Mode 0 displays 2000m-scaled rope length (%s)" % str(eq0_panel._value(2)))
 	await _snap("12_equipment_gear", "outer")
 
 	# Click center Chef portrait to open Character Wardrobe (real player path!)
@@ -575,17 +613,25 @@ func _stage_03_wardrobe_character() -> void:
 		await _frames(12)
 	_record("outer", is_instance_valid(camp.overlay) and camp.modal_id == "outfit", "Clicking Chef portrait opens Character Wardrobe")
 	if is_instance_valid(camp.overlay) and camp.modal_id == "outfit":
-		_audit_ui("03_wardrobe", camp.overlay)
+		var ward: Control = camp.overlay
+		_audit_ui("03_wardrobe", ward)
+		# Round-2 checks: zero occluding tooltip on chef stage, and changing coat/hat/eye never interrupts playing action!
+		var disp_btn: Button = ward.get("_display")
+		_record("ui", disp_btn != null and disp_btn.tooltip_text == "", "Wardrobe chef stage has zero occluding popup tooltip")
 		await _snap("13_wardrobe_default", "outer")
 		var old_look := int(Game.s.get("look", 0))
-		# Click Hat 2 (Viking), Coat 1 (Teal), Eye 1 (Happy)
-		var b_hat := _find_by_name(camp.overlay, "hat_2")
-		var b_coat := _find_by_name(camp.overlay, "coat_1")
-		var b_eye := _find_by_name(camp.overlay, "eye_1")
+		# Start the 3.2s cook showcase clip and immediately test coat/hat/eye clicks for continuity!
+		ward._show_idx = 1
+		ward._showcase = 0.20
+		var b_hat := _find_by_name(ward, "hat_2")
+		var b_coat := _find_by_name(ward, "coat_1")
+		var b_eye := _find_by_name(ward, "eye_1")
 		if b_hat: await _click_node(b_hat)
 		if b_coat: await _click_node(b_coat)
+		var still_playing := int(ward.get("_show_idx")) == 1 and float(ward.get("_showcase")) > 0.20
 		if b_eye: await _click_node(b_eye)
-		await _frames(10)
+		await _frames(4)
+		_record("outer", still_playing, "Wardrobe coat/hat/eye selection preserves playing action (idx=%d, showcase=%.2f)" % [int(ward.get("_show_idx")), float(ward.get("_showcase"))])
 		await _snap("13b_wardrobe_styled", "outer")
 		# Confirm via Enter
 		await _tap(KEY_ENTER)
@@ -644,6 +690,8 @@ func _stage_05_workshop_warehouse_logic() -> void:
 		return
 	var ws: Control = camp.overlay
 	_audit_ui("05_workshop_gear", ws)
+	var stray_swap := _find_by_name(ws, "Swap")
+	_record("ui", stray_swap == null, "Workshop bottom bar removes redundant Swap weapon button")
 	await _snap("15_workshop_gear", "outer")
 
 	# Tab 1: Diner upgrades
@@ -858,15 +906,21 @@ func _stage_09_explore_journal_starmap_gating() -> void:
 	if exp_btn == null:
 		exp_btn = _find_button_text(camp, "探索")
 	_record("outer", exp_btn != null, "Camp HUD has Explore dock button")
+	var old_rep := int(Game.s.get("repaired", 0))
+	Game.s.repaired = maxi(old_rep, 1)
 	if exp_btn:
 		await _click_node(exp_btn)
 		await _frames(10)
 	_record("outer", is_instance_valid(camp.overlay), "Explore Hub opens cleanly")
 	if is_instance_valid(camp.overlay):
 		_audit_ui("09_explore_hub", camp.overlay)
+		var stray_prev := _find_by_name(camp.overlay, "DistrictPrev")
+		var stray_next := _find_by_name(camp.overlay, "DistrictNext")
+		_record("ui", stray_prev == null and stray_next == null, "Explore Hub removes < / > district quick-switch arrows")
 		await _snap("26_explore_hub", "outer")
 		await _tap(KEY_ESCAPE)
 		await _frames(6)
+	Game.s.repaired = old_rep
 
 	# Open Journey Log via hotkey P
 	await _tap(KEY_P)
@@ -876,6 +930,21 @@ func _stage_09_explore_journal_starmap_gating() -> void:
 		await _snap("27_journey_log", "outer")
 		await _tap(KEY_RIGHT)
 		await _frames(6)
+		await _tap(KEY_ESCAPE)
+		await _frames(6)
+
+	# Open Chapter Book via hotkey F and verify all 8 chapters realigned to 2000m mine depth!
+	await _tap(KEY_F)
+	await _frames(10)
+	if is_instance_valid(camp.overlay) and camp.modal_id == "chapters":
+		var cb: Control = camp.overlay
+		_audit_ui("09_chapter_book", cb)
+		await _snap("27b_chapter_book", "outer")
+		var crows: Array = cb.get("rows") if cb.get("rows") is Array else []
+		var ch_ok := crows.size() == 8 and Game.depth_meters(int(crows[0].y)) == 140 and Game.depth_meters(int(crows[7].y)) >= 1800
+		_record("logic", ch_ok, "Chapter Book spans full 2000m mine (%d m .. %d m)" % [
+			Game.depth_meters(int(crows[0].y)) if crows.size() > 0 else 0,
+			Game.depth_meters(int(crows[7].y)) if crows.size() > 7 else 0])
 		await _tap(KEY_ESCAPE)
 		await _frames(6)
 
@@ -1186,6 +1255,75 @@ func _stage_13_rig_visual_audit_sheet() -> void:
 	add_child(host)
 	await _snap("37_rig_audit_sheet", "rig")
 	host.queue_free()
+	await _frames(2)
+
+	# Sheet 38: Round-2 Focused Audit Sheet (7 Monsters Alive vs Dead 1:1 + Abyssal Shop + Stir-Fry Wrist + Sous Hat + Guard Hit-React)
+	var kinds := ["crab", "bat", "slime", "golem", "hound", "mole", "gecko"]
+	var strip_ok := true
+	for k in kinds:
+		var st := CastBeasts.strip_for(k)
+		if st == null or int(st.get_size().x) != 1680 or int(st.get_size().y) != 280:
+			strip_ok = false
+	_record("animation", strip_ok, "All 7 cavern monster species backed by 6-frame 1680x280 strips")
+
+	var ms_host := RigCanvas.new()
+	ms_host.size = Vector2(VIEW_W, VIEW_H)
+	ms_host.z_index = 200
+	ms_host.cb = func(c: CanvasItem):
+		c.draw_rect(Rect2(0, 0, VIEW_W, VIEW_H), Color("111826"))
+		c.draw_line(Vector2(0, 395), Vector2(VIEW_W, 395), Color("3c5472"), 2.0)
+		# Top Row: 7 cavern monsters — Alive (upper) vs Dead 1:1 (lower, exact same 3.2x scale!)
+		c.draw_string(UI.FONT, Vector2(20, 26), "ALL 7 MONSTERS — ALIVE (TOP) vs DEAD 1:1 FULL-SIZE DEFEATED POSE (BOTTOM)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffd984"))
+		for i in kinds.size():
+			var k: String = kinds[i]
+			var cx := 105.0 + float(i) * 204.0
+			c.draw_rect(Rect2(cx - 94.0, 36.0, 188.0, 346.0), Color("172234"))
+			c.draw_rect(Rect2(cx - 94.0, 36.0, 188.0, 346.0), Color("314a66"), false, 1.5)
+			c.draw_line(Vector2(cx - 82.0, 198.0), Vector2(cx + 82.0, 198.0), Color("4f7496"), 1.2)
+			c.draw_line(Vector2(cx - 82.0, 346.0), Vector2(cx + 82.0, 346.0), Color("4f7496"), 1.2)
+			c.draw_string(UI.FONT, Vector2(cx - 86.0, 56.0), k.to_upper() + "  (sz=%d)" % int(CastBeasts.SPECIES_SIZE[k]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("8be6d5"))
+			# Alive frame (3.2x)
+			Cast.beast(c, Vector2(cx, 198.0), 0.35, k, 1, "walk", 3.2)
+			# Dead full-size frame (exact same 3.2x scale!)
+			var strip := CastBeasts.strip_for(k)
+			var sz: float = float(CastBeasts.SPECIES_SIZE[k]) * 3.2
+			var yoff: float = float(CastBeasts.SPECIES_YOFF[k])
+			var dframe := 5 if k in ["slime", "golem", "hound", "mole", "gecko"] else 0
+			var dxf := Transform2D(0.0 if dframe == 5 else PI, Vector2(cx, 346.0 if dframe == 5 else 346.0 - sz * 0.42))
+			c.draw_set_transform_matrix(dxf)
+			c.draw_texture_rect_region(strip, Rect2(-sz * 0.5, -sz * yoff, sz, sz), Rect2(float(dframe) * 280.0, 0.0, 280.0, 280.0), Color("d0c8da"))
+			c.draw_set_transform_matrix(Transform2D.IDENTITY)
+		# Bottom Left: Redesigned Abyssal Cavern Shop (Intact & Broken)
+		c.draw_rect(Rect2(16, 408, 466, 386), Color("0d1624"))
+		c.draw_rect(Rect2(16, 408, 466, 386), Color("3c5978"), false, 1.5)
+		c.draw_string(UI.FONT, Vector2(28, 434), "ABYSSAL CAVERN SHOP (INTACT / BROKEN)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd984"))
+		c.draw_rect(Rect2(24, 738, 450, 48), Color("1e2636"))
+		var shop_art := ShopArt.new()
+		shop_art.draw(c, Vector2(142, 742), 0, 1.2, 1.32, -1.0)
+		shop_art.draw(c, Vector2(362, 742), 0, 1.2, 1.32, 0.85)
+		# Bottom Center: Chef Stir-Fry Wrist Zoom (Phase 1 Stir & Phase 2 Peak Toss)
+		c.draw_rect(Rect2(496, 408, 448, 386), Color("161d2c"))
+		c.draw_rect(Rect2(496, 408, 448, 386), Color("3c5978"), false, 1.5)
+		c.draw_string(UI.FONT, Vector2(508, 434), "STIR-FRY WRIST LOCK (PHASE 1 / PEAK TOSS)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd984"))
+		ChefLive2D.draw_kitchen_chef(c, Vector2(592, 766), 0.72, 0, true, 2.60, true)
+		ChefLive2D.draw_kitchen_chef(c, Vector2(792, 766), 2.52, 0, true, 2.60, true)
+		# Bottom Right: Sous-Chef Pixel Toque Above Goggles + Guard Striking Guest Hit-React
+		c.draw_rect(Rect2(958, 408, 466, 386), Color("171f2e"))
+		c.draw_rect(Rect2(958, 408, 466, 386), Color("3c5978"), false, 1.5)
+		c.draw_string(UI.FONT, Vector2(970, 434), "SOUS PIXEL HAT & GUARD HIT-REACTION", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd984"))
+		# Sous-Chef zoomed 2x with pixel hat seated snugly above goggles
+		var sh_p := Vector2(1070.0, 756.0)
+		VisitorLive2D.draw_visitor(c, "quest_courier", sh_p, 210.0, -1, "greet", 0.5, 0.8, -0.5, 0.0, Color.WHITE, true, -1.0, true)
+		var sh_sz := DiningRoom.SOUS_HAT.get_size() * 0.76
+		c.draw_set_transform_matrix(Transform2D(-0.04, Vector2(-1.0, 1.0), 0.0, sh_p + Vector2(6.0, -183.0)))
+		c.draw_texture_rect(DiningRoom.SOUS_HAT, Rect2(-sh_sz * Vector2(0.50, 0.86), sh_sz), false, Color.WHITE)
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
+		# Guard striking brawling guest with full skeletal hit-reaction!
+		GuardLive2D.draw_guard(c, Vector2(1215.0, 758.0), 210.0, 1, "strike", 0.52, 0.0, 0.52)
+		VisitorLive2D.draw_visitor(c, "quest_critic", Vector2(1340.0, 756.0), 196.0, 1, "hit", 0.52, 0.0, 0.15, 0.0, Color(1.3, 1.38, 1.48, 1.0), true, -1.0, false, 0.48)
+	add_child(ms_host)
+	await _snap("38_monster_shop_audit_sheet", "rig")
+	ms_host.queue_free()
 	await _frames(2)
 
 

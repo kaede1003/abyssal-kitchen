@@ -26,6 +26,7 @@ const SOUS_PAN: Texture2D = preload("res://game/art/v23/diner/sous_rig/frying_pa
 const SOUS_HAND_PAN: Texture2D = preload("res://game/art/v23/diner/sous_rig/hand_pan.png")
 const SOUS_HAND_SPAT: Texture2D = preload("res://game/art/v23/diner/sous_rig/hand_spat.png")
 const SOUS_SLEEVE: Texture2D = preload("res://game/art/v23/diner/sous_rig/sleeve.png")
+const SOUS_HAT: Texture2D = preload("res://game/art/v23/diner/sous_rig/sous_chef_hat.png")
 const GUARD_HIT_VFX := [
 	preload("res://game/art/v23/vfx/guard_hit_0.png"),
 	preload("res://game/art/v23/vfx/guard_hit_1.png"),
@@ -285,13 +286,15 @@ func _draw_sous_chef(cooking: bool) -> void:
 	VisitorLive2D.draw_visitor(self, "quest_courier", _inv_xf() * hp, 120.0 / ZOOM, -1, h_act, gt, 0.8, -0.55, 0.0, Color.WHITE, Game.settings.motion, -1.0, true)
 	draw_set_transform_matrix(_inv_xf())
 
-	# 4. Crisp chef toque seated SNUGLY & centered right onto Sous-Chef's head crown between goggles!
-	var head_bob := (sin(gt * 2.6 + 0.8) - 0.5) * 1.2 + (sin(stir) * 1.4 if cooking else 0.0)
-	var hat_pos := hp + Vector2(-4.0, -95.0 + head_bob)
-	var hat_tex: Texture2D = ChefLive2D.TEX_HATS[0]
-	var hsz := hat_tex.get_size() * 0.30
-	draw_set_transform_matrix(_inv_xf() * Transform2D(-0.04 + sin(stir * 0.5) * 0.03, hat_pos))
-	draw_texture_rect(hat_tex, Rect2(-hsz * Vector2(0.50, 0.82), hsz), false, Color.WHITE)
+	# 4. Crisp pixel-art chef toque seated cleanly ABOVE Sous-Chef's goggles on the feathered head crown!
+	var mp := VisitorLive2D.sample_motion(h_act, gt, 0.8) if Game.settings.motion else {"rise": 0.0, "angle_z": 0.0, "breath": 0.0}
+	var head_lift := -float(mp.get("rise", 0.0)) * 5.2 - float(mp.get("breath", 0.0)) * 1.4
+	var head_tilt := -deg_to_rad(float(mp.get("angle_z", 0.0))) * 0.45 + (sin(stir * 0.5) * 0.025 if cooking else 0.0)
+	var hat_pos := hp + Vector2(3.5, -104.5 + head_lift)
+	var hsz := SOUS_HAT.get_size() * 0.43
+	# Flip horizontally so headband slope matches the left-facing bird cranium cleanly above brass goggles!
+	draw_set_transform_matrix(_inv_xf() * Transform2D(head_tilt - 0.04, Vector2(-1.0, 1.0), 0.0, hat_pos))
+	draw_texture_rect(SOUS_HAT, Rect2(-hsz * Vector2(0.50, 0.86), hsz), false, Color.WHITE)
 	draw_set_transform_matrix(_inv_xf())
 
 	# 5. Formal Hi-Bit Cast-Iron Frying Pan (pivot = bowl center (34, 21) so handle swings naturally around burner!)
@@ -404,6 +407,7 @@ func _draw_seated_guest(i: int, guest: Dictionary, ginfo: Dictionary) -> void:
 	var guest_tint := Color.WHITE
 	var hit_u := float(ginfo.hit_u) if int(ginfo.brawl_idx) == i else -1.0
 	if hit_u >= 0.0:
+		live_act = "hit"
 		# Crisp knockback recoil, shiver shake & bright electric stun flash when struck by guard's plasma baton!
 		var recoil := sin(hit_u * PI)
 		var shake := sin(hit_u * TAU * 3.5) * (1.0 - hit_u)
@@ -411,7 +415,7 @@ func _draw_seated_guest(i: int, guest: Dictionary, ginfo: Dictionary) -> void:
 		var flash := sin(clampf(hit_u / 0.52, 0.0, 1.0) * PI)
 		guest_tint = Color.WHITE.lerp(Color(1.95, 2.15, 2.35, 1.0), flash * 0.88)
 	var gh := 108.0
-	VisitorLive2D.draw_visitor(self, vid, _inv_xf() * anchor, gh / ZOOM, 1, live_act, _draw_time, float(i) * 1.37, 0.15, 0.0, guest_tint, Game.settings.motion)
+	VisitorLive2D.draw_visitor(self, vid, _inv_xf() * anchor, gh / ZOOM, 1, live_act, _draw_time, float(i) * 1.37, 0.15, 0.0, guest_tint, Game.settings.motion, -1.0, false, hit_u)
 	draw_set_transform_matrix(_inv_xf())
 
 	var gx := anchor.x

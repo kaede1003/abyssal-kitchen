@@ -1,7 +1,7 @@
 extends "res://game/world/chapter_base.gd"
 
 const Art=preload("res://game/world/forge_chapter_art.gd")
-const SITES:=[{"port":10,"x":-40,"y":95,"title":"逆火铸钟鳐","icon":"igniter",
+const SITES:=[{"port":10,"x":-40,"y":208,"title":"逆火铸钟鳐","icon":"igniter",
 	"hint":"收绳躲横波，瞄准青色鳍锁。连躲两次回响后击心炉。高位收尾冷锻，低位回火。",
 	"note":"熔炉再度闪亮。铜钟腹中藏着一串鲸歌般的航标。",
 	"choices":["冷锻","回火"]}]
