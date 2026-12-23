@@ -12,6 +12,7 @@ const Art = preload("res://game/field/artwork.gd")
 const SurfaceWorld = preload("res://game/world/surface_world.gd")
 const Market = preload("res://game/screen/market.gd")
 const VisitorDialog = preload("res://game/screen/visitor_dialog.gd")
+const StoryFlow = preload("res://game/ui/story_flow.gd")
 
 var view: Node2D
 var hud: Control
@@ -45,10 +46,12 @@ func _ready() -> void:
 	rebuild()
 	if not Game.s.debrief.is_empty():
 		_debrief()
+	else:
+		StoryFlow.check_camp_triggers(self)
 
 func _show_instruments(alpha: float) -> void:
 	hud.modulate.a = alpha
-	hud.visible = alpha > .01 and not is_instance_valid(overlay)
+	hud.visible = alpha > .01 and (not is_instance_valid(overlay) or modal_id == "tutorial_mask")
 
 func can_shift_shaft() -> bool:
 	return false
@@ -73,7 +76,8 @@ func _hud_signature() -> String:
 	var near_uid := str(view.nearby.get("uid", "")) if is_instance_valid(view) else ""
 	var q_item := str(Game.s.quest.get("item", ""))
 	var q_sig := q_item + ":" + str(Game.count(q_item) if not q_item.is_empty() else 0)
-	return "%d|%d|%s|%s" % [open_flag, Game.s.credits, near_uid, q_sig]
+	var sq_ready := Game.Commissions.next_ready_story_quest(Game.s)
+	return "%d|%d|%s|%s|%s" % [open_flag, Game.s.credits, near_uid, q_sig, sq_ready]
 
 func jump_surface() -> bool:
 	if is_instance_valid(overlay) or Game.s.phase != "base" or not is_instance_valid(view):
@@ -171,6 +175,11 @@ func interact_visitor(v: Dictionary) -> bool:
 	if str(v.role) == "caravan":
 		_open_surface_shop(SurfaceWorld.visitor_shop(Game.s, v), v)
 		return true
+	if StoryFlow.try_npc_story_turn_in(self, v):
+		active_visitor_uid = ""
+		if is_instance_valid(view):
+			view.talking_uid = ""
+		return true
 	_open_visitor_dialog(v, 0)
 	return true
 
@@ -205,9 +214,10 @@ func _open_surface_shop(shop_data: Dictionary, visitor: Dictionary = {}) -> void
 
 func rebuild() -> void:
 	UI.clear(hud)
-	hud.visible = not is_instance_valid(overlay)
+	hud.visible = not is_instance_valid(overlay) or modal_id == "tutorial_mask"
 	_hud_sig = _hud_signature()
 	Ground.render(self)
+	StoryFlow.attach_camp_story_chip(self)
 
 func _teardown_overlay(clear_visitor := true) -> void:
 	_held_left = false
@@ -225,7 +235,7 @@ func _teardown_overlay(clear_visitor := true) -> void:
 		overlay = null
 
 func _snapshot_overlay() -> Dictionary:
-	if not is_instance_valid(overlay) or modal_id in ["", "haul", "skip", "market", "visitor"]:
+	if not is_instance_valid(overlay) or modal_id in ["", "haul", "skip", "market", "visitor", "story_comic", "tutorial_mask", "story_quest"]:
 		return {}
 	if modal_id == "workshop":
 		return {"kind": "workshop", "page": overlay.page, "pick": overlay.pick.duplicate()}
@@ -463,8 +473,10 @@ func _goal() -> Array:
 						var clue: int = Game.Journey.DRILLS[bit + 1]
 						return ["signal", "黑匣子 " + Game.Journey.TITLES[clue], Game.Journey.HINTS[clue] + " 取得配方后可用模组代替甲核。"]
 					return ["repair", "再取一枚甲核", "可重战已发现的地层首领。每位首领次日恢复。甲核可修船，也可升级钻头。"]
-				return ["drill", "破层钻头 %d 级" % (bit + 1), "当前钻头只能抵达 %d 米。打开井下防护查看材料。" % Game.depth_meters(kit.depth_limit(s))]
+				return ["armor", "深层抗压罩 %d 级" % (bit + 1), "当前抗压罩只能抵达 %d 米。打开井下防护查看材料。" % Game.depth_meters(kit.depth_limit(s))]
 			if Game.attr("rope") < next_hunt + 4:
+				if not Game.upgrade_lock_reason("rope").is_empty():
+					return ["rope", "交付主线委托", Game.upgrade_lock_reason("rope")]
 				return ["rope", "升级牵引绳", "下一站在地下 %d 米。为绕过岩层留出余量。" % Game.depth_meters(next_hunt)]
 			if Game.PARTS.has(next_hunt):
 				var part: String = Game.PARTS[next_hunt]
@@ -475,6 +487,8 @@ func _goal() -> Array:
 		var gate := Cave.vault_column(Game.cave_seed(), s.world.has("continent"))
 		var where := "%s %d 米" % ["西" if gate < 0 else "东", absi(gate)]
 		if Game.attr("rope") < Game.gate_depth() + 12:
+			if not Game.upgrade_lock_reason("rope").is_empty():
+				return ["rope", "交付主线委托", Game.upgrade_lock_reason("rope")]
 			return ["rope", "古门在地下 %d 米" % Game.depth_meters(Game.gate_depth()), "延长牵引绳，在飞船旁下井深入探明古门位置。"]
 		return ["core", "古门入口 " + where, Game.Records.row(s.warden).counter]
 	if s.repaired < 3:
@@ -491,12 +505,17 @@ func open_goal(next: Array) -> void:
 		open_record(int(next[3]))
 		return
 	var title := str(next[1]) if next.size() > 1 else ""
-	if title.begins_with("黑匣子"):
+	if title == "交付主线委托":
+		StoryFlow.open_story_quest_dialog(self)
+	elif title.begins_with("黑匣子"):
 		open_device("journey")
-	elif title.begins_with("破层钻头") or title.contains("防毒面具"):
+	elif title.begins_with("深层抗压罩") or title.contains("防毒面具"):
 		open_device("protection")
 	elif title.begins_with("升级牵引绳") or title.begins_with("古门在地下"):
-		open_book(0, "rope")
+		if not Game.upgrade_lock_reason("rope").is_empty():
+			StoryFlow.open_story_quest_dialog(self)
+		else:
+			open_book(0, "rope")
 	elif title.begins_with("把机库修起来"):
 		open_book(1, "hangar")
 	elif title.begins_with("风暴避险"):
@@ -597,7 +616,8 @@ func _mount_book(index: int, section: String = "", saved_pick: Array = []) -> vo
 	Sound.fx("open")
 
 func close_modal(pop_stack := true) -> void:
-	var was_haul := modal_id == "haul"
+	var was_modal := modal_id
+	var was_haul := was_modal == "haul"
 	_teardown_overlay()
 	if was_haul:
 		Game.s.debrief = {}
@@ -609,6 +629,8 @@ func close_modal(pop_stack := true) -> void:
 		return
 	nav_stack.clear()
 	rebuild()
+	if was_modal in ["haul", "workshop", "story_quest"]:
+		StoryFlow.check_camp_triggers(self)
 
 func _open_restaurant_check() -> void:
 	if is_instance_valid(overlay):

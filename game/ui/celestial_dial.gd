@@ -17,13 +17,21 @@ const BEZEL_TEX: Texture2D = preload("res://game/art/ui/dial_bezel.png")
 const SKY_WHEEL_TEX: Texture2D = preload("res://game/art/ui/dial_sky_wheel.png")
 const NEEDLE_TEX: Texture2D = preload("res://game/art/ui/dial_needle.png")
 
-# Exact pixel metrics from dial_meta.json scaled cleanly to HUD space (0.78x -> 250x145px at 1440x810)
+# Exact pixel metrics measured on dial_bezel.png (320x186) scaled cleanly to HUD space (0.78x -> 250x145px at 1440x810)
 const SCALE := 0.78
 const DIAL_W := 320.0 * SCALE
 const DIAL_H := 186.0 * SCALE
 const PIVOT := Vector2(160.0 * SCALE, 132.0 * SCALE)
 const ARCH_R := 91.0 * SCALE
-const BTN_R := 18.0
+# Exact pixel-measured circular socket centers on dial_bezel.png:
+# LEFT (||): (108.5, 163.0), CENTER (1x -> >): (159.0, 163.0), RIGHT (2x -> >>): (209.5, 163.0)
+# Inner slate disc radius in source is 15.75px -> 12.285px scaled (brass bezel ring starts at 12.9px).
+const SOCKET_Y := 163.0 * SCALE
+const SOCKET_X_PAUSE := 108.5 * SCALE
+const SOCKET_X_1X := 159.0 * SCALE
+const SOCKET_X_2X := 209.5 * SCALE
+const SOCKET_INNER_R := 12.3
+const BTN_R := 17.0
 
 var mode := "camp" # "camp", "dinner", or "dive"
 var show_speed := true
@@ -68,21 +76,21 @@ func _ready() -> void:
 	_build_buttons()
 
 
-func _medallion_rect(frac_x: float) -> Rect2:
-	var c := Vector2(DIAL_W * frac_x, DIAL_H * 0.858)
+func _medallion_rect_at(cx: float, cy: float = SOCKET_Y) -> Rect2:
+	var c := Vector2(cx, cy)
 	return Rect2(c - Vector2(BTN_R, BTN_R), Vector2(BTN_R * 2.0, BTN_R * 2.0))
 
 
 func _build_buttons() -> void:
 	if show_speed:
-		_btn_pause = Ink.key(self, _medallion_rect(0.342), _on_pause_click, "暂停 / 继续时间", _draw_pause_btn)
+		_btn_pause = Ink.key(self, _medallion_rect_at(SOCKET_X_PAUSE), _on_pause_click, "暂停 / 继续时间", _draw_pause_btn)
 		_btn_pause.name = "DialPause"
-		_btn_1x = Ink.key(self, _medallion_rect(0.500), _on_speed_click.bind(1), "快进  >", _draw_speed_btn.bind(1))
+		_btn_1x = Ink.key(self, _medallion_rect_at(SOCKET_X_1X), _on_speed_click.bind(1), "快进  >", _draw_speed_btn.bind(1))
 		_btn_1x.name = "DialSpeed1x"
-		_btn_2x = Ink.key(self, _medallion_rect(0.658), _on_speed_click.bind(2), "快快进  >>", _draw_speed_btn.bind(2))
+		_btn_2x = Ink.key(self, _medallion_rect_at(SOCKET_X_2X), _on_speed_click.bind(2), "快快进  >>", _draw_speed_btn.bind(2))
 		_btn_2x.name = "DialSpeed2x"
 	else:
-		_btn_pause = Ink.key(self, _medallion_rect(0.500), _on_pause_click, "暂停菜单  Esc", _draw_pause_btn)
+		_btn_pause = Ink.key(self, _medallion_rect_at(SOCKET_X_1X), _on_pause_click, "暂停菜单  Esc", _draw_pause_btn)
 		_btn_pause.name = "DialPause"
 
 
@@ -135,43 +143,61 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
+func _draw_socket_medallion(b: Button, c: Vector2, active: bool, hot: bool) -> void:
+	# Unified recessed dark-slate medallion seated strictly INSIDE dial_bezel.png's painted brass socket
+	# (r = 12.3px, leaving the outer hand-painted brass bezel ring 100% visible & unclipped).
+	var r := SOCKET_INNER_R
+	var outer_fill := Color("16202e") if not active else Color("2a2218")
+	var inner_fill := Color("243345")
+	if active:
+		inner_fill = Color("362e23")
+	elif hot:
+		inner_fill = Color("2d4257")
+	b.draw_circle(c, r, outer_fill)
+	b.draw_circle(c + Vector2(0.0, 0.35), r - 0.75, inner_fill)
+	# Subtle top recessed bezel cast shadow + delicate lower rim specular glint
+	b.draw_arc(c, r - 1.25, -PI * 0.90, -PI * 0.10, 20, Color("0b121c96"), 1.3, true)
+	b.draw_arc(c, r - 1.35, PI * 0.16, PI * 0.84, 18, Color("ffe5a666" if active else "708ba638"), 1.0, true)
+	# Active state: warm golden inner radial glow sitting strictly inside the socket (no overflowing yellow circle!)
+	if active:
+		b.draw_circle(c, r - 1.6, Color("ffc8622a"))
+		b.draw_circle(c, r * 0.62, Color("ffe49c24"))
+	elif hot:
+		b.draw_circle(c, r - 1.6, Color("ffd98a18"))
+	# Inner metallic brass bevel rim strictly inside the dark socket border
+	var bevel_col := Color("ffd97d") if active else (Color("ebd08e") if hot else Color("c79d5d8c"))
+	var bevel_w := 1.75 if active else (1.35 if hot else 1.0)
+	b.draw_arc(c, r - 0.65, 0.0, TAU, 32, bevel_col, bevel_w, true)
+
+
 func _draw_pause_btn(b: Button) -> void:
 	var c := b.size * 0.5
 	var hot := b.is_hovered()
 	var active := sim_paused and show_speed
-	if not show_speed or active or hot:
-		var fill := Color("4a2716f2") if active else (Color("18324ce8") if hot else Color("0d1c2ef2"))
-		var rim := Color("ffd478") if active else (Ink.Gold if hot else Color("c9984ccc"))
-		b.draw_circle(c, 13.5, fill)
-		b.draw_arc(c, 14.0, 0.0, TAU, 28, rim, 2.0 if (active or hot) else 1.4, true)
-		if active or hot:
-			b.draw_circle(c, 17.5, Color(rim, 0.16))
-		var col := Color("ffe9a6") if active else (Ink.Gold if hot else Color("e5c17d"))
-		if active:
-			var tri := PackedVector2Array([Vector2(c.x - 4.0, c.y - 5.5), Vector2(c.x + 6.0, c.y), Vector2(c.x - 4.0, c.y + 5.5)])
-			b.draw_colored_polygon(tri, col)
-		else:
-			b.draw_rect(Rect2(c.x - 4.8, c.y - 5.5, 3.2, 11.0), col)
-			b.draw_rect(Rect2(c.x + 1.6, c.y - 5.5, 3.2, 11.0), col)
+	_draw_socket_medallion(b, c, active, hot)
+	var col := Color("fff1c4") if active else (Color("f6df9e") if hot else Color("e3c284"))
+	var shadow_col := Color("0d141ee0")
+	if active:
+		draw_play_glyph(b, c + Vector2(0.8, 0.9), 1, shadow_col, 0.86)
+		draw_play_glyph(b, c + Vector2(0.8, 0.0), 1, col, 0.86)
+	else:
+		for sx: float in [-3.4, 1.0]:
+			b.draw_rect(Rect2(c.x + sx, c.y - 4.4 + 0.9, 2.5, 9.2), shadow_col)
+			b.draw_rect(Rect2(c.x + sx, c.y - 4.6, 2.5, 9.2), col)
+			b.draw_rect(Rect2(c.x + sx, c.y - 4.6, 2.5, 1.6), Color("fff6d4", 0.55 if not hot else 0.78))
 
 
 func _draw_speed_btn(b: Button, rate: int) -> void:
 	var c := b.size * 0.5
 	var hot := b.is_hovered()
 	var active := (not sim_paused) and time_speed == rate
-	# The bezel artwork has "1x / 2x" engraved in these sockets; enamel
-	# over them so the player only ever sees the > / >> glyphs.
-	b.draw_circle(c, 14.6, Color("1f3343"))
-	b.draw_circle(c + Vector2(0, -1.2), 12.4, Color("26404f"))
-	b.draw_arc(c, 14.6, 0.0, TAU, 32, Color("0e1a24"), 1.4, true)
-	if active or hot:
-		var fill := Color("1c425ce8") if active else Color("17314ad8")
-		var rim := Ink.Gold if active else Ink.Aqua
-		b.draw_circle(c, 13.5, fill)
-		b.draw_arc(c, 14.2, 0.0, TAU, 28, rim, 2.1, true)
-		b.draw_circle(c, 17.5, Color(rim, 0.17))
-	var col := Ink.Gold if active else (Ink.Aqua if hot else Color("e5c17dcc"))
-	draw_play_glyph(b, c, rate, col)
+	_draw_socket_medallion(b, c, active, hot)
+	var col := Color("fff1c4") if active else (Color("f6df9e") if hot else Color("e3c284"))
+	var shadow_col := Color("0d141ee0")
+	var g_scale := 0.88 if rate == 1 else 0.78
+	var g_center := c + Vector2(0.8 if rate == 1 else 0.4, 0.0)
+	draw_play_glyph(b, g_center + Vector2(0.0, 0.9), rate, shadow_col, g_scale)
+	draw_play_glyph(b, g_center, rate, col, g_scale)
 
 
 ## ">" (快进) / ">>" (快快进) glyph. No multiplier numbers anywhere.
@@ -247,13 +273,13 @@ func _draw() -> void:
 
 	# 5. In Dive mode (show_speed == false), replace the unused left/right speed glyphs with matching brass rivets
 	if not show_speed:
-		for frac_x in [0.342, 0.658]:
-			var mc := Vector2(DIAL_W * frac_x, DIAL_H * 0.858)
-			draw_circle(mc, 13.5, Color("182233"))
-			draw_arc(mc, 13.5, 0.0, TAU, 24, Color("a97d42cc"), 1.6, true)
-			draw_circle(mc, 4.2, Color("5a3b20"))
-			draw_circle(mc, 3.0, Color("d49d52"))
-			draw_circle(mc + Vector2(-0.9, -0.9), 1.0, Color("fff0bd"))
+		for sx in [SOCKET_X_PAUSE, SOCKET_X_2X]:
+			var mc := Vector2(sx, SOCKET_Y)
+			draw_circle(mc, SOCKET_INNER_R, Color("1d2b3c"))
+			draw_arc(mc, SOCKET_INNER_R - 0.6, 0.0, TAU, 28, Color("c79d5d96"), 1.2, true)
+			draw_circle(mc, 4.0, Color("5a3b20"))
+			draw_circle(mc, 2.8, Color("d49d52"))
+			draw_circle(mc + Vector2(-0.8, -0.8), 0.9, Color("fff0bd"))
 
 	# 6. Crisp miniature engraved digital clock pill tucked neatly above the brass hub
 	var time_str := SurfaceWorld.time_text(int(clock_minutes))

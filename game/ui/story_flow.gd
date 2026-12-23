@@ -1,0 +1,310 @@
+extends RefCounted
+## Orchestrates Story Mode comic cutscenes (ch1_call, ch2_rope_lv2, ch3_ancient_gate, ch4_finale),
+## first-time Camp & Dive spotlight tutorials, and Camp Story Commission turn-in UX.
+
+const UI = preload("res://game/ui/ui.gd")
+const Ink = preload("res://game/ui/breeze.gd")
+const StoryComic = preload("res://game/ui/story_comic.gd")
+const TutorialMask = preload("res://game/ui/tutorial_mask.gd")
+const Commissions = preload("res://game/core/commissions.gd")
+
+
+static func suppressed() -> bool:
+	return not OS.get_environment("ABYSSAL_SKIP_INTRO").strip_edges().is_empty()
+
+
+static func comic_seen(comic_id: String) -> bool:
+	return comic_id in Game.s.get("comics_seen", [])
+
+
+static func mark_comic_seen(comic_id: String) -> void:
+	var seen: Array = Game.s.get_or_add("comics_seen", [])
+	if comic_id not in seen:
+		seen.append(comic_id)
+		Game.save_game()
+
+
+static func camp_tutorial_steps() -> Array:
+	return [
+		{
+			"title": "营地移动与来访专员",
+			"body": "按 A / D 在飞船停机坪左右移动，空格跳跃。靠近来访商队或委托专员按 E 即可交易或交付主线委托！",
+			"target_node": "",
+			"target_rect": Rect2(360, 286, 720, 290),
+		},
+		{
+			"title": "在此下井探索",
+			"body": "按 Enter 或点击「在此下井」即可在当前位置开井下潜，采集矿石、食材与 260m 深处的信号蓝晶。",
+			"target_node": "DiveBtn",
+			"target_rect": Rect2(1106, 686, 304, 102),
+		},
+		{
+			"title": "工坊装备与主线蓝图",
+			"body": "按 Tab 打开工坊：强化牵引绳、武器并镶嵌元素宝石；完成老友机械师主线委托即可逐级解锁更深牵引绳。",
+			"target_node": "Workshop",
+			"target_rect": Rect2(26, 684, 168, 106),
+		},
+		{
+			"title": "井下抗压与环境防护",
+			"body": "按 U 打开井下防护：打造深层抗压罩抵御深层岩压解锁更深地层，并装配面具、避雷针与隔热甲应对险恶环境。",
+			"target_node": "Protection",
+			"target_rect": Rect2(194, 684, 168, 106),
+		},
+		{
+			"title": "夜间餐厅营业与菜品熟练度",
+			"body": "返航后按 N 或点击「开店营业」招待食客赚取星币与星酵！反复烹饪可提升菜品熟练度 Lv1–Lv5 提高售价与小费。",
+			"target_node": "OpenShop",
+			"target_rect": Rect2(872, 686, 228, 102),
+		},
+	]
+
+
+static func dive_tutorial_steps() -> Array:
+	return [
+		{
+			"title": "井下移动与手动钻挖",
+			"body": "按 A / D 左右移动，W / S 控制绳索升降；按住 J（或左键）朝方向手动钻挖岩层与闪光矿脉。",
+			"target_node": "",
+			"target_rect": Rect2(470, 210, 500, 340),
+		},
+		{
+			"title": "战斗、切换与宝石连携",
+			"body": "按 K（或右键）使用热能刃或脉冲枪击退洞穴生物，按 Q 切换主副武器，善用宝石连携攻克深层强敌。",
+			"target_node": "",
+			"target_rect": Rect2(16, 684, 420, 110),
+		},
+		{
+			"title": "氧气警戒与绞盘返航",
+			"body": "时刻留意左上角氧气与耐久！背包满载或氧气告急时，随时按住 R 启动绞盘自动返航回船。",
+			"target_node": "",
+			"target_rect": Rect2(16, 16, 368, 118),
+		},
+	]
+
+
+static func show_comic(camp, comic_id: String, on_done: Callable = Callable()) -> Control:
+	if not is_instance_valid(camp):
+		return null
+	camp._held_left = false
+	camp._held_right = false
+	camp._teardown_overlay(false)
+	camp.nav_stack.clear()
+	var comic := StoryComic.new()
+	comic.setup(comic_id)
+	camp.overlay = comic
+	camp.modal_id = "story_comic"
+	var host: Node = camp.get_parent()
+	if is_instance_valid(host) and host.has_method("clear_active_toast"):
+		host.clear_active_toast()
+	if is_instance_valid(camp.hud):
+		camp.hud.visible = false
+	UI.place(camp, comic, UI.RECT, Control.MOUSE_FILTER_STOP)
+	comic.finished.connect(func(_cid: String):
+		if is_instance_valid(camp):
+			camp._teardown_overlay(false)
+			camp.modal_id = ""
+			camp.rebuild()
+		if on_done.is_valid():
+			on_done.call()
+	, CONNECT_ONE_SHOT)
+	Sound.fx("open")
+	return comic
+
+
+static func show_camp_tutorial(camp) -> Control:
+	if not is_instance_valid(camp):
+		return null
+	camp._held_left = false
+	camp._held_right = false
+	camp._teardown_overlay(false)
+	camp.nav_stack.clear()
+	var mask := TutorialMask.new()
+	mask.setup(camp_tutorial_steps(), camp.hud if is_instance_valid(camp.hud) else camp)
+	camp.overlay = mask
+	camp.modal_id = "tutorial_mask"
+	# Keep Camp HUD visible beneath the spotlight cutout so buttons shine through!
+	if is_instance_valid(camp.hud):
+		camp.hud.visible = true
+	UI.place(camp, mask, UI.RECT, Control.MOUSE_FILTER_STOP)
+	mask.completed.connect(func(_skipped: bool):
+		Game.s.tutorial_done = true
+		Game.save_game()
+		if is_instance_valid(camp):
+			camp._teardown_overlay(false)
+			camp.modal_id = ""
+			camp.rebuild()
+	, CONNECT_ONE_SHOT)
+	return mask
+
+
+static func maybe_show_dive_tutorial(parent: Control) -> Control:
+	if not is_instance_valid(parent) or suppressed():
+		return null
+	if str(Game.s.get("mode", "")) != "story":
+		return null
+	if bool(Game.s.get("dive_tutorial_done", false)) or not bool(Game.settings.get("hints", true)):
+		return null
+	var existing := parent.get_node_or_null("TutorialMask")
+	if is_instance_valid(existing):
+		return existing
+	var mask := TutorialMask.new()
+	mask.setup(dive_tutorial_steps(), parent)
+	UI.place(parent, mask, UI.RECT, Control.MOUSE_FILTER_STOP)
+	mask.completed.connect(func(_skipped: bool):
+		Game.s.dive_tutorial_done = true
+		Game.save_game()
+		if is_instance_valid(mask):
+			mask.queue_free()
+	, CONNECT_ONE_SHOT)
+	return mask
+
+
+static func check_camp_triggers(camp) -> bool:
+	if not is_instance_valid(camp) or is_instance_valid(camp.overlay):
+		return false
+	if str(Game.s.get("mode", "")) != "story":
+		return false
+	if suppressed():
+		return false
+
+	# 1. Day 1 intro comic -> seamlessly chain into first-time camp spotlight tutorial
+	if int(Game.s.get("day", 1)) == 1 and not comic_seen("ch1_call"):
+		show_comic(camp, "ch1_call", func():
+			if is_instance_valid(camp) and not bool(Game.s.get("tutorial_done", false)) and bool(Game.settings.get("hints", true)) and not suppressed():
+				show_camp_tutorial(camp)
+		)
+		return true
+
+	if int(Game.s.get("day", 1)) == 1 and not bool(Game.s.get("tutorial_done", false)) and bool(Game.settings.get("hints", true)):
+		show_camp_tutorial(camp)
+		return true
+
+	# 2. Rope Lv2 unlocked comic
+	if Game.story_quest_done("story_rope_lv2") and not comic_seen("ch2_rope_lv2"):
+		show_comic(camp, "ch2_rope_lv2")
+		return true
+
+	# 3. Deep strata Ancient Gate discovery comic (>= 650m)
+	var deepest_m := Game.depth_meters(int(Game.s.get("stats", {}).get("deepest", 0)))
+	if deepest_m >= 650 and not comic_seen("ch3_ancient_gate"):
+		show_comic(camp, "ch3_ancient_gate")
+		return true
+
+	# 4. Finale comic on Sanctum Boss defeat or full ship repair
+	if (bool(Game.s.get("boss_dead", false)) or int(Game.s.get("repaired", 0)) >= 3) and not comic_seen("ch4_finale"):
+		show_comic(camp, "ch4_finale")
+		return true
+
+	return false
+
+
+static func try_npc_story_turn_in(camp, visitor: Dictionary) -> bool:
+	if str(Game.s.get("mode", "")) != "story":
+		return false
+	if str(visitor.get("role", "")) != "quest":
+		return false
+	var ready_qid := Commissions.next_ready_story_quest(Game.s)
+	if ready_qid.is_empty():
+		return false
+	if not Game.deliver_story_quest(ready_qid):
+		return false
+	if is_instance_valid(camp):
+		camp.rebuild()
+		if ready_qid == "story_rope_lv2" and not comic_seen("ch2_rope_lv2") and not suppressed():
+			show_comic(camp, "ch2_rope_lv2")
+	return true
+
+
+static func open_story_quest_dialog(camp, qid: String = "") -> Control:
+	if not is_instance_valid(camp):
+		return null
+	var target_id := qid
+	if target_id.is_empty():
+		var active := Commissions.next_active_story_quest(Game.s)
+		if active.is_empty():
+			return null
+		target_id = str(active.key)
+	var offers := Commissions.story_offers(Game.s)
+	var entry: Dictionary = {}
+	for row in offers:
+		if str(row.key) == target_id:
+			entry = row
+			break
+	if entry.is_empty():
+		return null
+
+	camp._held_left = false
+	camp._held_right = false
+	camp._teardown_overlay(false)
+	camp.nav_stack.clear()
+
+	var box := UI.layer(camp, UI.RECT, true)
+	box.name = "StoryQuestModal"
+	camp.overlay = box
+	camp.modal_id = "story_quest"
+	if is_instance_valid(camp.hud):
+		camp.hud.visible = false
+
+	UI.swatch(box, UI.RECT, Color("070c18c4"))
+	var panel := UI.layer(box, Rect2(330, 178, 780, 454))
+	Ink.backplate(panel, Rect2(Vector2.ZERO, panel.size), 0.95)
+	UI.icon(panel, "rope", Vector2(56, 54), 3.6)
+	UI.label(panel, str(entry.title), Rect2(96, 26, 460, 46), 30, Ink.Gold)
+	UI.label(panel, str(entry.client), Rect2(560, 34, 186, 36), 18, Ink.Aqua, UI.RIGHT)
+	UI.swatch(panel, Rect2(32, 92, 716, 2), Color("5b85a066"))
+	UI.paragraph(panel, str(entry.desc), Rect2(36, 110, 708, 92), 20, Ink.White)
+
+	var deepest_m := Game.depth_meters(int(Game.s.get("stats", {}).get("deepest", 0)))
+	var min_d := int(entry.min_depth_m)
+	var depth_line := (L10n.t("探索深度要求") + "：%d m / %d m") % [deepest_m, min_d] if min_d > 0 else (L10n.t("当前最深") + "：%d m") % deepest_m
+	UI.label(panel, depth_line, Rect2(36, 214, 708, 34), 19, Ink.Aqua if bool(entry.depth_ok) else Ink.Pink)
+
+	var req_parts := PackedStringArray()
+	var cost: Dictionary = entry.cost
+	for item_id in cost:
+		req_parts.append("%s %d/%d" % [L10n.t(Game.item_name(item_id)), Game.count(item_id), int(cost[item_id])])
+	UI.label(panel, L10n.t("需求样本") + "：" + "   ".join(req_parts), Rect2(36, 254, 708, 36), 19, Ink.Aqua if bool(entry.items_ok) else Ink.Gold)
+	UI.label(panel, L10n.t("解锁奖励") + "：+%d %s   ·   %s Lv%d" % [int(entry.reward_credits), L10n.t("星币"), L10n.t("牵引绳"), int(entry.target_level)], Rect2(36, 298, 708, 36), 19, Ink.Gold)
+
+	var btn_close := UI.button(panel, "稍后再说", Rect2(44, 366, 248, 58), camp.close_modal, "quiet", 20)
+	btn_close.name = "StoryQuestCloseBtn"
+
+	var can_turn := bool(entry.ready)
+	var btn_turn := UI.button(panel, "交付并解锁蓝图", Rect2(440, 366, 296, 58), func():
+		if Game.deliver_story_quest(target_id):
+			camp.close_modal(false)
+			if target_id == "story_rope_lv2" and not comic_seen("ch2_rope_lv2") and not suppressed():
+				show_comic(camp, "ch2_rope_lv2")
+			else:
+				camp.rebuild()
+	, "primary" if can_turn else "quiet", 20)
+	btn_turn.name = "StoryQuestTurnInBtn"
+	btn_turn.disabled = not can_turn
+	Sound.fx("open")
+	return box
+
+
+static func attach_camp_story_chip(camp) -> void:
+	if not is_instance_valid(camp) or not is_instance_valid(camp.hud):
+		return
+	var ready_qid := Commissions.next_ready_story_quest(Game.s)
+	if ready_qid.is_empty():
+		return
+	if is_instance_valid(camp.hud.get_node_or_null("StoryQuestChip")):
+		return
+	var goal_chip: Node = camp.hud.get_node_or_null("GoalChip")
+	var chip_y := 160.0 if is_instance_valid(goal_chip) else 108.0
+	var chip_w := 248.0
+	Ink.backplate(camp.hud, Rect2(18, chip_y, chip_w, 44), 0.90, false)
+	var btn := Ink.link(
+		camp.hud,
+		Rect2(26, chip_y, chip_w - 14.0, 44),
+		"rope",
+		"交付主线委托",
+		open_story_quest_dialog.bind(camp, ready_qid),
+		L10n.t("交付主线样本解锁更深牵引绳蓝图"),
+		Ink.Gold,
+		18
+	)
+	btn.name = "StoryQuestChip"
+	btn.mark = true

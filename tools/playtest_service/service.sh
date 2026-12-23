@@ -55,6 +55,9 @@ case "${1:-status}" in
     run-now)
         exec python3 "$SVC_DIR/run_full_playtest.py"
         ;;
+    story-clear)
+        exec python3 "$SVC_DIR/run_story_clear.py"
+        ;;
     report)
         if [ -f "$OUT_DIR/latest/report.md" ]; then
             cat "$OUT_DIR/latest/report.md"
@@ -64,7 +67,7 @@ case "${1:-status}" in
         fi
         ;;
     *)
-        echo "Usage: $0 {start|foreground|stop|status|trigger|run-now|report}"
+        echo "Usage: $0 {start|foreground|stop|status|trigger|run-now|story-clear|report}"
         exit 2
         ;;
 esac

@@ -8,6 +8,7 @@ const Data = preload("res://game/field/records.gd")
 const ROCK = preload("res://game/field/pieces/seams.png")
 const RELIEF = preload("res://game/field/pieces/relief.png")
 const FACE = preload("res://game/art/robot/wardrobe.png")
+const ChefLive2D = preload("res://game/art/chef_live2d.gd")
 const INK := Color("392830")
 const BODY := Color("594034")
 const FADED := Color("855d44")
@@ -237,3 +238,7 @@ static func bookmark(b: Button, index: int, title: String, active: bool) -> void
 	if active:
 		b.draw_rect(Rect2(10,h*.5-2,6,5),AMBER)
 	text(b,Vector2(x-29,h*.5+6),title,58,23 if active else 21,Color("fff4c4") if active else PAPER,UI.CENTER)
+
+
+static func draw_portrait(c: CanvasItem, center: Vector2, radius: float, look: int) -> void:
+	ChefLive2D.draw_portrait(c, center, radius, look, Color("a76d3a"), 1.8)

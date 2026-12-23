@@ -44,6 +44,8 @@ static func _spark(c: CanvasItem, p: Vector2, col: Color, radius: float = 4.0) -
 	c.draw_rect(Rect2(q - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color("fffff0"))
 
 
+const MonsterLive2D = preload("res://game/art/monster_live2d.gd")
+
 const V23_CRAB_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_crab_slam.png")
 const V23_MOTH_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_moth_hover.png")
 const V23_SLIME_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_slime.png")
@@ -53,14 +55,15 @@ const V23_MOLE_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_mo
 const V23_GECKO_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_gecko.png")
 
 const SPECIES_SIZE := {
-	"crab": 29.0,
-	"bat": 27.0,
-	"moth": 27.0,
-	"slime": 28.0,
-	"golem": 34.0,
-	"hound": 30.0,
-	"mole": 31.0,
-	"gecko": 28.0,
+	"crab": 42.0,
+	"bat": 40.0,
+	"moth": 40.0,
+	"slime": 44.0,
+	"golem": 50.0,
+	"hound": 44.0,
+	"mole": 45.0,
+	"gecko": 40.0,
+	"boss": 122.0,
 }
 
 const SPECIES_YOFF := {
@@ -72,6 +75,7 @@ const SPECIES_YOFF := {
 	"hound": 0.92,
 	"mole": 0.92,
 	"gecko": 0.92,
+	"boss": 0.95,
 }
 
 
@@ -106,53 +110,49 @@ static func _strip_frame(kind: String, action: String, t: float) -> int:
 
 static func pose(r: Rig, t: float, kind: String, action: String) -> void:
 	var c := r.canvas
-	var hd := r.basis * Transform2D(0.0, Vector2.ONE * (0.25 * r.density), 0.0, Vector2.ZERO)
+	var foot_pos := r.basis.origin
+	var facing := -1 if r.basis.x.x < 0.0 else 1
+	var world_scale := absf(r.basis.x.x) * float(r.density)
+	var is_elite := world_scale >= 1.45 and world_scale < 2.15 and kind != "boss"
+	var h: float
+	if world_scale >= 2.15 and kind != "boss":
+		# HUD portrait & projector callers (size ~2.4 inside 74x74 frame)
+		var base_h := float(SPECIES_SIZE.get(kind, 42.0))
+		h = clampf(base_h * 0.56 * world_scale, 48.0, 58.0)
+	elif is_elite:
+		h = MonsterLive2D.world_height(kind, true)
+	else:
+		h = MonsterLive2D.world_height(kind, false, world_scale)
+
 	var hurt := action == "hurt"
-	var ready := action == "windup"
-	var strike := action == "strike"
-	# Crisp pure-white overbright impact flash (matching Chapter 04 Hitstop Lab!)
-	var flash := Color(2.4, 2.4, 2.5, 1.0) if hurt else r.ink
-	if kind == "boss":
-		if hurt:
-			r.ink = Color(2.2, 2.2, 2.4, 1.0)
-		_guardian(c, hd, t, action, r.ink)
+	var ready := action == "windup" or action == "charge"
+	var strike := action == "strike" or action == "attack"
+	var act := "idle"
+	if hurt:
+		act = "hit"
+	elif ready:
+		act = "windup"
+	elif strike:
+		act = "attack"
+	elif action in ["walk", "move"]:
+		act = "move"
+	elif action == "dead":
+		act = "dead"
+
+	var windup_u := (0.68 + 0.32 * (0.5 + 0.5 * sin(t * 7.5))) if ready else 0.0
+	var hit_u := 0.85 if hurt else 0.0
+	MonsterLive2D.draw_monster(c, kind, foot_pos, h, facing, act, t, 0.0, windup_u, hit_u, r.ink, is_elite)
+
+	if hurt:
+		var hd := r.basis * Transform2D(0.0, Vector2.ONE * (0.25 * r.density), 0.0, Vector2.ZERO)
 		c.draw_set_transform_matrix(hd)
-		if hurt:
-			r.ink = Color.WHITE
+		r.ink = Color.WHITE
+		if kind == "boss":
 			_spark(c, Vector2(-48.0, -108.0), Color("fff6d2"), 15.0)
 			_spark(c, Vector2(-24.0, -124.0), Color("6ef5ff"), 9.0)
-		c.draw_set_transform_matrix(r.basis)
-		return
-
-	# Hi-Bit v2.62 6-frame articulated sprite strip rendering (zero crude whole-sprite squash!)
-	var sc := r.density
-	var dx := 0.0
-	var dy := 0.0
-	if hurt:
-		dx = -2.2 * sc
-	elif ready:
-		dx = sin(t * 36.0) * 0.55 * sc
-	elif strike:
-		dx = 2.4 * sc
-	elif kind in ["bat", "moth"]:
-		dy = -6.0 * sc + sin(t * 6.0) * 2.2 * sc
-
-	c.draw_set_transform_matrix(r.basis * Transform2D(0.0, Vector2(dx, dy)))
-	var strip := strip_for(kind)
-	var frame := _strip_frame(kind, action, t)
-	var sz: float = float(SPECIES_SIZE.get(kind, 28.0)) * sc
-	var yoff: float = float(SPECIES_YOFF.get(kind, 0.92))
-	c.draw_texture_rect_region(strip, Rect2(-sz * 0.5, -sz * yoff, sz, sz), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), flash)
-
-	c.draw_set_transform_matrix(hd)
-	if hurt:
-		r.ink = Color.WHITE
-		_spark(c, Vector2(-18.0, -48.0), Color("ffffff"), 8.5)
-		_spark(c, Vector2(10.0, -58.0), Color("ffd86b"), 6.0)
-	elif ready:
-		var dt := float(posmod(floori(t * 14.0), 3)) * 4.0
-		_spark(c, Vector2(22.0 + dt, -52.0), Color("ffe070"), 5.5)
-		c.draw_line(Vector2(-12.0, -68.0), Vector2(12.0, -68.0), Color("ff6550", 0.85), 3.0)
+		else:
+			_spark(c, Vector2(-18.0, -48.0), Color("ffffff"), 8.5)
+			_spark(c, Vector2(10.0, -58.0), Color("ffd86b"), 6.0)
 	c.draw_set_transform_matrix(r.basis)
 
 

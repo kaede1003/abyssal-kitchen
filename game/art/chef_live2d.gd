@@ -1023,6 +1023,142 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
+static func _clip_poly_edge(poly: Array[Vector2], edge: float, axis: int, keep_greater: bool) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var n := poly.size()
+	if n < 3:
+		return out
+	for i in n:
+		var a: Vector2 = poly[i]
+		var b: Vector2 = poly[(i + 1) % n]
+		var va := a.x if axis == 0 else a.y
+		var vb := b.x if axis == 0 else b.y
+		var a_in := (va >= edge) if keep_greater else (va <= edge)
+		var b_in := (vb >= edge) if keep_greater else (vb <= edge)
+		if a_in:
+			out.append(a)
+		if a_in != b_in:
+			var denom := vb - va
+			if absf(denom) > 0.00001:
+				var frac := (edge - va) / denom
+				out.append(a.lerp(b, frac))
+	return out
+
+
+static func _draw_tex_clipped_circle(c: CanvasItem, tex: Texture2D, dst: Rect2, clip_center: Vector2, clip_r: float, tint := Color.WHITE) -> void:
+	if tex == null or dst.size.x <= 0.5 or dst.size.y <= 0.5 or clip_r <= 0.5:
+		return
+	var poly: Array[Vector2] = []
+	for k in 36:
+		var ang := float(k) * TAU / 36.0
+		poly.append(clip_center + Vector2(cos(ang), sin(ang)) * clip_r)
+	poly = _clip_poly_edge(poly, dst.position.x, 0, true)
+	poly = _clip_poly_edge(poly, dst.end.x, 0, false)
+	poly = _clip_poly_edge(poly, dst.position.y, 1, true)
+	poly = _clip_poly_edge(poly, dst.end.y, 1, false)
+	if poly.size() < 3:
+		return
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var cols := PackedColorArray()
+	for pt in poly:
+		pts.append(pt)
+		uvs.append(Vector2(
+			(pt.x - dst.position.x) / dst.size.x,
+			(pt.y - dst.position.y) / dst.size.y
+		))
+		cols.append(tint)
+	c.draw_polygon(pts, cols, uvs, tex)
+
+
+## Crisp circular head-and-upper-shoulders portrait of the v2.3 ChefLive2D rig using the EXACT
+## selected coat palette (look / 16), hat ((look % 16) / 4), and visor expression (look % 4),
+## cleanly clipped inside the circular porthole frame with dark slate backdrop and gold rim.
+static func draw_portrait(
+		c: CanvasItem, center: Vector2, radius: float, look: int,
+		rim_col: Color = Color("e2b262"), rim_w: float = 2.0, y_shift: float = 0.0) -> void:
+	look = clampi(look, 0, 95)
+	var coat := look / 16
+	var hat := (look % 16) / 4
+	var eye := look % 4
+	var clip_r := maxf(4.0, radius - 1.2)
+	var is_diver := hat == 1
+
+	# 1. Dark recessed slate porthole backdrop with subtle ambient cyan/steel top highlight
+	c.draw_circle(center, radius, Color("0a1728"))
+	c.draw_circle(center + Vector2(0.0, -radius * 0.14), clip_r * 0.84, Color("152a4068"))
+
+	# 2. Scale & anchor upper shoulders + head + hat cleanly inside the circular porthole
+	var sc := (radius / 38.5) if is_diver else (radius / 43.5)
+	var origin := Vector2(center.x - 1.5 * sc, center.y + ((41.5 if is_diver else 46.5) * sc) + y_shift)
+	var far_tint := Color(0.86, 0.88, 0.94, 1.0)
+
+	# 3. Far shoulder pauldron, coat torso + white apron straps, near shoulder pauldron (clipped to circle!)
+	var a_tex := coat_tex(TEX_ARM_UP, coat, "arm_up")
+	var a_sz := a_tex.get_size() * (ARM_S * sc)
+	var a_piv := Vector2(38.0, 26.0) * (ARM_S * sc)
+	var sh_far := origin + Vector2(10.5, -24.5) * sc
+	_draw_tex_clipped_circle(c, a_tex, Rect2(sh_far - a_piv, a_sz), center, clip_r, far_tint)
+
+	var t_tex := coat_tex(TEX_TORSO, coat, "torso")
+	var t_sz := t_tex.get_size() * (TORSO_S * sc)
+	var t_piv := Vector2(68.0, 134.0) * (TORSO_S * sc)
+	_draw_tex_clipped_circle(c, t_tex, Rect2(origin - t_piv, t_sz), center, clip_r, Color.WHITE)
+
+	var sh_near := origin + Vector2(-10.5, -24.5) * sc
+	_draw_tex_clipped_circle(c, a_tex, Rect2(sh_near - a_piv, a_sz), center, clip_r, Color.WHITE)
+
+	# 4. Head + live visor eyes + swappable hat (exact same assets & coat recolor as gameplay!)
+	var neck_pos := origin + Vector2(1.5, -31.5) * sc
+	if is_diver:
+		var dh_tex: Texture2D = TEX_HATS[1]
+		var dsz := dh_tex.get_size() * (HEAD_S * 1.12 * sc)
+		var d_rect := Rect2(neck_pos + Vector2(-dsz.x * 0.49, -dsz.y * 0.84), dsz)
+		_draw_tex_clipped_circle(c, dh_tex, d_rect, center, clip_r, Color.WHITE)
+		# Brass diver circular porthole + glowing cyan eyes
+		var pc := neck_pos + Vector2(8.35, -13.30) * sc
+		var rx := 7.05 * sc
+		var ry := 7.85 * sc
+		var oval := PackedVector2Array()
+		for k in 24:
+			var a := float(k) * TAU / 24.0
+			oval.append(pc + Vector2(cos(a) * rx, sin(a) * ry))
+		c.draw_colored_polygon(oval, Color(VISOR_DARK, 0.94))
+		var glint := PackedVector2Array()
+		for k in 10:
+			var a := lerpf(PI * 1.08, PI * 1.62, float(k) / 9.0)
+			glint.append(pc + Vector2(cos(a) * (rx - 0.6 * sc), sin(a) * (ry - 0.6 * sc)))
+		c.draw_polyline(glint, Color("a2f6fc", 0.48), maxf(1.0, 1.1 * sc), true)
+		_draw_visor_eyes(c, pc + Vector2(0.3, 0.0) * sc, 0.54 * sc, eye, "normal", 0.0, 0.0, Color.WHITE)
+	else:
+		var h_tex := coat_tex(TEX_HEAD, coat, "head")
+		var hsz := h_tex.get_size() * (HEAD_S * sc)
+		var hpiv := Vector2(64.0, 96.0) * (HEAD_S * sc)
+		_draw_tex_clipped_circle(c, h_tex, Rect2(neck_pos - hpiv, hsz), center, clip_r, Color.WHITE)
+		var visor_c := neck_pos + Vector2(6.5, -13.2) * sc
+		_draw_visor_eyes(c, visor_c, 0.94 * sc, eye, "normal", 0.0, 0.0, Color.WHITE)
+		# Subtle curved forehead contact shadow under hat band
+		c.draw_arc(neck_pos + Vector2(1.5, -18.0) * sc, 17.5 * sc, PI * 1.16, PI * 1.86, 16, Color(INK, 0.28), maxf(1.2, 2.2 * sc), true)
+		var hat_tex: Texture2D = TEX_HATS[clampi(hat, 0, 3)]
+		match hat:
+			0: # Chef Toque
+				var sz0 := hat_tex.get_size() * (HEAD_S * 1.06 * sc)
+				var p0 := neck_pos + Vector2(0.8, -23.6) * sc
+				_draw_tex_clipped_circle(c, hat_tex, Rect2(p0 - Vector2(sz0.x * 0.52, sz0.y * 0.84), sz0), center, clip_r, Color.WHITE)
+			2: # Viking Horned Headband
+				var sz2 := hat_tex.get_size() * (HEAD_S * 1.10 * sc)
+				var p2 := neck_pos + Vector2(0.4, -23.4) * sc
+				_draw_tex_clipped_circle(c, hat_tex, Rect2(p2 - Vector2(sz2.x * 0.52, sz2.y * 0.72), sz2), center, clip_r, Color.WHITE)
+			3: # Starliner Captain Cap
+				var sz3 := hat_tex.get_size() * (HEAD_S * 1.10 * sc)
+				var p3 := neck_pos + Vector2(1.8, -23.8) * sc
+				_draw_tex_clipped_circle(c, hat_tex, Rect2(p3 - Vector2(sz3.x * 0.45, sz3.y * 0.78), sz3), center, clip_r, Color.WHITE)
+
+	# 5. Subtle recessed glass rim shadow + crisp gold outer bezel
+	c.draw_arc(center, clip_r, 0.0, TAU, 36, Color("07101ca8"), 1.6, true)
+	c.draw_arc(center, radius, 0.0, TAU, 40, rim_col, rim_w, true)
+
+
 static func _pose(action: String, gear: String) -> String:
 	match action:
 		"dig", "shoot", "aim", "reload":

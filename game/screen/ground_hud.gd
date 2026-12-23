@@ -13,7 +13,7 @@ const SkyMeter = preload("res://game/screen/sky_meter.gd")
 const Weather = preload("res://game/food/service_weather.gd")
 const Data = preload("res://game/field/records.gd")
 const SurfaceWorld = preload("res://game/world/surface_world.gd")
-const Portrait = preload("res://game/art/robot/wardrobe.png")
+const ChefLive2D = preload("res://game/art/chef_live2d.gd")
 
 
 static func _draw_gear_icon(b: Button, col: Color) -> void:
@@ -193,19 +193,7 @@ static func render(camp) -> void:
 	var face := Ink.key(hud, Rect2(26, 20, 74, 74), camp.open_device.bind("chef"), "主厨机体  C", func(b: Button):
 		var c := b.size * 0.5
 		var hot := b.is_hovered()
-		b.draw_circle(c, 35.0, Color("0a1728"))
-		var pts := PackedVector2Array()
-		var uv := PackedVector2Array()
-		var tex_sz := Portrait.get_size()
-		var src_c := Vector2(float(h % 16) * 128.0 + 64.0, float(h / 16) * 112.0 + 54.0)
-		var v_off := Vector2(0.0, -1.5 if hot else 0.0)
-		for k in 28:
-			var ang := float(k) * TAU / 28.0
-			var dir := Vector2(cos(ang), sin(ang))
-			pts.append(c + v_off + dir * 32.5)
-			uv.append((src_c + dir * 49.0) / tex_sz)
-		b.draw_polygon(pts, PackedColorArray([Color.WHITE]), uv, Portrait)
-		b.draw_arc(c, 35.0, 0.0, TAU, 36, Ink.Gold if hot else Ink.Brass, 2.0, true)
+		ChefLive2D.draw_portrait(b, c, 35.0, h, Ink.Gold if hot else Ink.Brass, 2.0, -1.5 if hot else 0.0)
 	)
 	face.name = "Profile"
 	Ink.label(hud, "第 %d 天" % s.day, Rect2(108, 20, 140, 38), 25, Ink.Gold)

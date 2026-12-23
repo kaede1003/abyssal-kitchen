@@ -337,7 +337,7 @@ func _draw()->void:
 			_paragraph(y+9,"随船建议  "+local.gear,GOLD)
 		else:
 			y=_paragraph(y,Book.SIGNALS[selected] if data.done else data.hint)
-			if selected in [0,1,2]:_paragraph(y+28,"获得图纸后，%d 级破层钻头可改用模组替代甲核。"%[2,4,6][selected],TEAL)
+			if selected in [0,1,2]:_paragraph(y+28,"获得图纸后，%d 级深层抗压罩可改用模组替代甲核。"%[2,4,6][selected],TEAL)
 			elif selected>=5:
 				var other:Dictionary=Trials.manifest(Game.s)[selected-5]
 				var crew:Dictionary=Boats.manifest(Game.s)[selected-5]
@@ -388,7 +388,7 @@ func _draw()->void:
 			var part:=Game.Commissions.wreck_part(Game.s,data.id)
 			if part!="" and Game.s.world.district==0:
 				_text(846,618,"委托物资可换"+Game.item_name(part),20,TEAL)
-		if Rig.depth_limit(Game.s)<data.y or Game.attr("rope")<data.y+1:_text(846,572,"出发前检查绳长和破层钻头",20,GOLD)
+		if Rig.depth_limit(Game.s)<data.y or Game.attr("rope")<data.y+1:_text(846,572,"出发前检查绳长和深层抗压罩",20,GOLD)
 		elif data.done:_text(846,572,"本区已完成",20,GOLD)
 		elif page==2:_text(846,572,data.reward,20,GOLD)
 		if Game.s.evening:_text(846,650,"清晨可出发",21,FOG)

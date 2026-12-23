@@ -141,29 +141,25 @@ static func step(f,m:Dictionary,dt:float,in_vault:bool)->void:
 	m.state="walk" if absf(delta.x)>38 else "idle"
 	f._move(m,delta,dt)
 
-# Formal 6-frame Hi-Bit shadow hound strip matching exact 1:1 alive/corpse species size.
+# Full hierarchical Live2D shadow hound matching exact 1:1 alive/corpse species size (44px).
 static func sprite(c:CanvasItem,feet:Vector2,side:int,t:float,state:String,jaw:float,tint:Color,scale:=1.0)->void:
-	var beasts := preload("res://game/art/cast_beasts.gd")
-	var sz: float = float(beasts.SPECIES_SIZE["hound"]) * scale
-	var yoff: float = float(beasts.SPECIES_YOFF["hound"])
-	var frame := 0
-	if tint.r > 1.25:
-		frame = 4
-	elif state == "tunnel":
-		frame = 3
+	var live2d := preload("res://game/art/monster_live2d.gd")
+	var h: float = live2d.world_height("hound", false, scale)
+	var hit_u := clampf((tint.r - 1.0) * 1.4, 0.0, 1.0) if tint.r > 1.15 else 0.0
+	var act := "idle"
+	if state == "dead":
+		act = "dead"
 	elif state == "mark":
-		frame = 2 if jaw < 0.72 else 3
+		act = "windup"
+	elif state in ["tunnel", "jaw"]:
+		act = "attack"
+	elif hit_u > 0.01:
+		act = "hit"
 	elif state == "walk":
-		frame = posmod(floori(t * 8.2), 2)
-	else:
-		frame = 0 if fposmod(t * 1.4, 2.0) < 1.35 else 1
-	c.draw_set_transform(feet, 0.0, Vector2(side, 1.0))
-	if state == "tunnel":
-		# Emerging dorsal ridge bursting from the cave floor while burrowing
-		c.draw_texture_rect_region(beasts.V23_HOUND_STRIP, Rect2(-sz * 0.5, -sz * 0.34, sz, sz * 0.36), Rect2(float(frame) * 280.0, 96.0, 280.0, 102.0), tint)
-	else:
-		c.draw_texture_rect_region(beasts.V23_HOUND_STRIP, Rect2(-sz * 0.5, -sz * yoff, sz, sz), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), tint)
-	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+		act = "move"
+	var draw_feet := feet + Vector2(0.0, h * 0.22) if state == "tunnel" else feet
+	var base_tint := Color.WHITE if hit_u > 0.01 else tint
+	live2d.draw_monster(c, "hound", draw_feet, h, side, act, t, 0.0, jaw, hit_u, base_tint, false)
 
 static func draw(f,c:CanvasItem,m:Dictionary,feet:Vector2,t:float)->void:
 	var d=f.dive
@@ -171,10 +167,8 @@ static func draw(f,c:CanvasItem,m:Dictionary,feet:Vector2,t:float)->void:
 	var jaw:=0.0
 	if m.state in ["mark","tunnel"]:
 		jaw=1.0 if m.state=="tunnel" else 1.0-clampf(m.timer/WINDUP,0,1)
-		var at:Vector2=m.target-cam+Vector2.DOWN*8
-		var tint:=CYAN if m.lured else RUST
-		LifeArt.glow(c,feet+Vector2(6*m.facing,-8),9,tint,.6*jaw)
 		if m.lured:
+			var at:Vector2=m.target-cam+Vector2.DOWN*8
 			var spot:=Vector2(m.cast_x,m.cast_y)-cam
 			LifeArt.glow(c,spot,18,CYAN,.38)
 			var ink:=Color("26223a")
@@ -189,12 +183,11 @@ static func draw(f,c:CanvasItem,m:Dictionary,feet:Vector2,t:float)->void:
 			for i in 4:
 				var q:=fposmod(t*1.5+i*.25,1.0)
 				c.draw_circle(at.lerp(spot,q)+Vector2(sin(17*q)*5*q,0),.55,Color(CYAN,.62))
-		else:LifeArt.glow(c,feet+Vector2(7*m.facing,-7),16,RUST,.28+.28*jaw)
 	if m.state=="tunnel":
 		for i in 8:
-			c.draw_rect(Rect2(feet+Vector2(i*3-11,-absf(sin(t*24+i))*4),Vector2(2,1.6)),Color("d68c79"))
+			c.draw_rect(Rect2(feet+Vector2(i*3.6-13.0,-absf(sin(t*24+i))*5.0),Vector2(2.4,1.8)),Color("d68c79"))
 	if m.exposed>0:
 		for i in 3:
-			var p:=feet+Vector2(8*cos(t*9+TAU*i/3),-19+2*sin(t*9+TAU*i/3))
-			c.draw_circle(p,.95,CYAN)
+			var p:=feet+Vector2(10.0*cos(t*9+TAU*i/3),-34.0+2.5*sin(t*9+TAU*i/3))
+			c.draw_circle(p,1.15,CYAN)
 	sprite(c,feet,m.facing,t,m.state,jaw,Color(1.62,1.17,1.23) if m.hurt>0 else Color.WHITE)

@@ -174,7 +174,9 @@ func _initial(mode: String, seed_id: int) -> Dictionary:
 		"look":0,"hull":0,"ship_name":"胡椒号","base_seats":3,"max_fuel":12,"burn_rate":0,"burn_debt":0,
 		"climate":0,"guards":{"0":true},"protected_sky":true,
 		"book":Records.book(),"field_stock":{},"contracts":[],"ship_start":0,"harvest":{},
-		"warden":"B014","charted":{},"exhibit":""
+		"warden":"B014","charted":{},"exhibit":"",
+		"dish_cooked":{},"story_quests":{},"comics_seen":[],
+		"tutorial_done":mode!="story","dive_tutorial_done":mode!="story"
 	}
 	for key in Catalog.GEAR:
 		state.gear[key] = 1
@@ -256,6 +258,24 @@ func read_slot(save_slot: int) -> bool:
 		for key in ["B014","K014","X014"]:
 			Records.award(s,key)
 	s.charted[s.warden]=true
+	if not s.get("dish_cooked") is Dictionary:
+		s.dish_cooked = {}
+	if not s.get("story_quests") is Dictionary:
+		s.story_quests = {}
+	if not s.get("comics_seen") is Array:
+		s.comics_seen = []
+	var cur_rope := int(s.gear.get("rope", 1))
+	if cur_rope >= 2 and not s.story_quests.has("story_rope_lv2"):
+		s.story_quests["story_rope_lv2"] = 1
+	if cur_rope >= 3 and not s.story_quests.has("story_rope_lv3"):
+		s.story_quests["story_rope_lv3"] = 1
+	if cur_rope >= 4 and not s.story_quests.has("story_rope_lv4"):
+		s.story_quests["story_rope_lv4"] = 1
+	if not loaded.has("tutorial_done") and (int(s.day) > 1 or int(s.stats.get("dives", 0)) > 0):
+		s.tutorial_done = true
+		s.dive_tutorial_done = true
+		if "ch1_call" not in s.comics_seen:
+			s.comics_seen.append("ch1_call")
 	Records.hull_info(s,s.hull)
 	refresh_collection()
 	slot = save_slot
@@ -318,7 +338,7 @@ func achieve(id: String) -> void:
 		return
 	s.achievements[id] = s.total_days
 	var title: String = Catalog.REWARDS[id][0]
-	notice("成就解锁   ·   "+title)
+	notice(L10n.t("成就解锁") + "   ·   " + L10n.t(title))
 	Sound.fx("achievement")
 	log_line("达成「%s」" % title)
 	Steam.unlock_achievement(id)
@@ -777,8 +797,113 @@ func upgrade_cost(id: String) -> Dictionary:
 	if id in Catalog.GEAR:return preload("res://game/world/assay.gd").price(s,costs[index],index)
 	return costs[index]
 
+func dish_cooked_count(dish_id: String) -> int:
+	return int(s.get("dish_cooked", {}).get(dish_id, 0))
+
+
+func dish_level(dish_id: String) -> int:
+	var n := dish_cooked_count(dish_id)
+	var lv := 1
+	for i in Catalog.DISH_MASTERY_THRESHOLDS.size():
+		if n >= int(Catalog.DISH_MASTERY_THRESHOLDS[i]):
+			lv = i + 1
+	return lv
+
+
+func dish_mastery_mult(dish_id: String) -> float:
+	if dish_id == "bread":
+		return 1.0
+	var idx := clampi(dish_level(dish_id) - 1, 0, Catalog.DISH_MASTERY_MULT.size() - 1)
+	return float(Catalog.DISH_MASTERY_MULT[idx])
+
+
+func record_dish_cooked(dish_id: String) -> bool:
+	if not Catalog.RECIPES.has(dish_id):
+		return false
+	var prev_lv := dish_level(dish_id)
+	var store: Dictionary = s.get_or_add("dish_cooked", {})
+	store[dish_id] = int(store.get(dish_id, 0)) + 1
+	var next_lv := dish_level(dish_id)
+	if dish_id != "bread" and next_lv > prev_lv:
+		var msg := L10n.t("菜品熟练度提升") + " · %s Lv%d" % [L10n.t(item_name(dish_id)), next_lv]
+		log_line(msg)
+		notice(msg)
+		return true
+	return false
+
+
+func story_quest_done(qid: String) -> bool:
+	return s.get("story_quests", {}).has(qid)
+
+
+func complete_story_quest(qid: String) -> bool:
+	if not Catalog.STORY_QUESTS.has(qid):
+		return false
+	var store: Dictionary = s.get_or_add("story_quests", {})
+	if store.has(qid):
+		return true
+	var spec: Dictionary = Catalog.STORY_QUESTS[qid]
+	store[qid] = int(s.get("day", 1))
+	var reward := int(spec.get("reward_credits", 0))
+	if reward > 0:
+		give("credits", reward)
+	s.rep = mini(100, int(s.rep) + 3)
+	inc("quests")
+	achieve("quest")
+	var msg := "%s · +%d %s" % [L10n.t(str(spec.title)), reward, L10n.t("星币")]
+	log_line(L10n.t("主线委托完成") + " · " + L10n.t(str(spec.title)))
+	refresh_collection()
+	return _done(msg, "upgrade")
+
+
+func deliver_story_quest(qid: String) -> bool:
+	if not Catalog.STORY_QUESTS.has(qid):
+		return false
+	if story_quest_done(qid):
+		return false
+	var spec: Dictionary = Catalog.STORY_QUESTS[qid]
+	var deepest_m := depth_meters(int(s.get("stats", {}).get("deepest", 0)))
+	if deepest_m < int(spec.get("min_depth_m", 0)):
+		notice(L10n.t("探索深度尚未达到要求"))
+		Sound.fx("deny")
+		return false
+	var bill: Dictionary = spec.get("cost", {})
+	if not pay(bill):
+		notice(L10n.t("委托样本不足"))
+		Sound.fx("deny")
+		return false
+	return complete_story_quest(qid)
+
+
+func upgrade_lock_reason(id: String) -> String:
+	if id != "rope" or str(s.get("mode", "")) != "story" or not s.get("world", {}).has("continent"):
+		return ""
+	var lv := int(s.get("gear", {}).get("rope", 1))
+	if lv == 1 and not story_quest_done("story_rope_lv2"):
+		return L10n.t("需先完成主线委托「老友的信号样本」解锁牵引绳 2 级")
+	if lv == 2 and not story_quest_done("story_rope_lv3"):
+		return L10n.t("需先完成主线委托「中层中继校准」（深 420m+）解锁牵引绳 3 级")
+	if lv == 3 and not story_quest_done("story_rope_lv4"):
+		return L10n.t("需先完成主线委托「深渊核心信标」（深 1000m+）解锁牵引绳 4 级")
+	return ""
+
+
+func can_upgrade(id: String) -> bool:
+	if id in Arsenal.COSTS and s.phase != "base":
+		return false
+	if not upgrade_lock_reason(id).is_empty():
+		return false
+	var cost := upgrade_cost(id)
+	return not cost.is_empty() and has(cost)
+
+
 func upgrade(id: String) -> bool:
 	if id in Arsenal.COSTS and s.phase!="base":return false
+	var lock_msg := upgrade_lock_reason(id)
+	if not lock_msg.is_empty():
+		notice(lock_msg)
+		Sound.fx("deny")
+		return false
 	var cost := upgrade_cost(id)
 	if cost.is_empty() or not pay(cost):
 		return false

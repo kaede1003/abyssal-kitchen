@@ -566,4 +566,5 @@ func draw(f, c: CanvasItem, t: float, m: Dictionary) -> void:
 	Sorcery.paint(_stage,c,self,m,f.dive.view.cam,t)
 	if m.has("laser"):Laser.paint(_stage,c,self,f,m,f.dive.view.cam)
 	Combo.draw(self,c,m,f.dive.view.cam,t)
-	District.draw(c,m,m.p-f.dive.view.cam,t)
+	if m.state != "charge":
+		District.draw(c,m,m.p-f.dive.view.cam,t)

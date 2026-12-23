@@ -383,12 +383,167 @@ const SMOKE_TEXS := [
 	preload("res://game/art/v23/vfx/smoke_3.png"),
 ]
 const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+# Pixel-verified fuselage contour knots [u, v_top, v_bot] strictly inside each defringed ship_0..4.png silhouette
+const V23_SHEEN_BAND := [
+	[[0.16, 0.36, 0.70], [0.35, 0.35, 0.72], [0.65, 0.35, 0.72], [0.85, 0.39, 0.70], [0.94, 0.52, 0.65]], # 0: 胡椒号
+	[[0.15, 0.58, 0.77], [0.35, 0.55, 0.80], [0.58, 0.59, 0.79], [0.80, 0.64, 0.77], [0.93, 0.69, 0.72]], # 1: 银鳍号
+	[[0.16, 0.36, 0.70], [0.40, 0.39, 0.71], [0.66, 0.37, 0.73], [0.84, 0.44, 0.72], [0.93, 0.60, 0.73]], # 2: 炉心号
+	[[0.16, 0.56, 0.76], [0.38, 0.49, 0.78], [0.62, 0.56, 0.79], [0.82, 0.59, 0.76], [0.93, 0.66, 0.72]], # 3: 星帆号
+	[[0.18, 0.48, 0.78], [0.40, 0.46, 0.80], [0.62, 0.54, 0.81], [0.82, 0.53, 0.79], [0.93, 0.55, 0.61]], # 4: 深渊巨鲸号
+]
+# Exact pixel-measured cockpit canopy glass bounds [u0, v0, u1, v1] on ship_0..4.png
+const V23_CANOPY := [
+	[0.795, 0.355, 0.895, 0.465], # 0: 胡椒号 rounded nose dome
+	[0.385, 0.530, 0.595, 0.605], # 1: 银鳍号 sleek interceptor canopy
+	[0.822, 0.476, 0.892, 0.522], # 2: 炉心号 amber bridge visor
+	[0.755, 0.575, 0.895, 0.660], # 3: 星帆号 golden forward canopy
+	[0.330, 0.338, 0.408, 0.382], # 4: 深渊巨鲸号 upper observation dome
+]
+# Exact pixel-verified tailfin / roof mast navigation beacon LED positions [u, v] on ship_0..4.png
+const V23_BEACON := [
+	[0.095, 0.140], # 0: 胡椒号 tailfin tip
+	[0.072, 0.390], # 1: 银鳍号 swept dorsal fin tip
+	[0.175, 0.222], # 2: 炉心号 forge fin tip
+	[0.135, 0.448], # 3: 星帆号 tailfin tip
+	[0.278, 0.265], # 4: 深渊巨鲸号 dorsal mast antenna tip
+]
+
+
+func _motion_enabled() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var game_node := tree.root.get_node_or_null("Game") if tree else null
+	return game_node == null or bool(game_node.settings.motion)
+
+
+func _sample_fuselage_v(u: float) -> Vector2:
+	var knots: Array = V23_SHEEN_BAND[hull]
+	var n := knots.size()
+	if u <= float(knots[0][0]):
+		return Vector2(float(knots[0][1]), float(knots[0][2]))
+	if u >= float(knots[n - 1][0]):
+		return Vector2(float(knots[n - 1][1]), float(knots[n - 1][2]))
+	for i in range(n - 1):
+		var u0 := float(knots[i][0])
+		var u1 := float(knots[i + 1][0])
+		if u >= u0 and u <= u1:
+			var frac := (u - u0) / maxf(0.0001, u1 - u0)
+			return Vector2(
+				lerpf(float(knots[i][1]), float(knots[i + 1][1]), frac),
+				lerpf(float(knots[i][2]), float(knots[i + 1][2]), frac)
+			)
+	return Vector2(0.45, 0.72)
+
+
+func _draw_hull_sheen_band(ship_x: float, ship_y: float, ship_w: float, ship_h: float,
+		center_u: float, half_w_u: float, slant_u: float, col: Color, peak_alpha: float) -> void:
+	if peak_alpha <= 0.004:
+		return
+	var knots: Array = V23_SHEEN_BAND[hull]
+	var u_min := float(knots[0][0])
+	var u_max := float(knots[knots.size() - 1][0])
+	var slices := 6
+	for si in slices:
+		var f0 := float(si) / float(slices)
+		var f1 := float(si + 1) / float(slices)
+		var f_mid := (f0 + f1) * 0.5
+		# Soft feather along top & bottom edges of fuselage so sheen dissolves organically into hull curvature
+		var edge_a := sin(f_mid * PI) * peak_alpha
+		if edge_a <= 0.004:
+			continue
+		var su0 := center_u + (0.5 - f0) * slant_u
+		var su1 := center_u + (0.5 - f1) * slant_u
+		var ul0 := clampf(su0 - half_w_u, u_min, u_max)
+		var ur0 := clampf(su0 + half_w_u, u_min, u_max)
+		var ul1 := clampf(su1 - half_w_u, u_min, u_max)
+		var ur1 := clampf(su1 + half_w_u, u_min, u_max)
+		if (ur0 - ul0) < 0.004 or (ur1 - ul1) < 0.004:
+			continue
+		var v_l0 := _sample_fuselage_v(ul0)
+		var v_r0 := _sample_fuselage_v(ur0)
+		var v_l1 := _sample_fuselage_v(ul1)
+		var v_r1 := _sample_fuselage_v(ur1)
+		var p00 := _at(ship_x + ship_w * ul0, ship_y + ship_h * lerpf(v_l0.x, v_l0.y, f0))
+		var p10 := _at(ship_x + ship_w * ur0, ship_y + ship_h * lerpf(v_r0.x, v_r0.y, f0))
+		var p11 := _at(ship_x + ship_w * ur1, ship_y + ship_h * lerpf(v_r1.x, v_r1.y, f1))
+		var p01 := _at(ship_x + ship_w * ul1, ship_y + ship_h * lerpf(v_l1.x, v_l1.y, f1))
+		c.draw_colored_polygon(PackedVector2Array([p00, p10, p11, p01]), Color(col, edge_a))
+
+
+func _parked_idle_fx(ship_x: float, ship_y: float, ship_w: float, ship_h: float) -> void:
+	if not _motion_enabled():
+		return
+	var warm_hull := hull in [0, 2]
+
+	# 1. Gentle breathing idle pilot glow inside the thruster nozzles (warm amber or cool cyan)
+	var pilot_outer := Color("ffab4c") if warm_hull else Color("66eef8")
+	var pilot_core := Color("fff1cc") if warm_hull else Color("e6ffff")
+	var nozzles: Array = V23_NOZZLES[hull]
+	for ni in nozzles.size():
+		var nz: Array = nozzles[ni]
+		var nx := ship_x + ship_w * float(nz[0])
+		var ny := ship_y + ship_h * float(nz[1])
+		var diam := ship_h * float(nz[2])
+		var breath := 0.56 + 0.44 * sin(t * 2.15 + float(ni) * 1.15 + float(hull) * 0.7)
+		var np := _at(nx + diam * 0.04, ny)
+		var rx := diam * 0.42 * unit
+		var ry := diam * 0.50 * unit
+		c.draw_texture_rect(SOFT_GLOW, Rect2(np - Vector2(rx, ry), Vector2(rx * 2.0, ry * 2.0)), false, Color(pilot_outer, 0.25 * breath))
+		var crx := rx * 0.48
+		var cry := ry * 0.50
+		c.draw_texture_rect(SOFT_GLOW, Rect2(np - Vector2(crx, cry), Vector2(crx * 2.0, cry * 2.0)), false, Color(pilot_core, 0.34 * breath))
+
+	# 2. Periodic soft diagonal metallic hull specular sheen / light sweep (流光) every 5.5s
+	var sweep_cycle := fposmod(t + float(hull) * 1.15, 5.5)
+	if sweep_cycle < 1.45:
+		var u_raw := sweep_cycle / 1.45
+		var u_ease := smoothstep(0.0, 1.0, u_raw)
+		var env := sin(u_raw * PI)
+		var sheen_col := Color("fff6e2") if warm_hull else Color("e6fbff")
+		var sweep_u := lerpf(0.14, 0.96, u_ease)
+		# Soft wide metallic glaze + narrow crisp inner specular glint
+		_draw_hull_sheen_band(ship_x, ship_y, ship_w, ship_h, sweep_u, 0.044, 0.075, sheen_col, 0.13 * env)
+		_draw_hull_sheen_band(ship_x, ship_y, ship_w, ship_h, sweep_u + 0.008, 0.015, 0.075, Color("ffffff"), 0.22 * env)
+
+	# 3. Subtle warm glass shimmer glint gliding across the cockpit canopy
+	var can: Array = V23_CANOPY[hull]
+	var cu0 := float(can[0])
+	var cv0 := float(can[1])
+	var cu1 := float(can[2])
+	var cv1 := float(can[3])
+	var glint_cycle := fposmod(t + float(hull) * 1.7 + 2.2, 4.8)
+	if glint_cycle < 1.15:
+		var gu := glint_cycle / 1.15
+		var ga := sin(gu * PI)
+		var gx := lerpf(cu0 + (cu1 - cu0) * 0.14, cu1 - (cu1 - cu0) * 0.14, smoothstep(0.0, 1.0, gu))
+		var g_span := (cu1 - cu0) * 0.16
+		var p_top := _at(ship_x + ship_w * minf(cu1, gx + g_span), ship_y + ship_h * cv0)
+		var p_bot := _at(ship_x + ship_w * maxf(cu0, gx - g_span), ship_y + ship_h * cv1)
+		c.draw_line(p_top, p_bot, Color("fff7df", 0.36 * ga), maxf(1.2, 2.6 * unit), true)
+		c.draw_line(p_top, p_bot, Color("ffffff", 0.44 * ga), maxf(0.6, 1.0 * unit), true)
+		var gp_mid := p_top.lerp(p_bot, 0.34)
+		var gr := 4.5 * unit
+		c.draw_texture_rect(SOFT_GLOW, Rect2(gp_mid - Vector2(gr, gr), Vector2(gr * 2.0, gr * 2.0)), false, Color("fff4d4", 0.32 * ga))
+
+	# 4. Tiny realistic blinking navigation beacon LED on the tailfin / roof mast
+	var bc: Array = V23_BEACON[hull]
+	var bp := _at(ship_x + ship_w * float(bc[0]), ship_y + ship_h * float(bc[1]))
+	var b_cycle := fposmod(t + float(hull) * 0.65, 2.6)
+	var b_flash := 0.0
+	if b_cycle < 0.22:
+		b_flash = sin((b_cycle / 0.22) * PI)
+	elif b_cycle >= 0.34 and b_cycle < 0.52:
+		b_flash = sin(((b_cycle - 0.34) / 0.18) * PI) * 0.72
+	var led_a := 0.28 + 0.72 * b_flash
+	var led_col := Color("ff7a52") if warm_hull else Color("6df6ff")
+	var halo_r := (3.6 + 2.8 * b_flash) * unit
+	c.draw_texture_rect(SOFT_GLOW, Rect2(bp - Vector2(halo_r, halo_r), Vector2(halo_r * 2.0, halo_r * 2.0)), false, Color(led_col, 0.42 * led_a))
+	c.draw_circle(bp, maxf(0.85, 1.15 * unit), Color(led_col, 0.88 * led_a))
+	if b_flash > 0.25:
+		c.draw_circle(bp, maxf(0.5, 0.65 * unit), Color("ffffff", 0.92 * b_flash))
 
 
 func _chimney_smoke(ship_x: float, ship_y: float, ship_w: float, ship_h: float) -> void:
-	var tree := Engine.get_main_loop() as SceneTree
-	var game_node := tree.root.get_node_or_null("Game") if tree else null
-	if game_node != null and not game_node.settings.motion:
+	if not _motion_enabled():
 		return
 	var stacks: Array[Vector2] = []
 	match hull:
@@ -454,24 +609,28 @@ func draw(hangar: int, stove: int, deployment: float, thrust: float, damaged: bo
 		restaurant := Callable(), seats := 3, orbital := false) -> void:
 	var d := clampf(deployment, 0.0, 1.0)
 	var power := clampf(thrust, 0.0, 1.0)
+	var grounded := (not orbital) and power < 0.01
 	var v23_tex: Texture2D = V23_SHIPS[hull]
 	var ship_w := 342.0 if not orbital else 390.0
 	var ship_h := ship_w * (float(v23_tex.get_height()) / maxf(1.0, float(v23_tex.get_width())))
 	var ship_x := ANCHOR.x - ship_w * 0.50
 	var ship_y := ANCHOR.y - ship_h * (238.0 / 256.0)
-	if not orbital and d >= .21 and power < .01:
+	if grounded and d >= .21:
 		_tile(150, 234, 344, 7, Color("0a0d1a62"))
 		_tile(195, 236, 254, 4, Color("0e11227a"))
 	if damaged:
 		_smoke(ship_x, ship_y, ship_w, ship_h)
 	if power > .01:
 		_engines(power, smoothstep(.0,.21,d), damaged, not orbital, ship_x, ship_y, ship_w, ship_h)
-	if not orbital and power < 0.01:
+	if grounded:
 		_chimney_smoke(ship_x, ship_y, ship_w, ship_h)
 	_part(v23_tex, Rect2(Vector2.ZERO, v23_tex.get_size()), ship_x, ship_y, ship_w, ship_h)
-	# Subtle warm cabin window shimmer & beacon blink
-	var pulse := 0.55 + 0.35 * sin(t * 2.8 + float(hull))
-	_shine(ANCHOR.x + 28.0, ANCHOR.y - ship_h * 0.36, 3, Color(GOLD, pulse * 0.65))
+	if grounded:
+		_parked_idle_fx(ship_x, ship_y, ship_w, ship_h)
+	else:
+		# Subtle orbital cabin shimmer
+		var pulse := 0.55 + 0.35 * sin(t * 2.8 + float(hull))
+		_shine(ANCHOR.x + 28.0, ANCHOR.y - ship_h * 0.36, 3, Color(GOLD, pulse * 0.65))
 	if restaurant.is_valid():
 		var cut := cabin(hull)
 		var room := Rect2(_at(cut.position.x, cut.position.y), cut.size * Vector2(f,1) * unit)

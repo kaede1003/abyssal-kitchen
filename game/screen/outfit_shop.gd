@@ -1,6 +1,6 @@
 extends Control
-## A survey workbench in the live surface scene. The drill head determines
-## which layer can be crossed, independently of the powered drill's speed.
+## A survey workbench in the live surface scene. The deep pressure shield ("bit")
+## unlocks deeper strata (240m -> 2300m), independently of the powered drill's speed.
 signal closed
 signal combat_requested
 signal source_requested(index:int,choice:int)
@@ -24,14 +24,14 @@ const HD_ICON := {
 const ACCENT := {"bit":Color("ffbb68"),"mask":Color("b3eb7c"),"rod":Color("b7a7ff"),
 	"lamp":Color("ffe5a0"),"shell":Color("ff8f77"),"jet":Color("7befe9")}
 const DETAIL := {
-	"bit":"特殊钻头能穿透下一段岩层。实际深度还受绳长、井口和绕行影响。",
+	"bit":"抵御深层地压与硬岩封锁，解锁更深岩层下潜权限（与装备「冲击钻」提速互补，实际可达深度仍受绳长影响）。",
 	"mask":"一级阻断环境毒雾，二级免疫反应毒雾，三级才能抵挡毒水。升级也能降低额外耗氧。",
 	"jet":"双脚着地后才开始回充。升级能延长连喷时间，缩短落地等待，提高回充速度。",
 	"rod":"落雷前会锁定位置。离开电圈能躲避，避雷针可吸收电击。",
 	"lamp":"扩大实时照明与地图勘察半径。岩墙仍会遮住背后的区域。",
 	"shell":"隔热甲吸收高温岩层的辐射热，不能抵挡直接接触熔岩。"
 }
-const STAT := {"bit":"岩层上限","rod":"每次雷击伤害","lamp":"照明半径增量","shell":"每次辐射伤害"}
+const STAT := {"bit":"抗压下潜上限","rod":"每次雷击伤害","lamp":"照明半径增量","shell":"每次辐射伤害"}
 const RISK := {"mask":"20 m 起 孢林、腐地和毒沼",
 	"jet":"着地后回充（空中不恢复）",
 	"rod":"40 m 起 鸣晶、磁脊和古械层","lamp":"照亮视野内的岩壁和通道",
@@ -240,7 +240,7 @@ func _ruler() -> void:
 	var world_depth:=Cave.dimensions(Game.cave_seed(),Game.s.world.continent.story).y
 	var reach:=mini(world_depth,mini(cap,rope))
 	var status:=L.label(frame,"%d m"%Game.depth_meters(reach),x+169,607,w-169,44,25,Ink.Aqua,UI.RIGHT)
-	UI.tip(status,"直井估算  本星球深 %d m\n钻头可到 %d m，牵引绳长 %d m。绕岩会多用绳长。"%[Game.depth_meters(world_depth),Game.depth_meters(cap),Game.depth_meters(rope)])
+	UI.tip(status,"直井估算  本星球深 %d m\n深层抗压罩可下潜至 %d m，牵引绳长 %d m。绕岩会多用绳长。"%[Game.depth_meters(world_depth),Game.depth_meters(cap),Game.depth_meters(rope)])
 	var line:=UI.layer(frame,Rect2(x,655,w,78))
 	line.draw.connect(func():
 		var tone:=Ink.Aqua
@@ -261,7 +261,7 @@ func _ruler() -> void:
 			Ink.text(line,Vector2(x1-42,56),tick_s,15,shade,44,UI.RIGHT,false)
 		L._diamond(line,Vector2(roundi(reach*w/span)-2,17),7,Ink.Gold)
 	)
-	UI.tip(line,"直井深度（米）\n破层钻头和牵引绳共同限制下探距离。")
+	UI.tip(line,"直井深度（米）\n深层抗压罩（岩层地压权限）与牵引绳共同限制下探距离；冲击钻用于加快挖矿速度。")
 
 
 func _figure(lv: int) -> String:
@@ -319,19 +319,23 @@ func _order() -> void:
 		var next:int=Outfit.LIMIT[lv+1] if not maxed else Outfit.LIMIT[lv]
 		var depth:=Cave.dimensions(Game.cave_seed(),Game.s.world.continent.story).y
 		if Outfit.LIMIT[lv]>=depth:
-			risk="钻头已覆盖本星球全部岩层"
+			risk="抵御深层地压，已覆盖本星球全部岩层（与冲击钻提速互补）"
 		elif next>Game.attr("rope"):
-			risk="破层后仍受绳长限制"
+			risk="解锁 %dm 岩层地压权限（需同步升级牵引绳 · 与冲击钻提速互补）"%Game.depth_meters(next)
 		else:
-			risk="可抵达本星球最深层" if next>=depth else "贯穿到第 %d 米岩层"%Game.depth_meters(next)
+			risk=Outfit.subtitle(Game.s,"bit")
 	var multi:=selected in ["jet","mask"]
-	var field:=L.label(frame,risk,x,201 if multi else 212,width,35 if multi else 42,21,Ink.Fog)
+	var field:Label
+	if multi:
+		field=L.label(frame,risk,x,201,width,35,19,Ink.Fog)
+	else:
+		field=L.para(frame,risk,Rect2(x,205,width,62),17,Ink.Fog)
 	UI.tip(field,DETAIL[selected])
 	if multi:
 		_compare(x,lv,maxed)
 	else:
 		L.rule(frame,x,272,width)
-		var stat:=L.label(frame,STAT[selected],x,284,width,42,22,Ink.Fog)
+		var stat:=L.label(frame,STAT[selected],x,284,218,42,22,Ink.Fog)
 		UI.tip(stat,DETAIL[selected])
 		if _can_switch():
 			var note:="改用模组，保留一枚甲核" if use_core else "改用甲核，保留一份模组"
@@ -434,7 +438,7 @@ func _material(id: String, need: int, x: int, y: int) -> void:
 	if field_only:
 		var source:Array=Game.bit_source(Outfit.level(Game.s,"bit")+1)
 		var location:=L.label(frame,source[0],x+239,y,159,46,20,Ink.Gold,UI.RIGHT)
-		var detail:="装备防毒面具后，在毒沼采集琥珀。" if id=="antitoxin" else "击败%s，次日可再战。\n掉落物可升级钻头，也可用于修船。"%source[1]
+		var detail:="装备防毒面具后，在毒沼采集琥珀。" if id=="antitoxin" else "击败%s，次日可再战。\n掉落物可升级深层抗压罩，也可用于修船。"%source[1]
 		UI.tip(location,detail+"\n"+source[0]+"  非卖品")
 		UI.tip(icon,location.get_meta(&"hover_text"))
 		return

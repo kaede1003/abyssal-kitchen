@@ -10,14 +10,15 @@ const Traversal = preload("res://game/world/warden_traversal.gd")
 const LIMIT := 3
 const FIRST := 12
 const SHRINE_DEPTH:=80
-const RETREAT_DEPTH:=60
+const RETREAT_DEPTH:=24
 const SHRINE_HINT:="在地下 80 米以深的首领或裂隙遗迹吹响唤潮螺"
 const QUIET_HINT:="此间遗迹已归于沉寂，无法共鸣首领"
 const FORMING_TIME:=2.4
 const TIDE := Color("84f6e7")
 const RIFT_OUT := Color("7d6dff")
 const RIFT_IN := Color("59f7ff")
-const BREAK_AWAY := 4.5
+const BREAK_AWAY := 12.0
+const FLEE_DIST := 420.0
 const ESCAPE_TIP := "守卫正在追击，连按两次 4 可脱战"
 const ESCAPE_CONFIRM := "再按 4 脱战，不消耗唤潮螺"
 const RuinArt = preload("res://game/field/ruin_art.gd")
@@ -156,7 +157,7 @@ func summon(f) -> bool:
 func restore(f,m:Dictionary) -> bool:
 	if not enabled or not active.is_empty() or m.kind!="boss" or m.hp<=0:return false
 	# A pre-M18 save may contain a surprise encounter, even at the surface.
-	if not m.get("called",false) or minf(f.dive.actor.y,m.p.y)<RETREAT_DEPTH*f.dive.TILE:return false
+	if not m.get("called",false) or (not bool(m.get("rift_arena", false)) and f.dive.actor.y<RETREAT_DEPTH*f.dive.TILE):return false
 	if m.get("warden","")!="B014" and not Wardens.supported(m.get("warden","")):return false
 	active=m
 	m.merge({"brace_x":f.dive.actor.x,"brace_y":f.dive.actor.y,"brace_time":0.})
@@ -164,7 +165,7 @@ func restore(f,m:Dictionary) -> bool:
 	# Old clips may have been saved while a blink was pending. Re-enter
 	# at the saved position and continue walking from there.
 	m.field_lost=0.
-	m.merge({"field_chasing":false,"field_blocked":0.,"field_path":[],
+	m.merge({"field_chasing":false,"field_blocked":0.,"field_far":0.,"field_path":[],
 		"field_escape":0.,"field_pursuit":0.,"field_surface":0.})
 	Wyrm.initialize(m)
 	Shell.initialize(m)
@@ -247,6 +248,7 @@ func _arrive(f,m:Dictionary,p:Vector2) -> void:
 	m.forming_pulse=0.0
 	m.field_delay=FORMING_TIME
 	m.field_lost=0.
+	m.field_far=0.
 	m.cool=.35
 	m.state="idle"
 	m.wake=false
@@ -377,11 +379,15 @@ func tick(f,dt:float,in_vault:bool) -> void:
 	if d.hp<=0 or d.recovering:return
 	if not unlocked() and d.depth>=FIRST:grant(d)
 	if active.is_empty():return
-	if in_vault or _reserved(f):
+	var m := active
+	var is_rift := bool(m.get("rift_arena", false))
+	# Only check _reserved(f) before spawning a new boss (summon/enter_rift),
+	# NEVER silently despawn an actively engaged boss during combat.
+	if in_vault and not is_rift:
 		_leave(f)
 		return
-	var m := active
-	if not bool(m.get("rift_arena", false)) and minf(d.actor.y,m.p.y)<RETREAT_DEPTH*d.TILE:
+	# Do not despawn an engaged boss unless the player genuinely returned near the surface (< 24 * TILE).
+	if not is_rift and d.actor.y < RETREAT_DEPTH * d.TILE:
 		_leave(f)
 		d.hint("已甩开守卫")
 		return
@@ -394,7 +400,7 @@ func tick(f,dt:float,in_vault:bool) -> void:
 		if m.forming_pulse>=0.58 and m.forming>0.0:
 			m.forming_pulse=0.0
 			var frac:=clampf(m.forming/maxf(0.1,float(m.get("forming_total",FORMING_TIME))),0.0,1.0)
-			var col:=RIFT_IN if m.get("rift_arena",false) else TIDE
+			var col:=RIFT_IN if is_rift else TIDE
 			d.view.ring(m.p,col,20.0+54.0*frac,0.44)
 			d.view.burst(m.p,col,6,28.0)
 		if m.field_delay>0.:
@@ -406,7 +412,7 @@ func tick(f,dt:float,in_vault:bool) -> void:
 		m.hatch_wait=.35
 		m.cool=minf(float(m.cool),.35)
 		d.view.ring(m.p,Color("fff0ba"),64.0,0.62)
-		d.view.burst(m.p,RIFT_IN if m.get("rift_arena",false) else TIDE,20,66.0)
+		d.view.burst(m.p,RIFT_IN if is_rift else TIDE,20,66.0)
 		d.view.quake(1.8)
 		Sound.fx("roar")
 	_tremor(f,m,dt)
@@ -414,16 +420,20 @@ func tick(f,dt:float,in_vault:bool) -> void:
 	m.hurt=maxf(0,m.hurt-dt)
 	m.opening=maxf(0,m.get("opening",0.)-dt)
 	m.cool=maxf(0,m.cool-dt)
+	if not is_rift and m.p.distance_to(d.actor) > FLEE_DIST:
+		m.field_far = float(m.get("field_far", 0.0)) + dt
+		if float(m.field_far) >= BREAK_AWAY:
+			_leave(f)
+			d.hint("已甩开守卫")
+			return
+	else:
+		m.field_far = maxf(0.0, float(m.get("field_far", 0.0)) - dt * 2.0)
 	_chasing(f,m,dt)
 	if Traversal.breach(d,m,species,dt):
 		body.pose(d,m,dt)
 		return
 	if m.state=="idle":
 		_follow(f,m,dt)
-		if m.field_blocked>=BREAK_AWAY:
-			_leave(f)
-			d.hint("岩壁隔断了追击")
-			return
 		if not m.field_chasing and m.cool<=0.:
 			Wyrm.lock(m)
 			m.state="charge"
@@ -597,6 +607,75 @@ func paint_rift(c: CanvasItem, d, cam: Vector2, t: float) -> void:
 
 
 
+func _recover_position(d, m: Dictionary, dt: float) -> bool:
+	var cur_p: Vector2 = m.p
+	var actor_p: Vector2 = d.actor
+	var origin: Vector2i = d.tile_at(cur_p)
+	var is_rift: bool = bool(m.get("rift_arena", false))
+	var arena: Dictionary = Game.s.world.get("rift_arena", {}) if is_rift else {}
+	var best_p := Vector2.INF
+	var best_score := -INF
+	var cur_fits: bool = Route.fits(d, cur_p)
+	for dx in range(-7, 8):
+		for dy in range(-6, 7):
+			var cell := origin + Vector2i(dx, dy)
+			if cell.y < 2 or cell.y >= d.cave.depth or absi(cell.x) >= d.cave.half_width:
+				continue
+			if is_rift and not arena.is_empty():
+				if cell.x <= int(arena.x) or cell.x >= int(arena.x) + int(arena.w) - 1:
+					continue
+				if cell.y <= int(arena.y) or cell.y >= int(arena.y) + int(arena.h) - 1:
+					continue
+			if d.cave.solid(cell.x, cell.y):
+				continue
+			var cand: Vector2 = d.center_of(cell)
+			if not Route.fits(d, cand) or d.cave.fluid_at(cand) == "lava":
+				continue
+			var dist_actor: float = cand.distance_to(actor_p)
+			var dist_self: float = cand.distance_to(cur_p)
+			if dist_self < 2.0 and cur_fits:
+				continue
+			var score: float = -dist_actor - dist_self * 0.42
+			if cur_fits and bool(d.rope.clear(cur_p, cand, Route.HALF)):
+				score += 48.0
+			for ox in [-1, 1]:
+				if not d.cave.solid(cell.x + ox, cell.y):
+					score += 6.0
+			for oy in [-1, 1]:
+				if not d.cave.solid(cell.x, cell.y + oy):
+					score += 6.0
+			if score > best_score:
+				best_score = score
+				best_p = cand
+	if not best_p.is_finite():
+		return false
+	var speed: float = 155.0 if not cur_fits else 118.0
+	var next_p: Vector2 = cur_p.move_toward(best_p, speed * dt)
+	var can_step: bool = (not cur_fits) or (Route.fits(d, next_p) and bool(d.rope.clear(cur_p, next_p, Route.HALF)))
+	if not can_step and float(m.get("field_blocked", 0.0)) >= 0.75:
+		# Smoothly unsnag across a tight corner without despawning the boss.
+		can_step = true
+	if not can_step:
+		return false
+	var dir: Vector2 = cur_p.direction_to(best_p)
+	m.p = next_p
+	if absf(best_p.x - next_p.x) > 0.5:
+		m.facing = -1 if best_p.x < next_p.x else 1
+	elif absf(actor_p.x - next_p.x) > 0.5:
+		m.facing = -1 if actor_p.x < next_p.x else 1
+	if m.warden == "B014":
+		Borer._feed(m, next_p)
+		if not dir.is_zero_approx():
+			m.tilt = rotate_toward(m.tilt, dir.angle(), dt * 5.7)
+			if absf(cos(m.tilt)) > 0.2:
+				m.roll_sign = 1 if cos(m.tilt) > 0 else -1
+	if next_p.distance_squared_to(best_p) <= 16.0:
+		m.field_path = []
+		m.field_replan = 0.0
+		m.field_blocked = 0.0
+	return true
+
+
 func _follow(f,m:Dictionary,dt:float) -> void:
 	var d=f.dive
 	var goal:Vector2=Route.waypoint(d,m,dt) if m.field_chasing else d.actor
@@ -605,6 +684,7 @@ func _follow(f,m:Dictionary,dt:float) -> void:
 	m.field_floor=Route.floor_at(d,m.p)
 	if not goal.is_finite():
 		m.field_blocked+=dt
+		_recover_position(d,m,dt)
 		return
 	m.field_blocked=0.
 	if absf(goal.x-m.p.x)>.5:m.facing=-1 if goal.x<m.p.x else 1

@@ -11,6 +11,7 @@ const CarapaceArt = preload("res://game/world/warden_shell_art.gd")
 const Actions=preload("res://game/world/warden_actions.gd")
 const Reel=preload("res://game/world/warden_reel.gd")
 const Sickle=preload("res://game/world/warden_sickle.gd")
+const MonsterLive2D=preload("res://game/art/monster_live2d.gd")
 const KEEPER := "res://game/art/keepers/"
 const STEP := 4.2
 static var _cache := {}
@@ -411,14 +412,36 @@ static func _sample_pose(no:int,r:Skeleton,s:Dictionary,t:float,center:Vector2,f
 static func paint(c: CanvasItem, beast, center: Vector2, t: float, s: Dictionary, ink: Color) -> Array[Transform2D]:
 	var bones: Array[Transform2D] = []
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+	var gait_scale: float = float(s.get("gait", {}).get("scale", 1.0))
+	var q: float = clampf(float(s.get("q", 0.0)), 0.0, 1.0)
+	var strike_a: float = float(s.get("hit", 0.0))
+	var walk_a: float = float(s.get("walk", 0.0))
+	var hit_u: float = clampf((ink.r - 1.0) * 1.4, 0.0, 1.0) if ink.r > 1.15 else 0.0
+	var act := "idle"
+	if strike_a > 0.12:
+		act = "attack"
+	elif q > 0.02:
+		act = "windup"
+	elif walk_a > 0.15:
+		act = "move"
+	var facing: int = -1 if beast.face < 0.0 else 1
 	for no in group(beast.no):
-		var r := skeleton(no,s)
-		bones = solve(no,s,t,center,beast.face)
-		if no==2 and CarapaceArt.sealed(s):
-			CarapaceArt.turn(c,s.carapace,center,ink)
+		var r := skeleton(no, s)
+		bones = solve(no, s, t, center, beast.face)
+		if no == 2 and CarapaceArt.sealed(s):
+			CarapaceArt.turn(c, s.carapace, center, ink)
 			continue
-		if s.has("take") and Reel.draw(c,no,r,bones,s,center,beast.face,ink):continue
-		paint_layers(c,no,r,bones,s,t,ink)
+		var draw_center := center
+		if no in [11, 111] and s.has("gait"):
+			draw_center += twin_offsets(s.gait, beast.face)[0 if no == 11 else 1]
+		var sole_off := clampf((r.size.y - r.center.y * r.unit) * gait_scale, 38.0, 62.0)
+		var foot_pos := draw_center + Vector2(0.0, sole_off)
+		var base_h := 108.0 if no == 111 else (114.0 if no == 11 else 124.0)
+		var boss_h := clampf(base_h * gait_scale, 105.0, 135.0)
+		var boss_tint := Color.WHITE if hit_u > 0.01 else ink
+		if no == 111:
+			boss_tint = boss_tint * Color(0.84, 0.78, 1.0, 0.92)
+		MonsterLive2D.draw_monster(c, "boss", foot_pos, boss_h, facing, act, t, float(no) * 0.73, q, hit_u, boss_tint, false)
 	return bones
 
 

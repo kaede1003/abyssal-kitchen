@@ -115,7 +115,7 @@ func layer_name(y: int) -> String:
 	return "星核裂隙"
 
 
-func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionary, warden: String="") -> void:
+func _setup_prepare(planet_seed: int, planet_biome: int, local_day: int, state: Dictionary, warden: String = "") -> bool:
 	seed_id = planet_seed
 	biome = clampi(planet_biome, 0, 2)
 	day = local_day
@@ -126,33 +126,37 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 	var layout: Dictionary = state.get("continent", {})
 	continental = int(layout.get("version", 0)) == 1
 	var story: bool = layout.get("story", false)
-	var relief:Variant=layout.get("relief",0)
-	relief_seed=0
-	if continental and relief is int and relief>0 and relief<=99999999:
-		relief_seed=1+posmod(hash(Vector2i(relief,seed_id)),99999999)
-	laws={}
+	var relief: Variant = layout.get("relief", 0)
+	relief_seed = 0
+	if continental and relief is int and relief > 0 and relief <= 99999999:
+		relief_seed = 1 + posmod(hash(Vector2i(relief, seed_id)), 99999999)
+	laws = {}
 	law_sites.clear()
-	if continental and not story and state.get("journey",false) and int(state.get("law_seed",0))>0:
-		laws=Laws.profile(state.law_seed)
-	gravity=laws.get("gravity",392.0)
+	if continental and not story and state.get("journey", false) and int(state.get("law_seed", 0)) > 0:
+		laws = Laws.profile(state.law_seed)
+	gravity = laws.get("gravity", 392.0)
 	var size := dimensions(seed_id, story) if continental else Vector2i(WIDTH, DEPTH)
 	width = size.x
 	depth = size.y
 	half_width = width / 2
 	ceiling = depth - 24 if continental else CEILING
 	stops = docks(half_width)
-	Habitats.configure(seed_id, width, depth, story, layout.get("routes",0))
+	Habitats.configure(seed_id, width, depth, story, layout.get("routes", 0))
 	_grid.resize(width * (depth + 1))
 	_grid.fill("rock")
 	gate = Vector2i(vault_column(seed_id, continental), ceiling)
 	vault = gate + Vector2i(0, 8)
-	sluice=Sluice.new()
-	sluice.configure(self,state,warden)
+	sluice = Sluice.new()
+	sluice.configure(self, state, warden)
 	_rng.seed = hash(Vector2i(seed_id, biome))
 	var legacy := state.has("tunnels") or state.has("strata")
 	var old_profile := not continental and int(state.get("geology", 1 if legacy else 2)) == 1
 	state["geology"] = 1 if old_profile else 2
 	mainland = null
+	return old_profile
+
+
+func _setup_stage_carve(old_profile: bool) -> void:
 	if continental:
 		mainland = Land.new(self, Habitats.layers(seed_id).chart.beds)
 		mainland.shape(self)
@@ -162,15 +166,21 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 			_legacy_deposits()
 		_arrange_stops()
 	_make_vault()
+
+
+func _setup_stage_routes() -> void:
 	_support_lakes()
 	_anchor_fragments()
 	_weathering()
 	_cistern()
 	sites = Sites.new()
-	sites.setup(self, state)
+	sites.setup(self, _world)
 	if mainland != null:
 		mainland.connect_routes(self)
-	preload("res://game/field/life_habitat.gd").nurseries(self, state)
+	preload("res://game/field/life_habitat.gd").nurseries(self, _world)
+
+
+func _setup_stage_seams(old_profile: bool) -> void:
 	if not old_profile:
 		preload("res://game/world/seams.gd").new().generate(self)
 	if mainland != null:
@@ -178,23 +188,69 @@ func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionar
 		preload("res://game/world/loose_strata.gd").seed_beds(self)
 		sluice.shape(self)
 	hollows = []
-	if mainland != null and state.get("atlas",{}).get("gulf",false):
-		hollows = preload("res://game/world/wind_hollows.gd").generate(self,state)
-		preload("res://game/world/shoulder_seams.gd").distribute(self,state)
+	if mainland != null and _world.get("atlas", {}).get("gulf", false):
+		hollows = preload("res://game/world/wind_hollows.gd").generate(self, _world)
+		preload("res://game/world/shoulder_seams.gd").distribute(self, _world)
 	volume = Relief.new(_grid, width, gate, seed_id)
-	var saved: Dictionary = state.get("strata", {})
+
+
+func _setup_stage_physics_and_life(do_sync: bool = true) -> void:
+	var saved: Dictionary = _world.get("strata", {})
 	physics = Strata.new()
 	# The seed pod roots into the back wall, independent of the
 	# two harvestable side stones. Its anchor can still be drilled.
 	for site in law_sites:
-		if site.kind==Laws.BLOOM:
-			physics.mount[site.anchor.y*width+half_width+site.anchor.x]=true
+		if site.kind == Laws.BLOOM:
+			physics.mount[site.anchor.y * width + half_width + site.anchor.x] = true
 	physics.native_roots(self)
 	_restore(physics.protected_cells(saved))
 	physics.setup(self, saved)
 	sluice.prime(self)
 	_spawn_life()
-	sync_save()
+	if do_sync:
+		sync_save()
+
+
+func _report_progress(on_progress: Callable, pct: float, caption: String) -> void:
+	if on_progress.is_valid():
+		on_progress.call(pct, caption)
+
+
+func setup(planet_seed: int, planet_biome: int, local_day: int, state: Dictionary, warden: String="") -> void:
+	var old_profile := _setup_prepare(planet_seed, planet_biome, local_day, state, warden)
+	_setup_stage_carve(old_profile)
+	_setup_stage_routes()
+	_setup_stage_seams(old_profile)
+	_setup_stage_physics_and_life(true)
+
+
+func setup_async(planet_seed: int, planet_biome: int, local_day: int, state: Dictionary, warden: String = "",
+		tree: SceneTree = null, on_progress: Callable = Callable(), sync_after: bool = true) -> void:
+	var old_profile := _setup_prepare(planet_seed, planet_biome, local_day, state, warden)
+	_report_progress(on_progress, 0.15, "地层与溶洞雕琢...")
+	if tree != null:
+		await tree.process_frame
+	_setup_stage_carve(old_profile)
+	_report_progress(on_progress, 0.38, "湖泊与通道联通...")
+	if tree != null:
+		await tree.process_frame
+	_setup_stage_routes()
+	_report_progress(on_progress, 0.62, "矿脉与宝藏分布...")
+	if tree != null:
+		await tree.process_frame
+	_setup_stage_seams(old_profile)
+	_report_progress(on_progress, 0.82, "岩层稳定与生物群落...")
+	if tree != null:
+		await tree.process_frame
+	_setup_stage_physics_and_life(sync_after)
+	_report_progress(on_progress, 0.95, "视觉图集与视野初始化...")
+	if tree != null:
+		await tree.process_frame
+	if DisplayServer.get_name() != "headless" and _art == null:
+		_art = Artwork.new()
+	if sync_after:
+		_report_progress(on_progress, 1.0, "准备就绪！")
+
 
 
 func sync_save() -> void:

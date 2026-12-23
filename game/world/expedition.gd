@@ -30,6 +30,7 @@ var _dispatching:=false # DEV_REPLAY
 const Pad=preload("res://game/ui/controller.gd")
 var pad:Pad
 var cave := Caverns.new()
+var _cave_prebuilt := false
 var rope := Tether.new()
 var current:=preload("res://game/world/wind_current.gd").new()
 var debris:=preload("res://game/world/debris.gd").new()
@@ -84,6 +85,8 @@ var card := ""
 var aim := Vector2.RIGHT
 var drill_cell := NONE
 var drill_part := 0.0
+var tile_damage: Dictionary = {}
+var _tile_damage_kind: Dictionary = {}
 var firing := 0.0
 var invincible := 0.0
 var strike_cooldown := 0.0
@@ -190,11 +193,19 @@ static func tile_title(kind: String) -> String:
 	return Game.item_name(kind)
 
 
+func attach_prebuilt_cave(prebuilt: Caverns) -> void:
+	if prebuilt == null:
+		return
+	cave = prebuilt
+	_cave_prebuilt = true
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var s: Dictionary = Game.s
 	var world: Dictionary = s.world
-	cave.setup(Game.cave_seed(), int(s.biome), int(s.day), world, s.get("warden", ""))
+	if not _cave_prebuilt:
+		cave.setup(Game.cave_seed(), int(s.biome), int(s.day), world, s.get("warden", ""))
 	harvest.setup(self)
 	world.gate_x = cave.gate.x
 	world.gate_y = cave.gate.y
@@ -275,6 +286,13 @@ func _ready() -> void:
 	if hp <= 0.0:
 		show_card("death")
 	sync_save()
+	call_deferred("_maybe_story_dive_tutorial")
+
+
+func _maybe_story_dive_tutorial() -> void:
+	if finished or hp <= 0.0:
+		return
+	preload("res://game/ui/story_flow.gd").maybe_show_dive_tutorial(self)
 
 
 func sync_save() -> void:
@@ -479,6 +497,9 @@ func interact_bed(cell:Vector2i)->bool:
 
 
 func handle_back() -> bool:
+	var tut := get_node_or_null("TutorialMask")
+	if is_instance_valid(tut) and tut.has_method("handle_back"):
+		return tut.handle_back()
 	if finished or recovering:
 		return true
 	if card.is_empty() or card == "death":
@@ -529,7 +550,9 @@ func start_recall() -> void:
 	winch_speed = maxf(95.0, rope.length / 0.56)
 	climbing = true
 	firing = 0.0
+	_stash_drill_damage()
 	drill_cell = NONE
+	drill_part = 0.0
 	Sound.fx("rope")
 
 
@@ -606,12 +629,15 @@ func jet_tap() -> void:
 func _controls() -> Dictionary:
 	var left := Input.is_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
 	var right := Input.is_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
-	var up := Input.is_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	var w_up := Input.is_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_W)
+	var up := w_up or Input.is_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_UP)
+	var winch_up := w_up
 	var down := Input.is_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
 	if pad:
 		left=left or pad.move.x < -.35
 		right=right or pad.move.x > .35
 		up=up or pad.move.y < -.65
+		winch_up=winch_up or pad.move.y < -.65
 		down=down or pad.move.y > .65
 	var steer := int(right) - int(left)
 	var use_pointer := (pointer() - actor).normalized()
@@ -634,7 +660,8 @@ func _controls() -> Dictionary:
 			mine = Vector2(facing, 0)
 	# Down/S alone never digs: excavation is always an explicit player action
 	# (J / drill button / left mouse / pad drill). S only drops through rails.
-	return {"steer": steer, "down": down, "winch": up and mine.is_zero_approx(),
+	# Up Arrow (KEY_UP) never retracts the tether rope; only W / stick-up reels.
+	return {"steer": steer, "down": down, "winch": winch_up and mine.is_zero_approx(),
 		"mine": mine, "shot": shot, "assist": assist}
 
 
@@ -1252,8 +1279,22 @@ func find_tile(direction: Vector2) -> Vector2i:
 	return NONE
 
 
+func _stash_drill_damage() -> void:
+	if drill_cell != NONE and drill_part > 0.01 and cave.solid(drill_cell.x, drill_cell.y):
+		var cur_kind := cave.tile(drill_cell.x, drill_cell.y)
+		if _drill_material.is_empty() or cur_kind == _drill_material:
+			tile_damage[drill_cell] = clampf(drill_part, 0.0, 0.99)
+			_tile_damage_kind[drill_cell] = cur_kind
+
+
+func _clear_tile_damage(cell: Vector2i) -> void:
+	tile_damage.erase(cell)
+	_tile_damage_kind.erase(cell)
+
+
 func _cancel_drill_if_idle(mine: Vector2) -> void:
 	if mine.is_zero_approx() or firing > 0.0:
+		_stash_drill_damage()
 		drill_cell = NONE
 		drill_part = 0.0
 
@@ -1275,10 +1316,19 @@ func _drill(dt: float) -> void:
 				target=Vector2i(floori((actor.x+aim.x*reach)/TILE),field_kit.cap)
 	var kind:=cave.tile(target.x,target.y) if target!=NONE else ""
 	# A falling rock may replace a softer deposit under the same cursor.
-	if target!=drill_cell or kind!=_drill_material:
-		drill_cell=target
-		_drill_material=kind
-		drill_part=0.0
+	if target != drill_cell or kind != _drill_material:
+		if target != drill_cell:
+			_stash_drill_damage()
+		else:
+			_clear_tile_damage(target)
+		drill_cell = target
+		_drill_material = kind
+		if target != NONE and cave.solid(target.x, target.y):
+			if _tile_damage_kind.has(target) and _tile_damage_kind[target] != kind:
+				_clear_tile_damage(target)
+			drill_part = clampf(float(tile_damage.get(target, 0.0)), 0.0, 0.999)
+		else:
+			drill_part = 0.0
 	hover_cell=target
 	if target==NONE:return
 	var denied:bool=field_kit!=null and not field_kit.allows(self,target)
@@ -1287,6 +1337,7 @@ func _drill(dt: float) -> void:
 	impact.contact(self,target,kind,denied or sealed or duration<=0)
 	if denied or sealed or duration<=0:
 		drill_part=0.0
+		_clear_tile_damage(target)
 		if denied:return
 		if sealed:
 			hint("古门封印  ·  %d / 3" % int(Game.s.clues), 1.8)
@@ -1307,6 +1358,9 @@ func _drill(dt: float) -> void:
 		drill_cell = NONE
 		hover_cell = NONE
 		drill_part = 0.0
+	elif drill_part > 0.01:
+		tile_damage[target] = clampf(drill_part, 0.0, 0.99)
+		_tile_damage_kind[target] = kind
 
 
 func _excavate(cell: Vector2i, blast: bool, aim:=Vector2.ZERO) -> void:
@@ -1315,6 +1369,7 @@ func _excavate(cell: Vector2i, blast: bool, aim:=Vector2.ZERO) -> void:
 	var kind := cave.tile(cell.x, cell.y)
 	if cave.hardness(cell.x, cell.y) < 0 or (kind == "gate" and int(Game.s.clues) < 3):
 		return
+	_clear_tile_damage(cell)
 	var pos := center_of(cell)
 	if kind == "gate":
 		Sound.fx("seal")
@@ -1322,6 +1377,7 @@ func _excavate(cell: Vector2i, blast: bool, aim:=Vector2.ZERO) -> void:
 		cave.lift_pillars()
 		for x in range(cave.gate.x - 2, cave.gate.x + 3):
 			if cave.tile(x, cave.gate.y) == kind:
+				_clear_tile_damage(Vector2i(x, cave.gate.y))
 				cave.dig(x, cave.gate.y)
 				view.burst(center_of(Vector2i(x, cave.gate.y)), Color("ffd964"), 12, 68)
 	else:
@@ -1584,6 +1640,7 @@ func break_support(cell: Vector2i) -> bool:
 	if not cave.can_break_support(cell.x, cell.y):
 		return false
 	var kind := cave.tile(cell.x, cell.y)
+	_clear_tile_damage(cell)
 	cave.dig(cell.x, cell.y)
 	var p := center_of(cell)
 	if actor.distance_squared_to(p) < 236.0 * 236.0:
@@ -1706,6 +1763,10 @@ func _step_terrain(dt: float) -> void:
 	_step_drops(dt)
 	if cave.get("sites") != null:
 		cave.get("sites").tick(self,dt)
+	if not tile_damage.is_empty():
+		for dmg_cell: Vector2i in tile_damage.keys():
+			if not cave.solid(dmg_cell.x, dmg_cell.y):
+				_clear_tile_damage(dmg_cell)
 	if events.is_empty():
 		return
 	var settled := false
@@ -1722,22 +1783,26 @@ func _step_terrain(dt: float) -> void:
 		var heavy := kind == "dense"
 		match e[0]:
 			"crack":
+				_clear_tile_damage(cell)
 				opened = true
 				if near and dust < 24:
 					dust += 1
 					view.burst(p + Vector2(0, 7), Color("e7c58d"), 3, 23.0)
 					breaking = true
 			"fall":
+				_clear_tile_damage(cell)
 				if flora:
 					flora.crush(self, cell)
 				debris.contact(self,cell,kind,p,e[3])
 			"steam","fume":
+				_clear_tile_damage(cell)
 				settled=true
 			"splash":
 				if near:
 					debris.plume(p,kind,true,e[3])
 					if not landing:Sound.fx("splash")
 			"land":
+				_clear_tile_damage(cell)
 				settled = settled or heavy or kind=="sand"
 				if near:
 					landing = true

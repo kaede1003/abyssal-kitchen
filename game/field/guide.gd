@@ -338,7 +338,7 @@ func _heading(c: Control) -> void:
 	Pen.line(c,Vector2(166,558),Vector2(698,558),Color("a76d3a66"),1.4)
 	Pen.line(c,Vector2(227,107),Vector2(358,104),Color("af623296"),1.4)
 	var h := int(Game.s.get("look",0))
-	c.draw_texture_rect_region(Pen.FACE,Rect2(389,62,59,49),Rect2(h%16*128+28,h/16*112+5,66,55))
+	Pen.draw_portrait(c, Vector2(418.5, 86.5), 25.0, h)
 	for i in 3:
 		Pen.line(c,Vector2(449,77)+Vector2(0,i*4),Vector2(455+i%2*6,69+i*8),Pen.CORAL)
 

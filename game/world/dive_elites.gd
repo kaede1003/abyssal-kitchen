@@ -175,6 +175,7 @@ static func strike(f,m:Dictionary)->void:
 
 
 static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
+	if m.state!="strike":return
 	if m.pattern in Hunt.SKILLS:
 		Hunt.warning(f,c,m,t)
 		return
@@ -182,7 +183,6 @@ static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
 		Salvo.paint(f,c,m,t)
 		return
 	var cam:Vector2=f.dive.view.cam
-	if m.state!="strike":return
 	var u:=clampf(1.0-m.timer/maxf(0.01,m.duration),0,1)
 	var tint:=Color(HOMES[m.elite][3]) if m.elite else HONEY
 	for line in lanes(f,m):
@@ -203,7 +203,8 @@ static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
 static func crest(c:CanvasItem, p:Vector2, t:float, m:Dictionary)->void:
 	Anchor.draw(c,p,m)
 	Forms.crest(c,p,t,m)
-	var at:=p-Vector2(0,25)
+	var head_lift := 56.0 if m.kind == "crab" else (62.0 if m.kind == "mole" else 64.0)
+	var at:=p-Vector2(0,head_lift)
 	var tone:=Color(HOMES[m.elite][3])
 	var top:=at+Vector2(0,-8+1.1*sin(t*3))
 	var crown:=PackedVector2Array([top+Vector2(-5,2),top+Vector2(-7,-4),top+Vector2(-3,-2),top+Vector2(0,-7),top+Vector2(3,-2),top+Vector2(7,-4),top+Vector2(5,2)])

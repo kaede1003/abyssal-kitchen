@@ -2,6 +2,7 @@ extends Node2D
 ## Reuse the original layered anatomy at the original 4x atlas density.
 ## All transforms and particles depend only on the simulation snapshot.
 const Beast=preload("res://game/art/cast_beasts.gd")
+const MonsterLive2D=preload("res://game/art/monster_live2d.gd")
 const Mole=preload("res://game/world/dive_mole.png")
 const Native=preload("res://game/world/planet_fauna.gd")
 const Hound=preload("res://game/world/shadow_hound.gd")
@@ -50,52 +51,29 @@ func place(body:Dictionary,point:Vector2)->void:
 	queue_redraw()
 
 
-func _v23_corpse(xf:Transform2D,kind:String,fold:float,twitch:float)->void:
-	# Strict 1:1 alive-to-dead scale parity for EVERY species — ZERO shrinking on death!
-	var strip:Texture2D = Beast.strip_for(kind)
-	var sz:float = float(Beast.SPECIES_SIZE.get(kind, 28.0))
-	var yoff:float = float(Beast.SPECIES_YOFF.get(kind, 0.92))
-	var frame := 0
-	if kind in ["slime", "golem", "hound", "mole", "gecko"]:
-		# Transition cleanly from Hurt recoil (frame 4) -> Full-size Defeated pose (frame 5)
-		frame = 4 if fold < 0.30 else 5
-	var wob := twitch * 0.04
-	draw_set_transform_matrix(xf * Transform2D(wob, Vector2.ZERO))
-	draw_texture_rect_region(strip, Rect2(-sz * 0.5, -sz * yoff, sz, sz), Rect2(float(frame) * 280.0, 0.0, 280.0, 280.0), ink)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-
-
 func _pose()->void:
-	var s:float=event.scale
 	var t:float=event.age
 	var kind:String=event.kind
-	var fold:=smoothstep(.035,.48,t)
-	var twitch:=sin(27.*t)*(1.-smoothstep(.03,.52,t))
-	twitch+=.18*sin(34.*t)*smoothstep(.53,.62,t)*(1.-smoothstep(.62,.90,t))
-	var recoil:=sin(PI*clampf(t/.15,0.,1.))
-	var has_defeated_frame := kind in ["slime", "golem", "hound", "mole", "gecko"]
-	# Dedicated defeated-pose strips settle cleanly upright/on-side on the cave floor at 100% scale;
-	# crab & moth tumble smoothly onto their shell/side at 100% scale (ZERO shrinking!).
-	var angle:float = 0.0
-	if has_defeated_frame:
-		angle = clampf(event.turn, -1.0, 1.0) * 0.16 * (1.0 - fold)
-	else:
-		angle = event.turn * (smoothstep(.045, .42 if event.heavy else .53, t) - .055 * recoil)
-	if not motion:
-		angle = 0.0 if has_defeated_frame else event.turn
-		twitch = 0.0
-		fold = 1.0
-		recoil = 0.0
+	var fold:=smoothstep(.035,.48,t) if motion else 1.0
+	var twitch:=sin(27.*t)*(1.-smoothstep(.03,.52,t)) if motion else 0.0
+	twitch+=.18*sin(34.*t)*smoothstep(.53,.62,t)*(1.-smoothstep(.62,.90,t)) if motion else 0.0
 	var root:=Vector2(0.,event.radius)
-	var feet:=root
-	if not has_defeated_frame:
-		var offset:=root-Vector2(0.,(lerpf(8.,event.pivot,fold)+1.45*sin(PI*fold))*s)
-		feet=offset+Vector2(0.,8.*s).rotated(angle)
 	if kind in Native.KINDS:
-		Native.body(self,feet,kind,event.side,angle,s,ink)
-	else:
-		var xf:=Transform2D(angle,Vector2(s*event.side,s),0.,feet)
-		_v23_corpse(xf,kind,fold,twitch)
+		var recoil:=sin(PI*clampf(t/.15,0.,1.)) if motion else 0.0
+		var angle:float=event.turn*(smoothstep(.045,.53,t)-.055*recoil) if motion else event.turn
+		var s:float=event.scale
+		var offset:=root-Vector2(0.,(lerpf(8.,event.pivot,fold)+1.45*sin(PI*fold))*s)
+		var feet:=offset+Vector2(0.,8.*s).rotated(angle)
+		Native.body(self,feet,kind,event.side,angle,s,ink,0.0,"dead")
+		return
+	# Strict 1:1 alive-to-dead height parity via MonsterLive2D (ZERO shrinking, full Elite scale preserved!)
+	var is_elite:=int(event.get("elite",0))>0
+	var h:float=MonsterLive2D.world_height(kind,is_elite)
+	var seed_val:float=float(event.get("seed",0))*0.13
+	var act:="hit" if (motion and fold<0.22) else "dead"
+	var hit_u:=(1.0-fold/0.22)*0.65 if act=="hit" else 0.0
+	var wob:=Vector2(twitch*1.2,0.0) if motion else Vector2.ZERO
+	MonsterLive2D.draw_monster(self,kind,root+wob,h,int(event.side),act,t,seed_val,0.0,hit_u,ink,is_elite)
 
 
 func _dust(at:Vector2,age:float,r:float,col:Color,underwater:bool)->void:
@@ -136,7 +114,7 @@ func _weather()->void:
 func _crown()->void:
 	var u:=smoothstep(.02,.52,event.age) if motion else 1.
 	var sign_x:=signf(event.turn)
-	var p:=Vector2(sign_x*event.radius*1.69*u,lerpf(-29.,event.radius-5.65,u)-sin(u*PI)*10.)
+	var p:=Vector2(sign_x*event.radius*1.69*u,lerpf(-54.,event.radius-5.65,u)-sin(u*PI)*10.)
 	var xf:=Transform2D(sign_x*(.08+u*1.06),p)
 	var alpha:=1.-smoothstep(.36,.93,erosion)
 	if alpha<=0.:return

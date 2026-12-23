@@ -17,6 +17,7 @@ extends Node
 const ChefLive2D = preload("res://game/art/chef_live2d.gd")
 const VisitorLive2D = preload("res://game/art/visitor_live2d.gd")
 const GuardLive2D = preload("res://game/art/guard_live2d.gd")
+const MonsterLive2D = preload("res://game/art/monster_live2d.gd")
 const Cast = preload("res://game/art/cast.gd")
 const CastBeasts = preload("res://game/art/cast_beasts.gd")
 const ShopArt = preload("res://game/art/shop_art.gd")
@@ -26,6 +27,7 @@ const Outfit = preload("res://game/core/outfit.gd")
 const Gems = preload("res://game/world/gems.gd")
 const Arsenal = preload("res://game/world/arsenal.gd")
 const SurfaceWorld = preload("res://game/world/surface_world.gd")
+const StoryFlow = preload("res://game/ui/story_flow.gd")
 const UI = preload("res://game/ui/ui.gd")
 
 const VIEW_W := 1440.0
@@ -433,13 +435,47 @@ func _stage_01_title_settings_credits() -> void:
 # ==============================================================================
 func _stage_02_camp_movement_dial_npcs() -> void:
 	_stage = "02_camp_core"
-	print("\n=== STAGE 2: Camp Exploration / Dial / Rain / NPCs / Hazards ===")
-	await _frames(10)
-	await _clear_camp_overlays()
+	print("\n=== STAGE 2: Camp Exploration / Comic / Tutorial / Dial / Rain / NPCs ===")
+	await _frames(12)
 	var camp: Control = main.screen
+	# Round-3 check: verify Day-1 Story Comic & Spotlight Tutorial trigger and dismiss cleanly via buttons!
+	if is_instance_valid(camp.overlay) and str(camp.modal_id) == "story_comic":
+		_record("outer", true, "Day 1 fresh Story save triggers Chapter 1 Story Comic cleanly")
+		await _snap("04b_story_comic", "outer")
+		var cskip := _find_by_name(camp.overlay, "ComicSkipBtn")
+		if cskip:
+			await _click_node(cskip)
+		else:
+			await _tap(KEY_ESCAPE)
+		await _frames(10)
+	if is_instance_valid(camp.overlay) and str(camp.modal_id) == "tutorial_mask":
+		_record("outer", true, "First-time Camp Spotlight Tutorial chains cleanly after Chapter 1 Comic")
+		await _snap("04c_tutorial_mask", "outer")
+		var tskip := _find_by_name(camp.overlay, "TutorialSkipBtn")
+		if tskip:
+			await _click_node(tskip)
+		else:
+			await _tap(KEY_ESCAPE)
+		await _frames(10)
+	await _clear_camp_overlays()
 	_record("stability", not get_tree().paused and not is_instance_valid(camp.overlay), "Camp ready and unpaused")
 	_audit_ui("02_camp_hud")
 	await _snap("05_camp_idle", "gameplay")
+
+	# Round-3 check: verify Camp NPC queue never overlaps across rapid simulated arrivals/repacks!
+	var sim_mgr := SurfaceWorld.create_visitor_manager(Game.cave_seed(), 1)
+	var npc_overlap := false
+	for _tk in 600:
+		SurfaceWorld.tick_visitors(sim_mgr, 0.25, 0.0, "")
+		var standing: Array = []
+		for vv in sim_mgr.get("visitors", []):
+			if str(vv.get("state", "")) in ["waiting", "greet", "bye"]:
+				standing.append(float(vv.get("x", 0.0)))
+		for a_i in standing.size():
+			for b_i in range(a_i + 1, standing.size()):
+				if absf(standing[a_i] - standing[b_i]) < 2.8:
+					npc_overlap = true
+	_record("animation", not npc_overlap, "Camp visiting NPCs maintain >= 2.8 separation with zero overlap across 150s sim")
 
 	# Check clock sync between top-left HUD and Celestial Dial & no numeric speed labels
 	var numeric_speed := _find(camp, func(c: Control): return c is Button and str((c as Button).text) in ["1x", "2x", "×1", "×2", "1×", "2×"])
@@ -692,6 +728,9 @@ func _stage_05_workshop_warehouse_logic() -> void:
 	_audit_ui("05_workshop_gear", ws)
 	var stray_swap := _find_by_name(ws, "Swap")
 	_record("ui", stray_swap == null, "Workshop bottom bar removes redundant Swap weapon button")
+	var ws_outfit_btn := _find_by_name(ws, "Outfit")
+	var ws_dup_upgrade := _find_by_name(ws, "Upgrade")
+	_record("ui", ws_outfit_btn != null and ws_dup_upgrade == null, "Workshop Tab 0 is Character Profile (no duplicate gear upgrade button)")
 	await _snap("15_workshop_gear", "outer")
 
 	# Tab 1: Diner upgrades
@@ -917,6 +956,11 @@ func _stage_09_explore_journal_starmap_gating() -> void:
 		var stray_prev := _find_by_name(camp.overlay, "DistrictPrev")
 		var stray_next := _find_by_name(camp.overlay, "DistrictNext")
 		_record("ui", stray_prev == null and stray_next == null, "Explore Hub removes < / > district quick-switch arrows")
+		var p1 := _find_by_name(camp.overlay, "Pillar_chart")
+		var p2 := _find_by_name(camp.overlay, "Hub_book")
+		var p3 := _find_by_name(camp.overlay, "Hub_field_build")
+		var p4 := _find_by_name(camp.overlay, "Hub_medals")
+		_record("ui", p1 != null and p2 != null and p3 != null and p4 != null, "Explore Hub consolidates scattered tools into 4 clear thematic pillars")
 		await _snap("26_explore_hub", "outer")
 		await _tap(KEY_ESCAPE)
 		await _frames(6)
@@ -958,11 +1002,11 @@ func _stage_09_explore_journal_starmap_gating() -> void:
 
 
 # ==============================================================================
-# STAGE 10: Underground Dive — Move, Manual Dig, Lateral Reach, Combat, ALL HUD Controls
+# STAGE 10: Underground Dive — Async Loader, Move, Persistent Cracks, Up-Arrow, Combat, HUD
 # ==============================================================================
 func _stage_10_dive_exploration_combat_hud() -> void:
 	_stage = "10_dive"
-	print("\n=== STAGE 10: Underground Dive / Manual Dig / Lateral / Combat / HUD ===")
+	print("\n=== STAGE 10: Underground Dive / Loader / Cracks / No-Up-Winch / Combat / HUD ===")
 	var camp: Control = main.screen
 	var dive_btn := _find_by_name(camp, "DiveBtn")
 	_record("gameplay", dive_btn != null, "Camp has DiveBtn")
@@ -970,12 +1014,30 @@ func _stage_10_dive_exploration_combat_hud() -> void:
 		await _click_node(dive_btn)
 	else:
 		await _tap(KEY_ENTER)
-	var ok := await _wait_phase("dive", 360)
+	# Round-3 check: capture themed Async DiveLoader progress overlay!
+	var saw_loader := false
+	for _lw in 24:
+		await get_tree().process_frame
+		if is_instance_valid(main) and main.changing:
+			saw_loader = true
+			await _snap("27c_dive_loader", "gameplay")
+			break
+	_record("stability", saw_loader, "Async DiveLoader progress overlay displays during dive generation")
+	var ok := await _wait_phase("dive", 420)
 	_record("stability", ok, "Dive loads via DiveBtn click")
 	if not ok:
 		return
 	await _frames(15)
 	var exp: Control = main.screen
+	# Dismiss first-time Dive Spotlight Tutorial cleanly if present!
+	var dtut := exp.get_node_or_null("TutorialMask")
+	if is_instance_valid(dtut):
+		var tskip := _find_by_name(dtut, "TutorialSkipBtn")
+		if tskip:
+			await _click_node(tskip)
+		else:
+			await _tap(KEY_ESCAPE)
+		await _frames(8)
 	_audit_ui("10_dive_hud", exp)
 	await _snap("28_dive_start", "gameplay")
 
@@ -994,16 +1056,29 @@ func _stage_10_dive_exploration_combat_hud() -> void:
 	var y1: float = exp.actor.y
 	_record("gameplay", absf(y1 - y0) < 3.0, "Holding S alone never auto-digs (y %.1f -> %.1f)" % [y0, y1])
 
+	# Round-3 check: partial tile damage persists after releasing J+S!
+	await _hold2(KEY_J, KEY_S, 8)
+	await _frames(6)
+	var td_map: Dictionary = exp.get("tile_damage") if exp.get("tile_damage") is Dictionary else {}
+	var persisted_dmg: bool = td_map.size() > 0 or float(exp.actor.y) > y1 + 4.0
+	_record("gameplay", persisted_dmg, "Stopping drill retains partial tile crack damage (cracked=%d)" % td_map.size())
+
 	# Active digging with J + S
 	await _hold2(KEY_J, KEY_S, 32)
 	var y2: float = exp.actor.y
 	await _snap("29_dive_digging", "gameplay")
 	_record("gameplay", y2 > y1 + 8.0, "Holding J + S actively drills downward (y %.1f -> %.1f)" % [y1, y2])
 
-	# Bit depth gating check: Lv0 bit cap = 48 tiles (240m) must reject drilling at y=55
+	# Round-3 check: pressing KEY_UP must NEVER winch/retract rope!
+	var y_up0: float = exp.actor.y
+	await _hold(KEY_UP, 14)
+	var up_climbing: bool = bool(exp.get("climbing"))
+	_record("gameplay", not up_climbing and float(exp.actor.y) >= y_up0 - 6.0, "Up-Arrow key does NOT retract rope (climbing=%s, y %.1f -> %.1f)" % [str(up_climbing), y_up0, float(exp.actor.y)])
+
+	# Bit depth gating check: Lv0 深层抗压罩 cap = 48 tiles (240m) must reject drilling at y=55
 	if exp.field_kit:
 		var blocked_deep: bool = not exp.field_kit.allows(exp, Vector2i(0, 55), true)
-		_record("logic", blocked_deep, "Lv0 drill bit blocks excavating past 240m depth cap")
+		_record("logic", blocked_deep, "Lv0 Deep Pressure Shield blocks excavating past 240m depth cap")
 
 	# Unrestricted lateral exploration check (zero pullback!)
 	var cave = exp.cave
@@ -1204,10 +1279,13 @@ func _stage_11_night_diner_guard_settlement() -> void:
 # ==============================================================================
 func _stage_12_progression_balance_audit() -> void:
 	_stage = "12_balance_logic"
-	print("\n=== STAGE 12: Progression, Balance & Anti-Exploit Audit ===")
+	print("\n=== STAGE 12: Progression, Balance, Story Gates & Dish Mastery Audit ===")
 	Game.new_game("story")
+	Game.s.comics_seen = ["ch1_call"]
+	Game.s.tutorial_done = true
 	Game.go("base")
 	await _wait_phase("base", 180)
+	await _clear_camp_overlays()
 	# 1. Starting resources cannot immediately max out gear or beat the game
 	_record("logic", int(Game.s.credits) <= 60, "Day 1 starting credits reasonable (%d)" % int(Game.s.credits))
 	_record("logic", int(Game.s.gear.rope) == 1 and int(Game.s.gear.drill) == 1 and Outfit.level(Game.s, "bit") == 0,
@@ -1222,17 +1300,33 @@ func _stage_12_progression_balance_audit() -> void:
 		"Rope depth curve scales cleanly to 2000m gate (%d/%d/%d/%d m vs gate %d m)" % [r1, r2, r3, r4, gate_m])
 	# 3. Cannot trigger Day 1 story repair without clues/cores
 	_record("logic", not Game.repair(), "Story hull repair blocked on Day 1 without clues/materials")
-	# 4. Cannot bypass bit cap to reach 1880m gate on Day 1
+	# 4. Cannot bypass Deep Pressure Shield cap to reach 1880m gate on Day 1
 	var bit0_m := Game.depth_meters(Outfit.LIMIT[0])
-	_record("logic", bit0_m < gate_m * 0.25, "Day 1 bit cap (%d m) prevents rushing 1880m endgame gate" % bit0_m)
+	_record("logic", bit0_m < gate_m * 0.25, "Day 1 Deep Pressure Shield cap (%d m) prevents rushing 1880m gate" % bit0_m)
+	# 5. Round-3: Story Mode locks Rope Lv2 behind Old Friend commission until delivered!
+	Game.s.credits = 500
+	Game.give("stone", 10)
+	Game.give("ore", 10)
+	var locked_before := not Game.upgrade_lock_reason("rope").is_empty() and not Game.can_upgrade("rope")
+	_record("logic", locked_before, "Story Mode locks Rope Lv2 behind Old Friend Signal Commission even with ample materials")
+	Game.give("crystal", 2)
+	var delivered := Game.deliver_story_quest("story_rope_lv2")
+	var unlocked_after := delivered and Game.upgrade_lock_reason("rope").is_empty() and Game.can_upgrade("rope")
+	_record("logic", unlocked_after, "Delivering Signal Core story commission unlocks Rope Lv2 blueprint")
+	# 6. Round-3: Dish Mastery level scaling (Lv1 -> Lv5)
+	_record("logic", Game.dish_level("soup") == 1, "Fresh dish starts at Mastery Lv1")
+	Game.s.dish_cooked["soup"] = 16
+	_record("logic", Game.dish_level("soup") == 4, "Cooking 16 bowls raises Dish Mastery to Lv4")
+	# 7. Round-3: Protection 'bit' cleanly reframed as 深层抗压罩
+	_record("ui", str(Outfit.LABEL.get("bit", "")) == "深层抗压罩", "Protection 'bit' reframed cleanly as 深层抗压罩")
 
 
 # ==============================================================================
-# STAGE 13: Zoomed Rig & Animation Visual Audit Sheet (Chef + All 6 NPCs + Guard)
+# STAGE 13: Zoomed Rig, MonsterLive2D, Portrait & Visual Audit Sheets
 # ==============================================================================
 func _stage_13_rig_visual_audit_sheet() -> void:
 	_stage = "13_rig_audit"
-	print("\n=== STAGE 13: Zoomed Rig Visual Audit Sheet ===")
+	print("\n=== STAGE 13: Zoomed Rig & MonsterLive2D Visual Audit Sheets ===")
 	var host := RigCanvas.new()
 	host.size = Vector2(VIEW_W, VIEW_H)
 	host.z_index = 200
@@ -1257,70 +1351,61 @@ func _stage_13_rig_visual_audit_sheet() -> void:
 	host.queue_free()
 	await _frames(2)
 
-	# Sheet 38: Round-2 Focused Audit Sheet (7 Monsters Alive vs Dead 1:1 + Abyssal Shop + Stir-Fry Wrist + Sous Hat + Guard Hit-React)
-	var kinds := ["crab", "bat", "slime", "golem", "hound", "mole", "gecko"]
-	var strip_ok := true
+	# Sheet 38: Round-3 Live2D Monster Scale/Windup/1:1 Dead + Shop + 6-Coat Portraits + Goggles-Free Sous-Chef
+	var kinds := ["crab", "bat", "slime", "golem", "hound", "mole", "gecko", "boss"]
+	var rig_ok := true
 	for k in kinds:
-		var st := CastBeasts.strip_for(k)
-		if st == null or int(st.get_size().x) != 1680 or int(st.get_size().y) != 280:
-			strip_ok = false
-	_record("animation", strip_ok, "All 7 cavern monster species backed by 6-frame 1680x280 strips")
+		if not MonsterLive2D.has_rig(k):
+			rig_ok = false
+		if k != "boss" and MonsterLive2D.world_height(k, false) < 40.0:
+			rig_ok = false
+	_record("animation", rig_ok and MonsterLive2D.world_height("boss", false) >= 105.0,
+		"All 8 species backed by MonsterLive2D scaled-up skeletal rigs (normal >= 40px, boss >= 105px)")
 
 	var ms_host := RigCanvas.new()
 	ms_host.size = Vector2(VIEW_W, VIEW_H)
 	ms_host.z_index = 200
 	ms_host.cb = func(c: CanvasItem):
 		c.draw_rect(Rect2(0, 0, VIEW_W, VIEW_H), Color("111826"))
-		c.draw_line(Vector2(0, 395), Vector2(VIEW_W, 395), Color("3c5472"), 2.0)
-		# Top Row: 7 cavern monsters — Alive (upper) vs Dead 1:1 (lower, exact same 3.2x scale!)
-		c.draw_string(UI.FONT, Vector2(20, 26), "ALL 7 MONSTERS — ALIVE (TOP) vs DEAD 1:1 FULL-SIZE DEFEATED POSE (BOTTOM)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffd984"))
+		c.draw_line(Vector2(0, 412), Vector2(VIEW_W, 412), Color("3c5472"), 2.0)
+		c.draw_string(UI.FONT, Vector2(20, 26), "ALL 8 MONSTER LIVE2D RIGS — WINDUP (TOP) vs 1:1 FULL-SIZE DEAD (BOTTOM)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffd984"))
 		for i in kinds.size():
 			var k: String = kinds[i]
-			var cx := 105.0 + float(i) * 204.0
-			c.draw_rect(Rect2(cx - 94.0, 36.0, 188.0, 346.0), Color("172234"))
-			c.draw_rect(Rect2(cx - 94.0, 36.0, 188.0, 346.0), Color("314a66"), false, 1.5)
-			c.draw_line(Vector2(cx - 82.0, 198.0), Vector2(cx + 82.0, 198.0), Color("4f7496"), 1.2)
-			c.draw_line(Vector2(cx - 82.0, 346.0), Vector2(cx + 82.0, 346.0), Color("4f7496"), 1.2)
-			c.draw_string(UI.FONT, Vector2(cx - 86.0, 56.0), k.to_upper() + "  (sz=%d)" % int(CastBeasts.SPECIES_SIZE[k]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("8be6d5"))
-			# Alive frame (3.2x)
-			Cast.beast(c, Vector2(cx, 198.0), 0.35, k, 1, "walk", 3.2)
-			# Dead full-size frame (exact same 3.2x scale!)
-			var strip := CastBeasts.strip_for(k)
-			var sz: float = float(CastBeasts.SPECIES_SIZE[k]) * 3.2
-			var yoff: float = float(CastBeasts.SPECIES_YOFF[k])
-			var dframe := 5 if k in ["slime", "golem", "hound", "mole", "gecko"] else 0
-			var dxf := Transform2D(0.0 if dframe == 5 else PI, Vector2(cx, 346.0 if dframe == 5 else 346.0 - sz * 0.42))
-			c.draw_set_transform_matrix(dxf)
-			c.draw_texture_rect_region(strip, Rect2(-sz * 0.5, -sz * yoff, sz, sz), Rect2(float(dframe) * 280.0, 0.0, 280.0, 280.0), Color("d0c8da"))
-			c.draw_set_transform_matrix(Transform2D.IDENTITY)
+			var cx := 94.0 + float(i) * 178.0
+			c.draw_rect(Rect2(cx - 82.0, 36.0, 164.0, 362.0), Color("172234"))
+			c.draw_rect(Rect2(cx - 82.0, 36.0, 164.0, 362.0), Color("314a66"), false, 1.5)
+			c.draw_line(Vector2(cx - 72.0, 212.0), Vector2(cx + 72.0, 212.0), Color("4f7496"), 1.2)
+			c.draw_line(Vector2(cx - 72.0, 376.0), Vector2(cx + 72.0, 376.0), Color("4f7496"), 1.2)
+			var wh := MonsterLive2D.world_height(k, false)
+			c.draw_string(UI.FONT, Vector2(cx - 74.0, 56.0), k.to_upper() + " (%dpx)" % int(wh), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("8be6d5"))
+			var draw_h := clampf(wh * 2.15, 86.0, 132.0)
+			MonsterLive2D.draw_monster(c, k, Vector2(cx, 212.0), draw_h, 1, "windup", 0.55, float(i), 0.85, 0.0, Color.WHITE, false)
+			MonsterLive2D.draw_monster(c, k, Vector2(cx, 376.0), draw_h, 1, "dead", 0.55, float(i), 0.0, 0.0, Color.WHITE, false)
 		# Bottom Left: Redesigned Abyssal Cavern Shop (Intact & Broken)
-		c.draw_rect(Rect2(16, 408, 466, 386), Color("0d1624"))
-		c.draw_rect(Rect2(16, 408, 466, 386), Color("3c5978"), false, 1.5)
-		c.draw_string(UI.FONT, Vector2(28, 434), "ABYSSAL CAVERN SHOP (INTACT / BROKEN)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd984"))
-		c.draw_rect(Rect2(24, 738, 450, 48), Color("1e2636"))
+		c.draw_rect(Rect2(16, 424, 466, 370), Color("0d1624"))
+		c.draw_rect(Rect2(16, 424, 466, 370), Color("3c5978"), false, 1.5)
+		c.draw_string(UI.FONT, Vector2(28, 448), "ABYSSAL CAVERN SHOP (INTACT / BROKEN)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd984"))
+		c.draw_rect(Rect2(24, 742, 450, 44), Color("1e2636"))
 		var shop_art := ShopArt.new()
-		shop_art.draw(c, Vector2(142, 742), 0, 1.2, 1.32, -1.0)
-		shop_art.draw(c, Vector2(362, 742), 0, 1.2, 1.32, 0.85)
-		# Bottom Center: Chef Stir-Fry Wrist Zoom (Phase 1 Stir & Phase 2 Peak Toss)
-		c.draw_rect(Rect2(496, 408, 448, 386), Color("161d2c"))
-		c.draw_rect(Rect2(496, 408, 448, 386), Color("3c5978"), false, 1.5)
-		c.draw_string(UI.FONT, Vector2(508, 434), "STIR-FRY WRIST LOCK (PHASE 1 / PEAK TOSS)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd984"))
-		ChefLive2D.draw_kitchen_chef(c, Vector2(592, 766), 0.72, 0, true, 2.60, true)
-		ChefLive2D.draw_kitchen_chef(c, Vector2(792, 766), 2.52, 0, true, 2.60, true)
-		# Bottom Right: Sous-Chef Pixel Toque Above Goggles + Guard Striking Guest Hit-React
-		c.draw_rect(Rect2(958, 408, 466, 386), Color("171f2e"))
-		c.draw_rect(Rect2(958, 408, 466, 386), Color("3c5978"), false, 1.5)
-		c.draw_string(UI.FONT, Vector2(970, 434), "SOUS PIXEL HAT & GUARD HIT-REACTION", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd984"))
-		# Sous-Chef zoomed 2x with pixel hat seated snugly above goggles
-		var sh_p := Vector2(1070.0, 756.0)
-		VisitorLive2D.draw_visitor(c, "quest_courier", sh_p, 210.0, -1, "greet", 0.5, 0.8, -0.5, 0.0, Color.WHITE, true, -1.0, true)
-		var sh_sz := DiningRoom.SOUS_HAT.get_size() * 0.76
-		c.draw_set_transform_matrix(Transform2D(-0.04, Vector2(-1.0, 1.0), 0.0, sh_p + Vector2(6.0, -183.0)))
-		c.draw_texture_rect(DiningRoom.SOUS_HAT, Rect2(-sh_sz * Vector2(0.50, 0.86), sh_sz), false, Color.WHITE)
-		c.draw_set_transform_matrix(Transform2D.IDENTITY)
-		# Guard striking brawling guest with full skeletal hit-reaction!
-		GuardLive2D.draw_guard(c, Vector2(1215.0, 758.0), 210.0, 1, "strike", 0.52, 0.0, 0.52)
-		VisitorLive2D.draw_visitor(c, "quest_critic", Vector2(1340.0, 756.0), 196.0, 1, "hit", 0.52, 0.0, 0.15, 0.0, Color(1.3, 1.38, 1.48, 1.0), true, -1.0, false, 0.48)
+		shop_art.draw(c, Vector2(142, 746), 0, 1.2, 1.28, -1.0)
+		shop_art.draw(c, Vector2(362, 746), 0, 1.2, 1.28, 0.85)
+		# Bottom Center: 6-Coat Live Chef Portraits + Stir-Fry Wrist Lock
+		c.draw_rect(Rect2(496, 424, 448, 370), Color("161d2c"))
+		c.draw_rect(Rect2(496, 424, 448, 370), Color("3c5978"), false, 1.5)
+		c.draw_string(UI.FONT, Vector2(508, 448), "COAT-SYNCED PORTRAITS & WRIST LOCK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd984"))
+		for ci in 6:
+			var px := 548.0 + float(ci % 3) * 110.0
+			var py := 518.0 + float(ci / 3) * 102.0
+			ChefLive2D.draw_portrait(c, Vector2(px, py), 40.0, ci * 16 + (ci % 4) * 4 + (ci % 4))
+		ChefLive2D.draw_kitchen_chef(c, Vector2(855, 766), 2.52, 1, true, 2.20, true)
+		# Bottom Right: Goggles-Free Sous-Chef Facing Left + Guard Striking Guest Hit-Reaction
+		c.draw_rect(Rect2(958, 424, 466, 370), Color("171f2e"))
+		c.draw_rect(Rect2(958, 424, 466, 370), Color("3c5978"), false, 1.5)
+		c.draw_string(UI.FONT, Vector2(970, 448), "GOGGLES-FREE SOUS CHEF & GUARD HIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd984"))
+		var sh_p := Vector2(1070.0, 762.0)
+		VisitorLive2D.draw_visitor(c, "quest_courier", sh_p, 210.0, -1, "happy", 0.5, 0.8, -0.5, 0.0, Color.WHITE, true, -1.0, true, 0.0, true)
+		GuardLive2D.draw_guard(c, Vector2(1215.0, 762.0), 210.0, 1, "strike", 0.52, 0.0, 0.52)
+		VisitorLive2D.draw_visitor(c, "quest_critic", Vector2(1340.0, 760.0), 196.0, 1, "hit", 0.52, 0.0, 0.15, 0.0, Color(1.3, 1.38, 1.48, 1.0), true, -1.0, false, 0.48)
 	add_child(ms_host)
 	await _snap("38_monster_shop_audit_sheet", "rig")
 	ms_host.queue_free()

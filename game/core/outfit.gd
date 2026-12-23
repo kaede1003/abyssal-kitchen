@@ -4,7 +4,7 @@ extends RefCounted
 const Habitats = preload("res://game/world/habitats.gd")
 const Catalog = preload("res://game/core/catalog.gd")
 const IDS := ["bit","mask","rod","lamp","shell","jet"]
-const LABEL := {"bit":"破层钻头","mask":"防毒面具","rod":"避雷针","lamp":"随行探灯","shell":"隔热甲","jet":"喷气背包"}
+const LABEL := {"bit":"深层抗压罩","mask":"防毒面具","rod":"避雷针","lamp":"随行探灯","shell":"隔热甲","jet":"喷气背包"}
 const LIMIT := [48,84,124,168,220,276,336,404,460]
 const FIELD_ONLY := ["carapace","antitoxin"]
 const SOURCES := {
@@ -176,11 +176,26 @@ func packed() -> Dictionary:
 	return {"exposure":exposure,"elapsed":elapsed,"x":target.x,"y":target.y}
 
 
+static func subtitle(state: Dictionary, id: String) -> String:
+	if id == "bit":
+		var lv := level(state, "bit")
+		if lv >= PRICES.bit.size():
+			return "抵御深层地压，已达 %dm 极限下潜权限（与冲击钻提速互补）" % Game.depth_meters(LIMIT[lv])
+		return "抵御深层地压，解锁 %dm 岩层下潜权限（与冲击钻提速互补）" % Game.depth_meters(LIMIT[lv + 1])
+	match id:
+		"mask": return "隔绝深层毒雾与毒液侵蚀，降低额外耗氧"
+		"rod": return "吸收深层强电场落雷，减免电弧伤害"
+		"lamp": return "扩大实时照明与洞穴地形勘察视野"
+		"shell": return "隔绝高温岩层辐射热，减免周期灼伤"
+		"jet": return "提供垂直喷气机动，着地后自动回充"
+	return ""
+
+
 func _blocked(dive) -> void:
 	if float(dive.elapsed) < _warn_at:
 		return
 	_warn_at = float(dive.elapsed)+2.5
-	dive.hint("%d 米岩层  ·  需在地表装配 %d 级破层钻头" % [Game.depth_meters(cap+1),LIMIT.find(cap)+1],2.1)
+	dive.hint("%d 米深层地压  ·  需在地表装配 %d 级深层抗压罩" % [Game.depth_meters(cap+1),maxi(1,LIMIT.find(cap)+1)],2.1)
 	Sound.fx("deny")
 
 

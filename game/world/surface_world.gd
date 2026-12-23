@@ -213,32 +213,92 @@ static func create_visitor_manager(seed_id: int, day: int) -> Dictionary:
 	}
 
 
-const QUEUE_SLOTS := [6.8, 10.2, 13.4]
+const QUEUE_SLOTS := [6.2, 10.2, 14.2]
+const MIN_VISITOR_GAP := 3.0
 
 
-static func _next_queue_index(mgr: Dictionary) -> int:
+static func _next_queue_index(mgr: Dictionary, allow_front_fill: bool = false) -> int:
 	var taken := {}
+	var max_taken := -1
 	for v in mgr.visitors:
 		var q_idx := int(v.get("queue_slot", -1))
 		if q_idx >= 0 and str(v.state) != "leaving":
 			taken[q_idx] = true
-	for i in QUEUE_SLOTS.size():
+			if q_idx > max_taken:
+				max_taken = q_idx
+	# Prefer appending cleanly behind the active queue so incoming visitors never walk through
+	# a stationary talking/bye visitor; fall back to any open slot only when explicitly forced.
+	for i in range(max_taken + 1, QUEUE_SLOTS.size()):
 		if not taken.has(i):
 			return i
+	if allow_front_fill:
+		for i in QUEUE_SLOTS.size():
+			if not taken.has(i):
+				return i
 	return -1
 
 
-static func _repack_queue(mgr: Dictionary) -> void:
-	# Smoothly step queued right-side visitors forward when a front slot frees up!
-	var queued: Array = []
+static func _repack_queue(mgr: Dictionary, paused_uid: String = "") -> void:
+	# Keep EVERY active non-"leaving" right-side visitor ("entering", "greet", "waiting", "bye")
+	# in a strictly unique QUEUE_SLOTS index without ever stacking onto a "bye" or talking NPC.
+	var pinned_slots := {}
+	var movable: Array = []
 	for v in mgr.visitors:
-		if int(v.get("queue_slot", -1)) >= 0 and str(v.state) in ["entering", "greet", "waiting"]:
-			queued.append(v)
-	queued.sort_custom(func(a, b): return int(a.get("queue_slot", 99)) < int(b.get("queue_slot", 99)))
-	for i in queued.size():
-		var v: Dictionary = queued[i]
-		v.queue_slot = i
-		var want_x: float = QUEUE_SLOTS[mini(i, QUEUE_SLOTS.size() - 1)]
+		if int(v.get("side", 1)) <= 0 or str(v.state) == "leaving":
+			continue
+		var st := str(v.state)
+		var is_talking := (not paused_uid.is_empty() and str(v.get("uid", "")) == paused_uid)
+		var cur_slot := int(v.get("queue_slot", -1))
+		if st == "bye" or is_talking:
+			if cur_slot < 0 or cur_slot >= QUEUE_SLOTS.size() or pinned_slots.has(cur_slot):
+				# Pick the closest unassigned slot to this pinned visitor's current X.
+				var best_i := -1
+				var best_d := 1e9
+				for si in QUEUE_SLOTS.size():
+					if pinned_slots.has(si):
+						continue
+					var d := absf(float(v.x) - QUEUE_SLOTS[si])
+					if d < best_d:
+						best_d = d
+						best_i = si
+				cur_slot = best_i
+			if cur_slot >= 0:
+				v.queue_slot = cur_slot
+				pinned_slots[cur_slot] = v
+		elif cur_slot >= 0:
+			movable.append(v)
+
+	movable.sort_custom(func(a, b):
+		var sa := int(a.get("queue_slot", 99))
+		var sb := int(b.get("queue_slot", 99))
+		if sa != sb:
+			return sa < sb
+		return float(a.get("x", 0.0)) < float(b.get("x", 0.0))
+	)
+
+	var used_slots := pinned_slots.duplicate()
+	for v in movable:
+		var old_slot := int(v.get("queue_slot", QUEUE_SLOTS.size()))
+		# Find the lowest free slot without leapfrogging past a pinned ("bye"/talking) visitor ahead of us.
+		var min_slot := 0
+		for ps in pinned_slots.keys():
+			if int(ps) < old_slot and int(ps) + 1 > min_slot:
+				min_slot = int(ps) + 1
+		var chosen := -1
+		for si in range(min_slot, QUEUE_SLOTS.size()):
+			if not used_slots.has(si):
+				chosen = si
+				break
+		if chosen < 0:
+			for si in QUEUE_SLOTS.size():
+				if not used_slots.has(si):
+					chosen = si
+					break
+		if chosen < 0:
+			continue
+		used_slots[chosen] = v
+		v.queue_slot = chosen
+		var want_x: float = QUEUE_SLOTS[chosen]
 		if absf(float(v.stop_x) - want_x) > 0.05:
 			v.stop_x = want_x
 			if str(v.state) == "waiting" and absf(float(v.x) - want_x) > 0.12:
@@ -246,15 +306,92 @@ static func _repack_queue(mgr: Dictionary) -> void:
 				v.state_t = 0.0
 
 
+static func _needs_repack(mgr: Dictionary, paused_uid: String) -> bool:
+	var seen := {}
+	var has_gap_before_movable := false
+	var lowest_free := -1
+	var pinned := {}
+	for v in mgr.visitors:
+		if int(v.get("side", 1)) <= 0 or str(v.state) == "leaving":
+			continue
+		var q_idx := int(v.get("queue_slot", -1))
+		if q_idx < 0 or q_idx >= QUEUE_SLOTS.size() or seen.has(q_idx):
+			return true
+		seen[q_idx] = v
+		var is_talking := (not paused_uid.is_empty() and str(v.get("uid", "")) == paused_uid)
+		if str(v.state) == "bye" or is_talking:
+			pinned[q_idx] = true
+	for si in QUEUE_SLOTS.size():
+		if not seen.has(si):
+			if lowest_free < 0:
+				lowest_free = si
+		elif lowest_free >= 0 and not pinned.has(si):
+			var blocked := false
+			for ps in pinned.keys():
+				if int(ps) > lowest_free and int(ps) < si:
+					blocked = true
+					break
+			if not blocked:
+				has_gap_before_movable = true
+				break
+	return has_gap_before_movable
+
+
+static func _enforce_visitor_separation(mgr: Dictionary, paused_uid: String) -> void:
+	# Hard pairwise non-overlap safeguard: no two stationary ("waiting"/"greet"/"bye") visitors
+	# may ever stand within MIN_VISITOR_GAP (>= 2.8) world units of each other on X.
+	var stationary: Array = []
+	for v in mgr.visitors:
+		if str(v.state) in ["waiting", "greet", "bye"]:
+			stationary.append(v)
+	if stationary.size() < 2:
+		return
+	stationary.sort_custom(func(a, b):
+		var xa := float(a.get("x", 0.0))
+		var xb := float(b.get("x", 0.0))
+		if absf(xa - xb) > 0.001:
+			return xa < xb
+		return int(a.get("queue_slot", 99)) < int(b.get("queue_slot", 99))
+	)
+	for _pass in 2:
+		for i in range(stationary.size() - 1):
+			var a: Dictionary = stationary[i]
+			var b: Dictionary = stationary[i + 1]
+			var dx := float(b.x) - float(a.x)
+			if dx >= MIN_VISITOR_GAP:
+				continue
+			var deficit := MIN_VISITOR_GAP - dx
+			var a_pin := (str(a.state) == "bye") or (not paused_uid.is_empty() and str(a.get("uid", "")) == paused_uid)
+			var b_pin := (str(b.state) == "bye") or (not paused_uid.is_empty() and str(b.get("uid", "")) == paused_uid)
+			var a_min := 5.6 if int(a.get("side", 1)) > 0 else -VIEWPORT_EDGE_X + 1.0
+			var b_max := VIEWPORT_EDGE_X - 1.5
+			if a_pin and not b_pin:
+				b.x = minf(b_max, float(a.x) + MIN_VISITOR_GAP)
+			elif b_pin and not a_pin:
+				var want_a := float(b.x) - MIN_VISITOR_GAP
+				if want_a >= a_min:
+					a.x = want_a
+				else:
+					a.x = a_min
+					b.x = minf(b_max, float(a.x) + MIN_VISITOR_GAP)
+			else:
+				var shift_a := minf(deficit * 0.5, maxf(0.0, float(a.x) - a_min))
+				a.x = float(a.x) - shift_a
+				b.x = minf(b_max, float(a.x) + MIN_VISITOR_GAP)
+			# Keep non-pinned waiting stop_x aligned if pushed past tolerance so they don't snap back into overlap.
+			if not b_pin and absf(float(b.stop_x) - float(a.x)) < MIN_VISITOR_GAP:
+				b.stop_x = maxf(float(b.stop_x), float(b.x))
+
+
 static func spawn_visitor(mgr: Dictionary, forced_id: String = "", forced_side: int = 0) -> Dictionary:
 	var q_slot := -1
 	var side := 1
-	var stop_x := 6.8
+	var stop_x: float = QUEUE_SLOTS[0]
 	if forced_side < 0:
 		side = -1
 		stop_x = -10.2 - float(int(mgr.serial) % 3) * 0.55
 	else:
-		q_slot = _next_queue_index(mgr)
+		q_slot = _next_queue_index(mgr, not forced_id.is_empty())
 		if q_slot < 0:
 			return {}
 		side = 1
@@ -328,11 +465,23 @@ static func tick_visitors(mgr: Dictionary, dt: float, player_x: float, paused_ui
 			"entering":
 				var target_x := float(v.stop_x)
 				var old_x := float(v.x)
+				# Maintain strict queue ordering while walking leftward toward the ship: never overtake or
+				# stack onto an active non-"leaving" visitor holding an earlier slot ahead in line.
+				if int(v.get("side", 1)) > 0 and old_x > target_x:
+					var my_slot := int(v.get("queue_slot", -1))
+					var min_walk_x := target_x
+					for other in mgr.visitors:
+						if other == v or str(other.state) == "leaving" or int(other.get("side", 1)) <= 0:
+							continue
+						var o_slot := int(other.get("queue_slot", -1))
+						if o_slot >= 0 and (my_slot < 0 or o_slot < my_slot):
+							min_walk_x = maxf(min_walk_x, float(other.x) + MIN_VISITOR_GAP)
+					target_x = min_walk_x
 				v.facing = 1 if target_x >= old_x else -1
 				v.x = move_toward(old_x, target_x, VISITOR_WALK_SPEED * dt)
 				v.walk_dist = float(v.get("walk_dist", 0.0)) + absf(float(v.x) - old_x)
-				if absf(float(v.x) - target_x) <= 0.08:
-					v.x = target_x
+				if absf(float(v.x) - float(v.stop_x)) <= 0.08:
+					v.x = float(v.stop_x)
 					v.facing = -int(v.side)
 					if not bool(v.get("greeted", false)):
 						v.greeted = true
@@ -347,7 +496,10 @@ static func tick_visitors(mgr: Dictionary, dt: float, player_x: float, paused_ui
 			"greet":
 				v.facing = 1 if player_x >= float(v.x) else -1
 				if float(v.state_t) >= 1.35 or is_talking:
-					v.state = "waiting"
+					if not is_talking and absf(float(v.x) - float(v.stop_x)) > 0.2:
+						v.state = "entering"
+					else:
+						v.state = "waiting"
 					v.state_t = 0.0
 			"waiting":
 				if absf(player_x - float(v.x)) <= 5.5:
@@ -355,13 +507,17 @@ static func tick_visitors(mgr: Dictionary, dt: float, player_x: float, paused_ui
 				else:
 					v.facing = -int(v.side)
 				if not is_talking:
-					v.wait_left = maxf(0.0, float(v.wait_left) - dt)
-					if float(v.wait_left) <= 0.0:
-						v.state = "bye"
+					if absf(float(v.x) - float(v.stop_x)) > 0.2:
+						v.state = "entering"
 						v.state_t = 0.0
-						var sp := visitor_spec(str(v.id))
-						v.bubble = str(sp.bye)
-						v.bubble_t = 2.6
+					else:
+						v.wait_left = maxf(0.0, float(v.wait_left) - dt)
+						if float(v.wait_left) <= 0.0:
+							v.state = "bye"
+							v.state_t = 0.0
+							var sp := visitor_spec(str(v.id))
+							v.bubble = str(sp.bye)
+							v.bubble_t = 2.6
 			"bye":
 				if float(v.state_t) >= 1.05:
 					v.state = "leaving"
@@ -380,8 +536,9 @@ static func tick_visitors(mgr: Dictionary, dt: float, player_x: float, paused_ui
 					mgr.next_spawn = minf(float(mgr.next_spawn), 3.8)
 					departed_any = true
 		vi -= 1
-	if departed_any:
-		_repack_queue(mgr)
+	if departed_any or _needs_repack(mgr, paused_uid):
+		_repack_queue(mgr, paused_uid)
+	_enforce_visitor_separation(mgr, paused_uid)
 
 
 static func visitor_action(v: Dictionary, paused_uid: String = "") -> String:

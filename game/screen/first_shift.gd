@@ -26,7 +26,7 @@ static func offer(host:Control)->void:
 	elif s.gear.rope==1 and s.stats.get("dives",0)>=2:
 		cue._choose("rope","加长绞绳，去更深处","1",host.open_book.bind(0,"rope"))
 	elif s.get("protection",{}).get("bit",0)==0:
-		cue._choose("armor","检查破层钻头","U",host.open_device.bind("protection"))
+		cue._choose("armor","检查深层抗压罩","U",host.open_device.bind("protection"))
 	else:
 		cue.free()
 		return

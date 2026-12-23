@@ -189,15 +189,27 @@ static func _meter(c:CanvasItem,p:Vector2,fill:float,tint:Color,forge:bool)->voi
 
 
 static func _follower(d,c:CanvasItem,p:Vector2,t:float,bird:bool,tint:Color)->void:
-	# Keep the payload above the pilot rather than beside a one-tile shaft.
-	var trail:=p-Vector2(clampf(d.vel.x*.04,-5,5)+3*sin(t*3),19+2*cos(t*4))
-	c.draw_dashed_line(p-Vector2(0,6),trail,Color(tint,.76),.8,2)
-	_halo(c,trail,tint,13.)
-	_icon(c,"C002" if bird else "O022",trail,19 if bird else 13,.07*sin(t*4),d.facing if bird else 1)
+	# Keep the companion delicately above and slightly behind the pilot, never crowding the head.
+	var trail:=p-Vector2(clampf(d.vel.x*.04,-5.,5.)+float(d.facing)*5.5+2.2*sin(t*2.7),18.5+1.6*cos(t*3.4))
+	var warm:=tint.lerp(HONEY,0.42)
+	c.draw_dashed_line(p-Vector2(0,6),trail,Color(warm,0.34),.65,2.0)
+	var pulse:=0.5+0.5*sin(t*3.2)
+	var outer_r:=10.5+1.0*pulse
+	var inner_r:=5.8+0.4*pulse
+	c.draw_texture_rect(SOFT_GLOW,Rect2(trail-Vector2(outer_r,outer_r),Vector2(outer_r*2.0,outer_r*2.0)),false,Color(warm.r,warm.g,warm.b,0.28))
+	c.draw_texture_rect(SOFT_GLOW,Rect2(trail-Vector2(inner_r,inner_r),Vector2(inner_r*2.0,inner_r*2.0)),false,Color(HONEY.r,HONEY.g,HONEY.b,0.24))
+	_icon(c,"C002" if bird else "O022",trail,13.0 if bird else 10.0,.06*sin(t*3.6),d.facing if bird else 1)
 	if bird:
-		_spark(c,trail+Vector2(8*d.facing,1),HONEY)
+		var glint:=trail+Vector2(5.5*d.facing,-0.5)
+		c.draw_circle(glint,1.1,Color(HONEY,0.34+0.28*pulse))
+		c.draw_circle(glint,0.55,Color(WHITE,0.88))
 	else:
-		c.draw_arc(trail,7.,0.,TAU,20,tint,.8)
+		for k in 2:
+			var ang:=t*1.9+float(k)*PI
+			var mp:=trail+Vector2(cos(ang)*6.2,sin(ang)*4.4)
+			var tw:=0.5+0.5*sin(t*4.0+float(k)*2.3)
+			c.draw_circle(mp,1.0,Color(warm,0.30*tw))
+			c.draw_circle(mp,0.52,Color(WHITE,0.85*tw))
 
 
 static func foreground(events,d,c:CanvasItem,cam:Vector2,t:float)->void:

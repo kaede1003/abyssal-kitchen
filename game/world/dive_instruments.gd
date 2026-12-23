@@ -74,7 +74,7 @@ static func stripes(c: CanvasItem, origin: Vector2, n: int, color := WARM) -> vo
 
 
 # Flight overlay. The journal above keeps its own hinges and paper palette.
-const WARDROBE = preload("res://game/art/robot/wardrobe.png")
+const ChefLive2D = preload("res://game/art/chef_live2d.gd")
 const WHITE := Color("fff5e7")
 const CORAL := Color("ff817e")
 const CYAN := Color("72e4e4")
@@ -111,25 +111,10 @@ static func readout(c: CanvasItem, p: Vector2, text: String, px: int, tint := WH
 
 
 static func portrait(c: CanvasItem, center: Vector2, skin: int, over: bool) -> void:
-	# Clean circular porthole medallion framing the full Chef head + hat + visor!
-	var index := clampi(skin, 0, 95)
-	var cell := Vector2((index % 16) * 128, (index / 16) * 112)
+	# Clean circular porthole medallion matching the live v2.3 ChefLive2D coat, hat, and visor!
 	var r := 39.0 if over else 37.0
 	shadow(c, center + Vector2(0, 4), Vector2(102, 96), Color("081224a4") if not over else Color("66dac756"))
-	c.draw_circle(center, r, Color("0d1828f0"))
-	var pts := PackedVector2Array()
-	var uv := PackedVector2Array()
-	var segs := 32
-	var tex_sz := WARDROBE.get_size()
-	var src_c := cell + Vector2(64.0, 54.0)
-	var src_r := 49.0
-	for i in segs:
-		var ang := float(i) * TAU / float(segs)
-		var dir := Vector2(cos(ang), sin(ang))
-		pts.append(center + dir * (r - 2.0))
-		uv.append((src_c + dir * src_r) / tex_sz)
-	c.draw_polygon(pts, PackedColorArray([Color.WHITE]), uv, WARDROBE)
-	c.draw_arc(center, r, 0.0, TAU, 36, Color("f0c472") if over else Color("c99c58cc"), 2.2 if over else 1.8, true)
+	ChefLive2D.draw_portrait(c, center, r, skin, Color("f0c472") if over else Color("c99c58cc"), 2.2 if over else 1.8)
 
 
 static func capsule(c: CanvasItem, center: Vector2, width: float, height: float, color: Color) -> void:

@@ -6,6 +6,7 @@ OUT=${1:-/tmp/xsmoke}; shift
 STEPS=${1:-}
 mkdir -p "$OUT/data"
 export XDG_DATA_HOME="$OUT/data"
+export ABYSSAL_SKIP_INTRO=1
 GODOT=${GODOT:-/tmp/godot/Godot_v4.7.2-stable_linux.x86_64}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 export DISPLAY=:${XSMOKE_DISPLAY:-97}

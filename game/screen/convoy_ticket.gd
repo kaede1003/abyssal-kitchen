@@ -108,7 +108,7 @@ func _select(which:int)->void:
 	if _part()!="":
 		var id:=_part()
 		var bill:=Game.upgrade_cost(id) if id=="rope" else Kit.cost(Game.s,id)
-		L.link(details,"Gear",Rect2(155,630,319,54),"repair","整备"+("牵引绳" if id=="rope" else "破层钻头"),
+		L.link(details,"Gear",Rect2(155,630,319,54),"repair","整备"+("牵引绳" if id=="rope" else "深层抗压罩"),
 			_supply,"查看下一阶    T\n"+Game.cost_text(bill),TEA)
 	else:
 		L.label(details,"花火脊  西 40 井",154,630,400,50,23,TEA)

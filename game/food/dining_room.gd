@@ -281,23 +281,12 @@ func _draw_sous_chef(cooking: bool) -> void:
 	_draw_sous_sleeve(sh_far, spat_grip + Vector2(5.0, 2.0), far_tint)
 	draw_set_transform_matrix(_inv_xf())
 
-	# 3. Sous-Chef Live2D actor (hide blue clipboard; facing LEFT toward his frying pan!)
+	# 3. Sous-Chef Live2D actor (goggles-free integrated chef toque head; hide blue clipboard; facing LEFT toward his frying pan!)
 	var h_act := "greet" if cooking else "idle"
-	VisitorLive2D.draw_visitor(self, "quest_courier", _inv_xf() * hp, 120.0 / ZOOM, -1, h_act, gt, 0.8, -0.55, 0.0, Color.WHITE, Game.settings.motion, -1.0, true)
+	VisitorLive2D.draw_visitor(self, "quest_courier", _inv_xf() * hp, 120.0 / ZOOM, -1, h_act, gt, 0.8, -0.55, 0.0, Color.WHITE, Game.settings.motion, -1.0, true, -1.0, true)
 	draw_set_transform_matrix(_inv_xf())
 
-	# 4. Crisp pixel-art chef toque seated cleanly ABOVE Sous-Chef's goggles on the feathered head crown!
-	var mp := VisitorLive2D.sample_motion(h_act, gt, 0.8) if Game.settings.motion else {"rise": 0.0, "angle_z": 0.0, "breath": 0.0}
-	var head_lift := -float(mp.get("rise", 0.0)) * 5.2 - float(mp.get("breath", 0.0)) * 1.4
-	var head_tilt := -deg_to_rad(float(mp.get("angle_z", 0.0))) * 0.45 + (sin(stir * 0.5) * 0.025 if cooking else 0.0)
-	var hat_pos := hp + Vector2(3.5, -104.5 + head_lift)
-	var hsz := SOUS_HAT.get_size() * 0.43
-	# Flip horizontally so headband slope matches the left-facing bird cranium cleanly above brass goggles!
-	draw_set_transform_matrix(_inv_xf() * Transform2D(head_tilt - 0.04, Vector2(-1.0, 1.0), 0.0, hat_pos))
-	draw_texture_rect(SOUS_HAT, Rect2(-hsz * Vector2(0.50, 0.86), hsz), false, Color.WHITE)
-	draw_set_transform_matrix(_inv_xf())
-
-	# 5. Formal Hi-Bit Cast-Iron Frying Pan (pivot = bowl center (34, 21) so handle swings naturally around burner!)
+	# 4. Formal Hi-Bit Cast-Iron Frying Pan (pivot = bowl center (34, 21) so handle swings naturally around burner!)
 	var psz := SOUS_PAN.get_size() * pan_sc
 	draw_set_transform_matrix(_inv_xf() * pan_xf)
 	draw_texture_rect(SOUS_PAN, Rect2(-Vector2(34.0, 21.0) * pan_sc, psz), false, Color.WHITE)

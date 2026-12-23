@@ -213,6 +213,23 @@ func packed() -> Array:
 	return result
 
 
+const CONTINENTAL_MOB_HP_BASE := 1.85
+const BOSS_HP_STRATUM_MULT := 1.48
+const BOSS_ATK_SCALE_SLOPE := 0.45
+
+
+static func stratum_scale(depth_m: float) -> float:
+	if depth_m < 300.0:
+		return 1.0
+	if depth_m < 700.0:
+		return 1.55
+	if depth_m < 1200.0:
+		return 2.35
+	if depth_m < 1600.0:
+		return 3.35
+	return 4.5
+
+
 func add(kind: String, cell: Vector2i) -> Dictionary:
 	var profile: Array = STATS[kind]
 	# Both physical depth and the fraction of the continuous planet already
@@ -221,10 +238,13 @@ func add(kind: String, cell: Vector2i) -> Dictionary:
 	var reach := clampf((absi(cell.x)-22.0)/maxf(1.0,_edge-22.0),0.0,1.0)
 	var remote := maxf(0.0,depth-1.0)+reach*0.44
 	var endurance := _difficulty*(1.0+0.30*remote+depth*(0.09 if kind=="boss" else 0.52))
-	# Keep the nursery readable. Deeper formations survive more of the
-	# first volley and pursue more aggressively after a missed attack.
-	var pressure:=smoothstep(12.0,115.0,float(cell.y)) if _continental else 0.0
-	endurance*=1.0+pressure*(.22 if kind=="boss" else .48)
+	var s_mult := 1.0
+	if _continental:
+		s_mult = stratum_scale(float(cell.y) * 5.0)
+		if kind == "boss":
+			endurance = _difficulty * s_mult * BOSS_HP_STRATUM_MULT
+		else:
+			endurance = _difficulty * s_mult * CONTINENTAL_MOB_HP_BASE * (1.0 + reach * 0.14)
 	var health := roundi(float(profile[1]) * endurance)
 	# The open shaft is five tiles across. Leave a clean landing area
 	# between it and the guardian so both silhouettes read on entry.
@@ -238,13 +258,20 @@ func add(kind: String, cell: Vector2i) -> Dictionary:
 		"pattern": "bite", "round": 0, "duration": 0.0, "wake": false,
 	}
 	Hunt.initialize(m,_map_depth,_edge)
-	m.damage_scale*=1.0+0.20*remote+depth*(0.09 if kind=="boss" else 0.24)
-	m.attack_speed*=1.0+0.10*remote
-	m.speed_scale*=1.0+0.13*remote
-	m.damage_scale*=1.0+.24*pressure
-	if kind!="boss":
-		m.speed_scale*=1.0+.16*pressure
-		m.attack_speed*=1.0+.12*pressure
+	if _continental:
+		if kind == "boss":
+			m.damage_scale = 1.0 + BOSS_ATK_SCALE_SLOPE * (s_mult - 1.0)
+		else:
+			m.damage_scale = s_mult * (1.0 + reach * 0.08)
+			var pressure := smoothstep(12.0, 115.0, float(cell.y))
+			m.speed_scale *= 1.0 + 0.16 * pressure
+			m.attack_speed *= 1.0 + 0.12 * pressure
+		m.attack_speed *= 1.0 + 0.08 * reach
+		m.speed_scale *= 1.0 + 0.10 * reach
+	else:
+		m.damage_scale*=1.0+0.20*remote+depth*(0.09 if kind=="boss" else 0.24)
+		m.attack_speed*=1.0+0.10*remote
+		m.speed_scale*=1.0+0.13*remote
 	Ecology.initialize(m)
 	if kind == "boss":
 		Wyrm.initialize(m)
@@ -403,7 +430,10 @@ func _inside() -> bool:
 	# basin and combat lab have no deep gate.
 	if _continental and dive.combat_tuning.is_empty() and not Awakening.opened(dive,cell.y):return false
 	if Borer.awake(self):return true
-	return cell.y > gate.y and cell.y <= dive.cave.vault.y and absi(cell.x - gate.x) < 9
+	var engaged_now: bool = not guardian.is_empty() and (bool(guardian.get("wake", false)) or bool(guardian.get("provoked", false)))
+	if engaged_now:
+		return cell.y >= gate.y - 4 and cell.y <= dive.cave.vault.y + 4 and absi(cell.x - gate.x) <= 15
+	return cell.y >= gate.y - 1 and cell.y <= dive.cave.vault.y + 2 and absi(cell.x - gate.x) <= 11
 
 
 # A pilot can stop just through the broken seal and scout. The first
@@ -517,6 +547,9 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 	if not boss and m.elite and not impact:
 		value=Elites.Anchor.guard(dive,m,value)
 		if value<=0:return
+		if _continental and dive.combat_tuning.is_empty():
+			var elite_armor := 0.52 if int(m.elite) <= 30 else (0.40 if int(m.elite) <= 65 else 0.30)
+			value = maxi(1, roundi(float(value) * elite_armor))
 	if weak and m.pattern=="bore" and not opening:value=roundi(amount*1.35)
 	if boss:
 		if not field:value=Endurance.temper(m,value,pulse or blade,impact,volley_period)
@@ -653,7 +686,7 @@ func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 	var rest: Vector2 = m.p
 	if m.kind=="boss":
 		var pos:Vector2i=dive.tile_at(dive.actor)
-		var in_chamber:=absi(pos.x-int(dive.cave.vault.x))<9 and pos.y>=int(dive.cave.gate.y) and pos.y<=int(dive.cave.vault.y)
+		var in_chamber:=absi(pos.x-int(dive.cave.vault.x))<=11 and pos.y>=int(dive.cave.gate.y)-1 and pos.y<=int(dive.cave.vault.y)+2
 		rest=m.home if in_chamber or not m.get("roving",false) else dive.actor
 	var cell: Vector2i = dive.tile_at(rest)
 	if dive.cave.solid(cell.x, cell.y):

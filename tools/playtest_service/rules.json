@@ -55,7 +55,7 @@
       "source": "round1_visual_qa",
       "check_type": "code_pattern",
       "file": "game/screen/explore_hub.gd",
-      "must_contain": "var badge_t:String=L10n.t(badge)",
+      "must_contain": "深井航图与章节",
       "fix_pattern": "measure_l10n_before_pill_width"
     },
     {
@@ -99,7 +99,7 @@
       "source": "round1_visual_qa",
       "check_type": "code_pattern",
       "file": "game/field/equipment.gd",
-      "must_contain": "Game.depth_meters(roundi(value))",
+      "must_contain": "Game.depth_meters(Game.rope_range(lv))",
       "fix_pattern": "convert_tile_depth_via_depth_meters"
     },
     {
@@ -300,23 +300,22 @@
       "id": "R027",
       "category": "animation",
       "screen": "dive_monsters",
-      "title": "全部地底怪物使用 6 帧精细序列帧资产替换整体缩放平移",
+      "title": "全部 7 种地底怪物与遗迹 Boss 均采用 MonsterLive2D 骨骼动画系统",
       "source": "round2_acceptance",
       "check_type": "code_pattern",
       "file": "game/art/cast_beasts.gd",
-      "must_contain": "V23_MOLE_STRIP",
-      "must_not_contain": "V23_SLIME_TEX",
+      "must_contain": "MonsterLive2D.draw_monster",
       "fix_pattern": "upgrade_monsters_to_6frame_strips"
     },
     {
       "id": "R028",
       "category": "animation",
       "screen": "dive_remains",
-      "title": "全部怪物死亡后严格保持 1:1 原怪物尺寸，禁止死亡缩小",
+      "title": "怪物死亡后经由 MonsterLive2D 严格保持 1:1 生前原尺寸不缩小",
       "source": "round2_acceptance",
       "check_type": "code_pattern",
       "file": "game/world/remains_sprite.gd",
-      "must_contain": "Beast.SPECIES_SIZE.get(kind",
+      "must_contain": "MonsterLive2D.world_height",
       "must_not_contain": "1.-fold*.5",
       "fix_pattern": "preserve_1to1_corpse_scale_on_death"
     },
@@ -329,7 +328,12 @@
       "check_type": "pixel_roi",
       "shot": "13_wardrobe_default",
       "roi": "wardrobe_chef_stage",
-      "box": [440, 180, 990, 650],
+      "box": [
+        440,
+        180,
+        990,
+        650
+      ],
       "fix_pattern": "remove_occluding_tooltip_and_preserve_animation"
     },
     {
@@ -341,7 +345,12 @@
       "check_type": "pixel_roi",
       "shot": "12_equipment_gear",
       "roi": "equipment_core_rows",
-      "box": [40, 120, 445, 590],
+      "box": [
+        40,
+        120,
+        445,
+        590
+      ],
       "fix_pattern": "split_core_gear_and_multi_weapon_tabs"
     },
     {
@@ -353,7 +362,12 @@
       "check_type": "pixel_roi",
       "shot": "05_camp_idle",
       "roi": "camp_ledger_header",
-      "box": [950, 10, 1425, 86],
+      "box": [
+        950,
+        10,
+        1425,
+        86
+      ],
       "fix_pattern": "static_ledger_and_clean_natural_copy"
     },
     {
@@ -365,7 +379,12 @@
       "check_type": "pixel_roi",
       "shot": "27b_chapter_book",
       "roi": "chapter_book_list",
-      "box": [330, 140, 745, 725],
+      "box": [
+        330,
+        140,
+        745,
+        725
+      ],
       "fix_pattern": "realign_chapters_and_events_to_2000m"
     },
     {
@@ -377,8 +396,244 @@
       "check_type": "pixel_roi",
       "shot": "38_monster_shop_audit_sheet",
       "roi": "monster_shop_full",
-      "box": [20, 20, 1420, 790],
+      "box": [
+        20,
+        20,
+        1420,
+        790
+      ],
       "fix_pattern": "preserve_1to1_corpse_scale_on_death"
+    },
+    {
+      "id": "R034",
+      "category": "animation",
+      "screen": "camp",
+      "title": "营地来访 NPC 严格排队占槽与防重叠间距保护",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/world/surface_world.gd",
+      "must_contain": "_enforce_visitor_separation",
+      "fix_pattern": "enforce_unique_queue_slots_and_min_gap"
+    },
+    {
+      "id": "R035",
+      "category": "rig_anatomy",
+      "screen": "diner",
+      "title": "帮厨使用无防风眼镜的正向像素厨师帽专属头饰（sous_head_chef.png）",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/art/visitor_live2d.gd",
+      "must_contain": "sous_head_chef.png",
+      "fix_pattern": "swap_sous_head_without_goggles_and_match_facing"
+    },
+    {
+      "id": "R036",
+      "category": "ui",
+      "screen": "celestial_dial",
+      "title": "天象表盘暂停与快进按钮统一居中嵌入黄铜凹槽风格",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/ui/celestial_dial.gd",
+      "must_contain": "_draw_socket_medallion",
+      "fix_pattern": "align_dial_buttons_to_bezel_sockets"
+    },
+    {
+      "id": "R037",
+      "category": "visual",
+      "screen": "hud_portrait",
+      "title": "顶部 HUD 与手记头像实时渲染 ChefLive2D 选中涂装颜色与帽子",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/ground_hud.gd",
+      "must_contain": "ChefLive2D.draw_portrait",
+      "fix_pattern": "render_live_coat_synced_portrait"
+    },
+    {
+      "id": "R038",
+      "category": "ui",
+      "screen": "equipment",
+      "title": "主厨装备强化页消除重复的六维数值总览面板",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/field/equipment.gd",
+      "must_contain": "_draw_growth_and_unlock",
+      "must_not_contain": "核心属性总览",
+      "fix_pattern": "deduplicate_equipment_stat_panels"
+    },
+    {
+      "id": "R039",
+      "category": "ui",
+      "screen": "workshop",
+      "title": "工坊首页重构为角色基本信息档案，不与主厨装备页面重复",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_contain": "\"角色\"",
+      "fix_pattern": "convert_workshop_tab0_to_character_profile"
+    },
+    {
+      "id": "R040",
+      "category": "ui",
+      "screen": "explore_hub",
+      "title": "探索与档案中心整合为 4 大主题支柱，消除碎片化",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/explore_hub.gd",
+      "must_contain": "星港图鉴与黑匣",
+      "fix_pattern": "consolidate_explore_hub_into_four_pillars"
+    },
+    {
+      "id": "R041",
+      "category": "ui",
+      "screen": "protection_shop",
+      "title": "井下防护将破层钻头重构为深层抗压罩，避免与冲击钻概念混淆",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/core/outfit.gd",
+      "must_contain": "深层抗压罩",
+      "must_not_contain": "破层钻头",
+      "fix_pattern": "reframe_bit_as_deep_pressure_shield"
+    },
+    {
+      "id": "R042",
+      "category": "stability",
+      "screen": "dive_loader",
+      "title": "点击在此下井启用多帧异步进度条加载界面，消除黑屏卡顿",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/main.gd",
+      "must_contain": "DiveLoader",
+      "fix_pattern": "add_async_multiframe_dive_loader"
+    },
+    {
+      "id": "R043",
+      "category": "gameplay",
+      "screen": "dive",
+      "title": "钻地中断保留地块破损进度与裂纹，并取消向上箭头收绳",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/world/expedition.gd",
+      "must_contain": "tile_damage",
+      "must_not_contain": "KEY_UP) and mine",
+      "fix_pattern": "persist_tile_damage_and_disable_up_arrow_winch"
+    },
+    {
+      "id": "R044",
+      "category": "gameplay",
+      "screen": "boss",
+      "title": "遗迹与野外 Boss 禁止战斗中静默消失，卡位时平滑脱困回位",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/world/free_guard.gd",
+      "must_contain": "_recover_position",
+      "fix_pattern": "prevent_boss_midfight_despawn"
+    },
+    {
+      "id": "R045",
+      "category": "visual",
+      "screen": "relic_follower",
+      "title": "跟随遗物缩小比例并替换粗糙青色圆框为柔和灵光护符",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/world/field_build.gd",
+      "must_contain": "0.46",
+      "must_not_contain": "draw_circle(sat,6.5",
+      "fix_pattern": "refine_compact_relic_follower"
+    },
+    {
+      "id": "R046",
+      "category": "animation",
+      "screen": "monsters",
+      "title": "全怪物 Live2D 骨骼动画系统放大体型并取消攻击几何指示改用前摇动作",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/art/monster_live2d.gd",
+      "must_contain": "SPECIES_HEIGHT",
+      "fix_pattern": "build_monster_live2d_rigs_and_expressive_windup"
+    },
+    {
+      "id": "R047",
+      "category": "logic",
+      "screen": "story_balance",
+      "title": "故事模式绳索升级绑定剧情任务解锁，支持料理熟练度与剧情漫画/蒙版引导",
+      "source": "round3_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/core/game.gd",
+      "must_contain": "func upgrade_lock_reason",
+      "fix_pattern": "add_story_quest_gates_dish_mastery_comics_and_tutorial"
+    },
+    {
+      "id": "R048",
+      "category": "visual",
+      "screen": "celestial_dial",
+      "title": "天象表盘底部暂停/快进/快快进按钮底座视觉回归检测",
+      "source": "round3_acceptance",
+      "check_type": "pixel_roi",
+      "shot": "05_camp_idle",
+      "roi": "camp_celestial_dial_btns",
+      "box": [
+        620,
+        82,
+        820,
+        152
+      ],
+      "fix_pattern": "align_dial_buttons_to_bezel_sockets"
+    },
+    {
+      "id": "R049",
+      "category": "visual",
+      "screen": "hud_portrait",
+      "title": "营地左上角主厨涂装实时同步头像视觉回归检测",
+      "source": "round3_acceptance",
+      "check_type": "pixel_roi",
+      "shot": "05_camp_idle",
+      "roi": "camp_chef_avatar",
+      "box": [
+        12,
+        12,
+        112,
+        112
+      ],
+      "fix_pattern": "render_live_coat_synced_portrait"
+    },
+    {
+      "id": "R050",
+      "category": "visual",
+      "screen": "explore_hub",
+      "title": "探索与档案 4 大主题支柱整合网格视觉回归检测",
+      "source": "round3_acceptance",
+      "check_type": "pixel_roi",
+      "shot": "26_explore_hub",
+      "roi": "explore_hub_4pillars",
+      "box": [
+        135,
+        70,
+        1305,
+        740
+      ],
+      "fix_pattern": "consolidate_explore_hub_into_four_pillars"
+    },
+    {
+      "id": "R051",
+      "category": "ui",
+      "screen": "ending_credits_comics",
+      "title": "结局动画、鸣谢页与剧情漫画/蒙版引导期间禁止浮动提示重叠遮挡标题与画格",
+      "source": "story_clear_visual_audit",
+      "check_type": "code_pattern",
+      "file": "game/main.gd",
+      "must_contain": "func _toast_blocked",
+      "fix_pattern": "clear_and_defer_toasts_during_cinematics_and_comics"
+    },
+    {
+      "id": "R052",
+      "category": "ui",
+      "screen": "toasts",
+      "title": "成就解锁浮动提示前后缀均走 L10n.t 完整 9 语种本地化",
+      "source": "story_clear_visual_audit",
+      "check_type": "code_pattern",
+      "file": "game/core/game.gd",
+      "must_contain": "L10n.t(\"成就解锁\") + \"   ·   \" + L10n.t(title)",
+      "fix_pattern": "localize_achievement_toast_title"
     }
   ]
 }

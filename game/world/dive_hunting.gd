@@ -200,29 +200,19 @@ static func step(f,m: Dictionary,dt: float) -> void:
 
 
 static func warning(c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> void:
-	if Tricks.COLORS.has(m.pattern):
-		Tricks.paint(c,m,cam,t)
+	# Attack anticipation is expressed via MonsterLive2D skeletal wind-up poses (`前摇动作`),
+	# never via procedural dashed lunge paths, countdown rings, or ground target reticles.
+	if m.state == "charge":
 		return
-	var start:=Vector2(m.cast_x,m.cast_y)-cam
-	var end: Vector2=m.target-cam
-	var progress:=clampf(1.0-m.timer/m.duration,0,1)
-	var charging: bool=m.state=="charge"
-	var ink:=ALARM if charging else LIGHT
-	var factor:=1.0 if charging else progress
-	var last:=start
-	for i in range(1,13):
-		var tip:=_curve(start,end,m.arc,factor*i/12.0)
-		if charging or i>3:
-			c.draw_line(last,tip,Color(ink,(0.13 if charging else 0.37)*i/12),8 if charging else 4)
-		if charging and i%2:
-			c.draw_line(last,tip,Color(INK,0.73),2.2)
-			c.draw_line(last,tip,ink,0.86)
-		if charging and i==8:
-			var u:=last.direction_to(tip)
-			c.draw_polyline(PackedVector2Array([tip-u*4+u.orthogonal()*3,tip,tip-u*4-u.orthogonal()*3]),LIGHT,1)
-		last=tip
-	if charging:
-		var radius: float=22+2*m.tier if m.pattern=="pounce" else 8
-		c.draw_circle(end,radius,Color(ALARM,0.07+0.13*progress))
-		c.draw_arc(end,radius,-PI/2,-PI/2+TAU*maxf(progress,0.01),24,ink,1.3)
-		c.draw_circle(end,1.7+sin(t*12)*0.7,LIGHT)
+	if Tricks.COLORS.has(m.pattern):
+		Tricks.paint(c, m, cam, t)
+		return
+	var start := Vector2(m.cast_x, m.cast_y) - cam
+	var end: Vector2 = m.target - cam
+	var progress := clampf(1.0 - m.timer / maxf(0.01, m.duration), 0.0, 1.0)
+	var last := start
+	for i in range(1, 13):
+		var tip := _curve(start, end, m.arc, progress * i / 12.0)
+		if i > 3:
+			c.draw_line(last, tip, Color(LIGHT, 0.34 * (float(i) / 12.0) * (1.0 - progress * 0.4)), 3.6)
+		last = tip

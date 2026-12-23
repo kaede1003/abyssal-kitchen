@@ -139,3 +139,77 @@ static func valid(s:Dictionary)->bool:
 		if not s.get("discoveries",{}).has(id) or paid[id] not in ["cash","gear"]:return false
 		if not REPORTS.any(func(r):return r[0]==id):return false
 	return true
+
+
+const STORY_ORDER := ["story_rope_lv2", "story_rope_lv3", "story_rope_lv4"]
+
+
+static func story_offers(s: Dictionary) -> Array:
+	if str(s.get("mode", "")) != "story" or not s.get("world", {}).has("continent"):
+		return []
+	var done: Dictionary = s.get("story_quests", {})
+	var deepest_tiles: int = int(s.get("stats", {}).get("deepest", 0))
+	var deepest_m: int = deepest_tiles * 5
+	var cur_rope: int = int(s.get("gear", {}).get("rope", 1))
+	var out: Array = []
+	for i in STORY_ORDER.size():
+		var qid: String = STORY_ORDER[i]
+		var spec: Dictionary = Catalog.STORY_QUESTS[qid]
+		var claimed: bool = done.has(qid) or cur_rope >= int(spec.target_level)
+		var prev_ok: bool = (i == 0) or done.has(STORY_ORDER[i - 1]) or cur_rope >= int(spec.target_level) - 1
+		var depth_ok: bool = deepest_m >= int(spec.min_depth_m)
+		var items_ok := true
+		var stock: Dictionary = s.get("stock", {})
+		for item_id in spec.cost:
+			if int(stock.get(item_id, 0)) < int(spec.cost[item_id]):
+				items_ok = false
+				break
+		out.append({
+			"key": qid,
+			"title": str(spec.title),
+			"client": str(spec.client),
+			"desc": str(spec.desc),
+			"gear": str(spec.gear),
+			"target_level": int(spec.target_level),
+			"min_depth_m": int(spec.min_depth_m),
+			"cost": spec.cost.duplicate(),
+			"reward_credits": int(spec.reward_credits),
+			"comic": str(spec.get("comic", "")),
+			"prev_ok": prev_ok,
+			"depth_ok": depth_ok,
+			"items_ok": items_ok,
+			"ready": (not claimed) and prev_ok and depth_ok and items_ok,
+			"claimed": claimed,
+		})
+	return out
+
+
+static func story_ready(s: Dictionary, qid: String) -> bool:
+	for row in story_offers(s):
+		if str(row.key) == qid:
+			return bool(row.ready)
+	return false
+
+
+static func story_pending(s: Dictionary) -> bool:
+	return not next_ready_story_quest(s).is_empty()
+
+
+static func next_ready_story_quest(s: Dictionary) -> String:
+	for row in story_offers(s):
+		if bool(row.ready):
+			return str(row.key)
+	return ""
+
+
+static func next_active_story_quest(s: Dictionary) -> Dictionary:
+	for row in story_offers(s):
+		if not bool(row.claimed):
+			return row
+	return {}
+
+
+static func take_story(game, qid: String) -> bool:
+	if game == null or not game.has_method("deliver_story_quest"):
+		return false
+	return bool(game.deliver_story_quest(qid))

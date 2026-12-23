@@ -1,6 +1,7 @@
 extends RefCounted
 const Parts=preload("res://game/core/field_builds.gd")
 const Cast=preload("res://game/art/cast.gd")
+const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
 const CELLS:=3
 const RECOVER:=.85
 var main:=""
@@ -13,6 +14,9 @@ var shield:=0.0
 var _wave:=0.0
 var _flash:=0.0
 var _cast:=Vector2.ZERO
+var _sat_pos:=Vector2.ZERO
+var _sat_vel:=Vector2.ZERO
+var _sat_ready:=false
 
 func setup(_d,saved:Dictionary)->void:
 	main=Parts.selected(Game.s,"primary")
@@ -22,6 +26,8 @@ func setup(_d,saved:Dictionary)->void:
 	dash=clampf(saved.get("dash",0),0,.20) if main=="wing" else 0.0
 	heading=-1 if saved.get("heading",1)<0 else 1
 	shield=clampf(saved.get("shield",0),0,1) if aux=="shell" else 0.0
+	_sat_ready=false
+	_sat_vel=Vector2.ZERO
 
 
 func active()->bool:
@@ -166,6 +172,18 @@ func tick(d,dt:float)->void:
 	_wave=maxf(0.0,_wave-dt)
 	_flash=maxf(0.0,_flash-dt)
 	shield=maxf(0.0,shield-dt)
+	var goal := _satellite_target(d)
+	if not _sat_ready or _sat_pos.distance_squared_to(goal) > 120.0 * 120.0:
+		_sat_pos = goal
+		_sat_vel = Vector2.ZERO
+		_sat_ready = true
+	elif Game.settings.motion:
+		var h := minf(dt, 1.0 / 30.0)
+		_sat_vel += ((goal - _sat_pos) * 68.0 - _sat_vel * 15.5) * h
+		_sat_pos += _sat_vel * h
+	else:
+		_sat_pos = goal
+		_sat_vel = Vector2.ZERO
 	if dash<=0:return
 	if d.recovering or d._braked or d.climbing or d.debris.buried>0:
 		dash=0
@@ -186,9 +204,18 @@ func tick(d,dt:float)->void:
 	if Game.settings.motion:d.view.burst(d.actor,Parts.COLORS[2],2,14)
 
 
+func _satellite_target(d)->Vector2:
+	# Hover behind and above the chef's rear shoulder, clear of the face, aim line, and tether.
+	var bob := sin(d.elapsed * 2.8) * 1.45 if Game.settings.motion else 0.0
+	var sway := cos(d.elapsed * 1.65) * 0.75 if Game.settings.motion else 0.0
+	return d.actor + Vector2(-float(d.facing) * 17.5 + sway, -17.5 + bob)
+
+
 func _satellite(d)->Vector2:
-	# Follow the upper left shoulder, clear of the aim line and the tether.
-	return d.actor+Vector2(-17, -17+(sin(d.elapsed*3.1)*1.55 if Game.settings.motion else 0.0))
+	if not _sat_ready:
+		_sat_pos = _satellite_target(d)
+		_sat_ready = true
+	return _sat_pos
 
 
 func tip(d,p:Vector2)->String:
@@ -224,14 +251,49 @@ func paint(d,c:CanvasItem,cam:Vector2,t:float)->void:
 		for i in 6:
 			var a:=TAU*i/6+(t*.65 if Game.settings.motion else 0.)
 			c.draw_arc(center,17,a,a+.88,9,Color(tint,minf(.9,shield*4)),1.25,true)
-	var sat:=_satellite(d)-cam
-	var ink:=Color("091521")
-	c.draw_circle(sat,7.5,ink,true,-1,true)
-	c.draw_circle(sat,6.5,tone if not cooldown and cells>0 else Color("415065"),true,-1,true)
-	c.draw_circle(sat,5,Color("122436"),true,-1,true)
-	if _flash>0:c.draw_arc(sat,8+(.3-_flash)*21,0,TAU,24,Color(tone,_flash*3),1.1,true)
-	if cooldown>0:c.draw_arc(sat,6.75,-PI*.5,-PI*.5+TAU*(1-cooldown/RECOVER),26,Color.WHITE,1,true)
-	Cast.item(c,sat,["bell","drill","shuttle"][head],.88)
-	c.draw_rect(Rect2(sat+Vector2(-6,6), Vector2(12,4)),ink)
+	var sat := _satellite(d) - cam
+	var ready := cells > 0 and cooldown <= 0.0
+	var pulse := 0.5 + 0.5 * sin(t * 3.2) if Game.settings.motion else 0.5
+	var aura_teal := tone.lerp(Color("66eadc"), 0.38) if cells > 0 else Color("4a6178")
+	var aura_gold := Color("ffda82") if cells > 0 else Color("5c7288")
+	# Multi-layered soft translucent golden-teal arcane halo (zero harsh opaque rings).
+	var outer_r := 10.5 + 1.0 * pulse
+	var inner_r := 5.6 + 0.45 * pulse
+	c.draw_texture_rect(SOFT_GLOW, Rect2(sat - Vector2(outer_r, outer_r), Vector2(outer_r * 2.0, outer_r * 2.0)), false,
+		Color(aura_teal.r, aura_teal.g, aura_teal.b, 0.25 if ready else (0.16 if cells > 0 else 0.09)))
+	c.draw_texture_rect(SOFT_GLOW, Rect2(sat - Vector2(inner_r, inner_r), Vector2(inner_r * 2.0, inner_r * 2.0)), false,
+		Color(aura_gold.r, aura_gold.g, aura_gold.b, 0.30 if ready else (0.18 if cells > 0 else 0.08)))
+	var spin := t * 0.55 if Game.settings.motion else 0.0
+	var ring_a := 0.40 if ready else (0.24 if cells > 0 else 0.18)
+	c.draw_arc(sat, 5.2, spin, spin + PI * 0.82, 16, Color(aura_gold, ring_a), 0.72, true)
+	c.draw_arc(sat, 5.2, spin + PI, spin + PI * 1.82, 16, Color(aura_teal, ring_a), 0.72, true)
+	# Subtle translucent backdrop so the compact jewel charm reads crisply on bright rock.
+	c.draw_circle(sat, 3.6, Color("091522", 0.38))
+	if _flash > 0.0:
+		c.draw_arc(sat, 5.4 + (0.3 - _flash) * 18.0, 0.0, TAU, 24, Color(aura_gold.lerp(tone, 0.5), _flash * 2.5), 0.9, true)
+	if cooldown > 0.0:
+		var prog := clampf(1.0 - cooldown / RECOVER, 0.0, 1.0)
+		c.draw_arc(sat, 5.85, -PI * 0.5, -PI * 0.5 + TAU * prog, 24, Color(aura_gold.lerp(Color.WHITE, 0.35), 0.72), 0.95, true)
+	# Compact, jewel-like relic charm scaled cleanly to 0.46.
+	Cast.item(c, sat, ["bell", "drill", "shuttle"][head], 0.46, Color.WHITE if cells > 0 else Color("8fa2b8", 0.72))
+	# 3 tiny orbiting starlight motes.
+	if cells > 0:
+		var mot_t := t * 1.85 if Game.settings.motion else 0.0
+		for k in 3:
+			var ang := mot_t + float(k) * TAU / 3.0
+			var mp := sat + Vector2(cos(ang) * 6.9, sin(ang) * 5.0)
+			var twinkle := 0.48 + 0.52 * sin(t * 4.4 + float(k) * 2.1) if Game.settings.motion else 0.8
+			var mc := aura_gold if k == 0 else aura_teal
+			c.draw_circle(mp, 1.15, Color(mc, 0.28 * twinkle))
+			c.draw_circle(mp, 0.58, Color("fff8e0", 0.90 * twinkle))
+	# Sleek floating gem pips (r = 1.15) beneath the charm for the 3 charges.
 	for j in CELLS:
-		c.draw_rect(Rect2(sat+Vector2(-5+j*3.5,7),Vector2(3,2)),tint if cells>j else Color("475565"))
+		var gp := sat + Vector2((float(j) - 1.0) * 3.4, 7.6)
+		if cells > j:
+			var gem_col := tint.lerp(aura_gold, 0.22)
+			c.draw_circle(gp, 2.0, Color(gem_col, 0.22))
+			c.draw_circle(gp, 1.15, gem_col)
+			c.draw_circle(gp + Vector2(-0.3, -0.3), 0.44, Color("fffbe8", 0.90))
+		else:
+			c.draw_circle(gp, 1.15, Color("152436", 0.62))
+			c.draw_arc(gp, 1.15, 0.0, TAU, 10, Color("5a738c", 0.48), 0.55, true)

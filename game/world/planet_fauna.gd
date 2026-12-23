@@ -241,7 +241,7 @@ static func tick(f,m:Dictionary,dt:float,inside:bool)->void:
 
 static func body(c:CanvasItem,feet:Vector2,kind:String,side:int,angle:float,scale:float,tint:Color,t:=0.0,state:="dead",charge:=0.0)->void:
 	var rect:Rect2=Shapes.AREAS[NUM[kind]-1]
-	var span:=rect.size*minf(23.0/rect.size.x,19.0/rect.size.y)
+	var span:=rect.size*minf(44.0/rect.size.x,40.0/rect.size.y)
 	c.draw_set_transform(feet,angle,Vector2(-side,1)*scale)
 	if state=="dead":
 		# Strict 1:1 full-size corpse matching alive silhouette identically!
@@ -255,42 +255,43 @@ static func body(c:CanvasItem,feet:Vector2,kind:String,side:int,angle:float,scal
 	var su := span.y * 0.42
 	var sm := span.y * 0.30
 	var sl := span.y - su - sm
+	var tremble := sin(t * 44.0) * 1.1 * charge if state == "sight" else 0.0
 	var head_dx := 0.0
-	var head_dy := sin(t * 4.5) * 0.55
+	var head_dy := sin(t * 4.5) * 0.85
 	var torso_dx := 0.0
 	var foot_l := 0.0
 	var foot_r := 0.0
 	if kind == "skater":
 		var glide := sin(t * (16.0 if state == "skating" else 5.0))
-		foot_l = glide * (2.2 if state == "skating" else 0.7)
+		foot_l = glide * (3.8 if state == "skating" else 1.2)
 		foot_r = -foot_l
-		torso_dx = (-1.6 * charge if state == "sight" else (1.8 if state == "skating" else 0.0))
-		head_dx = torso_dx * 1.25
-		head_dy = -0.6 * charge if state == "sight" else sin(t * 7.5) * 0.65
+		torso_dx = (-3.6 * charge + tremble if state == "sight" else (3.4 if state == "skating" else 0.0))
+		head_dx = torso_dx * 1.35
+		head_dy = -1.8 * charge if state == "sight" else sin(t * 7.5) * 1.0
 	elif kind == "fruit_ape":
 		var sway := sin(t * 5.2)
-		torso_dx = (-1.8 * charge if state == "sight" else (1.5 if state == "throw" else sway * 0.6))
-		head_dx = torso_dx * 1.15
-		head_dy = -0.9 * charge if state == "sight" else absf(sway) * 0.6
-		foot_l = sway * 0.8
-		foot_r = -sway * 0.8
+		torso_dx = (-4.0 * charge + tremble if state == "sight" else (3.2 if state == "throw" else sway * 1.0))
+		head_dx = torso_dx * 1.25
+		head_dy = -2.4 * charge if state == "sight" else absf(sway) * 1.0
+		foot_l = sway * 1.4
+		foot_r = -sway * 1.4
 	else:
 		# sun_tail: coiled solar tail flexes & head tracks target
 		var coil := sin(t * (11.0 if state == "sear" else 4.2))
-		torso_dx = (-1.2 * charge if state == "sight" else coil * 0.7)
-		head_dx = -torso_dx * 0.7
-		head_dy = -0.7 * charge if state == "sight" else coil * 0.5
-		foot_l = coil * 0.6
-		foot_r = -coil * 0.4
+		torso_dx = (-3.0 * charge + tremble if state == "sight" else coil * 1.1)
+		head_dx = -torso_dx * 0.75
+		head_dy = -2.0 * charge if state == "sight" else coil * 0.85
+		foot_l = coil * 1.0
+		foot_r = -coil * 0.8
 	# Lower limbs / feet (split left/right halves for counter-striding!)
 	var half_rw := rect.size.x * 0.5
 	var half_sw := span.x * 0.5
 	c.draw_texture_rect_region(Art.ATLAS, Rect2(Vector2(-half_sw + foot_l, -sl), Vector2(half_sw, sl)), Rect2(rect.position + Vector2(0.0, upper_h + mid_h), Vector2(half_rw, low_h)), tint)
 	c.draw_texture_rect_region(Art.ATLAS, Rect2(Vector2(foot_r, -sl), Vector2(half_sw, sl)), Rect2(rect.position + Vector2(half_rw, upper_h + mid_h), Vector2(half_rw, low_h)), tint)
 	# Mid torso / arms
-	c.draw_texture_rect_region(Art.ATLAS, Rect2(Vector2(-half_sw + torso_dx, -sl - sm + head_dy * 0.4), Vector2(span.x, sm + 0.4)), Rect2(rect.position + Vector2(0.0, upper_h), Vector2(rect.size.x, mid_h)), tint)
+	c.draw_texture_rect_region(Art.ATLAS, Rect2(Vector2(-half_sw + torso_dx, -sl - sm + head_dy * 0.4), Vector2(span.x, sm + 0.6)), Rect2(rect.position + Vector2(0.0, upper_h), Vector2(rect.size.x, mid_h)), tint)
 	# Upper head / crest / tail-tip
-	c.draw_texture_rect_region(Art.ATLAS, Rect2(Vector2(-half_sw + head_dx, -span.y + head_dy), Vector2(span.x, su + 0.5)), Rect2(rect.position, Vector2(rect.size.x, upper_h)), tint)
+	c.draw_texture_rect_region(Art.ATLAS, Rect2(Vector2(-half_sw + head_dx, -span.y + head_dy), Vector2(span.x, su + 0.8)), Rect2(rect.position, Vector2(rect.size.x, upper_h)), tint)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 static func _pod(c:CanvasItem,p:Vector2)->void:
@@ -304,26 +305,30 @@ static func draw(f,c:CanvasItem,m:Dictionary,feet:Vector2,t:float)->void:
 	var cam:Vector2=f.dive.view.cam
 	var tone:Color=TONES[m.kind]
 	var warning:bool=m.state=="sight"
-	var amount:=clampf(1-m.timer/m.duration,0,1) if warning else 0.0
+	var amount:=clampf(1-m.timer/maxf(0.01,m.duration),0,1) if warning else 0.0
 	var tilt:=.022*sin(t*4)
 	if m.kind=="skater":
 		if m.state=="skating":
-			tilt=.28*m.facing
+			tilt=.30*m.facing
 			for i in 7:
-				var x:=fposmod(t*85+i*3.4,24)
-				var p:=feet-Vector2(x*m.facing,1.2+i%3)
-				c.draw_line(p,p+Vector2(3*m.facing,0),Color(tone,1-x/24),1)
+				var x:=fposmod(t*85+i*3.4,28)
+				var p:=feet-Vector2(x*m.facing,1.5+i%3)
+				c.draw_line(p,p+Vector2(3.5*m.facing,0),Color(tone,1-x/28),1.2)
 		elif warning:
-			tilt=-.16*m.facing*amount
+			tilt=-.24*m.facing*amount
 	elif m.kind=="fruit_ape":
-		tilt=-.22*m.facing*amount if warning else .12*m.facing if m.state=="throw" else tilt
-		if warning:_pod(c,feet+Vector2(-5.*m.facing,-11.-amount*7.))
+		tilt=-.28*m.facing*amount if warning else .16*m.facing if m.state=="throw" else tilt
+		if warning:_pod(c,feet+Vector2(-9.*m.facing,-24.-amount*12.))
 		for ball in m.fruit:_pod(c,Vector2(ball.x,ball.y)-cam)
+	elif m.kind=="sun_tail" and warning:
+		tilt=-.22*m.facing*amount
 	body(c,feet,m.kind,m.facing,tilt,1.0,Color(1.7,1.3,1.2) if m.hurt>0 else Color.WHITE,t,m.state,amount)
 	if m.kind=="sun_tail" and (warning or m.state=="sear"):
 		var from:=_tail(m)-cam
 		var to:=_beam(f,m)-cam
-		Art.glow(c,from,14,tone,.56)
+		# Soft radial core shimmer on the scorpion's own solar tail-mirror during windup;
+		# active beam fires only during "sear" (no geometric aim line during "sight").
+		Art.glow(c,from+Vector2(0,-8),12.+10.*amount,tone,.34+.46*(amount if warning else 1.0))
 		if not warning:
 			c.draw_line(from,to,Color(tone,.35),6)
 			c.draw_line(from,to,tone,3)
@@ -332,4 +337,4 @@ static func draw(f,c:CanvasItem,m:Dictionary,feet:Vector2,t:float)->void:
 				var at:=to+Vector2(3*cos(t*14+i*4),sin(i*15+t*8)*4)
 				c.draw_line(at,at+Vector2(2,-3),tone,1.2)
 	if m.exposed>0:
-		for i in 3:c.draw_circle(feet+Vector2(8*cos(t*8+i*2.1),-22+1.3*sin(t*8+i*2.1)),1.1,MINT)
+		for i in 3:c.draw_circle(feet+Vector2(10*cos(t*8+i*2.1),-40+1.6*sin(t*8+i*2.1)),1.2,MINT)

@@ -581,17 +581,21 @@ func price(id: String, special: bool, rare := false) -> int:
 
 
 func _list_price(id: String, special: bool, rare: bool) -> int:
-	var base: int = recipes[id].price
-	if rare:base+=int(specialty(id).get("extra",0))
+	var base: float = float(recipes[id].price)
+	if id != "bread":
+		base *= Game.dish_mastery_mult(id)
+	var total: int = roundi(base)
+	if rare:total+=int(specialty(id).get("extra",0))
 	if Game.s.get("hull", 0) == 1 and recipes[id].cost.has("eel"):
-		base = roundi(base * 1.12)
-	return roundi(base * 1.25) if special and id != "bread" else base
+		total = roundi(total * 1.12)
+	return roundi(total * 1.25) if special and id != "bread" else total
 
 
 func _deliver(i: int) -> void:
 	var guest: Dictionary = d.slots[i]
 	var report: Dictionary = d.report
 	var alien := TRAVELLERS.has(guest.kind)
+	var dish_lv: int = Game.dish_level(guest.dish)
 	var base := price(guest.dish, d.special == guest.dish)
 	if not guest.has("bento") and not guest.get("ingredient","").is_empty() and specialty(guest.dish).get("item","")==guest.ingredient:
 		var upgraded := price(guest.dish, d.special == guest.dish, true)
@@ -624,6 +628,8 @@ func _deliver(i: int) -> void:
 	var bonus := 0
 	if guest.wait >= guest.limit * 0.5:
 		bonus = maxi(1, roundi(base * (0.08 + 0.0015 * float(Game.s.rep))))
+	if guest.dish != "bread" and dish_lv > 1:
+		bonus += maxi(1, roundi(float(base) * float(Game.Catalog.DISH_MASTERY_TIP_STEP) * float(dish_lv - 1)))
 	if alien:
 		bonus += maxi(2, roundi(base * 0.3))
 		if Game.s.get("hull", 0) == 4:
@@ -657,6 +663,7 @@ func _deliver(i: int) -> void:
 	report.base += base
 	report.tips += bonus
 	report.dishes[guest.dish] = int(report.dishes.get(guest.dish, 0)) + 1
+	Game.record_dish_cooked(guest.dish)
 	if report.served == 1 and Game.s.quest.is_empty():
 		report.quest = Game.offer_quest()
 	# Settle after delivery, never at reservation. A local course and a

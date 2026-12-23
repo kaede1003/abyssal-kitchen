@@ -291,13 +291,22 @@ static func tick(f,m:Dictionary,dt:float,blocked:bool)->void:
 		if m.timer<=0.:_finish(f,m)
 
 
-static func _body(c:CanvasItem,feet:Vector2,z:int,t:float,face:int,angle:float,tint:Color)->void:
+static func _body(c:CanvasItem,feet:Vector2,z:int,t:float,face:int,angle:float,tint:Color,windup:=0.0,lunging:=false)->void:
 	var no:=int(IDS[z].substr(1))
 	var rect:Rect2=Shapes.AREAS[no-1]
-	var span:=rect.size*minf(25./rect.size.x,20./rect.size.y)
+	var span:=rect.size*minf(42./rect.size.x,38./rect.size.y)
 	var kind:=5 if no in Art.FIN else 0 if no in Art.VINES else 1
+	var draw_feet:=feet
+	if windup>0.01:
+		var sx:=1.0-0.08*windup
+		var sy:=1.0+0.12*windup
+		span=Vector2(span.x*sx,span.y*sy)
+		draw_feet+=Vector2(-face*4.5*windup+sin(t*44.)*1.5*windup,-4.2*windup)
+	elif lunging:
+		span=Vector2(span.x*1.12,span.y*0.90)
+		draw_feet+=Vector2(face*5.0,-1.5)
 	Art._pose(c,{"src":rect,"size":span,"kind":kind,"step":t,"face":-face,
-		"angle":angle,"no":no,"clip":1.},feet,tint)
+		"angle":angle,"no":no,"clip":1.},draw_feet,tint)
 
 
 func paint_dust(c:CanvasItem,cam:Vector2)->void:
@@ -318,44 +327,24 @@ func paint_dust(c:CanvasItem,cam:Vector2)->void:
 			c.draw_rect(Rect2(pt.round(),Vector2(1.,2.)),Color(tint,alpha))
 
 
-static func _telegraph(f,c:CanvasItem,z:int,m:Dictionary,cam:Vector2,u:float)->void:
-	var tint:Color=TINT[z]
-	var ink:=Color("ff855d").lerp(tint,.36)
-	var fade:=.32+.42*u
-	var steps:=1 if z in [1,5,12,13] else 3 if z==15 else 11
-	for i in steps:
-		var phase:=(i+.5)/steps if steps>1 else 1.
-		for area in hazards(z,m,phase):
-			if not f._visible(_from(m),area[0]):continue
-			var p:Vector2=area[0]-cam
-			var q:Vector2=area[1]-cam
-			if steps>3:
-				c.draw_circle(p,1.38,Color(ink,fade))
-			else:
-				var r:float=area[2]
-				if p!=q:c.draw_line(p,q,Color(ink,fade*.34),r*2)
-				c.draw_arc(p,r,0,TAU,24,Color(ink,fade),1.)
-				c.draw_arc(p,r+1.5,-PI*.5,TAU*u-PI*.5,24,Color(PALE,fade),.82)
-	var mark:Vector2=m.target-cam
-	for k in 4:
-		var axis:=Vector2.from_angle(k*PI*.5+PI*.25)
-		var pt:=mark+axis*(5.+(1.-u)*7.)
-		c.draw_line(pt,pt+axis*3.,Color("ff9172"),1.4)
-
-
 static func paint(f,c:CanvasItem,m:Dictionary,feet:Vector2,t:float)->void:
 	var z:=zone_of(m.keeper)
 	var cam:Vector2=f.dive.view.cam
 	var tint:Color=TINT[z]
 	var p:Vector2=m.p-cam
-	var u:float=1.-m.timer/maxf(.001,m.duration)
+	var u:float=clampf(1.-m.timer/maxf(.001,m.duration),0.,1.)
 	var angle:=sin(t*3.)*.045
+	var windup:=0.0
+	var lunging:=false
 	if m.state=="omen":
-		_telegraph(f,c,z,m,cam,u)
-		angle=-m.facing*u*.29
-		Art.glow(c,p,18.,tint,.22+.23*u)
+		# Express anticipation through rearing/coiling keeper body pose + inner core shimmer
+		# (no procedural dotted paths, ground warning rings, or target reticles).
+		windup=u
+		angle=-m.facing*(u*.36+sin(t*38.)*.04*u)
+		Art.glow(c,p+Vector2(0,-16.),18.+12.*u,tint,.24+.42*u)
 	elif m.state=="lunge":
-		angle=.25*m.facing
+		lunging=true
+		angle=.28*m.facing
 		for area in hazards(z,m,u):
 			if not f._visible(_from(m),area[0]):continue
 			var a:Vector2=area[0]-cam
@@ -382,6 +371,6 @@ static func paint(f,c:CanvasItem,m:Dictionary,feet:Vector2,t:float)->void:
 				elif z==16:
 					c.draw_line(a,a+Vector2.from_angle(u*TAU+PI*.5)*r,PALE,1.)
 	var burn:=Color(1.9,1.4,1.24) if m.hurt>0. else Color.WHITE
-	_body(c,feet,z,t,m.facing,angle,burn)
+	_body(c,feet,z,t,m.facing,angle,burn,windup,lunging)
 	if m.exposed>0.:
-		for k in 3:c.draw_circle(p+Vector2(7.*sin(t*8.+k*2.1),-14.),1.,OPEN)
+		for k in 3:c.draw_circle(p+Vector2(10.*sin(t*8.+k*2.1),-28.),1.2,OPEN)

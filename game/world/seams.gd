@@ -18,17 +18,22 @@ const FIELDS:=[
 	["spice",11,12,40,3,6,.20,0],["eel",11,13,68,3,5,.14,0],
 	["chip",8,25,75,2,3,.11,0],["relic",9,24,76,2,4,.18,0]
 ]
-# Relative abundance, first depth, area range and preferred host biomes.
+# Relative abundance, first depth (5m/tile in continental mode), area range and preferred host biomes.
 # Birth depth is absolute so a shuffled upper biome cannot grant late ore.
+const STRATUM_DEPTH_FLOORS := {
+	"stone": 20, "ore": 20, "cap": 20,
+	"spice": 90, "eel": 150,
+	"crystal": 260, "chip": 520, "relic": 680,
+}
 const DISTRICTS:=[
-	["crystal",18,20,5,13,[5,8,10,13,16]],
-	["chip",6,38,2,4,[10,13,14,15]],
-	["relic",6,46,2,4,[9,11,14,16]],
-	["eel",8,13,3,5,[5,6,9]],
-	["spice",9,9,3,6,[3,4,7,15]],
-	["cap",14,5,3,7,[1,4,7,12]],
-	["ore",22,5,6,14,[2,3,13,15]],
-	["stone",18,5,6,14,[1,2,5,8,14]]
+	["crystal",18,52,5,13,[5,8,10,13,16]],
+	["chip",8,104,2,4,[10,13,14,15]],
+	["relic",8,136,2,4,[9,11,14,16]],
+	["eel",9,30,3,5,[5,6,9]],
+	["spice",10,18,3,6,[3,4,7,15]],
+	["cap",16,4,3,7,[1,4,7,12]],
+	["ore",24,4,6,14,[2,3,13,15]],
+	["stone",20,4,6,14,[1,2,5,8,14]]
 ]
 var mine
 var rng:=RandomNumberGenerator.new()
@@ -295,7 +300,7 @@ func _bank(p:Vector2i,bounds:Rect2i)->Rect2i:
 
 
 func _blue_contact(center:int,first:bool)->void:
-	var min_depth:=11 if first else rng.randi_range(22,38)
+	var min_depth:=52 if first else rng.randi_range(58,86)
 	var bounds:=Rect2i(maxi(center-9,1-mine.half_width),min_depth,19,8 if first else 10)
 	var options:Array[Vector2i]=[]
 	var exposed:Array[Vector2i]=[]

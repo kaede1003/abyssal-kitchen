@@ -108,6 +108,48 @@ const PREFIXES := [
 const BIOMES := ["赤色台地","菌林湿地","极光冰原"]
 const TRAITS := ["岩脊与暖沙","湿苔与荧菇","蓝晶与冻土"]
 
+## v27 Validated Balance Curves (verified by tools/balance/simulate_progression.py)
+const DISH_MASTERY_THRESHOLDS := [0, 3, 8, 16, 28]
+const DISH_MASTERY_MULT := [1.0, 1.18, 1.38, 1.62, 1.90]
+const DISH_MASTERY_TIP_STEP := 0.04
+const STRATUM_DEPTHS := [0, 300, 700, 1200, 1600, 2000]
+const STRATUM_SCALE := [1.0, 1.55, 2.35, 3.35, 4.5]
+const STORY_QUESTS := {
+	"story_rope_lv2": {
+		"title": "老友的信号样本",
+		"client": "老友机械师",
+		"gear": "rope",
+		"target_level": 2,
+		"min_depth_m": 0,
+		"cost": {"crystal": 1},
+		"reward_credits": 45,
+		"comic": "ch2_rope_lv2",
+		"desc": "从 260m 以下地层采回 1 块蓝晶信号样本，交付给老友机械师或营地委托专员，解锁牵引绳 2 级蓝图。",
+	},
+	"story_rope_lv3": {
+		"title": "中层中继校准",
+		"client": "老友机械师",
+		"gear": "rope",
+		"target_level": 3,
+		"min_depth_m": 420,
+		"cost": {"crystal": 2, "chip": 1},
+		"reward_credits": 95,
+		"comic": "",
+		"desc": "下潜探索深度达到 420m，并交付中层中继样本（蓝晶 ×2、模组 ×1），解锁牵引绳 3 级蓝图。",
+	},
+	"story_rope_lv4": {
+		"title": "深渊核心信标",
+		"client": "老友机械师",
+		"gear": "rope",
+		"target_level": 4,
+		"min_depth_m": 1000,
+		"cost": {"chip": 1, "relic": 1},
+		"reward_credits": 180,
+		"comic": "",
+		"desc": "下潜探索深度达到 1000m，并交付深层核心样本（模组 ×1、遗物 ×1），解锁牵引绳 4 级蓝图。",
+	},
+}
+
 
 static func can_buy(id: String) -> bool:
 	return id in ITEMS and id not in SALVAGE and ITEMS[id][4]>0

@@ -15,6 +15,7 @@ const MINT := Color("6ee6c2")
 const RED := Color("ff7160")
 const CREAM := Color("fff1d5")
 const SCREEN := Rect2(-36, -35, 552, 355)
+const HOSTILE_SCREEN := Rect2(-96, -96, 672, 462)
 var dive
 var cam := Vector2.ZERO
 var _focus := Vector2.ZERO
@@ -321,7 +322,7 @@ func _draw() -> void:
 	_cable_layer.queue_redraw()
 	var n := 0
 	for m in dive.fauna.mobs:
-		if m.kind=="boss" or not SCREEN.has_point(m.p-cam):
+		if m.kind=="boss" or not HOSTILE_SCREEN.has_point(m.p-cam):
 			continue
 		var actor := _instance(_hostiles,n,Lighting.Role.HOSTILE)
 		actor.point = ((m.p-cam)*3.0).round()/3.0
@@ -464,7 +465,7 @@ func _draw_guardian(c: CanvasItem) -> void:
 		var field: Dictionary = f.free_guard.active
 		# The terrain shader occludes only covered pixels. A blocked ray to
 		# the trunk must not hide the antlers or feet in an open passage.
-		if not Rect2(cam-Vector2(120,100),Vector2(720,470)).has_point(field.p):return
+		if not Rect2(cam - Vector2(240, 220), Vector2(960, 710)).has_point(field.p): return
 		if forming_boss:
 			var total := maxf(0.1, float(field.get("forming_total", 2.4)))
 			var prog := clampf(1.0 - float(field.get("forming", 0.0)) / total, 0.0, 1.0)
@@ -548,6 +549,7 @@ func _draw_surface_fx(c: CanvasItem) -> void:
 	dive.cave.foreground(c,cam,dive.actor+dive.FOOT,dive.elapsed)
 	_combat_fx(c)
 	if "debris" in dive:dive.debris.paint(c,dive,cam)
+	_draw_tile_damage(c)
 	if "impact" in dive:dive.impact.draw(c,dive,cam)
 	preload("res://game/world/warden_fracture_art.gd").draw(dive.fauna,c,cam,dive.elapsed)
 	preload("res://game/world/outfit_overlay.gd").draw(c,dive,cam)
@@ -567,6 +569,69 @@ func _draw_surface_fx(c: CanvasItem) -> void:
 	_draw_coalescing(c)
 
 
+func _crack_pt(center: Vector2, v: Vector2, sx: float, sy: float, swap: bool) -> Vector2:
+	var q := Vector2(v.y, v.x) if swap else v
+	return center + Vector2(q.x * sx, q.y * sy)
+
+
+func _draw_crack_branch(c: CanvasItem, center: Vector2, pts: Array, sx: float, sy: float, swap: bool,
+		width: float, core_col: Color, rim_col: Color) -> void:
+	for i in range(1, pts.size()):
+		var a := _crack_pt(center, pts[i - 1], sx, sy, swap)
+		var b := _crack_pt(center, pts[i], sx, sy, swap)
+		c.draw_line(a + Vector2(0.55, 0.55), b + Vector2(0.55, 0.55), rim_col, maxf(0.75, width * 0.65))
+		c.draw_line(a, b, core_col, width)
+
+
+func _draw_tile_damage(c: CanvasItem) -> void:
+	if not ("tile_damage" in dive) or dive.tile_damage.is_empty():
+		return
+	var cull := Rect2(-14, -14, 508, 298)
+	for cell in dive.tile_damage:
+		if not (cell is Vector2i):
+			continue
+		var dmg := float(dive.tile_damage[cell])
+		if dmg <= 0.01:
+			continue
+		if not dive.cave.solid(cell.x, cell.y) or not dive.surveyed(cell):
+			continue
+		var center: Vector2 = (dive.center_of(cell) - cam).round()
+		if not cull.has_point(center):
+			continue
+		var h := absi(hash(cell))
+		var sx := -1.0 if (h & 1) == 0 else 1.0
+		var sy := -1.0 if (h & 2) == 0 else 1.0
+		var swap := (h & 4) != 0
+		var stage := 3 if dmg >= 0.70 else (2 if dmg >= 0.36 else 1)
+		var core_a := 0.80 if stage == 1 else (0.90 if stage == 2 else 0.96)
+		var core := Color("090d1a", core_a)
+		var rim := Color("ebe2cf", 0.28 if stage == 1 else (0.38 if stage == 2 else 0.48))
+		var w_main := 1.15 if stage == 1 else (1.45 if stage == 2 else 1.75)
+		var w_sub := 0.95 if stage == 2 else 1.25
+		# Stage 1 (hairline cracks): primary jagged fissures & tiny impact pit.
+		_draw_crack_branch(c, center, [Vector2(0.0, 0.0), Vector2(-2.5, -2.5), Vector2(-5.5, -3.5), Vector2(-7.5, -6.5)], sx, sy, swap, w_main, core, rim)
+		_draw_crack_branch(c, center, [Vector2(0.0, 0.0), Vector2(2.5, 2.0), Vector2(5.5, 3.0)], sx, sy, swap, w_main * 0.9, core, rim)
+		c.draw_rect(Rect2(center - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), core)
+		# Stage 2 (deep spiderweb): secondary branching fissures & deeper rock chips.
+		if stage >= 2:
+			_draw_crack_branch(c, center, [Vector2(5.5, 3.0), Vector2(8.0, 6.0)], sx, sy, swap, w_sub, core, rim)
+			_draw_crack_branch(c, center, [Vector2(1.5, -1.0), Vector2(4.5, -4.0), Vector2(7.5, -5.0)], sx, sy, swap, w_sub, core, rim)
+			_draw_crack_branch(c, center, [Vector2(-2.0, 1.5), Vector2(-4.5, 4.5), Vector2(-7.5, 6.5)], sx, sy, swap, w_sub, core, rim)
+			var chip := _crack_pt(center, Vector2(-2.5, -2.5), sx, sy, swap)
+			c.draw_rect(Rect2(chip - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), core)
+		# Stage 3 (critical shatter network): edge-reaching fractures, cross-bridge & warm stress core.
+		if stage >= 3:
+			_draw_crack_branch(c, center, [Vector2(-2.5, -2.5), Vector2(-1.0, -6.5), Vector2(1.5, -9.0)], sx, sy, swap, w_sub, core, rim)
+			_draw_crack_branch(c, center, [Vector2(2.5, 2.0), Vector2(1.5, 6.5), Vector2(-1.0, 9.0)], sx, sy, swap, w_sub, core, rim)
+			_draw_crack_branch(c, center, [Vector2(-4.5, 4.5), Vector2(0.5, 5.5), Vector2(5.5, 3.0)], sx, sy, swap, 1.05, core, rim)
+			var kind: String = dive.cave.tile(cell.x, cell.y)
+			var ore_tint := Color(dive.ORE_COLORS.get(kind, "ffcf7a"))
+			var stress := Color("ffd97d").lerp(ore_tint, 0.35)
+			c.draw_line(_crack_pt(center, Vector2(-2.5, -2.5), sx, sy, swap), _crack_pt(center, Vector2(2.5, 2.0), sx, sy, swap), Color(stress, 0.42), 0.9)
+			c.draw_rect(Rect2(center - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), core)
+			c.draw_rect(Rect2(center - Vector2(0.5, 0.5), Vector2(1.0, 1.0)), Color(stress, 0.62))
+
+
 func _draw_coalescing(c: CanvasItem) -> void:
 	if not ("free_guard" in dive.fauna) or dive.fauna.free_guard.active.is_empty():
 		return
@@ -575,7 +640,7 @@ func _draw_coalescing(c: CanvasItem) -> void:
 	if forming_left <= 0.0:
 		return
 	var at: Vector2 = field.p - cam
-	if not Rect2(-120, -120, 720, 510).has_point(at):
+	if not Rect2(-240, -220, 960, 710).has_point(at):
 		return
 	var total := maxf(0.1, float(field.get("forming_total", 2.4)))
 	var prog := clampf(1.0 - forming_left / total, 0.0, 1.0)
@@ -955,8 +1020,10 @@ func _reticle(c: CanvasItem, cell: Vector2i, t: float) -> void:
 			c.draw_line(a, a - Vector2(dx * 5, 0), paint, 1.8)
 			c.draw_line(a, a - Vector2(0, dy * 5), paint, 1.8)
 			c.draw_rect(Rect2(a - Vector2(dx * 1.0, dy * 1.0) - Vector2(0.5, 0.5), Vector2(1.0, 1.0)), CREAM)
-	if active and not invalid:
+	var saved_dmg: float = float(dive.tile_damage.get(cell, 0.0)) if "tile_damage" in dive else 0.0
+	var prog: float = dive.drill_part if active else saved_dmg
+	if not invalid and (active or prog > 0.01):
 		_pixel(c, p, -11, 11, 22, 4, INK)
-		var fill := maxi(1, roundi(20 * dive.drill_part))
-		_pixel(c, p, -10, 12, fill, 2, AMBER)
-		_pixel(c, p, -10, 12, fill, 1, CREAM)
+		var fill := maxi(1, roundi(20 * clampf(prog, 0.0, 1.0)))
+		_pixel(c, p, -10, 12, fill, 2, AMBER if active else Color("d99f54"))
+		_pixel(c, p, -10, 12, fill, 1, CREAM if active else Color("f8e3b2"))

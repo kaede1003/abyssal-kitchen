@@ -87,6 +87,24 @@ static func _piv(parent: Transform2D, pivot: Vector2, rot: float = 0.0, scl: Vec
 
 
 const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+const SOUS_HEAD_PATH := "res://game/art/v23/diner/sous_rig/sous_head_chef.png"
+# Pixel-measured eye centers on sous_head_chef.png (142x156) when bottom-aligned to quest_courier/head.png ([66, -20, 142, 156])
+const SOUS_HEAD_EYES := [[123.0, 89.0, 12.5, 13.5], [179.5, 87.5, 9.0, 12.0]]
+static var _sous_head_cache: Texture2D = null
+
+
+static func _sous_head_tex() -> Texture2D:
+	if _sous_head_cache != null:
+		return _sous_head_cache
+	if ResourceLoader.exists(SOUS_HEAD_PATH):
+		var res := load(SOUS_HEAD_PATH)
+		if res is Texture2D:
+			_sous_head_cache = res as Texture2D
+			return _sous_head_cache
+	var img := Image.load_from_file(ProjectSettings.globalize_path(SOUS_HEAD_PATH))
+	if img != null and not img.is_empty():
+		_sous_head_cache = ImageTexture.create_from_image(img)
+	return _sous_head_cache
 
 
 static func _soft_glow(c: CanvasItem, pos: Vector2, radius: float, col: Color, alpha: float) -> void:
@@ -103,8 +121,8 @@ static func _draw_mesh_part(
 		rect: Array, part_xf: Transform2D, tint: Color,
 		cols: int = 1, rows: int = 1,
 		shear_x: float = 0.0, wave_amp: float = 0.0, wave_phase: float = 0.0,
-		pin_top: bool = true, inflate_x: float = 0.0) -> void:
-	var tex := _tex(visitor_id, part)
+		pin_top: bool = true, inflate_x: float = 0.0, override_tex: Texture2D = null) -> void:
+	var tex := override_tex if override_tex != null else _tex(visitor_id, part)
 	if tex == null:
 		return
 	var x0 := float(rect[0])
@@ -177,7 +195,8 @@ static func draw_visitor(
 		c: CanvasItem, visitor_id: String, foot_pos: Vector2, disp_h: float,
 		facing: int, action: String, t: float, phase: float = 0.0,
 		look_x: float = 0.0, dusk: float = 0.0, tint: Color = Color.WHITE,
-		motion_enabled: bool = true, walk_phase: float = -1.0, hide_prop: bool = false, hit_u: float = -1.0) -> void:
+		motion_enabled: bool = true, walk_phase: float = -1.0, hide_prop: bool = false, hit_u: float = -1.0,
+		sous_chef_mode: bool = false) -> void:
 	var rig: Dictionary = RigData.RIGS.get(visitor_id, {})
 	if rig.is_empty():
 		return
@@ -237,13 +256,14 @@ static func draw_visitor(
 		# Snap torso sharply back away from guard's baton strike!
 		body_rot = 0.28 * hit_recoil + hit_jolt * 0.08
 
+	var use_sous_head := (visitor_id == "quest_courier") and (sous_chef_mode or hide_prop)
 	if str(rig.get("kind", "biped")) == "jelly":
 		_draw_jelly_rig(c, base_xf, visitor_id, rig, parts, anim_t, phase, is_walk, is_happy, is_seated,
 			breath, rise, squash, angle_z, body_x, prop_wave, cloth, gaze, blink_amt, dusk, dusk_tint, is_hit, hit_p)
 	else:
 		_draw_biped_rig(c, base_xf, visitor_id, rig, parts, anim_t, phase, is_walk, is_happy, is_seated,
 			breath, w_u, rise, squash, angle_z, body_x, prop_wave, cloth, gaze, blink_amt,
-			body_bob, body_sx, body_sy, body_rot, dusk, dusk_tint, hide_prop, is_hit, hit_p)
+			body_bob, body_sx, body_sy, body_rot, dusk, dusk_tint, hide_prop, is_hit, hit_p, use_sous_head)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -253,7 +273,8 @@ static func _draw_biped_rig(
 		breath: float, walk_u: float, _rise: float, _squash: float, angle_z: float, body_x: float,
 		prop_wave: float, cloth: float, gaze: float, blink_amt: float,
 		body_bob: float, body_sx: float, body_sy: float, body_rot: float,
-		dusk: float, tint: Color, hide_prop: bool = false, is_hit: bool = false, hit_p: float = 0.0) -> void:
+		dusk: float, tint: Color, hide_prop: bool = false, is_hit: bool = false, hit_p: float = 0.0,
+		use_sous_head: bool = false) -> void:
 	var leg_y := float(rig.leg_y)
 	var seat_drop := 6.0 if is_seated else 0.0
 	var body_piv := Vector2(float(rig.anchor_x), leg_y)
@@ -325,10 +346,21 @@ static func _draw_biped_rig(
 	var head_shift := Vector2(8.5 * hit_rec, -6.0 * hit_rec) if is_hit else Vector2(gaze * 2.4, -breath * 1.1)
 	var head_xf := _piv(torso_xf, neck, head_rot, Vector2.ONE, head_shift)
 	if parts.has("head"):
-		_draw_mesh_part(c, base_xf, visitor_id, "head", parts.head, head_xf, tint,
+		var head_rect: Array = parts.head
+		var head_override: Texture2D = null
+		if use_sous_head:
+			var sous_tex := _sous_head_tex()
+			if sous_tex != null:
+				# sous_head_chef.png is 142x156 vs head.png 142x108 (+48px taller upward for the white-and-teal toque).
+				# Align bottom-center identically to head.png's chin/neck anchor (y0 = 28 - 48 = -20, bottom = 136).
+				var sous_h := float(sous_tex.get_height())
+				var h_extra := sous_h - float(head_rect[3])
+				head_rect = [float(head_rect[0]), float(head_rect[1]) - h_extra, float(head_rect[2]), sous_h]
+				head_override = sous_tex
+		_draw_mesh_part(c, base_xf, visitor_id, "head", head_rect, head_xf, tint,
 			3, 3, (gaze * 3.2 + angle_z * 1.4) + (6.0 * hit_rec if is_hit else 0.0),
-			2.0 if visitor_id == "quest_scholar" else 0.0, anim_t * 3.2 + phase, false, (breath - 0.5) * 0.015)
-	_draw_face_live2d(c, base_xf * head_xf, visitor_id, rig, anim_t, phase, gaze, blink_amt, is_happy, tint, is_hit, hit_p)
+			2.0 if visitor_id == "quest_scholar" else 0.0, anim_t * 3.2 + phase, false, (breath - 0.5) * 0.015, head_override)
+	_draw_face_live2d(c, base_xf * head_xf, visitor_id, rig, anim_t, phase, gaze, blink_amt, is_happy, tint, is_hit, hit_p, use_sous_head and _sous_head_tex() != null)
 
 	# 5. Signature interactive prop (flails upward in shock when struck by guard!)
 	if parts.has("prop") and not hide_prop:
@@ -413,10 +445,10 @@ static func _draw_oval(c: CanvasItem, center: Vector2, rx: float, ry: float, col
 static func _draw_face_live2d(
 		c: CanvasItem, head_xform: Transform2D, visitor_id: String, rig: Dictionary,
 		anim_t: float, phase: float, gaze: float, blink_amt: float, is_happy: bool, tint: Color,
-		is_hit: bool = false, hit_p: float = 0.0) -> void:
+		is_hit: bool = false, hit_p: float = 0.0, use_sous_head: bool = false) -> void:
 	c.draw_set_transform_matrix(head_xform)
-	var eyes: Array = rig.get("eyes", [])
-	var lid_col := Color(str(rig.get("lid", "#deb58f"))) * tint
+	var eyes: Array = SOUS_HEAD_EYES if use_sous_head else rig.get("eyes", [])
+	var lid_col := (Color("f4fbff") if use_sous_head else Color(str(rig.get("lid", "#deb58f")))) * tint
 	var is_glow_eyes := bool(rig.get("glow_eyes", false))
 
 	for ei in eyes.size():
@@ -485,7 +517,8 @@ static func _draw_face_live2d(
 			c.draw_circle(mp, 2.0 + talk_open * 1.3, Color("d96874") * tint)
 			c.draw_circle(mp + Vector2(0.0, 0.5), 1.0, Color("ffa8b0") * tint)
 	if is_happy and sin(anim_t * 4.2 + phase) > 0.60:
-		_draw_spark(c, Vector2(float(rig.anchor_x) + 34.0, float(rig.neck[1]) - 68.0), Color("ffe998"), 5.5)
+		var spark_off := Vector2(56.0, -96.0) if use_sous_head else Vector2(34.0, -68.0)
+		_draw_spark(c, Vector2(float(rig.anchor_x), float(rig.neck[1])) + spark_off, Color("ffe998"), 5.5)
 
 
 static func _draw_spark(c: CanvasItem, p: Vector2, col: Color, r: float) -> void:

@@ -18,6 +18,8 @@ const Catalog = preload("res://game/core/catalog.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Robot = preload("res://game/art/robot.gd")
 const ChefLive2D = preload("res://game/art/chef_live2d.gd")
+const Outfit = preload("res://game/core/outfit.gd")
+const Assay = preload("res://game/world/assay.gd")
 
 const IDS := ["drill", "armor", "rope", "oxygen", "pack"]
 const ATTRS := ["drill", "hp", "rope", "oxygen", "weight"]
@@ -238,15 +240,33 @@ func _attribute(index: int) -> String:
 	return ATTRS[clampi(index, 0, ATTRS.size() - 1)]
 
 
-func _value(index: int) -> String:
-	var value: float = Game.attr(_attribute(index))
+func _lock_reason(id: String) -> String:
+	if Game.has_method("upgrade_lock_reason"):
+		return str(Game.call("upgrade_lock_reason", id))
+	return ""
+
+
+func _raw_at(index: int, level: int) -> float:
+	var lv := clampi(level, 1, 4)
+	if index == 2:
+		return float(Game.depth_meters(Game.rope_range(lv)))
+	return Game.gear_value(_attribute(index), lv)
+
+
+func _value_at(index: int, level: int) -> String:
+	var value := _raw_at(index, level)
 	var number := str(roundi(value)) if is_equal_approx(value, roundf(value)) else String.num(value, 2)
 	match index:
 		0: return "×" + number
-		2: return str(Game.depth_meters(roundi(value))) + " m"
+		2: return number + " m"
 		3: return number + " s"
 		4: return number + " kg"
 	return number
+
+
+func _value(index: int) -> String:
+	var id := _gear(index)
+	return _value_at(index, int(Game.s.gear.get(id, 1)))
 
 
 func _active_id() -> String:
@@ -322,14 +342,18 @@ func refresh() -> void:
 	var cur := _active_id()
 	var lv := Gear.level(Game.s, cur) if (cur in Gear.WEAPONS or cur in Gear.PARTS) else int(Game.s.gear.get(cur, 1))
 	var cost := Game.upgrade_cost(cur)
-	var can_up := not underground and not cost.is_empty() and Game.has(cost)
+	var lock_reason := _lock_reason(cur)
+	var can_up := not underground and not cost.is_empty() and lock_reason.is_empty() and Game.has(cost)
 	var action_y := 456.0 if show_sock else 348.0
 	buttons.upgrade.visible = not underground and not cost.is_empty()
 	buttons.upgrade.disabled = not can_up
 	if buttons.upgrade.visible:
-		var verb := "制造" if lv == 0 else "强化"
-		var miss := Game.cost_text(cost, true)
-		UI.tip(buttons.upgrade, "%s %s\n%s" % [verb, Game.item_name(cur), "材料齐备" if miss.is_empty() else "还缺 " + miss])
+		if not lock_reason.is_empty():
+			UI.tip(buttons.upgrade, "%s 暂未解锁\n%s" % [Game.item_name(cur), lock_reason])
+		else:
+			var verb := "制造" if lv == 0 else "强化"
+			var miss := Game.cost_text(cost, true)
+			UI.tip(buttons.upgrade, "%s %s\n%s" % [verb, Game.item_name(cur), "材料齐备" if miss.is_empty() else "还缺 " + miss])
 
 	var is_wep := cur in Gear.WEAPONS
 	var is_part := cur in Gear.PARTS
@@ -470,6 +494,11 @@ func _do_upgrade() -> void:
 	var id := _active_id()
 	var cost := Game.upgrade_cost(id)
 	if cost.is_empty():
+		return
+	var lock_reason := _lock_reason(id)
+	if not lock_reason.is_empty():
+		_notice(lock_reason)
+		Sound.fx("deny")
 		return
 	if not Game.upgrade(id):
 		_notice("还缺 " + Game.cost_text(cost, true))
@@ -659,9 +688,38 @@ func _draw_hero() -> void:
 
 func _txt(p: Vector2, line: String, sz: int, col: Color, w: float, align := HORIZONTAL_ALIGNMENT_LEFT, target: CanvasItem = self, shadow := true) -> void:
 	var text := L10n.t(line)
-	while sz > 13 and UI.FONT.get_string_size(text, 0, -1, sz).x > w:
+	while sz > 12 and UI.FONT.get_string_size(text, 0, -1, sz).x > w:
 		sz -= 1
 	Ink.text(target, p, text, sz, col, w, align, shadow)
+
+
+func _draw_wrapped(pos: Vector2, line: String, sz: int, col: Color, max_w: float, max_lines := 2, line_h := 20.0) -> void:
+	var text := L10n.t(line).strip_edges()
+	if text.is_empty():
+		return
+	var lines: Array[String] = []
+	var cur := ""
+	for i in text.length():
+		var ch := text.substr(i, 1)
+		if ch == "\n":
+			lines.append(cur)
+			cur = ""
+			if lines.size() >= max_lines:
+				break
+			continue
+		var cand := cur + ch
+		if not cur.is_empty() and UI.FONT.get_string_size(cand, 0, -1, sz).x > max_w:
+			lines.append(cur)
+			if lines.size() >= max_lines:
+				cur = ""
+				break
+			cur = ch
+		else:
+			cur = cand
+	if not cur.is_empty() and lines.size() < max_lines:
+		lines.append(cur)
+	for li in lines.size():
+		Ink.text(self, pos + Vector2(0.0, float(li) * line_h), lines[li], sz, col, max_w, HORIZONTAL_ALIGNMENT_LEFT, false)
 
 
 func _panel_bg(r: Rect2, alpha := 0.94) -> void:
@@ -697,7 +755,8 @@ func _draw_left_panel() -> void:
 			var id := _gear(i)
 			var lv := int(Game.s.gear[id])
 			var cost := Game.upgrade_cost(id)
-			var can_up := not underground and not cost.is_empty() and Game.has(cost)
+			var locked := not _lock_reason(id).is_empty()
+			var can_up := not underground and not cost.is_empty() and not locked and Game.has(cost)
 			var r := Rect2(54, 156 + i * 84, 376, 74)
 			var chosen := i == selected
 			var hot := _hover(IDS[i])
@@ -711,8 +770,10 @@ func _draw_left_panel() -> void:
 			_txt(r.position + Vector2(256, 44), rank_txt, 18, GOLD if chosen else PAPER, 96, UI.RIGHT)
 			if can_up:
 				draw_circle(r.position + Vector2(362, 37), 4.5, MINT)
+			elif locked and not cost.is_empty():
+				draw_circle(r.position + Vector2(362, 37), 4.5, Color("f5b64c"))
 		draw_rect(Rect2(54, 596, 376, 1), Color("2b445e"))
-		_txt(Vector2(58, 624), "机体实时参数", 17, FOG, 200)
+		_txt(Vector2(58, 624), "机体核心参数", 17, MINT, 200)
 		var core_stats := [
 			["armor", "耐久", _value(1), selected == 1],
 			["oxygen", "供氧", _value(3), selected == 3],
@@ -737,7 +798,8 @@ func _draw_left_panel() -> void:
 			var wid: String = Gear.WEAPONS[i]
 			var lv := Gear.level(Game.s, wid)
 			var wcost := Game.upgrade_cost(wid)
-			var wcan_up := not underground and not wcost.is_empty() and Game.has(wcost)
+			var wlocked := not _lock_reason(wid).is_empty()
+			var wcan_up := not underground and not wcost.is_empty() and not wlocked and Game.has(wcost)
 			var r := Rect2(54, 156 + i * 68, 376, 60)
 			var chosen := selected_arm == wid
 			var hot := _hover("arm_" + wid)
@@ -765,6 +827,8 @@ func _draw_left_panel() -> void:
 			_txt(r.position + Vector2(276, 36), rtxt, 17, PAPER if lv > 0 else FOG, 74, UI.RIGHT)
 			if wcan_up:
 				draw_circle(r.position + Vector2(362, 30), 4.2, MINT)
+			elif wlocked and not wcost.is_empty():
+				draw_circle(r.position + Vector2(362, 30), 4.2, Color("f5b64c"))
 
 		draw_rect(Rect2(54, 504, 376, 1), Color("2b445e"))
 		_txt(Vector2(58, 530), "战斗配件  (%d / 2)" % Game.s.modules.size(), 19, MINT, 360)
@@ -835,7 +899,9 @@ func _draw_right_panel() -> void:
 	var is_part := id in Gear.PARTS
 	var lv := Gear.level(Game.s, id) if (is_wep or is_part) else int(Game.s.gear.get(id, 1))
 	var cost := Game.upgrade_cost(id)
-	var can_up := not underground and not cost.is_empty() and Game.has(cost)
+	var lock_reason := _lock_reason(id)
+	var is_locked := not lock_reason.is_empty() and not cost.is_empty()
+	var can_up := not underground and not cost.is_empty() and not is_locked and Game.has(cost)
 	var show_sock := _showing_sockets()
 
 	# Selected item emblem + name + rank
@@ -874,7 +940,7 @@ func _draw_right_panel() -> void:
 	else:
 		stat_cur = "%s  %s" % [TITLES[selected], _value(selected)]
 		if not cost.is_empty():
-			stat_next = "→ %d 级" % (lv + 1)
+			stat_next = "→ " + _value_at(selected, lv + 1)
 	_txt(Vector2(912, 258), stat_cur, 19, PAPER, 250)
 	if not stat_next.is_empty():
 		_txt(Vector2(1156, 258), stat_next, 19, MINT, 140, UI.RIGHT)
@@ -923,7 +989,7 @@ func _draw_right_panel() -> void:
 	else:
 		_txt(Vector2(912, cost_y), "返回地表后可制造与强化", 17, FOG, 384)
 
-	# Action buttons (high-contrast crisp warm-ivory text on rich burnt-copper primary button — ZERO muddy black-on-yellow!)
+	# Action buttons (high-contrast crisp warm-ivory text on rich burnt-copper primary button)
 	if buttons.equip_spare.visible:
 		var r_sp: Rect2 = buttons.equip_spare.get_rect()
 		var is_sp := id == Gear.spare(Game.s)
@@ -949,46 +1015,167 @@ func _draw_right_panel() -> void:
 	if buttons.upgrade.visible:
 		var r_u: Rect2 = buttons.upgrade.get_rect()
 		var hot_u := _hover("upgrade")
-		var fill_u := (Color("df7732") if hot_u else Color("c75d24")) if can_up else Color("182433")
-		var rim_u := GOLD if can_up else Color("33485e")
-		draw_style_box(UI.box(fill_u, rim_u, 9, 2 if can_up else 1), r_u)
-		_txt(r_u.position + Vector2(0, 34), "制造" if lv == 0 else "强化", 21, PAPER if can_up else FOG, r_u.size.x, UI.CENTER, self, false)
+		var fill_u := (Color("df7732") if hot_u else Color("c75d24")) if can_up else (Color("2a1f10") if is_locked else Color("182433"))
+		var rim_u := GOLD if can_up else (Color("e0a448") if is_locked else Color("33485e"))
+		draw_style_box(UI.box(fill_u, rim_u, 9, 2 if (can_up or is_locked) else 1), r_u)
+		var up_lbl := "需达成解锁条件" if is_locked else ("制造" if lv == 0 else "强化")
+		_txt(r_u.position + Vector2(0, 34), up_lbl, 20 if is_locked else 21, PAPER if can_up else (GOLD if is_locked else FOG), r_u.size.x, UI.CENTER, self, false)
 
-	# Clean lower summary card when Mode 0 or Mode 1 (NO bloated gem catalog panel!)
-	var sep_y := 532.0 if show_sock else 428.0
+	# Lower detail section: Mode 0 = Growth Preview & Unlock Conditions (NO duplicate 6-stat list!)
+	var sep_y := 532.0 if show_sock else 422.0
 	draw_rect(Rect2(912, sep_y, 384, 1), Color("28415a"))
 	if mode == 0:
-		_txt(Vector2(912, sep_y + 34), "核心属性总览", 18, MINT, 384)
-		var rows_info := [
-			["钻探效率", _value(0), "机体耐久", _value(1)],
-			["牵引绳长", _value(2), "供氧续航", _value(3)],
-			["背包载重", _value(4), "背包容积", "%d 格" % int(Game.attr("volume"))],
-		]
-		for ri in rows_info.size():
-			var row_y := sep_y + 74.0 + float(ri) * 52.0
-			var box_l := Rect2(912, row_y - 24, 184, 42)
-			var box_r := Rect2(1112, row_y - 24, 184, 42)
-			draw_style_box(UI.box(Color("0b1727"), Color("263e56"), 8, 1), box_l)
-			draw_style_box(UI.box(Color("0b1727"), Color("263e56"), 8, 1), box_r)
-			_txt(Vector2(924, row_y + 3), rows_info[ri][0], 15, FOG, 84)
-			_txt(Vector2(1008, row_y + 3), rows_info[ri][1], 17, PAPER, 76, UI.RIGHT)
-			_txt(Vector2(1124, row_y + 3), rows_info[ri][2], 15, FOG, 84)
-			_txt(Vector2(1208, row_y + 3), rows_info[ri][3], 17, PAPER, 76, UI.RIGHT)
+		_draw_growth_and_unlock(id, lv, cost, lock_reason, can_up, sep_y)
 	elif show_sock:
 		var fitted := Gems.installed(Game.s, id)
-		_txt(Vector2(912, sep_y + 34), "当前连锁效果  (%d / %d 槽)" % [fitted.size(), Gems.max_slots(id)], 18, GOLD, 384)
+		_txt(Vector2(912, sep_y + 30), "当前连锁效果  (%d / %d 槽)" % [fitted.size(), Gems.max_slots(id)], 18, GOLD, 384)
 		if fitted.is_empty():
-			_txt(Vector2(912, sep_y + 82), "未镶嵌宝石，点击上方圆形槽位从背包选装。", 16, FOG, 384)
+			_txt(Vector2(912, sep_y + 74), "未镶嵌宝石，点击上方圆形槽位从背包选装。", 16, FOG, 384)
 		else:
+			var row_step := 33.0 if is_locked else 38.0
 			for gi in fitted.size():
 				var gid: String = fitted[gi]
-				var gy := sep_y + 52.0 + float(gi) * 38.0
-				Gems.icon(self, Vector2(928, gy + 12), gid, 28.0)
-				_txt(Vector2(950, gy + 18), Gems.label(gid), 16, Gems.tint(gid), 96)
-				_txt(Vector2(1048, gy + 18), Gems.short_tag(gid), 15, PAPER, 244)
+				var gy := sep_y + 44.0 + float(gi) * row_step
+				Gems.icon(self, Vector2(928, gy + 12), gid, 26.0)
+				_txt(Vector2(948, gy + 17), Gems.label(gid), 15, Gems.tint(gid), 98)
+				_txt(Vector2(1048, gy + 17), Gems.short_tag(gid), 14, PAPER, 244)
+		if is_locked:
+			draw_style_box(UI.box(Color("2b1e0c"), Color("f5b64c"), 8, 1), Rect2(912, 722, 384, 48))
+			Ink.pill(self, Rect2(920, 734, 78, 24), "解锁条件", Color("f5b64c"), 13)
+			_txt(Vector2(1006, 751), lock_reason, 14, Color("ffe8b8"), 282)
 	else:
-		_txt(Vector2(912, sep_y + 36), "战斗配件说明" if is_part else "武器蓝图说明", 18, MINT, 384)
-		_txt(Vector2(912, sep_y + 72), "最多同时装配 2 件战斗配件，对主副手均生效。" if is_part else "制造解锁后即可在上方圆形槽位自由组合宝石。", 16, FOG, 384)
+		_txt(Vector2(912, sep_y + 34), "战斗配件说明" if is_part else "武器蓝图说明", 18, MINT, 384)
+		_draw_wrapped(Vector2(912, sep_y + 68), "最多同时装配 2 件战斗配件，对主副手均生效。" if is_part else "制造解锁后即可在上方圆形槽位自由组合宝石。", 15, FOG, 384, 2, 22.0)
+		if is_locked:
+			draw_style_box(UI.box(Color("2b1e0c"), Color("f5b64c"), 9, 2), Rect2(912, 668, 384, 100))
+			Ink.pill(self, Rect2(924, 680, 86, 24), "解锁条件", Color("f5b64c"), 14)
+			_txt(Vector2(1018, 697), "剧情/探索进度门槛", 14, GOLD, 266, UI.RIGHT)
+			_draw_wrapped(Vector2(924, 728), lock_reason, 15, Color("ffe8b8"), 360, 2, 22.0)
+
+
+func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason: String, can_up: bool, sep_y: float) -> void:
+	var maxed := cost.is_empty()
+	var is_locked := not lock_reason.is_empty() and not maxed
+	_txt(Vector2(912, sep_y + 28), "升级成长预览与解锁条件", 18, MINT, 286)
+	_txt(Vector2(1204, sep_y + 28), "LV %d / 4" % lv, 16, GOLD, 92, UI.RIGHT)
+
+	# 1. Stat Growth Progress Bar & 4-Tier Ladder (y=464..586)
+	var growth_rect := Rect2(912, sep_y + 42.0, 384, 124)
+	draw_style_box(UI.box(Color("0b1727"), Color("28415a"), 9, 1), growth_rect)
+	var cur_raw := _raw_at(selected, lv)
+	var next_lv := mini(4, lv + 1)
+	var next_raw := _raw_at(selected, next_lv)
+	var max_raw := maxf(0.01, _raw_at(selected, 4))
+	var cur_ratio := clampf(cur_raw / max_raw, 0.0, 1.0)
+	var next_ratio := clampf(next_raw / max_raw, 0.0, 1.0)
+	_txt(Vector2(926, growth_rect.position.y + 26.0), TITLES[selected] + "成长", 15, FOG, 92)
+	if maxed:
+		_txt(Vector2(1022, growth_rect.position.y + 26.0), "已达最高强化档位", 15, GOLD, 260, UI.RIGHT)
+	else:
+		var delta_raw := next_raw - cur_raw
+		var delta_s := ""
+		match selected:
+			0: delta_s = "+%d%%" % roundi((next_raw / maxf(0.01, cur_raw) - 1.0) * 100.0)
+			2: delta_s = "+%dm" % roundi(delta_raw)
+			3: delta_s = "+%ds" % roundi(delta_raw)
+			4: delta_s = "+%dkg" % roundi(delta_raw)
+			_: delta_s = "+%d" % roundi(delta_raw)
+		_txt(Vector2(1018, growth_rect.position.y + 26.0), "%s → %s (%s)" % [_value_at(selected, lv), _value_at(selected, next_lv), delta_s], 15, MINT, 264, UI.RIGHT)
+
+	var bar := Rect2(926, growth_rect.position.y + 38.0, 356, 16)
+	draw_style_box(UI.box(Color("07111d"), Color("2c4762"), 6, 1), bar)
+	if next_ratio > cur_ratio:
+		draw_rect(Rect2(bar.position.x + 2.0, bar.position.y + 2.0, maxf(2.0, (bar.size.x - 4.0) * next_ratio), bar.size.y - 4.0), Color(MINT, 0.36))
+	draw_rect(Rect2(bar.position.x + 2.0, bar.position.y + 2.0, maxf(4.0, (bar.size.x - 4.0) * cur_ratio), bar.size.y - 4.0), GOLD if maxed else Color("e9ae52"))
+	for tier in range(1, 4):
+		var tx := bar.position.x + 2.0 + (bar.size.x - 4.0) * clampf(_raw_at(selected, tier) / max_raw, 0.0, 1.0)
+		draw_line(Vector2(tx, bar.position.y + 1.0), Vector2(tx, bar.end.y - 1.0), Color("07111d"), 1.5)
+
+	# 4-tier numeric comparison strip
+	for k in 4:
+		var cell := Rect2(924.0 + float(k) * 90.5, growth_rect.position.y + 64.0, 84.5, 48.0)
+		var is_cur := (k + 1) == lv
+		var is_nxt := (not maxed) and (k + 1) == next_lv
+		var cbg := Color("19314a") if is_cur else (Color("102736") if is_nxt else Color("08121f"))
+		var crim := GOLD if is_cur else (MINT if is_nxt else Color("22384f"))
+		draw_style_box(UI.box(cbg, crim, 6, 1), cell)
+		_txt(Vector2(cell.position.x, cell.position.y + 19.0), "%d 级" % (k + 1), 13, GOLD if is_cur else (MINT if is_nxt else FOG), cell.size.x, UI.CENTER, self, false)
+		_txt(Vector2(cell.position.x, cell.position.y + 39.0), _value_at(selected, k + 1), 14, PAPER if (is_cur or is_nxt) else FOG, cell.size.x, UI.CENTER, self, false)
+
+	# 2. Stratum Capability / Equipment Role Card (y=598..672)
+	var role_rect := Rect2(912, growth_rect.end.y + 10.0, 384, 72)
+	draw_style_box(UI.box(Color("0b1727"), Color("274059"), 9, 1), role_rect)
+	var has_prot := Outfit.enabled(Game.s)
+	var cap_m := Game.depth_meters(Outfit.depth_limit(Game.s))
+	var role_title := ""
+	var role_tag := ""
+	var role_body := ""
+	match id:
+		"drill":
+			role_title = "凿岩提速 · 岩层协同"
+			role_tag = ("抗压上限 %d m" % cap_m) if has_prot else "全地形提速"
+			role_body = "冲击钻加快挖矿并省氧；解锁更深岩层权限需在「深井防护」升级深层抗压罩。" if has_prot else "显著加快岩脉与硬层凿穿效率，降低单潜氧气消耗。"
+		"rope":
+			role_title = "直井下探与绕岩余量"
+			role_tag = ("抗压上限 %d m" % cap_m) if has_prot else ("当前 %s" % _value(2))
+			role_body = "与深层抗压罩共同决定可达深度，并为横向绕岩与矿样采集保留绳索余量。" if has_prot else "延长可抵达的地下深度，深入古门与深层矿脉。"
+		"oxygen":
+			role_title = "高压储气与深层续航"
+			role_tag = "当前 " + _value(3)
+			role_body = "提升储氧上限并缓减深层毒雾与高压区的额外耗氧压力。"
+		"armor":
+			role_title = "机体耐久与抗冲击"
+			role_tag = "当前 " + _value(1)
+			role_body = "提高生命值上限，增强高处坠落与深层守卫遭遇战的生存容错。"
+		"pack":
+			role_title = "负重与货舱容积双提升"
+			role_tag = "当前 %d 格" % int(Game.attr("volume"))
+			role_body = ("下级升至 %s / %d 格，单潜可带回更多珍稀矿材与食材。" % [_value_at(4, next_lv), int(Game.gear_value("volume", next_lv))]) if not maxed else "载重与货舱容积均已强化至最高规格。"
+	_txt(Vector2(926, role_rect.position.y + 23.0), role_title, 15, GOLD, 232)
+	_txt(Vector2(1158, role_rect.position.y + 23.0), role_tag, 14, MINT, 124, UI.RIGHT)
+	_draw_wrapped(Vector2(926, role_rect.position.y + 44.0), role_body, 13, FOG, 356, 2, 18.0)
+
+	# 3. Quest Unlock Gate / Local Craft Status Card (y=680..772)
+	var gate_rect := Rect2(912, role_rect.end.y + 10.0, 384, 90)
+	if is_locked:
+		draw_style_box(UI.box(Color("2b1e0c"), Color("f5b64c"), 10, 2), gate_rect)
+		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 86, 24), "解锁条件", Color("f5b64c"), 14)
+		_txt(Vector2(1018, gate_rect.position.y + 28.0), "剧情任务 / 探索里程碑", 14, GOLD, 266, UI.RIGHT)
+		_draw_wrapped(Vector2(924, gate_rect.position.y + 56.0), lock_reason, 15, Color("ffe8b8"), 360, 2, 21.0)
+	elif maxed:
+		draw_style_box(UI.box(Color("0b1f28"), Color("5eb8a8"), 9, 1), gate_rect)
+		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 74, 24), "已满级", MINT, 14)
+		_txt(Vector2(1008, gate_rect.position.y + 28.0), "工艺强化完成", 14, GOLD, 276, UI.RIGHT)
+		_draw_wrapped(Vector2(924, gate_rect.position.y + 56.0), "该核心装备已完成全部 4 级强化，各项参数达到巅峰。", 14, FOG, 360, 2, 20.0)
+	else:
+		draw_style_box(UI.box(Color("0b1929"), Color("2f566c"), 9, 1), gate_rect)
+		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 74, 24), "已解锁", MINT, 14)
+		var craft_tag := "强化条件已满足"
+		var craft_col := FOG
+		if Game.s.world.get("continent", {}).has("relief") and Catalog.GEAR.has(id):
+			var idx := clampi(lv - 1, 0, Catalog.GEAR[id][2].size() - 1)
+			var base_cr: int = int(Catalog.GEAR[id][2][idx].credits)
+			var local_ok := int(cost.get("credits", base_cr)) < base_cr
+			if local_ok:
+				craft_tag = "本地矿样工艺 −8%"
+				craft_col = MINT
+			else:
+				var adepth: int = Assay.LOW[clampi(idx, 0, Assay.LOW.size() - 1)]
+				craft_tag = "采矿样 ×%d (%dm+) 省料" % [lv, Game.depth_meters(adepth)]
+				craft_col = GOLD
+		_txt(Vector2(1006, gate_rect.position.y + 28.0), craft_tag, 14, craft_col, 278, UI.RIGHT)
+		var foot := ""
+		var foot_col := FOG
+		if can_up:
+			foot = "材料齐备，点击上方「强化」按钮或按 F 键即可升级。"
+			foot_col = MINT
+		elif underground:
+			foot = "当前位于井下，返回地表飞船旁后即可执行装备强化。"
+			foot_col = FOG
+		else:
+			foot = "当前缺少：" + Game.cost_text(cost, true)
+			foot_col = PINK
+		_draw_wrapped(Vector2(924, gate_rect.position.y + 56.0), foot, 14, foot_col, 360, 2, 20.0)
 
 
 func _draw_picker() -> void:

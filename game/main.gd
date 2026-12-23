@@ -21,6 +21,7 @@ var menu: Control
 var credits_view: Control
 var credits_owns_pause := false
 var curtain: ColorRect
+var dive_loader: Control
 var displayed_toast: Panel
 var queue: Array[String] = []
 var last_save := 0.0
@@ -35,6 +36,129 @@ var away_seconds:=0.
 var save_on_suspend:=false
 var steam_overlay_hold:=false
 var replay # DEV_REPLAY
+
+
+class DiveLoader extends Control:
+	const CARD := Rect2(430, 248, 580, 294)
+	const BAR := Rect2(478, 434, 484, 22)
+	const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+	var progress := 0.0
+	var _clock := 0.0
+	var _title: Label
+	var _stage: Label
+	var _percent: Label
+	var _tip: Label
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		_title = UI.label(self, "正在下潜 · 深渊勘探", Rect2(CARD.position.x + 28, CARD.position.y + 114, CARD.size.x - 56, 34), 25, UI.GOLD, UI.CENTER)
+		UI.outline(_title, 4, Color("070f1d"))
+		_stage = UI.label(self, "正在校准深渊坐标...", Rect2(BAR.position.x, BAR.position.y - 36, BAR.size.x - 86, 28), 18, UI.SKY, HORIZONTAL_ALIGNMENT_LEFT)
+		_percent = UI.label(self, "0%", Rect2(BAR.position.x + BAR.size.x - 84, BAR.position.y - 36, 84, 28), 20, UI.GOLD, UI.RIGHT)
+		_tip = UI.label(self, "W 键攀绳上升  ·  R 键随时返航  ·  左键或 J 键钻探岩层", Rect2(CARD.position.x + 24, BAR.position.y + 40, CARD.size.x - 48, 24), 14, UI.DIM, UI.CENTER)
+		for lbl in [_title, _stage, _percent, _tip]:
+			lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+
+	func set_stage(pct: float, caption: String) -> void:
+		progress = clampf(pct, 0.0, 1.0)
+		if is_instance_valid(_stage):
+			_stage.text = caption
+		if is_instance_valid(_percent):
+			_percent.text = "%d%%" % roundi(progress * 100.0)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if not visible:
+			return
+		_clock += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		# Seamless deep abyssal slate vertical gradient (never dead black, zero banding).
+		var bg_pts := PackedVector2Array([Vector2(0, 0), Vector2(1440, 0), Vector2(1440, 810), Vector2(0, 810)])
+		var bg_cols := PackedColorArray([Color("0d1d33"), Color("0d1d33"), Color("040a14"), Color("040a14")])
+		draw_polygon(bg_pts, bg_cols)
+		var pulse := 0.5 + 0.5 * sin(_clock * 3.1)
+		var card_center := CARD.get_center()
+		# Butter-smooth feathered radial golden-cyan ambient lantern wash behind central console.
+		var aura_r := 420.0 + 18.0 * pulse
+		draw_texture_rect(SOFT_GLOW, Rect2(card_center + Vector2(-aura_r, -aura_r - 16.0), Vector2(aura_r * 2.0, aura_r * 2.0)), false, Color("29a6b5", 0.20 + 0.06 * pulse))
+		var warm_r := 250.0 + 12.0 * pulse
+		draw_texture_rect(SOFT_GLOW, Rect2(card_center + Vector2(-warm_r, -warm_r - 30.0), Vector2(warm_r * 2.0, warm_r * 2.0)), false, Color("f0be63", 0.14 + 0.05 * pulse))
+		# Drifting abyssal motes.
+		for i in 22:
+			var mx := fposmod(float(i * 197 + 63) + sin(_clock * 0.65 + float(i)) * 18.0, 1440.0)
+			var my := fposmod(float(i * 113 + 41) - _clock * (14.0 + float(i % 5) * 4.0), 810.0)
+			var ma := 0.16 + 0.22 * (0.5 + 0.5 * sin(_clock * 2.2 + float(i) * 1.4))
+			var mc := Color("6ee6c2", ma) if i % 2 == 0 else Color("ffda80", ma)
+			draw_circle(Vector2(mx, my), 1.6 + float(i % 3) * 0.55, mc)
+		# Ornate deep-slate diving console panel.
+		draw_rect(CARD.grow(10.0), Color("030812", 0.55))
+		draw_rect(CARD, Color("0d1a2cf2"))
+		draw_rect(Rect2(CARD.position, Vector2(CARD.size.x, 42.0)), Color("152942", 0.55))
+		draw_rect(CARD, Color("c99b56bb"), false, 2.0)
+		draw_rect(CARD.grow(-5.0), Color("4ec8d855"), false, 1.0)
+		# Brass corner accents.
+		for cx in [CARD.position.x + 10.0, CARD.end.x - 10.0]:
+			for cy in [CARD.position.y + 10.0, CARD.end.y - 10.0]:
+				draw_circle(Vector2(cx, cy), 3.2, Color("d4a45a", 0.85))
+				draw_circle(Vector2(cx - 0.8, cy - 0.8), 1.1, Color("fff3cf", 0.85))
+		# Pulsing drill / abyssal lantern emblem at top center of card.
+		var emblem := Vector2(720.0, CARD.position.y + 62.0)
+		var er := 56.0 + 6.0 * pulse
+		draw_texture_rect(SOFT_GLOW, Rect2(emblem - Vector2(er, er), Vector2(er * 2.0, er * 2.0)), false, Color("56e5d5", 0.26 + 0.08 * pulse))
+		var gr := 34.0 + 4.0 * pulse
+		draw_texture_rect(SOFT_GLOW, Rect2(emblem - Vector2(gr, gr), Vector2(gr * 2.0, gr * 2.0)), false, Color("ffcf6e", 0.30 + 0.10 * pulse))
+		draw_arc(emblem, 26.0, _clock * 1.35, _clock * 1.35 + PI * 1.15, 28, Color("6ee6c2", 0.65), 2.0, true)
+		draw_arc(emblem, 26.0, _clock * 1.35 + PI * 1.35, _clock * 1.35 + TAU - 0.2, 20, Color("ffcf6e", 0.72), 2.0, true)
+		draw_arc(emblem, 18.5, -_clock * 1.8, -_clock * 1.8 + PI * 1.35, 24, Color("ffdf8e", 0.55), 1.4, true)
+		# Lantern brass cap & glowing drill-lantern core.
+		draw_rect(Rect2(emblem + Vector2(-9, -15), Vector2(18, 4)), Color("d6a456"))
+		draw_circle(emblem + Vector2(0, -1), 10.5, Color("102238"))
+		draw_circle(emblem + Vector2(0, -1), 8.2, Color("56e4d8").lerp(Color("ffda7d"), 0.45 + 0.35 * pulse))
+		draw_circle(emblem + Vector2(-2, -3), 3.2, Color("fffbe6", 0.92))
+		# Downward drill chevron under the lantern.
+		var drill_y := 13.0 + sin(_clock * 5.2) * 1.6
+		var tri := PackedVector2Array([
+			emblem + Vector2(-8.0, drill_y),
+			emblem + Vector2(8.0, drill_y),
+			emblem + Vector2(0.0, drill_y + 11.0),
+		])
+		draw_colored_polygon(tri, Color("f5c465"))
+		draw_polyline(PackedVector2Array([tri[0], tri[2], tri[1]]), Color("fff5d1", 0.85), 1.3, true)
+		# Glowing golden-cyan animated progress bar.
+		draw_rect(BAR.grow(3.0), Color("050b16", 0.9))
+		draw_rect(BAR, Color("091425"))
+		draw_rect(BAR, Color("476b89", 0.9), false, 1.5)
+		var inner := BAR.grow(-3.0)
+		var fill_w := inner.size.x * progress
+		if fill_w > 1.0:
+			var f_rect := Rect2(inner.position, Vector2(fill_w, inner.size.y))
+			var left_col := Color("3cd8cf")
+			var right_col := Color("63ecd6").lerp(Color("ffcf66"), clampf(progress * 1.05, 0.2, 1.0))
+			var pts := PackedVector2Array([
+				f_rect.position,
+				Vector2(f_rect.end.x, f_rect.position.y),
+				f_rect.end,
+				Vector2(f_rect.position.x, f_rect.end.y),
+			])
+			var cols := PackedColorArray([left_col, right_col, right_col.darkened(0.14), left_col.darkened(0.14)])
+			draw_polygon(pts, cols)
+			# Crisp top specular highlight.
+			draw_rect(Rect2(f_rect.position, Vector2(fill_w, 3.0)), Color("fff8df", 0.48))
+			# Sweeping animated golden-cyan shimmer band.
+			var sweep := fposmod(_clock * 1.15, 1.45) - 0.2
+			var sx := f_rect.position.x + sweep * inner.size.x
+			var sw := 58.0
+			var clip_l := maxf(f_rect.position.x, sx)
+			var clip_r := minf(f_rect.end.x, sx + sw)
+			if clip_r > clip_l:
+				draw_rect(Rect2(clip_l, f_rect.position.y, clip_r - clip_l, f_rect.size.y), Color("ffffff", 0.22))
+			# Glowing tip spark at the leading edge.
+			var tip := Vector2(f_rect.end.x, f_rect.position.y + f_rect.size.y * 0.5)
+			draw_circle(tip, 11.0, Color("ffda7a", 0.22 + 0.10 * pulse))
+			draw_circle(tip, 5.0, Color("fff7db", 0.72))
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -68,16 +192,21 @@ func _ready() -> void:
 	replay.setup(self)
 	# DEV_REPLAY_END
 
-func _mount(to: String) -> void:
+func _mount(to: String, prebuilt_cave = null) -> void:
 	if replay:replay.mounting(to) # DEV_REPLAY
 	if is_instance_valid(screen):
 		remove_child(screen)
 		screen.queue_free()
 	phase = to
-	if is_instance_valid(displayed_toast):
+	if phase in ["ending", "credits"]:
+		queue.clear()
+		clear_active_toast()
+	elif is_instance_valid(displayed_toast):
 		displayed_toast.position.y = _toast_y()
 	var source: Script = load(SCENES[phase])
 	screen = source.new()
+	if to == "dive" and prebuilt_cave != null and screen.has_method("attach_prebuilt_cave"):
+		screen.attach_prebuilt_cave(prebuilt_cave)
 	screen.process_mode = Node.PROCESS_MODE_PAUSABLE
 	screen.name = "PlayScreen"
 	if to in ["dive", "base"]: screen.pad = pad
@@ -88,6 +217,12 @@ func _mount(to: String) -> void:
 	Sound.music("space" if phase in ["ending","landing"] else phase)
 	if Steam:
 		Steam.update_presence(phase, Game.s if Game.playing else {})
+
+func clear_active_toast() -> void:
+	if is_instance_valid(displayed_toast):
+		displayed_toast.hide()
+		displayed_toast.queue_free()
+		displayed_toast = null
 
 func transition(to: String) -> void:
 	# DEV_REPLAY_BEGIN
@@ -107,6 +242,9 @@ func transition(to: String) -> void:
 		close_menu()
 	if is_instance_valid(screen):
 		screen.process_mode = Node.PROCESS_MODE_DISABLED
+	if to == "dive":
+		_transition_to_dive()
+		return
 	curtain.mouse_filter = Control.MOUSE_FILTER_STOP
 	curtain.visible = true
 	curtain.modulate.a = 0.0
@@ -117,24 +255,98 @@ func transition(to: String) -> void:
 	tween.tween_property(curtain,"modulate:a",0.0,time+0.04)
 	tween.tween_callback(_done)
 
+func _transition_to_dive() -> void:
+	if not is_instance_valid(dive_loader):
+		dive_loader = DiveLoader.new()
+		dive_loader.z_index = 95
+		dive_loader.process_mode = Node.PROCESS_MODE_ALWAYS
+		UI.place(self, dive_loader, UI.RECT, Control.MOUSE_FILTER_STOP)
+	curtain.visible = false
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dive_loader.set_stage(0.05, "正在校准深渊坐标...")
+	dive_loader.visible = true
+	dive_loader.mouse_filter = Control.MOUSE_FILTER_STOP
+	dive_loader.modulate.a = 0.0
+	var fade_in := 0.14 if Game.settings.motion else 0.03
+	var tw_in := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw_in.tween_property(dive_loader, "modulate:a", 1.0, fade_in)
+	await tw_in.finished
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	await tree.process_frame
+	if not is_inside_tree():
+		return
+	var prebuilt = null
+	if Game.s.has("world"):
+		var CavernsScript = preload("res://game/world/caverns.gd")
+		prebuilt = CavernsScript.new()
+		var on_progress := func(pct: float, caption: String) -> void:
+			if is_instance_valid(dive_loader):
+				dive_loader.set_stage(pct, caption)
+		await prebuilt.setup_async(
+			Game.cave_seed(),
+			int(Game.s.get("biome", 0)),
+			int(Game.s.get("day", 1)),
+			Game.s.world,
+			str(Game.s.get("warden", "")),
+			tree,
+			on_progress,
+			false
+		)
+		if not is_inside_tree():
+			return
+	if is_instance_valid(dive_loader):
+		dive_loader.set_stage(0.95, "视觉图集与视野初始化...")
+	await tree.process_frame
+	if not is_inside_tree():
+		return
+	_mount("dive", prebuilt)
+	if is_instance_valid(dive_loader):
+		dive_loader.set_stage(1.0, "准备就绪！")
+	await tree.process_frame
+	if not is_inside_tree():
+		return
+	var fade_out := 0.22 if Game.settings.motion else 0.04
+	var tw_out := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw_out.tween_property(dive_loader, "modulate:a", 0.0, fade_out)
+	await tw_out.finished
+	if not is_inside_tree():
+		return
+	if is_instance_valid(dive_loader):
+		dive_loader.visible = false
+		dive_loader.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_done()
+
 func _done() -> void:
 	changing = false
 	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	curtain.visible = false
+	if is_instance_valid(dive_loader):
+		dive_loader.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dive_loader.visible = false
 	if Game.playing and phase!=Game.s.phase:
 		transition(Game.s.phase)
 
 func _queue_toast(message: String) -> void:
 	# DEV_REPLAY_BEGIN
-	if message.is_empty() or Game.replay_playing:
+	if message.is_empty() or Game.replay_playing or phase in ["ending", "credits"]:
 		return
 	# DEV_REPLAY_ELSE
-	# if message.is_empty():
+	# if message.is_empty() or phase in ["ending", "credits"]:
 	# 	return
 	# DEV_REPLAY_END
 	if queue.size()>3:
 		queue.pop_front()
 	queue.push_back(message)
+
+func _toast_blocked() -> bool:
+	if phase in ["ending", "credits"]:
+		return true
+	if phase == "base" and is_instance_valid(screen):
+		if str(screen.get("modal_id")) in ["story_comic", "tutorial_mask"]:
+			return true
+	return false
 
 func _toast_y() -> int:
 	# Keep notices clear of the chalkboard and orbital radio, including
@@ -225,7 +437,7 @@ func _process(delta: float) -> void:
 		last_save+=delta
 		if last_save>=12.0:
 			checkpoint()
-	if not queue.is_empty() and not is_instance_valid(displayed_toast):
+	if not queue.is_empty() and not is_instance_valid(displayed_toast) and not _toast_blocked():
 		_show_toast()
 
 func show_menu(id: String="pause") -> void:

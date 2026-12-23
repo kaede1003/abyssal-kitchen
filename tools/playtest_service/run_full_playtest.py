@@ -126,18 +126,19 @@ def analyze_shots(shots_dir: Path, manifest: list, run_dir: Path) -> dict:
 
     outer_tags = [
         "01_title", "02_settings", "03_credits",
-        "10_camp_npc_dialog", "11_pause_menu", "12_equipment_gear",
-        "13_wardrobe_default", "13b_wardrobe_styled", "14_backpack",
-        "15_workshop_gear", "16_workshop_diner", "17_workshop_warehouse",
-        "18_workshop_dock", "19_workshop_log", "20_equipment_gem_slots",
-        "21_gem_picker_popover", "22_protection_shop", "23_hangar_birds_f0",
-        "25_hangar_takeoff", "26_explore_hub", "27_journey_log",
-        "27b_chapter_book", "31_dive_map", "32_dive_guide", "33_dive_achievements",
+        "04b_story_comic", "04c_tutorial_mask", "10_camp_npc_dialog",
+        "11_pause_menu", "12_equipment_gear", "13_wardrobe_default",
+        "13b_wardrobe_styled", "14_backpack", "15_workshop_gear",
+        "16_workshop_diner", "17_workshop_warehouse", "18_workshop_dock",
+        "19_workshop_log", "20_equipment_gem_slots", "21_gem_picker_popover",
+        "22_protection_shop", "23_hangar_birds_f0", "25_hangar_takeoff",
+        "26_explore_hub", "27_journey_log", "27b_chapter_book",
+        "31_dive_map", "32_dive_guide", "33_dive_achievements",
     ]
     gameplay_tags = [
         "05_camp_idle", "06_camp_walk_right", "07_camp_jump",
-        "08_camp_rain_f0", "28_dive_start", "29_dive_digging",
-        "30_dive_combat", "34_diner_cook_f0", "36_diner_guard_hit_vfx",
+        "08_camp_rain_f0", "27c_dive_loader", "28_dive_start",
+        "29_dive_digging", "30_dive_combat", "34_diner_cook_f0", "36_diner_guard_hit_vfx",
     ]
 
     sheets = {}

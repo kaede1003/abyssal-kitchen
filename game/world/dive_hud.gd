@@ -186,7 +186,7 @@ class SurveyTip extends Control:
 		var cutting:=""
 		if "impact" in dive and dive.cave.hardness(tile.x,tile.y)>0:
 			if dive.impact.locked(dive,tile) and kind!="gate":
-				return "岩层受阻  ·  需升级破层钻头"
+				return "岩层受阻  ·  需升级深层抗压罩"
 			cutting="    %.2f 秒"%dive.impact.seconds(dive,tile,dive.actor.direction_to(p))
 		match kind:
 			"air": return ""

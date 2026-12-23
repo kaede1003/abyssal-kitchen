@@ -749,8 +749,9 @@ func _draw_apron_ground(_seed_id: int, _biome: int) -> void:
 func _draw_ship_and_pad(seed_id: int, _biome: int) -> void:
 	var ship_sx := _sx(0.0)
 	var base := Vector2(ship_sx, 216.0)
-	# Warm golden under-ship ambiance pooling gently onto the girder deck
-	_draw_soft_glow(Vector2(ship_sx, 204.0), 54.0, Color("ffbe68"), 0.18 + 0.28 * dusk)
+	# Warm golden under-ship ambiance pooling gently onto the girder deck with calm idle breathing
+	var idle_breath := (0.92 + 0.08 * sin(t * 1.55)) if Game.settings.motion else 1.0
+	_draw_soft_glow(Vector2(ship_sx, 204.0), 54.0 * idle_breath, Color("ffbe68"), (0.18 + 0.28 * dusk) * idle_breath)
 	# Minimal brass-capped edge beacons mounted squarely ON the girder pad corners (x=72, x=408)!
 	for side in [-1, 1]:
 		var px := _sx(float(side) * SurfaceWorld.APRON_LIMIT)
@@ -771,7 +772,15 @@ func _draw_visitors(surf: Dictionary, seed_id: int) -> void:
 	if visitors_mgr.is_empty():
 		return
 	var player_x := float(surf.get("player_x", 0.0))
-	var visitors: Array = visitors_mgr.get("visitors", [])
+	var visitors: Array = visitors_mgr.get("visitors", []).duplicate()
+	# Render departing ("leaving") visitors cleanly behind the standing queue, then left-to-right by X
+	visitors.sort_custom(func(a, b):
+		var la := 0 if str(a.get("state", "")) == "leaving" else 1
+		var lb := 0 if str(b.get("state", "")) == "leaving" else 1
+		if la != lb:
+			return la < lb
+		return float(a.get("x", 0.0)) < float(b.get("x", 0.0))
+	)
 	var v_stride := VisitorLive2D.stride_px(34.5)
 	for v in visitors:
 		var vx := _sx(float(v.x))

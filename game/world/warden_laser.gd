@@ -244,19 +244,18 @@ static func _flare(stage,c:CanvasItem,foot:Vector2,r:float,tint:Color,age:float,
 
 
 static func paint(stage,c:CanvasItem,b,f,m:Dictionary,cam:Vector2)->void:
-	if m.state not in ["charge","strike"] or m.get("field_chasing",false):return
+	# Never render thin warning laser guide lines during charge/pre-ignition;
+	# express anticipation through the boss's Live2D skeletal wind-up pose.
+	if m.state!="strike" or m.get("field_chasing",false):return
 	var motion:bool=Game.settings.get("motion",true)
 	for lane in m.lanes:
 		var age:=clock(m,lane)
-		if age < -FOCUS or age>=lane.live+COOL:continue
+		if age<0. or age>=lane.live+COOL:continue
 		var area:=bounds(f.dive,lane)
 		if not area.has_area():continue
 		var a:=Vector2(lane.x,area.position.y)-cam
 		var btm:=Vector2(lane.x,area.end.y)-cam
 		var tint:=CALM if m.brace else hue(b.no,lane)
-		if age<0.:
-			_thin(stage,c,a,btm,clampf(1.+age/FOCUS,0.,1.),tint,b.no,motion)
-			continue
 		if m.brace:
 			if age<.18:c.draw_line(a,btm,Color(CALM,1.-age/.18),1.1)
 			continue
