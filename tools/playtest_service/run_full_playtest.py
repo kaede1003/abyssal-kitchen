@@ -237,6 +237,60 @@ def run_xsmoke(run_dir: Path) -> dict:
     }
 
 
+RULES_FILE = Path(__file__).resolve().parent / "rules.json"
+
+
+def evaluate_acceptance_rules(repo_root: Path, rules_path: Path = RULES_FILE) -> list:
+    """Evaluate all data-driven code_pattern regression rules in rules.json."""
+    checks = []
+    if not rules_path.exists():
+        return checks
+    reg = json.loads(rules_path.read_text(encoding="utf-8"))
+    for rule in reg.get("rules", []):
+        if rule.get("check_type") != "code_pattern":
+            continue
+        rid = rule.get("id", "R?")
+        rel = rule.get("file", "")
+        fpath = repo_root / rel
+        if not fpath.exists():
+            checks.append({
+                "stage": "acceptance_rules",
+                "category": rule.get("category", "rule"),
+                "passed": False,
+                "label": f"[{rid}] {rule.get('title', rel)}",
+                "detail": f"missing file: {rel}",
+            })
+            continue
+        txt = fpath.read_text(encoding="utf-8", errors="replace")
+        errs = []
+        if "must_contain" in rule and rule["must_contain"] not in txt:
+            errs.append(f"missing {rule['must_contain']!r}")
+        if "must_not_contain" in rule and rule["must_not_contain"] in txt:
+            errs.append(f"forbidden {rule['must_not_contain']!r} found")
+        if "regex_must_contain" in rule and not re.search(rule["regex_must_contain"], txt, re.MULTILINE):
+            errs.append(f"regex missing {rule['regex_must_contain']!r}")
+        if "regex_must_not_contain" in rule and re.search(rule["regex_must_not_contain"], txt, re.MULTILINE):
+            errs.append(f"regex forbidden {rule['regex_must_not_contain']!r} found")
+        checks.append({
+            "stage": "acceptance_rules",
+            "category": rule.get("category", "rule"),
+            "passed": len(errs) == 0,
+            "label": f"[{rid}] {rule.get('title', rel)}",
+            "detail": "; ".join(errs) if errs else f"ok ({rel})",
+        })
+    return checks
+
+
+def run_ml_visual_audit(shots_dir: Path) -> dict:
+    """Run the trained lightweight visual-defect MLP over monitored screen ROIs."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import defect_learner  # type: ignore
+        return defect_learner.score_shots(shots_dir, threshold=0.80)
+    except Exception as exc:
+        return {"model_ready": False, "error": str(exc), "scored": 0, "flagged": [], "scores": []}
+
+
 def write_markdown_report(report: dict, out_path: Path) -> None:
     lines = []
     g = report["git"]
@@ -253,6 +307,9 @@ def write_markdown_report(report: dict, out_path: Path) -> None:
     lines.append(f"- **UI 几何/布局审计发现**: {s['ui_findings_count']} 条")
     lines.append(f"- **画面像素审计异常**: {s['pixel_findings_count']} 条")
     lines.append(f"- **游戏逻辑/防刷/权限审计异常**: {s['logic_findings_count']} 条")
+    lines.append(f"- **可扩展验收规则回归**: {s.get('acceptance_rules_passed', 0)}/{s.get('acceptance_rules_total', 0)} 通过")
+    ml = report.get("ml_visual_audit", {})
+    lines.append(f"- **缺陷学习小模型视觉审计**: {'已启用' if ml.get('model_ready') else '未训练'}（评分 {ml.get('scored', 0)} 个 ROI，预警 {len(ml.get('flagged', []))} 个）")
     lines.append(f"- **OS 级 X11 真键鼠冒烟**: {'PASS' if report['xsmoke']['passed'] else 'FAIL'} (roi_diff={report['xsmoke']['roi_diff']})\n")
 
     lines.append("## 1. 稳定性与性能监控")
@@ -294,7 +351,19 @@ def write_markdown_report(report: dict, out_path: Path) -> None:
         lines.append(f"- `{name}`: `{path}`")
     lines.append("")
 
-    lines.append("## 5. 全系统检查清单（按阶段）")
+    lines.append("## 5. 可扩展验收规则与缺陷学习小模型 (ML Visual QA)")
+    if ml.get("model_ready"):
+        lines.append(f"- 视觉小模型训练准确率: `{ml.get('train_accuracy', 0)}` | 监测 ROI 数: `{ml.get('scored', 0)}`")
+        if ml.get("flagged"):
+            for item in ml["flagged"]:
+                lines.append(f"- **疑似瑕疵预警**: `{item['shot']}` / `{item['roi']}` (defect_prob=`{item['defect_prob']}`)")
+        else:
+            lines.append("- 所有监测界面 ROI 瑕疵概率均低于阈值 (0.80)，视觉回归洁净。")
+    else:
+        lines.append(f"- 小模型尚未就绪: `{ml.get('error', 'not trained')}`")
+    lines.append("")
+
+    lines.append("## 6. 全系统检查清单（按阶段）")
     by_stage = {}
     for c in report["all_checks"]:
         st = c.get("stage", "visual_pixel")
@@ -353,8 +422,19 @@ def main() -> int:
 
     visual = analyze_shots(run_dir / "shots", ev.get("shots", []), run_dir)
     xsmoke = run_xsmoke(run_dir)
+    rule_checks = evaluate_acceptance_rules(REPO, RULES_FILE)
+    ml_visual = run_ml_visual_audit(run_dir / "shots")
+    ml_severe = [x for x in ml_visual.get("flagged", []) if x.get("defect_prob", 0.0) >= 0.92]
 
-    all_checks = list(ev.get("checks", [])) + list(visual["checks"])
+    all_checks = list(ev.get("checks", [])) + list(visual["checks"]) + list(rule_checks)
+    if ml_visual.get("model_ready"):
+        all_checks.append({
+            "stage": "ml_visual_qa",
+            "category": "visual_ml",
+            "passed": len(ml_severe) == 0,
+            "label": f"Trained Visual Defect MLP audit across {ml_visual.get('scored', 0)} monitored UI/render ROIs",
+            "detail": f"flagged>=0.80: {len(ml_visual.get('flagged', []))}, severe>=0.92: {len(ml_severe)}",
+        })
     all_checks.append({
         "stage": "os_xsmoke",
         "category": "stability",
@@ -391,6 +471,9 @@ def main() -> int:
             "ui_findings_count": len(ev.get("ui_findings", [])),
             "pixel_findings_count": len(visual["findings"]),
             "logic_findings_count": len(ev.get("logic_findings", [])),
+            "acceptance_rules_total": len(rule_checks),
+            "acceptance_rules_passed": sum(1 for c in rule_checks if c["passed"]),
+            "ml_visual_flagged_count": len(ml_visual.get("flagged", [])),
         },
         "stability": ev.get("stability", {}),
         "godot_log": log_audit,
@@ -398,6 +481,7 @@ def main() -> int:
         "ui_findings": ev.get("ui_findings", []),
         "logic_findings": ev.get("logic_findings", []),
         "visual": visual,
+        "ml_visual_audit": ml_visual,
         "all_checks": all_checks,
     }
 

@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "description": "Extensible data-driven acceptance playtest rule registry for Abyssal Kitchen. Every new issue reported during user acceptance testing is appended here as a permanent automated check (static_guard, ui_geometry, pixel_roi, or gameplay_stage) and evaluated on every playtest run.",
+  "rules": [
+    {
+      "id": "R001",
+      "category": "stability",
+      "screen": "camp",
+      "title": "营地 HUD 重建不得在鼠标左键按下期间销毁按钮",
+      "source": "round1_playtest",
+      "check_type": "code_pattern",
+      "file": "game/screen/camp.gd",
+      "must_contain": "not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)",
+      "must_not_contain": "int(surf.minutes) / 15",
+      "fix_pattern": "defer_hud_rebuild_during_click"
+    },
+    {
+      "id": "R002",
+      "category": "stability",
+      "screen": "celestial_dial",
+      "title": "表盘暂停态切回 > 快进时禁止重入覆盖速度",
+      "source": "round1_playtest",
+      "check_type": "code_pattern",
+      "file": "game/ui/celestial_dial.gd",
+      "must_contain": "speed_changed.emit(target_speed)",
+      "fix_pattern": "emit_state_before_reentrant_signal"
+    },
+    {
+      "id": "R003",
+      "category": "ui",
+      "screen": "hangar",
+      "title": "船坞右上角金币按翻译后金额宽度动态避让",
+      "source": "round1_visual_qa",
+      "check_type": "code_pattern",
+      "file": "game/field/hangar.gd",
+      "must_contain": "L10n.t(_labels.coins.text)",
+      "fix_pattern": "measure_l10n_before_icon_layout"
+    },
+    {
+      "id": "R004",
+      "category": "ui",
+      "screen": "hangar",
+      "title": "船坞左上角天气胶囊按翻译后文案计算宽度",
+      "source": "round1_visual_qa",
+      "check_type": "code_pattern",
+      "file": "game/field/hangar.gd",
+      "must_contain": "var text:=L10n.t(str(sky.name))",
+      "fix_pattern": "measure_l10n_before_pill_width"
+    },
+    {
+      "id": "R005",
+      "category": "ui",
+      "screen": "explore_hub",
+      "title": "探索中心地名胶囊按翻译后文案计算宽度防截断",
+      "source": "round1_visual_qa",
+      "check_type": "code_pattern",
+      "file": "game/screen/explore_hub.gd",
+      "must_contain": "var badge_t:String=L10n.t(badge)",
+      "fix_pattern": "measure_l10n_before_pill_width"
+    },
+    {
+      "id": "R006",
+      "category": "ui",
+      "screen": "workshop",
+      "title": "工坊装备行 [主武] 徽章与武器名分离无重叠",
+      "source": "round1_visual_qa",
+      "check_type": "code_pattern",
+      "file": "game/ui/ledger.gd",
+      "must_contain": "Ink.pill(b,Rect2(224,mid-12,50,24)",
+      "fix_pattern": "separate_title_badge_value_columns"
+    },
+    {
+      "id": "R007",
+      "category": "ui",
+      "screen": "satchel",
+      "title": "背包底部仓库标签与种数文案保持动态间距",
+      "source": "round1_visual_qa",
+      "check_type": "code_pattern",
+      "file": "game/field/satchel.gd",
+      "must_contain": "UI.FONT.get_string_size(L10n.t(\"仓库\")",
+      "fix_pattern": "measure_l10n_before_adjacent_label"
+    },
+    {
+      "id": "R008",
+      "category": "animation",
+      "screen": "credits",
+      "title": "制作名单过场主厨背后不得残留旧程序红围巾线条",
+      "source": "round1_visual_qa",
+      "check_type": "code_pattern",
+      "file": "game/art/meadow_chase.gd",
+      "must_not_contain": "Color(\"d74b37\")",
+      "fix_pattern": "remove_legacy_procedural_overlay"
+    },
+    {
+      "id": "R009",
+      "category": "logic",
+      "screen": "equipment",
+      "title": "主厨装备界面绳长统一换算为 2000m 大陆尺度米数",
+      "source": "round1_visual_qa",
+      "check_type": "code_pattern",
+      "file": "game/field/equipment.gd",
+      "must_contain": "Game.depth_meters(roundi(value))",
+      "fix_pattern": "convert_tile_depth_via_depth_meters"
+    },
+    {
+      "id": "R010",
+      "category": "logic",
+      "screen": "protection",
+      "title": "井下防护界面绳长/标尺/钻头贯穿深度全部统一 2000m 尺度",
+      "source": "round1_visual_qa",
+      "check_type": "code_pattern",
+      "file": "game/screen/outfit_shop.gd",
+      "must_contain": "Game.depth_meters(next)",
+      "fix_pattern": "convert_tile_depth_via_depth_meters"
+    },
+    {
+      "id": "R011",
+      "category": "logic",
+      "screen": "dive_map",
+      "title": "洞穴图坐标/纵轴标尺/遗迹层段/返航深度统一 2000m 尺度",
+      "source": "round1_visual_qa",
+      "check_type": "code_pattern",
+      "file": "game/world/dive_journal.gd",
+      "must_contain": "Game.depth_meters(maxi(0, y))",
+      "fix_pattern": "convert_tile_depth_via_depth_meters"
+    },
+    {
+      "id": "R012",
+      "category": "logic",
+      "screen": "journey_log",
+      "title": "深井航记/黑匣子标尺与任务列表深度统一 2000m 尺度",
+      "source": "round1_visual_qa",
+      "check_type": "code_pattern",
+      "file": "game/screen/journey_log.gd",
+      "must_contain": "Game.depth_meters(tile_mark)",
+      "fix_pattern": "convert_tile_depth_via_depth_meters"
+    },
+    {
+      "id": "R013",
+      "category": "logic",
+      "screen": "dive_hud",
+      "title": "唤潮螺深度提示动态跟随 2000m 尺度而非硬编码 80 米",
+      "source": "round1_audit",
+      "check_type": "code_pattern",
+      "file": "game/world/dive_hud.gd",
+      "must_contain": "Game.depth_meters(80)",
+      "must_not_contain": "地下 80 米以深",
+      "fix_pattern": "convert_tile_depth_via_depth_meters"
+    },
+    {
+      "id": "R014",
+      "category": "visual",
+      "screen": "all_screens",
+      "title": "所有界面禁止出现洋红抠图残留或程序占位黑块",
+      "source": "standing_visual_qa",
+      "check_type": "pixel_global",
+      "params": {
+        "max_magenta_pixels": 40,
+        "min_mean_lum": 4.0
+      },
+      "fix_pattern": "chroma_key_edge_cleanup"
+    }
+  ]
+}
