@@ -3,9 +3,9 @@ extends RefCounted
 ## also drive the map. The combatant and its hit memory save like any mob.
 const Art=preload("res://game/world/warden_stage.gd")
 const HOMES := {
-	26: [Vector2i(-24,26),"crab","镜钳岩蟹","7be3fc",151],
-	58: [Vector2i(36,58),"mole","逐金鼹王","ffc765",197],
-	92: [Vector2i(-52,92),"golem","焚脉傀儡","ff7a47",258]
+	26: [Vector2i(-36,64),"crab","镜钳岩蟹","7be3fc",151],
+	58: [Vector2i(52,152),"mole","逐金鼹王","ffc765",197],
+	92: [Vector2i(-72,248),"golem","焚脉傀儡","ff7a47",258]
 }
 const Anchor=preload("res://game/world/elite_anchor.gd")
 const Forms=preload("res://game/world/elite_forms.gd")

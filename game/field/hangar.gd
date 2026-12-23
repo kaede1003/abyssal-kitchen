@@ -221,7 +221,7 @@ func _refresh() -> void:
 		if j<_ship_arts.size():
 			_ship_arts[j].material=null if has_ship else _sil_mat
 		var record:Dictionary=_ships[j]
-		_hint("ship%d"%j,"%s  %s"%[record.name,record.title] if has_ship else "？？？")
+		_hint("ship%d"%j,"%s  %s"%[record.name,record.title] if has_ship else "？？？ · 尚未解锁",has_ship)
 		_hint("stat%d"%j,STAT_TIPS[j])
 		_buttons["stat%d"%j].visible=permit
 	_hull_layer.material=_crisp_mat if permit else _sil_mat
@@ -257,7 +257,8 @@ func _refresh() -> void:
 	_hint("back","返回    Esc")
 	_hint("book","图鉴")
 	_buttons.book.visible=not at_title and not permit
-	_hint("fold",("收起餐厅" if deployed else "展开餐厅")+"    空格")
+	_buttons.fold.visible=permit
+	_hint("fold",("起飞测试" if deployed else "降落展开")+"    空格",permit)
 	_hint("home",("选择上方大气可指定首站" if departure_seed==0 else "恢复随机首站  R") if choose_origin else ("当前行星" if _local() else "回到本地气候"))
 	_buttons.home.mouse_default_cursor_shape=Control.CURSOR_ARROW if _local() else Control.CURSOR_POINTING_HAND
 	_buttons.trial.visible=climate>0 and permit
@@ -291,6 +292,9 @@ func _refresh_climate() -> void:
 
 
 func _select(which:int) -> void:
+	if not Game.owned(which):
+		Sound.fx("deny")
+		return
 	if selected==which:return
 	selected=which
 	if at_title and not _manual_weather and Game.owned(selected):
@@ -298,6 +302,14 @@ func _select(which:int) -> void:
 	preview=-1
 	_refresh()
 	Sound.fx("select")
+
+
+func _step_owned(delta:int) -> void:
+	for step in range(1, 5):
+		var cand := posmod(selected + delta * step, 5)
+		if Game.owned(cand):
+			_select(cand)
+			return
 
 
 func _weather(which:int) -> void:
@@ -320,9 +332,12 @@ func _home() -> void:
 
 
 func _fold() -> void:
+	if not Game.owned(selected):
+		Sound.fx("deny")
+		return
 	deployed=not deployed
 	if not Game.settings.motion:phase=1.0 if deployed else 0.0
-	_hint("fold",("收起餐厅" if deployed else "展开餐厅")+"    空格")
+	_hint("fold",("起飞测试" if deployed else "降落展开")+"    空格")
 	_station.queue_redraw()
 	_hull_layer.queue_redraw()
 	Sound.fx("servo")
@@ -389,8 +404,8 @@ func _input(event:InputEvent) -> void:
 	var vp:=get_viewport()
 	if vp:vp.set_input_as_handled()
 	match code:
-		KEY_LEFT,KEY_A:_select(posmod(selected-1,5))
-		KEY_RIGHT,KEY_D:_select(posmod(selected+1,5))
+		KEY_LEFT,KEY_A:_step_owned(-1)
+		KEY_RIGHT,KEY_D:_step_owned(1)
 		KEY_R:_home()
 		KEY_Q:_weather(posmod(climate-1,8))
 		KEY_E:_weather(posmod(climate+1,8))
@@ -605,7 +620,7 @@ func _button_art(b:Button,key:String) -> void:
 			Dial.print_at(b,Vector2(30,32+delta),text,font_px,IVORY,191,HORIZONTAL_ALIGNMENT_LEFT,0)
 		"fold","trial":
 			b.draw_style_box(UI.box(Color("1c344ce8") if hot else Color("0c1a2de0"),GOLD if hot else Color("4a6a84"),8,1),rect)
-			var text:=("收舱" if deployed else "展开") if key=="fold" else ("模拟关闭" if _safe() else "模拟通电")
+			var text:=("起飞" if deployed else "降落") if key=="fold" else ("模拟关闭" if _safe() else "模拟通电")
 			if key=="fold":
 				Dial.mark(b,"land",Vector2(28,24+delta),GOLD,.88)
 				Dial.print_at(b,Vector2(48,33+delta),text,22,IVORY,67,UI.CENTER,0)

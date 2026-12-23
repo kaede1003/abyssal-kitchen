@@ -37,13 +37,19 @@ static func configure(seed_id: int, width: int, depth: int, story: bool = false,
 				var swap: int = order[j]
 				order[j] = order[i]
 				order[i] = swap
-	var starts: Array[int] = [0, 9]
+	var starts: Array[int] = [0, 18 if depth >= 240 else 9]
+	var top_end: int = starts[1]
+	var tail_start: int = (depth - 68) if depth >= 240 else (depth - 31)
+	var min_band: int = 16 if depth >= 240 else 8
 	for i in range(1, 12):
-		var offset := 0 if story else rng.randi_range(-1, 1)
-		var low: int = starts.back() + 8
-		var high := depth - 31 - 8 * (12 - i)
-		starts.append(clampi(9 + roundi((depth-40)*i/12.0) + offset, low, high))
-	starts.append_array([depth-31, depth-18, depth-9, depth])
+		var offset := 0 if story else rng.randi_range(-2 if depth >= 240 else -1, 2 if depth >= 240 else 1)
+		var low: int = starts.back() + min_band
+		var high := tail_start - min_band * (12 - i)
+		starts.append(clampi(top_end + roundi((tail_start - top_end) * i / 12.0) + offset, low, high))
+	if depth >= 240:
+		starts.append_array([depth - 68, depth - 42, depth - 20, depth])
+	else:
+		starts.append_array([depth - 31, depth - 18, depth - 9, depth])
 	var anchors: Array[Vector2i] = []
 	anchors.resize(17)
 	var rows := PackedByteArray()
@@ -58,7 +64,7 @@ static func configure(seed_id: int, width: int, depth: int, story: bool = false,
 			rows[y] = order[i]
 	var slot := posmod(hash(Vector2i(seed_id, 814)), 4)
 	var gate := (-1 if slot < 2 else 1) * (10 + 10 * (slot % 2))
-	anchors[1] = Vector2i(0, 5)
+	anchors[1] = Vector2i(0, 6)
 	anchors[12] = chart.beds[1]
 	anchors[14] = Vector2i(gate, depth - 20)
 	rows[depth] = rows[depth-1]
@@ -80,7 +86,7 @@ static func layers(seed_id: int) -> Dictionary:
 static func _wide_zone(x: int, y: int, plan: Dictionary, climate: int) -> int:
 	if y <= 8 and absi(x) <= 12:
 		return 2 if x >= 3 else 1
-	if y >= 68 and y <= 77 and plan.chart.bog.has_point(Vector2i(x,y)):
+	if plan.chart.bog.has_point(Vector2i(x, y)):
 		return 12
 	if y >= plan.depth - 24 and y <= plan.depth - 13 and absi(x - plan.gate) <= 9:
 		return 14
@@ -159,4 +165,5 @@ static func hint(zone: int, seed_id: int, climate: int) -> String:
 		return "未知区域"
 	var p := anchor(zone, seed_id, climate)
 	var side := "中央井" if p.x == 0 else "%s %d 格" % ["西" if p.x < 0 else "东", absi(p.x)]
-	return "%s · 深 %d m" % [side, p.y]
+	var meters := p.y * (5 if _worlds.has(seed_id) else 1)
+	return "%s · 深 %d m" % [side, meters]

@@ -69,11 +69,11 @@ func _probe()->void:
 	c._grid[index]="gate"
 	d._drill(1.0)
 	check(d.impact._blocked and c.tile(0,0)=="gate" and d.drill_part==0,"Sealed door resists")
-	for y in range(18,22):c._grid[y*c.width+index]="air"
-	d.rope.setup(c,Vector2(10,19*20-9),52,[])
+	for y in range(47,51):c._grid[y*c.width+index]="air"
+	d.rope.setup(c,Vector2(10,48*20-9),120,[])
 	d._drill(.1)
-	check(d.impact._blocked and d.drill_cell==Vector2i(0,19),"Air beneath grade barrier still deflects")
-	check(is_equal_approx(d.impact._contact.y,380.0),"Deflect at grate plane")
+	check(d.impact._blocked and d.drill_cell==Vector2i(0,48),"Air beneath grade barrier still deflects")
+	check(is_equal_approx(d.impact._contact.y,960.0),"Deflect at grate plane")
 	d.free()
 
 
@@ -84,7 +84,7 @@ func _descend()->void:
 	var hits:=0
 	var peak:=0
 	var last:=""
-	for tick in 800:
+	for tick in 2400:
 		var down:=tick>=12
 		d.advance(DT,0,down,false,Vector2.DOWN if down else Vector2.ZERO)
 		peak=maxi(d.impact.pieces.size(),peak)
@@ -100,7 +100,7 @@ func _descend()->void:
 		if hits>=75:break
 	print("Shaft ticks ",took," peak ",peak," chips, hits ",hits," depth ",d.depth)
 	check(peak>10 and peak<=d.impact.MAX_PIECES,"Bounded spray")
-	check(d.depth==19 and d.impact._blocked and d.drill_part==0.0,"Real first drill grade cannot puncture the lower bed")
+	check(d.depth==48 and d.impact._blocked and d.drill_part==0.0,"Real first drill grade cannot puncture the lower bed")
 	check(Game.s.stats.get("mined",0)>2 and Game.count("ore",true)>0,"Resources still collected")
 	d.free()
 

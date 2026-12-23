@@ -665,24 +665,24 @@ func item_tip(id:String)->String:
 	var chart:=local_chart()
 	if chart.is_empty():return description
 	var p:Vector2i=chart.beds[Routes.BEDS.find(id)]
-	var location:="%s 格、深 %d 米"%[Routes.coordinate(p),p.y]
+	var location:="%s 格、深 %d 米"%[Routes.coordinate(p),depth_meters(p.y)]
 	return location+description.substr(description.find("米")+1)
 
 
 func clue_text(step: int) -> String:
 	if step in [1,2,3] and not local_chart().is_empty():
 		var depth:int=Routes.TROPHIES[step-1]
-		var lead:String="可取得首领甲核。" if step==1 else ("毒沼琥珀在"+bit_source(5)[0]+"。" if step==2 else "古门在地下 %d 米。"%gate_depth())
+		var lead:String="可取得首领甲核。" if step==1 else ("毒沼琥珀在"+bit_source(5)[0]+"。" if step==2 else "古门在地下 %d 米。"%depth_meters(gate_depth()))
 		return bounty(depth)+"。"+lead
 	if s.world.has("continent") and s.mode=="story" and step in [1,2,3]:
 		var depth:int=[26,58,92][step-1]
 		var message:String=BOUNTIES[depth]+"，身上有"+item_name(PARTS[depth])+"。"
-		if step==3:message+="古门在地下 %d 米。"%gate_depth()
+		if step==3:message+="古门在地下 %d 米。"%depth_meters(gate_depth())
 		return message
 	if step==2:
 		var guardian:=Records.row(s.warden)
 		return "%s  ·  %s。"%[guardian.name,guardian.counter]
-	return Catalog.CLUES[step-1].replace("44 米","%d 米"%gate_depth()) if step>0 and step<=3 else ""
+	return Catalog.CLUES[step-1].replace("44 米","%d 米"%depth_meters(gate_depth())) if step>0 and step<=3 else ""
 
 func add_clue() -> bool:
 	if s.clues>=3:
@@ -1182,15 +1182,18 @@ func _prepare_biomes()->void:
 	var size:=preload("res://game/world/caverns.gd").dimensions(cave_seed(),story) if not layout.is_empty() else Vector2i(97,80)
 	preload("res://game/world/habitats.gd").configure(cave_seed(),size.x,size.y,story,layout.get("routes",0))
 
+func depth_meters(tile_depth: int) -> int:
+	return tile_depth * (5 if s.world.has("continent") else 1)
+
 func gate_depth()->int:
 	if not s.world.has("continent"):return 44
 	return preload("res://game/world/caverns.gd").dimensions(cave_seed(),s.world.continent.story).y-24
 
 func rope_range(level:int)->int:
-	return [24,52,100,220][level-1]+Rig.extra_rope(s) if s.world.has("continent") else Catalog.ATTRS.rope[level-1]
+	return [80,168,296,480][level-1]+Rig.extra_rope(s) if s.world.has("continent") else Catalog.ATTRS.rope[level-1]
 
 const PARTS:={26:"servo",58:"gyro",92:"igniter"}
-const BOUNTIES:={26:"镜钳岩蟹  ·  西 24，深 26 m",58:"逐金鼹王  ·  东 36，深 58 m",92:"焚脉傀儡  ·  西 52，深 92 m"}
+const BOUNTIES:={26:"镜钳岩蟹  ·  西 36，深 320 m",58:"逐金鼹王  ·  东 52，深 760 m",92:"焚脉傀儡  ·  西 72，深 1240 m"}
 
 func elite_loot(depth:int)->void:
 	if not PARTS.has(depth) or not s.world.has("continent"):return

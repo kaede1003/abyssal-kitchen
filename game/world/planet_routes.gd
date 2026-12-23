@@ -4,8 +4,8 @@ extends RefCounted
 const REVISION := 2
 const TROPHIES := [26,58,92]
 const BEDS := ["pearls","antitoxin","cinder"]
-const FIXED_HUNTS: Array[Vector2i] = [Vector2i(-24,26),Vector2i(36,58),Vector2i(-52,92)]
-const FIXED_BEDS: Array[Vector2i] = [Vector2i(-36,48),Vector2i(76,72),Vector2i(-85,115)]
+const FIXED_HUNTS: Array[Vector2i] = [Vector2i(-36,64),Vector2i(52,152),Vector2i(-72,248)]
+const FIXED_BEDS: Array[Vector2i] = [Vector2i(-48,112),Vector2i(96,188),Vector2i(-108,296)]
 
 
 static func valid_relief(chart_data:Dictionary)->bool:

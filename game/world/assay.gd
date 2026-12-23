@@ -18,7 +18,7 @@ static func valid(world:Dictionary)->bool:
 		for key in rows:
 			if not key is String or str(int(key))!=key or int(key) not in range(1,17):return false
 			var pair:Variant=rows[key]
-			if not pair is Array or pair.size()!=2 or pair[0] not in ROCK or not pair[1] is int or pair[1]<5 or pair[1]>192:return false
+			if not pair is Array or pair.size()!=2 or pair[0] not in ROCK or not pair[1] is int or pair[1]<5 or pair[1]>460:return false
 	return true
 
 

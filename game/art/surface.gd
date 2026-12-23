@@ -649,9 +649,11 @@ func _draw_title() -> void:
 	# Living Night Market cast: strolling/chatting Live2D Visitors + lively Chef grounded cleanly on deck!
 	var walk1_u := fposmod(anim_t * 0.048 + 0.15, 1.0)
 	var w1_going_right := walk1_u < 0.5
-	var w1_x := lerpf(192.0, 300.0, walk1_u * 2.0) if w1_going_right else lerpf(300.0, 192.0, (walk1_u - 0.5) * 2.0)
+	var w1_u_leg := walk1_u * 2.0 if w1_going_right else (walk1_u - 0.5) * 2.0
+	var w1_x := lerpf(192.0, 300.0, w1_u_leg) if w1_going_right else lerpf(300.0, 192.0, w1_u_leg)
+	var w1_phase := fposmod(108.0 * w1_u_leg / VisitorLive2D.stride_px(31.0), 1.0)
 	draw_rect(Rect2(w1_x - 8.5, pad_y - 0.8, 17.0, 2.0), Color("0a0e1b99"))
-	VisitorLive2D.draw_visitor(self, "caravan_trader", Vector2(w1_x, pad_y + 0.4), 31.0, 1 if w1_going_right else -1, "walk", anim_t, 0.4, 0.0, night_f * 0.5, Color.WHITE, Game.settings.motion)
+	VisitorLive2D.draw_visitor(self, "caravan_trader", Vector2(w1_x, pad_y + 0.4), 31.0, 1 if w1_going_right else -1, "walk", anim_t, 0.4, 0.0, night_f * 0.5, Color.WHITE, Game.settings.motion, w1_phase)
 	draw_rect(Rect2(364.0 - 8.5, pad_y - 0.8, 17.0, 2.0), Color("0a0e1b99"))
 	VisitorLive2D.draw_visitor(self, "quest_critic", Vector2(364.0, pad_y + 0.4), 30.0, -1, "talk", anim_t, 1.2, -0.4, night_f * 0.5, Color.WHITE, Game.settings.motion)
 	var jf_x := 412.0 + sin(anim_t * 0.65) * 14.0
@@ -659,18 +661,19 @@ func _draw_title() -> void:
 	VisitorLive2D.draw_visitor(self, "caravan_jelly", Vector2(jf_x, pad_y + 0.4), 30.0, -1 if cos(anim_t * 0.65) < 0.0 else 1, "greet", anim_t, 2.1, -0.2, night_f * 0.4, Color.WHITE, Game.settings.motion)
 	draw_rect(Rect2(226.0 - 8.5, pad_y - 0.8, 17.0, 2.0), Color("0a0e1b99"))
 	VisitorLive2D.draw_visitor(self, "quest_scholar", Vector2(226.0, pad_y + 0.4), 29.0, 1, "idle", anim_t, 3.0, 0.5, night_f * 0.5, Color.WHITE, Game.settings.motion)
-	# Live2D Chef bustling cheerfully between the diner window and greeting guests!
+	# Live2D Chef bustling cheerfully between the diner window and greeting guests (exact 1:1 stride lock!)
 	var chef_cycle := fposmod(anim_t, 12.0)
 	var chef_x := 318.0
 	var chef_act := "wave"
 	var chef_face := 1
 	var chef_phase := -1.0
+	var chef_stride := Cast.Robot.WALK_CYCLE_PX * 1.12
 	if chef_cycle < 3.5:
 		var u := chef_cycle / 3.5
 		chef_x = lerpf(288.0, 336.0, u)
 		chef_act = "walk"
 		chef_face = 1
-		chef_phase = fposmod(u * 2.4, 1.0)
+		chef_phase = fposmod(48.0 * u / chef_stride, 1.0)
 	elif chef_cycle < 6.0:
 		chef_x = 336.0
 		chef_act = "wave"
@@ -680,7 +683,7 @@ func _draw_title() -> void:
 		chef_x = lerpf(336.0, 288.0, u)
 		chef_act = "walk"
 		chef_face = -1
-		chef_phase = fposmod(u * 2.4, 1.0)
+		chef_phase = fposmod(48.0 * u / chef_stride, 1.0)
 	else:
 		chef_x = 288.0
 		chef_act = "stand"
@@ -736,6 +739,7 @@ func _draw_visitors(surf: Dictionary, seed_id: int) -> void:
 		return
 	var player_x := float(surf.get("player_x", 0.0))
 	var visitors: Array = visitors_mgr.get("visitors", [])
+	var v_stride := VisitorLive2D.stride_px(34.5)
 	for v in visitors:
 		var vx := _sx(float(v.x))
 		if vx < -48.0 or vx > 528.0:
@@ -744,6 +748,7 @@ func _draw_visitors(surf: Dictionary, seed_id: int) -> void:
 		var action := SurfaceWorld.visitor_action(v, talking_uid)
 		var look_x := clampf((player_x - float(v.x)) / 7.5, -1.0, 1.0)
 		var facing := int(v.facing)
+		var v_phase := fposmod(float(v.get("walk_dist", 0.0)) * TILE_PX / v_stride, 1.0)
 		# Soft grounded oval contact shadow directly under planted boots (zero hover, zero blocky bar!)
 		draw_set_transform(Vector2(vx, vy + 0.5), 0.0, Vector2(1.0, 0.24))
 		draw_circle(Vector2.ZERO, 9.5, Color("070c1878"), true, -1, true)
@@ -751,7 +756,7 @@ func _draw_visitors(surf: Dictionary, seed_id: int) -> void:
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 		VisitorLive2D.draw_visitor(
 			self, str(v.id), Vector2(vx, vy + 0.5), 34.5,
-			facing, action, t, float(v.phase), look_x, dusk, Color.WHITE, Game.settings.motion
+			facing, action, t, float(v.phase), look_x, dusk, Color.WHITE, Game.settings.motion, v_phase
 		)
 
 

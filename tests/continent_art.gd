@@ -178,7 +178,7 @@ func _ready() -> void:
 	add_child(d)
 	d.set_physics_process(false)
 	var mine=d.cave
-	check(mine.width==257 and mine.depth==160,"Story cave dimensions")
+	check(mine.width==353 and mine.depth==400,"Story cave dimensions")
 	_blends(mine)
 	_sweep(mine)
 	if not folder.is_empty():

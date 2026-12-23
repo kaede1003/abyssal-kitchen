@@ -327,7 +327,8 @@ func _tooltips() -> void:
 		sector_prefix=Game.Districts.NAMES[int(Game.s.world.district)]+"  ·  "
 	_regions.position.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x
 	_regions.minimap.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图"
-	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    按住 F 喷气 · 落地补充\n喷气 %d 级    剩余 %.2f 秒    满载 %.2f 秒" % [dive.rope.length / 20.0, ceili(dive.rope.max_length/20.),dive.jet_grade,dive.jet_fuel,dive.JET_CAPACITY]
+	var m_scale := float(dive.Caverns.CONTINENT_METERS_PER_TILE if dive.cave.continental else 1)
+	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    按住 F 喷气 · 落地补充\n喷气 %d 级    剩余 %.2f 秒    满载 %.2f 秒" % [(dive.rope.length / 20.0) * m_scale, ceili((dive.rope.max_length / 20.0) * m_scale), dive.jet_grade, dive.jet_fuel, dive.JET_CAPACITY]
 	var gun:Dictionary=dive.weapon_stats()
 	var values:="%d × %d"%[gun.power,gun.count] if gun.id=="scatter" and not gun.has("mode") else str(gun.power)
 	var extras:=PackedStringArray()
@@ -572,7 +573,8 @@ func _bearing() -> void:
 	Dial.cut(self, plaque.grow(-1.5), Color("0b1627e8"), 6)
 	var label_px := L10n.fit(UI.FONT, L10n.t(title), 112, figure_px(17), 10)
 	Dial.readout(self, Vector2(1228, 155), title, label_px, Color("ffecc2") if _active != "position" else Dial.CYAN, HORIZONTAL_ALIGNMENT_LEFT)
-	Dial.readout(self, Vector2(1394, 155), str(dive.depth), figure_px(21), Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	var disp_m: int = dive.Caverns.depth_meters(dive.depth, dive.cave.continental)
+	Dial.readout(self, Vector2(1394, 155), str(disp_m), figure_px(21), Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
 	Dial.readout(self, Vector2(1402, 156), "m", 16, Enamel.GOLD)
 	draw_circle(WINCH, 35, Color("101724e6"))
 	if _active == "rope":

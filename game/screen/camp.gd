@@ -447,15 +447,15 @@ func _goal() -> Array:
 				if bit == 4 and Game.count("antitoxin") == 0:
 					if kit.level(s, "mask") == 0:
 						return ["repair", "缺少防毒面具", "在井下防护中制作面具，才能采集毒沼琥珀。"]
-					return ["signal", "毒沼琥珀", "下潜至 72 米探索毒沼寻找琥珀。"]
+					return ["signal", "毒沼琥珀", "下潜至 %d 米探索毒沼寻找琥珀。" % Game.depth_meters(188)]
 				if kit.shortage("bit", "carapace") > 0:
 					if s.world.has("journey") and Game.Journey.DRILLS.has(bit + 1):
 						var clue: int = Game.Journey.DRILLS[bit + 1]
 						return ["signal", "黑匣子 " + Game.Journey.TITLES[clue], Game.Journey.HINTS[clue] + " 取得配方后可用模组代替甲核。"]
 					return ["repair", "再取一枚甲核", "可重战已发现的地层首领。每位首领次日恢复。甲核可修船，也可升级钻头。"]
-				return ["drill", "破层钻头 %d 级" % (bit + 1), "当前钻头只能抵达 %d 米。打开井下防护查看材料。" % kit.depth_limit(s)]
+				return ["drill", "破层钻头 %d 级" % (bit + 1), "当前钻头只能抵达 %d 米。打开井下防护查看材料。" % Game.depth_meters(kit.depth_limit(s))]
 			if Game.attr("rope") < next_hunt + 4:
-				return ["rope", "升级牵引绳", "下一站在地下 %d 米。为绕过岩层留出余量。" % next_hunt]
+				return ["rope", "升级牵引绳", "下一站在地下 %d 米。为绕过岩层留出余量。" % Game.depth_meters(next_hunt)]
 			if Game.PARTS.has(next_hunt):
 				var part: String = Game.PARTS[next_hunt]
 				for order in Game.Commissions.offers(s):
@@ -465,7 +465,7 @@ func _goal() -> Array:
 		var gate := Cave.vault_column(Game.cave_seed(), s.world.has("continent"))
 		var where := "%s %d 米" % ["西" if gate < 0 else "东", absi(gate)]
 		if Game.attr("rope") < Game.gate_depth() + 12:
-			return ["rope", "古门在地下 %d 米" % Game.gate_depth(), "延长牵引绳，在飞船旁下井深入探明古门位置。"]
+			return ["rope", "古门在地下 %d 米" % Game.depth_meters(Game.gate_depth()), "延长牵引绳，在飞船旁下井深入探明古门位置。"]
 		return ["core", "古门入口 " + where, Game.Records.row(s.warden).counter]
 	if s.repaired < 3:
 		if Game.count("core") == 0:

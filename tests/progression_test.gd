@@ -44,7 +44,7 @@ func _ready()->void:
 	for repair_first in [true,false]:
 		Game.new_game("story",123456)
 		Game.go("base")
-		check(Game.s.seed_id==42 and Game.gate_depth()==136,"Fixed story world")
+		check(Game.s.seed_id==42 and Game.gate_depth()==376,"Fixed story world")
 		for id in ["stone","ore","crystal","chip","relic"]:Game.give(id,80)
 		Game.give("credits",20000)
 		check(not Game.repair(),"No boss materials")
@@ -69,7 +69,7 @@ func _ready()->void:
 		if repair_first:
 			check(Game.repair() and Game.attr("oxygen")==185 and not Outfit.purchase("bit"),"Hull wins the first core")
 		else:
-			check(Outfit.purchase("bit") and not Game.repair() and Outfit.depth_limit(Game.s)==43,"Bit wins the first core")
+			check(Outfit.purchase("bit") and not Game.repair() and Outfit.depth_limit(Game.s)==124,"Bit wins the first core")
 		check(Game.count("carapace")==0,"Shared stock")
 		morning()
 		hunt(26)

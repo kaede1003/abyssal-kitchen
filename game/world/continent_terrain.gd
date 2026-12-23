@@ -134,8 +134,9 @@ func _plan_halls() -> void:
 						chosen_dim = dim
 						chosen_arch = arch_name
 						best_y = big_y
+			var deep_cut := maxi(80, depth / 2)
 			var destiny := "quiet"
-			if best_y >= 80:
+			if best_y >= deep_cut:
 				var roll := arch_rng.randf()
 				destiny = "boss" if roll < 0.40 else ("warp" if roll < 0.65 else "quiet")
 			halls.append({"band": band, "x": best, "y": best_y, "side": side,
@@ -147,8 +148,9 @@ func _plan_halls() -> void:
 	var deep_halls: Array[Dictionary] = []
 	var boss_count := 0
 	var warp_count := 0
+	var deep_cut := maxi(80, depth / 2)
 	for hall in halls:
-		if int(hall.y) >= 80:
+		if int(hall.y) >= deep_cut:
 			deep_halls.append(hall)
 			if hall.destiny == "boss":
 				boss_count += 1
@@ -637,18 +639,20 @@ func _spawn(cave,p: Vector2i,role: String,occupied: Array[Vector2i]) -> void:
 func _pack(cave, band: int, axis: int, occupied: Array[Vector2i]) -> void:
 	var zone: int = zones[band]
 	var side := -1 if _rng.randf()>.5 else 1
-	var pack_size := 2 if band < 3 else (3 if band < 7 else (4 if band < 11 else 5))
+	var pack_size := 3 if band < 3 else (4 if band < 7 else (5 if band < 11 else 6))
+	var lo_y: int = starts[band] + 1
+	var hi_y: int = starts[band + 1] - 1
 	for ordinal in pack_size:
 		var spread := (ordinal / 2 + 1) * 4
 		var flank := side * (-spread if ordinal % 2 == 0 else spread)
 		var best := Vector2i.ZERO
 		var quality := -1000.0
 		var role := "crab"
-		for x in range(axis+flank-4,axis+flank+5):
+		for x in range(axis+flank-5,axis+flank+6):
 			if absi(x-axis)<2:
 				continue
 			var row := _row(band,x)
-			for y in range(maxi(starts[band],row-4),mini(starts[band+1],row+3)):
+			for y in range(maxi(lo_y, row - 7), mini(hi_y, row + 6)):
 				var p := Vector2i(x,y)
 				if not _safe_spawn(cave,p,occupied):
 					continue
@@ -662,11 +666,11 @@ func _pack(cave, band: int, axis: int, occupied: Array[Vector2i]) -> void:
 					candidate = "bat"
 				elif zone in [7,11,12]:
 					candidate = "slime"
-				elif ordinal >= 1 and (zone==15 or band>=6 and (ordinal>=2 or band>=9)):
+				elif ordinal >= 1 and (zone==15 or band>=5 and (ordinal>=2 or band>=8)):
 					candidate = "golem"
 				elif cave.solid(x,y-2) or (ordinal==0 and zone in [3,10,13,14]):
 					candidate = "mole"
-				var value := _rng.randf()*2 - .72*absi(x-axis-flank)
+				var value := _rng.randf()*2 - .68*absi(x-axis-flank)
 				if ordinal >= 1 and candidate in ["bat","golem"]:
 					value += 3.0
 				if value>quality:
@@ -692,11 +696,11 @@ func populate(cave, day: int) -> void:
 				_spawn(cave,p,"crab",occupied)
 				break
 	for band in range(1,16):
-		var groups := 4 if band < 3 else (6 if band < 7 else (8 if band < 11 else 10))
-		var span := maxi(20, half*2/groups)
+		var groups := 6 if band < 3 else (9 if band < 7 else (12 if band < 11 else 15))
+		var span := maxi(16, half*2/groups)
 		for group in groups:
-			var lo := -half + span * group + 8
-			var hi := mini(half - 8, lo + span - 16)
+			var lo := -half + span * group + 6
+			var hi := mini(half - 6, lo + span - 12)
 			if hi <= lo:continue
 			var x := _rng.randi_range(lo, hi)
 			_pack(cave,band,x,occupied)

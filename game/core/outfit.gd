@@ -5,13 +5,13 @@ const Habitats = preload("res://game/world/habitats.gd")
 const Catalog = preload("res://game/core/catalog.gd")
 const IDS := ["bit","mask","rod","lamp","shell","jet"]
 const LABEL := {"bit":"破层钻头","mask":"防毒面具","rod":"避雷针","lamp":"随行探灯","shell":"隔热甲","jet":"喷气背包"}
-const LIMIT := [19,31,43,63,84,108,132,160,192]
+const LIMIT := [48,84,124,168,220,276,336,404,460]
 const FIELD_ONLY := ["carapace","antitoxin"]
 const SOURCES := {
-	2:["西 24 · 26 m","镜钳岩蟹"],
-	4:["东 36 · 58 m","逐金鼹王"],
-	5:["东 76 · 72 m","毒沼琥珀"],
-	6:["西 52 · 92 m","焚脉傀儡"]
+	2:["西 36 · 320 m","镜钳岩蟹"],
+	4:["东 52 · 760 m","逐金鼹王"],
+	5:["东 96 · 940 m","毒沼琥珀"],
+	6:["西 72 · 1240 m","焚脉傀儡"]
 }
 const JET:=[.64,.88,1.16,1.50]
 const CHARGE:=[.36,.46,.59,.76]
@@ -180,7 +180,7 @@ func _blocked(dive) -> void:
 	if float(dive.elapsed) < _warn_at:
 		return
 	_warn_at = float(dive.elapsed)+2.5
-	dive.hint("%d 米岩层  ·  需在地表装配 %d 级破层钻头" % [cap+1,LIMIT.find(cap)+1],2.1)
+	dive.hint("%d 米岩层  ·  需在地表装配 %d 级破层钻头" % [Game.depth_meters(cap+1),LIMIT.find(cap)+1],2.1)
 	Sound.fx("deny")
 
 

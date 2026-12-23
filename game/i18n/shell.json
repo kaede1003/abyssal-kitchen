@@ -1660,6 +1660,28 @@
     "Recolher",
     "Сложить"
   ],
+  "起飞": [
+    "起飛",
+    "Takeoff",
+    "離陸",
+    "이륙",
+    "Décoller",
+    "Starten",
+    "Despegar",
+    "Decolar",
+    "Взлёт"
+  ],
+  "降落": [
+    "降落",
+    "Land",
+    "着陸",
+    "착륙",
+    "Atterrir",
+    "Landen",
+    "Aterrizar",
+    "Pousar",
+    "Посадка"
+  ],
   "展开": [
     "展開",
     "Deploy",

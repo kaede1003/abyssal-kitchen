@@ -288,7 +288,7 @@ static func sold_today(state: Dictionary) -> bool:
 
 
 static func band(y: int) -> String:
-	return "80" if y >= 80 else ("32" if y >= 32 else "")
+	return "80" if y >= 190 else ("32" if y >= 32 else "")
 
 
 static func seals(world: Dictionary, key: String) -> Array:
@@ -302,7 +302,7 @@ static func ruin_hint(world: Dictionary, y: int) -> String:
 	var missing := REQUIRED - seals(world, key).size()
 	if missing <= 0:
 		return ""
-	var depth := "32 至 79 米" if key == "32" else ("80 至 139 米" if key == "80" else "140 米深渊")
+	var depth := "160 至 945 米" if key == "32" else "950 米以下深渊"
 	return "%s  ·  再解封 %d 座遗迹可得宝石" % [depth, missing]
 
 

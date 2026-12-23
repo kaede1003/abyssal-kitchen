@@ -123,22 +123,24 @@ func _network(plan,b:int)->void:
 func _chambers(plan,b:int)->void:
 	var zone:int=plan.zones[b]
 	var mode:int=plan.PROFILE[zone]
+	var thick: int = maxi(10, int(plan.starts[b + 1]) - int(plan.starts[b]))
+	var deep_scale := clampf(float(thick) / 14.0, 1.0, 1.85)
 	for p in rows[b]:
 		var x:=int(p.x)
 		var y:=int(p.y)
-		var radius:=rng.randi_range(3,9)
-		var rise:=rng.randi_range(3,7)
+		var radius:=roundi(rng.randi_range(4,10) * lerpf(1.0, deep_scale, 0.55))
+		var rise:=roundi(rng.randi_range(4,8) * lerpf(1.0, deep_scale, 0.72))
 		var tilt:=rng.randf_range(-.33,.33)
 		var phase:=rng.randf()*TAU
 		match mode:
-			plan.ROOTS:rise+=rng.randi_range(0,3)
+			plan.ROOTS:rise+=rng.randi_range(1,4)
 			plan.RIDGES:
-				radius=mini(radius,6)
-				rise+=2
-			plan.RIVER:radius+=4
-			plan.SHELVES:rise+=2
-			plan.FORGE:radius+=2
-			plan.CALDERA:rise+=rng.randi_range(1,4)
+				radius=mini(radius,9)
+				rise+=3
+			plan.RIVER:radius+=5
+			plan.SHELVES:rise+=3
+			plan.FORGE:radius+=3
+			plan.CALDERA:rise+=rng.randi_range(2,5)
 		for dx in range(-radius,radius+1):
 			var u:=dx/float(radius)
 			var envelope:=sqrt(maxf(0.,1.-u*u))
@@ -152,8 +154,8 @@ func _chambers(plan,b:int)->void:
 		if b==0:continue
 		if mode in [plan.RIVER,plan.CALDERA] or zone in [4,8]:
 			var liquid:="swamp" if zone in [11,12] else ("lava" if zone==15 else "water")
-			var shore:=rng.randi_range(3,6)
-			if zone==9:shore+=rng.randi_range(3,7)
+			var shore:=rng.randi_range(4,8)
+			if zone==9:shore+=rng.randi_range(4,9)
 			plan._pools.append([b,x,shore,liquid,zone==9])
 		elif mode in [plan.ROOTS,plan.SHELVES] and rise>=6:
 			# Leave a shelf rooted in the side of the chamber, with an open

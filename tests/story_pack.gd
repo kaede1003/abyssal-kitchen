@@ -196,7 +196,7 @@ func _camp(part:Dictionary)->bool:
 			pending.title="船坞 · 提炼星酵"
 			for j in 3:_step(["fuel"],38)
 		"launch":
-			pending.title="收舱启航"
+			pending.title="起飞启航"
 			_step(["leave"],132)
 			_step(["launch"],0)
 		_:return false

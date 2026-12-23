@@ -159,8 +159,8 @@ func tick(dt: float) -> void:
 	if _has_prev_actor:
 		var dx_px := absf(dive.actor.x - _prev_actor_x)
 		if dive.grounded and not dive.climbing and not dive.submerged and dx_px > 0.005:
-			# Advance walk cycle strictly proportional to ground displacement (zero foot-sliding!)
-			_walk_phase = fposmod(_walk_phase + dx_px / (Cast.Robot.WALK_CYCLE_PX * 1.12), 1.0)
+			# Advance walk cycle strictly 1:1 with ground displacement at size=1.0 (zero foot-sliding!)
+			_walk_phase = fposmod(_walk_phase + dx_px / Cast.Robot.WALK_CYCLE_PX, 1.0)
 	_prev_actor_x = dive.actor.x
 	_has_prev_actor = true
 	dive.rope.hose.advance(dive.rope, dt, dive.facing, dive.climbing, dive.suspended)

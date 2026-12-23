@@ -39,7 +39,7 @@ func _ready()->void:
 				d.cave._put(x,y,"bedrock" if y==7 else "air")
 		Game.s.world.continent={"story":true,"version":1}
 	else:
-		check(d.cave.depth==160 and d.cave.width==257,"Continuous story map")
+		check(d.cave.depth==400 and d.cave.width==353,"Continuous story map")
 		check(d.cave.gate.y==d.cave.depth-24,"Gate belongs to the deep map")
 	Game.carry("cap",999)
 	var attempts:=0

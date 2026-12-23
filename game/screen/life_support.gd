@@ -237,7 +237,7 @@ func _recipe(rank:int,tone:Color)->void:
 	var bill:=Support.cost(Game.s,selected)
 	var ready:=need.is_empty() and Game.has(bill)
 	var level:="制作" if rank==0 else "改装"
-	var hint:=level+"并装配    Enter\n"+Game.cost_text(bill)
+	var hint:=level+"并装配    Enter"
 	var caption:=level+"并装配"
 	if not need.is_empty():
 		hint=need

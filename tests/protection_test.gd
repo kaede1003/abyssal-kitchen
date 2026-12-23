@@ -90,7 +90,7 @@ func _camp() -> void:
 	shop._refresh()
 	_key(KEY_ENTER)
 	check(Outfit.level(Game.s,"bit")==1 and Game.s.credits==105,"Buy and equip the next grade")
-	check(Outfit.depth_limit(Game.s)==31 and Game.count("ore")==0,"Correct depth and stock")
+	check(Outfit.depth_limit(Game.s)==84 and Game.count("ore")==0,"Correct depth and stock")
 	check(_fits(shop),"Rare item location and source fit")
 	check(not shop.stock.has("carapace"),"Elite loot has no restock action")
 	check(not shop.stock.has("crystal") and shop.frame.has_node("SupplyReport_crystal"),"Field supplies link to reports, not purchases")
@@ -209,7 +209,7 @@ func _buy_all() -> void:
 		var saved:int=Game.s.credits
 		check(not Outfit.purchase(id) and Game.s.credits==saved,"Upper grade ceiling "+id)
 	check(Game.s.gear==original,"Independent drill speed and propulsion")
-	check(Outfit.depth_limit(Game.s)==192,"Full endless depth")
+	check(Outfit.depth_limit(Game.s)==460,"Full endless depth")
 	var state:Dictionary=Game.storage._as_ints(JSON.parse_string(JSON.stringify(Game.s)))
 	check(Game.storage._valid(state) and state.protection==Game.s.protection,"Storage round trip")
 	Game.s.phase="dive"
@@ -220,7 +220,7 @@ func _buy_all() -> void:
 # Test physical limits on an open shaft. This deliberately removes the help
 # of solid walls and still exercises the normal tether, movement and drill.
 class Shaft extends Cave:
-	var floor_row := 192
+	var floor_row := 460
 	var wall := 999
 	var cuts := 0
 
@@ -247,15 +247,15 @@ func _rig() -> Dive:
 	var field:=Shaft.new()
 	field.width=353
 	field.half_width=176
-	field.depth=192
-	field.gate=Vector2i(-80,168)
+	field.depth=460
+	field.gate=Vector2i(-80,436)
 	d.cave=field
 	d.view=Feedback.new()
 	d.hud=Feedback.new()
 	d.hp=100
 	d.oxygen=150
 	d.field_kit=Outfit.new(Game.s)
-	d.rope.setup(field,Vector2(10,-9),220,[])
+	d.rope.setup(field,Vector2(10,-9),480,[])
 	return d
 
 
@@ -293,16 +293,16 @@ func _layers() -> void:
 	Game.s.protection.bit=0
 	var lab:=_rig()
 	lab.combat_tuning={"pulse":{}}
-	lab.rope.move_axis(1,19*20)
+	lab.rope.move_axis(1,48*20)
 	lab._step_body(.1,0,false,false)
-	check(lab.actor.y>19*20-9 and lab.field_kit.allows(lab,Vector2i(0,34)),"Combat sandbox bypass")
+	check(lab.actor.y>48*20-9 and lab.field_kit.allows(lab,Vector2i(0,64)),"Combat sandbox bypass")
 	lab.free()
 
 
 func _hazards() -> void:
 	_new()
 	var points:Dictionary={}
-	for y in range(20,144):
+	for y in range(20,396):
 		for x in range(-100,101,4):
 			var zone:=Outfit.Habitats.zone_at(x,y,Game.s.seed_id,Game.s.climate)
 			var danger:=Outfit.danger(zone,y)
@@ -386,14 +386,14 @@ func _live_dive() -> void:
 	UI.place(self,d,UI.RECT)
 	d.set_physics_process(false)
 	check(d.field_kit and d.field_kit.lamp==2,"Load installed lamps at the winch")
-	check(d.cave.width==257 and d.cave.depth==160,"Continuous story planet")
-	for i in 1100:
+	check(d.cave.width==353 and d.cave.depth==400,"Continuous story planet")
+	for i in 2400:
 		d.advance(DT,0,true,false,Vector2.DOWN)
-		if d.depth>=19 and d.grounded and "破层钻头" in d.hint_text:break
-	check(d.depth==19 and d.hp>0,"Story shaft stops alive at the first barrier, depth %d"%d.depth)
+		if d.depth>=48 and d.grounded and "破层钻头" in d.hint_text:break
+	check(d.depth==48 and d.hp>0,"Story shaft stops alive at the first barrier, depth %d"%d.depth)
 	d.use_supply("bomb")
 	for i in 30:d.advance(DT,0,true,false,Vector2.DOWN)
-	check(d.depth==19 and d.deepest<=19,"Bomb and gravity cannot bypass this layer")
+	check(d.depth==48 and d.deepest<=48,"Bomb and gravity cannot bypass this layer")
 	await _photo("07-barrier")
 	d.sync_save()
 	check(Game.s.dive.has("field_kit") and Game.storage._valid(Game.s),"Save includes protection timers")
@@ -404,7 +404,7 @@ func _live_dive() -> void:
 	d.theme=UI.make_theme()
 	UI.place(self,d,UI.RECT)
 	d.set_physics_process(false)
-	check(d.depth==19 and d.field_kit.lamp==2 and d.field_kit.cap==19,"Restore at barrier")
+	check(d.depth==48 and d.field_kit.lamp==2 and d.field_kit.cap==48,"Restore at barrier")
 	d.show_card("return")
 	d.start_recall()
 	d._physics_process(DT)
@@ -418,7 +418,7 @@ func _amber_run() -> void:
 	_new()
 	Game.s.discoveries={"elite/26":42}
 	Game.s.world.atlas.cores={"1":26,"2":58}
-	Game.s.site_x=80
+	Game.s.site_x=100
 	Game.s.credits=5000
 	for id in ["stone","ore","crystal","chip"]:
 		Game.give(id,30)
@@ -432,16 +432,16 @@ func _amber_run() -> void:
 	d.theme=UI.make_theme()
 	UI.place(self,d,UI.RECT)
 	d.set_physics_process(false)
-	var bed:=Vector2i(76,72)
-	check(d.cave.stops.has(80) and d.harvest.beds.has(bed),"Available winch and physical amber shelf")
-	for frame in 2300:
+	var bed:=Vector2i(96,188)
+	check(d.cave.stops.has(100) and d.harvest.beds.has(bed),"Available winch and physical amber shelf")
+	for frame in 5600:
 		if d.hp<=0 or not d.card.is_empty():break
 		if d.hp<d.hp_max*.45:d.use_supply("med")
 		if d.oxygen<28:d.use_supply("air")
 		var offset:=d.center_of(bed)-d.actor
 		if offset.length()<=35 and d.harvest.use(d,bed) and Game.count("antitoxin",true)==1:
 			break
-		if d.actor.y<d.TILE*69.5:
+		if d.actor.y<d.TILE*185.5:
 			d.advance(DT,0,true,false,Vector2.DOWN)
 		else:
 			var dx:=signi(roundi(offset.x)) if absf(offset.x)>12 else 0
@@ -450,13 +450,13 @@ func _amber_run() -> void:
 	if not check(Game.count("antitoxin",true)==1 and Game.count("antitoxin")==0,"Reach the shelf and collect amber into the backpack"):
 		d.free()
 		return
-	check(d.depth>65 and absf(d.actor.x-d.center_of(bed).x)<36,"Winch descent followed by lateral movement")
+	check(d.depth>175 and absf(d.actor.x-d.center_of(bed).x)<36,"Winch descent followed by lateral movement")
 	await _photo("08-amber-return")
 	d.show_card("return")
 	d.start_recall()
 	d._physics_process(DT)
 	check(Game.s.phase=="base" and Game.count("antitoxin")==1,"Amber banked on return")
-	check(Outfit.purchase("bit") and Outfit.depth_limit(Game.s)==108 and Game.count("antitoxin")==0,"Consume this amber for the 108 m drill")
+	check(Outfit.purchase("bit") and Outfit.depth_limit(Game.s)==276 and Game.count("antitoxin")==0,"Consume this amber for the 276-tile drill")
 	d.free()
 
 

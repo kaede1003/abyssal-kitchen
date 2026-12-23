@@ -135,14 +135,14 @@ const EXHAUST_V := [
 # Exact pixel-measured thruster coordinates [u, v, diameter_ratio] on ship_0..4.png (1024x512)
 const V23_NOZZLES := [
 	[[0.043, 0.469, 0.116], [0.043, 0.645, 0.116]],                         # 0: 胡椒号 (twin rear bells)
-	[[0.074, 0.492, 0.082], [0.043, 0.590, 0.120], [0.074, 0.693, 0.082]],  # 1: 银鳍号 (tri-jet delta cluster)
+	[[0.078, 0.630, 0.068], [0.070, 0.696, 0.086], [0.085, 0.764, 0.066]],  # 1: 银鳍号 (sleek triple ion nacelles)
 	[[0.039, 0.402, 0.130], [0.114, 0.668, 0.116]],                         # 2: 炉心号 (twin heavy forge engines)
 	[[0.043, 0.613, 0.104], [0.057, 0.746, 0.104]],                         # 3: 星帆号 (twin starlight nacelles)
 	[[0.061, 0.523, 0.104], [0.043, 0.656, 0.132], [0.061, 0.789, 0.104]],  # 4: 深渊巨鲸号 (triple dreadnought drives)
 ]
 const V23_VTOL := [
 	[[0.356, 0.754, 0.066], [0.627, 0.758, 0.066]], # 0: 胡椒号
-	[[0.361, 0.766, 0.064], [0.674, 0.758, 0.064]], # 1: 银鳍号
+	[[0.340, 0.855, 0.058], [0.680, 0.855, 0.058]], # 1: 银鳍号
 	[[0.420, 0.773, 0.072], [0.676, 0.773, 0.072]], # 2: 炉心号
 	[[0.376, 0.791, 0.064], [0.679, 0.785, 0.064]], # 3: 星帆号
 	[[0.415, 0.828, 0.070], [0.701, 0.824, 0.070]], # 4: 深渊巨鲸号
@@ -386,7 +386,9 @@ const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
 
 
 func _chimney_smoke(ship_x: float, ship_y: float, ship_w: float, ship_h: float) -> void:
-	if not Game.settings.motion:
+	var tree := Engine.get_main_loop() as SceneTree
+	var game_node := tree.root.get_node_or_null("Game") if tree else null
+	if game_node != null and not game_node.settings.motion:
 		return
 	var stacks: Array[Vector2] = []
 	match hull:

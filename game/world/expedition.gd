@@ -1009,7 +1009,7 @@ func _dry_landing()->bool:
 # A pressure regulator offsets part of the *extra* air cost, in
 # addition to the tank's physical capacity. The shallow rim stays safe.
 static func air_rate(metres:int,tank:int)->float:
-	var depth_below_rim:=maxf(0,metres-8)
+	var depth_below_rim:=maxf(0,metres-8) * 0.42
 	var pressure:=.006*depth_below_rim+.000052*depth_below_rim*depth_below_rim
 	return 1.0+pressure*(1.0-.095*clampi(tank-1,0,3))
 

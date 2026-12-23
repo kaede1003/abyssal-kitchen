@@ -2,7 +2,7 @@ extends RefCounted
 ## The drill holds one cross-section per 20 m stratum per planet.
 ## Samples in the head go through the refinery on live return.
 const WIDTH:=20
-const MAX_DEPTH:=192
+const MAX_DEPTH:=460
 const END:=MAX_DEPTH/WIDTH
 const STRATA:=[0,0,0,1,1,2,2,3,4]
 const RECENT:=[0,0,0,0,0,2,2,4,5]

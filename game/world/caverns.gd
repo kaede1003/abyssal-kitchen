@@ -63,11 +63,18 @@ var _rng := RandomNumberGenerator.new()
 var _art: RefCounted
 
 
+const CONTINENT_METERS_PER_TILE := 5
+
+
+static func depth_meters(tile_y: int, is_continental: bool = true) -> int:
+	return tile_y * (CONTINENT_METERS_PER_TILE if is_continental else 1)
+
+
 static func dimensions(planet_seed: int, story: bool) -> Vector2i:
 	if story:
-		return Vector2i(257, 160)
-	return Vector2i(225 + 32 * posmod(hash(Vector2i(planet_seed, 2909)), 5),
-		144 + 8 * posmod(hash(Vector2i(planet_seed, 4099)), 7))
+		return Vector2i(353, 400)
+	return Vector2i(289 + 32 * posmod(hash(Vector2i(planet_seed, 2909)), 5),
+		320 + 20 * posmod(hash(Vector2i(planet_seed, 4099)), 7))
 
 
 static func docks(radius: int) -> Array[int]:

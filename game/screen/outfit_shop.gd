@@ -243,7 +243,7 @@ func _ruler() -> void:
 
 func _figure(lv: int) -> String:
 	match selected:
-		"bit": return "%d m" % Outfit.LIMIT[lv]
+		"bit": return "%d m" % Game.depth_meters(Outfit.LIMIT[lv])
 		"rod": return str(Outfit.SHOCK[lv])
 		"lamp": return "+%d m" % lv
 		"shell": return str(Outfit.HEAT[lv])

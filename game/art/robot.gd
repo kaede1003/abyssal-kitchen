@@ -22,7 +22,7 @@ static func resolve_sheet(imported:Texture2D) -> Texture2D:
 	return imported
 
 const LOOKS := 96
-const WALK_CYCLE_PX := 20.0
+const WALK_CYCLE_PX := 14.364
 const CLIPS := ["stand", "walk", "jump", "climb", "cook", "serve", "empty", "aim", "hurt", "wave", "walk_free", "jump_free", "swim", "jet", "fall", "land"]
 const FPS := [15, 36, 24, 33, 27, 21, 15, 24, 30, 18, 36, 24, 34, 29, 25, 120]
 const INK := Color("22192d")

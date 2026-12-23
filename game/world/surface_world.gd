@@ -295,7 +295,8 @@ static func spawn_visitor(mgr: Dictionary, forced_id: String = "", forced_side: 
 		"phase": float(mgr.serial) * 1.37,
 		"bubble": "",
 		"bubble_t": 0.0,
-		"greeted": false
+		"greeted": false,
+		"walk_dist": 0.0
 	}
 	mgr.visitors.append(v)
 	return v
@@ -326,8 +327,10 @@ static func tick_visitors(mgr: Dictionary, dt: float, player_x: float, paused_ui
 		match st:
 			"entering":
 				var target_x := float(v.stop_x)
-				v.facing = 1 if target_x >= float(v.x) else -1
-				v.x = move_toward(float(v.x), target_x, VISITOR_WALK_SPEED * dt)
+				var old_x := float(v.x)
+				v.facing = 1 if target_x >= old_x else -1
+				v.x = move_toward(old_x, target_x, VISITOR_WALK_SPEED * dt)
+				v.walk_dist = float(v.get("walk_dist", 0.0)) + absf(float(v.x) - old_x)
 				if absf(float(v.x) - target_x) <= 0.08:
 					v.x = target_x
 					v.facing = -int(v.side)
@@ -368,8 +371,10 @@ static func tick_visitors(mgr: Dictionary, dt: float, player_x: float, paused_ui
 					departed_any = true
 			"leaving":
 				var exit_x := float(v.side) * (VIEWPORT_EDGE_X + 1.5)
-				v.facing = 1 if exit_x >= float(v.x) else -1
-				v.x = move_toward(float(v.x), exit_x, VISITOR_WALK_SPEED * dt)
+				var old_x := float(v.x)
+				v.facing = 1 if exit_x >= old_x else -1
+				v.x = move_toward(old_x, exit_x, VISITOR_WALK_SPEED * dt)
+				v.walk_dist = float(v.get("walk_dist", 0.0)) + absf(float(v.x) - old_x)
 				if absf(float(v.x) - exit_x) <= 0.15:
 					mgr.visitors.remove_at(vi)
 					mgr.next_spawn = minf(float(mgr.next_spawn), 3.8)

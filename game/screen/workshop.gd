@@ -28,6 +28,7 @@ var pick := ["rope","hangar","cap","","quest"]
 var confirm: Control
 var log_page := 0
 var award := ""
+var sell_qty := 1
 var _camp_hud: Control
 
 
@@ -115,6 +116,7 @@ func _open(dest: String) -> void:
 func _pick(id: String) -> void:
 	var delta := SUBPAGES.find(id)-SUBPAGES.find(pick[page]) if page==4 else 0
 	pick[page] = id
+	sell_qty = 1
 	_refresh(Vector2(signi(delta)*16,0))
 
 
@@ -187,7 +189,7 @@ func _refresh(offset := Vector2.ZERO) -> void:
 
 
 func _attribute_text(id: String, level: int) -> String:
-	if id=="rope":return "%d 米"%Game.rope_range(level)
+	if id=="rope":return "%d 米"%Game.depth_meters(Game.rope_range(level))
 	if id=="oxygen":return "%d 秒"%int(Game.gear_value("oxygen",level))
 	if id=="pack":
 		return "%s kg / %d 格" % [L.number(Game.gear_value("weight",level)),int(Game.gear_value("volume",level))]
@@ -233,7 +235,7 @@ func _showcase_center(host: Control, chosen: String, equipment: bool) -> void:
 		var specs := [
 			["armor", "耐久", str(int(round(Game.attr("hp"))))],
 			["oxygen", "供氧", "%d 秒" % int(Game.attr("oxygen"))],
-			["rope", "绳长", "%d 米" % int(Game.attr("rope"))],
+			["rope", "绳长", "%d 米" % Game.depth_meters(int(Game.attr("rope")))],
 			["drill", "钻速", "×" + L.number(Game.attr("drill"))],
 			["pack", "载重", "%s kg" % L.number(Game.attr("weight"))],
 			[str(s.weapon), "攻击", str(int(round(Game.attr(str(s.weapon)))))],
@@ -312,7 +314,7 @@ func _upgrades(host: Control) -> void:
 	if equipment:
 		var other: String = Game.Arsenal.spare(s)
 		var stats := "耐久 %d    供氧 %d 秒    绳长 %d 米\n载重 %s kg    容积 %d 格    攻击 %d" % [
-			Game.attr("hp"),Game.attr("oxygen"),Game.attr("rope"),L.number(Game.attr("weight")),Game.attr("volume"),Game.attr(s.weapon)]
+			Game.attr("hp"),Game.attr("oxygen"),Game.depth_meters(int(Game.attr("rope"))),L.number(Game.attr("weight")),Game.attr("volume"),Game.attr(s.weapon)]
 		var bar_items: Array = [
 			["Profile", "cook", "主厨装备与宝石", _open.bind("chef"), "主厨装备、强化与宝石镶嵌    C\n" + stats, Ink.Gold],
 			["Swap", other, "换用" + Game.item_name(other), _swap, "切换主武器    Q", Ink.Aqua],
@@ -436,15 +438,29 @@ func _warehouse(host: Control) -> void:
 	L.label(host,"单重  %s kg" % L.number(item[1]),RIGHT,384,WIDTH,47,21,L.BLUE)
 	L.rule(host,RIGHT,454,WIDTH)
 	if item[3]>0:
-		if key in C.SALVAGE:
-			Salvage.draw(host,key,Rect2(RIGHT,475,WIDTH,61),report_requested)
+		var stock_n := Game.count(key)
+		var available: bool = stock_n > 0
+		var max_q := maxi(1, stock_n)
+		sell_qty = clampi(sell_qty, 1, max_q)
+		var qty := sell_qty if available else 1
 		var price: int = item[3]
-		var available: bool = Game.count(key)>0
-		var caption := "卖出 1 份"
-		var hint: String = (caption+item[0]) if available else ("仓库中没有"+item[0])
+		# Adjustable sell quantity stepper row: [-]  数量 X / N  [+]  [最大]
+		var step_y := 476.0
+		var step_h := 44.0
+		_qty_btn(host, "SellMinus", Rect2(RIGHT, step_y, 58, step_h), "−", _step_sell.bind(-1, max_q), "减少数量", available and sell_qty > 1)
+		var read_box := Rect2(RIGHT + 66, step_y, 134, step_h)
+		var read_layer := UI.layer(host, read_box)
+		read_layer.draw.connect(func():
+			read_layer.draw_style_box(UI.box(Color("0a1728e0"), Color("385670"), 8, 1), Rect2(Vector2.ZERO, read_box.size))
+			Ink.text(read_layer, Vector2(0, 30), "%d / %d" % [qty if available else 0, stock_n], 20, Ink.Gold if available else Ink.Fog, read_box.size.x, UI.CENTER, false)
+		)
+		_qty_btn(host, "SellPlus", Rect2(RIGHT + 208, step_y, 58, step_h), "+", _step_sell.bind(1, max_q), "增加数量", available and sell_qty < stock_n)
+		_qty_btn(host, "SellMax", Rect2(RIGHT + 274, step_y, WIDTH - 274, step_h), "最大", _set_sell_qty.bind(stock_n), "全部卖出", available and sell_qty < stock_n)
+		var caption := "卖出 %d 份" % qty
+		var hint: String = (caption + " " + item[0]) if available else ("仓库中没有" + item[0])
 		if key in C.SALVAGE:hint+="\n售出后无法买回。"
-		_price(host,"TradeSell",Rect2(RIGHT,547 if key in C.SALVAGE else 475,WIDTH,61),caption,price,_trade.bind(key,false),hint,available,true)
-		L.para(host,"材料通过井下探索、地表与井下商人、商店及贩卖机获取。",Rect2(RIGHT,620,WIDTH,66),18,Ink.Fog)
+		_price(host,"TradeSell",Rect2(RIGHT,536,WIDTH,61),caption,price * qty,_trade.bind(key,false,qty),hint,available,true)
+		L.para(host,"材料通过井下探索、地表与井下商人、商店及贩卖机获取。",Rect2(RIGHT,612,WIDTH,66),18,Ink.Fog)
 	elif key in ["carapace","antitoxin"] and Game.s.world.has("continent"):
 		L.link(host,"DeepRig",Rect2(RIGHT,475,WIDTH,59),"drill","井下防护",_open.bind("protection"),"打造钻头    U")
 		if key=="carapace":L.link(host,"Dock",Rect2(RIGHT,545,WIDTH,59),"repair","修理飞船",select.bind(3),"与钻头共用首领甲核")
@@ -458,7 +474,30 @@ func _warehouse(host: Control) -> void:
 		var icon := UI.icon(host,supply,Vector2(EDGE+8+168*i,730),3)
 		UI.tip(icon,Game.item_name(supply))
 		L.label(host,"×%d" % stock[supply],EDGE+36+168*i,700,82,60,21)
-	L.link(host,"AllStock",Rect2(RIGHT,695,WIDTH,66),"pack","查看全部仓库物资",_open.bind("pack"),"查看物资与采集品    B",Ink.Aqua)
+
+
+func _qty_btn(host: Control, key: String, rect: Rect2, label: String, call: Callable, tip: String, active: bool) -> void:
+	var b := Ink.key(host, rect, call, tip, func(button):
+		var hot: bool = button.is_hovered() and not button.disabled
+		var shift := 1.5 if button.button_pressed else 0.0
+		var bg := Color("1a324ae8") if hot else (Color("0d1e32c8") if not button.disabled else Color("0a152490"))
+		var rim := Ink.Gold if hot else (Color("48697c") if not button.disabled else Color("24364a80"))
+		button.draw_style_box(UI.box(bg, rim, 8, 1), Rect2(0, shift, rect.size.x, rect.size.y))
+		var col := Ink.Gold if hot else (Ink.White if not button.disabled else Color("586c82"))
+		Ink.text(button, Vector2(0, rect.size.y * 0.5 + 7.5 + shift), label, 20, col, rect.size.x, UI.CENTER, false)
+	)
+	b.name = key
+	L.enable(b, active)
+
+
+func _step_sell(delta: int, max_q: int) -> void:
+	sell_qty = clampi(sell_qty + delta, 1, maxi(1, max_q))
+	_refresh()
+
+
+func _set_sell_qty(qty: int) -> void:
+	sell_qty = maxi(1, qty)
+	_refresh()
 
 
 func _price(host: Control, key: String, rect: Rect2, caption: String, amount: int, call: Callable,
@@ -475,7 +514,7 @@ func _price(host: Control, key: String, rect: Rect2, caption: String, amount: in
 		button.draw_style_box(st,card)
 		var y := rect.size.y*.5+shift
 		var tint := Ink.Gold if hot else Ink.Aqua if selling else Ink.White
-		Ink.text(button,Vector2(18,y+8),caption,22,tint,155)
+		Ink.text(button,Vector2(18,y+8),caption,22,tint,185)
 		Cast.item(button,Vector2(rect.size.x-120,y),"coin",2.6)
 		Ink.text(button,Vector2(rect.size.x-100,y+8),("+" if selling else "−")+str(amount),22,Ink.Gold,84,UI.RIGHT)
 	)
@@ -483,11 +522,14 @@ func _price(host: Control, key: String, rect: Rect2, caption: String, amount: in
 	L.enable(b,active)
 
 
-func _trade(id: String, buy: bool) -> void:
+func _trade(id: String, buy: bool, amount: int = 1) -> void:
 	if buy:
 		_submit(false)
 		return
-	_submit(Game.trade(id,false))
+	var ok := Game.trade(id, false, maxi(1, amount))
+	if ok:
+		sell_qty = clampi(sell_qty, 1, maxi(1, Game.count(id)))
+	_submit(ok)
 
 
 func _popup(title: String, width: float, animate: bool, right:=332.0) -> void:
@@ -577,9 +619,9 @@ func _dock(host: Control) -> void:
 			if active:
 				L.label(host,["供氧 +35s","钻速 +15%","启航"][i],EDGE+214,y,100,50,19,Ink.Aqua)
 		var details := L.para(host,note,Rect2(EDGE+3,y+48,468,57),19,Ink.Pink if active and not missing.is_empty() else Ink.Fog)
-		UI.tip(details,job[1]+"\n"+Game.cost_text(job[2]))
+		UI.tip(details,job[1])
 		if active:
-			L.link(host,"Repair",Rect2(EDGE+327,y-4,132,57),"repair","维修",_fix,job[1]+"\n所需  "+Game.cost_text(job[2]),Ink.Gold,23,missing.is_empty())
+			L.link(host,"Repair",Rect2(EDGE+327,y-4,132,57),"repair","维修",_fix,job[1],Ink.Gold,23,missing.is_empty())
 		else:
 			L.label(host,"已修复" if done else "待修复",EDGE+298,y,123,50,20,Ink.Aqua if done else L.BLUE,UI.RIGHT)
 		if i+1<C.REPAIRS.size():
@@ -630,7 +672,7 @@ func _dock(host: Control) -> void:
 	if s.world.has("atlas"):
 		L.link(host,"Beacons",Rect2(RIGHT,624,210,56),"signal","航灯记录",_open.bind("district"),"打开深井记录（查看 24 区进度与井口）  M",Ink.Aqua,21)
 	var hint := "查看转让与航行费用" if ready else source
-	L.action(host,"Leave",Rect2(1092,692,282,73),"ship","收舱启航" if s.mode=="story" else "打开星图",_leave,hint,ready)
+	L.action(host,"Leave",Rect2(1092,692,282,73),"ship","起飞启航" if s.mode=="story" else "打开星图",_leave,hint,ready)
 
 
 func _refine(id: String) -> void:
@@ -661,7 +703,7 @@ func _leave() -> void:
 		L.label(confirm,"还有 %d 个遗失包没有取回。" % lost.size(),EDGE,552,572,42,21,Ink.Pink)
 	L.label(confirm,"未完成的本地委托会取消。",EDGE,598,575,42,21,Ink.Gold)
 	L.link(confirm,"Cancel",Rect2(EDGE,692,189,73),"","取消",handle_back,"返回船坞    Esc",Ink.White,23)
-	L.action(confirm,"Launch",Rect2(300,692,287,73),"ship","收舱启航",Game.launch,"确认离开"+s.planet)
+	L.action(confirm,"Launch",Rect2(300,692,287,73),"ship","起飞启航",Game.launch,"确认离开"+s.planet)
 
 
 func _freight()->void:
@@ -714,7 +756,7 @@ func _quest(host: Control) -> void:
 		if i<2: L.rule(host,EDGE+68,y+92,740)
 	var place := "当地食客也许知道飞船需要什么。"
 	if s.clues>0:
-		place = "横坐标 %+d    古门深度 %d m" % [Cave.vault_column(Game.cave_seed(),s.world.has("continent")),Game.gate_depth()]
+		place = "横坐标 %+d    古门深度 %d m" % [Cave.vault_column(Game.cave_seed(),s.world.has("continent")),Game.depth_meters(Game.gate_depth())]
 	L.label(host,place,EDGE,656,780,48,21,Ink.Aqua)
 	if s.boss_dead:
 		L.label(host,"古门守卫已击败",EDGE,712,420,44,21,Ink.Gold)
@@ -754,7 +796,7 @@ func _logs(host: Control) -> void:
 		UI.tip(message,event.text)
 		if i<5: L.rule(host,EDGE,y+62,1296)
 	var s := Game.s
-	var summary := "停靠 %d 站    最深 %d 米    招待 %d 位食客" % [s.visited,s.stats.get("deepest",0),s.stats.get("served",0)]
+	var summary := "停靠 %d 站    最深 %d 米    招待 %d 位食客" % [s.visited,Game.depth_meters(int(s.stats.get("deepest",0))),s.stats.get("served",0)]
 	L.label(host,summary,EDGE,696,820,60,21,Ink.Fog)
 	_pager(host,log_page,ceili(entries.size()/6.0))
 

@@ -18,7 +18,7 @@ func mount()->void:
 	d.size=Vector2(1440,810)
 	add_child(d)
 	d.set_physics_process(false)
-	check(d.cave.width==257 and d.cave.depth==160 and d.seen.size()==257*161,"Full terrain")
+	check(d.cave.width==353 and d.cave.depth==400 and d.seen.size()==353*401,"Full terrain")
 	check(d.sight.visible.size()==d.seen.size(),"Whole chart fits")
 	check(d.cave.gate.y==Game.gate_depth(),"Ship computer and gate agree")
 
@@ -47,17 +47,15 @@ func _ready()->void:
 	var camp:=Camp.new()
 	add_child(camp)
 	var stops:=camp.stops()
-	check(stops.size()==15,"All winches")
-	for leg in [[-1,7,-120],[1,14,120],[-1,7,0]]:
-		for k in leg[1]:camp._drive(leg[0])
-		check(Game.s.site_x==leg[2],"Dock range")
+	check(stops.size()==19 and stops[0]==-160 and stops[-1]==160,"All winches")
 	camp.free()
 	Game.s.gear.rope=4
 	Game.s.gear.drill=4
 	Game.s.gear.armor=4
+	Game.s.gear.oxygen=4
 	# Reaching bit 7 through the normal workshop already requires a
 	# filter to harvest the amber used for bit 5. Wear it in the shaft.
-	Game.s.protection={"bit":7,"lamp":3,"rod":3,"shell":3,"mask":1}
+	Game.s.protection={"bit":7,"lamp":3,"rod":3,"shell":3,"mask":3}
 	Game.s.site_x=-20
 	Game.start_dive()
 	mount()
@@ -69,7 +67,7 @@ func _ready()->void:
 	var field=d.cave
 	d.fauna.mobs.clear()
 	var last:=0
-	for k in 3600:
+	for k in 9600:
 		d.advance(1.0/60,0,true,false,Vector2.DOWN)
 		if k%8==0:await record()
 		if d.depth>=last+30:

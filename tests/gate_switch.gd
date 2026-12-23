@@ -52,7 +52,7 @@ func _open(mode:String)->Dive:
 	Game.s.protection.bit=8
 	var d:=_attach()
 	var gate:=d.cave.gate
-	check(gate.y==136 if mode=="story" else gate.y in range(120,169),"Expected gate depth")
+	check(gate.y==376 if mode=="story" else gate.y in range(296,417),"Expected gate depth")
 	Game.s.clues=2
 	_place(d,gate+Vector2i.UP)
 	d.aim=Vector2.DOWN

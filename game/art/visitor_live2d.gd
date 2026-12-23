@@ -150,6 +150,26 @@ static func _draw_mesh_part(
 			c.draw_polygon(q_pts, quad_cols, q_uvs, tex)
 
 
+const VISITOR_STRIDE_HALF := 13.0
+
+
+static func stride_px(disp_h: float) -> float:
+	# Exact 2-step linear stance travel in screen pixels (4 * VISITOR_STRIDE_HALF * sc) for zero foot-sliding!
+	return (4.0 * VISITOR_STRIDE_HALF) * (disp_h / 214.0)
+
+
+static func _visitor_walk_foot(u_foot: float) -> Array:
+	var f := fposmod(u_foot, 1.0)
+	if f < 0.5:
+		var st := f * 2.0
+		return [Vector2(lerpf(VISITOR_STRIDE_HALF, -VISITOR_STRIDE_HALF, st), 0.0), 0.0]
+	var sw := (f - 0.5) * 2.0
+	var x := lerpf(-VISITOR_STRIDE_HALF, VISITOR_STRIDE_HALF, smoothstep(0.0, 1.0, sw))
+	var y := -sin(sw * PI) * 11.0
+	var rot := -sin(sw * PI) * 0.16
+	return [Vector2(x, y), rot]
+
+
 ## Main world-space Live2D visitor draw call.
 ## `foot_pos` is the screen anchor at the visitor's feet (or stool cushion when seated);
 ## `disp_h` is desired height in canvas px; `look_x` ∈ [-1, 1] drives head/eye gaze tracking.
@@ -157,7 +177,7 @@ static func draw_visitor(
 		c: CanvasItem, visitor_id: String, foot_pos: Vector2, disp_h: float,
 		facing: int, action: String, t: float, phase: float = 0.0,
 		look_x: float = 0.0, dusk: float = 0.0, tint: Color = Color.WHITE,
-		motion_enabled: bool = true) -> void:
+		motion_enabled: bool = true, walk_phase: float = -1.0, hide_prop: bool = false) -> void:
 	var rig: Dictionary = RigData.RIGS.get(visitor_id, {})
 	if rig.is_empty():
 		return
@@ -195,8 +215,9 @@ static func draw_visitor(
 	var base_xf := Transform2D(0.0, Vector2(dir * sc, sc), 0.0, foot_pos) * Transform2D(0.0, -anchor)
 	var parts: Dictionary = rig.get("parts", {})
 
+	var w_u := fposmod(walk_phase, 1.0) if walk_phase >= 0.0 else fposmod(anim_t * 1.45 + phase * 0.16, 1.0)
 	# Keep torso bob subtle so grounded stance never pulls boots off the deck!
-	var body_bob := -absf(step) * 3.6 if is_walk else (breath - 0.5) * 2.0
+	var body_bob := -absf(sin(w_u * TAU)) * 3.4 if is_walk else (breath - 0.5) * 2.0
 	if action == "eat":
 		body_bob = -absf(sin(anim_t * 6.4 + phase)) * 5.2
 	elif is_brawl:
@@ -211,18 +232,18 @@ static func draw_visitor(
 			breath, rise, squash, angle_z, body_x, prop_wave, cloth, gaze, blink_amt, dusk, dusk_tint)
 	else:
 		_draw_biped_rig(c, base_xf, visitor_id, rig, parts, anim_t, phase, is_walk, is_happy, is_seated,
-			breath, step, rise, squash, angle_z, body_x, prop_wave, cloth, gaze, blink_amt,
-			body_bob, body_sx, body_sy, body_rot, dusk, dusk_tint)
+			breath, w_u, rise, squash, angle_z, body_x, prop_wave, cloth, gaze, blink_amt,
+			body_bob, body_sx, body_sy, body_rot, dusk, dusk_tint, hide_prop)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 static func _draw_biped_rig(
 		c: CanvasItem, base_xf: Transform2D, visitor_id: String, rig: Dictionary, parts: Dictionary,
 		anim_t: float, phase: float, is_walk: bool, is_happy: bool, is_seated: bool,
-		breath: float, step: float, _rise: float, _squash: float, angle_z: float, body_x: float,
+		breath: float, walk_u: float, _rise: float, _squash: float, angle_z: float, body_x: float,
 		prop_wave: float, cloth: float, gaze: float, blink_amt: float,
 		body_bob: float, body_sx: float, body_sy: float, body_rot: float,
-		dusk: float, tint: Color) -> void:
+		dusk: float, tint: Color, hide_prop: bool = false) -> void:
 	var leg_y := float(rig.leg_y)
 	var seat_drop := 6.0 if is_seated else 0.0
 	var body_piv := Vector2(float(rig.anchor_x), leg_y)
@@ -231,12 +252,12 @@ static func _draw_biped_rig(
 	# 1. Back layer (backpack+lantern / flowing cape / avian wing / curling cat tail)
 	if parts.has("back"):
 		var bp := Vector2(float(rig.back_piv[0]), float(rig.back_piv[1]))
-		var b_rot := cloth * (0.14 if visitor_id in ["quest_courier", "quest_critic"] else 0.065)
+		var b_rot := cloth * (0.12 if visitor_id in ["quest_courier", "quest_critic"] else 0.065)
 		if visitor_id == "quest_courier" and (is_walk or is_happy):
-			b_rot = sin(anim_t * 12.0 + phase) * 0.20 - 0.05
+			b_rot = sin(anim_t * 11.0 + phase) * 0.16 - 0.04
 		elif visitor_id == "quest_critic":
-			b_rot = sin(anim_t * (5.2 if is_happy else 2.8) + phase) * 0.18
-		var back_xf := _piv(torso_xf, bp, b_rot, Vector2.ONE, Vector2(0.0, -absf(cloth) * 0.8))
+			b_rot = sin(anim_t * (5.0 if is_happy else 2.8) + phase) * 0.16
+		var back_xf := _piv(torso_xf, bp, b_rot, Vector2.ONE, Vector2(0.0, -absf(cloth) * 0.6))
 		var use_cloth := visitor_id in ["caravan_mystic", "quest_scholar"]
 		_draw_mesh_part(c, base_xf, visitor_id, "back", parts.back, back_xf, tint,
 			3 if use_cloth else 1, 4 if use_cloth else 1,
@@ -249,15 +270,16 @@ static func _draw_biped_rig(
 			var ga := (0.34 + 0.38 * dusk) * (0.86 + 0.14 * sin(anim_t * 5.2 + phase))
 			_soft_glow(c, gp, float(glow.r) * (1.0 + 0.25 * dusk), Color(str(glow.col)), ga)
 
-	# 2. Grounded standing/walking legs (drawn BEHIND torso hem, stance foot 100% locked at y=0!)
+	# 2. Grounded standing/walking legs (EXACT linear-stance foot-pinning — zero ground sliding!)
 	var ll_piv := Vector2(float(rig.leg_l_piv[0]), float(rig.leg_l_piv[1]))
 	var lr_piv := Vector2(float(rig.leg_r_piv[0]), float(rig.leg_r_piv[1]))
 	if not is_seated:
-		var l_rot := -step * 0.20 if is_walk else 0.0
-		var r_rot := step * 0.20 if is_walk else 0.0
-		# Stance foot stays strictly at y=0 (flush on deck!), swing foot lifts cleanly
-		var l_shift := Vector2(step * 6.0, -maxf(0.0, -step) * 6.8) if is_walk else Vector2.ZERO
-		var r_shift := Vector2(-step * 6.0, -maxf(0.0, step) * 6.8) if is_walk else Vector2.ZERO
+		var fl := _visitor_walk_foot(walk_u) if is_walk else [Vector2.ZERO, 0.0]
+		var fr := _visitor_walk_foot(walk_u + 0.5) if is_walk else [Vector2.ZERO, 0.0]
+		var l_shift: Vector2 = fl[0]
+		var l_rot: float = fl[1]
+		var r_shift: Vector2 = fr[0]
+		var r_rot: float = fr[1]
 		if parts.has("leg_l"):
 			var ll_xf := _piv(Transform2D.IDENTITY, ll_piv, l_rot, Vector2.ONE, l_shift)
 			_draw_mesh_part(c, base_xf, visitor_id, "leg_l", parts.leg_l, ll_xf, tint)
@@ -296,13 +318,14 @@ static func _draw_biped_rig(
 	_draw_face_live2d(c, base_xf * head_xf, visitor_id, rig, anim_t, phase, gaze, blink_amt, is_happy, tint)
 
 	# 5. Signature interactive prop (floating crystal orb / holo clipboard / firefly jar / golden spoon)
-	if parts.has("prop"):
+	if parts.has("prop") and not hide_prop:
 		var pp := Vector2(float(rig.prop_piv[0]), float(rig.prop_piv[1]))
 		var is_float_orb := visitor_id == "caravan_mystic"
-		var p_rot := prop_wave * (0.06 if is_float_orb else 0.13)
+		var is_wrist_locked := visitor_id in ["quest_scholar", "quest_critic"]
+		var p_rot := prop_wave * (0.06 if is_float_orb else (0.055 if is_wrist_locked else 0.11))
 		var p_shift := Vector2(
-			sin(anim_t * 2.8 + phase) * 2.6 if is_float_orb else prop_wave * 1.4,
-			(cos(anim_t * 3.4 + phase) * 5.5 - 2.0) if is_float_orb else (-absf(prop_wave) * 2.8 - breath * 1.0)
+			sin(anim_t * 2.8 + phase) * 2.6 if is_float_orb else (0.0 if is_wrist_locked else prop_wave * 1.1),
+			(cos(anim_t * 3.4 + phase) * 5.5 - 2.0) if is_float_orb else (-breath * 0.6 if is_wrist_locked else (-absf(prop_wave) * 2.0 - breath * 0.9))
 		)
 		var prop_xf := _piv(torso_xf, pp, p_rot, Vector2.ONE, p_shift)
 		var glow: Dictionary = rig.get("glow", {})
@@ -314,7 +337,7 @@ static func _draw_biped_rig(
 		_draw_mesh_part(c, base_xf, visitor_id, "prop", parts.prop, prop_xf, tint)
 		if visitor_id == "quest_scholar":
 			c.draw_set_transform_matrix(base_xf * prop_xf)
-			var fpos := Vector2(192.0 + sin(anim_t * 4.2 + phase) * 4.5, 166.0 + cos(anim_t * 5.6 + phase) * 4.0)
+			var fpos := Vector2(190.0 + sin(anim_t * 4.2 + phase) * 4.2, 166.0 + cos(anim_t * 5.6 + phase) * 3.8)
 			c.draw_circle(fpos, 4.2, Color("f6ff8a88"))
 			c.draw_circle(fpos, 1.9, Color("ffffff"))
 		elif visitor_id == "quest_critic" and sin(anim_t * 3.6 + phase) > 0.45:
@@ -356,13 +379,21 @@ static func _draw_jelly_rig(
 			4, 3, gaze * 2.8, 0.0, 0.0, false, (breath - 0.5) * 0.036)
 	_draw_face_live2d(c, base_xf * bell_xf, visitor_id, rig, anim_t, phase, gaze, blink_amt, is_happy, tint)
 
-	# 3. Miniature Brass Captain Cap bouncing gently with spring lag on top of the bell!
+	# 3. Miniature Brass Captain Cap seated snugly on top of the bell (zero gap!)
 	if parts.has("prop"):
 		var cap_piv := Vector2(float(rig.prop_piv[0]), float(rig.prop_piv[1]))
-		var cap_rot := prop_wave * 0.09 - cos(pulse - 0.5) * 0.04
-		var cap_dy := -maxf(0.0, sin(pulse - 0.6)) * 2.2
+		var cap_rot := prop_wave * 0.06 - cos(pulse - 0.5) * 0.025
+		var cap_dy := -maxf(0.0, sin(pulse - 0.6)) * 0.6
 		var cap_xf := _piv(bell_xf, cap_piv, cap_rot, Vector2.ONE, Vector2(0.0, cap_dy))
 		_draw_mesh_part(c, base_xf, visitor_id, "prop", parts.prop, cap_xf, tint)
+
+
+static func _draw_oval(c: CanvasItem, center: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in 16:
+		var a := float(k) / 16.0 * TAU
+		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	c.draw_colored_polygon(pts, col)
 
 
 static func _draw_face_live2d(
@@ -376,41 +407,46 @@ static func _draw_face_live2d(
 	for e in eyes:
 		var ex := float(e[0])
 		var ey := float(e[1])
-		var er := float(e[2])
+		var rx := float(e[2])
+		var ry := float(e[3]) if e.size() > 3 else rx
 		if is_happy and sin(anim_t * 3.8 + phase) > 0.62 and visitor_id not in ["caravan_jelly", "quest_critic"]:
-			# Joyful Live2D curved ^ ^ smile eyes with soft circular lid blend!
-			c.draw_circle(Vector2(ex, ey), er * 0.96, lid_col)
+			# Joyful Live2D curved ^ ^ smile eyes with full-coverage oval lid strictly inside eye socket/glasses!
+			_draw_oval(c, Vector2(ex, ey), rx + 0.8, ry + 0.8, lid_col)
 			var arc_col := Color("ffcf58") if is_glow_eyes else INK
-			var pts := PackedVector2Array([
-				Vector2(ex - er * 0.85, ey + er * 0.25),
-				Vector2(ex, ey - er * 0.45),
-				Vector2(ex + er * 0.85, ey + er * 0.25),
-			])
-			c.draw_polyline(pts, arc_col * tint, 3.0, true)
+			var pts := PackedVector2Array()
+			for k in 7:
+				var u := float(k) / 6.0 * 2.0 - 1.0
+				pts.append(Vector2(ex + u * rx * 0.78, ey + (u * u - 0.35) * ry * 0.52))
+			c.draw_polyline(pts, arc_col * tint, 2.8, true)
 		elif blink_amt > 0.14:
-			# Smooth Live2D eyelid close (upper eyelid sweeps cleanly over eye!)
-			var cover_h := er * 2.0 * blink_amt
-			c.draw_rect(Rect2(ex - er, ey - er, er * 2.0, cover_h), lid_col)
-			var lash_y := ey - er + cover_h
+			# Smooth full-coverage Live2D oval eyelid sweep (zero stray pupil edges peeking out!)
+			var lid_r_y := (ry + 0.8) * blink_amt
+			var top_y := ey - (ry + 0.8)
+			var cover_h := (ry + 0.8) * 2.0 * blink_amt
+			if blink_amt > 0.78:
+				_draw_oval(c, Vector2(ex, ey), rx + 0.8, ry + 0.8, lid_col)
+			else:
+				c.draw_rect(Rect2(ex - rx - 0.6, top_y, (rx + 0.6) * 2.0, cover_h), lid_col)
+			var lash_y := top_y + minf(cover_h, lid_r_y * 1.95)
 			var lash_col := Color("ffcf58") if is_glow_eyes else INK
-			c.draw_line(Vector2(ex - er * 0.9, lash_y), Vector2(ex + er * 0.9, lash_y), lash_col * tint, 2.2)
+			c.draw_line(Vector2(ex - rx * 0.75, lash_y), Vector2(ex + rx * 0.75, lash_y), lash_col * tint, 2.4, true)
 		else:
 			# Live gaze highlight glint shifting smoothly toward the Chef!
-			var gx := ex + gaze * (er * 0.35)
-			var gy := ey - er * 0.22
+			var gx := ex + gaze * (rx * 0.30)
+			var gy := ey - ry * 0.22
 			if is_glow_eyes:
-				c.draw_circle(Vector2(gx, gy + 1.5), er * 0.65, Color("ffe894", 0.30) * tint)
-				c.draw_circle(Vector2(gx, gy + 1.0), er * 0.28, Color("fffbe0") * tint)
+				c.draw_circle(Vector2(gx, gy + 1.5), rx * 0.62, Color("ffe894", 0.30) * tint)
+				c.draw_circle(Vector2(gx, gy + 1.0), rx * 0.28, Color("fffbe0") * tint)
 			else:
-				c.draw_circle(Vector2(gx + 1.0, gy), maxf(1.4, er * 0.26), Color("ffffffd8") * tint)
+				c.draw_circle(Vector2(gx + 0.8, gy), maxf(1.4, rx * 0.24), Color("ffffffd8") * tint)
 
 	# Subtle animated mouth pulse while talking + joyful floating sparkles
 	if is_happy and rig.has("mouth") and not is_glow_eyes:
 		var talk_open := maxf(0.0, sin(anim_t * 14.0 + phase))
 		if talk_open > 0.45:
 			var mp := Vector2(float(rig.mouth[0]), float(rig.mouth[1]))
-			c.draw_circle(mp, 2.0 + talk_open * 1.4, Color("d96874") * tint)
-			c.draw_circle(mp + Vector2(0.0, 0.6), 1.1, Color("ffa8b0") * tint)
+			c.draw_circle(mp, 2.0 + talk_open * 1.3, Color("d96874") * tint)
+			c.draw_circle(mp + Vector2(0.0, 0.5), 1.0, Color("ffa8b0") * tint)
 	if is_happy and sin(anim_t * 4.2 + phase) > 0.60:
 		_draw_spark(c, Vector2(float(rig.anchor_x) + 34.0, float(rig.neck[1]) - 68.0), Color("ffe998"), 5.5)
 

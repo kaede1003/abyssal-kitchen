@@ -313,24 +313,52 @@ static func render(camp) -> void:
 		var open_btn := Ink.key(hud, Rect2(880, 694, 212, 86), camp._open_restaurant_check, open_tip, func(b: Button):
 			var pressed := b.button_pressed
 			var hot := b.is_hovered()
-			var bg := Color("3bb59c") if pressed else (Color("72ebd2") if hot else Color("52d6bc"))
-			var rim := Color("b8fff0") if hot else Color("2b907d")
-			var st := UI.box(bg, rim, 10, 1, 1 if pressed else 3)
+			var bg := Color("12323a") if pressed else (Color("215660") if hot else Color("174049"))
+			var rim := Color("8be4d2") if hot else Color("4a9f92")
+			var st := UI.box(bg, rim, 10, 1, 1 if pressed else 2)
 			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
 			if not pressed:
-				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("e6fff980"), 1.0)
-			var dy := 2.0 if pressed else 0.0
-			UI.Cast.item(b, Vector2(36, 43 + dy), "dinner", 2.9)
-			Ink.text(b, Vector2(60, 48 + dy), open_label, 22, Color("0a2028"), 138, UI.CENTER, false)
-			Ink.text(b, Vector2(60, 70 + dy), "N", 13, Color("0a2028bb"), 138, UI.CENTER, false)
+				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("9ef5e838"), 1.0)
+			var dy := 1.5 if pressed else 0.0
+			Ink.text(b, Vector2(10, 17 + dy), "N", 12, Color("96dfd0b8"), 42, HORIZONTAL_ALIGNMENT_LEFT, false)
+			UI.Cast.item(b, Vector2(46, 46 + dy), "dinner", 2.95)
+			Ink.text(b, Vector2(68, 53 + dy), open_label, 22, Color("f2fbf8") if hot else Color("d8efe9"), 132, UI.CENTER, false)
 		)
 		open_btn.name = "OpenShop"
 		UI.swatch(hud, Rect2(1102, 700, 1, 74), Color("d9a65848"))
 		preload("res://game/screen/first_shift.gd").offer(camp)
 		var here_x := roundi(float(surf.player_x))
 		var dig_tip := "在当前位置（%d m）下井  Enter" % here_x
-		Ink.main(hud, Rect2(1114, 694, 288, 86), "drill", "在此下井", camp._primary, dig_tip).name = "DiveBtn"
+		var dive_btn := Ink.key(hud, Rect2(1114, 694, 288, 86), camp._primary, dig_tip, func(b: Button):
+			var pressed := b.button_pressed
+			var hot := b.is_hovered()
+			var bg := Color("492c14") if pressed else (Color("764922") if hot else Color("5c3718"))
+			var rim := Color("f0c478") if hot else Color("c7934d")
+			var st := UI.box(bg, rim, 10, 1, 1 if pressed else 2)
+			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
+			if not pressed:
+				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("ffe4ae40"), 1.0)
+			var dy := 1.5 if pressed else 0.0
+			Ink.text(b, Vector2(10, 17 + dy), "Enter", 12, Color("ebd09eb8"), 54, HORIZONTAL_ALIGNMENT_LEFT, false)
+			UI.Cast.item(b, Vector2(56, 46 + dy), "drill", 3.15 if hot else 3.0)
+			Ink.text(b, Vector2(82, 54 + dy), "在此下井", 25, Color("fff8e8") if hot else Color("f3e2c2"), 186, UI.CENTER, false)
+		)
+		dive_btn.name = "DiveBtn"
 	else:
 		preload("res://game/screen/first_shift.gd").offer(camp)
 		var act := "19:00 营业" if s.protected_sky else "舱内营业"
-		Ink.main(hud, Rect2(882, 694, 518, 86), "dinner", act, camp._primary, open_tip).name = "OpenShop"
+		var open_ev := Ink.key(hud, Rect2(882, 694, 518, 86), camp._primary, open_tip, func(b: Button):
+			var pressed := b.button_pressed
+			var hot := b.is_hovered()
+			var bg := Color("12323a") if pressed else (Color("215660") if hot else Color("174049"))
+			var rim := Color("8be4d2") if hot else Color("4a9f92")
+			var st := UI.box(bg, rim, 10, 1, 1 if pressed else 2)
+			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
+			if not pressed:
+				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("9ef5e838"), 1.0)
+			var dy := 1.5 if pressed else 0.0
+			Ink.text(b, Vector2(12, 17 + dy), "Enter", 12, Color("96dfd0b8"), 54, HORIZONTAL_ALIGNMENT_LEFT, false)
+			UI.Cast.item(b, Vector2(174, 46 + dy), "dinner", 3.1)
+			Ink.text(b, Vector2(198, 54 + dy), act, 25, Color("f2fbf8") if hot else Color("d8efe9"), 200, UI.CENTER, false)
+		)
+		open_ev.name = "OpenShop"
