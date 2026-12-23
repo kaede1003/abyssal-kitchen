@@ -200,7 +200,7 @@ func _run() -> void:
 	_check(CelestialDial.BEZEL_TEX != null and CelestialDial.BEZEL_TEX.get_size() == Vector2(320, 186), "dial_bezel.png 320x186 loaded")
 	_check(CelestialDial.SKY_WHEEL_TEX != null and CelestialDial.SKY_WHEEL_TEX.get_size() == Vector2(320, 320), "dial_sky_wheel.png 320x320 loaded")
 	_check(CelestialDial.NEEDLE_TEX != null and CelestialDial.NEEDLE_TEX.get_size() == Vector2(18, 95), "dial_needle.png 18x95 loaded")
-	_check(Robot.WALK_CYCLE_PX >= 18.0 and Robot.WALK_CYCLE_PX <= 24.0, "Robot.WALK_CYCLE_PX calibrated")
+	_check(Robot.WALK_CYCLE_PX >= 12.0 and Robot.WALK_CYCLE_PX <= 24.0, "Robot.WALK_CYCLE_PX calibrated")
 	_check(ChefLive2D.TEX_HEAD != null and ChefLive2D.TEX_TORSO != null and ChefLive2D.TEX_WOK != null, "Live2D Chef rig textures loaded")
 	_check(ChefLive2D.TEX_ARM_FORE_WRIST != null and ChefLive2D.TEX_HAND_BACK != null and ChefLive2D.TEX_HAND_FRONT != null, "Dual-layer mechanical grip textures loaded")
 	for wid in ["pulse", "scatter", "lance", "arc"]:

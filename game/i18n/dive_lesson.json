@@ -1,5 +1,6 @@
 {
   "移动": ["移動", "Move", "移動", "이동", "Bouger", "Laufen", "Mover", "Mover", "Ходьба"],
+  "按住钻探": ["按住鑽探", "Hold to drill", "長押しで掘削", "길게 눌러 굴착", "Maintenir pour forer", "Halten zum Bohren", "Mantén para perforar", "Segure para perfurar", "Удерживать для бурения"],
   "按住下钻": ["按住下鑽", "Hold to drill ↓", "長押しで下掘り", "길게 눌러 굴착", "Maintenir pour forer ↓", "Halten zum Bohren ↓", "Mantén para cavar ↓", "Segure para cavar ↓", "Удерживать для бурения ↓"],
   "按住左键钻取矿脉": ["按住左鍵鑽取礦脈", "Hold left click on an ore vein", "鉱脈に左クリック長押し", "광맥에 왼쪽 버튼 길게 누르기", "Clic gauche maintenu sur le filon", "Linksklick auf Erzader halten", "Mantén clic izquierdo en la veta", "Segure o botão esquerdo no veio", "Удерживайте ЛКМ на жиле"],
   "矿样已收好": ["礦樣已收好", "Sample secured", "鉱石サンプルを採取", "광물 표본 확보", "Échantillon prélevé", "Probe gesichert", "Muestra recogida", "Amostra coletada", "Образец получен"],

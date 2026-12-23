@@ -136,7 +136,7 @@ func _build() -> void:
 		Breeze.backplate(layer, Rect2(1121, 580, 303, 215))
 	layer.add_child(Art.new(stage, shift.d.slots.size()))
 	_header()
-	# Top-center stylized semi-circular Day/Night Celestial Dial with Pause / 1x / 2x controls
+	# Top-center stylized semi-circular Day/Night Celestial Dial with Pause / > / >> controls
 	celestial_dial = CelestialDial.new()
 	celestial_dial.setup("dinner", true, dinner_paused, int(shift.d.speed))
 	celestial_dial.pause_toggled.connect(_set_dinner_paused)
@@ -494,7 +494,7 @@ func _begin() -> void:
 
 
 func _service() -> void:
-	# Centered animated '营业中...' status monitor + compact 1x/2x buttons neatly at the bottom!
+	# Centered animated '营业中...' status monitor + compact > / >> buttons neatly at the bottom!
 	var status_layer := UI.layer(layer, Rect2(1136, 594, 274, 122))
 	status_layer.name = "ServiceProgress"
 	status_layer.draw.connect(func():
@@ -512,14 +512,13 @@ func _service() -> void:
 	for k in SPEEDS.size():
 		var rate: int = SPEEDS[k]
 		var bx := 1164 + k * 114
-		var label_txt := "1x" if rate == 1 else "2x"
-		var b := Breeze.key(layer, Rect2(bx, 728, 102, 34), _set_speed.bind(rate), "运营速度 %d 倍  (%d / X)" % [rate, k + 1], func(btn: Button):
+		var b := Breeze.key(layer, Rect2(bx, 728, 102, 34), _set_speed.bind(rate), ("快进  >" if rate == 1 else "快快进  >>") + "  (%d / X)" % (k + 1), func(btn: Button):
 			var active := (not dinner_paused) and int(shift.d.speed) == rate
 			var hot := btn.is_hovered()
 			var bg := Color("1f4258ee") if active else (Color("183044d8") if hot else Color("0d1c2dc0"))
 			var rim := Breeze.Gold if active else (Breeze.Aqua if hot else Color("4a6e8677"))
 			btn.draw_style_box(UI.box(bg, rim, 8, 2 if active else 1), Rect2(Vector2.ZERO, btn.size))
-			Breeze.text(btn, Vector2(0, 23), label_txt, 16, Breeze.Gold if active else Breeze.White, btn.size.x, UI.CENTER, false)
+			CelestialDial.draw_play_glyph(btn, btn.size * 0.5, rate, Breeze.Gold if active else Breeze.White, 1.15)
 		)
 		b.name = "Speed_%dx" % rate
 		speed_buttons.append(b)

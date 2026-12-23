@@ -30,13 +30,13 @@ func _ready()->void:
 	Game.s.gear.pulse=3
 	Game.s.weapon="pulse"
 	Game.s.sidearm="blade"
-	Game.s.protection={"bit":7,"lamp":3,"mask":3,"rod":3,"shell":3}
+	Game.s.protection={"bit":8,"lamp":3,"mask":3,"rod":3,"shell":3}
 	Game.s.site_x=Dive.Caverns.vault_column(Game.s.seed_id,true)
 	Game.s.clues=3
 	Game.go("base")
 	Game.start_dive()
 	_mount()
-	for k in 3600:
+	for k in 14000:
 		if d.fauna.boss_active or d.hp<=0:break
 		if d.hp<d.hp_max*.48 and Game.s.consumables.med>0:d.use_supply("med")
 		var attack:=Vector2.ZERO

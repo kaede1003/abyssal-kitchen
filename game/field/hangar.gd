@@ -14,6 +14,13 @@ const Weather=preload("res://game/food/service_weather.gd")
 const Climate=preload("res://game/art/climate.gd")
 const Hulls=preload("res://game/art/hulls.gd")
 const Interior=preload("res://game/food/interior.gd")
+const SkyClock=preload("res://game/core/planet_sky.gd")
+# Six-pose Hi-Bit wing beat: raised, half raised, level, down, rising, level.
+# Neutral greys so each biome tints the flock like its own distant swifts.
+const BIRDS:=[preload("res://game/art/v23/vfx/hangar_bird_0.png"),preload("res://game/art/v23/vfx/hangar_bird_1.png"),
+	preload("res://game/art/v23/vfx/hangar_bird_2.png"),preload("res://game/art/v23/vfx/hangar_bird_3.png"),
+	preload("res://game/art/v23/vfx/hangar_bird_4.png"),preload("res://game/art/v23/vfx/hangar_bird_5.png")]
+const BIRD_BODY:=Vector2(7.5,9.5)
 const STAGE:=Rect2(30,96,944,531)
 const PAPER:=Rect2(996,28,414,751)
 const INK:=Color("091324")
@@ -50,6 +57,9 @@ var _resolved:=false
 var _manual_weather:=false
 var _equipment_age:=2.0
 var _clock:=1.0
+# Seconds the apron has been open. The campaign sky is paused under every
+# overlay; this only animates the hangar's own view and is never saved.
+var _sky_age:=0.0
 var _ships:Array
 var _skies:Array
 var _crew:Interior
@@ -423,6 +433,7 @@ func _process(dt:float) -> void:
 			_hull_layer.queue_redraw()
 		return
 	_clock+=dt
+	_sky_age+=dt
 	_equipment_age+=dt
 	phase=move_toward(phase,1.0 if deployed else 0.0,dt/1.26)
 	_station.queue_redraw()
@@ -434,12 +445,65 @@ func _backdrop() -> void:
 	var t:=_clock if Game.settings.motion else 0.0
 	var f:=STAGE.size.x/480.0
 	c.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*f)
+	# The local planet is painted from the campaign's sidereal clock, which
+	# main.gd stops while any overlay is open: swifts, rain and visitors
+	# froze in mid-air. Lend the sky the apron's own running seconds for
+	# this one paint call and restore the saved tick immediately after.
+	var live:=_live_sky()
+	var store:Dictionary={}
+	var held:=false
+	var saved:Variant=null
+	if live and Game.settings.motion:
+		var world:Dictionary=Game.s.get("world",{})
+		store=world.get("atlas",world)
+		held=store.has(SkyClock.KEY)
+		saved=store.get(SkyClock.KEY)
+		store[SkyClock.KEY]=SkyClock.ticks(Game.s)+int(_sky_age*SkyClock.HZ)
+	var sky:Dictionary=SkyClock.sample(Game.s) if live else {}
 	Climate.landscape(c,t,climate,0.0,.06,42,true)
+	if live and Game.settings.motion:
+		if held:store[SkyClock.KEY]=saved
+		else:store.erase(SkyClock.KEY)
+	_flock(c,float(sky.clock) if live else t,float(sky.force) if live else .7,f)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	var foot:=roundf(206*f)
 	for i in range(4):
 		var w:=290.0+i*30
 		c.draw_rect(Rect2(544-w*.5,foot-2+i,w,6-i),Color("120d2d2c"))
+
+
+# Mirrors Climate.landscape's "live" test: the current planet follows the
+# campaign sky; a previewed biome runs on the apron clock alone.
+func _live_sky()->bool:
+	if Game.s.is_empty() or not (Game.playing or Game.test_mode):return false
+	return Game.s.get("phase","") in SkyClock.SURFACES and int(Game.s.get("climate",0))==climate
+
+
+# Climate._gliders paints seven tiny two-stroke swifts over the plateau (0)
+# and the canopy (2). Ride each one with a six-pose sprite on the very same
+# path so the flock reads as real wing beats: the pose follows the swift's
+# own beat phase, the body lifts on every downstroke, and nearer birds are a
+# touch larger. The covering sprite keeps the 2-px strokes from doubling.
+func _flock(c:CanvasItem,t:float,force:float,f:float)->void:
+	if climate!=0 and climate!=2:return
+	if not Game.settings.motion:t=0.0
+	var clock:=t*(.67 if climate==2 else 1.0)
+	var clear:=1.0-smoothstep(.28,.93,force)*.84
+	var ink:=Color("463154",.8*clear) if climate==0 else Color("0c424b",.68*clear)
+	# Sprites store neutral greys (0.70 body, 1.0 rim, 0.48 belly).
+	var tint:=Color(ink.r/.7,ink.g/.7,ink.b/.7,ink.a)
+	for j in range(7):
+		var x:=fposmod(180+clock*12.7+sin(j*4.1)*8-absf(j-3.0)*13,548)-21
+		var y:=84.0+j*3.2+7.5*sin(clock*.31+j*.49)
+		if x<-12 or x>492:continue
+		var beat:=5*clock+j*.81
+		var pose:=int(fposmod((beat-1.5*PI)/TAU+1.0/12.0,1.0)*6.0)%6
+		var lift:=-.4*cos(beat)
+		var depth:=1.0+.1*sin(j*2.3)
+		var texel:=depth/f
+		var body:=Vector2(x,y).round()+Vector2(.2,lift)
+		var art:Texture2D=BIRDS[pose]
+		c.draw_texture_rect(art,Rect2(body-BIRD_BODY*texel,art.get_size()*texel),false,tint)
 
 
 func _diorama_hull() -> void:

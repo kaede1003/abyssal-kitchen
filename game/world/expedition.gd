@@ -632,8 +632,8 @@ func _controls() -> Dictionary:
 		mine = Vector2(steer, int(down) - int(up)).normalized()
 		if mine.is_zero_approx():
 			mine = Vector2(facing, 0)
-	elif down:
-		mine = Vector2.DOWN
+	# Down/S alone never digs: excavation is always an explicit player action
+	# (J / drill button / left mouse / pad drill). S only drops through rails.
 	return {"steer": steer, "down": down, "winch": up and mine.is_zero_approx(),
 		"mine": mine, "shot": shot, "assist": assist}
 
@@ -1112,7 +1112,7 @@ func _update_position() -> void:
 	if cell != _previous:
 		_previous = cell
 		_reveal(cell)
-		if depth >= 40 and not Game.s.achievements.has("deep"):
+		if Game.depth_meters(depth) >= (200 if cave.continental else 40) and not Game.s.achievements.has("deep"):
 			Game.achieve("deep")
 	elif sight.needs_refresh(cave, elapsed, fauna.boss_active or fauna.aftermath.focus>0.0):
 		_reveal(cell)

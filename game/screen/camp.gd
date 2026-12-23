@@ -104,15 +104,21 @@ func _process(dt: float) -> void:
 		if is_instance_valid(view):
 			view.moving = false
 		return
+	# Live keyboard state is the source of truth. The latched flags only
+	# drive replays and on-screen buttons: a key-up swallowed by a focused
+	# Control, a modal or a focus switch used to leave one latched forever,
+	# cancelling the opposite key and pinning the chef in a frozen stride.
 	var left := _held_left
 	var right := _held_right
 	# DEV_REPLAY_BEGIN
 	if not Game.replay_playing:
-		left = left or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
-		right = right or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+		left = Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
+		right = Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+		_held_left = left
+		_held_right = right
 	# DEV_REPLAY_ELSE
-	# left = left or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
-	# right = right or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+	# left = Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
+	# right = Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
 	# DEV_REPLAY_END
 	var dir := int(right) - int(left)
 	step_surface(dir, dt)
@@ -125,8 +131,11 @@ func step_surface(dir: int, dt: float) -> void:
 	if dir != 0:
 		_close_dialogue()
 		surf.facing = 1 if dir > 0 else -1
-		surf.player_x = clampf(float(surf.player_x) + float(dir) * SurfaceWorld.WALK_SPEED * dt, -lim, lim)
-		view.moving = true
+		var was := float(surf.player_x)
+		surf.player_x = clampf(was + float(dir) * SurfaceWorld.WALK_SPEED * dt, -lim, lim)
+		# Pressing into the edge of the apron is standing still, not a
+		# stride frozen mid-step.
+		view.moving = absf(float(surf.player_x) - was) > 0.0001
 		Game.s.site_x = clampi(roundi(float(surf.player_x)), -int(lim), int(lim))
 	else:
 		view.moving = false
@@ -760,6 +769,11 @@ func _unhandled_input(e: InputEvent) -> void:
 					return
 	if not e is InputEventKey:
 		return
+	if e.keycode in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D] and e.pressed and not is_instance_valid(overlay):
+		# A button keeping keyboard focus would eat arrow keys as UI
+		# navigation; walking always wins on the open apron.
+		var fv := get_viewport()
+		if fv and fv.gui_get_focus_owner():fv.gui_release_focus()
 	if e.keycode in [KEY_LEFT, KEY_A]:
 		_held_left = e.pressed
 		if not is_instance_valid(overlay):

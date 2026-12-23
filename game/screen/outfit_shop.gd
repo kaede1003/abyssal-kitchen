@@ -36,7 +36,24 @@ const RISK := {"mask":"20 m 起 孢林、腐地和毒沼",
 	"jet":"着地后回充（空中不恢复）",
 	"rod":"40 m 起 鸣晶、磁脊和古械层","lamp":"照亮视野内的岩壁和通道",
 	"shell":"60 m 起 熔岩地狱和星核裂隙"}
+const RISK_ZONES := {"mask":[7,11,12],"rod":[10,13,14],"shell":[15,16]}
 const MID := Vector2(669,344)
+
+
+# The hazard bands move with the planet's real strata. On the 2000 m
+# continents the old fixed "20 m" captions were off by a factor of five.
+func _risk_text(id:String)->String:
+	var text:String=RISK.get(id,"")
+	if not RISK_ZONES.has(id) or not Game.s.world.has("continent"):return text
+	var plan:Dictionary=preload("res://game/world/habitats.gd").layers(Game.cave_seed())
+	if plan.is_empty():return text
+	var best:=-1
+	for i in plan.zones.size():
+		if int(plan.zones[i]) in RISK_ZONES[id] and i<plan.starts.size():
+			var y:int=int(plan.starts[i])
+			if best<0 or y<best:best=y
+	if best<0:return text
+	return "%d m%s"%[Game.depth_meters(best),text.substr(text.find(" m")+2)]
 var selected := "bit"
 var use_core:=false
 var lead:Dictionary={}
@@ -291,7 +308,7 @@ func _order() -> void:
 	var title:=L.label(frame,Outfit.LABEL[selected],x,149,275,60,33,color)
 	UI.tip(title,DETAIL[selected])
 	L.label(frame,"满级" if maxed else "升至 %d 级"%(lv+1),x+257,153,141,54,22,Ink.Fog,UI.RIGHT)
-	var risk:String=RISK.get(selected,"")
+	var risk:String=_risk_text(selected)
 	if selected=="bit":
 		var next:int=Outfit.LIMIT[lv+1] if not maxed else Outfit.LIMIT[lv]
 		var depth:=Cave.dimensions(Game.cave_seed(),Game.s.world.continent.story).y

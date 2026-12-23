@@ -3,7 +3,7 @@ extends Control
 ## Composites the 3 hand-painted pixel-art layers (dial_sky_wheel.png rotating 360 deg clipped cleanly
 ## inside the semicircular brass arch, dial_bezel.png filigree frame with sunburst/crescent corner
 ## emblems & bottom medallions, and dial_needle.png pivoting brass indicator) with interactive
-## glowing Pause / 1x / 2x controls and crisp engraved clock readout.
+## glowing Pause / > / >> controls and crisp engraved clock readout.
 signal pause_toggled(paused: bool)
 signal speed_changed(rate: int)
 signal menu_requested
@@ -77,9 +77,9 @@ func _build_buttons() -> void:
 	if show_speed:
 		_btn_pause = Ink.key(self, _medallion_rect(0.342), _on_pause_click, "暂停 / 继续时间", _draw_pause_btn)
 		_btn_pause.name = "DialPause"
-		_btn_1x = Ink.key(self, _medallion_rect(0.500), _on_speed_click.bind(1), "正常速度 1x", _draw_speed_btn.bind(1))
+		_btn_1x = Ink.key(self, _medallion_rect(0.500), _on_speed_click.bind(1), "快进  >", _draw_speed_btn.bind(1))
 		_btn_1x.name = "DialSpeed1x"
-		_btn_2x = Ink.key(self, _medallion_rect(0.658), _on_speed_click.bind(2), "二倍速快进 2x", _draw_speed_btn.bind(2))
+		_btn_2x = Ink.key(self, _medallion_rect(0.658), _on_speed_click.bind(2), "快快进  >>", _draw_speed_btn.bind(2))
 		_btn_2x.name = "DialSpeed2x"
 	else:
 		_btn_pause = Ink.key(self, _medallion_rect(0.500), _on_pause_click, "暂停菜单  Esc", _draw_pause_btn)
@@ -157,13 +157,31 @@ func _draw_speed_btn(b: Button, rate: int) -> void:
 	var c := b.size * 0.5
 	var hot := b.is_hovered()
 	var active := (not sim_paused) and time_speed == rate
+	# The bezel artwork has "1x / 2x" engraved in these sockets; enamel
+	# over them so the player only ever sees the > / >> glyphs.
+	b.draw_circle(c, 14.6, Color("1f3343"))
+	b.draw_circle(c + Vector2(0, -1.2), 12.4, Color("26404f"))
+	b.draw_arc(c, 14.6, 0.0, TAU, 32, Color("0e1a24"), 1.4, true)
 	if active or hot:
 		var fill := Color("1c425ce8") if active else Color("17314ad8")
 		var rim := Ink.Gold if active else Ink.Aqua
 		b.draw_circle(c, 13.5, fill)
 		b.draw_arc(c, 14.2, 0.0, TAU, 28, rim, 2.1, true)
 		b.draw_circle(c, 17.5, Color(rim, 0.17))
-		Ink.text(b, Vector2(0, c.y + 5.0), "%dx" % rate, 13, Ink.Gold if active else Ink.Aqua, b.size.x, UI.CENTER, false)
+	var col := Ink.Gold if active else (Ink.Aqua if hot else Color("e5c17dcc"))
+	draw_play_glyph(b, c, rate, col)
+
+
+## ">" (快进) / ">>" (快快进) glyph. No multiplier numbers anywhere.
+static func draw_play_glyph(ci: CanvasItem, c: Vector2, count: int, col: Color, s := 1.0) -> void:
+	var w := 7.0 * s
+	var h := 6.0 * s
+	var gap := 1.0 * s
+	var total := w * count + gap * (count - 1)
+	var x0 := c.x - total * 0.5
+	for i in count:
+		var x := x0 + float(i) * (w + gap)
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(x, c.y - h), Vector2(x + w, c.y), Vector2(x, c.y + h)]), col)
 
 
 func _draw_sky_disc(rot_rad: float) -> void:

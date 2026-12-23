@@ -1,6 +1,6 @@
 extends RefCounted
 ## Stylized Abyssal-Starliner Ship-Apron Pre-Dive HUD:
-## - Top-center semi-circular Day/Night Celestial Dial with engraved hour ticks & Pause/1x/2x controls.
+## - Top-center semi-circular Day/Night Celestial Dial with engraved hour ticks & Pause / > / >> controls.
 ## - Top-left brass porthole Captain & Atmosphere plaque + tucked Objective ribbon.
 ## - Top-right brass Resource Ledger with compact Manual & Gear Menu buttons.
 ## - Native 1440x810 HD delicate visitor overhead countdown rings & arrival bubbles.
@@ -180,7 +180,7 @@ static func render(camp) -> void:
 				bubble_layer.draw_string(UI.FONT, Vector2(bx + 14.0, by + 24.0), txt, HORIZONTAL_ALIGNMENT_CENTER, bw - 28.0, 16, Color(0.98, 0.95, 0.86, a))
 		)
 
-	# 2. Top-Center Stylized Semi-Circular Day/Night Celestial Astrolabe (Pause / 1x / 2x)
+	# 2. Top-Center Stylized Semi-Circular Day/Night Celestial Astrolabe (Pause / > / >>)
 	var dial := CelestialDial.new()
 	dial.setup("camp", true, camp.time_paused, camp.time_speed)
 	dial.pause_toggled.connect(camp.set_time_paused)

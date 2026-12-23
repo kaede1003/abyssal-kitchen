@@ -12,6 +12,12 @@ const TEX_THIGH: Texture2D = preload("res://game/art/v23/diner/guard_rig/thigh.p
 const TEX_BOOT_FRONT: Texture2D = preload("res://game/art/v23/diner/guard_rig/boot_front.png")
 const TEX_BOOT_BACK: Texture2D = preload("res://game/art/v23/diner/guard_rig/boot_back.png")
 const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+const TEX_SLASH := [
+	preload("res://game/art/v23/vfx/guard_slash_0.png"),
+	preload("res://game/art/v23/vfx/guard_slash_1.png"),
+	preload("res://game/art/v23/vfx/guard_slash_2.png"),
+	preload("res://game/art/v23/vfx/guard_slash_3.png"),
+]
 
 # Rig normalized height: feet sole at y = 0, helmet crest at y = -286 -> sc = target_h / 286.0
 const RIG_H := 286.0
@@ -111,6 +117,7 @@ static func draw_guard(
 	var hand_far := Vector2(62.0, -148.0 + breath * 1.6)
 	var baton_ang := 0.32 + breath * 0.04
 	var swing_arc := 0.0
+	var slash_u := -1.0
 
 	if action == "walk":
 		var u := fposmod(walk_phase, 1.0) if walk_phase >= 0.0 else fposmod(t * 1.4, 1.0)
@@ -144,11 +151,12 @@ static func draw_guard(
 		if su < 0.32:
 			hand_far = Vector2(28.0 - wind * 20.0, -216.0 - wind * 22.0)
 			baton_ang = lerpf(0.25, -1.55, wind)
-		elif su < 0.68:
+		elif su < 0.72:
 			var a := lerpf(-1.55, 0.85, slash)
 			hand_far = Vector2(34.0, -184.0) + Vector2.from_angle(a) * 62.0
 			baton_ang = a + 1.18
-			swing_arc = sin(slash * PI)
+			slash_u = clampf((su - 0.32) / 0.40, 0.0, 0.999)
+			swing_arc = sin(slash_u * PI)
 		else:
 			hand_far = Vector2(68.0, -152.0).lerp(Vector2(62.0, -148.0), rec)
 			baton_ang = lerpf(1.25, 0.32, rec)
@@ -175,14 +183,8 @@ static func draw_guard(
 	var baton_xf := space * Transform2D(baton_ang, hand_far)
 	c.draw_set_transform_matrix(baton_xf)
 	var pulse := 0.55 + 0.35 * sin(t * 7.5)
-	c.draw_texture_rect(SOFT_GLOW, Rect2(-46.0, -138.0, 92.0, 148.0), false, Color("56f0ff", 0.36 * pulse + swing_arc * 0.35))
+	c.draw_texture_rect(SOFT_GLOW, Rect2(-46.0, -138.0, 92.0, 148.0), false, Color("56f0ff", 0.36 * pulse + swing_arc * 0.45))
 	c.draw_texture_rect(TEX_BATON, Rect2(-11.0, -130.0, 22.0, 153.0), false, tint)
-	if swing_arc > 0.05:
-		# Crisp electric cyan plasma baton strike arc!
-		c.draw_set_transform_matrix(space)
-		var arc_c := torso_xf * Vector2(32.0, -86.0)
-		c.draw_arc(arc_c, 132.0, -1.35, 0.85, 20, Color("58f2ff", swing_arc * 0.85), 14.0, true)
-		c.draw_arc(arc_c, 132.0, -1.20, 0.72, 16, Color("e8ffff", swing_arc * 0.95), 5.0, true)
 
 	# 3. Near (front) leg
 	_draw_leg(c, space, hip_near, foot_near, pitch_near, false, flat_near, tint)
@@ -196,4 +198,14 @@ static func draw_guard(
 	c.draw_texture_rect(SOFT_GLOW, Rect2(14.0 + scan_x - 24.0, -39.0 - 16.0, 48.0, 32.0), false, Color("66f8ff", 0.42 + 0.18 * pulse))
 	# 6. Near (front) armored pauldron + arm
 	_draw_arm(c, space, sh_near, hand_near, 1.0, tint)
+	# 7. Formal 4-frame Hi-Bit plasma baton slash swoosh VFX layered cleanly in front during strike!
+	if slash_u >= 0.0:
+		var sf_idx := clampi(int(slash_u * float(TEX_SLASH.size())), 0, TEX_SLASH.size() - 1)
+		var sf_tex: Texture2D = TEX_SLASH[sf_idx]
+		var arc_c := torso_xf * Vector2(92.0, -96.0)
+		var sc_arc := 2.45 + swing_arc * 0.28
+		var sz := sf_tex.get_size() * sc_arc
+		c.draw_set_transform_matrix(space * Transform2D(0.10, arc_c))
+		c.draw_texture_rect(SOFT_GLOW, Rect2(-sz.x * 0.65, -sz.y * 0.65, sz.x * 1.3, sz.y * 1.3), false, Color("58f2ff", 0.34 * swing_arc))
+		c.draw_texture_rect(sf_tex, Rect2(-sz * 0.5, sz), false, Color(1.0, 1.0, 1.0, 0.96))
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)

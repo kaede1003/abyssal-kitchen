@@ -129,7 +129,7 @@ class SurveyTip extends Control:
 				var label := "遗失包" if cache.kind == "lost" else ("落果" if cache.kind=="fruit" else "物资箱")
 				return label + "   ·   E 拾取\n" + Game.cost_text(cache.items)
 		if Rect2(dive.actor - Vector2(10, 17), Vector2(20, 27)).has_point(p):
-			return "A / D 移动     空格跳跃\nS 下钻     W 收绳     按住 F 喷气"
+			return "A / D 移动     空格跳跃\nJ / 左键 钻探     W 收绳     按住 F 喷气"
 		for foe in dive.fauna.mobs:
 			var boss: bool = foe.kind == "boss"
 			if foe.has("field_boss"):
@@ -206,7 +206,7 @@ class SurveyTip extends Control:
 				return "古门封印   %d / 3" % int(Game.s.clues) if int(Game.s.clues) < 3 else "古门  ·  左键开启"
 		if preload("res://game/world/assay.gd").district_sample(dive,tile,kind)>0:
 			return dive.tile_title(kind)+cutting+"\n"+L10n.t("手钻取样  ·  带回工坊")
-		return dive.tile_title(kind)+cutting + "   ·   左键凿岩\nS 向下钻探     J + 方向键定向开凿"
+		return dive.tile_title(kind)+cutting + "   ·   左键凿岩\nJ + S 向下钻探     J + 方向键定向开凿"
 
 
 func setup(screen) -> void:
@@ -320,7 +320,7 @@ func _tooltips() -> void:
 	if _regions.has("aux"):
 		var unit=dive.support
 		_regions.aux.tooltip_text=unit.NAMES[unit.kit]+"　"+unit.summary()+"\n"+unit.tip(unit.kit,unit.level)
-	_regions.health.tooltip_text = "耐久    %d / %d\nA / D 移动    空格跳跃    S 下钻" % [ceili(dive.hp), int(dive.hp_max)]
+	_regions.health.tooltip_text = "耐久    %d / %d\nA / D 移动    空格跳跃    J / 左键 钻探" % [ceili(dive.hp), int(dive.hp_max)]
 	_regions.air_stat.tooltip_text = "氧气    %d / %d    ·    消耗 ×%.2f\n2 使用氧气罐   ·   靠近造氧口补给" % [ceili(dive.oxygen), int(dive.air_max),dive.ambience.rate]
 	var sector_prefix:=""
 	if Game.s.world.has("atlas"):

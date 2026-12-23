@@ -371,10 +371,13 @@ static func _motes(c:CanvasItem,t:float,id:int,pan:float,seed_id:int,
 		var tint:Color=[Color("c6dafa"),Color.WHITE,Color("a7edff"),Color.WHITE,Color.WHITE,Color("a7b8ff")][id]
 		for i in ceili(amount*[126,0,197,0,0,134][id]):
 			var speed:=.72+float(posmod(13*i+seed_id,137))*.006
-			var y:=fposmod(i*83.87+t*133*speed,221)-13
-			var x:=fposmod(i*257.33+drift*5.4*speed-pan*.5,492)-6.
-			var slant:=wind*.38
-			var length:=speed*(6.+3.*amount)
+			# Gravity-dominant fall; wind only tilts the drop (<=10 deg) and the
+			# streak always points along its own motion, never sideways.
+			var slant:=clampf(wind*.16,-.17,.17)
+			var travel:=i*83.87+t*205*speed
+			var y:=fposmod(travel,221)-13
+			var x:=fposmod(i*257.33+travel*slant-pan*.5,492)-6.
+			var length:=speed*(5.+3.*amount)
 			c.draw_line(Vector2(x,y), Vector2(x+length*slant,y+length),
 				Color(tint,(.15+.22*speed)*sqrt(amount)),.37+.14*speed)
 			if y>194 and speed>1.05:

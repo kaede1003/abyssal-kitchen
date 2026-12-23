@@ -68,7 +68,8 @@ func _run_night(style: int, rank: int) -> void:
 	_check(is_equal_approx(room._step_height(decor.pad.x, true), decor.area.size.y), "Visitor walkway")
 	if style == 4:
 		_check(screen.shift.level("hangar") >= 1, "Polar Dawn passenger service")
-	_press(screen.open.button.get_global_rect().get_center())
+	if screen.stage == "prep" and screen.open and is_instance_valid(screen.open.button):
+		_press(screen.open.button.get_global_rect().get_center())
 	_check(screen.stage == "service" and screen.cards.size() == expected, "Open by mouse")
 	if screen.stage != "service" or screen.cards.size() != expected:
 		_drop(screen)

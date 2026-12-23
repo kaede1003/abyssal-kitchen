@@ -12,14 +12,14 @@ var hose := Hose.new()
 var center: Vector2
 var _in_sand := false
 var anchor: Vector2
-# The auxiliary spool pays for the difference between cable actually routed
-# around corners and straight-line reach. It never extends the depth limit.
+# The only limit is cable actually paid out along the routed path. The
+# auxiliary spool simply adds length; there is no straight-line leash, so a
+# diver can walk sideways as far as the spool allows.
 var reach: float
 var reserve:=0.
 var max_length: float:
 	get:
-		if reserve==0.:return reach
-		return reach+clampf(length-anchor.distance_to(center),0.,reserve)
+		return reach+reserve
 var length := 0.0
 var taut := false
 var bends: Array[Vector2] = []
@@ -33,7 +33,9 @@ func setup(field, origin: Vector2, max_tiles: float, saved: Array, extra_spool:=
 	hose.reset()
 	anchor = origin
 	reach = max_tiles * TILE
-	reserve = reach*.75 if extra_spool else 0.
+	# v0.26: the rope level alone defines the paid-out length (HUD, workshop
+	# and physics agree). The old gulf spool silently added a hidden leash.
+	reserve = 0.
 	center = anchor
 	bends = [anchor]
 	_fixed = 0.0
@@ -122,10 +124,6 @@ func _remove_last() -> void:
 
 func _move_to(point: Vector2) -> void:
 	_reeled = 0.0
-	if reserve>0. and anchor.distance_squared_to(point)>reach*reach:
-		taut=true
-		var limited:=anchor+(point-anchor).limit_length(reach)
-		point=limited if fits(limited) and clear(center,limited) else center
 	while bends.size() > 1 and clear(bends[-2], point):
 		_remove_last()
 	if not clear(bends[-1], point):
@@ -136,7 +134,9 @@ func _move_to(point: Vector2) -> void:
 	if leg.length() > remaining:
 		taut = true
 		point = bends[-1] + leg.limit_length(remaining)
-		if not fits(point) or not clear(center, point):
+		# Never yank the diver backwards: if the clamped point is behind
+		# where they already stand, simply stop at the current position.
+		if not fits(point) or not clear(center, point) or bends[-1].distance_to(point) < bends[-1].distance_to(center) - EPS:
 			point = center
 	center = point
 	length = _fixed + center.distance_to(bends[-1])
@@ -239,7 +239,7 @@ func _restore_path()->bool:
 			if next.y < -1 or from.has(next) or _wall(next.x,next.y,true):
 				continue
 			var reach := float(cost[cell]) + TILE
-			if reach > self.reach + reserve + EPS or (reserve>0. and anchor.distance_to((Vector2(next)+Vector2(.5,.5))*TILE)>self.reach+EPS):
+			if reach > self.reach + reserve + EPS:
 				continue
 			var p := (Vector2(next) + Vector2(0.5, 0.5)) * TILE
 			var distance := p.distance_squared_to(previous)
@@ -273,7 +273,6 @@ func limit_velocity(velocity: Vector2) -> Vector2:
 	if not taut or bends.is_empty():
 		return velocity
 	var axis := (center - bends[-1]).normalized()
-	if reserve>0. and anchor.distance_to(center)>=reach-EPS:axis=anchor.direction_to(center)
 	if axis.is_zero_approx():
 		return Vector2.ZERO
 	return (velocity - axis * maxf(0.0, velocity.dot(axis))).limit_length(103.0)

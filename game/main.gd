@@ -29,6 +29,7 @@ var running := false
 # Focus suspension owns only the pause it acquired. Never dismiss the
 # player's own menu or settings on focus return.
 var focus_hold:=false
+var _stale_pause:=0.
 var focus_indicator:Control
 var away_seconds:=0.
 var save_on_suspend:=false
@@ -196,6 +197,20 @@ func _process(delta: float) -> void:
 		_tick_focus(delta,get_window().has_focus())
 	if Game.replay_playing:return # DEV_REPLAY
 	if Game.play_clock:Game.play_clock.frame(self)
+	# Ownerless pause watchdog: a pause left behind by a closed modal,
+	# a phase change during a focus switch or a lost overlay callback
+	# used to freeze the whole camp with no menu on screen.
+	var deck_open:=false
+	if replay and replay.opened:deck_open=true # DEV_REPLAY
+	if get_tree().paused and not changing and not focus_hold and not steam_overlay_hold \
+		and not is_instance_valid(menu) and not is_instance_valid(credits_view) \
+		and not deck_open:
+		_stale_pause += delta
+		if _stale_pause >= .5:
+			_stale_pause = 0.
+			get_tree().paused = false
+	else:
+		_stale_pause = 0.
 	if changing or get_tree().paused:
 		return
 	if Game.playing:

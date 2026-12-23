@@ -19,6 +19,8 @@ const TEX_HAND_BACK: Texture2D = preload("res://game/art/v23/chef/rig/hand_grip_
 const TEX_HAND_FRONT: Texture2D = preload("res://game/art/v23/chef/rig/hand_grip_front.png")
 const TEX_HAND_SPAT_BACK: Texture2D = preload("res://game/art/v23/chef/rig/hand_spatula_back.png")
 const TEX_HAND_SPAT_FRONT: Texture2D = preload("res://game/art/v23/chef/rig/hand_spatula_front.png")
+const TEX_HAND_CLEAV_BACK: Texture2D = preload("res://game/art/v23/chef/rig/hand_cleaver_back.png")
+const TEX_HAND_CLEAV_FRONT: Texture2D = preload("res://game/art/v23/chef/rig/hand_cleaver_front.png")
 const TEX_HAND_WAVE: Texture2D = preload("res://game/art/v23/chef/rig/hand_wave_open.png")
 const TEX_LEG_THIGH: Texture2D = preload("res://game/art/v23/chef/rig/leg_thigh.png")
 const TEX_LEG_BOOT: Texture2D = preload("res://game/art/v23/chef/rig/leg_boot.png")
@@ -75,8 +77,14 @@ const HEAD_S := 0.360
 const JET_S := 0.245
 const ARM_S := 0.195
 const HAND_S := 0.190
-const SPAT_HAND_S := 0.168
-const WAVE_HAND_S := 0.210
+const CLEAV_HAND_S := 0.215
+const SPAT_HAND_S := 0.200
+const WAVE_HAND_S := 0.195
+# Measured fist grip axis in hand_cleaver/spatula (99x69): grip_piv=(67,37), wrist_piv=(6,36.5),
+# rod exits thumb-side at -74.56 deg (-1.3013 rad) and pinky-side at +105.44 deg (+1.8403 rad).
+const FIST_GRIP_PIV := Vector2(67.0, 37.0)
+const FIST_ROD_THUMB_ANG := -1.3013
+const FIST_ROD_PINKY_ANG := 1.8403
 
 const L_THIGH := 71.3 * LEG_S
 const L_SHIN := 85.2 * LEG_S
@@ -394,38 +402,62 @@ static func _draw_hand_grip_front(c: CanvasItem, space: Transform2D, grip_pos: V
 	_draw_part_piv(c, space, TEX_HAND_FRONT, grip_pos, grip_rot, Vector2(48.0, 52.0), HAND_S, tint)
 
 
-static func _draw_arm_spatula_back(c: CanvasItem, space: Transform2D, shoulder: Vector2, grip_pos: Vector2, grip_rot: float, coat: int, tint: Color) -> void:
-	# Matches chef_spatula_wave_ref_v250 (left panel): slender wrist cuff connects smoothly into compact mechanical palm!
-	var wrist_pos := grip_pos + Vector2(0.0, 5.6).rotated(grip_rot)
+static func _draw_arm_cleaver_back(c: CanvasItem, space: Transform2D, shoulder: Vector2, grip_pos: Vector2, fist_rot: float, coat: int, tint: Color, bend_sign := 1.0) -> void:
+	# Connects forearm cuff directly to wrist_piv=(6,36.5) of the 99x69 formal hammer-grip fist (grip_piv=67,37).
+	var wrist_pos := grip_pos - Vector2.from_angle(fist_rot) * (54.0 * CLEAV_HAND_S)
+	var elbow := _solve_2bone_ik(shoulder, wrist_pos, L_ARM_UP, L_ARM_FORE_WRIST, bend_sign)
+	var up_rot := (elbow - shoulder).angle() - ARM_UP_REST
+	var fore_rot := (wrist_pos - elbow).angle() - ARM_FORE_REST
+	var u_tex := coat_tex(TEX_ARM_UP, coat, "arm_up")
+	var fw_tex := coat_tex(TEX_ARM_FORE_WRIST, coat, "arm_fore_wrist")
+	var hb_tex := coat_tex(TEX_HAND_CLEAV_BACK, coat, "hand_cleav_back")
+	_draw_part_piv(c, space, u_tex, shoulder, up_rot, Vector2(38.0, 26.0), ARM_S, tint)
+	_draw_part_piv(c, space, fw_tex, elbow, fore_rot, Vector2(36.0, 22.0), ARM_S, tint)
+	_draw_part_piv(c, space, hb_tex, grip_pos, fist_rot, FIST_GRIP_PIV, CLEAV_HAND_S, tint)
+
+
+static func _draw_hand_cleaver_front(c: CanvasItem, space: Transform2D, grip_pos: Vector2, fist_rot: float, coat: int, tint: Color) -> void:
+	# Chunky dark-grey articulated 4 fingers + locking thumb wrapping seamlessly IN FRONT OF the cleaver handle!
+	var hf_tex := coat_tex(TEX_HAND_CLEAV_FRONT, coat, "hand_cleav_front")
+	_draw_part_piv(c, space, hf_tex, grip_pos, fist_rot, FIST_GRIP_PIV, CLEAV_HAND_S, tint)
+
+
+static func _draw_arm_spatula_back(c: CanvasItem, space: Transform2D, shoulder: Vector2, grip_pos: Vector2, fist_rot: float, coat: int, tint: Color) -> void:
+	# Matches chef_spatula_wave_ref_v250: forearm cuff meets wrist cylinder cleanly, back palm sits behind spatula shaft!
+	var wrist_pos := grip_pos - Vector2.from_angle(fist_rot) * (54.0 * SPAT_HAND_S)
 	var elbow := _solve_2bone_ik(shoulder, wrist_pos, L_ARM_UP, L_ARM_FORE_WRIST, 1.0)
 	var up_rot := (elbow - shoulder).angle() - ARM_UP_REST
 	var fore_rot := (wrist_pos - elbow).angle() - ARM_FORE_REST
 	var u_tex := coat_tex(TEX_ARM_UP, coat, "arm_up")
 	var fw_tex := coat_tex(TEX_ARM_FORE_WRIST, coat, "arm_fore_wrist")
+	var sb_tex := coat_tex(TEX_HAND_SPAT_BACK, coat, "hand_spat_back")
 	_draw_part_piv(c, space, u_tex, shoulder, up_rot, Vector2(38.0, 26.0), ARM_S, tint)
 	_draw_part_piv(c, space, fw_tex, elbow, fore_rot, Vector2(36.0, 22.0), ARM_S, tint)
-	_draw_part_piv(c, space, TEX_HAND_SPAT_BACK, grip_pos, grip_rot, Vector2(32.0, 32.0), SPAT_HAND_S, tint)
+	_draw_part_piv(c, space, sb_tex, grip_pos, fist_rot, FIST_GRIP_PIV, SPAT_HAND_S, tint)
 
 
-static func _draw_hand_spatula_front(c: CanvasItem, space: Transform2D, grip_pos: Vector2, grip_rot: float, tint: Color) -> void:
-	# Proportional curled mechanical fingers wrapping seamlessly OVER the wooden spatula handle!
-	_draw_part_piv(c, space, TEX_HAND_SPAT_FRONT, grip_pos, grip_rot, Vector2(38.0, 30.0), SPAT_HAND_S, tint)
+static func _draw_hand_spatula_front(c: CanvasItem, space: Transform2D, grip_pos: Vector2, fist_rot: float, coat: int, tint: Color) -> void:
+	# Style-matched cream/orange cuff + dark-grey mechanical fingers wrapping cleanly OVER the wooden spatula handle!
+	var sf_tex := coat_tex(TEX_HAND_SPAT_FRONT, coat, "hand_spat_front")
+	_draw_part_piv(c, space, sf_tex, grip_pos, fist_rot, FIST_GRIP_PIV, SPAT_HAND_S, tint)
 
 
 static func _draw_wave_arm(c: CanvasItem, space: Transform2D, shoulder: Vector2, wv: float, coat: int, tint: Color) -> void:
-	# Matches chef_spatula_wave_ref_v250 (right panel):
-	# Outer-edge shoulder -> outward/slightly-down upper arm -> natural upward-flexed elbow -> open right palm (thumb inward)!
-	var elbow := shoulder + Vector2(10.8, 2.8 + wv * 0.5)
-	var wrist := elbow + Vector2(3.8 + wv * 3.8, -14.8 + absf(wv) * 0.8)
-	var up_rot := (elbow - shoulder).angle() - ARM_UP_REST
-	var fore_ang := (wrist - elbow).angle()
+	# Exact bone-length kinematics (L_ARM_UP + L_ARM_FORE_WRIST) so shoulder, elbow, and wrist lock together
+	# with zero overlap or hyperextension. Open right palm (thumb inward toward visor) waves smoothly from elbow!
+	var up_ang := 0.28 + wv * 0.05
+	var elbow := shoulder + Vector2.from_angle(up_ang) * L_ARM_UP
+	var fore_ang := -1.24 + wv * 0.26
+	var wrist := elbow + Vector2.from_angle(fore_ang) * L_ARM_FORE_WRIST
+	var up_rot := up_ang - ARM_UP_REST
 	var fore_rot := fore_ang - ARM_FORE_REST
 	var u_tex := coat_tex(TEX_ARM_UP, coat, "arm_up")
 	var fw_tex := coat_tex(TEX_ARM_FORE_WRIST, coat, "arm_fore_wrist")
+	var hw_tex := coat_tex(TEX_HAND_WAVE, coat, "hand_wave")
 	_draw_part_piv(c, space, u_tex, shoulder, up_rot, Vector2(38.0, 26.0), ARM_S, tint)
 	_draw_part_piv(c, space, fw_tex, elbow, fore_rot, Vector2(36.0, 22.0), ARM_S, tint)
 	var hand_rot := fore_ang + PI * 0.5 + wv * 0.14
-	_draw_part_piv(c, space, TEX_HAND_WAVE, wrist, hand_rot, Vector2(34.0, 82.0), WAVE_HAND_S, tint)
+	_draw_part_piv(c, space, hw_tex, wrist, hand_rot, Vector2(48.0, 96.0), WAVE_HAND_S, tint)
 
 
 static func _walk_foot(u_foot: float) -> Array:
@@ -715,11 +747,13 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 		_draw_wave_arm(canvas, space, sh_wave, wave_val, coat, tint)
 	# 6. Held tool/weapon SANDWICHED inside dual-layer closed mechanical fist (arm_wrist + hand_back -> tool -> hand_front!)
 	if draw_cleaver:
-		var fist_rot := clampf(tool_angle, -1.25, 1.05)
-		_draw_arm_grip_back(canvas, space, sh_near, weapon_hand, fist_rot, coat, tint, arm_bend_near)
-		# tool_cleaver.png handle sits at -45 deg with wooden grip center at (32, 78); fist_rot aligns knuckles across handle!
-		_draw_part_piv(canvas, space, TEX_CLEAVER, weapon_hand, tool_angle + 0.14, Vector2(32.0, 78.0), 0.30, tint)
-		_draw_hand_grip_front(canvas, space, weapon_hand, fist_rot, tint)
+		# Exact coaxial hammer grip: tool_cleaver.png handle points at -45 deg (-0.7854 rad) with grip center (34, 78).
+		# Align fist_rot so the fist's thumb-side rod slot (FIST_ROD_THUMB_ANG = -74.56 deg) matches handle axis identically!
+		var cleaver_rot := tool_angle + 0.14
+		var fist_rot := (cleaver_rot - 0.785398) - FIST_ROD_THUMB_ANG
+		_draw_arm_cleaver_back(canvas, space, sh_near, weapon_hand, fist_rot, coat, tint, arm_bend_near)
+		_draw_part_piv(canvas, space, TEX_CLEAVER, weapon_hand, cleaver_rot, Vector2(34.0, 78.0), 0.30, tint)
+		_draw_hand_cleaver_front(canvas, space, weapon_hand, fist_rot, coat, tint)
 		if is_slashing:
 			_draw_slash_arc(canvas, space, torso_xf * Vector2(4.0, -18.0), aim, swing)
 	elif draw_drill:
@@ -782,11 +816,11 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 	var expr := "normal"
 
 	# Wok sits clearly to Chef's RIGHT above the wooden counter (bowl center = wok_xf * (+7.5, -4.0))
-	var wok_pos := Vector2(40.0, -35.0)
+	var wok_pos := Vector2(35.0, -35.0)
 	var wok_rot := 0.04
-	var hand_near := Vector2(18.0, -44.0)
-	# Spatula sprite points blade at -45 deg (-0.785 rad); blade_ang is world direction of spatula blade!
-	var blade_ang := 0.65
+	var hand_near := Vector2(28.0, -51.5)
+	# Spatula sprite points blade at -44 deg (-0.768 rad); blade_ang is world direction of spatula blade dipping into wok!
+	var blade_ang := 1.35
 	var toss_u := -1.0
 	var flare := 0.0
 	var sizzle_mix := 0.0
@@ -798,11 +832,11 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 			sizzle_mix = 1.0
 			hip_y = -27.0 + sin(stir) * 1.1
 			torso_rot = 0.05 + sin(stir * 0.5) * 0.028
-			wok_pos = Vector2(40.0 + cos(stir) * 1.8, -35.0 + sin(stir) * 1.0)
+			wok_pos = Vector2(35.0 + cos(stir) * 1.6, -35.0 + sin(stir) * 1.0)
 			wok_rot = 0.04 + sin(stir) * 0.045
-			# Right hand orbits smoothly above left rim, aiming wooden spatula blade straight into wok bowl center!
-			hand_near = wok_pos + Vector2(-12.0 + cos(stir) * 3.5, -16.5 + sin(stir * 2.0) * 1.8)
-			var bowl_pt := wok_pos + Vector2(8.5 + sin(stir) * 3.8, -3.5)
+			# Right hand orbits comfortably above the wok bowl (within exact arm reach, straight natural wrist!)
+			hand_near = wok_pos + Vector2(-4.0 + cos(stir) * 3.2, -18.5 + sin(stir * 2.0) * 1.6)
+			var bowl_pt := wok_pos + Vector2(6.0 + sin(stir) * 3.4, -3.5)
 			blade_ang = (bowl_pt - hand_near).angle()
 			gaze = Vector2(0.86, 0.22)
 			flare = 0.56 + 0.20 * sin(t * 14.0)
@@ -816,10 +850,10 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 			torso_rot = 0.06 + dip * 0.08 - flick * 0.12 + catch_dip * 0.05
 			hat_lag = dip * 0.12 - flick * 0.18 + catch_dip * 0.09
 			apron_sway = -2.6 * flick + 1.6 * dip
-			wok_pos = Vector2(40.0 + flick * 3.0 - catch_dip * 1.2, -35.0 + dip * 3.0 - flick * 8.5 + catch_dip * 2.4)
+			wok_pos = Vector2(35.0 + flick * 2.5 - catch_dip * 1.0, -35.0 + dip * 2.8 - flick * 8.0 + catch_dip * 2.2)
 			wok_rot = 0.04 + dip * 0.09 - flick * 0.30 + catch_dip * 0.10
-			hand_near = Vector2(18.0 + flick * 4.5, -49.0 - flick * 7.0 + dip * 2.5)
-			blade_ang = lerpf(0.35, -0.45, flick)
+			hand_near = Vector2(26.0 + flick * 3.2, -52.5 - flick * 6.0 + dip * 2.2)
+			blade_ang = lerpf(1.32, 0.96, flick)
 			if u >= 0.22 and u <= 0.92:
 				toss_u = (u - 0.22) / 0.70
 				head_rot = -0.20 * sin(toss_u * PI)
@@ -834,10 +868,10 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 			sizzle_mix = 0.90
 			hip_y = -27.0 + sin(u * PI * 2.0) * 0.9
 			torso_rot = 0.04 + shake * 0.022
-			wok_pos = Vector2(40.0 + shake * 1.2, -35.0 + absf(shake) * 0.9)
+			wok_pos = Vector2(35.0 + shake * 1.2, -35.0 + absf(shake) * 0.9)
 			wok_rot = 0.03 + shake * 0.045
-			hand_near = wok_pos + Vector2(-11.5 + shake * 3.2, -17.0 + absf(shake) * 1.8)
-			var bowl_pt := wok_pos + Vector2(8.0 - shake * 3.2, -3.5)
+			hand_near = wok_pos + Vector2(-3.5 + shake * 2.8, -18.5 + absf(shake) * 1.6)
+			var bowl_pt := wok_pos + Vector2(6.0 - shake * 3.0, -3.5)
 			blade_ang = (bowl_pt - hand_near).angle()
 			gaze = Vector2(0.82, 0.18)
 			flare = 0.62 + 0.20 * sin(t * 16.0)
@@ -851,10 +885,10 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 			torso_rot = -0.02 + nod * 0.03
 			head_rot = nod * 0.08
 			hat_lag = -nod * 0.11
-			wok_pos = Vector2(40.0, -35.0)
+			wok_pos = Vector2(35.0, -35.0)
 			wok_rot = 0.02
-			hand_near = Vector2(20.0 + nod * 2.0, -48.0 - absf(nod) * 2.5)
-			blade_ang = -0.35 + nod * 0.14
+			hand_near = Vector2(27.0 + nod * 1.8, -53.0 - absf(nod) * 2.2)
+			blade_ang = 1.18 + nod * 0.12
 			gaze = Vector2(0.45, -0.06)
 			flare = 0.34
 	else:
@@ -863,13 +897,13 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 		torso_rot = sway * 0.022
 		head_rot = sin(t * 1.2) * 0.045
 		gaze = Vector2(sin(t * 0.9) * 0.62, 0.05)
-		hand_near = Vector2(10.0 + sway * 2.0, -34.0 + breath * 1.0)
-		blade_ang = -0.45 + sway * 0.10
+		hand_near = Vector2(18.0 + sway * 2.0, -42.0 + breath * 1.0)
+		blade_ang = 1.28 + sway * 0.08
 
 	# Mathematically lock Chef's far (left) hand onto the EXACT rotated wooden wok handle grip!
 	var wok_xf := Transform2D(wok_rot, wok_pos)
 	var hand_far := wok_xf * Vector2(-16.5, -11.5) if cooking else Vector2(20.0, -35.0 + breath * 1.0)
-	var spat_rot := blade_ang + 0.785398
+	var spat_rot := blade_ang + 0.768
 
 	var torso_xf := Transform2D(torso_rot, Vector2(0.0, hip_y))
 	var neck_pos := torso_xf * Vector2(1.5, -31.5)
@@ -950,11 +984,11 @@ static func draw_kitchen_chef(canvas: CanvasItem, base_pos: Vector2, t: float, l
 			var sr := 4.5 + su * 5.0
 			canvas.draw_texture_rect(SOFT_GLOW, Rect2(sp_p - Vector2(sr, sr), Vector2(sr * 2.0, sr * 2.0)), false, Color(1.0, 0.96, 0.88, 0.28 * (1.0 - su)))
 
-	# 6. Wooden Spatula gripped naturally inside Chef's proportional mechanical hand (matches chef_spatula_wave_ref_v250!)
-	var spat_grip_rot := blade_ang
+	# 6. Wooden Spatula gripped coaxially inside Chef's style-matched mechanical fist (pinky-side blade dips straight into wok!)
+	var spat_grip_rot := blade_ang - FIST_ROD_PINKY_ANG
 	_draw_arm_spatula_back(canvas, space, sh_near, hand_near, spat_grip_rot, coat, Color.WHITE)
-	_draw_part_piv(canvas, space, TEX_SPATULA, hand_near, spat_rot, Vector2(42.0, 74.0), 0.27, Color.WHITE)
-	_draw_hand_spatula_front(canvas, space, hand_near, spat_grip_rot, Color.WHITE)
+	_draw_part_piv(canvas, space, TEX_SPATULA, hand_near, spat_rot, Vector2(45.0, 71.0), 0.265, Color.WHITE)
+	_draw_hand_spatula_front(canvas, space, hand_near, spat_grip_rot, coat, Color.WHITE)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

@@ -56,7 +56,7 @@ func test_flight() -> void:
 			check(n==(3 if group=="gear" else 2), "Upgrade all "+id)
 	check(Game.attr("drill")==3 and Game.attr("hp")==210 and Game.attr("rope")==84,"Equipment stats")
 	check(Game.offer_quest() and Game.deliver() and not Game.deliver(),"Quest cannot be redeemed twice")
-	check(Game.trade("stone",false) and Game.trade("ore",true) and not Game.trade("core",true),"Trading")
+	check(Game.trade("stone",false) and not Game.trade("ore",true) and not Game.trade("core",true),"Trading")
 	check(not Game.make_fuel("core") and not Game.make_fuel("market"),"Do not spend first core before repairs")
 	for i in range(3):
 		check(Game.add_clue() and Game.repair(), "Clues and repairs %d" % i)

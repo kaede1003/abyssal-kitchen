@@ -22,6 +22,15 @@ const DISH_TEXS := [
 	preload("res://game/art/v23/diner/diner_dish_2.png"),
 	preload("res://game/art/v23/diner/diner_dish_3.png"),
 ]
+const SOUS_PAN: Texture2D = preload("res://game/art/v23/diner/sous_rig/frying_pan.png")
+const SOUS_HAND_PAN: Texture2D = preload("res://game/art/v23/diner/sous_rig/hand_pan.png")
+const SOUS_HAND_SPAT: Texture2D = preload("res://game/art/v23/diner/sous_rig/hand_spat.png")
+const SOUS_SLEEVE: Texture2D = preload("res://game/art/v23/diner/sous_rig/sleeve.png")
+const GUARD_HIT_VFX := [
+	preload("res://game/art/v23/vfx/guard_hit_0.png"),
+	preload("res://game/art/v23/vfx/guard_hit_1.png"),
+	preload("res://game/art/v23/vfx/guard_hit_2.png"),
+]
 
 const GOLD := Color("ffc966")
 const MINT := Color("6ee6c2")
@@ -220,83 +229,119 @@ func _steam(pos: Vector2, count: int, spread := 18.0) -> void:
 		draw_circle(p - Vector2(1.0, 1.0), r * 0.52, Color("ffffff", 0.28 * (1.0 - u)))
 
 
+func _draw_sous_sleeve(shoulder: Vector2, wrist: Vector2, tint := Color.WHITE) -> void:
+	# Draws formal teal jacket sleeve segment from shoulder directly into gloved wrist cuff!
+	var diff := wrist - shoulder
+	var dist := maxf(8.0, diff.length())
+	var ang := diff.angle() + PI # sleeve.png cuff sits on LEFT (-X), shoulder cap on RIGHT (+X)
+	var sc_x := clampf(dist / 36.0, 0.45, 1.35)
+	var sc_y := 0.62
+	var sz := SOUS_SLEEVE.get_size() * Vector2(sc_x, sc_y)
+	draw_set_transform_matrix(_inv_xf() * Transform2D(ang, shoulder))
+	draw_texture_rect(SOUS_SLEEVE, Rect2(-sz.x + 5.0, -sz.y * 0.5, sz.x, sz.y), false, tint)
+
+
 func _draw_sous_chef(cooking: bool) -> void:
-	# Sous-Chef stands squarely at the RIGHT stove burner (x1120=542, y630=375),
-	# wearing a crisp mini chef toque and actively stir-frying a sizzling second wok!
+	# Matches ref_sous_pose: Sous-Chef stands at right stove burner with toque seated snugly ON head,
+	# cast-iron frying pan resting cleanly on the burner below his beak (above bar counter y=432),
+	# far gloved arm stirring with wooden spatula inside the bowl, near gloved arm gripping the pan handle!
 	var gt := _draw_gestures
 	var stir := gt * 6.8 + 1.3
-	var hp := _stage_pt(588.0, 426.0)
-	var wok_base := _stage_pt(542.0, 375.0)
+	var hp := Vector2(776.0, 458.0)
+	var pan_base := Vector2(704.0, 412.0)
 	var cycle := fposmod(gt + 2.1, 4.8)
 	var toss_u := clampf((cycle - 2.6) / 0.95, 0.0, 1.0) if (cooking and cycle >= 2.6 and cycle <= 3.55) else -1.0
 	var flick := sin(clampf((cycle - 2.5) / 0.42, 0.0, 1.0) * PI) if (cooking and cycle >= 2.5 and cycle < 2.92) else 0.0
 	var flare := (0.48 + 0.22 * sin(gt * 13.0) + 0.42 * flick) if cooking else 0.20
 
-	# 1. Animated burner flames strictly UNDER Sous-Chef's wok on the right stove burner
-	var flame_p := wok_base + Vector2(0.0, 14.0)
-	_glow(flame_p, 28.0 + flare * 8.0, Color("ff9a3c"), 0.32 + flare * 0.22)
+	# 1. Animated burner flames strictly UNDER Sous-Chef's frying pan on the right stove burner
+	var flame_p := pan_base + Vector2(0.0, 13.0)
+	_glow(flame_p, 26.0 + flare * 8.0, Color("ff9a3c"), 0.30 + flare * 0.22)
 	var wf_tex: Texture2D = ChefLive2D.TEX_WOK_FLAMES[posmod(floori(gt * 10.0 + 1.0), ChefLive2D.TEX_WOK_FLAMES.size())]
-	var fw := 38.0 + flare * 8.0
-	var fh := 34.0 + flare * 9.0
-	draw_texture_rect(wf_tex, Rect2(flame_p.x - fw * 0.5, flame_p.y - fh * 0.82, fw, fh), false, Color(1.0, 1.0, 1.0, 0.95 if cooking else 0.55))
+	var fw := 36.0 + flare * 7.0
+	var fh := 30.0 + flare * 8.0
+	draw_texture_rect(wf_tex, Rect2(flame_p.x - fw * 0.5, flame_p.y - fh * 0.85, fw, fh), false, Color(1.0, 1.0, 1.0, 0.95 if cooking else 0.55))
 
-	# 2. Sous-Chef Live2D actor (hide blue clipboard so he holds a cooking spatula instead!)
-	var h_act := "greet" if cooking else "idle"
-	VisitorLive2D.draw_visitor(self, "quest_courier", _inv_xf() * hp, 114.0 / ZOOM, -1, h_act, gt, 0.8, -0.55, 0.0, Color.WHITE, Game.settings.motion, -1.0, true)
+	# Compute frying pan transform first so gloved hands lock 1:1 onto the pan handle and pan bowl!
+	var pan_p := pan_base + Vector2(-cos(stir) * 2.2 - flick * 2.5 if cooking else 0.0, sin(stir) * 1.4 - flick * 8.5 if cooking else 0.0)
+	var pan_rot := (-0.03 - sin(stir) * 0.045 + flick * 0.26) if cooking else -0.02
+	var pan_sc := 0.68
+	var pan_xf := Transform2D(pan_rot, pan_p)
+	# Measured on frying_pan.png (128x41): bowl center=(34,21), wooden handle grip=(108,9)
+	var handle_grip := pan_xf * (Vector2(108.0 - 34.0, 9.0 - 21.0) * pan_sc)
+	var bowl_c := pan_xf * Vector2(0.0, -3.0)
+
+	# 2. Far (spatula) arm BEHIND torso: shoulder -> teal sleeve -> gloved hand holding wooden spatula dipping into pan!
+	var sh_far := hp + Vector2(-14.0, -53.0)
+	var spat_grip := pan_p + Vector2(20.0 + (cos(stir) * 4.5 if cooking else sin(gt * 2.2) * 1.5), -19.0 + (sin(stir * 2.0) * 2.5 - flick * 6.0 if cooking else 0.0))
+	var tip_target := bowl_c + Vector2(sin(stir) * 6.5 if cooking else 0.0, -1.0)
+	var spat_ang := (tip_target - spat_grip).angle()
+	var far_tint := Color(0.88, 0.90, 0.96, 1.0)
+	_draw_sous_sleeve(sh_far, spat_grip + Vector2(5.0, 2.0), far_tint)
 	draw_set_transform_matrix(_inv_xf())
 
-	# 3. Crisp mini white chef toque perched snugly above Sous-Chef's goggles
-	var hat_bob := sin(stir) * 2.2 if cooking else sin(gt * 2.4) * 1.0
-	var hat_pos := hp + Vector2(4.0, -104.0 + hat_bob)
+	# 3. Sous-Chef Live2D actor (hide blue clipboard; facing LEFT toward his frying pan!)
+	var h_act := "greet" if cooking else "idle"
+	VisitorLive2D.draw_visitor(self, "quest_courier", _inv_xf() * hp, 120.0 / ZOOM, -1, h_act, gt, 0.8, -0.55, 0.0, Color.WHITE, Game.settings.motion, -1.0, true)
+	draw_set_transform_matrix(_inv_xf())
+
+	# 4. Crisp chef toque seated SNUGLY & centered right onto Sous-Chef's head crown between goggles!
+	var head_bob := (sin(gt * 2.6 + 0.8) - 0.5) * 1.2 + (sin(stir) * 1.4 if cooking else 0.0)
+	var hat_pos := hp + Vector2(-4.0, -95.0 + head_bob)
 	var hat_tex: Texture2D = ChefLive2D.TEX_HATS[0]
-	var hsz := hat_tex.get_size() * 0.34
-	draw_set_transform_matrix(_inv_xf() * Transform2D(-0.08 + sin(stir * 0.5) * 0.05, hat_pos))
+	var hsz := hat_tex.get_size() * 0.30
+	draw_set_transform_matrix(_inv_xf() * Transform2D(-0.04 + sin(stir * 0.5) * 0.03, hat_pos))
 	draw_texture_rect(hat_tex, Rect2(-hsz * Vector2(0.50, 0.82), hsz), false, Color.WHITE)
 	draw_set_transform_matrix(_inv_xf())
 
-	# 4. Cast-iron Second Wok rocking & tossing right on the right burner
-	var wok_p := wok_base + Vector2(-cos(stir) * 2.5 - flick * 3.0 if cooking else 0.0, sin(stir) * 1.8 - flick * 10.0 if cooking else 0.0)
-	var wok_rot := (-0.04 - sin(stir) * 0.06 + flick * 0.28) if cooking else -0.02
-	var wtex := ChefLive2D.TEX_WOK
-	var wsz := wtex.get_size() * 0.50
-	draw_set_transform_matrix(_inv_xf() * Transform2D(wok_rot, wok_p))
-	draw_texture_rect(wtex, Rect2(-wsz * Vector2(0.52, 0.56), wsz), false, Color.WHITE)
+	# 5. Formal Hi-Bit Cast-Iron Frying Pan (pivot = bowl center (34, 21) so handle swings naturally around burner!)
+	var psz := SOUS_PAN.get_size() * pan_sc
+	draw_set_transform_matrix(_inv_xf() * pan_xf)
+	draw_texture_rect(SOUS_PAN, Rect2(-Vector2(34.0, 21.0) * pan_sc, psz), false, Color.WHITE)
 	draw_set_transform_matrix(_inv_xf())
 
-	# 5. Sizzling & tossing gourmet ingredients dancing cleanly out of Sous-Chef's wok!
-	var bowl_c := wok_p + Vector2(-6.0, -7.0)
+	# 6. Sizzling & tossing gourmet ingredients STRICTLY inside Sous-Chef's frying pan bowl!
 	if cooking:
 		if toss_u >= 0.0:
 			for m in 3:
 				var mu := clampf((toss_u - float(m) * 0.07) / 0.80, 0.0, 1.0)
 				if mu <= 0.0 or mu >= 1.0:
 					continue
-				var arc_h := (32.0 + float(m % 2) * 12.0) * sin(mu * PI)
-				var mx := bowl_c.x + float(m - 1) * 8.0 * (0.7 + 0.4 * sin(mu * PI))
-				var my := bowl_c.y - 4.0 - arc_h
+				var arc_h := (24.0 + float(m % 2) * 9.0) * sin(mu * PI)
+				var mx := bowl_c.x + float(m - 1) * 7.5 * (0.7 + 0.35 * sin(mu * PI))
+				var my := bowl_c.y - 3.0 - arc_h
 				var ftex: Texture2D = ChefLive2D.TEX_COOK_FOOD[(m + 1) % ChefLive2D.TEX_COOK_FOOD.size()]
 				draw_set_transform_matrix(_inv_xf() * Transform2D(mu * TAU * (-1.0 if m % 2 == 0 else 1.0), Vector2(mx, my)))
-				draw_texture_rect(ftex, Rect2(-8.0, -8.0, 16.0, 16.0), false, Color.WHITE)
+				draw_texture_rect(ftex, Rect2(-7.0, -7.0, 14.0, 14.0), false, Color.WHITE)
 		else:
 			for b in 3:
-				var bx := bowl_c.x + float(b - 1) * 7.5 + sin(gt * 8.5 + float(b) * 1.9) * 2.2
-				var by := bowl_c.y - 3.0 - absf(sin(gt * 10.0 + float(b) * 1.7)) * 4.5
+				var bx := bowl_c.x + float(b - 1) * 7.2 + sin(gt * 8.5 + float(b) * 1.9) * 1.8
+				var by := bowl_c.y - 2.0 - absf(sin(gt * 10.0 + float(b) * 1.7)) * 3.5
 				var ftex: Texture2D = ChefLive2D.TEX_COOK_FOOD[(b + 1) % ChefLive2D.TEX_COOK_FOOD.size()]
 				draw_set_transform_matrix(_inv_xf() * Transform2D(sin(gt * 6.5 + float(b)) * 0.25, Vector2(bx, by)))
-				draw_texture_rect(ftex, Rect2(-7.2, -7.2, 14.4, 14.4), false, Color.WHITE)
+				draw_texture_rect(ftex, Rect2(-6.5, -6.5, 13.0, 13.0), false, Color.WHITE)
 		draw_set_transform_matrix(_inv_xf())
-		_steam(bowl_c + Vector2(0.0, -10.0), 3, 12.0)
+		_steam(bowl_c + Vector2(0.0, -8.0), 3, 10.0)
 	else:
-		_steam(bowl_c + Vector2(0.0, -8.0), 2, 8.0)
+		_steam(bowl_c + Vector2(0.0, -6.0), 2, 7.0)
 
-	# 6. Animated Wooden Spatula actively stirring inside Sous-Chef's wok!
-	var grip_p := hp + Vector2(-24.0 + (cos(stir) * 5.0 if cooking else sin(gt * 2.2) * 2.0), -58.0 + (sin(stir * 2.0) * 3.0 - flick * 8.0 if cooking else 0.0))
-	var tip_target := bowl_c + Vector2(sin(stir) * 7.0 if cooking else 0.0, -2.0)
-	var spat_ang := (tip_target - grip_p).angle()
+	# 7. Wooden Spatula held squarely inside Sous-Chef's gloved spatula hand (blade dipping INTO pan bowl!)
 	var stex := ChefLive2D.TEX_SPATULA
-	var ssz := stex.get_size() * 0.36
-	draw_set_transform_matrix(_inv_xf() * Transform2D(spat_ang + 0.785398, grip_p))
-	draw_texture_rect(stex, Rect2(-Vector2(36.0, 80.0) * 0.36, ssz), false, Color.WHITE)
+	var s_sc := 0.31
+	var ssz := stex.get_size() * s_sc
+	draw_set_transform_matrix(_inv_xf() * Transform2D(spat_ang + 0.768, spat_grip))
+	draw_texture_rect(stex, Rect2(-Vector2(45.0, 71.0) * s_sc, ssz), false, Color.WHITE)
+	# Gloved spatula hand gripping shaft at (14, 15) in hand_spat.png (42x38)
+	var hsp_sz := SOUS_HAND_SPAT.get_size() * 0.56
+	draw_set_transform_matrix(_inv_xf() * Transform2D(clampf(spat_ang - 2.1, -0.55, 0.45), spat_grip))
+	draw_texture_rect(SOUS_HAND_SPAT, Rect2(-Vector2(14.0, 15.0) * 0.56, hsp_sz), false, Color.WHITE)
+
+	# 8. Near (pan-holding) arm IN FRONT of torso: shoulder -> teal sleeve -> gloved hand firmly gripping pan handle!
+	var sh_near := hp + Vector2(10.0, -49.0)
+	_draw_sous_sleeve(sh_near, handle_grip + Vector2(8.0, 0.0), Color.WHITE)
+	var hpn_sz := SOUS_HAND_PAN.get_size() * 0.58
+	draw_set_transform_matrix(_inv_xf() * Transform2D(pan_rot * 0.65, handle_grip))
+	draw_texture_rect(SOUS_HAND_PAN, Rect2(-Vector2(16.0, 14.0) * 0.58, hpn_sz), false, Color.WHITE)
 	draw_set_transform_matrix(_inv_xf())
 
 
@@ -320,7 +365,34 @@ func _draw_chef_and_crew() -> void:
 		_draw_sous_chef(helper_busy or cooking)
 
 
-func _draw_seated_guest(i: int, guest: Dictionary) -> void:
+func _guard_strike_info() -> Dictionary:
+	var brawl_idx := -1
+	for i in range(view.slots.size()):
+		if str(view.slots[i].get("state", "")) == "brawl":
+			brawl_idx = i
+			break
+	var g_prog := move_toward(security, _guard_goal, 1.8 * _fraction)
+	var target_x1120 := clampf(_seat_x1120(brawl_idx) - 62.0, 310.0, 626.0) if brawl_idx >= 0 else 468.0
+	var g_act := "idle"
+	if _guard_moving or absf(g_prog - _guard_goal) > 0.02:
+		g_act = "walk"
+	elif g_prog > 0.72 and brawl_idx >= 0:
+		g_act = "strike"
+	var strike_u := fposmod(_draw_time * 1.9, 1.0)
+	var hit_u := -1.0
+	if shift.level("guard") > 0 and g_act == "strike" and strike_u >= 0.38 and strike_u <= 0.80:
+		hit_u = clampf((strike_u - 0.38) / 0.42, 0.0, 1.0)
+	return {
+		"brawl_idx": brawl_idx,
+		"g_prog": g_prog,
+		"target_x1120": target_x1120,
+		"g_act": g_act,
+		"strike_u": strike_u,
+		"hit_u": hit_u,
+	}
+
+
+func _draw_seated_guest(i: int, guest: Dictionary, ginfo: Dictionary) -> void:
 	var sx1120 := _seat_x1120(i)
 	var sp := _stage_pt(sx1120, 456.0)
 	var vid := _kind_visitor_id(str(guest.kind))
@@ -329,11 +401,20 @@ func _draw_seated_guest(i: int, guest: Dictionary) -> void:
 	# Exact same Live2D character as walking-in: hips rest squarely ON wooden barstool seat,
 	# legs/boots clearly visible dangling naturally in front of the stool!
 	var anchor := sp + Vector2(0.0, 0.0 if vid == "caravan_jelly" else 14.0)
+	var guest_tint := Color.WHITE
+	var hit_u := float(ginfo.hit_u) if int(ginfo.brawl_idx) == i else -1.0
+	if hit_u >= 0.0:
+		# Crisp knockback recoil, shiver shake & bright electric stun flash when struck by guard's plasma baton!
+		var recoil := sin(hit_u * PI)
+		var shake := sin(hit_u * TAU * 3.5) * (1.0 - hit_u)
+		anchor += Vector2(recoil * 11.0 + shake * 3.5, -recoil * 4.5 + absf(shake) * 2.5)
+		var flash := sin(clampf(hit_u / 0.52, 0.0, 1.0) * PI)
+		guest_tint = Color.WHITE.lerp(Color(1.95, 2.15, 2.35, 1.0), flash * 0.88)
 	var gh := 108.0
-	VisitorLive2D.draw_visitor(self, vid, _inv_xf() * anchor, gh / ZOOM, 1, live_act, _draw_time, float(i) * 1.37, 0.15, 0.0, Color.WHITE, Game.settings.motion)
+	VisitorLive2D.draw_visitor(self, vid, _inv_xf() * anchor, gh / ZOOM, 1, live_act, _draw_time, float(i) * 1.37, 0.15, 0.0, guest_tint, Game.settings.motion)
 	draw_set_transform_matrix(_inv_xf())
 
-	var gx := sp.x
+	var gx := anchor.x
 	var gy := anchor.y - gh
 	var bubble_pos := Vector2(gx, gy - 18.0)
 	if st in ["mad", "brawl"]:
@@ -438,27 +519,38 @@ func _draw_departures() -> void:
 		draw_set_transform_matrix(_inv_xf())
 
 
-func _draw_guard() -> void:
+func _draw_guard(ginfo: Dictionary) -> void:
 	if shift.level("guard") <= 0:
 		return
-	var g_prog := move_toward(security, _guard_goal, 1.8 * _fraction)
-	var gx1120 := lerpf(286.0, 468.0, g_prog)
+	var g_prog := float(ginfo.g_prog)
+	var target_x1120 := float(ginfo.target_x1120)
+	var gx1120 := lerpf(286.0, target_x1120, g_prog)
 	var gp := _stage_pt(gx1120, 498.0)
 	var g_h := 138.0
-	var any_brawl := false
-	for guest in view.slots:
-		if str(guest.get("state", "")) == "brawl":
-			any_brawl = true
-			break
-	var g_act := "idle"
-	if _guard_moving or absf(g_prog - _guard_goal) > 0.02:
-		g_act = "walk"
-	elif g_prog > 0.72 and any_brawl:
-		g_act = "strike"
-	var frac_dx := absf(g_prog - security) * (468.0 - 286.0) * (1440.0 / 1120.0)
+	var g_act := str(ginfo.g_act)
+	var frac_dx := absf(g_prog - security) * absf(target_x1120 - 286.0) * (1440.0 / 1120.0)
 	var g_phase := fposmod(_guard_walk_phase + frac_dx / GuardLive2D.stride_px(g_h), 1.0)
-	GuardLive2D.draw_guard(self, _inv_xf() * gp, g_h / ZOOM, _guard_facing, g_act, _draw_time, g_phase, fposmod(_draw_time * 1.9, 1.0))
+	GuardLive2D.draw_guard(self, _inv_xf() * gp, g_h / ZOOM, _guard_facing, g_act, _draw_time, g_phase, float(ginfo.strike_u))
 	draw_set_transform_matrix(_inv_xf())
+
+	# Formal 3-frame electric impact starburst + flying stun sparks right on the struck guest!
+	var hit_u := float(ginfo.hit_u)
+	var brawl_idx := int(ginfo.brawl_idx)
+	if hit_u >= 0.0 and brawl_idx >= 0:
+		var impact_pt := _stage_pt(_seat_x1120(brawl_idx), 426.0) + Vector2(sin(hit_u * PI) * 8.0, -4.0)
+		var h_idx := clampi(int(hit_u * float(GUARD_HIT_VFX.size())), 0, GUARD_HIT_VFX.size() - 1)
+		var h_tex: Texture2D = GUARD_HIT_VFX[h_idx]
+		var burst_sc := 0.82 + 0.46 * sin(hit_u * PI)
+		var hsz := h_tex.get_size() * burst_sc
+		var alpha := clampf(1.0 - maxf(0.0, (hit_u - 0.65) / 0.35), 0.0, 1.0)
+		_glow(impact_pt, 56.0 * burst_sc, Color("6cf8ff"), 0.52 * alpha)
+		draw_texture_rect(h_tex, Rect2(impact_pt - hsz * 0.5, hsz), false, Color(1.0, 1.0, 1.0, alpha))
+		for k in 6:
+			var ang := -0.9 + float(k) * 0.58 + hit_u * 0.25
+			var r0 := 14.0 + hit_u * 34.0
+			var r1 := r0 + (1.0 - hit_u) * 14.0
+			var col := Color("78f8ff", alpha) if k % 2 == 0 else Color("ffe898", alpha)
+			draw_line(impact_pt + Vector2.from_angle(ang) * r0, impact_pt + Vector2.from_angle(ang) * r1, col, 2.4, true)
 
 
 func _draw() -> void:
@@ -491,13 +583,14 @@ func _draw() -> void:
 	_draw_departures()
 	# 5b. Foreground Left Bulkhead & Arched Doorway Jamb Mask — guests exit cleanly BEHIND wall & frame!
 	draw_texture_rect(DOOR_MASK, STAGE_RECT, false)
-	# 6. Seated guests sitting squarely on the wooden barstools
+	# 6. Seated guests sitting squarely on the wooden barstools (with guard impact recoil/flash!)
+	var ginfo := _guard_strike_info()
 	for i in range(view.slots.size()):
 		var guest: Dictionary = view.slots[i]
 		if not guest.is_empty() and not guest.state in ["arrive", "leave"]:
-			_draw_seated_guest(i, guest)
-	# 7. Articulated Live2D Security Guard patrolling & quelling brawls
-	_draw_guard()
+			_draw_seated_guest(i, guest, ginfo)
+	# 7. Articulated Live2D Security Guard patrolling, striking with plasma slash VFX & triggering target hit burst
+	_draw_guard(ginfo)
 	# Clean dark bottom border edge seamlessly blending into ticket rail at y=570
 	draw_rect(Rect2(0, 566, 1440, 244), Color("0a1120"))
 	draw_set_transform_matrix(Transform2D.IDENTITY)

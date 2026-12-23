@@ -95,8 +95,8 @@ func paint(c:Control)->void:
 		_key(c,center+Vector2(-192,-1),"A",false)
 		_key(c,center+Vector2(-149,-1),"D",false)
 		Dial.readout(c,center+Vector2(-69,0),caption,L10n.fit(UI.FONT,L10n.t(caption),105,c.figure_px(20)))
-		_key(c,center+Vector2(32,-1),"S",false)
-		Dial.readout(c,center+Vector2(134,0),"按住下钻",L10n.fit(UI.FONT,L10n.t("按住下钻"),149,c.figure_px(20)))
+		_key(c,center+Vector2(32,-1),"J",false)
+		Dial.readout(c,center+Vector2(134,0),"按住钻探",L10n.fit(UI.FONT,L10n.t("按住钻探"),149,c.figure_px(20)))
 	else:
 		Cast.item(c,center-Vector2(158,0),icon,3.1)
 		Dial.readout(c,center+Vector2(22,0),caption,L10n.fit(UI.FONT,L10n.t(caption),307,c.figure_px(21)),Dial.SEA if step==Step.CARGO else Dial.PAPER)

@@ -16,6 +16,8 @@ const VOID := ["air", "water", "swamp", "lava"]
 const GRAVITY := {"water": 150, "swamp": 67, "lava": 45}
 const SIDE := {"water": 63, "swamp": 22, "lava": 15}
 const FALL_DELAY := 8
+## Largest unsupported rock fragment that breaks loose (cells).
+const MAX_SLAB := 28
 var falling: Dictionary = {}
 # Rebuilt from the active escort on load. Removing the net releases
 # the same blocks, with their mass and arrangement intact.
@@ -326,6 +328,12 @@ func _prove_or_drop(field, start: int) -> void:
 	var read := 0
 	var grounded := false
 	while read < region.size() and not grounded:
+		# Rock masses wedge against the cavern: only loose fragments small
+		# enough to break free actually fall. A large detached slab used to
+		# drop dozens of tiles at once (lag spikes, endless rock hits).
+		if region.size() > MAX_SLAB:
+			grounded = true
+			break
 		var i: int = region[read]
 		read += 1
 		for offset in _sides:

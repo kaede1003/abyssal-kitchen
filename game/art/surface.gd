@@ -62,6 +62,7 @@ var _walk_phase := 0.0
 var _prev_px := 0.0
 var _has_prev_px := false
 var _prev_step_half := -1
+var _rain_amt := -1.0
 
 
 func _ready() -> void:
@@ -157,6 +158,7 @@ func _step_jump_and_dust(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	_step_jump_and_dust(dt)
+	_step_rain(dt)
 	if not Game.settings.motion:
 		if transit:
 			_settle()
@@ -397,54 +399,83 @@ func _draw_sky_clouds(sky: Dictionary, weather_lvl: int, anim_t: float) -> void:
 		draw_texture_rect(tex_a, Rect2(cx - cw * 0.50, cy - ch * 0.50, cw, ch), false, Color(col_top, alpha_base))
 
 
+## Continuous rain amount target (0..1) for this climate and weather force.
+## Drizzle climates (2) start early; plateau/monsoon/storm fronts only in heavy weather.
+static func rain_target(cid: int, force: float) -> float:
+	match cid:
+		2:
+			return smoothstep(0.30, 0.82, force)
+		0, 4, 5:
+			return smoothstep(0.58, 0.95, force)
+	return 0.0
+
+
+func _step_rain(dt: float) -> void:
+	if title:
+		return
+	var sky := Game.PlanetSky.sample(Game.s)
+	var target := rain_target(int(sky.get("id", 0)), float(sky.get("force", 0.0)))
+	# Real-time easing (~7 s full fade) so a front never cuts in or out abruptly:
+	# heavy rain thins to a drizzle, then the last drops stop.
+	if _rain_amt < 0.0:
+		_rain_amt = target # entering the scene mid-shower shows the current rain at once
+		return
+	var rate := 0.16 if target > _rain_amt else 0.13
+	_rain_amt = move_toward(_rain_amt, target, dt * rate)
+
+
 func _draw_camp_weather(sky: Dictionary, weather_lvl: int, anim_t: float, pad_y: float) -> void:
-	if weather_lvl <= 0:
+	var amt := maxf(_rain_amt, 0.0) if Game.settings.motion else rain_target(int(sky.get("id", 0)), float(sky.get("force", 0.0)))
+	if weather_lvl <= 0 and amt < 0.01:
 		return
 	var cid := int(sky.get("id", 0))
 	var wind := float(sky.get("wind", 0.35))
 	var gust_x := wind * (24.0 + float(weather_lvl) * 18.0)
-	var is_rain := (cid == 0 and weather_lvl >= 2) or cid == 2 or (cid == 4 and weather_lvl >= 2) or (cid == 5 and weather_lvl >= 2)
+	var is_rain := amt >= 0.01 and cid in [0, 2, 4, 5]
 
-	# 1. Atmospheric overcast haze / wet pad sheen
+	# 1. Atmospheric overcast haze / wet pad sheen (fades with the rain amount)
 	if is_rain:
 		var haze_col := Color("4a6282") if cid != 5 else Color("4a3c74")
-		draw_rect(Rect2(0.0, 0.0, 480.0, 270.0), Color(haze_col, 0.12 if weather_lvl == 1 else 0.19))
+		draw_rect(Rect2(0.0, 0.0, 480.0, 270.0), Color(haze_col, 0.19 * amt))
 		# Wet reflective sheen across steel landing pad girder deck
-		draw_rect(Rect2(60.0, pad_y - 0.5, 360.0, 2.2), Color("b8e4ff", 0.14 + 0.06 * sin(anim_t * 3.0)))
+		draw_rect(Rect2(60.0, pad_y - 0.5, 360.0, 2.2), Color("b8e4ff", (0.14 + 0.06 * sin(anim_t * 3.0)) * amt))
 
-		# Midground & Foreground slanted rain streaks!
-		var drops_far := 42 if weather_lvl == 1 else 74
-		var drops_near := 26 if weather_lvl == 1 else 52
+		# Gravity-dominant rain: drops fall almost straight down and the wind
+		# only tilts them a little. Streak direction == motion direction.
 		var rain_col := Color("b8e6ff") if cid != 5 else Color("d8c4ff")
 		if cid == 2:
 			rain_col = Color("a6f2e8")
-		var slant_dx := clampf(gust_x * 0.32, -14.0, 14.0)
-		if absf(slant_dx) < 3.5:
-			slant_dx = -5.0
+		var tilt := clampf(wind * 0.16, -0.17, 0.17) # dx/dy, at most ~10 degrees
+		var drops_far := roundi(78.0 * amt)
+		var drops_near := roundi(54.0 * amt)
+		var heavy := smoothstep(0.35, 1.0, amt)
+		var span_y := pad_y + 30.0
 		for i in drops_far:
 			var fi := float(i)
-			var fall_spd := 195.0 + float((i * 17) % 55)
-			var py := fposmod(fi * 29.0 + anim_t * fall_spd, pad_y + 18.0) - 14.0
-			var px := fposmod(fi * 53.0 + anim_t * slant_dx * 10.5, 510.0) - 15.0
-			var ln := 10.0 + float(i % 4) * 2.4
-			draw_line(Vector2(px, py), Vector2(px + slant_dx * 0.45, py + ln), Color(rain_col, 0.36), 0.75, true)
+			var fall_spd := 230.0 + float((i * 17) % 55)
+			var travel := fi * 29.0 + anim_t * fall_spd
+			var py := fposmod(travel, span_y) - 14.0
+			var px := fposmod(fi * 53.0 + travel * tilt, 510.0) - 15.0
+			var ln := (6.0 + float(i % 4) * 1.6) * (0.65 + 0.35 * heavy)
+			draw_line(Vector2(px, py), Vector2(px + ln * tilt, py + ln), Color(rain_col, 0.34 * (0.55 + 0.45 * amt)), 0.7, true)
 		for i in drops_near:
 			var fi := float(i)
-			var fall_spd := 255.0 + float((i * 23) % 75)
-			var py := fposmod(fi * 37.0 + anim_t * fall_spd + 11.0, pad_y + 24.0) - 18.0
-			var px := fposmod(fi * 67.0 + anim_t * slant_dx * 13.5 + 19.0, 520.0) - 20.0
-			var ln := 14.0 + float(i % 5) * 2.8
-			draw_line(Vector2(px, py), Vector2(px + slant_dx * 0.58, py + ln), Color(rain_col.lightened(0.28), 0.68), 1.15, true)
+			var fall_spd := 300.0 + float((i * 23) % 75)
+			var travel := fi * 37.0 + anim_t * fall_spd + 11.0
+			var py := fposmod(travel, span_y + 6.0) - 18.0
+			var px := fposmod(fi * 67.0 + travel * tilt + 19.0, 520.0) - 20.0
+			var ln := (9.0 + float(i % 5) * 2.0) * (0.6 + 0.4 * heavy)
+			draw_line(Vector2(px, py), Vector2(px + ln * tilt, py + ln), Color(rain_col.lightened(0.28), 0.62 * (0.5 + 0.5 * amt)), 1.05, true)
 
-		# Raindrop splash rings & micro-rebound droplets popping along the landing pad (y=216)
-		var splashes := 14 if weather_lvl == 1 else 26
+		# Raindrop splash rings & micro-rebound droplets popping along the landing pad
+		var splashes := roundi(26.0 * amt)
 		for i in splashes:
 			var fi := float(i)
 			var u := fposmod(anim_t * (2.6 + float(i % 4) * 0.45) + fi * 0.17, 1.0)
 			var sx := 32.0 + fposmod(fi * 41.0 + floorf(anim_t * 2.0 + fi) * 73.0, 416.0)
 			var sy := pad_y + float((i % 3) - 1) * 1.2
-			var rad := 1.4 + u * 5.2
-			var sa := (1.0 - u) * 0.72
+			var rad := 1.4 + u * 5.2 * (0.6 + 0.4 * amt)
+			var sa := (1.0 - u) * 0.72 * (0.5 + 0.5 * amt)
 			draw_set_transform(Vector2(sx, sy), 0.0, Vector2(1.0, 0.34))
 			draw_arc(Vector2.ZERO, rad, 0.0, TAU, 16, Color(rain_col.lightened(0.35), sa), 1.0, true)
 			draw_set_transform_matrix(Transform2D.IDENTITY)

@@ -187,7 +187,8 @@ func _exercise() -> void:
 	key(KEY_N)
 	key(KEY_ENTER)
 	if not await ready_at("dinner"): return
-	check(app.screen.stage=="prep","Destination remains playable")
-	key(KEY_ENTER)
-	await frames(6)
+	check(app.screen.stage in ["prep","service"],"Destination remains playable")
+	if app.screen.stage=="prep":
+		key(KEY_ENTER)
+		await frames(6)
 	check(app.screen.stage=="service","Can reopen on destination")
