@@ -99,11 +99,13 @@ func _on_pause_click() -> void:
 
 
 func _on_speed_click(rate: int) -> void:
-	time_speed = 2 if rate >= 2 else 1
-	if sim_paused:
-		sim_paused = false
+	var target_speed := 2 if rate >= 2 else 1
+	var was_paused := sim_paused
+	time_speed = target_speed
+	sim_paused = false
+	speed_changed.emit(target_speed)
+	if was_paused:
 		pause_toggled.emit(false)
-	speed_changed.emit(time_speed)
 	queue_redraw()
 	for b in [_btn_pause, _btn_1x, _btn_2x]:
 		if is_instance_valid(b):

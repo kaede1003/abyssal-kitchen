@@ -561,7 +561,12 @@ func _draw() -> void:
 	var spec:Dictionary=_ships[selected]
 	var permit:=Game.owned(selected)
 	Dial.print_at(self,Vector2(1026,74),"船籍  "+(str(spec.id) if permit else "？？？"),22,LEAF,153,HORIZONTAL_ALIGNMENT_LEFT,0)
-	if not at_title:Cast.item(self,Vector2(1207,64),"coin",2.4)
+	if not at_title:
+		var coin_txt:String=L10n.t(_labels.coins.text)
+		var coin_sz:int=L10n.fit(Dial.TYPE,coin_txt,148.0,24)
+		var coin_w:float=Dial.TYPE.get_string_size(coin_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,coin_sz).x
+		var coin_x:float=clampf(1325.0-coin_w-16.0,1152.0,1268.0)
+		Cast.item(self,Vector2(coin_x,64),"coin",2.35)
 	if permit:
 		for y in [184,307,476,556]:
 			draw_rect(Rect2(1025,y,356,1),Color("2d4761"))
@@ -672,11 +677,11 @@ func _button_art(b:Button,key:String) -> void:
 		return
 	match key:
 		"home":
-			var text:=str(sky.name)
+			var text:=L10n.t(str(sky.name))
 			if choose_origin and departure_seed!=0:text=L10n.t("首站")+" "+text
 			if not at_title and not _local():text+="  "+L10n.t("预览")
 			var font_px:=24
-			while font_px>18 and Dial.TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px).x>190:
+			while font_px>17 and Dial.TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px).x>184:
 				font_px-=1
 			var w:=minf(227.0,Dial.TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px).x+48)
 			b.draw_style_box(UI.box(Color("1a324ae8") if hot else Color("0c1a2de0"),GOLD if hot else Color("4a6a84"),8,1),Rect2(0,delta,w,47))

@@ -122,7 +122,8 @@ func _draw_card(b:Button,idx:int)->void:
 	Ink.text(b,Vector2(10,98),str(item.title),21,Ink.Gold if hot else Ink.White,b.size.x-20,UI.CENTER)
 	var badge:String=str(item.badge)
 	if not badge.is_empty():
-		var bw:=clampf(UI.FONT.get_string_size(badge,0,-1,14).x+22.0,56.0,b.size.x-28.0)
+		var badge_t:String=L10n.t(badge)
+		var bw:=clampf(UI.FONT.get_string_size(badge_t,0,-1,14).x+24.0,56.0,b.size.x-22.0)
 		Ink.pill(b,Rect2(cx-bw*0.5,104,bw,22),badge,accent,14)
 	var k:=str(item.key)
 	if not k.is_empty():

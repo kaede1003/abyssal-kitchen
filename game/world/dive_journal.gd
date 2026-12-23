@@ -369,7 +369,7 @@ class Scanner extends Control:
 				title = pin.text
 				cell = pin.p
 				nearest = range_px
-		return "%s    横坐标 %+d    地下 %d 米\n%s" % [title, cell.x, cell.y, command]
+		return "%s    横坐标 %+d    地下 %d 米\n%s" % [title, cell.x, Game.depth_meters(cell.y), command]
 
 	func _rig(cell:Vector2i)->Vector2:
 		return Vector2(_map(cell).x-10.,top-10.) if pitch>=9 else Vector2(_map(cell).x-5.,top-7.)
@@ -398,7 +398,7 @@ class Scanner extends Control:
 			if posmod(y, step):
 				continue
 			var v := _map(Vector2i(0, y)).y
-			Dial.readout(self, Vector2(offset - 11, v), "%d m" % y, 16, MUTE, UI.RIGHT)
+			Dial.readout(self, Vector2(offset - 11, v), "%d m" % Game.depth_meters(y), 16, MUTE, UI.RIGHT)
 			for u in range(roundi(offset), roundi(end.x), 13):
 				draw_rect(Rect2(u, v, 3, 1), GRID)
 
@@ -573,7 +573,7 @@ class InlayNote extends Control:
 			heading = "遗迹入口"
 			if room.inside: heading = "遗迹内"
 			elif direction: heading = ("向西约 %d 格" if direction<0 else "向东约 %d 格")%room.near
-			status = "%d–%d m"%[room.low,room.high]
+			status = "%d–%d m"%[Game.depth_meters(int(room.low)),Game.depth_meters(int(room.high))]
 		var here := z == habitat
 		B.text(self,Vector2(0,23),Inlays.TASK[z],22,B.Gold,192 if here else 164)
 		if not here:
@@ -855,7 +855,7 @@ static func _map(root: Control, d) -> void:
 	if "convoy" in d and d.convoy.part:
 		if d.convoy.stage<3:
 			var where:Dictionary=d.convoy.part.site
-			header_sub+="    ·    "+where.title+"   %d m"%where.y
+			header_sub+="    ·    "+where.title+"   %d m"%Game.depth_meters(int(where.y))
 		else:header_sub+="    ·    专列待返航"
 	B.label(root, header_sub, Rect2(390, 53, 690, 51), 22, B.Fog)
 	var info := UI.layer(root, Rect2(997, 144, 323, 529))
@@ -909,12 +909,14 @@ static func _map(root: Control, d) -> void:
 		var offset:=absi(tile.x-Game.s.site_x)
 		var target:=Cores.span(band)
 		var status:="◆" if found else "◇" if held else "↔ %d m"%target
-		if not held and not found and tile.y<5:status="↓ 5 m"
+		if not held and not found and tile.y<5:status="↓ %d m"%Game.depth_meters(5)
 		B.label(info,L10n.t("岩芯")+"  ×%d"%banked.size(),Rect2(0,row_y+1,150,40),20,B.Fog)
-		B.label(info,"%d–%d m   "%[maxi(5,band*20),mini(192,band*20+19)]+status,Rect2(107,row_y,216,42),19,
+		var band_lo:=Game.depth_meters(maxi(5,band*Cores.WIDTH))
+		var band_hi:=Game.depth_meters(mini(Cores.MAX_DEPTH,band*Cores.WIDTH+Cores.WIDTH-1))
+		B.label(info,"%d–%d m   "%[band_lo,band_hi]+status,Rect2(107,row_y,216,42),19,
 			B.Aqua if held or found else B.Gold if tile.y>=5 and offset>=target else B.White,UI.RIGHT)
-		var details:="▤  %d m   ·   ↔ %d m\n"%[tile.y,offset]+L10n.t("每 20 米一层，每层只取一次。离井横钻岩壁，存活返航后提炼。")
-		if not held and not found:details+="\n"+L10n.t("岩芯 · %d 米层，离井 %d 米横钻")%[maxi(5,band*20),target]
+		var details:="▤  %d m   ·   ↔ %d m\n"%[Game.depth_meters(tile.y),offset]+L10n.t("每 %d 米一层，每层只取一次。离井横钻岩壁，存活返航后提炼。")%Game.depth_meters(Cores.WIDTH)
+		if not held and not found:details+="\n"+L10n.t("岩芯 · %d 米层，离井 %d 米横钻")%[band_lo,target]
 		if held:details+="\n"+L10n.t("岩芯入钻 · 返航提炼")
 		UI.tip(UI.layer(info,Rect2(0,row_y,tail,42)),details)
 	if modern:
@@ -925,7 +927,7 @@ static func _map(root: Control, d) -> void:
 		var samples:=B.label(info,"矿样",Rect2(0,493,142,38),20,B.Fog)
 		var progress:="×%d"%stored.size()
 		if not fresh.is_empty():progress+="  +%d"%fresh.size()
-		if deepest>0:progress+="   ·   %d m"%deepest
+		if deepest>0:progress+="   ·   %d m"%Game.depth_meters(deepest)
 		B.label(info,progress,Rect2(140,493,183,38),20,B.Aqua,UI.RIGHT)
 		samples.mouse_filter=Control.MOUSE_FILTER_STOP
 		UI.tip(samples,"离井横向至少五格，手钻闪光矿脉，带矿返航。每种生境取样一次，含一份指定深度矿样可省材料。")
@@ -989,7 +991,7 @@ static func _leave(root: Control, d, dead: bool) -> void:
 	var accent := B.Pink if dead else B.Aqua
 	var title := "克隆舱待命" if dead else "收绳返航？"
 	B.label(root, title, Rect2(338, origin, 764, 62), 40, B.White, UI.CENTER)
-	var primary := "最深 %d m" % int(d.deepest)
+	var primary := "最深 %d m" % Game.depth_meters(int(d.deepest))
 	if dead:
 		primary += "   ·   " + str(d.death_cause)
 	else:
@@ -1092,7 +1094,7 @@ static func _pack(root: Control, d) -> void:
 
 static func _coordinate(x: int, y: int) -> String:
 	var bearing := "原点" if x == 0 else (("西 %d" if x < 0 else "东 %d") % absi(x))
-	return "%s   ·   地下 %d 米" % [bearing, maxi(0, y)]
+	return "%s   ·   地下 %d 米" % [bearing, Game.depth_meters(maxi(0, y))]
 
 class Pocket:
 	## The inset follows the player's sub-tile position. A one-tile apron

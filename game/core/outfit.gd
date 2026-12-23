@@ -106,17 +106,17 @@ static func requirement(state:Dictionary,id:String)->String:
 	if rank>=3:return ""
 	if rank==1:
 		if facts.has("harvest/pearls") or native.has("1"):return ""
-		return "38 米护送飞鳍或 48 米采月白蚌"
+		return "%d 米护送飞鳍或 %d 米采月白蚌" % [Game.depth_meters(38), Game.depth_meters(48)]
 	if id=="jet":
 		if rank==0:
 			if facts.has("event/rescue") or facts.has("event/tune") or native.has("0"):return ""
-			return "12 米救灯雀或 16 米培育菇伞"
+			return "%d 米救灯雀或 %d 米培育菇伞" % [Game.depth_meters(12), Game.depth_meters(16)]
 		if facts.has("elite/92") or facts.has("hunt/moth") or native.has("3"):return ""
-		return "92 米击败傀儡或 104 米猎刃枭"
+		return "%d 米击败傀儡或 %d 米猎刃枭" % [Game.depth_meters(92), Game.depth_meters(104)]
 	if rank==0:
 		if facts.has("elite/26") or facts.has("hunt/ram") or state.world.get("elites",{}).has("26"):return ""
-		return "26 米击败岩蟹或 36 米猎牦王"
-	return "" if facts.has("harvest/antitoxin") else "72 米采回毒沼琥珀"
+		return "%d 米击败岩蟹或 %d 米猎牦王" % [Game.depth_meters(26), Game.depth_meters(36)]
+	return "" if facts.has("harvest/antitoxin") else ("%d 米采回毒沼琥珀" % Game.depth_meters(72))
 
 
 static func purchase(id: String,core:=false) -> bool:

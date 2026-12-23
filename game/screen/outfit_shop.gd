@@ -165,7 +165,7 @@ func _refresh() -> void:
 	L.rule(frame,69,697,292)
 	UI.icon(frame,"rope",Vector2(88,732),3)
 	L.label(frame,"绳长",123,704,105,56,22,Ink.Fog)
-	L.label(frame,"%d m"%Game.attr("rope"),225,704,137,56,25,Ink.Gold,UI.RIGHT)
+	L.label(frame,"%d m"%Game.depth_meters(int(Game.attr("rope"))),225,704,137,56,25,Ink.Gold,UI.RIGHT)
 	plate=UI.layer(frame,Rect2(414,103,510,476))
 	plate.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	plate.draw.connect(_instrument)
@@ -235,8 +235,8 @@ func _ruler() -> void:
 	var rope:=int(Game.attr("rope"))
 	var world_depth:=Cave.dimensions(Game.cave_seed(),Game.s.world.continent.story).y
 	var reach:=mini(world_depth,mini(cap,rope))
-	var status:=L.label(frame,"%d m"%reach,x+169,607,w-169,44,25,Ink.Aqua,UI.RIGHT)
-	UI.tip(status,"直井估算  本星球深 %d m\n钻头可到 %d m，牵引绳长 %d m。绕岩会多用绳长。"%[world_depth,cap,rope])
+	var status:=L.label(frame,"%d m"%Game.depth_meters(reach),x+169,607,w-169,44,25,Ink.Aqua,UI.RIGHT)
+	UI.tip(status,"直井估算  本星球深 %d m\n钻头可到 %d m，牵引绳长 %d m。绕岩会多用绳长。"%[Game.depth_meters(world_depth),Game.depth_meters(cap),Game.depth_meters(rope)])
 	var line:=UI.layer(frame,Rect2(x,655,w,78))
 	line.draw.connect(func():
 		var tone:=Ink.Aqua
@@ -252,7 +252,9 @@ func _ruler() -> void:
 				var fill:=roundi((mini(end,reach)-start)*w/span)
 				line.draw_rect(Rect2(x0,13,maxi(1,fill-3),9),tone)
 			var shade:=Ink.Fog if end<=world_depth else L.BLUE.darkened(.25)
-			Ink.text(line,Vector2(x1-39,56),str(end),17,shade,40,UI.RIGHT)
+			var tick_m:=Game.depth_meters(end)
+			var tick_s:=str(tick_m) if tick_m<1000 else ("%.1fk"%(float(tick_m)/1000.0))
+			Ink.text(line,Vector2(x1-42,56),tick_s,15,shade,44,UI.RIGHT,false)
 		L._diamond(line,Vector2(roundi(reach*w/span)-2,17),7,Ink.Gold)
 	)
 	UI.tip(line,"直井深度（米）\n破层钻头和牵引绳共同限制下探距离。")
@@ -317,7 +319,7 @@ func _order() -> void:
 		elif next>Game.attr("rope"):
 			risk="破层后仍受绳长限制"
 		else:
-			risk="可抵达本星球最深层" if next>=depth else "贯穿到第 %d 米岩层"%next
+			risk="可抵达本星球最深层" if next>=depth else "贯穿到第 %d 米岩层"%Game.depth_meters(next)
 	var multi:=selected in ["jet","mask"]
 	var field:=L.label(frame,risk,x,201 if multi else 212,width,35 if multi else 42,21,Ink.Fog)
 	UI.tip(field,DETAIL[selected])

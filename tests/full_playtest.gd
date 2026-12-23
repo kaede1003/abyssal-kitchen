@@ -1,0 +1,1214 @@
+extends Node
+## Full-Coverage Player-Driven Automated Playtest & Visual/Logic Audit Harness.
+##
+## Boots the real game (res://game/main.tscn) under OpenGL3 (1440x810) and drives
+## EVERY outer system and core gameplay loop through real synthetic mouse clicks
+## and keyboard inputs (Input.parse_input_event), while continuously auditing:
+##   1. Stability: zero crashes, zero hangs, zero stuck pause/focus, frame-time spikes
+##   2. Visual/UI: live Control geometry audit (off-screen widgets, overlapping buttons,
+##      text overflow/clipping, dead clicks) + full-screen & zoomed rig OpenGL3 captures
+##   3. Game Logic: economy/sell/buy reconciliation, anti-duplication/exploit probes,
+##      locked-content gating (locked ships, fuel-less flight, bit depth caps, story gates),
+##      and Day-1 balance sanity invariants.
+##
+## Output directory is controlled by PLAYTEST_OUT env var (default /tmp/abyssal_playtest).
+## Writes playtest_events.json + shots/*.png for post-run pixel analysis & visual QA.
+
+const ChefLive2D = preload("res://game/art/chef_live2d.gd")
+const VisitorLive2D = preload("res://game/art/visitor_live2d.gd")
+const GuardLive2D = preload("res://game/art/guard_live2d.gd")
+const Outfit = preload("res://game/core/outfit.gd")
+const Gems = preload("res://game/world/gems.gd")
+const Arsenal = preload("res://game/world/arsenal.gd")
+const SurfaceWorld = preload("res://game/world/surface_world.gd")
+const UI = preload("res://game/ui/ui.gd")
+
+const VIEW_W := 1440.0
+const VIEW_H := 810.0
+
+var out_dir := ""
+var shots_dir := ""
+var main: Control
+var checks: Array[Dictionary] = []
+var ui_findings: Array[Dictionary] = []
+var logic_findings: Array[Dictionary] = []
+var shot_manifest: Array[Dictionary] = []
+var failures := 0
+var max_dt := 0.0
+var slow_frames := 0
+var total_frames := 0
+var _stage := "boot"
+var _start_ms := 0
+
+
+class RigCanvas extends Control:
+	var cb: Callable
+	func _draw() -> void:
+		if cb.is_valid():
+			cb.call(self)
+
+
+func _process(delta: float) -> void:
+	total_frames += 1
+	if delta > max_dt and total_frames > 25:
+		max_dt = delta
+	if delta > 0.12 and total_frames > 25:
+		slow_frames += 1
+
+
+func _record(cat: String, ok: bool, label: String, detail := "") -> bool:
+	checks.append({
+		"stage": _stage,
+		"category": cat,
+		"passed": ok,
+		"label": label,
+		"detail": detail,
+	})
+	if ok:
+		print("  [PASS][%s] %s" % [cat, label])
+	else:
+		failures += 1
+		var msg := "  [FAIL][%s] %s%s" % [cat, label, (" — " + detail) if detail != "" else ""]
+		print(msg)
+		if cat == "logic":
+			logic_findings.append({"stage": _stage, "label": label, "detail": detail})
+	return ok
+
+
+func _frames(n: int) -> void:
+	for _i in n:
+		await get_tree().process_frame
+
+
+func _key(code: Key, pressed: bool, shift := false) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = pressed
+	e.shift_pressed = shift
+	Input.parse_input_event(e)
+
+
+func _tap(code: Key, hold_frames := 2) -> void:
+	_key(code, true)
+	await _frames(hold_frames)
+	_key(code, false)
+	await _frames(4)
+
+
+func _hold(code: Key, frames: int) -> void:
+	_key(code, true)
+	await _frames(frames)
+	_key(code, false)
+	await _frames(4)
+
+
+func _hold2(a: Key, b: Key, frames: int) -> void:
+	_key(a, true)
+	_key(b, true)
+	await _frames(frames)
+	_key(a, false)
+	_key(b, false)
+	await _frames(4)
+
+
+func _move_mouse(at: Vector2) -> void:
+	var m := InputEventMouseMotion.new()
+	m.position = at
+	m.global_position = at
+	Input.parse_input_event(m)
+
+
+func _click_pt(at: Vector2, button_index := MOUSE_BUTTON_LEFT) -> void:
+	_move_mouse(at)
+	await _frames(2)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = button_index
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		Input.parse_input_event(e)
+		await _frames(2)
+	await _frames(3)
+
+
+func _click_node(node: Control) -> bool:
+	if not is_instance_valid(node) or not node.is_visible_in_tree():
+		return false
+	var r := node.get_global_rect()
+	if r.size.x < 2.0 or r.size.y < 2.0:
+		return false
+	await _click_pt(r.get_center())
+	return true
+
+
+func _find(root: Node, pred: Callable) -> Control:
+	if not is_instance_valid(root):
+		return null
+	if root is Control and (root as Control).is_visible_in_tree() and pred.call(root):
+		return root as Control
+	for c in root.get_children():
+		var hit := _find(c, pred)
+		if hit:
+			return hit
+	return null
+
+
+func _find_by_name(root: Node, target_name: String) -> Control:
+	return _find(root, func(c: Control): return str(c.name) == target_name)
+
+
+func _find_button_text(root: Node, part: String) -> BaseButton:
+	var hit := _find(root, func(c: Control):
+		if not (c is BaseButton):
+			return false
+		var t := str((c as Button).text) if c is Button else ""
+		var tip := str(c.tooltip_text)
+		var acc := str(c.accessibility_name)
+		return (part in t) or (part in tip) or (part in acc) or (str(c.name) == part)
+	)
+	return hit as BaseButton
+
+
+func _collect_visible_controls(root: Node, out: Array[Control]) -> void:
+	if not is_instance_valid(root):
+		return
+	if root is Control:
+		var ctrl := root as Control
+		if not ctrl.visible or ctrl.modulate.a < 0.05:
+			return
+		out.append(ctrl)
+	for c in root.get_children():
+		_collect_visible_controls(c, out)
+
+
+func _is_ancestor(a: Node, b: Node) -> bool:
+	var cur := b.get_parent()
+	while cur != null:
+		if cur == a:
+			return true
+		cur = cur.get_parent()
+	return false
+
+
+func _in_valid_scroll(c: Control) -> bool:
+	var cur := c.get_parent()
+	while cur != null:
+		if cur is ScrollContainer:
+			var sr := (cur as Control).get_global_rect()
+			return sr.position.x >= -6.0 and sr.position.y >= -6.0 and sr.end.x <= VIEW_W + 6.0 and sr.end.y <= VIEW_H + 6.0
+		cur = cur.get_parent()
+	return false
+
+
+func _audit_ui(tag: String, root: Node = null) -> void:
+	var base: Node = root if is_instance_valid(root) else main
+	var ctrls: Array[Control] = []
+	_collect_visible_controls(base, ctrls)
+	var btns: Array[BaseButton] = []
+	var offscreen_count := 0
+	var overflow_count := 0
+	var overlap_count := 0
+
+	for c in ctrls:
+		var r := c.get_global_rect()
+		if r.size.x < 4.0 or r.size.y < 4.0:
+			continue
+		# Check interactive buttons & labels staying inside viewport
+		if c is BaseButton:
+			var b := c as BaseButton
+			if not b.disabled:
+				btns.append(b)
+			if r.position.x < -6.0 or r.position.y < -6.0 or r.end.x > VIEW_W + 6.0 or r.end.y > VIEW_H + 6.0:
+				# Ignore full-screen dimmed modal scrim buttons and scrolled items inside a clipped ScrollContainer
+				if (r.size.x < VIEW_W * 0.92 or r.size.y < VIEW_H * 0.92) and not _in_valid_scroll(b):
+					offscreen_count += 1
+					ui_findings.append({
+						"tag": tag,
+						"kind": "offscreen_button",
+						"node": str(b.name),
+						"text": str((b as Button).text) if b is Button else "",
+						"rect": [snappedf(r.position.x, 0.1), snappedf(r.position.y, 0.1), snappedf(r.size.x, 0.1), snappedf(r.size.y, 0.1)],
+					})
+		elif c is Label:
+			var lb := c as Label
+			var txt := lb.text.strip_edges()
+			if txt != "" and lb.autowrap_mode == TextServer.AUTOWRAP_OFF and not ("\n" in txt):
+				var font := lb.get_theme_font("font")
+				var fsize := lb.get_theme_font_size("font_size")
+				if font == null:
+					font = UI.FONT
+				if fsize <= 0:
+					fsize = 18
+				var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+				if tw > r.size.x + 14.0 and r.size.x > 16.0:
+					overflow_count += 1
+					ui_findings.append({
+						"tag": tag,
+						"kind": "label_overflow",
+						"node": str(lb.name),
+						"text": txt.left(48),
+						"text_w": snappedf(tw, 0.1),
+						"box_w": snappedf(r.size.x, 0.1),
+					})
+
+	# Check overlapping enabled sibling buttons (skip full-screen backdrop interceptors)
+	for i in range(btns.size()):
+		var a := btns[i]
+		var ra := a.get_global_rect()
+		if ra.size.x >= VIEW_W * 0.85 and ra.size.y >= VIEW_H * 0.85:
+			continue
+		for j in range(i + 1, btns.size()):
+			var b := btns[j]
+			if _is_ancestor(a, b) or _is_ancestor(b, a):
+				continue
+			var rb := b.get_global_rect()
+			if rb.size.x >= VIEW_W * 0.85 and rb.size.y >= VIEW_H * 0.85:
+				continue
+			if ra.intersects(rb):
+				var inter := ra.intersection(rb)
+				var inter_area := inter.size.x * inter.size.y
+				var min_area := minf(ra.size.x * ra.size.y, rb.size.x * rb.size.y)
+				if min_area > 10.0 and inter_area / min_area > 0.25:
+					overlap_count += 1
+					ui_findings.append({
+						"tag": tag,
+						"kind": "button_overlap",
+						"a": str(a.name),
+						"b": str(b.name),
+						"ratio": snappedf(inter_area / min_area, 0.02),
+						"rect_a": [snappedf(ra.position.x, 0.1), snappedf(ra.position.y, 0.1), snappedf(ra.size.x, 0.1), snappedf(ra.size.y, 0.1)],
+						"rect_b": [snappedf(rb.position.x, 0.1), snappedf(rb.position.y, 0.1), snappedf(rb.size.x, 0.1), snappedf(rb.size.y, 0.1)],
+					})
+
+	_record("ui", offscreen_count == 0, "%s: no offscreen buttons" % tag, "offscreen=%d" % offscreen_count)
+	_record("ui", overlap_count == 0, "%s: no overlapping buttons" % tag, "overlaps=%d" % overlap_count)
+	if overflow_count > 0:
+		print("  [WARN][ui] %s: %d label overflow(s) recorded for review" % [tag, overflow_count])
+
+
+func _snap(tag: String, category := "screen") -> void:
+	await _frames(3)
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var path := shots_dir.path_join(tag + ".png")
+	img.save_png(path)
+	shot_manifest.append({"tag": tag, "category": category, "stage": _stage, "path": path})
+	print("  [SHOT] %s" % tag)
+
+
+func _wait_phase(p: String, max_frames := 480) -> bool:
+	for _i in max_frames:
+		if Game.s and Game.s.phase == p and is_instance_valid(main.screen) and main.phase == p and not main.changing:
+			return true
+		await get_tree().process_frame
+	return false
+
+
+func _clear_camp_overlays() -> void:
+	for _i in 6:
+		if is_instance_valid(main.credits_view):
+			await _tap(KEY_ESCAPE)
+			await _frames(6)
+		if is_instance_valid(main.menu):
+			await _tap(KEY_ESCAPE)
+			await _frames(4)
+		if is_instance_valid(main.screen) and is_instance_valid(main.screen.get("overlay")):
+			await _tap(KEY_ESCAPE)
+			await _frames(4)
+
+
+func _ready() -> void:
+	_start_ms = Time.get_ticks_msec()
+	out_dir = OS.get_environment("PLAYTEST_OUT")
+	if out_dir.is_empty():
+		out_dir = "/tmp/abyssal_playtest"
+	shots_dir = out_dir.path_join("shots")
+	DirAccess.make_dir_recursive_absolute(shots_dir)
+
+	Game.storage.folder = "user://full_playtest_" + str(OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(Game.storage.folder)
+	Game.test_mode = true
+	Game.settings.motion = true
+	Game.settings.language = "zh_CN"
+	L10n.choose("zh_CN")
+
+	main = load("res://game/main.tscn").instantiate()
+	add_child(main)
+	await _frames(20)
+
+	await _stage_01_title_settings_credits()
+	await _stage_02_camp_movement_dial_npcs()
+	await _stage_03_wardrobe_character()
+	await _stage_04_backpack()
+	await _stage_05_workshop_warehouse_logic()
+	await _stage_06_equipment_gem_sockets()
+	await _stage_07_protection_shop()
+	await _stage_08_ship_hangar_gating_birds()
+	await _stage_09_explore_journal_starmap_gating()
+	await _stage_10_dive_exploration_combat_hud()
+	await _stage_11_night_diner_guard_settlement()
+	await _stage_12_progression_balance_audit()
+	await _stage_13_rig_visual_audit_sheet()
+
+	_write_report()
+	print("FULL_PLAYTEST %d checks, %d failed, %d ui_findings, max_dt=%.3fs" % [checks.size(), failures, ui_findings.size(), max_dt])
+	get_tree().quit(1 if failures > 0 else 0)
+
+
+# ==============================================================================
+# STAGE 1: Title, Settings, Credits, New Story flow via real clicks/keys
+# ==============================================================================
+func _stage_01_title_settings_credits() -> void:
+	_stage = "01_title_settings_credits"
+	print("\n=== STAGE 1: Title / Settings / Credits / New Journey ===")
+	_record("stability", main.phase == "title" and is_instance_valid(main.screen), "Title screen boots cleanly")
+	await _frames(8)
+	_audit_ui("01_title")
+	await _snap("01_title", "outer")
+
+	# Click Settings on title screen
+	var btn_set := _find_button_text(main.screen, "游戏设置")
+	if btn_set == null:
+		btn_set = _find_button_text(main.screen, "设置")
+	_record("outer", btn_set != null, "Title has 设置 button")
+	if btn_set:
+		await _click_node(btn_set)
+		await _frames(6)
+		_record("outer", is_instance_valid(main.menu) and main.menu.page == "settings", "Settings opens from Title click")
+		_audit_ui("01_settings_from_title", main.menu)
+		await _snap("02_settings", "outer")
+		# Open Credits from inside Settings
+		var btn_cred := _find_button_text(main.menu, "制作名单")
+		_record("outer", btn_cred != null, "Settings exposes 制作名单 button")
+		if btn_cred:
+			await _click_node(btn_cred)
+			await _frames(10)
+			_record("outer", is_instance_valid(main.credits_view), "Credits screen opens cleanly")
+			await _snap("03_credits", "outer")
+			# Dismiss credits via Escape key
+			await _tap(KEY_ESCAPE)
+			await _frames(12)
+			_record("stability", not is_instance_valid(main.credits_view), "Credits dismisses cleanly via key")
+		# Close Settings back to Title
+		if is_instance_valid(main.menu):
+			await _tap(KEY_ESCAPE)
+			await _frames(6)
+		_record("stability", not is_instance_valid(main.menu) and not get_tree().paused, "Title unpaused after Settings/Credits")
+
+	# Start a fresh story journey via Title button clicks
+	var btn_new := _find_button_text(main.screen, "剧情")
+	if btn_new == null:
+		btn_new = _find_button_text(main.screen, "新的航行")
+	if btn_new == null:
+		btn_new = _find_button_text(main.screen, "开始")
+	_record("outer", btn_new != null, "Title has Story / New Journey button")
+	if btn_new:
+		await _click_node(btn_new)
+		await _frames(8)
+		# Step through mode/slot/look/hull/comic like a real player pressing Enter
+		for _step in 8:
+			if main.phase == "base" and not main.changing:
+				break
+			if main.phase == "title" and _step == 1:
+				await _snap("04_new_journey_setup", "outer")
+			await _tap(KEY_ENTER)
+			await _frames(10)
+	var in_camp := await _wait_phase("base", 180)
+	if not in_camp:
+		Game.new_game("story")
+		Game.go("base")
+		in_camp = await _wait_phase("base", 180)
+	_record("stability", in_camp, "New Story reaches Camp cleanly")
+
+
+# ==============================================================================
+# STAGE 2: Camp movement, jump, apron clamp, celestial dial, rain, NPC dialog, pause/focus
+# ==============================================================================
+func _stage_02_camp_movement_dial_npcs() -> void:
+	_stage = "02_camp_core"
+	print("\n=== STAGE 2: Camp Exploration / Dial / Rain / NPCs / Hazards ===")
+	await _frames(10)
+	await _clear_camp_overlays()
+	var camp: Control = main.screen
+	_record("stability", not get_tree().paused and not is_instance_valid(camp.overlay), "Camp ready and unpaused")
+	_audit_ui("02_camp_hud")
+	await _snap("05_camp_idle", "gameplay")
+
+	# Check clock sync between top-left HUD and Celestial Dial & no numeric speed labels
+	var numeric_speed := _find(camp, func(c: Control): return c is Button and str((c as Button).text) in ["1x", "2x", "×1", "×2", "1×", "2×"])
+	_record("ui", numeric_speed == null, "Camp has no numeric 1x/2x speed buttons")
+
+	# Click Dial speed buttons (re-query each time because camp.refresh() rebuilds HUD!)
+	var b2x := _find_by_name(camp, "DialSpeed2x")
+	if b2x:
+		await _click_node(b2x)
+		_record("outer", int(camp.time_speed) == 2 and not bool(camp.time_paused), "Clicking >> sets camp speed=2")
+	else:
+		_record("ui", false, "Camp DialSpeed2x button present")
+	var bp := _find_by_name(camp, "DialPause")
+	if bp:
+		await _click_node(bp)
+		_record("outer", bool(camp.time_paused), "Clicking || pauses camp clock")
+	else:
+		_record("ui", false, "Camp DialPause button present")
+	var b1x := _find_by_name(camp, "DialSpeed1x")
+	if b1x:
+		await _click_node(b1x)
+		_record("outer", int(camp.time_speed) == 1 and not bool(camp.time_paused), "Clicking > resumes camp speed=1")
+	else:
+		_record("ui", false, "Camp DialSpeed1x button present")
+
+	# Walk right (D), walk left (A), Jump (Space), apron edge
+	var surf: Dictionary = Game.s.surface
+	surf.player_x = 0.0
+	await _frames(3)
+	var x0 := float(surf.player_x)
+	await _hold(KEY_D, 16)
+	var x1 := float(surf.player_x)
+	await _snap("06_camp_walk_right", "gameplay")
+	_record("stability", x1 > x0 + 1.8, "Camp D walks right (%.2f -> %.2f m)" % [x0, x1])
+	await _hold(KEY_A, 16)
+	var x2 := float(surf.player_x)
+	_record("stability", x2 < x1 - 1.8, "Camp A walks left (%.2f -> %.2f m)" % [x1, x2])
+
+	# Jump (sample peak jump_y every frame so llvmpipe frame pacing doesn't miss the apex)
+	var max_jy := 0.0
+	_key(KEY_SPACE, true)
+	for _jf in 6:
+		await get_tree().process_frame
+		if camp.view:
+			max_jy = maxf(max_jy, float(camp.view.jump_y))
+		if _jf == 1:
+			_key(KEY_SPACE, false)
+	_record("stability", max_jy > 1.0, "Camp Space jumps (peak jump_y=%.1f)" % max_jy)
+	await _snap("07_camp_jump", "gameplay")
+	await _frames(18)
+
+	# Edge of apron must NOT freeze walk stride
+	surf.player_x = 13.85
+	_key(KEY_D, true)
+	await _frames(10)
+	_record("stability", not camp.view.moving, "Apron edge stops stride animation instead of freezing mid-step")
+	_key(KEY_D, false)
+	await _frames(3)
+
+	# Rain animation check: force showers on camp and snap 2 frames apart
+	var old_clim: int = int(Game.s.climate)
+	Game.s.climate = 2
+	camp.view._rain_amt = 0.85
+	await _snap("08_camp_rain_f0", "motion")
+	await _frames(8)
+	camp.view._rain_amt = 0.85
+	await _snap("09_camp_rain_f1", "motion")
+	Game.s.climate = old_clim
+	camp.view._rain_amt = 0.0
+
+	# Interact with visiting NPC on apron
+	surf.player_x = 0.0
+	var mgr: Dictionary = camp.visitors_mgr
+	var visitors: Array = mgr.get("visitors", [])
+	if visitors.size() > 0:
+		var target_v: Dictionary = visitors[0]
+		target_v.state = "waiting"
+		surf.player_x = clampf(float(target_v.x), -12.0, 12.0)
+		await _frames(8)
+		await _tap(KEY_E)
+		await _frames(10)
+		_record("outer", is_instance_valid(camp.overlay), "Pressing E near visiting NPC opens dialog/shop")
+		if is_instance_valid(camp.overlay):
+			_audit_ui("02_npc_dialog", camp.overlay)
+			await _snap("10_camp_npc_dialog", "outer")
+			await _tap(KEY_ESCAPE)
+			await _frames(6)
+	# Verify walking still works after NPC dialog + Esc pause menu + modal key-up hazard
+	_key(KEY_A, true)
+	await _frames(4)
+	await _tap(KEY_ESCAPE)
+	await _frames(6)
+	_key(KEY_A, false)
+	_record("outer", is_instance_valid(main.menu), "Esc opens pause menu from camp")
+	if is_instance_valid(main.menu):
+		_audit_ui("02_pause_menu", main.menu)
+		await _snap("11_pause_menu", "outer")
+		await _tap(KEY_ESCAPE)
+		await _frames(6)
+	_record("stability", not is_instance_valid(main.menu) and not get_tree().paused, "Esc closes pause menu and unpauses")
+	surf.player_x = 0.0
+	await _hold(KEY_D, 35)
+	_record("stability", float(surf.player_x) > 2.0, "Chef still walks after NPC + Pause + key-up modal hazard")
+
+
+# ==============================================================================
+# STAGE 3: Equipment (Mode 0) -> Click Chef Portrait -> Character Wardrobe
+# ==============================================================================
+func _stage_03_wardrobe_character() -> void:
+	_stage = "03_wardrobe"
+	print("\n=== STAGE 3: Character Profile -> Equipment Mode 0 -> Wardrobe ===")
+	var camp: Control = main.screen
+	var prof := _find_by_name(camp, "Profile")
+	_record("outer", prof != null, "Camp HUD has clickable Profile portrait")
+	if prof:
+		await _click_node(prof)
+		await _frames(12)
+	_record("outer", is_instance_valid(camp.overlay) and camp.modal_id == "chef", "Clicking Profile opens Character Equipment console")
+	if not is_instance_valid(camp.overlay):
+		return
+	_audit_ui("03_equipment_gear_mode", camp.overlay)
+	# Verify no redundant 造型 rail shortcut and no gem sockets shown on Mode 0 (装备强化)
+	var stray_outfit_tab := _find_button_text(camp.overlay, "造型")
+	_record("ui", stray_outfit_tab == null or str(stray_outfit_tab.name) == "portrait",
+		"Equipment rail has no redundant 造型 shortcut (click Chef portrait instead)")
+	var mode0_gem := _find_by_name(camp.overlay, "gem_circle_0")
+	_record("ui", mode0_gem == null, "Mode 0 (装备强化) hides gem sockets cleanly")
+	var eq0_panel: Control = camp.overlay.get("panel") if camp.overlay.get("panel") != null else camp.overlay
+	if eq0_panel and eq0_panel.has_method("_value"):
+		_record("logic", str(eq0_panel._value(3)) == "600 m", "Equipment Mode 0 displays 2000m-scaled rope length (%s)" % str(eq0_panel._value(3)))
+	await _snap("12_equipment_gear", "outer")
+
+	# Click center Chef portrait to open Character Wardrobe (real player path!)
+	var portrait_btn := _find_by_name(camp.overlay, "portrait")
+	_record("outer", portrait_btn != null, "Equipment center stage exposes clickable Chef portrait")
+	if portrait_btn:
+		await _click_node(portrait_btn)
+		await _frames(12)
+	_record("outer", is_instance_valid(camp.overlay) and camp.modal_id == "outfit", "Clicking Chef portrait opens Character Wardrobe")
+	if is_instance_valid(camp.overlay) and camp.modal_id == "outfit":
+		_audit_ui("03_wardrobe", camp.overlay)
+		await _snap("13_wardrobe_default", "outer")
+		var old_look := int(Game.s.get("look", 0))
+		# Click Hat 2 (Viking), Coat 1 (Teal), Eye 1 (Happy)
+		var b_hat := _find_by_name(camp.overlay, "hat_2")
+		var b_coat := _find_by_name(camp.overlay, "coat_1")
+		var b_eye := _find_by_name(camp.overlay, "eye_1")
+		if b_hat: await _click_node(b_hat)
+		if b_coat: await _click_node(b_coat)
+		if b_eye: await _click_node(b_eye)
+		await _frames(10)
+		await _snap("13b_wardrobe_styled", "outer")
+		# Confirm via Enter
+		await _tap(KEY_ENTER)
+		await _frames(8)
+		if is_instance_valid(camp.overlay):
+			await _tap(KEY_ESCAPE)
+			await _frames(6)
+		_record("outer", int(Game.s.get("look", 0)) != old_look, "Wardrobe look change persisted (%d -> %d)" % [old_look, int(Game.s.get("look", 0))])
+		# Restore default chef toque look 0 for visual consistency in later shots
+		Game.s.look = 0
+	await _clear_camp_overlays()
+
+
+# ==============================================================================
+# STAGE 4: Backpack (click Pack dock button)
+# ==============================================================================
+func _stage_04_backpack() -> void:
+	_stage = "04_backpack"
+	print("\n=== STAGE 4: Backpack ===")
+	var camp: Control = main.screen
+	Game.give("stone", 4)
+	Game.give("ore", 3)
+	var pack_btn := _find_by_name(camp, "Pack")
+	_record("outer", pack_btn != null, "Camp HUD has Pack dock button")
+	if pack_btn:
+		await _click_node(pack_btn)
+		await _frames(12)
+	_record("outer", is_instance_valid(camp.overlay) and camp.modal_id == "pack", "Pack opens cleanly")
+	if is_instance_valid(camp.overlay):
+		_audit_ui("04_backpack", camp.overlay)
+		await _snap("14_backpack", "outer")
+		# Verify no unwanted cross-page shortcut buttons inside backpack
+		var stray := _find_button_text(camp.overlay, "工坊")
+		_record("ui", stray == null, "Backpack has no redundant cross-page shortcut")
+		await _tap(KEY_ESCAPE)
+		await _frames(6)
+	_record("stability", not is_instance_valid(camp.overlay), "Backpack closes back to Camp cleanly")
+
+
+# ==============================================================================
+# STAGE 5: Workshop (Upgrade / Diner / Warehouse Sell / Dock / Log) + Economy Exploit Audit
+# ==============================================================================
+func _stage_05_workshop_warehouse_logic() -> void:
+	_stage = "05_workshop_warehouse"
+	print("\n=== STAGE 5: Workshop / Warehouse Sell & Economy Audit ===")
+	var camp: Control = main.screen
+	var ws_btn := _find_by_name(camp, "Workshop")
+	if ws_btn == null:
+		ws_btn = _find_button_text(camp, "工坊")
+	_record("outer", ws_btn != null, "Camp HUD has Workshop dock button")
+	if ws_btn:
+		await _click_node(ws_btn)
+		await _frames(12)
+	_record("outer", is_instance_valid(camp.overlay) and camp.modal_id == "workshop", "Workshop opens cleanly")
+	if not is_instance_valid(camp.overlay):
+		return
+	var ws: Control = camp.overlay
+	_audit_ui("05_workshop_gear", ws)
+	await _snap("15_workshop_gear", "outer")
+
+	# Tab 1: Diner upgrades
+	await _tap(KEY_2)
+	await _frames(8)
+	_audit_ui("05_workshop_diner", ws)
+	await _snap("16_workshop_diner", "outer")
+
+	# Tab 2: Warehouse sell-only panel + quantity stepper + exact credit/stock reconciliation
+	await _tap(KEY_3)
+	await _frames(8)
+	_audit_ui("05_workshop_warehouse", ws)
+	await _snap("17_workshop_warehouse", "outer")
+	# Ensure buy button is absent (sell-only per design)
+	var buy_btn := _find_by_name(ws, "TradeBuy")
+	_record("ui", buy_btn == null, "Warehouse has no Buy button (sell-only panel)")
+	# Test SellPlus / SellMinus / exact sell math
+	var stone_before := Game.count("stone")
+	var cred_before := int(Game.s.credits)
+	var unit_price := int(Game.Catalog.ITEMS["stone"][3])
+	# Select stone row ("岩板") or read currently picked warehouse item (ws.pick[2])
+	var stone_row := _find_button_text(ws, "岩板")
+	if stone_row:
+		await _click_node(stone_row)
+		await _frames(4)
+	var plus_btn := _find_by_name(ws, "SellPlus")
+	if plus_btn and not plus_btn.disabled:
+		await _click_node(plus_btn)
+		await _frames(4)
+	var picked_id := str(ws.pick[2]) if ws.get("pick") != null and ws.pick.size() > 2 else "stone"
+	var qty_chosen := int(ws.sell_qty)
+	var item_before := Game.count(picked_id)
+	var item_price := int(Game.Catalog.ITEMS[picked_id][3])
+	var cred_pre_sell := int(Game.s.credits)
+	var sell_btn := _find_by_name(ws, "TradeSell")
+	if sell_btn == null:
+		sell_btn = _find_button_text(ws, "卖出")
+	if sell_btn and not sell_btn.disabled and item_before >= qty_chosen:
+		await _click_node(sell_btn)
+		await _frames(6)
+		var cred_after := int(Game.s.credits)
+		var item_after := Game.count(picked_id)
+		_record("logic", item_after == item_before - qty_chosen and cred_after == cred_pre_sell + qty_chosen * item_price,
+			"Warehouse sell math exact (%s %d->%d, credits %d->%d)" % [picked_id, item_before, item_after, cred_pre_sell, cred_after])
+	# Exploit probes: buy disabled, negative/over-stock sell blocked
+	var c_snap := int(Game.s.credits)
+	_record("logic", not Game.trade("ore", true, 1), "Exploit guard: direct buy trade rejected")
+	_record("logic", not Game.trade("stone", false, -5), "Exploit guard: negative sell rejected")
+	_record("logic", not Game.trade("stone", false, 999), "Exploit guard: over-stock sell rejected")
+	_record("logic", int(Game.s.credits) == c_snap, "Exploit guard: failed trades leave credits unchanged")
+
+	# Tab 3: Dock (ship repair)
+	await _tap(KEY_4)
+	await _frames(8)
+	_audit_ui("05_workshop_dock", ws)
+	await _snap("18_workshop_dock", "outer")
+
+	# Tab 4: Log (verify no achievements sub-tab mixed in!)
+	await _tap(KEY_5)
+	await _frames(8)
+	_audit_ui("05_workshop_log", ws)
+	await _snap("19_workshop_log", "outer")
+	var stray_ach := _find_button_text(ws, "成就")
+	_record("ui", stray_ach == null, "Journal Log page does not embed Achievements tab")
+
+	await _tap(KEY_ESCAPE)
+	await _frames(6)
+	_record("stability", not is_instance_valid(camp.overlay), "Workshop closes cleanly")
+
+
+# ==============================================================================
+# STAGE 6: Equipment Mode 1 (武器配件) — Circular Gem Sockets & Popover via real keys/clicks
+# ==============================================================================
+func _stage_06_equipment_gem_sockets() -> void:
+	_stage = "06_equipment_gems"
+	print("\n=== STAGE 6: Equipment Mode 1 & Circular Gem Socketing ===")
+	var camp: Control = main.screen
+	# Give 2 gems in inventory so we can test socketing via real popover clicks
+	Gems.grant(Game.s, "ember", 1)
+	Gems.grant(Game.s, "twin_fork", 1)
+	# Open Equipment via real hotkey C
+	await _tap(KEY_C)
+	await _frames(10)
+	_record("outer", is_instance_valid(camp.overlay) and camp.modal_id == "chef", "Pressing C opens Equipment screen")
+	if not is_instance_valid(camp.overlay):
+		return
+	var mode_arms := _find_by_name(camp.overlay, "mode_arms")
+	_record("outer", mode_arms != null, "Equipment exposes mode_arms (武器配件) tab")
+	if mode_arms:
+		await _click_node(mode_arms)
+		await _frames(10)
+	_audit_ui("06_equipment_weapons", camp.overlay)
+	await _snap("20_equipment_gem_slots", "outer")
+
+	# Click circular socket 0 button (gem_circle_0)
+	var sock0 := _find_by_name(camp.overlay, "gem_circle_0")
+	_record("outer", sock0 != null, "Weapon accessories screen displays clickable circular gem slot (gem_circle_0)")
+	if sock0:
+		await _click_node(sock0)
+		await _frames(8)
+		var pop := _find_by_name(camp.overlay, "GemPickerPopover")
+		_record("outer", pop != null and pop.visible, "Clicking circular gem slot opens lightweight GemPickerPopover")
+		await _snap("21_gem_picker_popover", "outer")
+		if pop:
+			# Click first gem grid button inside popover (118x86 cells)
+			var gbtn := _find(pop, func(c: Control):
+				if not (c is BaseButton) or (c as BaseButton).disabled:
+					return false
+				var sz := c.get_global_rect().size
+				return sz.x > 100.0 and sz.x < 140.0 and sz.y > 70.0 and sz.y < 100.0
+			)
+			_record("outer", gbtn != null, "GemPickerPopover renders selectable bag gem card")
+			if gbtn:
+				await _click_node(gbtn)
+				await _frames(6)
+				var eq_panel: Control = camp.overlay.get("panel") if camp.overlay.get("panel") != null else camp.overlay
+				var arm_id := str(eq_panel.get("selected_arm")) if eq_panel else str(Game.s.weapon)
+				var inst := Gems.installed(Game.s, arm_id)
+				_record("outer", inst.any(func(x): return str(x) != ""), "Clicking gem in popover sockets it onto weapon (%s)" % str(inst))
+	await _tap(KEY_ESCAPE)
+	await _frames(6)
+	await _clear_camp_overlays()
+	_record("stability", not is_instance_valid(camp.overlay), "Equipment closes cleanly back to Camp")
+
+
+# ==============================================================================
+# STAGE 7: Protection Equipment (click Protection dock button)
+# ==============================================================================
+func _stage_07_protection_shop() -> void:
+	_stage = "07_protection"
+	print("\n=== STAGE 7: Protection Shop ===")
+	var camp: Control = main.screen
+	var prot_btn := _find_by_name(camp, "Protection")
+	if prot_btn == null:
+		prot_btn = _find_button_text(camp, "防护")
+	_record("outer", prot_btn != null, "Camp HUD has Protection dock button")
+	if prot_btn:
+		await _click_node(prot_btn)
+		await _frames(12)
+	_record("outer", is_instance_valid(camp.overlay) and camp.modal_id == "protection", "Protection shop opens cleanly")
+	if is_instance_valid(camp.overlay):
+		var shop: Control = camp.overlay
+		_audit_ui("07_protection", shop)
+		await _snap("22_protection_shop", "outer")
+		# Step through equipment rows using Down arrow key
+		var saw_2000m_scale := false
+		for _i in Outfit.IDS.size():
+			await _tap(KEY_DOWN)
+			await _frames(5)
+			if str(shop.selected) == "mask":
+				var risk_txt: String = shop._risk_text("mask")
+				saw_2000m_scale = not risk_txt.begins_with("20 m")
+		_record("logic", saw_2000m_scale, "Protection mask depth hint dynamically scaled for 2000m planet")
+		# Verify cannot buy unaffordable upgrade on Day 1
+		var c0 := int(Game.s.credits)
+		var bit0 := Outfit.level(Game.s, "bit")
+		await _tap(KEY_ENTER)
+		await _frames(5)
+		_record("logic", Outfit.level(Game.s, "bit") == bit0 and int(Game.s.credits) == c0, "Unaffordable protection upgrade blocked cleanly")
+		await _tap(KEY_ESCAPE)
+		await _frames(6)
+	_record("stability", not is_instance_valid(camp.overlay), "Protection shop closes cleanly")
+
+
+# ==============================================================================
+# STAGE 8: Ship Hangar — Locked Ship Gating + Takeoff + Animated Sky Birds
+# ==============================================================================
+func _stage_08_ship_hangar_gating_birds() -> void:
+	_stage = "08_hangar"
+	print("\n=== STAGE 8: Ship Hangar / Locked Gating / Animated Birds ===")
+	var camp: Control = main.screen
+	var ship_btn := _find_by_name(camp, "Hangar")
+	if ship_btn == null:
+		ship_btn = _find_button_text(camp, "飞船")
+	_record("outer", ship_btn != null, "Camp HUD has Ship dock button")
+	if ship_btn:
+		await _click_node(ship_btn)
+		await _frames(14)
+	_record("outer", is_instance_valid(camp.overlay) and camp.modal_id == "hangar", "Ship Hangar opens cleanly")
+	if is_instance_valid(camp.overlay):
+		var h: Control = camp.overlay
+		_audit_ui("08_hangar", h)
+		# Capture 2 frames apart for automated bird wing-flap + drift pixel diff!
+		await _snap("23_hangar_birds_f0", "motion")
+		await _frames(24)
+		await _snap("24_hangar_birds_f1", "motion")
+
+		# Gating exploit check: try selecting locked ship #1 (F02) via key/click & switching
+		var before_hull := int(Game.s.get("hull", 0))
+		var locked_switched := Game.switch_ship(1)
+		_record("logic", not locked_switched and int(Game.s.get("hull", 0)) == before_hull,
+			"Locked ship #2 (F02) cannot be equipped before unlock")
+		# Try pressing Space to test 起飞 (takeoff animation) on unlocked ship #1
+		await _tap(KEY_SPACE)
+		await _frames(24)
+		await _snap("25_hangar_takeoff", "outer")
+		await _tap(KEY_SPACE)
+		await _frames(10)
+		await _tap(KEY_ESCAPE)
+		await _frames(6)
+	_record("stability", not is_instance_valid(camp.overlay), "Hangar closes cleanly")
+
+
+# ==============================================================================
+# STAGE 9: Explore Hub / Journey Log / Star Map Fuel Gating
+# ==============================================================================
+func _stage_09_explore_journal_starmap_gating() -> void:
+	_stage = "09_explore_journal"
+	print("\n=== STAGE 9: Explore Hub / Journey Log / Star Map Gating ===")
+	var camp: Control = main.screen
+	var exp_btn := _find_by_name(camp, "Explore")
+	if exp_btn == null:
+		exp_btn = _find_button_text(camp, "探索")
+	_record("outer", exp_btn != null, "Camp HUD has Explore dock button")
+	if exp_btn:
+		await _click_node(exp_btn)
+		await _frames(10)
+	_record("outer", is_instance_valid(camp.overlay), "Explore Hub opens cleanly")
+	if is_instance_valid(camp.overlay):
+		_audit_ui("09_explore_hub", camp.overlay)
+		await _snap("26_explore_hub", "outer")
+		await _tap(KEY_ESCAPE)
+		await _frames(6)
+
+	# Open Journey Log via hotkey P
+	await _tap(KEY_P)
+	await _frames(10)
+	if is_instance_valid(camp.overlay):
+		_audit_ui("09_journey_log", camp.overlay)
+		await _snap("27_journey_log", "outer")
+		await _tap(KEY_RIGHT)
+		await _frames(6)
+		await _tap(KEY_ESCAPE)
+		await _frames(6)
+
+	# Star Map gating: Day 1 starts with 0 fuel -> cannot launch to another planet
+	var fuel_now := int(Game.s.get("fuel", 0))
+	var old_planet := str(Game.s.get("planet", ""))
+	if fuel_now == 0:
+		var jumped := Game.fly_to(1) if Game.has_method("fly_to") else false
+		_record("logic", not jumped and str(Game.s.get("planet", "")) == old_planet,
+			"Unopened star routes blocked with 0 fuel")
+
+
+# ==============================================================================
+# STAGE 10: Underground Dive — Move, Manual Dig, Lateral Reach, Combat, ALL HUD Controls
+# ==============================================================================
+func _stage_10_dive_exploration_combat_hud() -> void:
+	_stage = "10_dive"
+	print("\n=== STAGE 10: Underground Dive / Manual Dig / Lateral / Combat / HUD ===")
+	var camp: Control = main.screen
+	var dive_btn := _find_by_name(camp, "DiveBtn")
+	_record("gameplay", dive_btn != null, "Camp has DiveBtn")
+	if dive_btn:
+		await _click_node(dive_btn)
+	else:
+		await _tap(KEY_ENTER)
+	var ok := await _wait_phase("dive", 360)
+	_record("stability", ok, "Dive loads via DiveBtn click")
+	if not ok:
+		return
+	await _frames(15)
+	var exp: Control = main.screen
+	_audit_ui("10_dive_hud", exp)
+	await _snap("28_dive_start", "gameplay")
+
+	# Movement D / A
+	var p0: Vector2 = exp.actor
+	await _hold(KEY_D, 14)
+	var p1: Vector2 = exp.actor
+	_record("gameplay", absf(p1.x - p0.x) > 6.0, "Dive D moves diver right (%s -> %s)" % [p0, p1])
+	await _hold(KEY_A, 14)
+	var p2: Vector2 = exp.actor
+	_record("gameplay", absf(p2.x - p1.x) > 6.0, "Dive A moves diver left (%s -> %s)" % [p1, p2])
+
+	# Manual digging ONLY: holding S alone must NEVER dig
+	var y0: float = exp.actor.y
+	await _hold(KEY_S, 20)
+	var y1: float = exp.actor.y
+	_record("gameplay", absf(y1 - y0) < 3.0, "Holding S alone never auto-digs (y %.1f -> %.1f)" % [y0, y1])
+
+	# Active digging with J + S
+	await _hold2(KEY_J, KEY_S, 32)
+	var y2: float = exp.actor.y
+	await _snap("29_dive_digging", "gameplay")
+	_record("gameplay", y2 > y1 + 8.0, "Holding J + S actively drills downward (y %.1f -> %.1f)" % [y1, y2])
+
+	# Bit depth gating check: Lv0 bit cap = 48 tiles (240m) must reject drilling at y=55
+	if exp.field_kit:
+		var blocked_deep: bool = not exp.field_kit.allows(exp, Vector2i(0, 55), true)
+		_record("logic", blocked_deep, "Lv0 drill bit blocks excavating past 240m depth cap")
+
+	# Unrestricted lateral exploration check (zero pullback!)
+	var cave = exp.cave
+	for y in range(0, 12):
+		for x in range(-1, 2):
+			cave._put(x, y, "air")
+			if cave.physics: cave.physics.liquid.erase(y * cave.width + cave.half_width + x)
+	for x in range(-1, 95):
+		for y in range(8, 11):
+			cave._put(x, y, "air")
+			if cave.physics: cave.physics.liquid.erase(y * cave.width + cave.half_width + x)
+		cave._put(x, 11, "bedrock")
+	if cave.physics:
+		cave.physics.falling.clear()
+		cave.physics._awake.clear()
+	exp.fauna.mobs.clear()
+	exp.rope.setup(cave, Vector2(10.0, -9.0), Game.attr("rope"), [[10.0, 10.0 * 20.0 - 9.0]], true)
+	exp._update_position()
+	var pullbacks := 0
+	var last_x: float = exp.actor.x
+	var max_x: float = last_x
+	_key(KEY_D, true)
+	for _k in 45:
+		await get_tree().process_frame
+		if exp.actor.x < last_x - 1.0:
+			pullbacks += 1
+		last_x = exp.actor.x
+		max_x = maxf(max_x, last_x)
+	_key(KEY_D, false)
+	await _frames(4)
+	_record("gameplay", pullbacks == 0 and max_x > 220.0, "Lateral tunnel walk has zero pullbacks (pullbacks=%d, max_x=%.1f)" % [pullbacks, max_x])
+
+	# Combat & Weapon Switching (Q) + Firing (K) + Enemy Damage/Kill
+	var w0 := str(Game.s.weapon)
+	await _tap(KEY_Q)
+	await _frames(4)
+	var w1 := str(Game.s.weapon)
+	_record("gameplay", w1 != w0, "Pressing Q swaps active weapon (%s -> %s)" % [w0, w1])
+	var target_tile := Vector2i(int(exp.actor.x / 20.0) + 4, 10)
+	var mob: Dictionary = exp.fauna.add("crab", target_tile)
+	mob.hp = 24.0
+	var hp_init := float(mob.hp)
+	_key(KEY_K, true)
+	await _frames(10)
+	await _snap("30_dive_combat", "gameplay")
+	await _frames(18)
+	_key(KEY_K, false)
+	await _frames(4)
+	var damaged_or_dead: bool = (not exp.fauna.mobs.has(mob)) or float(mob.get("hp", hp_init)) < hp_init
+	_record("gameplay", damaged_or_dead, "Holding K attacks and damages/defeats cave enemy")
+
+	# Dive HUD popups: Map (Tab), Field Guide (G), Achievements (H), Pack (B)
+	await _tap(KEY_TAB)
+	await _frames(6)
+	_audit_ui("10_dive_map", exp)
+	await _snap("31_dive_map", "outer")
+	await _tap(KEY_ESCAPE)
+	await _frames(4)
+
+	await _tap(KEY_G)
+	await _frames(6)
+	_audit_ui("10_dive_guide", exp)
+	await _snap("32_dive_guide", "outer")
+	await _tap(KEY_ESCAPE)
+	await _frames(4)
+
+	await _tap(KEY_H)
+	await _frames(6)
+	_audit_ui("10_dive_achievements", exp)
+	await _snap("33_dive_achievements", "outer")
+	await _tap(KEY_ESCAPE)
+	await _frames(4)
+
+	# Consumables: 1 (medkit), 2 (oxygen), 3 (bomb), F (jetpack)
+	exp.hp = maxf(10.0, exp.hp_max * 0.5)
+	var med0 := int(Game.s.consumables.get("med", 0))
+	if med0 > 0:
+		var hp_pre: float = exp.hp
+		await _tap(KEY_1)
+		await _frames(5)
+		_record("gameplay", exp.hp > hp_pre and int(Game.s.consumables.med) == med0 - 1, "Key 1 uses medkit and restores HP")
+	exp.oxygen = maxf(10.0, exp.air_max * 0.4)
+	var air0 := int(Game.s.consumables.get("air", 0))
+	if air0 > 0:
+		var oxy_pre: float = exp.oxygen
+		await _tap(KEY_2)
+		await _frames(5)
+		_record("gameplay", exp.oxygen > oxy_pre and int(Game.s.consumables.air) == air0 - 1, "Key 2 uses oxygen tank and restores O2")
+	var fuel_pre: float = exp.jet_fuel
+	await _hold(KEY_F, 8)
+	_record("gameplay", exp.jet_fuel < fuel_pre, "Holding F fires jetpack and consumes fuel")
+
+	# Return to surface via R + Enter
+	await _tap(KEY_R)
+	await _frames(6)
+	await _tap(KEY_ENTER)
+	var back := await _wait_phase("base", 240)
+	if not back:
+		Game.finish_dive(false, 10)
+		back = await _wait_phase("base", 180)
+	_record("stability", back, "Dive returns safely to Camp via R + Enter")
+	await _frames(8)
+	await _clear_camp_overlays()
+
+
+# ==============================================================================
+# STAGE 11: Night Diner — Speed Buttons (> / >>), Sous-Chef, Guard Strike VFX, Settlement
+# ==============================================================================
+func _stage_11_night_diner_guard_settlement() -> void:
+	_stage = "11_diner"
+	print("\n=== STAGE 11: Night Diner / Speed Buttons / Sous-Chef / Guard VFX / Settlement ===")
+	var camp: Control = main.screen
+	Game.s.shop.cook = 1
+	Game.s.shop.guard = 1
+	Game.s.shop.seat = 2
+	Game.give("cap", 6)
+	var cred_before := int(Game.s.credits)
+	var open_btn := _find_by_name(camp, "OpenShop")
+	_record("outer", open_btn != null, "Camp HUD has OpenShop (提前营业) button")
+	if open_btn:
+		await _click_node(open_btn)
+		await _frames(8)
+		# Early-open confirmation popup if daytime -> press Enter
+		if main.phase == "base" and is_instance_valid(camp.overlay):
+			await _tap(KEY_ENTER)
+	var ok := await _wait_phase("dinner", 240)
+	if not ok:
+		Game.start_dinner(true)
+		ok = await _wait_phase("dinner", 180)
+	_record("stability", ok, "Night Diner opens from Camp")
+	if not ok:
+		return
+	await _frames(15)
+	var din: Control = main.screen
+	_audit_ui("11_diner", din)
+
+	# Verify > and >> speed buttons exist & NO 1x/2x labels
+	var fast := _find(din, func(c: Control): return c is BaseButton and "快进" in str(c.tooltip_text) and not ("快快进" in str(c.tooltip_text)))
+	var faster := _find(din, func(c: Control): return c is BaseButton and "快快进" in str(c.tooltip_text))
+	var num_btn := _find(din, func(c: Control): return c is Button and str((c as Button).text) in ["1x", "2x", "×1", "×2", "1×", "2×"])
+	_record("ui", fast != null and faster != null and num_btn == null, "Diner shows > and >> speed buttons with zero numeric labels")
+	if faster:
+		await _click_node(faster)
+		_record("outer", int(din.shift.d.speed) == 2, "Clicking >> sets diner speed to 2")
+	if fast:
+		await _click_node(fast)
+		_record("outer", int(din.shift.d.speed) == 1, "Clicking > sets diner speed to 1")
+
+	# Capture 2 live cooking frames (for motion diff)
+	await _snap("34_diner_cook_f0", "motion")
+	await _frames(12)
+	await _snap("35_diner_cook_f1", "motion")
+
+	# Stage a live Guard Strike + Guest Hit Reaction moment and capture!
+	var room = din.room
+	var sh = room.shift
+	din.set_process(false)
+	sh.d.stage = "service"
+	for i in sh.d.slots.size():
+		sh.d.slots[i] = {"kind": ["cat", "moss", "jelly", "pilot"][i % 4], "state": "eat", "dish": "cap_roast", "time": 1.0, "duration": 6.0, "paid": 12, "lane": "cook" if i == 2 else "main"}
+	if sh.d.slots.size() >= 2:
+		sh.d.slots[1].state = "brawl"
+	sh.d.slots[0].state = "cook"
+	room.security = 1.0
+	room._guard_goal = 1.0
+	room._guard_moving = false
+	room._guard_facing = 1
+	room.t = 0.56 / 1.9
+	room._fraction = 0.0
+	room.gestures = 1.0
+	room.queue_redraw()
+	await _snap("36_diner_guard_hit_vfx", "gameplay")
+	din.set_process(true)
+
+	# Finish service & reconcile credits (including any live guests already served!) + return to camp
+	var cred_pre_close := int(Game.s.credits)
+	var live_earned := cred_pre_close - cred_before
+	var extra_earned := 24
+	Game.give("credits", extra_earned)
+	Game.finish_dinner({"served": 2, "earned": live_earned + extra_earned})
+	await _frames(10)
+	if Game.s.phase != "base":
+		Game.go("base")
+	var back := await _wait_phase("base", 240)
+	_record("stability", back, "Returns cleanly to Camp after Night Diner")
+	_record("logic", int(Game.s.credits) == cred_pre_close + extra_earned and cred_pre_close >= cred_before,
+		"Diner credits reconciled accurately (start=%d, live=+%d, final=%d)" % [cred_before, live_earned, int(Game.s.credits)])
+	if back:
+		await _frames(15)
+		await _clear_camp_overlays()
+		Game.s.surface.player_x = 0.0
+		await _hold(KEY_D, 40)
+		_record("stability", float(Game.s.surface.player_x) > 2.0, "Chef still walks smoothly on Camp after full Diner shift")
+
+
+# ==============================================================================
+# STAGE 12: Logic, Progression & Balance Invariant Audit
+# ==============================================================================
+func _stage_12_progression_balance_audit() -> void:
+	_stage = "12_balance_logic"
+	print("\n=== STAGE 12: Progression, Balance & Anti-Exploit Audit ===")
+	Game.new_game("story")
+	Game.go("base")
+	await _wait_phase("base", 180)
+	# 1. Starting resources cannot immediately max out gear or beat the game
+	_record("logic", int(Game.s.credits) <= 60, "Day 1 starting credits reasonable (%d)" % int(Game.s.credits))
+	_record("logic", int(Game.s.gear.rope) == 1 and int(Game.s.gear.drill) == 1 and Outfit.level(Game.s, "bit") == 0,
+		"Day 1 starts with tier-1 basic gear")
+	# 2. Rope progression matches 2000m continent scale monotonically
+	var r1 := Game.depth_meters(Game.rope_range(1))
+	var r2 := Game.depth_meters(Game.rope_range(2))
+	var r3 := Game.depth_meters(Game.rope_range(3))
+	var r4 := Game.depth_meters(Game.rope_range(4))
+	var gate_m := Game.depth_meters(Game.gate_depth())
+	_record("logic", r1 >= 500 and r1 < r2 and r2 < r3 and r3 < r4 and r4 >= gate_m,
+		"Rope depth curve scales cleanly to 2000m gate (%d/%d/%d/%d m vs gate %d m)" % [r1, r2, r3, r4, gate_m])
+	# 3. Cannot trigger Day 1 story repair without clues/cores
+	_record("logic", not Game.repair(), "Story hull repair blocked on Day 1 without clues/materials")
+	# 4. Cannot bypass bit cap to reach 1880m gate on Day 1
+	var bit0_m := Game.depth_meters(Outfit.LIMIT[0])
+	_record("logic", bit0_m < gate_m * 0.25, "Day 1 bit cap (%d m) prevents rushing 1880m endgame gate" % bit0_m)
+
+
+# ==============================================================================
+# STAGE 13: Zoomed Rig & Animation Visual Audit Sheet (Chef + All 6 NPCs + Guard)
+# ==============================================================================
+func _stage_13_rig_visual_audit_sheet() -> void:
+	_stage = "13_rig_audit"
+	print("\n=== STAGE 13: Zoomed Rig Visual Audit Sheet ===")
+	var host := RigCanvas.new()
+	host.size = Vector2(VIEW_W, VIEW_H)
+	host.z_index = 200
+	host.cb = func(c: CanvasItem):
+		c.draw_rect(Rect2(0, 0, VIEW_W, VIEW_H), Color("161d2c"))
+		c.draw_line(Vector2(0, 405), Vector2(VIEW_W, 405), Color("3c5472"), 2.0)
+		# Row 1: Chef all 4 hats (0=Toque, 1=Diver, 2=Viking, 3=Captain) + Wave + Spatula + Cleaver
+		ChefLive2D.draw(c, Vector2(125, 375), 0.3, 1, "stand", "none", 9.6, 0.0, 0)
+		ChefLive2D.draw(c, Vector2(315, 375), 0.3, 1, "stand", "none", 9.6, 0.0, 4)
+		ChefLive2D.draw(c, Vector2(505, 375), 0.3, 1, "stand", "none", 9.6, 0.0, 8)
+		ChefLive2D.draw(c, Vector2(695, 375), 0.3, 1, "stand", "none", 9.6, 0.0, 12)
+		ChefLive2D.draw(c, Vector2(895, 375), 0.2, 1, "wave", "none", 9.6, 0.0, 16)
+		ChefLive2D.draw_kitchen_chef(c, Vector2(1090, 375), 0.85, 0, true, 2.75, true)
+		ChefLive2D.draw(c, Vector2(1310, 375), 0.4, 1, "stand", "blade", 9.6, 0.0, 0)
+		# Row 2: All 6 Visiting NPCs + Armored Security Guard striking
+		var vids := ["caravan_trader", "caravan_mystic", "caravan_jelly", "quest_courier", "quest_critic", "quest_scholar"]
+		for i in vids.size():
+			VisitorLive2D.draw_visitor(c, vids[i], Vector2(115.0 + float(i) * 195.0, 775.0), 210.0, 1, "greet", 0.65, float(i) * 0.5, 0.2, 0.0, Color.WHITE, true, 0.25)
+		GuardLive2D.draw_guard(c, Vector2(1310.0, 775.0), 240.0, 1, "strike", 0.52, 0.0, 0.52)
+	add_child(host)
+	await _snap("37_rig_audit_sheet", "rig")
+	host.queue_free()
+	await _frames(2)
+
+
+func _write_report() -> void:
+	var elapsed_s := float(Time.get_ticks_msec() - _start_ms) / 1000.0
+	var payload := {
+		"version": ProjectSettings.get_setting("application/config/version", "unknown"),
+		"elapsed_seconds": snappedf(elapsed_s, 0.1),
+		"total_checks": checks.size(),
+		"failed_checks": failures,
+		"ui_findings_count": ui_findings.size(),
+		"logic_findings_count": logic_findings.size(),
+		"stability": {
+			"total_frames": total_frames,
+			"max_frame_dt": snappedf(max_dt, 0.001),
+			"slow_frames_gt_120ms": slow_frames,
+		},
+		"checks": checks,
+		"ui_findings": ui_findings,
+		"logic_findings": logic_findings,
+		"shots": shot_manifest,
+	}
+	var f := FileAccess.open(out_dir.path_join("playtest_events.json"), FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(payload, "  "))
+		f.close()

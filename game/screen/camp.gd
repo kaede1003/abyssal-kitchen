@@ -65,12 +65,11 @@ func set_time_speed(rate: int) -> void:
 			dial.set_state(time_paused, time_speed)
 
 func _hud_signature() -> String:
-	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
-	var mins := int(surf.minutes) / 15
+	var open_flag := 1 if SurfaceWorld.is_open_hour(Game.s) else 0
 	var near_uid := str(view.nearby.get("uid", "")) if is_instance_valid(view) else ""
 	var q_item := str(Game.s.quest.get("item", ""))
 	var q_sig := q_item + ":" + str(Game.count(q_item) if not q_item.is_empty() else 0)
-	return "%d|%d|%s|%s" % [mins, Game.s.credits, near_uid, q_sig]
+	return "%d|%d|%s|%s" % [open_flag, Game.s.credits, near_uid, q_sig]
 
 func jump_surface() -> bool:
 	if is_instance_valid(overlay) or Game.s.phase != "base" or not is_instance_valid(view):
@@ -141,7 +140,7 @@ func step_surface(dir: int, dt: float) -> void:
 		view.moving = false
 	view.nearby = SurfaceWorld.nearest_visitor(visitors_mgr, float(surf.player_x))
 	var sig := _hud_signature()
-	if sig != _hud_sig:
+	if sig != _hud_sig and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_hud_sig = sig
 		rebuild()
 

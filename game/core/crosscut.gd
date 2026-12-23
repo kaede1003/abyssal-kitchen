@@ -30,7 +30,7 @@ static func missing(s:Dictionary,rank:int)->int:
 static func hint(s:Dictionary,rank:int)->String:
 	var next:=missing(s,rank)
 	if next<0:return ""
-	return L10n.t("岩芯 · %d 米层，离井 %d 米横钻")%[maxi(5,next*WIDTH),span(next)]
+	return L10n.t("岩芯 · %d 米层，离井 %d 米横钻")%[Game.depth_meters(maxi(5,next*WIDTH)),span(next)]
 
 
 static func valid(w:Dictionary)->bool:
@@ -59,7 +59,7 @@ static func drill(d,cell:Vector2i,kind:String,aim:Vector2)->void:
 	w.get_or_add("core_bag",{})[key]=p.y
 	var at:Vector2=d.center_of(cell)
 	d.view.ring(at,Color("83efcc"),29.,.46)
-	d.hud.float_text(at+Vector2.UP*20,L10n.t("岩芯 · %d 米")%p.y,Color("b0ffe6"))
+	d.hud.float_text(at+Vector2.UP*20,L10n.t("岩芯 · %d 米")%Game.depth_meters(p.y),Color("b0ffe6"))
 	d.hint(L10n.t("岩芯入钻 · 返航提炼"),2.)
 
 

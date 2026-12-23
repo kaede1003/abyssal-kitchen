@@ -175,10 +175,10 @@ static func row(host: Control, rect: Rect2, id: String, title: String, value: St
 		if hot or chosen:
 			_glow(b,Vector2(42,mid),34,Color("46e3e83d") if not chosen else Color("ffb85455"))
 		Cast.item(b,Vector2(42,mid),id,3.75 if chosen or hot else 3.25)
-		Ink.text(b,Vector2(84,mid+8),title,22,tone,149)
+		Ink.text(b,Vector2(84,mid+8),title,22,tone,138 if equipped else 160)
 		if equipped:
-			Ink.pill(b,Rect2(178,mid-12,52,24),"主武",Ink.Aqua,14)
-		Ink.text(b,Vector2(226,mid+7),value,19,tone if chosen else BLUE,114,UI.RIGHT)
+			Ink.pill(b,Rect2(224,mid-12,50,24),"主武",Ink.Aqua,14)
+		Ink.text(b,Vector2(276,mid+7),value,19,tone if chosen else BLUE,66,UI.RIGHT)
 		if affordable:
 			b.draw_circle(Vector2(357,mid),4.5,Ink.Aqua)
 	)

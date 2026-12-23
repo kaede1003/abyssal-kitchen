@@ -67,7 +67,7 @@ func grant(_d) -> void:
 func cycle(d) -> void:
 	if not enabled or d.finished or d.recovering or d.hp<=0 or not d.card.is_empty():return
 	if not unlocked():
-		d.hint("下潜至 12 米可获得唤潮螺")
+		d.hint("下潜至 %d 米可获得唤潮螺" % Game.depth_meters(FIRST))
 		return
 	Game.s.tide_target=int(_key().substr(1))%16+1
 	d.hud.reveal_guard()
@@ -135,10 +135,10 @@ func summon(f) -> bool:
 			d.hint(ESCAPE_CONFIRM,2.5)
 		return false
 	if not unlocked():
-		d.hint("下潜至 12 米可获得唤潮螺")
+		d.hint("下潜至 %d 米可获得唤潮螺" % Game.depth_meters(FIRST))
 		return false
 	if not shrine(d).is_finite():
-		d.hint(QUIET_HINT if quiet_shrine(d) else SHRINE_HINT)
+		d.hint(QUIET_HINT if quiet_shrine(d) else ("在地下 %d 米以深的首领或裂隙遗迹吹响唤潮螺" % Game.depth_meters(SHRINE_DEPTH)))
 		return false
 	if count()==0:
 		d.hint("手采晶矿或击败精英可补充唤潮螺")

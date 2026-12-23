@@ -57,7 +57,7 @@ func _ready() -> void:
 		if guard.unlocked() and guard.active.is_empty() and not dive.major_combat():
 			var open:=preload("res://game/ui/breeze.gd").link(panel,Rect2(246,648,258,46),"signal",
 				L10n.t("唤潮螺")+"  ×"+str(guard.count()),_summons,
-				"4  唤潮螺  ·  在地下 80 米以深的大型遗迹召唤守卫\n5  切换召唤目标",Color("ffe4a9"),20)
+				"4  唤潮螺  ·  在地下 %d 米以深的大型遗迹召唤守卫\n5  切换召唤目标" % Game.depth_meters(80),Color("ffe4a9"),20)
 			open.name="TideConch"
 	if Game.settings.motion:
 		panel.pivot_offset=UI.RECT.get_center()

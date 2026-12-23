@@ -30,7 +30,12 @@ static func need(s:Dictionary,i:int)->String:
 	if lv>=2:return ""
 	for id:String in PATHS[i][lv]:
 		if s.get("discoveries",{}).has(id):return ""
-	return LEADS[i][lv]
+	var scale := 5 if s.get("world",{}).has("continent") else 1
+	if i == 0:
+		return ("%d 米听潮古钟 或 %d 米琥珀鱼龙" % [23 * scale, 36 * scale]) if lv == 0 else ("%d 米熔心铸印 或 %d 米星镜残片" % [68 * scale, 118 * scale])
+	if i == 1:
+		return ("送出 %d 米月港釜饭 或 %d 米琥珀熏串" % [48 * scale, 72 * scale]) if lv == 0 else ("送出 %d 米折光蟹排 或 %d 米火种宴" % [100 * scale, 115 * scale])
+	return ("%d 米裂角牦王 或 %d 米镜钳岩蟹" % [36 * scale, 26 * scale]) if lv == 0 else ("%d 米双秒蝶后 或 %d 米焚脉傀儡" % [106 * scale, 92 * scale])
 
 
 static func cost(s:Dictionary,i:int)->Dictionary:

@@ -244,7 +244,7 @@ func _value(index: int) -> String:
 	var number := str(roundi(value)) if is_equal_approx(value, roundf(value)) else String.num(value, 2)
 	match index:
 		0: return "×" + number
-		3: return number + " m"
+		3: return str(Game.depth_meters(roundi(value))) + " m"
 		4: return number + " s"
 		5: return number + " kg"
 	return number
@@ -722,8 +722,8 @@ func _draw_left_panel() -> void:
 			var sx := 56.0 + float(col) * 190.0
 			var sy := 648.0 + float(row) * 42.0
 			Cast.item(self, Vector2(sx + 16, sy + 18), _gear(idx), 1.9)
-			_txt(Vector2(sx + 38, sy + 24), TITLES[idx], 16, FOG, 56)
-			_txt(Vector2(sx + 92, sy + 24), _value(idx), 17, GOLD if idx == selected else PAPER, 86, UI.RIGHT)
+			_txt(Vector2(sx + 36, sy + 24), TITLES[idx], 15, FOG, 78)
+			_txt(Vector2(sx + 114, sy + 24), _value(idx), 17, GOLD if idx == selected else PAPER, 66, UI.RIGHT)
 	else:
 		_txt(Vector2(58, 140), "主副武器", 20, MINT, 180)
 		_txt(Vector2(246, 140), "点击配置与镶嵌", 16, FOG, 182, UI.RIGHT)

@@ -238,7 +238,7 @@ func _draw_entry(c:Button,i:int)->void:
 		return
 	var number:int=data.get("y",data.get("depth",0))
 	if number>0:
-		var subtitle:="巢穴" if page==0 and i==4 else str(number)+" m"
+		var subtitle:="巢穴" if page==0 and i==4 else str(Game.depth_meters(number))+" m"
 		Ink.text(c,Vector2(264,34),subtitle,20,TEAL if lit else FOG,92,UI.RIGHT)
 
 
@@ -276,18 +276,22 @@ func _shaft()->void:
 			var veil:=Color("0a1526",.54*(1.0-jj/9.0))
 			draw_rect(Rect2(108,y+jj*3,233,3),veil)
 			draw_rect(Rect2(108,y+102-jj*3,233,3),veil)
-	draw_rect(Rect2(108,170,56,526),Color("071623b7"))
+	draw_rect(Rect2(108,170,68,526),Color("071623b7"))
+	var world_tiles:int=Cave.dimensions(Game.cave_seed(),Game.s.world.continent.story).y if Game.s.world.has("continent") else 180
 	for i in 20:
 		var p:=Vector2(116,186+26*i)
 		draw_line(p,p+Vector2(14 if i%4==0 else 7,0),Color("a3caca9c"),2)
-		if i%4==0:_text(132,int(p.y+6),str(i*10),15,FOG,41)
+		if i%4==0:
+			var tile_mark:int=roundi(float(i)*float(world_tiles)/20.0)
+			_text(132,int(p.y+6),str(Game.depth_meters(tile_mark)),14,FOG,46)
 	var depth:=0
 	if not rows.is_empty():depth=rows[selected].get("y",rows[selected].get("depth",38+selected*34))
 	if page==4:depth=clampi(9+selected*6,10,145)
-	var end:=Vector2(228,clampi(186+int(2.6*depth),210,658))
-	draw_line(Vector2(228,169),end,Color("071225"),8)
-	draw_line(Vector2(228,169),end,Color("d68952"),4)
-	for yy in range(178,int(end.y)-8,21):draw_rect(Rect2(224,yy,8,4),GOLD)
+	var frac:float=clampf(float(depth)/float(maxi(1,world_tiles)),0.0,1.0)
+	var end:=Vector2(236,clampi(186+roundi(frac*472.0),210,658))
+	draw_line(Vector2(236,169),end,Color("071225"),8)
+	draw_line(Vector2(236,169),end,Color("d68952"),4)
+	for yy in range(178,int(end.y)-8,21):draw_rect(Rect2(232,yy,8,4),GOLD)
 	for i in 3:draw_circle(end,48-10*i,Color("72f5ea0e"))
 	draw_arc(end,39+sin(elapsed*2)*3,0,TAU,36,Color("aaf9f18f"),1.5)
 	Cast.chef(self,end+Vector2(0,23),elapsed,1,"idle","drill",2.2)
@@ -337,8 +341,8 @@ func _draw()->void:
 			elif selected>=5:
 				var other:Dictionary=Trials.manifest(Game.s)[selected-5]
 				var crew:Dictionary=Boats.manifest(Game.s)[selected-5]
-				_paragraph(y+14,"%s %d 米  或  %s %d 米"%[D.NAMES[crew.port],crew.y,D.NAMES[other.port],other.y],TEAL)
-			elif selected==4:_paragraph(y+24,L10n.t("在 80 米以下的大型遗迹开箱，再按 N 或点封印。"),TEAL)
+				_paragraph(y+14,"%s %d 米  或  %s %d 米"%[D.NAMES[crew.port],Game.depth_meters(crew.y),D.NAMES[other.port],Game.depth_meters(other.y)],TEAL)
+			elif selected==4:_paragraph(y+24,L10n.t("在 %d 米以下的大型遗迹开箱，再按 N 或点封印。")%Game.depth_meters(80),TEAL)
 			else:_paragraph(y+24,"深层观测能找出穿越碎石带的时机。",TEAL)
 			_text(846,571,"记忆已修复" if data.done else "尚未解读",21,GOLD)
 	elif page==7:
@@ -347,16 +351,16 @@ func _draw()->void:
 		y=_paragraph(y+7,data.hint)
 		if not data.locked:_paragraph(y+8,data.reward,GOLD)
 	elif page==6:
-		_text(847,350,D.NAMES[data.port]+"  "+_location(data.x)+"  "+str(data.y)+" 米",22,TEAL)
+		_text(847,350,D.NAMES[data.port]+"  "+_location(data.x)+"  "+str(Game.depth_meters(data.y))+" 米",22,TEAL)
 		y=_paragraph(397,data.note if data.done else data.hint)
 		_paragraph(y+10,("已带回 " if data.done else "回礼 ")+data.reward,GOLD)
 		if not data.done:
 			if data.port>D.unlocked(Game.s):_text(847,572,"修复船体后可前往",21,FOG)
 			elif Rig.depth_limit(Game.s)<=data.get("max_y",data.y) or Game.attr("rope")<data.get("reach",data.y+1):
-				_text(847,572,"建议绳长 %d 米  钻头需穿过 %d 米"%[data.get("reach",data.y+1),data.get("max_y",data.y)],20,GOLD)
+				_text(847,572,"建议绳长 %d 米  钻头需穿过 %d 米"%[Game.depth_meters(int(data.get("reach",data.y+1))),Game.depth_meters(int(data.get("max_y",data.y)))],20,GOLD)
 			elif Game.s.evening:_text(847,618,"清晨可出发",21,FOG)
 	elif page==5:
-		_text(847,350,D.NAMES[data.port]+"  "+_location(data.x)+"  "+str(data.y)+" 米",22,TEAL)
+		_text(847,350,D.NAMES[data.port]+"  "+_location(data.x)+"  "+str(Game.depth_meters(data.y))+" 米",22,TEAL)
 		y=_paragraph(394,data.name+"   "+(Boats.NOTES[selected] if data.done else data.hint))
 		_paragraph(y+9,data.perk,GOLD)
 		if data.done:_text(847,624,"已登船",23,TEAL)
@@ -377,7 +381,7 @@ func _draw()->void:
 		y=_paragraph(y+12,"随行餐  "+data.bonus,TEAL)
 		_paragraph(y+18,"开店招待这位客人即可解锁。" if not data.done else "已收录至随行餐清单。",GOLD)
 	else:
-		_text(846,353,_location(data.x)+"  地下 %d 米"%data.y,23,TEAL)
+		_text(846,353,_location(data.x)+"  地下 %d 米"%Game.depth_meters(data.y),23,TEAL)
 		y=_paragraph(406,data.hint)
 		if page==2:
 			y=_paragraph(y+6,L10n.t("开箱后按 N 或点封印")+"  "+data.trait,TEAL)

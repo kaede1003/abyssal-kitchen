@@ -40,7 +40,7 @@ static func station(camp)->void:
 	var facts:=D.survey(s)
 	var order:=Meals.request(s)
 	var supper_ready:bool=not order.is_empty() and int(order.get("left",1))==0
-	var blurb:="深井记录    M\n四处井口到达 14 米，取得三类发现，上桌一单当日鲜味。"
+	var blurb:="深井记录    M\n四处井口到达 %d 米，取得三类发现，上桌一单当日鲜味。"%Game.depth_meters(14)
 	if supper_ready:
 		blurb+="\n深井饭盒就绪：今晚供应当日鲜味「%s」可收来信。"%Game.recipes()[order.dish].name
 	if available==0:blurb+="\n修好舱体后可前往其他矿区。"
@@ -421,7 +421,7 @@ func _draw()->void:
 	Cast.item(self,Vector2(173,365),"pack",2.1)
 	line(204,253,"井口",25)
 	line(298,253,"%d 处"%scan.seats.size(),24,TEAL if scan.seats.size()>=4 else RED)
-	line(422,253,"四口井各下潜 14 米",21,FADE)
+	line(422,253,"四口井各下潜 %d 米"%Game.depth_meters(14),21,FADE)
 	line(204,308,"晚市",25)
 	line(298,308,"已上桌" if not scan.food.is_empty() else "待上桌",23,TEAL if not scan.food.is_empty() else RED)
 	line(422,308,"一份当日鲜味",21,FADE)
@@ -439,7 +439,7 @@ func _draw()->void:
 			var cell:Vector2i
 			if j<=3:cell=D.Route.FIXED_HUNTS[j-1] if map.is_empty() else map.hunts[j-1]
 			else:cell=D.Route.FIXED_BEDS[j-4] if map.is_empty() else map.beds[j-4]
-			title+=" %s%d·%d"%["西" if cell.x<0 else "东",absi(cell.x),cell.y]
+			title+=" %s%d·%dm"%["西" if cell.x<0 else "东",absi(cell.x),Game.depth_meters(cell.y)]
 		line(p.x+21,p.y,title,19,TEAL if scan.proof[j] else INK,216)
 	line(202,608,["点亮后获得研究进度","信标亮起","工坊复苏","全境修复"][scan.tier],22,RED)
 	line(202,640,"平安返航，打烊时结算。本区可分多日完成。",20,FADE)
@@ -457,9 +457,9 @@ func _draw()->void:
 		line(858,441,scan.trail.hint if i>0 else "前往其他矿区，寻找第一座回响碑。",19,INK,396)
 		draw_line(Vector2(770,458),Vector2(1253,458),Color("955d3638"),1.5)
 		line(774,487,"工坊复苏   ·   赠两份模组",20,TEAL,496)
-		line(774,513,"五口井到 40 米，六种发现，四只宝箱，两种当日鲜味主菜。",17,INK,496)
+		line(774,513,"五口井到 %d 米，六种发现，四只宝箱，两种当日鲜味主菜。"%Game.depth_meters(40),17,INK,496)
 		line(774,548,"全境修复   ·   赠一枚甲核",20,TEAL,496)
-		line(774,574,"九口井到 40 米，八种发现，十二宝箱，三鲜味，外区四碑共鸣。",17,INK,496)
+		line(774,574,"九口井到 %d 米，八种发现，十二宝箱，三鲜味，外区四碑共鸣。"%Game.depth_meters(40),17,INK,496)
 	elif chapter==1:
 		line(788,144,"沿岸炉火",36,RED)
 		line(791,193,"开箱后点击炉心，或按 Y 点火。",21)

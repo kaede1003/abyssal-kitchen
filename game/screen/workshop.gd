@@ -362,7 +362,7 @@ func _upgrade_detail(host: Control, chosen: String, level: int, equipment: bool)
 		if equipment and Game.s.world.get("continent",{}).has("relief"):
 			var depth:int=preload("res://game/world/assay.gd").LOW[level-1]
 			var local:bool=cost.credits<C.GEAR[chosen][2][level-1].credits
-			var text:="本地工艺  −8%" if local else "矿样 ×%d  %d m+"%[level,depth]
+			var text:="本地工艺  −8%" if local else "矿样 ×%d  %d m+"%[level,Game.depth_meters(depth)]
 			var tag:=L.label(host,text,RIGHT,433,WIDTH,34,18,Ink.Aqua if local else Ink.Gold)
 			UI.tip(tag,"离井横向至少五格，手钻闪光矿脉，带矿返航。每种生境取样一次，含一份指定深度矿样可省材料。")
 	var verb := "强化" if equipment else ("升级" if level>0 else "安装")
@@ -618,7 +618,7 @@ func _dock(host: Control) -> void:
 			note=note.replace(" ×1","").replace("   ","  ")
 			if active:
 				L.label(host,["供氧 +35s","钻速 +15%","启航"][i],EDGE+214,y,100,50,19,Ink.Aqua)
-		var details := L.para(host,note,Rect2(EDGE+3,y+48,468,57),19,Ink.Pink if active and not missing.is_empty() else Ink.Fog)
+		var details := L.para(host,note,Rect2(EDGE+3,y+46,456,64),18,Ink.Pink if active and not missing.is_empty() else Ink.Fog)
 		UI.tip(details,job[1])
 		if active:
 			L.link(host,"Repair",Rect2(EDGE+327,y-4,132,57),"repair","维修",_fix,job[1],Ink.Gold,23,missing.is_empty())

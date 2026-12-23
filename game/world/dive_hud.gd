@@ -312,7 +312,7 @@ func _tooltips() -> void:
 			target.tooltip_text = ""
 		return
 	if _regions.has("conch"):
-		_regions.conch.tooltip_text = "4  唤潮螺  ·  在地下 80 米以深的大型遗迹召唤守卫\n手采晶矿或击败精英可补充唤潮螺"
+		_regions.conch.tooltip_text = "4  唤潮螺  ·  在地下 %d 米以深的大型遗迹召唤守卫\n手采晶矿或击败精英可补充唤潮螺" % Game.depth_meters(80)
 		_regions.conch_target.tooltip_text = "5  切换召唤目标"
 	_regions.chef.tooltip_text = "主厨机器人    ·    C 人物装备"
 	_regions.medals.tooltip_text = "星港勋章    ·    H 成就"

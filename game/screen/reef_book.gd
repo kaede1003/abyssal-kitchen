@@ -72,14 +72,14 @@ func _caption(b:Button,i:int)->void:
 	var align:int=UI.CENTER if i<2 else HORIZONTAL_ALIGNMENT_LEFT
 	var tone:Color=Reef.COLORS[i] if i==selected or b.is_hovered() else Ink.White
 	Ink.text(b,Vector2(left,top),row.title,25,tone,wide,align)
-	var sub:="%d m"%row.y
+	var sub:="%d m"%Game.depth_meters(row.y)
 	if row.done:sub+="  已带回"
 	Ink.text(b,Vector2(left,top+31),sub,19,Ink.Aqua if row.done else Ink.Fog,wide,align)
 
 
 func _side_trip(b:Button)->void:
 	var glow:=b.is_hovered() or selected==4
-	var label:="96 m  晶翼巢" if not rows[4].done else ("已复刻" if Game.s.world.atlas.has("imprint") else "晶翅已入库")
+	var label:="%d m  晶翼巢"%Game.depth_meters(rows[4].y) if not rows[4].done else ("已复刻" if Game.s.world.atlas.has("imprint") else "晶翅已入库")
 	Cast.item(b,Vector2(24,30),"crystal",2.85)
 	Ink.text(b,Vector2(49,38),label,22,Ink.Gold if glow else Ink.Aqua,170)
 	if glow:b.draw_line(Vector2(26,55),Vector2(182,55),Ink.Gold,2)

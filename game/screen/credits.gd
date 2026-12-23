@@ -89,7 +89,7 @@ func _story()->void:
 	slides.append(["序章合成配音","Qwen3-TTS / Vivian",54])
 	slides.append(["游戏引擎","Godot Engine",56,"字体    方舟像素 / Noto Sans CJK"])
 	slides.append(["在%s的第 %d 天，引擎重新亮了起来。"%[Game.s.planet,Game.s.day],
-		"你下潜了 %d 次，最远到达地下 %d 米。"%[Game.s.stats.get("dives",0),Game.s.stats.get("deepest",0)],34,
+		"你下潜了 %d 次，最远到达地下 %d 米。"%[Game.s.stats.get("dives",0),Game.depth_meters(int(Game.s.stats.get("deepest",0)))],34,
 		"有 %d 位客人在这儿吃过一顿热饭。"%Game.s.stats.get("served",0)])
 	slides.append([epilogue,"谢谢你陪我走到这里",45,last])
 	meadow.sky.slides=slides

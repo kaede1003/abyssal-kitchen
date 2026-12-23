@@ -104,7 +104,7 @@ func _ready()->void:
 		var button:=B.key(self,Rect2(117,147+STRIDE*i,456,STRIDE),_choose.bind(i),
 			Layers.NAMES[row.zone]+"  ·  "+Inlays.TASK[row.zone]+"     W / S",_row.bind(i))
 		rows.append(button)
-	B.key(self,Rect2(948,69,306,57),_next_deep,"查找深度超过 100 米的遗迹    Tab",func(b):
+	B.key(self,Rect2(948,69,306,57),_next_deep,"查找深度超过 %d 米的遗迹    Tab"%Game.depth_meters(100),func(b):
 		B.text(b,Vector2(11,38),"深层镶片 ×%d"%deep,22,B.White if b.is_hovered() else B.Gold,295)
 		if b.is_hovered():b.draw_line(Vector2(11,49),Vector2(165,49),B.Gold,2.)
 	).name="Deep"

@@ -385,7 +385,7 @@ func _description(id: String, index: int) -> String:
 	if recipe.level>0 and Shift.Research.discount(Game.s)>0:
 		var terms:="久未采鲜，普通份降价。特制份照常。"
 		var posted:="每份 %d 星币   ·   招牌 %d 星币"%[shift.price(id,false),shift.price(id,true)]
-		return "\n".join([action,"  ".join(needs),terms,posted,"下潜 14 米或带回鲜食，返航后恢复原价。"])+source
+		return "\n".join([action,"  ".join(needs),terms,posted,"下潜 %d 米或带回鲜食，返航后恢复原价。"%Game.depth_meters(14)])+source
 	return "%s\n%s\n招牌优先供应，售价提高 25%%。" % [action, "  ".join(needs)] + source
 
 

@@ -569,8 +569,9 @@ func _bottom() -> void:
 		_meter(249, "载重", Game.weight(), Game.attr("weight"), "kg", Color("ff9c43"))
 		_meter(539, "容积", Game.volume(), Game.attr("volume"), "格", Color("49e0bd"))
 	else:
-		_text("仓库", Rect2(250,596,71,50), 24, PALE, HORIZONTAL_ALIGNMENT_LEFT,3)
-		_text("%d 种" % inventory_types, Rect2(321,598,180,47), 22, MINT, HORIZONTAL_ALIGNMENT_LEFT,3)
+		_text("仓库", Rect2(250,596,104,50), 24, PALE, HORIZONTAL_ALIGNMENT_LEFT,3)
+		var st_w:float=UI.FONT.get_string_size(L10n.t("仓库"),HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
+		_text("%d 种" % inventory_types, Rect2(250 + maxi(68, roundi(st_w) + 14), 598, 180, 47), 22, MINT, HORIZONTAL_ALIGNMENT_LEFT,3)
 	if pages > 1:
 		var top := 642 if underground else 601
 		_text("%d / %d" % [page+1,pages], Rect2(632,top,110,43), 21, PALE, UI.CENTER,3)
