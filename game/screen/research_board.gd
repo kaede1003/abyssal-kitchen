@@ -101,7 +101,6 @@ func _refresh() -> void:
 	var s:=Game.s
 	var id:String=Lab.IDS[selected]
 	var level:=Lab.rank(s,id)
-	var n:=Lab.progress(s)
 	var maxed:=level==Lab.MAX_RANK
 	var choices:=Lab.samples(s)
 	if sample not in choices:sample=""
@@ -123,10 +122,9 @@ func _refresh() -> void:
 		UI.place(panel,badge,Rect2(920,676,126,44))
 		L.label(panel,"已装配",920,676,126,44,21,AQUA if selected<2 else BRASS,UI.CENTER)
 	if not maxed:
-		var ready:bool=n>=Lab.REQUIRED[level] and Game.has(cost)
+		var ready:bool=Game.has(cost)
 		var hint:="研究并装配    Enter\n同舱的原工艺保留，可免费换回。"
-		if n<Lab.REQUIRED[level]:hint="还差 %d 点。首次考察、追猎、私房菜各 2 点。\n最多 24 点，与航灯总数取高。\n每种行星地质首次采获另加 3 点。"%(Lab.REQUIRED[level]-n)
-		elif not ready:hint="还缺  "+Game.cost_text(cost,true)
+		if not ready:hint="还缺  "+Game.cost_text(cost,true)
 		L.action(panel,"Develop",Rect2(1090,666,252,73),Lab.ICONS[id],"研究并装配",_develop.bind(id,level),hint,ready)
 		var tags:=cost.keys()
 		for i in tags.size():_cost(tags[i],cost[tags[i]],450+46*i)
@@ -169,32 +167,14 @@ func _branch(b: Control, i: int) -> void:
 	b.draw_style_box(UI.box(bg,rim,10,2 if is_sel else 1),card)
 	if is_sel or is_hot:
 		b.draw_rect(Rect2(2,12,4,b.size.y-24),tone)
-	UI.Cast.item(b,Vector2(38,52),Lab.ICONS[id],3.4)
-	Ink.text(b,Vector2(72,33),Lab.TITLES[id],22,Ink.White if is_sel else Ink.Fog,162)
+	UI.Cast.item(b,Vector2(42,54),Lab.ICONS[id],3.5)
+	Ink.text(b,Vector2(78,42),Lab.TITLES[id],22,Ink.White if is_sel else Ink.Fog,162)
 	if Lab.active(Game.s,id):
-		Ink.pill(b,Rect2(244,14,84,22),"已装配",tone,13)
+		Ink.pill(b,Rect2(244,18,84,22),"已装配",tone,13)
 	for j in Lab.MAX_RANK:
-		var p:=Vector2(78+j*18,51)
-		L._diamond(b,p,4.6,tone if j<n else Color("c7b28b"))
-	Ink.text(b,Vector2(228,56),"Lv.%d / %d"%[n,Lab.MAX_RANK],14,tone if n>0 else Ink.Fog,100,UI.RIGHT,false)
-	var track:=Rect2(72,81,256,11)
-	b.draw_style_box(UI.box(Color("e2cfa9"),Color("8a663d"),5,1),track)
-	if n>=Lab.MAX_RANK:
-		Ink.text(b,Vector2(72,75),"研究进度",13,STEEL,92,HORIZONTAL_ALIGNMENT_LEFT,false)
-		Ink.text(b,Vector2(168,75),"满级",13,AQUA,160,UI.RIGHT,false)
-		b.draw_style_box(UI.box(AQUA,Color.TRANSPARENT,4,0),Rect2(track.position+Vector2(2,2),track.size-Vector2(4,4)))
-	else:
-		var prog:=Lab.progress(Game.s)
-		var req:=maxi(1,int(Lab.REQUIRED[n]))
-		var ready:=prog>=req
-		var ratio:=clampf(float(prog)/float(req),0.0,1.0)
-		var fill_col:=AQUA if ready else Ink.Gold
-		var val_txt:="%d / %d  已达标"%[prog,req] if ready else "%d / %d"%[prog,req]
-		Ink.text(b,Vector2(72,75),"研究进度",13,STEEL,92,HORIZONTAL_ALIGNMENT_LEFT,false)
-		Ink.text(b,Vector2(168,75),val_txt,13,fill_col,160,UI.RIGHT,false)
-		if ratio>0.0:
-			var fw:=maxf(4.0,(track.size.x-4.0)*ratio)
-			b.draw_style_box(UI.box(fill_col,Color.TRANSPARENT,4,0),Rect2(track.position+Vector2(2,2),Vector2(fw,track.size.y-4.0)))
+		var p:=Vector2(84+j*18,69)
+		L._diamond(b,p,4.8,tone if j<n else Color("c7b28b"))
+	Ink.text(b,Vector2(228,74),"Lv.%d / %d"%[n,Lab.MAX_RANK],15,tone if n>0 else Ink.Fog,100,UI.RIGHT,false)
 
 
 func _blueprint() -> void:
@@ -231,16 +211,14 @@ func _draw() -> void:
 	var tone:=AQUA if selected<2 else BRASS
 	UI.Cast.item(self,Vector2(961,206),Lab.ICONS[id],6)
 	Ink.text(self,Vector2(1030,196),Lab.TITLES[id],32,Ink.White,327)
-	var stage:="尚未研究" if level==0 else ("已达满级" if level==Lab.MAX_RANK else "%d 级"%level)
+	var stage:="未安装" if level==0 else ("已达满级" if level==Lab.MAX_RANK else "%d 级"%level)
 	Ink.text(self,Vector2(1032,235),stage,22,tone,314)
 	var note:String=["加速破岩，仍需对应钻头。","氧气瓶和货舱同步扩容。","鲜货入汤、烤蟹或蟹串，另收小费。","现采月白蚌或焰心果入菜，另收小费。"][selected]
 	Ink.text(self,Vector2(918,289),note,21,Ink.Fog,430)
 	var next:=mini(level+1,Lab.MAX_RANK)
 	Ink.text(self,Vector2(918,340),_effect(id,next),23,tone,433)
 	if level<Lab.MAX_RANK:
-		var need:=int(Lab.REQUIRED[level])-Lab.progress(Game.s)
-		var gate:="研究还差 %d 点"%need if need>0 else "研究条件已达成"
-		Ink.text(self,Vector2(918,402),"升至 %d 级  "%next+gate,21,Ink.Pink if need>0 else Ink.White,438)
+		Ink.text(self,Vector2(918,402),"升至 %d 级"%next,22,Ink.White,438)
 	else:
 		Ink.text(self,Vector2(918,402),"本项工艺已达最高等级",21,Ink.White,438)
 		var center:=Vector2(1125,550)

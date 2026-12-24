@@ -385,16 +385,16 @@ static func render(camp) -> void:
 		var open_btn := Ink.key(hud, Rect2(880, 694, 212, 86), camp._open_restaurant_check, open_tip, func(b: Button):
 			var pressed := b.button_pressed
 			var hot := b.is_hovered()
-			var bg := Color("154841") if pressed else (Color("25766b") if hot else Color("1d5e55"))
-			var rim := Color("94ded0") if hot else Color("3e8276")
-			var st := UI.box(bg, rim, 10, 1, 1 if pressed else 2)
+			var bg := Color("e2be7d") if pressed else (Color("fae2b2") if hot else Color("f3d59c"))
+			var rim := Color("c9842c") if hot else Color("a87434")
+			var st := UI.box(bg, rim, 10, 2 if hot else 1, 1 if pressed else 2)
 			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
 			if not pressed:
-				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("b8f4e842"), 1.0)
+				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("fff9e899"), 1.0)
 			var dy := 1.5 if pressed else 0.0
-			Ink.text(b, Vector2(10, 17 + dy), "N", 12, Color("cdeee7cc"), 42, HORIZONTAL_ALIGNMENT_LEFT, false)
+			Ink.text(b, Vector2(10, 17 + dy), "N", 12, Color("6e4a24cc"), 42, HORIZONTAL_ALIGNMENT_LEFT, false)
 			UI.Cast.item(b, Vector2(46, 46 + dy), "dinner", 2.95)
-			Ink.text(b, Vector2(68, 53 + dy), open_label, 22, Color("ffffff") if hot else Color("fff6e2"), 132, UI.CENTER, false)
+			Ink.text(b, Vector2(68, 53 + dy), open_label, 22, Color("4a280a") if hot else Color("2b1b0e"), 132, UI.CENTER, false)
 		)
 		open_btn.name = "OpenShop"
 		UI.swatch(hud, Rect2(1102, 700, 1, 74), Color("8a664258"))
@@ -404,16 +404,16 @@ static func render(camp) -> void:
 		var dive_btn := Ink.key(hud, Rect2(1114, 694, 288, 86), camp._primary, dig_tip, func(b: Button):
 			var pressed := b.button_pressed
 			var hot := b.is_hovered()
-			var bg := Color("7e4017") if pressed else (Color("b9662c") if hot else Color("9f5422"))
-			var rim := Color("f8d486") if hot else Color("6e3916")
-			var st := UI.box(bg, rim, 10, 1, 1 if pressed else 2)
+			var bg := Color("d89235") if pressed else (Color("f6be68") if hot else Color("ecaa4d"))
+			var rim := Color("b0691c") if hot else Color("8f5518")
+			var st := UI.box(bg, rim, 10, 2 if hot else 1, 1 if pressed else 2)
 			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
 			if not pressed:
-				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("ffebc052"), 1.0)
+				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("fff6daaa"), 1.0)
 			var dy := 1.5 if pressed else 0.0
-			Ink.text(b, Vector2(10, 17 + dy), "Enter", 12, Color("f5ddb4cc"), 54, HORIZONTAL_ALIGNMENT_LEFT, false)
+			Ink.text(b, Vector2(10, 17 + dy), "Enter", 12, Color("522d0ecc"), 54, HORIZONTAL_ALIGNMENT_LEFT, false)
 			UI.Cast.item(b, Vector2(56, 46 + dy), "drill", 3.15 if hot else 3.0)
-			Ink.text(b, Vector2(82, 54 + dy), "在此下井", 25, Color("ffffff") if hot else Color("fff8e8"), 186, UI.CENTER, false)
+			Ink.text(b, Vector2(82, 54 + dy), "在此下井", 25, Color("1a0d04") if hot else Color("241307"), 186, UI.CENTER, false)
 		)
 		dive_btn.name = "DiveBtn"
 	else:
@@ -422,15 +422,15 @@ static func render(camp) -> void:
 		var open_ev := Ink.key(hud, Rect2(882, 694, 518, 86), camp._primary, open_tip, func(b: Button):
 			var pressed := b.button_pressed
 			var hot := b.is_hovered()
-			var bg := Color("154841") if pressed else (Color("25766b") if hot else Color("1d5e55"))
-			var rim := Color("94ded0") if hot else Color("3e8276")
-			var st := UI.box(bg, rim, 10, 1, 1 if pressed else 2)
+			var bg := Color("e2be7d") if pressed else (Color("fae2b2") if hot else Color("f3d59c"))
+			var rim := Color("c9842c") if hot else Color("a87434")
+			var st := UI.box(bg, rim, 10, 2 if hot else 1, 1 if pressed else 2)
 			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
 			if not pressed:
-				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("b8f4e842"), 1.0)
+				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("fff9e899"), 1.0)
 			var dy := 1.5 if pressed else 0.0
-			Ink.text(b, Vector2(12, 17 + dy), "Enter", 12, Color("cdeee7cc"), 54, HORIZONTAL_ALIGNMENT_LEFT, false)
+			Ink.text(b, Vector2(12, 17 + dy), "Enter", 12, Color("6e4a24cc"), 54, HORIZONTAL_ALIGNMENT_LEFT, false)
 			UI.Cast.item(b, Vector2(174, 46 + dy), "dinner", 3.1)
-			Ink.text(b, Vector2(198, 54 + dy), act, 25, Color("ffffff") if hot else Color("fff6e2"), 200, UI.CENTER, false)
+			Ink.text(b, Vector2(198, 54 + dy), act, 25, Color("4a280a") if hot else Color("2b1b0e"), 200, UI.CENTER, false)
 		)
 		open_ev.name = "OpenShop"

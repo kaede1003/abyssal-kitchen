@@ -139,7 +139,7 @@ static func develop(game, id: String, from_rank: int, sample:="") -> bool:
 	var s: Dictionary=game.s
 	if s.phase!="base" or from_rank!=rank(s,id):return false
 	var cost := quote(s,id,sample)
-	if cost.is_empty() or progress(s)<REQUIRED[from_rank] or not game.pay(cost):return false
+	if cost.is_empty() or not game.pay(cost):return false
 	record(s)
 	var book := _book(s)
 	if not book.has("levels"):book.levels={}

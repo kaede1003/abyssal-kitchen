@@ -32,7 +32,7 @@ const RECIPES := {
 	"bread": {"name":"应急烤饼","cost":{},"price":4,"level":0},
 }
 const ATTRS := {
-	"rope":[24,42,62,84], "oxygen":[150,220,300,400], "hp":[100,135,170,210],
+	"rope":[24,42,62,84], "oxygen":[150,240,340,460], "hp":[100,135,170,210],
 	"weight":[32,48,64,86],"volume":[24,36,48,60],"drill":[1.0,1.5,2.1,3.0],
 	"blade":[15,24,34,46],"pulse":[9,15,22,30],
 }
@@ -41,11 +41,11 @@ const GEAR := {
 		{"credits":55,"stone":2,"ore":1},
 		{"credits":115,"ore":2,"crystal":1},
 		{"credits":225,"chip":1,"crystal":3}]],
-	"oxygen": ["氧气瓶", "提升储量，降低深层额外耗氧。", [
+	"oxygen": ["氧气瓶", "提升储量，大幅降低深层地压耗氧。", [
 		{"credits":45,"stone":1,"ore":1},
 		{"credits":95,"ore":2,"crystal":1},
 		{"credits":165,"chip":1,"ore":3}]],
-	"drill": ["冲击钻", "加快凿岩速度，节省氧气。", [
+	"drill": ["冲击钻", "加快凿岩与横向钻速，节省氧气。", [
 		{"credits":55,"ore":2}, {"credits":105,"ore":2,"crystal":2}, {"credits":195,"chip":1,"crystal":3}]],
 	"pack": ["折叠背包", "同时提升载重和容积。", [
 		{"credits":50,"stone":2}, {"credits":110,"stone":2,"ore":2}, {"credits":170,"chip":1,"ore":2}]],

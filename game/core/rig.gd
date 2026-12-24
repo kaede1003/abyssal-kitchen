@@ -88,18 +88,25 @@ static func effective(s:Dictionary,i:int)->int:
 	return lv
 
 
-static func extra_rope(s:Dictionary)->int:
-	return LENGTH[effective(s,1)]
+const LATERAL_DRILL := [0, 20, 38, 55]
+const FLANK_DRILL := [0, 10, 18, 28]
+const OXYGEN_RELIEF := [0, 18, 34, 50]
+const WIND_GLIDE := [0, 10, 18, 27]
+const WIND_AIR_SAVE := [0, 10, 20, 30]
+
+
+static func extra_rope(_s:Dictionary)->int:
+	return 0
 
 
 static func cutter(s:Dictionary,aim:Vector2)->float:
 	if absf(aim.x)<=absf(aim.y):return 1.
-	return 1.+.01*CUT[effective(s,0)]
+	var lv := clampi(int(s.get("gear",{}).get("drill",1))-1,0,3)
+	return 1.+.01*float(LATERAL_DRILL[lv])
 
 
-static func regulator(s:Dictionary,depth:int)->float:
-	if depth<=100:return 1.
-	return 1.-.01*SAVING[effective(s,2)]
+static func regulator(_s:Dictionary,_depth:int)->float:
+	return 1.
 
 
 static func route_bonus(s:Dictionary,i:int,preview:=-1)->int:
@@ -110,16 +117,21 @@ static func route_bonus(s:Dictionary,i:int,preview:=-1)->int:
 
 
 static func flank_cutter(s:Dictionary,aim:Vector2,kind:String,offset:int)->float:
-	if absi(offset)<FLANK or absf(aim.x)<=absf(aim.y) or kind not in Assay.ROCK:return 1.
-	return 1.+.01*route_bonus(s,0)
+	if not gulf(s) or absi(offset)<FLANK or absf(aim.x)<=absf(aim.y) or kind not in Assay.ROCK:return 1.
+	var lv := clampi(int(s.get("gear",{}).get("drill",1))-1,0,3)
+	return 1.+.01*float(FLANK_DRILL[lv])
 
 
 static func wind_speed(s:Dictionary)->float:
-	return 1.+.01*route_bonus(s,1)
+	if not gulf(s):return 1.
+	var lv := clampi(int(s.get("gear",{}).get("rope",1))-1,0,3)
+	return 1.+.01*float(WIND_GLIDE[lv])
 
 
 static func wind_air(s:Dictionary)->float:
-	return 1.-.01*route_bonus(s,2)
+	if not gulf(s):return 1.
+	var lv := clampi(int(s.get("gear",{}).get("oxygen",1))-1,0,3)
+	return 1.-.01*float(WIND_AIR_SAVE[lv])
 
 
 static func valid(s:Dictionary)->bool:

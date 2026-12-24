@@ -121,7 +121,7 @@ static func collect(game,dinner:=false)->void:
 	for key in found:
 		marks.get_or_add(key,s.day)
 		if key.begins_with("law/") and not s.get("discoveries",{}).has(key):
-			game.log_line("首次记录行星地质 · 舰载工艺 +3")
+			game.log_line("首次记录行星地质")
 		s.get_or_add("discoveries",{}).get_or_add(key,s.seed_id)
 	if s.mode=="story":
 		for i in size(s):

@@ -23,7 +23,6 @@ const Gear = preload("res://game/world/arsenal.gd")
 const Gems = Gear.Gems
 const Freight = preload("res://game/core/freight.gd")
 const Research = preload("res://game/core/research.gd")
-const RigBench = preload("res://game/screen/rig_bench.gd")
 const Strata = preload("res://game/core/strata.gd")
 
 const TEX_PARCH_PANEL: Texture2D = preload("res://game/art/v23/ui/parchment_panel.png")
@@ -385,13 +384,10 @@ func handle_back() -> bool:
 		return true
 	if not is_instance_valid(confirm):
 		return false
-	var rig := confirm is RigBench
 	remove_child(confirm)
 	confirm.queue_free()
 	confirm = null
 	frame.show()
-	if rig:
-		_refresh()
 	return true
 
 
@@ -401,8 +397,6 @@ func key_pressed(code: Key) -> void:
 			_close_fuel_modal()
 		return
 	if is_instance_valid(confirm):
-		if confirm is RigBench:
-			confirm.key_pressed(code)
 		return
 	if code >= KEY_1 and code <= KEY_5:
 		select(code - KEY_1)
@@ -420,10 +414,10 @@ func key_pressed(code: Key) -> void:
 		_open("chef")
 	elif code == KEY_U and Outfit.enabled(Game.s):
 		_open("protection")
-	elif code == KEY_T and page == 0 and Research.available(Game.s):
+	elif code == KEY_6 and bool(Game.s.world.get("journey", false)):
+		_open("life_support")
+	elif code == KEY_T and Research.available(Game.s):
 		_open("research")
-	elif code == KEY_G and page == 0:
-		_rig()
 	elif code == KEY_M and page == 3 and Game.s.world.has("atlas"):
 		_open("district")
 	elif code == KEY_F and page == 4:
@@ -446,6 +440,7 @@ func open(tab_id: String = "equipment") -> void:
 		"dock", "ship", "repair": select(3)
 		"journal", "log", "quest": select(4)
 		"protection": _open("protection")
+		"life_support", "battle", "combat": _open("life_support")
 		_: select(0)
 
 
@@ -533,15 +528,22 @@ func _refresh(offset := Vector2.ZERO) -> void:
 			Ink.backplate(frame, Rect2(944, 196, 456, 590), 0.94)
 
 	var has_prot := Outfit.enabled(Game.s)
-	var step := 164 if has_prot else 186
-	var tab_w := 154 if has_prot else 174
+	var has_battle := bool(Game.s.world.get("journey", false))
+	var total_tabs := NAV.size() + int(has_prot) + int(has_battle)
+	var step := 172 if total_tabs >= 7 else (176 if total_tabs == 6 else 186)
+	var tab_w := 162 if total_tabs >= 7 else (166 if total_tabs == 6 else 174)
 	for i in NAV.size():
 		var b := L.tab(frame, Rect2(EDGE - 12 + i * step, 31, tab_w, 68), SYMBOLS[i], NAV[i], select.bind(i), "%s    %d" % [NAV[i], i + 1], page == i)
 		b.name = "Tab_%d" % i
 		b.mark = (i == 4 and Game.s.new_quest) or (i == 3 and Game.can_leave() and page != 3)
+	var slot_i := NAV.size()
 	if has_prot:
-		var pb := L.tab(frame, Rect2(EDGE - 12 + 5 * step, 31, tab_w, 68), "armor", "防护", _open.bind("protection"), "深井防护    U", false)
+		var pb := L.tab(frame, Rect2(EDGE - 12 + slot_i * step, 31, tab_w, 68), "armor", "防护", _open.bind("protection"), "深井防护    U", false)
 		pb.name = "Tab_5"
+		slot_i += 1
+	if has_battle:
+		var bb := L.tab(frame, Rect2(EDGE - 12 + slot_i * step, 31, tab_w, 68), "blade", "战备", _open.bind("life_support"), "长途战备    6", false)
+		bb.name = "Tab_6"
 	Dial.key(frame, "close", Rect2(1320, 29, 70, 72), closed.emit, "关闭    Esc", "", "plain", 1.35)
 
 	var content := UI.layer(frame)
@@ -620,32 +622,20 @@ func _story_chapters(s: Dictionary) -> Array:
 	var s2_pct := Strata.stratum_pct(s, 2)
 	var s3_pct := Strata.stratum_pct(s, 3)
 	var s4_pct := Strata.stratum_pct(s, 4)
-	var exp_word := L10n.t("探索")
 
 	var ch1_done := story_done or (Game.story_quest_done("story_s1_survey") and Game.story_quest_done("story_rope_lv2")) or rope_lv >= 2
-	var ch1_ratio := clampf(float(s1_pct) / 100.0, 0.0, 1.0)
-	var ch1_sub := "S1 %s  %d%% / 100%%" % [exp_word, s1_pct]
-
 	var ch2_open := ch1_done or deepest_m >= 260 or s2_pct > 0
 	var ch2_done := story_done or (Game.story_quest_done("story_s2_caverns") and Game.story_quest_done("story_rope_lv3")) or rope_lv >= 3 or boss_dead
-	var ch2_ratio := clampf(float(s2_pct) / 100.0, 0.0, 1.0)
-	var ch2_sub := "S2 %s  %d%% / 100%%" % [exp_word, s2_pct]
-
 	var ch3_open := ch2_done or deepest_m >= 650 or s3_pct > 0 or boss_dead
 	var ch3_done := story_done or (Game.story_quest_done("story_rope_lv4") and clues >= 3) or boss_dead
-	var ch3_ratio := clampf(float(s3_pct) / 100.0, 0.0, 1.0)
-	var ch3_sub := "S3 %s  %d%% / 100%%" % [exp_word, s3_pct]
-
 	var ch4_open := ch3_done or deepest_m >= 1150 or s4_pct > 0 or repaired >= 2 or Game.can_leave()
 	var ch4_done := story_done
-	var ch4_ratio := clampf(float(s4_pct) / 100.0, 0.0, 1.0)
-	var ch4_sub := "S4 %s  %d%% / 100%%" % [exp_word, s4_pct]
 
 	return [
-		{"num": "01", "title": "第一章 · 表层勘探", "sub": ch1_sub, "state": "done" if ch1_done else "active", "ratio": ch1_ratio},
-		{"num": "02", "title": "第二章 · 深渊绞盘", "sub": ch2_sub, "state": "done" if ch2_done else ("active" if ch2_open else "locked"), "ratio": ch2_ratio},
-		{"num": "03", "title": "第三章 · 古门圣殿", "sub": ch3_sub, "state": "done" if ch3_done else ("active" if ch3_open else "locked"), "ratio": ch3_ratio},
-		{"num": "04", "title": "第四章 · 重燃启航", "sub": ch4_sub, "state": "done" if ch4_done else ("active" if ch4_open else "locked"), "ratio": ch4_ratio},
+		{"num": "01", "title": "表层勘探", "pct": s1_pct, "state": "done" if ch1_done else "active", "ratio": clampf(float(s1_pct) / 100.0, 0.0, 1.0)},
+		{"num": "02", "title": "深渊绞盘", "pct": s2_pct, "state": "done" if ch2_done else ("active" if ch2_open else "locked"), "ratio": clampf(float(s2_pct) / 100.0, 0.0, 1.0)},
+		{"num": "03", "title": "古门圣殿", "pct": s3_pct, "state": "done" if ch3_done else ("active" if ch3_open else "locked"), "ratio": clampf(float(s3_pct) / 100.0, 0.0, 1.0)},
+		{"num": "04", "title": "重燃启航", "pct": s4_pct, "state": "done" if ch4_done else ("active" if ch4_open else "locked"), "ratio": clampf(float(s4_pct) / 100.0, 0.0, 1.0)},
 	]
 
 
@@ -683,52 +673,70 @@ func _character_profile(host: Control) -> void:
 			var fill_w := maxf(6.0, (bar.size.x - 4.0) * float(exp_pct) / 100.0)
 			left.draw_style_box(_parch_box(INK_TEAL, Color.TRANSPARENT, 3, 0), Rect2(bar.position.x + 2.0, bar.position.y + 2.0, fill_w, bar.size.y - 4.0))
 
-		# 4 Illustrated Story Chapter Map Banner Strips (each 388x112, inset cleanly from bottom vines!)
+		# 4 Illustrated Story Chapter Map Banner Strips — each banner itself lights up left-to-right!
 		for ci in chapters.size():
 			var ch: Dictionary = chapters[ci]
 			var st_kind: String = ch.state
 			var is_done := st_kind == "done"
 			var is_active := st_kind == "active"
 			var is_locked := st_kind == "locked"
+			var pct := clampi(int(ch.pct), 0, 100)
+			var ratio := clampf(float(pct) / 100.0, 0.0, 1.0)
 			var cy := 148.0 + float(ci) * 119.0
 			var card_r := Rect2(28.0, cy, 388.0, 111.0)
 			var rim_col := INK_OCHRE if is_active else (INK_TEAL if is_done else SEPIA_SOFT)
 			var card_bg := PARCH_LIGHT if not is_locked else PARCH_MID
 			left.draw_style_box(_parch_box(card_bg, rim_col, 8, 2 if is_active else 1), card_r)
 
-			# Top Watercolor Map Banner Illustration (380x76, exact 5:1 banner aspect!)
+			# Banner Progress Bar: dimmed unlit full artwork + full-brightness lit left region
 			var art_r := Rect2(32.0, cy + 4.0, 380.0, 76.0)
-			var art_mod := Color(0.84, 0.78, 0.68, 0.56) if is_locked else Color.WHITE
-			left.draw_texture_rect(TEX_STORY_BANNERS[ci], art_r, false, art_mod)
-			if is_locked:
-				left.draw_rect(art_r, Color("efe2c4", 0.34))
-			left.draw_rect(art_r, Color(SEPIA_RIM, 0.65), false, 1.0)
+			var tex: Texture2D = TEX_STORY_BANNERS[ci]
+			var tsz := tex.get_size()
+			var dim_mod := Color(0.46, 0.41, 0.35, 0.90) if is_locked else Color(0.54, 0.49, 0.42, 1.0)
+			left.draw_texture_rect(tex, art_r, false, dim_mod)
+			left.draw_rect(art_r, Color("1f150c", 0.38 if not is_locked else 0.46))
+
+			if ratio > 0.0:
+				var lit_w := clampf(art_r.size.x * ratio, 0.0, art_r.size.x)
+				left.draw_texture_rect_region(tex, Rect2(art_r.position.x, art_r.position.y, lit_w, art_r.size.y), Rect2(0.0, 0.0, tsz.x * ratio, tsz.y), Color(1.06, 1.04, 1.0, 1.0))
+				left.draw_rect(Rect2(art_r.position.x, art_r.position.y, lit_w, 2.5), Color("fff5d6", 0.24))
+				if ratio < 0.995:
+					var fx := art_r.position.x + lit_w
+					left.draw_rect(Rect2(maxf(art_r.position.x, fx - 8.0), art_r.position.y, minf(8.0, lit_w), art_r.size.y), Color("ffdc7d", 0.24))
+					left.draw_line(Vector2(fx, art_r.position.y), Vector2(fx, art_r.end.y), Color("ffe492", 0.95) if not is_done else Color("7ce8d6", 0.95), 2.0, true)
+
+			# Right-side readability vignette behind bold percentage
+			for vi in 4:
+				var vx := art_r.end.x - 92.0 + float(vi) * 23.0
+				var va := lerpf(0.08, 0.54, float(vi) / 3.0)
+				left.draw_rect(Rect2(vx, art_r.position.y, 23.5, art_r.size.y), Color("1a1008", va))
+
+			left.draw_rect(art_r, Color(SEPIA_RIM, 0.72), false, 1.2)
 
 			# Subtle Chapter Numeral Tag in Top-Left corner of banner
 			var num_r := Rect2(art_r.position.x + 6.0, art_r.position.y + 6.0, 30.0, 18.0)
 			left.draw_style_box(_parch_box(Color("2b1b0e", 0.78 if not is_locked else 0.50), Color("d6a45c", 0.85), 5, 1), num_r)
 			Ink.text(left, Vector2(num_r.position.x, num_r.position.y + 13.0), ch.num, 11, CREAM_TEXT, num_r.size.x, UI.CENTER, false)
 
-			# Crisp thin progress meter along bottom of artwork
-			var meter_r := Rect2(art_r.position.x, art_r.end.y - 4.0, art_r.size.x, 4.0)
-			left.draw_rect(meter_r, Color("2b1b0e", 0.42))
-			var ratio := float(ch.ratio)
-			if ratio > 0.0:
-				var mcol := INK_TEAL if is_done else GOLD_BTN
-				left.draw_rect(Rect2(meter_r.position, Vector2(meter_r.size.x * ratio, meter_r.size.y)), mcol)
+			# Bold rightmost percentage overlay on banner
+			var pct_txt := "%d%%" % pct
+			var pct_pos := Vector2(art_r.end.x - 98.0, art_r.position.y + 47.0).round()
+			var pct_col := Color("96f2df") if is_done else (Color("fff7df") if pct > 0 else Color("dfd3bc", 0.88))
+			left.draw_string_outline(UI.FONT, pct_pos, pct_txt, UI.RIGHT, 86.0, 24, 5, Color("1a0f06f0"))
+			left.draw_string(UI.FONT, pct_pos, pct_txt, UI.RIGHT, 86.0, 24, pct_col)
+			left.draw_string(UI.FONT, pct_pos + Vector2(0.8, 0.0), pct_txt, UI.RIGHT, 86.0, 24, pct_col)
 
 			# Clean Warm Parchment Footer Ribbon beneath artwork
 			var rib_r := Rect2(32.0, cy + 80.0, 380.0, 27.0)
 			left.draw_rect(rib_r, PARCH_LIGHT if not is_locked else PARCH_DARK)
-			Ink.text(left, Vector2(38.0, cy + 98.5), ch.title, 13, INK_DARK if not is_locked else INK_WALNUT, 134.0, HORIZONTAL_ALIGNMENT_LEFT, false)
-			Ink.text(left, Vector2(174.0, cy + 98.0), ch.sub, 12, INK_WALNUT, 164.0, UI.RIGHT, false)
+			Ink.text(left, Vector2(38.0, cy + 98.5), ch.title, 15, INK_DARK if not is_locked else INK_WALNUT, 296.0, HORIZONTAL_ALIGNMENT_LEFT, false)
 
 			var badge_txt := "已完成" if is_done else ("进行中" if is_active else "未解锁")
 			var badge_col := INK_TEAL if is_done else (INK_OCHRE if is_active else SEPIA_SOFT)
 			_parch_pill(left, Rect2(344.0, cy + 83.5, 62.0, 20.0), badge_txt, badge_col, 11, 0.16)
 	)
 
-	# === Column 2 (Center, 432x666): Live Animated Chef Showcase (NO crossed-out style pill!) ===
+	# === Column 2 (Center, 432x666): Live Animated Chef Showcase ===
 	var center_hdr := UI.layer(host, Rect2(498, 120, 432, 64))
 	center_hdr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	center_hdr.draw.connect(func():
@@ -744,23 +752,7 @@ func _character_profile(host: Control) -> void:
 	UI.place(host, stage, Rect2(498, 180, 432, 404))
 	stage.trigger_wave()
 
-	L.link(host, "Outfit", Rect2(546, 602, 336, 56), "cook", "更换造型", _open.bind("outfit"), "前往造型工坊更换机壳、帽子与表情    O", Ink.Gold, 21)
-
-	var extra_links: Array = []
-	if Research.available(s):
-		extra_links.append(["Research", "chip", "舰载工艺", _open.bind("research"), "工艺研究    T", Ink.Aqua])
-	if RigBench.Rig.enabled(s):
-		extra_links.append(["RigBench", "relic", "深井改装", _rig, "深井改装    G", Ink.Gold])
-	if extra_links.size() == 2:
-		L.link(host, extra_links[0][0], Rect2(534, 670, 174, 58), extra_links[0][1], extra_links[0][2], extra_links[0][3], extra_links[0][4], extra_links[0][5], 18)
-		L.link(host, extra_links[1][0], Rect2(720, 670, 174, 58), extra_links[1][1], extra_links[1][2], extra_links[1][3], extra_links[1][4], extra_links[1][5], 18)
-	elif extra_links.size() == 1:
-		L.link(host, extra_links[0][0], Rect2(546, 670, 336, 58), extra_links[0][1], extra_links[0][2], extra_links[0][3], extra_links[0][4], extra_links[0][5], 20)
-	else:
-		var foot_note := UI.layer(host, Rect2(498, 676, 432, 54))
-		foot_note.draw.connect(func():
-			Ink.text(foot_note, Vector2(36, 34), "当前造型 #%02d / 96  ·  随时免费更换外观" % (look + 1), 15, INK_WALNUT, 360, UI.CENTER, false)
-		)
+	L.link(host, "Outfit", Rect2(546, 614, 336, 58), "cook", "更换造型", _open.bind("outfit"), "前往造型工坊更换机壳、帽子与表情    O", Ink.Gold, 21)
 
 	# === Column 3 (Right, 456x666): Main & Spare Long Horizontal Weapon Bars + Gem Sockets (图3) ===
 	var main_w := str(s.weapon)
@@ -1020,17 +1012,6 @@ func _upgrade(id: String) -> void:
 	_submit(Game.upgrade(id))
 
 
-func _rig() -> void:
-	if is_instance_valid(confirm) or not RigBench.Rig.enabled(Game.s):
-		return
-	var bench := RigBench.new()
-	confirm = bench
-	frame.hide()
-	bench.closed.connect(handle_back)
-	UI.place(self, bench, UI.RECT, Control.MOUSE_FILTER_STOP)
-	Sound.fx("open")
-
-
 func _armory() -> void:
 	_open("chef")
 
@@ -1193,8 +1174,7 @@ func _dock(host: Control) -> void:
 			active_bg.draw_style_box(_parch_box(PARCH_LIGHT, Color("b86714"), 10, 1), Rect2(26, ay, 508, 118))
 	)
 
-	L.label(host, s.ship_name, 126, 148, 250, 54, 30)
-	L.label(host, "%d / 3" % int(s.repaired), 382, 150, 132, 52, 25, Ink.Aqua, UI.RIGHT)
+	L.label(host, s.ship_name, 126, 148, 388, 54, 30)
 
 	for i in C.REPAIRS.size():
 		var job: Array = Game.repair_job(i)
@@ -1223,10 +1203,14 @@ func _dock(host: Control) -> void:
 		if i + 1 < C.REPAIRS.size():
 			L.rule(host, 76, y + 116, 488)
 
-	# ONLY Hangar shortcut at bottom-left, inset cleanly clear of bottom-left filigree (Restock REMOVED!)
-	L.link(host, "Hangar", Rect2(96, 678, 250, 64), "ship", "换舰与防护", _open.bind("hangar"), "前往停机坪    V")
+	# Bottom-left shortcuts: Hangar + 舰载工艺 (relocated from 角色)
+	if Research.available(s):
+		L.link(host, "Hangar", Rect2(76, 678, 236, 64), "ship", "换舰与防护", _open.bind("hangar"), "前往停机坪    V")
+		L.link(host, "Research", Rect2(328, 678, 236, 64), "chip", "舰载工艺", _open.bind("research"), "舰载工艺    T", Ink.Aqua)
+	else:
+		L.link(host, "Hangar", Rect2(96, 678, 250, 64), "ship", "换舰与防护", _open.bind("hangar"), "前往停机坪    V")
 
-	# === Right Column (616..1400, 784x666): Expanded Ship Preview, Discrete Fuel Cells & Launch CTA ===
+	# === Right Column (616..1400, 784x666): Ship Preview, Hull Repairs, Fuel Cells & Launch CTA ===
 	var box := Rect2(616, 120, 784, 666)
 	var ship_tex: Texture2D = Hulls.V23_SHIPS[Hulls.selected()]
 	var ready := Game.can_leave()
@@ -1237,39 +1221,38 @@ func _dock(host: Control) -> void:
 	stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	stage.draw.connect(func():
 		var cx := box.size.x * 0.5
-		Ink.text(stage, Vector2(64, 40), s.ship_name, 26, INK_DARK, box.size.x - 128, UI.CENTER, false)
-		Ink.text(stage, Vector2(64, 66), "%s  ·  第 %d 站" % [s.planet, int(s.visited)], 15, INK_WALNUT, box.size.x - 128, UI.CENTER, false)
+		Ink.text(stage, Vector2(64, 62), s.ship_name, 26, INK_DARK, box.size.x - 128, UI.CENTER, false)
+		Ink.text(stage, Vector2(64, 88), "%s  ·  第 %d 站" % [s.planet, int(s.visited)], 15, INK_WALNUT, box.size.x - 128, UI.CENTER, false)
 
 		# Warm Parchment Drafting Pad & Ship Hull Illustration
-		stage.draw_set_transform(Vector2(cx, 266.0), 0.0, Vector2(1.0, 0.16))
+		stage.draw_set_transform(Vector2(cx, 304.0), 0.0, Vector2(1.0, 0.16))
 		stage.draw_circle(Vector2.ZERO, 210.0, Color("c4a678", 0.28), true, -1, true)
 		stage.draw_arc(Vector2.ZERO, 206.0, 0.0, TAU, 72, INK_TEAL if ready else INK_OCHRE, 2.6, true)
 		stage.draw_arc(Vector2.ZERO, 166.0, 0.0, TAU, 56, Color(SEPIA_SOFT, 0.45), 1.4, true)
 		stage.draw_set_transform_matrix(Transform2D.IDENTITY)
 
-		var dst := Rect2(130, 80, box.size.x - 260, 194)
+		var dst := Rect2(108, 102, box.size.x - 216, 222)
 		var sz := ship_tex.get_size()
 		var sc := minf(dst.size.x / sz.x, dst.size.y / sz.y)
 		var draw_sz := sz * sc
 		stage.draw_texture_rect(ship_tex, Rect2(dst.get_center() - draw_sz * 0.5, draw_sz), false)
 
-		stage.draw_rect(Rect2(44, 296, box.size.x - 88, 1.5), Color(SEPIA_SOFT, 0.50))
+		stage.draw_rect(Rect2(44, 340, box.size.x - 88, 1.5), Color(SEPIA_SOFT, 0.50))
 
 		# Row 1: 船体修复 X / 3 (3 discrete segmented cells)
-		var r1_y := 316.0
+		var r1_y := 366.0
 		Ink.text(stage, Vector2(48, r1_y + 18), "船体修复", 18, INK_WALNUT, 160, HORIZONTAL_ALIGNMENT_LEFT, false)
 		Ink.text(stage, Vector2(540, r1_y + 18), "%d / 3" % int(s.repaired), 18, INK_TEAL if int(s.repaired) >= 3 else INK_OCHRE, 196, UI.RIGHT, false)
 		var seg3_gap := 10.0
 		var seg3_w := (688.0 - seg3_gap * 2.0) / 3.0
 		for k in 3:
-			var sr := Rect2(48.0 + float(k) * (seg3_w + seg3_gap), r1_y + 30.0, seg3_w, 18.0)
+			var sr := Rect2(48.0 + float(k) * (seg3_w + seg3_gap), r1_y + 30.0, seg3_w, 20.0)
 			var filled := k < int(s.repaired)
 			stage.draw_style_box(_parch_box(INK_TEAL if filled else PARCH_DARK, SEPIA_RIM if filled else SEPIA_SOFT, 4, 1), sr)
 
-		# Row 2: 航行燃料 X / max_fuel — DISCRETE FUEL CELLS (格子) + Min-Fuel Notch + '+' Button beside!
-		var r2_y := 390.0
-		Ink.text(stage, Vector2(48, r2_y + 18), "航行燃料", 18, INK_WALNUT, 138, HORIZONTAL_ALIGNMENT_LEFT, false)
-		Ink.text(stage, Vector2(198, r2_y + 18), "最低航耗 %d 格" % min_fuel, 13, INK_WALNUT, 240, HORIZONTAL_ALIGNMENT_LEFT, false)
+		# Row 2: 航行燃料 X / max_fuel — DISCRETE FUEL CELLS + '+' Button beside
+		var r2_y := 450.0
+		Ink.text(stage, Vector2(48, r2_y + 18), "航行燃料", 18, INK_WALNUT, 160, HORIZONTAL_ALIGNMENT_LEFT, false)
 		var fuel_ok := int(s.fuel) >= min_fuel
 		Ink.text(stage, Vector2(460, r2_y + 18), "%d / %d" % [int(s.fuel), int(s.max_fuel)], 18, INK_TEAL if fuel_ok else INK_OCHRE, 214, UI.RIGHT, false)
 
@@ -1278,7 +1261,7 @@ func _dock(host: Control) -> void:
 		var f_gap := 4.0 if max_f <= 16 else 2.5
 		var cell_w := (bar_w - f_gap * float(max_f - 1)) / float(max_f)
 		var cell_y := r2_y + 30.0
-		var cell_h := 26.0
+		var cell_h := 28.0
 		for fi in max_f:
 			var cr := Rect2(48.0 + float(fi) * (cell_w + f_gap), cell_y, cell_w, cell_h)
 			var filled := fi < int(s.fuel)
@@ -1286,40 +1269,6 @@ func _dock(host: Control) -> void:
 			stage.draw_style_box(_parch_box(f_fill if filled else PARCH_DARK, SEPIA_RIM if filled else SEPIA_SOFT, 4, 1), cr)
 			if filled:
 				stage.draw_rect(Rect2(cr.position.x + 2.0, cr.position.y + 2.0, cr.size.x - 4.0, 3.0), Color("fff7dc", 0.35))
-
-		# Minimum-fuel threshold notch marker
-		if min_fuel > 0 and min_fuel <= max_f:
-			var mx := 48.0 + float(min_fuel) * (cell_w + f_gap) - f_gap * 0.5
-			stage.draw_line(Vector2(mx, cell_y - 4.0), Vector2(mx, cell_y + cell_h + 4.0), INK_OCHRE, 2.0, true)
-			var tri := PackedVector2Array([
-				Vector2(mx, cell_y - 1.0),
-				Vector2(mx - 4.5, cell_y - 7.0),
-				Vector2(mx + 4.5, cell_y - 7.0),
-			])
-			stage.draw_colored_polygon(tri, INK_OCHRE)
-
-		# Row 3: 古门情报 (story) / 餐馆口碑 (endless)
-		var r3_y := 476.0
-		if str(s.mode) == "story":
-			Ink.text(stage, Vector2(48, r3_y + 18), "古门情报", 18, INK_WALNUT, 160, HORIZONTAL_ALIGNMENT_LEFT, false)
-			Ink.text(stage, Vector2(540, r3_y + 18), "%d / 3" % int(s.clues), 18, INK_TEAL if int(s.clues) >= 3 else INK_OCHRE, 196, UI.RIGHT, false)
-			for k in 3:
-				var cr3 := Rect2(48.0 + float(k) * (seg3_w + seg3_gap), r3_y + 30.0, seg3_w, 18.0)
-				var filled := k < int(s.clues)
-				stage.draw_style_box(_parch_box(INK_TEAL if filled else PARCH_DARK, SEPIA_RIM if filled else SEPIA_SOFT, 4, 1), cr3)
-		else:
-			Ink.text(stage, Vector2(48, r3_y + 18), "餐馆口碑", 18, INK_WALNUT, 160, HORIZONTAL_ALIGNMENT_LEFT, false)
-			Ink.text(stage, Vector2(540, r3_y + 18), "%d / 100" % int(s.rep), 18, INK_OCHRE, 196, UI.RIGHT, false)
-			var seg10_gap := 5.0
-			var seg10_w := (688.0 - seg10_gap * 9.0) / 10.0
-			var filled_segs := floori(float(int(s.rep)) / 10.0)
-			for k in 10:
-				var cr3 := Rect2(48.0 + float(k) * (seg10_w + seg10_gap), r3_y + 30.0, seg10_w, 18.0)
-				var filled := k < filled_segs
-				stage.draw_style_box(_parch_box(GOLD_BTN if filled else PARCH_DARK, SEPIA_RIM if filled else SEPIA_SOFT, 3, 1), cr3)
-
-		# Concise Readiness / Blocker Status Caption
-		Ink.text(stage, Vector2(48, 552), status_line, 15, INK_TEAL if ready else INK_OCHRE, 688, UI.CENTER, false)
 	)
 
 	# Tactile '+' Refuel Button directly beside the discrete fuel cells!
@@ -1332,7 +1281,7 @@ func _dock(host: Control) -> void:
 	)
 	var fuel_full := int(s.fuel) >= int(s.max_fuel)
 	var plus_tip := "油箱已满" if fuel_full else ("点击补充燃料（星酵 +2 / 地心焰 +6 / 黑市 +1）" if can_quick_fuel else "点击查看所需燃料材料与获取途径")
-	var plus_btn := Ink.key(host, Rect2(616 + 688, 120 + 410, 48, 48), _buy_fuel_plus, plus_tip, func(b: Button):
+	var plus_btn := Ink.key(host, Rect2(616 + 688, 120 + 470, 48, 48), _buy_fuel_plus, plus_tip, func(b: Button):
 		var hot: bool = b.is_hovered()
 		var dy := 1.5 if b.button_pressed else (-1.0 if hot else 0.0)
 		var card := Rect2(0, dy, b.size.x, b.size.y - 2.0)
@@ -1347,7 +1296,7 @@ func _dock(host: Control) -> void:
 	# Single Unified Bottom Yellow Launch Button (整备检查中 muted -> 起飞启航 bright golden-ochre!)
 	var leave_caption := ("起飞启航" if str(s.mode) == "story" else "打开星图") if ready else "整备检查中"
 	var leave_tip := "查看转让与航行费用，准备起飞" if ready else status_line
-	var leave_btn := Ink.key(host, Rect2(616 + 152, 120 + 566, 480, 66), _leave if ready else Callable(), leave_tip, func(b: Button):
+	var leave_btn := Ink.key(host, Rect2(616 + 152, 120 + 558, 480, 66), _leave if ready else Callable(), leave_tip, func(b: Button):
 		var hot: bool = b.is_hovered() and not b.disabled
 		var pressed: bool = b.button_pressed and not b.disabled
 		var dy := 2.0 if pressed else 0.0
@@ -1392,7 +1341,6 @@ func _buy_fuel_plus() -> void:
 func _open_fuel_shortage_modal() -> void:
 	_close_fuel_modal()
 	var s := Game.s
-	var min_fuel := Game.minimum_fuel()
 	var root := UI.layer(self, UI.RECT, true)
 	root.name = "FuelShortageModal"
 	_fuel_modal = root
@@ -1403,7 +1351,7 @@ func _open_fuel_shortage_modal() -> void:
 	)
 	backdrop.mouse_default_cursor_shape = Control.CURSOR_ARROW
 
-	var dlg_r := Rect2(410, 166, 620, 478)
+	var dlg_r := Rect2(410, 194, 620, 422)
 	var dlg := UI.layer(root, dlg_r, true)
 	dlg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var panel_sb := UI.nine_slice(TEX_PARCH_PANEL, 52.0)
@@ -1417,9 +1365,8 @@ func _open_fuel_shortage_modal() -> void:
 
 	dlg.draw.connect(func():
 		dlg.draw_style_box(panel_sb, Rect2(Vector2.ZERO, dlg.size))
-		Ink.text(dlg, Vector2(40, 56), "燃料补给材料不足", 25, INK_DARK, dlg.size.x - 80, UI.CENTER, false)
-		Ink.text(dlg, Vector2(40, 84), "当前航行燃料  %d / %d 格  ·  最低航耗 %d 格" % [int(s.fuel), int(s.max_fuel), min_fuel], 14, INK_WALNUT, dlg.size.x - 80, UI.CENTER, false)
-		dlg.draw_rect(Rect2(44, 98, dlg.size.x - 88, 1.5), Color(SEPIA_SOFT, 0.55))
+		Ink.text(dlg, Vector2(40, 62), "燃料补给材料不足", 25, INK_DARK, dlg.size.x - 80, UI.CENTER, false)
+		dlg.draw_rect(Rect2(44, 82, dlg.size.x - 88, 1.5), Color(SEPIA_SOFT, 0.55))
 
 		var rows := [
 			{
@@ -1427,39 +1374,35 @@ func _open_fuel_shortage_modal() -> void:
 				"title": "星酵  %d / 1" % yeast_n,
 				"gain": "+2 格燃料",
 				"ok": yeast_n >= 1,
-				"desc": "夜间营业服务 3 位满意食客获得",
 			},
 			{
 				"icon": "core",
 				"title": "地心焰  %d / 1" % core_n,
 				"gain": "+6 格燃料",
 				"ok": core_n >= 1 and rep_done,
-				"desc": "修复引擎后从深渊古门获取" if not rep_done else "深渊古门击败守卫获取，可直接提炼",
 			},
 			{
 				"icon": "coin",
 				"title": "星币  %d / 45" % creds,
 				"gain": "+1 格燃料",
 				"ok": market_open and market_left > 0 and creds >= 45,
-				"desc": ("黑市燃料配额（今日剩余 %d 次）" % market_left) if market_open else "黑市燃料配额（当前未开放）",
 			},
 		]
 		for ri in rows.size():
 			var row: Dictionary = rows[ri]
-			var rr := Rect2(44.0, 114.0 + float(ri) * 86.0, dlg.size.x - 88.0, 76.0)
+			var rr := Rect2(44.0, 98.0 + float(ri) * 74.0, dlg.size.x - 88.0, 64.0)
 			dlg.draw_style_box(_parch_box(PARCH_LIGHT, SEPIA_SOFT, 9, 1), rr)
 			var ic := Vector2(rr.position.x + 34.0, rr.get_center().y)
-			dlg.draw_circle(ic, 22.0, PARCH_DARK, true, -1, true)
-			dlg.draw_arc(ic, 22.0, 0.0, TAU, 28, SEPIA_RIM, 1.3, true)
-			Cast.item(dlg, ic, row.icon, 2.75)
+			dlg.draw_circle(ic, 21.0, PARCH_DARK, true, -1, true)
+			dlg.draw_arc(ic, 21.0, 0.0, TAU, 28, SEPIA_RIM, 1.3, true)
+			Cast.item(dlg, ic, row.icon, 2.7)
 
 			var title_col := INK_TEAL if bool(row.ok) else INK_CRIMSON
-			Ink.text(dlg, Vector2(rr.position.x + 68.0, rr.position.y + 30.0), row.title, 18, title_col, 280.0, HORIZONTAL_ALIGNMENT_LEFT, false)
-			_parch_pill(dlg, Rect2(rr.end.x - 104.0, rr.position.y + 12.0, 90.0, 24.0), row.gain, INK_OCHRE, 12, 0.16)
-			Ink.text(dlg, Vector2(rr.position.x + 68.0, rr.position.y + 58.0), row.desc, 14, INK_WALNUT, rr.size.x - 84.0, HORIZONTAL_ALIGNMENT_LEFT, false)
+			Ink.text(dlg, Vector2(rr.position.x + 68.0, rr.get_center().y + 6.5), row.title, 19, title_col, 320.0, HORIZONTAL_ALIGNMENT_LEFT, false)
+			_parch_pill(dlg, Rect2(rr.end.x - 108.0, rr.get_center().y - 12.0, 94.0, 24.0), row.gain, INK_OCHRE, 12, 0.16)
 	)
 
-	var close_btn := Ink.key(dlg, Rect2(200, 392, 220, 52), _close_fuel_modal, "关闭提示    Esc", func(b: Button):
+	var close_btn := Ink.key(dlg, Rect2(200, 338, 220, 52), _close_fuel_modal, "关闭提示    Esc", func(b: Button):
 		var hot: bool = b.is_hovered()
 		var dy := 1.5 if b.button_pressed else 0.0
 		b.draw_style_box(_parch_box(GOLD_BTN_HOT if hot else GOLD_BTN, GOLD_BTN_RIM, 10, 2, 1 if b.button_pressed else 3), Rect2(0, 0, b.size.x, b.size.y))

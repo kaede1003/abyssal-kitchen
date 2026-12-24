@@ -272,13 +272,13 @@ static func _describe(s:Dictionary,item:Dictionary,ports:Array,task:Array)->void
 		"rig","flare":
 			var part:String=arg if action=="rig" else "flare"
 			var name_:String=Relics.NAMES[Relics.IDS.find(part)]
-			item.hint="带"+name_+"下井。此行使用一次，抵达 %d 米后回船。"%_rig_depth(part)
+			item.hint="带"+name_+"下井。此行使用一次，抵达 %d 米后回船。"%Game.depth_meters(_rig_depth(part))
 			if part=="drum":item.hint+="对准近处的小怪。"
 		"wild","pair":
-			item.hint="轻装下到 %d 米，同一趟采回两种野生物的原料。"%arg
-			if action=="pair":item.hint="下到 %d 米，背包里同时带回灯菇和一种野生物原料。"%arg
-		"air":item.hint="到 %d 米后，留出至少 75 秒氧气返航。"%arg
-		"ballast":item.hint="重装下到 %d 米，带回至少 18 千克铜矿与岩板。"%arg
+			item.hint="轻装下到 %d 米，同一趟采回两种野生物的原料。"%Game.depth_meters(arg)
+			if action=="pair":item.hint="下到 %d 米，背包里同时带回灯菇和一种野生物原料。"%Game.depth_meters(arg)
+		"air":item.hint="到 %d 米后，留出至少 75 秒氧气返航。"%Game.depth_meters(arg)
+		"ballast":item.hint="重装下到 %d 米，带回至少 18 千克铜矿与岩板。"%Game.depth_meters(arg)
 		"guard":
 			var p:=Vector2i(Cave.vault_column(seed_id,true),size.y-24)
 			_locate(item,p,stops)

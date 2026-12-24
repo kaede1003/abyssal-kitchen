@@ -80,7 +80,7 @@ static func bank(game,dead:bool)->void:
 		var stock:=yield_for(int(key))
 		# Store the neutral source in saves and recordings. The log is
 		# translated when it is displayed, like other voyage messages.
-		var line:="岩芯 · %d 米"%rows[key]
+		var line:="岩芯 · %d 米"%game.depth_meters(rows[key])
 		for item in stock:
 			game.give(item,stock[item])
 			line+="  "+game.item_name(item)+" +"+str(stock[item])

@@ -750,7 +750,7 @@ func _debrief() -> void:
 		elif scan.tier == 0 and scan.seats.size() >= 4 and scan.n >= 3 and scan.food.is_empty():
 			note_col = Ink.Aqua
 			note_text = "信标即将点亮：今晚供应一份当日鲜味即可点亮「%s」" % D.NAMES[int(s.world.district)]
-			note_tip = "打烊结算后点亮本区信标并记录舰载研究进度。"
+			note_tip = "打烊结算后点亮本区信标。"
 		else:
 			note_text = "%s  井口 %d/4  发现 %d/3  遗灶复燃 %d 处" % [D.NAMES[int(s.world.district)], scan.seats.size(), scan.n, Hearth.score(s.world)]
 			note_tip = "按 M 打开深井记录查看本区详情与 24 区航灯总览。"

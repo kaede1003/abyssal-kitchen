@@ -29,7 +29,7 @@ func _open_survey() -> void:
 	Game.s.climate=0
 	check(Lab.available(Game.s) and Lab.progress(Game.s)==0,"First expedition has no research")
 	var stock:Dictionary=Game.s.stock.duplicate()
-	check(not Lab.develop(Game,"oxygen",0) and stock==Game.s.stock,"Cannot research before exploration")
+	check(not Lab.develop(Game,"oxygen",0) and stock==Game.s.stock,"Cannot research without materials")
 	# Prime only the survey inputs. The last sounding and local food are
 	# banked on return and the district stamp is granted by night service.
 	Game.s.world.soundings={"-20":14,"-40":20,"20":30}
@@ -50,8 +50,8 @@ func _board() -> void:
 	camp.size=UI.RECT.size
 	camp.theme=UI.make_theme()
 	add_child(camp)
-	_press(camp,KEY_1)
-	check(camp.overlay.frame.find_child("Research",true,false)!=null,"Discoverable from the equipment workshop")
+	_press(camp,KEY_4)
+	check(camp.overlay.frame.find_child("Research",true,false)!=null,"Discoverable from the dock tab")
 	_press(camp,KEY_T)
 	if not camp.overlay is Board:
 		check(false,"Open research from the workshop")
@@ -104,8 +104,8 @@ func _late() -> void:
 	for material in Lab.MATERIAL:Game.give(material[0],material[1]*4)
 	var balance:int=Game.s.credits
 	for id in Lab.IDS:
-		for n in 7:check(Lab.develop(Game,id,n),"Research level %d"%[n+1])
-		check(not Lab.develop(Game,id,7),"Final level requires more than one planet")
+		for n in 8:check(Lab.develop(Game,id,n),"Research level %d"%[n+1])
+		check(not Lab.develop(Game,id,8) and Lab.quote(Game.s,id).is_empty(),"Respect level cap")
 	var stats:Dictionary=Game.s.research.duplicate(true)
 	check(Game.move_district(1) and Lab.progress(Game.s)==24,"Other districts share achievements")
 	check(Lab.quote(Game.s,"oxygen","D001").is_empty() or Game.s.world.theme==1,"No foreign sample discount")
@@ -117,7 +117,7 @@ func _late() -> void:
 	check(Game.s.research==stats and Lab.progress(Game.s)==24,"A new star does not reset research")
 	_charted(8)
 	for id in Lab.IDS:
-		check(Lab.develop(Game,id,7) and Lab.rank(Game.s,id)==8,"Cross-planet mastery")
+		check(Lab.rank(Game.s,id)==8,"Mastery persists across planets")
 		check(not Lab.develop(Game,id,8) and Lab.quote(Game.s,id).is_empty(),"Respect level cap")
 	var full_cost:=balance-int(Game.s.credits)
 	print("Research costs · all four lines ",full_cost," coins and ",4*Lab.YEAST.reduce(func(a,b):return a+b,0)," yeast")

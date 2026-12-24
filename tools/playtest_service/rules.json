@@ -921,14 +921,12 @@
       "id": "R074",
       "category": "ui",
       "screen": "protection_shop",
-      "title": "井下防护移除左上页签与左下绳长，将战备按钮置于右上星币与关闭键之间",
-      "source": "round6_user_feedback",
+      "title": "井下防护移除左上页签、左下绳长与战备按钮（战备已移至工坊顶栏 Tab_6）",
+      "source": "round8_user_feedback",
       "check_type": "code_pattern",
       "file": "game/screen/outfit_shop.gd",
-      "must_contain": "BattleKit",
-      "regex_must_contain": "Rect2\\(1152,\\s*48,\\s*168,\\s*54\\)",
-      "regex_must_not_contain": "\"绳长\"|\"井下防护\"|L\\.label\\([^)]*绳长",
-      "fix_pattern": "relocate_battle_kit_button_top_right_in_outfit_shop"
+      "regex_must_not_contain": "BattleKit|Rect2\\(1152,\\s*48|\"绳长\"|\"井下防护\"|L\\.label\\([^)]*绳长",
+      "fix_pattern": "move_battle_kit_button_to_workshop_tab_bar"
     },
     {
       "id": "R075",
@@ -1079,13 +1077,12 @@
       "id": "R085",
       "category": "ui",
       "screen": "research_board",
-      "title": "研究板移除顶栏统计/酵母/星币，将研究进度条放入各研究卡内（Round 7 图11）",
-      "source": "round7_user_feedback",
+      "title": "研究板移除全部研究进度条与顶栏酵母/星币（Round 8 图1）",
+      "source": "round8_user_feedback",
       "check_type": "code_pattern",
       "file": "game/screen/research_board.gd",
-      "must_contain": "已达标",
-      "regex_must_not_contain": "研究进度  %d 点|UI\\.icon\\([^)]*\"yeast\"|UI\\.icon\\([^)]*\"coin\"",
-      "fix_pattern": "embed_research_progress_inside_cards_and_clean_header"
+      "regex_must_not_contain": "研究进度|研究还差|UI\\.icon\\([^)]*\"yeast\"|UI\\.icon\\([^)]*\"coin\"",
+      "fix_pattern": "remove_all_research_progress_bars_and_gates"
     },
     {
       "id": "R086",
@@ -1098,6 +1095,141 @@
       "must_contain": "Hub_life_support",
       "regex_must_not_contain": "点击进入|点击前往工坊整备|\"Hub_district\"",
       "fix_pattern": "redesign_explore_hub_zero_duplicates_no_web_copy"
+    },
+    {
+      "id": "R087",
+      "category": "ui",
+      "screen": "workshop",
+      "title": "战备入口移至工坊顶栏 Tab_6（Round 8 图2/3）",
+      "source": "round8_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_contain": "Tab_6",
+      "regex_must_contain": "bb\\.name = \"Tab_6\"",
+      "fix_pattern": "mount_battle_kit_tab_on_workshop_top_bar"
+    },
+    {
+      "id": "R088",
+      "category": "ui",
+      "screen": "workshop_profile",
+      "title": "角色页章节横幅改为从左向右点亮进度条并在最右显示加粗百分比，去掉章节前缀和 S1 探索文案（Round 8 图4）",
+      "source": "round8_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_contain": "draw_texture_rect_region",
+      "regex_must_not_contain": "第一章 · |S1 %s",
+      "fix_pattern": "illuminate_story_banners_left_to_right_with_bold_pct"
+    },
+    {
+      "id": "R089",
+      "category": "ui",
+      "screen": "workshop",
+      "title": "移除深井改装入口并将舰载工艺按钮移至船坞页签（Round 8 图6）",
+      "source": "round8_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_contain": "L.link(host, \"Research\", Rect2(328, 678",
+      "regex_must_not_contain": "RigBench|KEY_G",
+      "fix_pattern": "remove_rig_bench_and_move_research_to_dock"
+    },
+    {
+      "id": "R090",
+      "category": "balance",
+      "screen": "core_gear",
+      "title": "深井改装数值摊入核心装备并按 2000m 最大深度重标定（Round 8 图5）",
+      "source": "round8_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/core/game.gd",
+      "must_contain": "[130,240,370,560]",
+      "related_files": [
+        "game/world/expedition.gd",
+        "game/core/rig.gd"
+      ],
+      "fix_pattern": "spread_deep_rig_stats_into_core_gear_for_2000m"
+    },
+    {
+      "id": "R091",
+      "category": "ui",
+      "screen": "workshop_dock",
+      "title": "船坞面板移除重复 0/3、最低航耗、古门情报、餐馆口碑与冗余状态文案（Round 8 图7/9）",
+      "source": "round8_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "regex_must_not_contain": "最低航耗|\"餐馆口碑\"|var r3_y|Ink\\.text\\(stage,\\s*Vector2\\(48,\\s*552\\)",
+      "fix_pattern": "strip_non_ship_clutter_from_dock_panel"
+    },
+    {
+      "id": "R092",
+      "category": "ui",
+      "screen": "fuel_shortage_modal",
+      "title": "燃料补给材料不足弹窗移除副标题与每行说明文案（Round 8 图8）",
+      "source": "round8_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_contain": "燃料补给材料不足",
+      "regex_must_not_contain": "夜间营业服务 3 位满意食客获得|黑市燃料配额（当前未开放）",
+      "fix_pattern": "simplify_fuel_shortage_modal_rows"
+    },
+    {
+      "id": "R093",
+      "category": "animation",
+      "screen": "hangar",
+      "title": "五艘飞船起落架通过独立 gear/bay 分层实现收进机身动画而非直接隐去（Round 8 图10）",
+      "source": "round8_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/art/hulls.gd",
+      "must_contain": "V23_SHIPS_GEAR",
+      "regex_must_contain": "(?s)(?=.*V23_SHIPS_BAY)(?=.*ship_0_gear\\.png)(?=.*ship_4_bay\\.png)",
+      "fix_pattern": "animate_landing_gear_retracting_into_hull_bay"
+    },
+    {
+      "id": "R094",
+      "category": "visual",
+      "screen": "instruments",
+      "title": "机库与仪表字体切换为加粗 UI.FONT（NotoSC-Bold）以提升清晰度（Round 8 图11）",
+      "source": "round8_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/ui/instruments.gd",
+      "must_contain": "const TYPE=UI.FONT",
+      "regex_must_not_contain": "ArkPixel12\\.ttf",
+      "fix_pattern": "use_bold_ui_font_for_hangar_instrument_labels"
+    },
+    {
+      "id": "R095",
+      "category": "ui",
+      "screen": "field_build_bench",
+      "title": "遗物工坊未解锁线索需付费破译（默认 ???），移除底部待装提示文案（Round 8 图12）",
+      "source": "round8_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/field_build_bench.gd",
+      "must_contain": "RevealClue",
+      "regex_must_contain": "(?s)(?=.*Parts\\.reveal_clue)(?=.*\"\\?\\?\\?\")",
+      "regex_must_not_contain": "待装主件|先装入主件",
+      "fix_pattern": "gate_relic_clue_with_credits_and_clean_footer"
+    },
+    {
+      "id": "R096",
+      "category": "ui",
+      "screen": "journey_log",
+      "title": "黑匣子面板移除裁切底栏与说明文案，并上提底部操作按钮至 y=578（Round 8 图13）",
+      "source": "round8_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/journey_log.gd",
+      "regex_must_contain": "Rect2\\(911,578,307,68\\)",
+      "regex_must_not_contain": "深度（米）|获得图纸后，",
+      "fix_pattern": "clean_journey_log_footer_and_lift_cta_buttons"
+    },
+    {
+      "id": "R097",
+      "category": "visual",
+      "screen": "camp_hud",
+      "title": "营地右下角开店营业与在此下井按钮改用更浅更暖的杏蜜/暖琥珀配色（Round 8 图14）",
+      "source": "round8_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/ground_hud.gd",
+      "must_contain": "f3d59c",
+      "regex_must_contain": "(?s)(?=.*ecaa4d)(?=.*OpenShop)(?=.*DiveBtn)",
+      "fix_pattern": "warm_lighter_palette_for_camp_cta_buttons"
     }
   ]
 }

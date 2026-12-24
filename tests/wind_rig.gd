@@ -1,8 +1,7 @@
 extends Node
-## Isolated workshop and movement fixtures, never pilot inputs.
+## Isolated fixtures verifying core-gear wind glide, flank mining, and oxygen savings
+## after removing the separate Deep Rig bench.
 const Rig=preload("res://game/core/rig.gd")
-const Camp=preload("res://game/screen/camp.gd")
-const Track=preload("res://game/replay/story_track.gd")
 const Dive=preload("res://game/world/expedition.gd")
 var checks:=0
 var failed:=0
@@ -28,13 +27,11 @@ func _ready()->void:
 	Game.s.stock.ore=16
 	Game.s.stock.stone=16
 	for i in 3:
-		check(Rig.route_bonus(Game.s,i)==0,"No free upgrade at launch")
-		check(Game.upgrade(Rig.ICONS[i]),"Upgrade "+Rig.ICONS[i])
-		check(Rig.route_bonus(Game.s,i)==[8,5,4][i],"Tier two affects side trips")
+		if Rig.ICONS[i]=="rope":Game.s.gear.rope=2
+		else:check(Game.upgrade(Rig.ICONS[i]),"Upgrade "+Rig.ICONS[i])
 	Game.s.protection.bit=6
 	_dig(true)
 	_dig(false)
-	_bench()
 	_ride()
 	_compatibility()
 	_languages()
@@ -55,15 +52,17 @@ func _dive()->Dive:
 
 func _dig(dead:bool)->void:
 	var d:=_dive()
-	# At the inside corner the reticle points mostly sideways, but its
-	# first contact is the tile under the operator's feet.
 	var corner:=Vector2i(Game.s.site_x+8,40)
 	d.cave._put(corner.x,corner.y,"air")
 	d.cave._put(corner.x,corner.y+1,"ore")
 	d.rope.setup(d.cave,Dive.center_of(corner)+Vector2(-4.8,.95),Game.attr("rope"),[])
 	d.aim=Vector2(.8,.6)
+	var cut_mult:=Rig.cutter(Game.s,d.aim)
 	d._drill(.1*d.impact.seconds(d,corner+Vector2i.DOWN,d.aim))
-	check(d.drill_cell==corner+Vector2i.DOWN and is_equal_approx(d.drill_part,.1),"No same-column shortcut")
+	check(d.drill_cell==corner+Vector2i.DOWN and is_equal_approx(d.drill_part,.1*cut_mult),"No same-column shortcut")
+	var drill_lv:=clampi(int(Game.s.gear.drill)-1,0,3)
+	var lat_cut:=1.0+0.01*float(Rig.LATERAL_DRILL[drill_lv])
+	var lat_flank:=1.0+0.01*float(Rig.FLANK_DRILL[drill_lv])
 	for offset in [5,-6,9]:
 		var p:=Vector2i(Game.s.site_x+offset,40)
 		d.cave._put(p.x,p.y,"air")
@@ -74,34 +73,16 @@ func _dig(dead:bool)->void:
 			d.aim=Vector2(axis)
 			d.drill_part=0.
 			d._drill(.1*d.impact.seconds(d,target,d.aim))
-			var lateral:=axis.x!=0 and absi(offset)>=6
-			check(is_equal_approx(d.drill_part,.108 if lateral else .1),"Actual drill "+str([offset,axis]))
+			var mult:=1.0
+			if axis.x!=0:
+				mult*=lat_cut
+				if absi(offset)>=6:mult*=lat_flank
+			check(is_equal_approx(d.drill_part,.1*mult),"Actual drill "+str([offset,axis]))
 	d._drill(4.)
 	check(Game.s.world.get("core_bag",{}).get("2")==40 and not Rig.ready(Game.s,0),"Pending core gives no proof")
 	d.free()
 	Game.finish_dive(dead,40)
 	check(Rig.ready(Game.s,0)!=dead,"Only a living return qualifies")
-
-
-func _bench()->void:
-	var s:=Game.s
-	s.stock.chip=13
-	s.stock.relic=7
-	s.stock.crystal=3
-	var camp:=Camp.new()
-	camp.size=Vector2(1440,810)
-	add_child(camp)
-	for i in 3:
-		check(Track.command(camp,"base",["rig_open",i]),"Replay opens fitting")
-		var parts:Control=camp.overlay.confirm.panel
-		check(parts.get_node("Build").tooltip_text.contains(["+20%","+11%","−12%"][i]),"Preview includes base and fitting")
-		check(Track.command(camp,"base",["rig_fit",i,false]),"First rank unlocked at 40 m")
-		check(not Rig.ready(s,i),"Second rank still requires 140 m")
-	check(s.stock.chip==2 and s.stock.relic==1 and s.world.atlas.cores=={"2":40},"Old prices, proof never consumed")
-	check(Track.command(camp,"base",["rig_fit",2,true]),"Valve overcharge")
-	camp.free()
-	check(Game.storage.write(1,s,true) and Game.read_slot(1),"Save and reload")
-	check(is_equal_approx(Rig.wind_air(Game.s),.76),"Overcharge replaces only the fitting")
 
 
 func _ride()->void:
@@ -117,12 +98,14 @@ func _ride()->void:
 	d.exposure="air"
 	d.submerged=false
 	var base:=Dive.air_rate(d.depth,Game.s.gear.oxygen)
+	var wind_mult:=Rig.wind_speed(Game.s)
+	var air_mult:=Rig.wind_air(Game.s)
 	var start:=d.actor
 	var dt:=1./60.
 	check(d.current.step(d,dt,1,false,false,Vector2.ZERO,Vector2.ZERO),"Steer into wind")
-	check(is_equal_approx(d.actor.x-start.x,d.current.SPEED*1.11*dt),"Winch affects actual travel")
+	check(is_equal_approx(d.actor.x-start.x,d.current.SPEED*wind_mult*dt),"Core rope affects actual wind travel")
 	d._breathe(1.)
-	check(is_equal_approx(d.ambience.rate,base*.76),"Reduced dry glide drain")
+	check(is_equal_approx(d.ambience.rate,base*air_mult),"Core oxygen reduces dry glide drain")
 	d.debris.buried=1.
 	d._breathe(.1)
 	check(is_equal_approx(d.ambience.rate,base+d.debris.SAND_DRAIN),"Burial still incurs full cost")
@@ -144,7 +127,6 @@ func _ride()->void:
 	check(not d.current.riding() and is_equal_approx(d.ambience.rate,base),"Release immediately restores normal drain")
 	d.free()
 	Game.finish_dive(false,40)
-	check(is_equal_approx(Rig.wind_air(Game.s),.88),"One charge only")
 
 
 func _compatibility()->void:
@@ -153,28 +135,15 @@ func _compatibility()->void:
 		check(Rig.flank_cutter(s,Vector2.LEFT,kind,-12)==1.,"Non-mineral "+kind)
 	for axis in [Vector2.DOWN,Vector2.UP,Vector2.ONE]:
 		check(Rig.flank_cutter(s,axis,"relic",16)==1.,"Vertical and diagonal mining unaffected")
-	for i in 3:
-		for tier in [3,4]:
-			s.gear[Rig.ICONS[i]]=tier
-			var bonus:int=[[14,20],[9,12],[8,12]][i][tier-3]
-			check(Rig.route_bonus(s,i,0)==bonus,"Tool progression")
-			check(Rig.route_bonus(s,i,2)==bonus+[20,10,12][i],"Rank II")
-			check(Rig.route_bonus(s,i,3)==bonus+[32,15,20][i],"Overcharge")
-	s.erase(Rig.KEY)
-	s.world.atlas.cores={"1":39}
-	check(not Rig.ready(s,0),"Shallow core")
-	var bench:=Camp.Workshop.RigBench.new()
-	add_child(bench)
-	check(bench.panel.get_node("Build").tooltip_text.contains("离井 9 米"),"Explain early alternative at current depth")
-	bench.free()
-	s.world.atlas.cores={"2":40}
+	for lv in range(1,5):
+		s.gear.drill=lv
+		s.gear.rope=lv
+		s.gear.oxygen=lv
+		check(is_equal_approx(Rig.flank_cutter(s,Vector2.LEFT,"relic",16),1.0+0.01*float(Rig.FLANK_DRILL[lv-1])),"Core drill flank Lv%d"%lv)
+		check(is_equal_approx(Rig.wind_speed(s),1.0+0.01*float(Rig.WIND_GLIDE[lv-1])),"Core rope wind Lv%d"%lv)
+		check(is_equal_approx(Rig.wind_air(s),1.0-0.01*float(Rig.WIND_AIR_SAVE[lv-1])),"Core oxygen wind Lv%d"%lv)
 	s.world.atlas.erase("gulf")
-	check(not Rig.ready(s,0),"Legacy lock")
 	check(Rig.wind_air(s)==1. and Rig.wind_speed(s)==1. and Rig.flank_cutter(s,Vector2.LEFT,"ore",-8)==1.,"No legacy changes")
-	s.world.atlas.gulf=true
-	s.world.atlas.erase("cores")
-	s.stats.deepest=100
-	check(Rig.ready(s,0),"Old unlock remains an option")
 
 
 func _languages()->void:

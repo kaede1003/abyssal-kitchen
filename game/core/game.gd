@@ -1336,7 +1336,7 @@ func gate_depth()->int:
 	return preload("res://game/world/caverns.gd").dimensions(cave_seed(),s.world.continent.story).y-24
 
 func rope_range(level:int)->int:
-	return [120,220,340,520][level-1]+Rig.extra_rope(s) if s.world.has("continent") else Catalog.ATTRS.rope[level-1]
+	return [130,240,370,560][level-1] if s.world.has("continent") else Catalog.ATTRS.rope[level-1]
 
 const PARTS:={26:"servo",58:"gyro",92:"igniter"}
 const BOUNTIES:={26:"镜钳岩蟹  ·  西 36，深 320 m",58:"逐金鼹王  ·  东 52，深 760 m",92:"焚脉傀儡  ·  西 72，深 1240 m"}

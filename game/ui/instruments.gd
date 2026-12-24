@@ -1,7 +1,7 @@
 extends RefCounted
 ## Enamel switches and markings, drawn at the final output resolution.
 const UI=preload("res://game/ui/ui.gd")
-const TYPE=preload("res://game/assets/fonts/ArkPixel12.ttf")
+const TYPE=UI.FONT
 const Cast=preload("res://game/art/cast.gd")
 const INK:=Color("2b1b0e")
 const HONEY:=Color("e3a545")
