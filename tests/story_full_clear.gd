@@ -685,8 +685,8 @@ func _should_take_commission_items(order: Dictionary) -> bool:
 		return true
 	if key == "event/rescue" and not Game.story_quest_done("story_rope_lv2") and Game.count("crystal") < 1:
 		return true
-	# Need 2 relics total (1 for Repair 1, 1 for story_rope_lv4)
-	var relics_needed := int(Game.s.repaired < 2) + int(not Game.story_quest_done("story_rope_lv4"))
+	# Need 2 relics total (1 for Repair 1, 1 for story_s4_sanctum)
+	var relics_needed := int(Game.s.repaired < 2) + int(not Game.story_quest_done("story_s4_sanctum"))
 	if items.has("relic") and Game.count("relic") < relics_needed:
 		return true
 	# If cash is healthy (>= 120 cr) and bundle gives chips/crystals/ore we still need, grab materials!
@@ -1625,6 +1625,10 @@ func _pick_dive_mission() -> Dictionary:
 	if not Journey.solved(s, 1) and not exps.has("fossil") and _can_reach(14, Vector2i(60, 92), 14):
 		return {"kind": "event_fossil", "label": "Bearing 1: 琥珀鱼龙", "district": 0, "site_x": 14, "target_cell": Vector2i(60, 92)}
 
+	# 6a. Harvest pearls at (-48, 112) (S2 West wing — needed for story_rope_lv3!)
+	if not Game.story_quest_done("story_rope_lv3") and Game.count("pearls") == 0 and _can_reach(-14, Vector2i(-48, 112), 14):
+		return {"kind": "harvest_pearls", "label": "采集月白蚌", "district": 0, "site_x": -14, "target_cell": Vector2i(-48, 112)}
+
 	# 6b. Natural Stratum 2 exploration until active S2 quest (story_s2_caverns / story_rope_lv3) meets target % & depth!
 	if sq_stratum == 2 and (bool(st_need.need_explore) or bool(st_need.need_depth)):
 		var m_s2 := _build_explore_stratum_mission(s, st_need)
@@ -1637,7 +1641,7 @@ func _pick_dive_mission() -> Dictionary:
 		return {"kind": "elite_hunt", "label": "Elite 2: 逐金鼹王", "district": 0, "site_x": 14, "target_cell": Vector2i(52, 152), "elite": 58}
 
 	# 8. Optional event/pollinate at (-60, 134) — bonus relic + chip (skip if already done or aborted once)
-	var relics_needed := int(s.repaired < 2) + int(not Game.story_quest_done("story_rope_lv4"))
+	var relics_needed := int(s.repaired < 2) + int(not Game.story_quest_done("story_s4_sanctum"))
 	if not _pollinate_aborted and not exps.has("pollinate") and not traces.has("event/pollinate") and (Game.count("relic") < relics_needed or not ("ch3_ancient_gate" in s.get("comics_seen", []))) and _can_reach(-14, Vector2i(-60, 134), 14):
 		return {"kind": "event_pollinate", "label": "月翼传粉 (遗物+Ch3深度)", "district": 0, "site_x": -14, "target_cell": Vector2i(-60, 134)}
 
@@ -1649,26 +1653,31 @@ func _pick_dive_mission() -> Dictionary:
 	if not Journey.solved(s, 2) and not exps.has("forge") and not traces.has("event/forge") and _can_reach(0, Vector2i(0, 184), 14):
 		return {"kind": "event_forge", "label": "Bearing 2: 熔心铸印", "district": 0, "site_x": 0, "target_cell": Vector2i(0, 184)}
 
-	# 11. Harvest antitoxin at (96, 188) (S3 landmark + needed for bit Lv5, requires mask >= 1 & Rope Lv3!)
-	if bit_lv < 5 and Game.count("antitoxin") == 0 and Outfit.level(s, "mask") >= 1 and _can_reach(14, Vector2i(96, 188), 14):
+	# 11. Harvest antitoxin at (96, 188) (S3 landmark + needed for bit Lv5 & story_rope_lv4 discovery, requires mask >= 1 & Rope Lv3!)
+	var need_antitoxin: bool = (bit_lv < 5 and Game.count("antitoxin") == 0) or (not Game.story_quest_done("story_rope_lv4") and not s.get("discoveries", {}).has("harvest/antitoxin"))
+	if need_antitoxin and Outfit.level(s, "mask") >= 1 and _can_reach(14, Vector2i(96, 188), 14):
 		return {"kind": "harvest_antitoxin", "label": "采集毒沼琥珀", "district": 0, "site_x": 14, "target_cell": Vector2i(96, 188)}
 
-	# 11b. Natural Stratum 3 exploration until story_rope_lv4 meets S3 >= 40% & 1000m+!
+	# 11b. Natural Stratum 3 exploration until story_rope_lv4 meets S3 >= 42% & 940m+!
 	if sq_stratum == 3 and (bool(st_need.need_explore) or bool(st_need.need_depth)):
 		var m_s3 := _build_explore_stratum_mission(s, st_need)
 		if not m_s3.is_empty():
 			return m_s3
 
-	# 12. Reach 1000m (y >= 202) for story_rope_lv4 depth unlock if not met yet
-	if not Game.story_quest_done("story_rope_lv4") and int(s.stats.get("deepest", 0)) < 201 and _can_reach(0, Vector2i(0, 204), 10):
-		return {"kind": "reach_depth", "label": "突破 1000m 深层深度", "district": 0, "site_x": 0, "target_cell": Vector2i(0, 204)}
+	# 12. Reach 940m (y >= 190) for story_rope_lv4 depth unlock if not met yet
+	if not Game.story_quest_done("story_rope_lv4") and int(s.stats.get("deepest", 0)) < 188 and _can_reach(0, Vector2i(0, 192), 10):
+		return {"kind": "reach_depth", "label": "突破 940m 深层深度", "district": 0, "site_x": 0, "target_cell": Vector2i(0, 192)}
 
 	# 13. Elite 3 (焚脉傀儡 at (-72, 248)) — needed for Repair 2 + Bearing 4
 	var need_e3 := (not traces.has("elite/92")) or (int(s.repaired) < 3 and Game.count("igniter") == 0)
 	if need_e3 and not Elites.cleared(w, 92) and _can_reach(-14, Vector2i(-72, 248), 14):
 		return {"kind": "elite_hunt", "label": "Elite 3: 焚脉傀儡", "district": 0, "site_x": -14, "target_cell": Vector2i(-72, 248), "elite": 92}
 
-	# 14a. Natural Stratum 4 exploration until story_s4_sanctum meets S4 >= 40% & 1380m+ (unlocks bit Lv7 Sanctum Gate!)
+	# 13b. Harvest cinder at (-108, 296) (S4 West wing — needed for story_s4_sanctum!)
+	if not Game.story_quest_done("story_s4_sanctum") and Game.count("cinder") == 0 and _can_reach(-14, Vector2i(-108, 296), 16):
+		return {"kind": "harvest_cinder", "label": "采集焰心果", "district": 0, "site_x": -14, "target_cell": Vector2i(-108, 296)}
+
+	# 14a. Natural Stratum 4 exploration until story_s4_sanctum meets S4 >= 42% & 1480m+ (unlocks bit Lv7 Sanctum Gate!)
 	if sq_stratum == 4 and (bool(st_need.need_explore) or bool(st_need.need_depth)):
 		var m_s4 := _build_explore_stratum_mission(s, st_need)
 		if not m_s4.is_empty():
@@ -1725,13 +1734,17 @@ func _pick_dive_mission() -> Dictionary:
 	var farm_x: int = [0, -10, 10, -14, 14][_farm_alt_idx % 5]
 	var farm_y := mini(maxi(24, Outfit.depth_limit(s) - 18), mini(int(Game.attr("rope")) - 30, 180))
 	var sq_mats: Dictionary = st_need.get("missing_mats", {})
-	var need_relic_farm: bool = sq_mats.has("relic") or Game.count("relic") < (int(s.repaired < 2) + int(not Game.story_quest_done("story_rope_lv4")))
-	if need_relic_farm and Outfit.depth_limit(s) >= 168 and int(Game.attr("rope")) >= 190:
-		farm_y = 148
-	elif sq_mats.has("chip") and Outfit.depth_limit(s) >= 124 and int(Game.attr("rope")) >= 150:
-		farm_y = mini(120, Outfit.depth_limit(s) - 14)
+	var need_relic_farm: bool = sq_mats.has("relic") or Game.count("relic") < (int(s.repaired < 2) + int(not Game.story_quest_done("story_s4_sanctum")))
+	if need_relic_farm and Outfit.depth_limit(s) >= 252 and int(Game.attr("rope")) >= 290:
+		farm_y = mini(256, Outfit.depth_limit(s) - 14)
+		farm_x = -36 if (_farm_alt_idx % 2 == 0) else 36
+	elif sq_mats.has("chip") and Outfit.depth_limit(s) >= 172 and int(Game.attr("rope")) >= 210:
+		farm_y = mini(176, Outfit.depth_limit(s) - 14)
+		farm_x = -32 if (_farm_alt_idx % 2 == 0) else 32
 	elif sq_mats.has("crystal") and Outfit.depth_limit(s) >= 60:
 		farm_y = mini(76, Outfit.depth_limit(s) - 12)
+		if int(Game.attr("rope")) >= farm_y + 52:
+			farm_x = -32 if (_farm_alt_idx % 2 == 0) else 32
 	return {"kind": "farm_resources", "label": "采掘紧缺物资与当日鲜货", "district": 0, "site_x": farm_x, "target_cell": Vector2i(farm_x, farm_y)}
 
 
@@ -2415,9 +2428,9 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 
 			"event_forge":
 				if Game.s.world.get("expeditions", {}).has("forge"):
-					# Bonus chain: if 1000m (y=201) isn't reached yet and we can reach y=204 straight below, drop 20 tiles first!
-					if not Game.story_quest_done("story_rope_lv4") and int(exp.deepest) < 201 and Outfit.depth_limit(Game.s) >= 206 and int(Game.attr("rope")) >= 216 and exp.oxygen > 55.0:
-						nav_goal = Vector2i(0, 204)
+					# Bonus chain: if 940m (y=188) isn't reached yet and we can reach y=192 straight below, drop down first!
+					if not Game.story_quest_done("story_rope_lv4") and int(exp.deepest) < 188 and Outfit.depth_limit(Game.s) >= 196 and int(Game.attr("rope")) >= 204 and exp.oxygen > 55.0:
+						nav_goal = Vector2i(0, 192)
 					else:
 						mission_done = true
 						recall_requested = true
@@ -2632,22 +2645,31 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 							await _tap(KEY_E, 2, 8)
 							continue
 
-			"harvest_antitoxin":
-				if Game.count("antitoxin") > 0 or Game.count("antitoxin", true) > 0:
+			"harvest_pearls", "harvest_antitoxin", "harvest_cinder":
+				var h_id := "antitoxin"
+				var h_idx := 1
+				if kind == "harvest_pearls":
+					h_id = "pearls"
+					h_idx = 0
+				elif kind == "harvest_cinder":
+					h_id = "cinder"
+					h_idx = 2
+				var need_disc: bool = (h_id == "antitoxin") and (not Game.story_quest_done("story_rope_lv4")) and (not Game.s.get("discoveries", {}).has("harvest/antitoxin"))
+				if (Game.count(h_id) > 0 or Game.count(h_id, true) > 0) and not need_disc:
 					mission_done = true
 					recall_requested = true
 					continue
-				if exp.harvest != null and exp.harvest.beds.size() > 1:
-					nav_goal = exp.harvest.beds[1]
+				if exp.harvest != null and exp.harvest.beds.size() > h_idx:
+					nav_goal = exp.harvest.beds[h_idx]
 				var bed_pt: Vector2 = exp.center_of(nav_goal)
-				if exp.harvest != null and exp.harvest.available(1):
+				if exp.harvest != null and exp.harvest.available(h_idx):
 					# Deep harvest requires attacking or drilling across the surveyed plant bed to spawn the drop!
 					if exp.actor.distance_to(bed_pt) <= 44.0 and exp.surveyed(nav_goal) and exp.fauna._visible(exp.actor, bed_pt):
 						if _bag_fill_ratio() >= 0.78:
 							await _make_bag_room(exp, 0.68)
 						no_progress_ticks += 1
 						if no_progress_ticks >= 120:
-							_diag("harvest_stall", "antitoxin bed unbroken actor=%s bed=%s" % [str(exp.actor), str(bed_pt)])
+							_diag("harvest_stall", "%s bed unbroken actor=%s bed=%s" % [h_id, str(exp.actor), str(bed_pt)])
 							recall_requested = true
 							continue
 						_release_all_keys()
@@ -2664,12 +2686,12 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 						await _make_bag_room(exp, 0.68)
 					no_progress_ticks += 1
 					if no_progress_ticks >= 180:
-						_diag("harvest_stall", "antitoxin drop uncollected bag_fill=%.2f drops=%d" % [_bag_fill_ratio(), exp.drops.size()])
+						_diag("harvest_stall", "%s drop uncollected bag_fill=%.2f drops=%d" % [h_id, _bag_fill_ratio(), exp.drops.size()])
 						recall_requested = true
 						continue
 					var drop_pt := bed_pt
 					for dr in exp.drops:
-						if str(dr.get("id", "")) == "antitoxin":
+						if str(dr.get("id", "")) == h_id:
 							drop_pt = dr.p
 							break
 					_steer_toward_point(exp, drop_pt, false)
@@ -2993,7 +3015,7 @@ func _make_bag_room(exp: Control, target_ratio := 0.72) -> void:
 		await _tap(KEY_ESCAPE, 2, 6)
 		return
 	var drop_priority: Array[String] = ["cap", "stone", "spice", "meat", "eel", "ore"]
-	var keep_rare: Array[String] = ["relic", "antitoxin", "core", "carapace", "servo", "gyro", "igniter", "chip", "crystal"]
+	var keep_rare: Array[String] = ["relic", "antitoxin", "pearls", "cinder", "core", "carapace", "servo", "gyro", "igniter", "chip", "crystal"]
 	var dropped := 0
 	for _d in 14:
 		if not is_instance_valid(exp) or exp.card != "pack" or not is_instance_valid(satchel):

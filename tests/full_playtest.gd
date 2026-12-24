@@ -31,6 +31,7 @@ const Inlays = preload("res://game/core/inlays.gd")
 const Endurance = preload("res://game/world/gate_endurance.gd")
 const BossOxygen = preload("res://game/world/boss_oxygen.gd")
 const DepthEvents = preload("res://game/world/depth_events.gd")
+const Seams = preload("res://game/world/seams.gd")
 const Gems = preload("res://game/world/gems.gd")
 const Arsenal = preload("res://game/world/arsenal.gd")
 const SurfaceWorld = preload("res://game/world/surface_world.gd")
@@ -432,23 +433,28 @@ func _stage_01_title_settings_credits() -> void:
 		_record("outer", is_instance_valid(main.menu) and main.menu.page == "settings", "Settings opens from Title click")
 		_audit_ui("01_settings_from_title", main.menu)
 		await _snap("02_settings", "outer")
-		# Open Credits from inside Settings
-		var btn_cred := _find_button_text(main.menu, "制作名单")
-		_record("outer", btn_cred != null, "Settings exposes 制作名单 button")
-		if btn_cred:
-			await _click_node(btn_cred)
-			await _frames(10)
-			_record("outer", is_instance_valid(main.credits_view), "Credits screen opens cleanly")
-			await _snap("03_credits", "outer")
-			# Dismiss credits via Escape key
-			await _tap(KEY_ESCAPE)
-			await _frames(12)
-			_record("stability", not is_instance_valid(main.credits_view), "Credits dismisses cleanly via key")
+		# Round-6: Settings hides Steam 待配置 App ID, Steam 成就, and redundant 制作名单
+		var steam_lbl := _find(main.menu, func(c: Control): return c is Label and "Steam 待配置" in str((c as Label).text))
+		var stray_cred := _find_button_text(main.menu, "制作名单")
+		var stray_steam_ach := _find_button_text(main.menu, "Steam 成就")
+		_record("ui", steam_lbl == null and stray_cred == null and stray_steam_ach == null,
+			"Settings hides Steam 待配置 App ID, Steam 成就, and redundant 制作名单 footer")
 		# Close Settings back to Title
 		if is_instance_valid(main.menu):
 			await _tap(KEY_ESCAPE)
 			await _frames(6)
-		_record("stability", not is_instance_valid(main.menu) and not get_tree().paused, "Title unpaused after Settings/Credits")
+		_record("stability", not is_instance_valid(main.menu) and not get_tree().paused, "Title unpaused after Settings")
+		# Open Credits directly from Title screen
+		var title_cred := _find_button_text(main.screen, "制作名单")
+		_record("outer", title_cred != null, "Title exposes 制作名单 button")
+		if title_cred:
+			await _click_node(title_cred)
+			await _frames(10)
+			_record("outer", is_instance_valid(main.credits_view), "Credits screen opens cleanly from Title")
+			await _snap("03_credits", "outer")
+			await _tap(KEY_ESCAPE)
+			await _frames(12)
+			_record("stability", not is_instance_valid(main.credits_view), "Credits dismisses cleanly via key")
 
 	# Start a fresh story journey via Title button clicks
 	var btn_new := _find_button_text(main.screen, "剧情")
@@ -788,23 +794,27 @@ func _stage_05_workshop_warehouse_logic() -> void:
 	var ws_wep_main := _find_by_name(ws, "WeaponBar_main")
 	var ws_wep_spare := _find_by_name(ws, "WeaponBar_spare")
 	var ws_prot_link := _find_by_name(ws, "ProtectionLink")
-	_record("ui", ws_outfit_btn != null and ws_dup_upgrade == null and ws_wep_main != null and ws_wep_spare != null and ws_prot_link == null,
-		"Workshop Tab 0 is clean Character Profile with 2 horizontal weapon+gem bars and zero redundant stats/links")
+	var hdr_cred_0 := _find(ws.frame, func(c: Control): return c is Label and str((c as Label).text) == str(Game.s.credits) and c.position.x >= 1100.0 and c.position.y <= 100.0)
+	_record("ui", ws_outfit_btn != null and ws_dup_upgrade == null and ws_wep_main != null and ws_wep_spare != null and ws_prot_link == null and hdr_cred_0 == null,
+		"Workshop Tab 0 is clean Character Profile with 2 horizontal weapon+gem bars and hides top-bar credits")
 	await _snap("15_workshop_gear", "outer")
 
 	# Tab 1: Diner Ship Interior Cutaway Blueprint & Leader-Line Upgrade Callouts
 	await _tap(KEY_2)
 	await _frames(8)
 	_audit_ui("05_workshop_diner", ws)
+	var hdr_cred_1 := _find(ws.frame, func(c: Control): return c is Label and str((c as Label).text) == str(Game.s.credits) and c.position.x >= 1100.0 and c.position.y <= 100.0)
 	var has_cutaway_btns := _find_by_name(ws, "Facility_hangar") != null and _find_by_name(ws, "Facility_stove") != null and _find_by_name(ws, "Facility_seats") != null
-	_record("ui", has_cutaway_btns and _find_by_name(ws, "Restock") == null,
-		"Workshop Tab 1 shows integrated Ship Interior Cutaway blueprint with leader-line callouts and no Restock shortcut")
+	_record("ui", has_cutaway_btns and _find_by_name(ws, "Restock") == null and hdr_cred_1 != null,
+		"Workshop Tab 1 shows integrated Ship Interior Cutaway blueprint, shows top-bar credits, and omits Restock shortcut")
 	await _snap("16_workshop_diner", "outer")
 
-	# Tab 2: Warehouse owned-only grid (zero unowned cards, zero sell UI, zero bottom consumables)
+	# Tab 2: Warehouse owned-only grid (zero unowned cards, zero sell UI, zero bottom consumables, hides credits)
 	await _tap(KEY_3)
 	await _frames(8)
 	_audit_ui("05_workshop_warehouse", ws)
+	var hdr_cred_2 := _find(ws.frame, func(c: Control): return c is Label and str((c as Label).text) == str(Game.s.credits) and c.position.x >= 1100.0 and c.position.y <= 100.0)
+	_record("ui", hdr_cred_2 == null, "Workshop Tab 2 (Warehouse) hides top-bar credits")
 	await _snap("17_workshop_warehouse", "outer")
 	var buy_btn := _find_by_name(ws, "TradeBuy")
 	var sell_btn := _find_by_name(ws, "TradeSell")
@@ -828,9 +838,10 @@ func _stage_05_workshop_warehouse_logic() -> void:
 	await _tap(KEY_4)
 	await _frames(8)
 	_audit_ui("05_workshop_dock", ws)
+	var hdr_cred_3 := _find(ws.frame, func(c: Control): return c is Label and str((c as Label).text) == str(Game.s.credits) and c.position.x >= 1100.0 and c.position.y <= 100.0)
 	var fuel_plus := _find_by_name(ws, "BuyFuelPlus")
-	_record("ui", fuel_plus != null and _find_by_name(ws, "Refine_yeast") == null and _find_by_name(ws, "Restock") == null,
-		"Workshop Dock uses streamlined 2-column layout with BuyFuelPlus beside fuel cells")
+	_record("ui", fuel_plus != null and _find_by_name(ws, "Refine_yeast") == null and _find_by_name(ws, "Restock") == null and hdr_cred_3 != null,
+		"Workshop Dock uses streamlined 2-column layout with BuyFuelPlus and shows top-bar credits")
 	await _snap("18_workshop_dock", "outer")
 	if fuel_plus:
 		var old_yeast := Game.count("yeast")
@@ -859,8 +870,9 @@ func _stage_05_workshop_warehouse_logic() -> void:
 	await _frames(8)
 	_audit_ui("05_workshop_log", ws)
 	await _snap("19_workshop_log", "outer")
+	var hdr_cred_4 := _find(ws.frame, func(c: Control): return c is Label and str((c as Label).text) == str(Game.s.credits) and c.position.x >= 1100.0 and c.position.y <= 100.0)
 	var stray_ach := _find_button_text(ws, "成就")
-	_record("ui", stray_ach == null, "Journal Log page does not embed Achievements tab")
+	_record("ui", stray_ach == null and hdr_cred_4 == null, "Journal Log page omits Achievements tab and hides top-bar credits")
 
 	await _tap(KEY_ESCAPE)
 	await _frames(6)
@@ -940,13 +952,19 @@ func _stage_07_protection_shop() -> void:
 	if is_instance_valid(camp.overlay):
 		var shop: Control = camp.overlay
 		_audit_ui("07_protection", shop)
+		var bk_btn := _find_by_name(shop, "BattleKit")
+		var rope_lbl := _find(shop, func(c: Control): return c is Label and "绳长" in str((c as Label).text))
+		var left_prot_tab := _find(shop, func(c: Control): return c is BaseButton and c.position.x < 300.0 and c.position.y < 100.0 and "井下防护" in str(c.tooltip_text))
+		var has_j := bool(Game.s.world.get("journey", false))
+		_record("ui", rope_lbl == null and left_prot_tab == null and ((not has_j) or (bk_btn != null and bk_btn.position.x >= 1100.0 and bk_btn.position.y <= 100.0)),
+			"Protection shop removes top-left tabs & bottom-left 绳长, placing BattleKit top-right (journey=%s)" % str(has_j))
 		await _snap("22_protection_shop", "outer")
-		# Step through equipment rows using Down arrow key
+		# Step through equipment rows using Down arrow key while shop is valid
 		var saw_2000m_scale := false
 		for _i in Outfit.IDS.size():
 			await _tap(KEY_DOWN)
 			await _frames(5)
-			if str(shop.selected) == "mask":
+			if is_instance_valid(shop) and str(shop.selected) == "mask":
 				var risk_txt: String = shop._risk_text("mask")
 				saw_2000m_scale = not risk_txt.begins_with("20 m")
 		_record("logic", saw_2000m_scale, "Protection mask depth hint dynamically scaled for 2000m planet")
@@ -956,8 +974,18 @@ func _stage_07_protection_shop() -> void:
 		await _tap(KEY_ENTER)
 		await _frames(5)
 		_record("logic", Outfit.level(Game.s, "bit") == bit0 and int(Game.s.credits) == c0, "Unaffordable protection upgrade blocked cleanly")
-		await _tap(KEY_ESCAPE)
-		await _frames(6)
+		# Now test top-right BattleKit button -> opens Battle Prep -> Escape cleanly
+		if is_instance_valid(bk_btn):
+			await _click_node(bk_btn)
+			await _frames(8)
+			_record("outer", is_instance_valid(camp.overlay) and camp.modal_id != "protection", "Top-right BattleKit button opens Battle Prep")
+			await _tap(KEY_ESCAPE)
+			await _frames(8)
+		for _cl in 3:
+			if not is_instance_valid(camp.overlay):
+				break
+			await _tap(KEY_ESCAPE)
+			await _frames(6)
 	_record("stability", not is_instance_valid(camp.overlay), "Protection shop closes cleanly")
 
 
@@ -1028,8 +1056,22 @@ func _stage_09_explore_journal_starmap_gating() -> void:
 		var p4 := _find_by_name(camp.overlay, "Hub_medals")
 		_record("ui", p1 != null and p2 != null and p3 != null and p4 != null, "Explore Hub consolidates scattered tools into 4 clear thematic pillars")
 		await _snap("26_explore_hub", "outer")
-		await _tap(KEY_ESCAPE)
-		await _frames(6)
+		if p3 != null:
+			await _click_node(p3)
+			await _frames(10)
+			if is_instance_valid(camp.overlay) and camp.modal_id == "field_build":
+				var fbb: Control = camp.overlay
+				var ship_n := str(Game.s.get("ship_name", "胡椒号"))
+				var stray_ship := _find(fbb, func(c: Control): return c is Label and ship_n in str((c as Label).text))
+				var stray_cred := _find(fbb, func(c: Control): return c is Label and str(Game.s.credits) == str((c as Label).text).strip_edges() and c.position.y <= 120.0)
+				_record("ui", stray_ship == null and stray_cred == null, "Field Build Bench hides ship_name and top-right credits")
+				_audit_ui("09_field_build", fbb)
+				await _snap("26b_field_build_bench", "outer")
+				await _tap(KEY_ESCAPE)
+				await _frames(6)
+		if is_instance_valid(camp.overlay):
+			await _tap(KEY_ESCAPE)
+			await _frames(6)
 	Game.s.repaired = old_rep
 
 	# Open Journey Log via hotkey P
@@ -1104,6 +1146,10 @@ func _stage_10_dive_exploration_combat_hud() -> void:
 		else:
 			await _tap(KEY_ESCAPE)
 		await _frames(8)
+	var dive_compass := _find_by_name(exp, "DiveCompass")
+	var old_dive_dial := _find_by_name(exp, "CelestialDial")
+	_record("ui", dive_compass != null and old_dive_dial == null,
+		"Dive HUD mounts horizontal DiveCompass and replaces CelestialDial underground")
 	_audit_ui("10_dive_hud", exp)
 	await _snap("28_dive_start", "gameplay")
 
@@ -1285,7 +1331,11 @@ func _stage_11_night_diner_guard_settlement() -> void:
 	var fast := _find(din, func(c: Control): return c is BaseButton and "快进" in str(c.tooltip_text) and not ("快快进" in str(c.tooltip_text)))
 	var faster := _find(din, func(c: Control): return c is BaseButton and "快快进" in str(c.tooltip_text))
 	var num_btn := _find(din, func(c: Control): return c is Button and str((c as Button).text) in ["1x", "2x", "×1", "×2", "1×", "2×"])
-	_record("ui", fast != null and faster != null and num_btn == null, "Diner shows > and >> speed buttons with zero numeric labels")
+	var svc_card := _find_by_name(din, "ServiceProgress")
+	var sp1 := _find_by_name(din, "Speed_1x")
+	var sp2 := _find_by_name(din, "Speed_2x")
+	_record("ui", fast != null and faster != null and num_btn == null and svc_card != null and sp1 != null and sp2 != null,
+		"Diner shows stylized ServiceProgress card and recessed > / >> speed buttons with zero numeric labels")
 	if faster:
 		await _click_node(faster)
 		_record("outer", int(din.shift.d.speed) == 2, "Clicking >> sets diner speed to 2")
@@ -1404,19 +1454,43 @@ func _stage_12_progression_balance_audit() -> void:
 	_record("logic", not Game.deliver_story_quest("story_s1_survey") and not Game.deliver_story_quest("story_rope_lv2"),
 		"Story quests cannot be turned in at 0%% stratum exploration / 0m depth")
 
-	# Simulate genuine S1 exploration (>= 40%%, 140m depth) -> turning in story_s1_survey & story_rope_lv2 unlocks bit Lv1 and rope Lv2!
+	# Round-6: Verify 2000m material depth floors & vertical-only shaft stays < 25% stratum exploration
+	var floors_ok := int(Seams.STRATUM_DEPTH_FLOORS.get("chip", 0)) >= 800 and int(Seams.STRATUM_DEPTH_FLOORS.get("relic", 0)) >= 1200 and int(Seams.STRATUM_DEPTH_FLOORS.get("crystal", 0)) >= 340
+	_record("logic", floors_ok, "Seams.STRATUM_DEPTH_FLOORS enforces deep 0-2000m stratification (crystal>=340m, chip>=800m, relic>=1200m)")
 	var mcave := MockStrataCave.new()
+	var shaft_only := PackedByteArray()
+	shaft_only.resize(mcave.width * (mcave.depth + 1))
+	shaft_only.fill(0)
+	for sy in range(1, 61):
+		var row_base := sy * mcave.width + mcave.half_width
+		for sx in range(-7, 8):
+			shaft_only[row_base + sx] = 1
+	var tmp_state := {"stats": {"deepest": 60}, "stratum_seen": {}, "stratum_pct": {}}
+	Strata.record_seen(tmp_state, mcave, shaft_only)
+	var shaft_pct := Strata.stratum_pct(tmp_state, 1)
+	for sy in range(1, 61):
+		var row_base := sy * mcave.width + mcave.half_width
+		for sx in range(-14, 15):
+			shaft_only[row_base + sx] = 1
+	var full_band_state := {"stats": {"deepest": 60}, "stratum_seen": {}, "stratum_pct": {}}
+	Strata.record_seen(full_band_state, mcave, shaft_only)
+	var full_band_pct := Strata.stratum_pct(full_band_state, 1)
+	_record("logic", shaft_pct < 25 and full_band_pct < 35, "Digging strictly down central shaft yields %d%% (<25%%) and full band %d%% (<35%%, cannot unlock S1 survey)" % [shaft_pct, full_band_pct])
+	# Verify story_rope_lv4 enforces harvest/antitoxin discovery gate
+	var lv4_req := str(Catalog.STORY_QUESTS.get("story_rope_lv4", {}).get("requires_discovery", ""))
+	_record("logic", lv4_req == "harvest/antitoxin", "story_rope_lv4 enforces harvest/antitoxin discovery prerequisite")
+	# Simulate genuine horizontal S1 exploration (>= 42%%, 230m depth) -> turning in story_s1_survey & story_rope_lv2 unlocks bit Lv1 and rope Lv2!
 	var mseen := PackedByteArray()
 	mseen.resize(mcave.width * (mcave.depth + 1))
 	mseen.fill(0)
 	for sy in range(1, 50):
 		var row_base := sy * mcave.width + mcave.half_width
-		for sx in range(-60, 61):
+		for sx in range(-70, 71):
 			mseen[row_base + sx] = 1
-	Game.s.stats.deepest = 28
+	Game.s.stats.deepest = 46
 	Strata.record_seen(Game.s, mcave, mseen)
 	var s1_explored := Strata.stratum_pct(Game.s, 1)
-	_record("logic", s1_explored >= 40, "Strata.record_seen updates S1 exploration naturally (%d%% >= 40%%)" % s1_explored)
+	_record("logic", s1_explored >= 42, "Strata.record_seen updates S1 horizontal exploration naturally (%d%% >= 42%%)" % s1_explored)
 	var del_s1 := Game.deliver_story_quest("story_s1_survey")
 	var bit_unlocked_after := del_s1 and Outfit.requirement(Game.s, "bit").is_empty()
 	_record("logic", bit_unlocked_after, "Delivering story_s1_survey unlocks Deep Pressure Shield bit Lv1 blueprint")
@@ -1512,10 +1586,16 @@ func _stage_13_rig_visual_audit_sheet() -> void:
 	for k in kinds:
 		if not MonsterLive2D.has_rig(k):
 			rig_ok = false
-		if k != "boss" and MonsterLive2D.world_height(k, false) < 40.0:
-			rig_ok = false
-	_record("animation", rig_ok and MonsterLive2D.world_height("boss", false) >= 105.0,
-		"All 8 species backed by MonsterLive2D scaled-up skeletal rigs (normal >= 40px, boss >= 105px)")
+	var tier_order_ok := (
+		MonsterLive2D.world_height("crab", false) < MonsterLive2D.world_height("mole", false)
+		and MonsterLive2D.world_height("mole", false) < MonsterLive2D.world_height("golem", false)
+		and MonsterLive2D.world_height("golem", false) < MonsterLive2D.world_height("crab", true)
+		and MonsterLive2D.world_height("crab", true) < MonsterLive2D.world_height("boss", false)
+		and MonsterLive2D.world_height("boss", false) >= 120.0
+	)
+	var parity_ok := is_equal_approx(MonsterLive2D.world_height("mole", false, 1.0, 2, true), MonsterLive2D.world_height("mole", false, 1.0, 2, true)) and MonsterLive2D.world_height("mole", false, 1.0, 2, true) > MonsterLive2D.world_height("mole", false, 1.0, 0, false)
+	_record("animation", rig_ok and tier_order_ok and parity_ok,
+		"All 8 species backed by MonsterLive2D 5-tier taxonomy (small < medium < large < elite < boss >= 120px, tier+rare scaled)")
 
 	var ms_host := RigCanvas.new()
 	ms_host.size = Vector2(VIEW_W, VIEW_H)

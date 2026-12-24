@@ -43,10 +43,10 @@ var start:=Vector2i.ZERO
 static func _supply(distance:int)->Dictionary:
 	# Replacement value grows with the planned trip (depth plus crosscut),
 	# not time spent or repeated drills. No elites, seals or gem grants.
-	if distance<64:return {"ore":1,"stone":2}
+	if distance<68:return {"ore":1,"stone":2}
 	if distance<120:return {"ore":2,"crystal":1}
-	if distance<172:return {"ore":2,"crystal":2}
-	if distance<228:return {"chip":1,"crystal":2}
+	if distance<160:return {"ore":2,"crystal":2}
+	if distance<240:return {"chip":1,"crystal":2}
 	if distance<284:return {"chip":2,"crystal":1}
 	if distance<336:return {"chip":2,"relic":1}
 	return {"chip":3,"relic":1}

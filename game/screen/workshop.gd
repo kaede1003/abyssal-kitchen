@@ -542,7 +542,8 @@ func _refresh(offset := Vector2.ZERO) -> void:
 	if has_prot:
 		var pb := L.tab(frame, Rect2(EDGE - 12 + 5 * step, 31, tab_w, 68), "armor", "防护", _open.bind("protection"), "深井防护    U", false)
 		pb.name = "Tab_5"
-	_credits(frame)
+	if page in [1, 3]:
+		_credits(frame)
 	Dial.key(frame, "close", Rect2(1320, 29, 70, 72), closed.emit, "关闭    Esc", "", "plain", 1.35)
 
 	var content := UI.layer(frame)

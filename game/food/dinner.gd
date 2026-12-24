@@ -24,6 +24,7 @@ const TOOL_AREA:=Rect2(1141,679,250,99)
 const Tool = preload("res://game/food/utensil.gd")
 const Sign = preload("res://game/food/style_sign.gd")
 const Suppers = preload("res://game/core/shore_suppers.gd")
+const SERVICE_CARD_TEX: Texture2D = preload("res://game/art/v23/ui/diner_service_card.png")
 const NUMBERS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
 const CUES := {
 	"open": "bell", "sit": "bell", "cook": "cook", "serve": "serve",
@@ -132,7 +133,7 @@ func _build() -> void:
 	var report_banner := stage == "report" and (bool(shift.d.report.market) or not _m5_receipt(shift.d.report).is_empty())
 	if stage == "report" and not report_banner:
 		Breeze.backplate(layer, CHECKOUT)
-	else:
+	elif stage != "service":
 		Breeze.backplate(layer, Rect2(1121, 580, 303, 215))
 	layer.add_child(Art.new(stage, shift.d.slots.size()))
 	_header()
@@ -494,32 +495,119 @@ func _begin() -> void:
 
 
 func _service() -> void:
-	# Centered animated '营业中...' status monitor + compact > / >> buttons neatly at the bottom!
-	var status_layer := UI.layer(layer, Rect2(1136, 594, 274, 122))
+	# Vintage mahogany-brass & parchment Night Diner order register card with live status & tray switches
+	var status_layer := UI.layer(layer, Rect2(1136, 594, 274, 180))
 	status_layer.name = "ServiceProgress"
+	status_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	status_layer.draw.connect(func():
+		var sh := UI.box(Color(0.08, 0.04, 0.015, 0.34), Color.TRANSPARENT, 12, 0)
+		sh.shadow_size = 10
+		sh.shadow_color = Color(0.05, 0.025, 0.01, 0.48)
+		sh.shadow_offset = Vector2(0, 4)
+		status_layer.draw_style_box(sh, Rect2(6, 10, 262, 166))
+		status_layer.draw_texture_rect(SERVICE_CARD_TEX, Rect2(0, 0, 274, 180), false)
+
 		var rep: Dictionary = shift.d.report
-		var done: int = int(rep.get("served", 0)) + int(rep.get("lost", 0))
+		var served_n: int = int(rep.get("served", 0))
+		var lost_n: int = int(rep.get("lost", 0))
+		var earned_amt: int = int(rep.get("earned", 0))
+		var done: int = served_n + lost_n
 		var tot: int = maxi(1, int(rep.get("total", 1)))
 		var pct := clampf(float(done) / float(tot), 0.0, 1.0)
 		var dots := ".".repeat(1 + (posmod(floori(room.t * 2.2), 3) if Game.settings.motion else 2))
-		var title_txt := "已暂停" if dinner_paused else (L10n.t("营业中") + dots)
-		Breeze.text(status_layer, Vector2(0, 56), title_txt, 24, Breeze.Pink if dinner_paused else Breeze.Gold, 274.0, UI.CENTER, false)
-		status_layer.draw_rect(Rect2(24, 82, 226, 8), Color("dcc7a0"))
-		status_layer.draw_rect(Rect2(24, 82, 226, 8), Color("7d583088"), false, 1.0)
-		status_layer.draw_rect(Rect2(25, 83, 224.0 * pct, 6), Breeze.Gold if dinner_paused else Breeze.Aqua)
-		Breeze.text(status_layer, Vector2(0, 108), "%d / %d" % [done, tot], 14, Breeze.Fog, 274.0, UI.CENTER, false)
+		var base_word := L10n.t("已暂停") if dinner_paused else L10n.t("营业中")
+		var shown_title := base_word if dinner_paused else (base_word + dots)
+		var anchor_title := base_word if dinner_paused else (base_word + "...")
+		var title_fs := L10n.fit(UI.FONT, anchor_title, 152.0, 20)
+		var anchor_w := UI.FONT.get_string_size(anchor_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_fs).x
+		var group_x := 137.0 - (21.0 + anchor_w) * 0.5
+		var glyph_c := Vector2(group_x + 7.5, 42.5)
+		var title_col := Breeze.Pink if dinner_paused else Breeze.Gold
+
+		# Top header ribbon: glowing miniature golden kitchen cloche + animated status text
+		if not dinner_paused:
+			status_layer.draw_circle(glyph_c, 10.5, Color("f2b84b36"))
+			status_layer.draw_circle(glyph_c, 7.0, Color("ffdc7d48"))
+		status_layer.draw_arc(glyph_c + Vector2(0, 2.2), 6.2, PI, TAU, 18, title_col, 2.0, true)
+		status_layer.draw_colored_polygon(PackedVector2Array([
+			glyph_c + Vector2(-5.5, 2.2), glyph_c + Vector2(-4.4, -1.6), glyph_c + Vector2(-1.4, -3.5),
+			glyph_c + Vector2(1.4, -3.5), glyph_c + Vector2(4.4, -1.6), glyph_c + Vector2(5.5, 2.2)
+		]), Color("c96a48") if dinner_paused else Color("e09d32"))
+		status_layer.draw_arc(glyph_c + Vector2(0, 2.0), 4.0, PI * 1.12, PI * 1.58, 8, Color("fff4c4cc"), 1.2, true)
+		status_layer.draw_circle(glyph_c + Vector2(0, -4.6), 1.6, title_col)
+		status_layer.draw_line(glyph_c + Vector2(-7.8, 2.9), glyph_c + Vector2(7.8, 2.9), Color("613c18"), 2.0, true)
+		status_layer.draw_string(UI.FONT, Vector2(roundf(group_x + 21.0), 49.0), shown_title, HORIZONTAL_ALIGNMENT_LEFT, 160.0, title_fs, title_col)
+
+		# Middle section: vintage brass-rimmed service gauge bar
+		var bar := Rect2(34, 60, 206, 11)
+		var track_st := UI.box(Color("3b2616"), Color("8a5d2a"), 4, 1)
+		track_st.anti_aliasing = true
+		status_layer.draw_style_box(track_st, bar)
+		status_layer.draw_line(bar.position + Vector2(4, 1.5), Vector2(bar.end.x - 4, bar.position.y + 1.5), Color("180d06b0"), 1.2)
+		var inner_w := (bar.size.x - 4.0) * pct
+		if inner_w > 1.0:
+			var fill_r := Rect2(bar.position.x + 2.0, bar.position.y + 2.0, inner_w, bar.size.y - 4.0)
+			var fill_col := Color("c98628") if dinner_paused else Color("1d8070")
+			var sheen_col := Color("f6c86c") if dinner_paused else Color("49bba8")
+			status_layer.draw_style_box(UI.box(fill_col, Color.TRANSPARENT, 3, 0), fill_r)
+			status_layer.draw_line(fill_r.position + Vector2(1.5, 1.2), Vector2(fill_r.end.x - 1.5, fill_r.position.y + 1.2), sheen_col, 1.5)
+			if pct < 0.995:
+				var hx := fill_r.end.x
+				status_layer.draw_line(Vector2(hx, bar.position.y - 1.0), Vector2(hx, bar.end.y + 1.0), Color("ffe398"), 1.8)
+
+		# Individual golden dish/cloche pips (capped at 12 so large parties never overflow)
+		var pip_count := mini(tot, 12)
+		var lit := mini(done, pip_count) if tot <= 12 else roundi(pct * float(pip_count))
+		var step_x := minf(16.0, 184.0 / maxf(1.0, float(pip_count)))
+		var px0 := 137.0 - step_x * float(pip_count - 1) * 0.5
+		for i in pip_count:
+			var pc := Vector2(px0 + float(i) * step_x, 87.5)
+			if i < lit:
+				status_layer.draw_circle(pc, 7.2, Color("f0b44330"))
+				status_layer.draw_colored_polygon(PackedVector2Array([
+					pc + Vector2(-4.4, 2.2), pc + Vector2(-3.5, -1.2), pc + Vector2(-1.1, -2.7),
+					pc + Vector2(1.1, -2.7), pc + Vector2(3.5, -1.2), pc + Vector2(4.4, 2.2)
+				]), Color("dfa032"))
+				status_layer.draw_arc(pc + Vector2(0, 2.2), 4.4, PI, TAU, 12, Color("8c5210"), 1.1, true)
+				status_layer.draw_circle(pc + Vector2(-1.4, -0.7), 1.0, Color("fff3c4e0"))
+				status_layer.draw_circle(pc + Vector2(0, -3.5), 1.1, Color("b86e14"))
+				status_layer.draw_line(pc + Vector2(-5.5, 2.7), pc + Vector2(5.5, 2.7), Color("6e3f10"), 1.5, true)
+			else:
+				status_layer.draw_arc(pc + Vector2(0, 2.2), 4.1, PI, TAU, 10, Color("b8a178"), 1.1, true)
+				status_layer.draw_line(pc + Vector2(-5.0, 2.7), pc + Vector2(5.0, 2.7), Color("b8a178"), 1.2, true)
+
+		# Compact live footer row below the card's engraved horizontal rule
+		var served_txt := L10n.t("已招待 %d / %d") % [served_n, tot]
+		var earn_txt := L10n.t("本晚 +%d") % earned_amt
+		var s_fs := L10n.fit(UI.FONT, served_txt, 88.0, 12)
+		var e_fs := L10n.fit(UI.FONT, earn_txt, 82.0, 12)
+		status_layer.draw_string(UI.FONT, Vector2(52, 118), served_txt, HORIZONTAL_ALIGNMENT_LEFT, 88.0, s_fs, Color("4f3620"))
+		status_layer.draw_string(UI.FONT, Vector2(140, 118), earn_txt, HORIZONTAL_ALIGNMENT_RIGHT, 82.0, e_fs, Breeze.Gold)
 	)
 	for k in SPEEDS.size():
 		var rate: int = SPEEDS[k]
-		var bx := 1164 + k * 114
-		var b := Breeze.key(layer, Rect2(bx, 728, 102, 34), _set_speed.bind(rate), ("快进  >" if rate == 1 else "快快进  >>") + "  (%d / X)" % (k + 1), func(btn: Button):
+		var bx := 1159 + k * 120
+		var b := Breeze.key(layer, Rect2(bx, 729, 108, 25), _set_speed.bind(rate), ("快进  >" if rate == 1 else "快快进  >>") + "  (%d / X)" % (k + 1), func(btn: Button):
 			var active := (not dinner_paused) and int(shift.d.speed) == rate
 			var hot := btn.is_hovered()
-			var bg := Color("f3d89ef4") if active else (Color("f8eccbec") if hot else Color("faf1dcf0"))
-			var rim := Breeze.Gold if active else (Breeze.Aqua if hot else Color("7d583088"))
-			btn.draw_style_box(UI.box(bg, rim, 8, 2 if active else 1), Rect2(Vector2.ZERO, btn.size))
-			CelestialDial.draw_play_glyph(btn, btn.size * 0.5, rate, Breeze.Gold if active else Breeze.White, 1.15)
+			var r := Rect2(Vector2.ZERO, btn.size)
+			if active:
+				var glow := UI.box(Color("f5b94738"), Color.TRANSPARENT, 7, 0)
+				btn.draw_style_box(glow, r.grow(2.0))
+				var st := UI.box(Color("543319"), Color("e2ac4d"), 6, 2)
+				st.anti_aliasing = true
+				btn.draw_style_box(st, r)
+				btn.draw_line(Vector2(8, 2.5), Vector2(btn.size.x - 8, 2.5), Color("ffebc066"), 1.0)
+				CelestialDial.draw_play_glyph(btn, btn.size * 0.5 + Vector2(0.0, 0.8), rate, Color("201005cc"), 0.95)
+				CelestialDial.draw_play_glyph(btn, btn.size * 0.5, rate, Color("ffe99e"), 0.95)
+			else:
+				var bg := Color("f8ecd0") if hot else Color("ead8b4")
+				var rim := Color("9a6220") if hot else Color("987444b8")
+				var st := UI.box(bg, rim, 6, 1)
+				st.anti_aliasing = true
+				btn.draw_style_box(st, r)
+				btn.draw_line(Vector2(7, 1.5), Vector2(btn.size.x - 7, 1.5), Color("7a58322e" if not hot else "fff9e899"), 1.0)
+				CelestialDial.draw_play_glyph(btn, btn.size * 0.5, rate, Color("4f3014") if hot else Color("6e4d2c"), 0.95)
 		)
 		b.name = "Speed_%dx" % rate
 		speed_buttons.append(b)

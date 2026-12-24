@@ -48,6 +48,7 @@ func spawn(d,m:Dictionary,origin:Vector2,crush:bool)->void:
 	var seed_id:=posmod(hash(Vector2i(roundi(top.x),roundi(top.y)+17*elite)),517)
 	bodies.append({"p":top,"v":impulse.limit_length(136.),"radius":radius,
 		"kind":m.kind,"side":int(m.facing),"elite":elite,"scale":scale,
+		"tier":int(m.get("tier",0)),"rare":bool(m.has("pack_id")),
 		"turn":sign_x*pose.x,"pivot":pose.y,"origin":top,"seed":seed_id,
 		"tint":ELITE.get(elite,TONES[m.kind]),"heavy":heavy,"crush":crush,
 		"age":0.,"ground":false,"touch":-1.,"splash":-1.,"wet":"air","soak":"air",

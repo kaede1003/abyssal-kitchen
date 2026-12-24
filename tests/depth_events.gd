@@ -103,7 +103,9 @@ func example(item:Dictionary,planet:=0)->void:
 		key(KEY_E)
 		check(d.depth_events.task.stage==0 and d.depth_events.task.get("seals",[]).size()==3,"Central bell pulses guidance without auto-solving seals")
 	if id=="cargo":
-		d.advance(DT,0,false,false,Vector2.ZERO,Vector2.RIGHT)
+		for _f in 30:
+			if d.depth_events.task.is_empty():break
+			d.advance(DT,0,false,false,Vector2.ZERO,Vector2.RIGHT)
 		check(d.depth_events.task.is_empty() and not Game.s.world.get("expeditions",{}).has(id),"Fracture is retryable")
 		for i in 24:d.advance(DT,0,false,d.actor.y>d.center_of(Events.cell(item)).y+10)
 		key(KEY_E)

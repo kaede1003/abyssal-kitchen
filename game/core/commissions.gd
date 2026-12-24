@@ -176,6 +176,14 @@ static func story_offers(s: Dictionary) -> Array:
 		var claimed: bool = done.has(qid) or (gear_id == "rope" and cur_rope >= target_lv) or (gear_id == "bit" and cur_bit >= target_lv)
 		var prev_ok: bool = (i == 0) or prev_claimed
 		var depth_ok: bool = deepest_m >= int(spec.get("min_depth_m", 0))
+		var req_disc: String = str(spec.get("requires_discovery", ""))
+		var disc_ok: bool = req_disc.is_empty() or s.get("discoveries", {}).has(req_disc)
+		var disc_hint := ""
+		if not req_disc.is_empty() and not disc_ok:
+			if req_disc == "harvest/antitoxin":
+				disc_hint = "需先采集毒沼琥珀"
+			else:
+				disc_hint = "需先完成探索：" + req_disc
 		var items_ok := true
 		var stock: Dictionary = s.get("stock", {})
 		for item_id in spec.cost:
@@ -195,6 +203,9 @@ static func story_offers(s: Dictionary) -> Array:
 			"min_explore_pct": min_explore_pct,
 			"explore_ok": explore_ok,
 			"min_depth_m": int(spec.get("min_depth_m", 0)),
+			"requires_discovery": req_disc,
+			"disc_ok": disc_ok,
+			"disc_hint": disc_hint,
 			"cost": spec.cost.duplicate(),
 			"reward_credits": int(spec.reward_credits),
 			"unlock_label": str(spec.get("unlock_label", "")),
@@ -202,7 +213,7 @@ static func story_offers(s: Dictionary) -> Array:
 			"prev_ok": prev_ok,
 			"depth_ok": depth_ok,
 			"items_ok": items_ok,
-			"ready": (not claimed) and prev_ok and depth_ok and explore_ok and items_ok,
+			"ready": (not claimed) and prev_ok and depth_ok and explore_ok and disc_ok and items_ok,
 			"claimed": claimed,
 		})
 		prev_claimed = claimed

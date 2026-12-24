@@ -102,11 +102,11 @@ static func requirement(state:Dictionary,id:String)->String:
 			if rank==0 and not done.has("story_s1_survey"):
 				return "需完成主线「表层勘探图谱」（S1 探索度 ≥ 35%）"
 			if rank==2 and not done.has("story_s2_caverns"):
-				return "需完成主线「暗河遗迹测绘」（S2 探索度 ≥ 38%）"
+				return "需完成主线「暗河遗迹测绘」（S2 探索度 ≥ 40%）"
 			if rank==4 and not done.has("story_rope_lv4"):
-				return "需完成主线「深渊核心信标」（S3 探索度 ≥ 40%）"
+				return "需完成主线「深渊核心信标」（S3 探索度 ≥ 42%）"
 			if rank==6 and not done.has("story_s4_sanctum"):
-				return "需完成主线「古械圣殿密匙」（S4 探索度 ≥ 40%）"
+				return "需完成主线「古械圣殿密匙」（S4 探索度 ≥ 42%）"
 		var core:=preload("res://game/core/crosscut.gd").hint(state,rank+1)
 		if not core.is_empty():return core
 		return preload("res://game/core/inlays.gd").bit_hint(state,rank+1)

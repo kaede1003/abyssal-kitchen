@@ -68,7 +68,9 @@ func _pose()->void:
 		return
 	# Strict 1:1 alive-to-dead height parity via MonsterLive2D (ZERO shrinking, full Elite scale preserved!)
 	var is_elite:=int(event.get("elite",0))>0
-	var h:float=MonsterLive2D.world_height(kind,is_elite)
+	var tier:=int(event.get("tier",0))
+	var is_rare:=bool(event.get("rare",false))
+	var h:float=MonsterLive2D.world_height(kind,is_elite,1.0,tier,is_rare)
 	var seed_val:float=float(event.get("seed",0))*0.13
 	var act:="hit" if (motion and fold<0.22) else "dead"
 	var hit_u:=(1.0-fold/0.22)*0.65 if act=="hit" else 0.0

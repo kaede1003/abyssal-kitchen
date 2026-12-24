@@ -23,6 +23,7 @@ const CAMP_BG: Texture2D = preload("res://game/art/v23/stages/camp_apron_bg.jpg"
 const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
 const TEX_MOON: Texture2D = preload("res://game/art/v23/vfx/moon.png")
 const TEX_SUN: Texture2D = preload("res://game/art/v23/vfx/sun.png")
+const APRON_BEACON: Texture2D = preload("res://game/art/v23/props/apron_beacon.png")
 const TEX_LANTERNS := [
 	preload("res://game/art/v23/vfx/lantern_0.png"),
 	preload("res://game/art/v23/vfx/lantern_1.png"),
@@ -685,14 +686,20 @@ func _draw_title() -> void:
 	var w1_u_leg := walk1_u * 2.0 if w1_going_right else (walk1_u - 0.5) * 2.0
 	var w1_x := lerpf(192.0, 300.0, w1_u_leg) if w1_going_right else lerpf(300.0, 192.0, w1_u_leg)
 	var w1_phase := fposmod(108.0 * w1_u_leg / VisitorLive2D.stride_px(31.0), 1.0)
-	draw_rect(Rect2(w1_x - 8.5, pad_y - 0.8, 17.0, 2.0), Color("0a0e1b99"))
-	VisitorLive2D.draw_visitor(self, "caravan_trader", Vector2(w1_x, pad_y + 0.4), 31.0, 1 if w1_going_right else -1, "walk", anim_t, 0.4, 0.0, night_f * 0.5, Color.WHITE, Game.settings.motion, w1_phase)
-	draw_rect(Rect2(364.0 - 8.5, pad_y - 0.8, 17.0, 2.0), Color("0a0e1b99"))
-	VisitorLive2D.draw_visitor(self, "quest_critic", Vector2(364.0, pad_y + 0.4), 30.0, -1, "talk", anim_t, 1.2, -0.4, night_f * 0.5, Color.WHITE, Game.settings.motion)
 	var jf_x := 412.0 + sin(anim_t * 0.65) * 14.0
-	draw_rect(Rect2(jf_x - 7.5, pad_y - 0.8, 15.0, 1.8), Color("0a0e1b78"))
+	for sh in [
+		[w1_x, 8.5, Color("0a0e1b99")],
+		[364.0, 8.5, Color("0a0e1b99")],
+		[jf_x, 7.5, Color("0a0e1b78")],
+		[226.0, 8.5, Color("0a0e1b99")],
+	]:
+		draw_set_transform(Vector2(float(sh[0]), pad_y + 0.3), 0.0, Vector2(1.0, 0.24))
+		draw_circle(Vector2.ZERO, float(sh[1]), Color("070c186e"), true, -1, true)
+		draw_circle(Vector2.ZERO, float(sh[1]) * 0.64, sh[2], true, -1, true)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	VisitorLive2D.draw_visitor(self, "caravan_trader", Vector2(w1_x, pad_y + 0.4), 31.0, 1 if w1_going_right else -1, "walk", anim_t, 0.4, 0.0, night_f * 0.5, Color.WHITE, Game.settings.motion, w1_phase)
+	VisitorLive2D.draw_visitor(self, "quest_critic", Vector2(364.0, pad_y + 0.4), 30.0, -1, "talk", anim_t, 1.2, -0.4, night_f * 0.5, Color.WHITE, Game.settings.motion)
 	VisitorLive2D.draw_visitor(self, "caravan_jelly", Vector2(jf_x, pad_y + 0.4), 30.0, -1 if cos(anim_t * 0.65) < 0.0 else 1, "greet", anim_t, 2.1, -0.2, night_f * 0.4, Color.WHITE, Game.settings.motion)
-	draw_rect(Rect2(226.0 - 8.5, pad_y - 0.8, 17.0, 2.0), Color("0a0e1b99"))
 	VisitorLive2D.draw_visitor(self, "quest_scholar", Vector2(226.0, pad_y + 0.4), 29.0, 1, "idle", anim_t, 3.0, 0.5, night_f * 0.5, Color.WHITE, Game.settings.motion)
 	# Live2D Chef bustling cheerfully between the diner window and greeting guests (exact 1:1 stride lock!)
 	var chef_cycle := fposmod(anim_t, 12.0)
@@ -721,7 +728,10 @@ func _draw_title() -> void:
 		chef_x = 288.0
 		chef_act = "stand"
 		chef_face = 1
-	draw_rect(Rect2(chef_x - 8.0, pad_y - 0.8, 16.0, 2.0), Color("0a0e1baa"))
+	draw_set_transform(Vector2(chef_x, pad_y + 0.3), 0.0, Vector2(1.0, 0.24))
+	draw_circle(Vector2.ZERO, 8.6, Color("070c1878"), true, -1, true)
+	draw_circle(Vector2.ZERO, 5.4, Color("040710aa"), true, -1, true)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 	Cast.Robot.draw(self, Vector2(chef_x, pad_y), anim_t, chef_face, chef_act, "none", 1.12, 0.0, title_look, -1.0, chef_phase)
 
 	# Warm drifting night-market fireflies / aroma motes
@@ -752,14 +762,21 @@ func _draw_ship_and_pad(seed_id: int, _biome: int) -> void:
 	# Warm golden under-ship ambiance pooling gently onto the girder deck with calm idle breathing
 	var idle_breath := (0.92 + 0.08 * sin(t * 1.55)) if Game.settings.motion else 1.0
 	_draw_soft_glow(Vector2(ship_sx, 204.0), 54.0 * idle_breath, Color("ffbe68"), (0.18 + 0.28 * dusk) * idle_breath)
-	# Minimal brass-capped edge beacons mounted squarely ON the girder pad corners (x=72, x=408)!
+	# Formal riveted brass landing-pad corner beacon lanterns grounded squarely on the girder corners (x=72, x=408).
+	var b_h := 20.0
+	var b_w := b_h * (float(APRON_BEACON.get_width()) / maxf(1.0, float(APRON_BEACON.get_height())))
 	for side in [-1, 1]:
 		var px := _sx(float(side) * SurfaceWorld.APRON_LIMIT)
 		var py := _gy(float(side) * SurfaceWorld.APRON_LIMIT, seed_id)
-		var pulse := 0.55 + 0.40 * sin(t * 3.0 + float(side))
-		draw_rect(Rect2(px - 1.5, py - 5.5, 3.0, 5.5), Color("36281c"))
-		_draw_soft_glow(Vector2(px, py - 6.0), 8.0, Color("7cf2e2"), pulse * (0.45 + 0.32 * dusk))
-		draw_circle(Vector2(px, py - 6.0), 1.3, Color(Color("d8fff8"), pulse))
+		var pulse := 0.65 + 0.30 * sin(t * 2.8 + float(side))
+		draw_set_transform(Vector2(px, py + 0.4), 0.0, Vector2(1.0, 0.24))
+		draw_circle(Vector2.ZERO, 6.2, Color("070c1878"), true, -1, true)
+		draw_circle(Vector2.ZERO, 4.0, Color("04071099"), true, -1, true)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		draw_texture_rect(APRON_BEACON, Rect2(px - b_w * 0.5, py - b_h + 0.5, b_w, b_h), false)
+		var globe := Vector2(px, py - b_h * (1.0 - 0.344) + 0.5)
+		_draw_soft_glow(globe, 12.5, Color("ffe39e").lerp(Color("7cf2e2"), 0.42), pulse * (0.34 + 0.36 * dusk))
+		_draw_soft_glow(globe, 5.2, Color("fff8de"), pulse * (0.42 + 0.26 * dusk))
 	var style := Hulls.selected()
 	var seats: int = Interior.BASE_SEATS[style] + int(Game.s.shop.seats)
 	var hangar: int = maxi(1 if style == 4 else 0, Game.s.shop.hangar)
@@ -852,14 +869,26 @@ func _showcase(id: String, p: Vector2) -> void:
 	var texture := preload("res://game/field/artwork.gd").texture(id)
 	if not texture:
 		return
-	draw_rect(Rect2(p - Vector2(16, 3), Vector2(32, 4)), Color("221c2c"))
-	draw_rect(Rect2(p - Vector2(13, 34), Vector2(26, 31)), Color("152a38eb"))
-	draw_rect(Rect2(p - Vector2(12, 32), Vector2(24, 24)), Color("2c5160"))
-	draw_rect(Rect2(p - Vector2(13, 7), Vector2(26, 2)), Color("c6683b"))
-	draw_rect(Rect2(p - Vector2(14, 35), Vector2(28, 2)), Color("f7b761"))
+	draw_set_transform(p + Vector2(0.0, 0.4), 0.0, Vector2(1.0, 0.22))
+	draw_circle(Vector2.ZERO, 17.5, Color("070c1878"), true, -1, true)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	# Dark-outlined riveted gunmetal pedestal & warm brass vitrine frame
+	draw_rect(Rect2(p - Vector2(16, 4), Vector2(32, 4)), Color("1d171c"))
+	draw_rect(Rect2(p - Vector2(15, 3), Vector2(30, 2)), Color("4a4a52"))
+	draw_rect(Rect2(p - Vector2(14, 36), Vector2(28, 32)), Color("231918"))
+	draw_rect(Rect2(p - Vector2(13, 35), Vector2(26, 30)), Color("8f5b33"))
+	draw_rect(Rect2(p - Vector2(12, 33), Vector2(24, 25)), Color("1c3442"))
+	_draw_soft_glow(p - Vector2(0, 20), 15.0, Color("ffd994"), 0.22 + 0.14 * dusk)
 	draw_texture_rect(texture, Rect2(p - Vector2(11, 31), Vector2(22, 22)), false)
-	draw_line(p - Vector2(11, 24), p - Vector2(4, 31), Color("bffdfa7f"), 1.0)
-	draw_rect(Rect2(p - Vector2(6, 4), Vector2(12, 1)), Color("77e7e0"))
+	draw_line(p - Vector2(11, 23), p - Vector2(3, 31), Color("d4fffa66"), 1.2, true)
+	draw_line(p - Vector2(11, 27), p - Vector2(7, 31), Color("ffffff44"), 0.8, true)
+	# Molded brass cap, bottom trim, and recessed copper rivets
+	draw_rect(Rect2(p - Vector2(15, 37), Vector2(30, 3)), Color("231918"))
+	draw_rect(Rect2(p - Vector2(14, 36), Vector2(28, 1.5)), Color("e6ae63"))
+	draw_rect(Rect2(p - Vector2(13, 8), Vector2(26, 2.5)), Color("c07c43"))
+	for rx in [-11.0, 0.0, 11.0]:
+		draw_circle(p + Vector2(rx, -6.7), 0.7, Color("f6d496"))
+	draw_rect(Rect2(p - Vector2(6, 3), Vector2(12, 1.2)), Color("7ee8dc"))
 
 
 func _open_house(p: Vector2) -> void:

@@ -844,7 +844,123 @@
         "game/world/depth_event_art.gd"
       ],
       "fix_pattern": "cargo_real_fall_3pip_shell_shorter_bridge_wider_shaft"
+    },
+    {
+      "id": "R069",
+      "category": "visual",
+      "screen": "camp",
+      "title": "营地护盾塔（展开/收纳）与停机坪信标使用正式手绘 PNG 资产而非程序几何体",
+      "source": "round6_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/art/climate_guard.gd",
+      "must_contain": "camp_pylon_deployed.png",
+      "regex_must_contain": "(?s)(?=.*camp_pylon_deployed\\.png)(?=.*camp_pylon_stowed\\.png)",
+      "related_files": [
+        "game/art/surface.gd"
+      ],
+      "fix_pattern": "replace_procedural_camp_pylons_and_beacons_with_formal_png"
+    },
+    {
+      "id": "R070",
+      "category": "animation",
+      "screen": "dive_monsters",
+      "title": "怪物采用 5 阶体型分类（小/中/大/巨型精英/超巨型首领）并保留尸体 1:1 tier/rare 同尺寸",
+      "source": "round6_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/art/monster_live2d.gd",
+      "must_contain": "SIZE_CLASS",
+      "regex_must_contain": "(?s)(?=.*TIER_SCALE)(?=.*ELITE_HEIGHT)(?=.*\"boss\":\\s*132\\.0)",
+      "related_files": [
+        "game/world/dive_remains.gd",
+        "game/world/remains_sprite.gd"
+      ],
+      "fix_pattern": "five_tier_monster_size_taxonomy_and_corpse_parity"
+    },
+    {
+      "id": "R071",
+      "category": "ui",
+      "screen": "settings",
+      "title": "设置界面隐藏 Steam 待配置 App ID、Steam 成就与冗余制作名单页脚",
+      "source": "round6_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/ui/menu.gd",
+      "regex_must_not_contain": "Steam 待配置|Steam 成就",
+      "fix_pattern": "hide_steam_placeholder_and_redundant_credits_from_settings"
+    },
+    {
+      "id": "R072",
+      "category": "ui",
+      "screen": "dinner",
+      "title": "夜间餐厅营业状态面板使用正式复古手绘卡片（diner_service_card.png）",
+      "source": "round6_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/food/dinner.gd",
+      "must_contain": "diner_service_card.png",
+      "regex_must_contain": "(?s)(?=.*ServiceProgress)(?=.*SERVICE_CARD_TEX)",
+      "fix_pattern": "stylize_diner_service_progress_card"
+    },
+    {
+      "id": "R073",
+      "category": "ui",
+      "screen": "dive_hud",
+      "title": "地底探索 HUD 以横条指南针（DiveCompass）替代日夜圆盘并提供任务方位指示",
+      "source": "round6_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/dive_hud.gd",
+      "must_contain": "dive_compass.gd",
+      "regex_must_not_contain": "celestial_dial\\.gd",
+      "related_files": [
+        "game/ui/dive_compass.gd"
+      ],
+      "fix_pattern": "replace_dive_dial_with_skyrim_horizontal_compass"
+    },
+    {
+      "id": "R074",
+      "category": "ui",
+      "screen": "protection_shop",
+      "title": "井下防护移除左上页签与左下绳长，将战备按钮置于右上星币与关闭键之间",
+      "source": "round6_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/outfit_shop.gd",
+      "must_contain": "BattleKit",
+      "regex_must_contain": "Rect2\\(1152,\\s*48,\\s*168,\\s*54\\)",
+      "regex_must_not_contain": "\"绳长\"|\"井下防护\"|L\\.label\\([^)]*绳长",
+      "fix_pattern": "relocate_battle_kit_button_top_right_in_outfit_shop"
+    },
+    {
+      "id": "R075",
+      "category": "ui",
+      "screen": "field_build_bench",
+      "title": "遗物工坊等非交易/非飞船界面移除无关船名与顶部星币显示",
+      "source": "round6_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/field_build_bench.gd",
+      "regex_must_not_contain": "ship_name|Game\\.s\\.credits",
+      "related_files": [
+        "game/screen/workshop.gd",
+        "game/screen/research_board.gd",
+        "game/screen/chapter_book.gd",
+        "game/screen/visitor_dialog.gd"
+      ],
+      "fix_pattern": "audit_contextual_ship_name_and_credits_visibility"
+    },
+    {
+      "id": "R076",
+      "category": "balance",
+      "screen": "seams",
+      "title": "0–2000m 矿脉与探索度分层分布并强制横向探索（模组>=800m、遗物>=1200m、主井折算0.35x）",
+      "source": "round6_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/seams.gd",
+      "must_contain": "STRATUM_DEPTH_FLOORS",
+      "regex_must_contain": "(?s)(?=.*\"chip\":\\s*800)(?=.*\"relic\":\\s*1200)(?=.*\"crystal\":\\s*340)",
+      "related_files": [
+        "game/core/strata.gd",
+        "game/world/hidden_cache.gd",
+        "game/world/continent_terrain.gd",
+        "game/core/catalog.gd"
+      ],
+      "fix_pattern": "stratify_2000m_materials_and_enforce_horizontal_exploration"
     }
   ]
 }
-

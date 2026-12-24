@@ -298,7 +298,10 @@ static func open_story_quest_dialog(camp, qid: String = "") -> Control:
 		unlock_text = "%s Lv%d" % [L10n.t("牵引绳"), int(entry.target_level)]
 	else:
 		unlock_text = L10n.t(unlock_text)
-	UI.label(panel, L10n.t("解锁奖励") + "：+%d %s   ·   %s" % [int(entry.reward_credits), L10n.t("星币"), unlock_text], Rect2(38, 354, 734, 36), 18, Ink.Gold)
+	var req_disc_line := ""
+	if not bool(entry.get("disc_ok", true)) and not str(entry.get("disc_hint", "")).is_empty():
+		req_disc_line = "   ·   " + L10n.t(str(entry.get("disc_hint", "")))
+	UI.label(panel, L10n.t("解锁奖励") + "：+%d %s   ·   %s%s" % [int(entry.reward_credits), L10n.t("星币"), unlock_text, req_disc_line], Rect2(38, 354, 734, 36), 18, Ink.Pink if not req_disc_line.is_empty() else Ink.Gold)
 
 	var btn_close := UI.button(panel, "稍后再说", Rect2(44, 424, 248, 58), camp.close_modal, "quiet", 20)
 	btn_close.name = "StoryQuestCloseBtn"

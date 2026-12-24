@@ -7,20 +7,42 @@ extends RefCounted
 
 const RIG_DIR := "res://game/art/v23/monster_rigs/"
 
-# Scaled-up world heights (logical px). Player chef is ~34-38 px:
-# Normal monsters: 1.1x-1.35x player; Elites: 66-76 px; Bosses: 105-135 px.
-const SPECIES_HEIGHT := {
-	"crab": 42.0,
-	"bat": 40.0,
-	"moth": 40.0,
-	"slime": 44.0,
-	"golem": 50.0,
-	"hound": 44.0,
-	"mole": 45.0,
-	"gecko": 40.0,
-	"boss": 122.0,
+# 5-tier monster size taxonomy (logical px; player chef is ~34-36 px):
+# Small: bat 24, gecko 24, moth 26, crab 27
+# Medium: slime 32, mole 34, hound 36
+# Large: golem 46
+# Elite (巨型首领): crab 66, mole 74, golem 84 (fallback clampf(base * 1.95, 64, 84))
+# Boss (超巨型): 132
+const SIZE_CLASS := {
+	"bat": "small",
+	"moth": "small",
+	"gecko": "small",
+	"crab": "small",
+	"slime": "medium",
+	"mole": "medium",
+	"hound": "medium",
+	"golem": "large",
+	"boss": "boss",
 }
-const ELITE_SCALE := 1.62
+const SPECIES_HEIGHT := {
+	"crab": 27.0,
+	"bat": 24.0,
+	"moth": 26.0,
+	"slime": 32.0,
+	"golem": 46.0,
+	"hound": 36.0,
+	"mole": 34.0,
+	"gecko": 24.0,
+	"boss": 132.0,
+}
+const TIER_SCALE := [1.0, 1.04, 1.12, 1.24]
+const RARE_SCALE := 1.10
+const ELITE_HEIGHT := {
+	"crab": 66.0,
+	"mole": 74.0,
+	"golem": 84.0,
+}
+const ELITE_SCALE := 1.95
 
 # Calibrated rig-space nominal heights matching exact ground-to-crown bounds of each rig.
 const RIG_HEIGHT := {
@@ -73,11 +95,15 @@ static func has_rig(kind: String) -> bool:
 	return kind == "moth" or RIG_HEIGHT.has(kind)
 
 
-static func world_height(kind: String, elite: bool = false, scale_mult: float = 1.0) -> float:
-	var base: float = float(SPECIES_HEIGHT.get(kind, 42.0))
+static func world_height(kind: String, elite: bool = false, scale_mult: float = 1.0, tier: int = 0, rare: bool = false) -> float:
+	var base: float = float(SPECIES_HEIGHT.get(kind, 32.0))
 	if elite:
-		return clampf(base * ELITE_SCALE, 66.0, 76.0) * scale_mult
-	return base * scale_mult
+		return float(ELITE_HEIGHT.get(kind, clampf(base * ELITE_SCALE, 64.0, 84.0))) * scale_mult
+	if kind == "boss":
+		return base * scale_mult
+	var tier_mult := float(TIER_SCALE[clampi(tier, 0, TIER_SCALE.size() - 1)])
+	var rare_mult := RARE_SCALE if rare else 1.0
+	return base * tier_mult * rare_mult * scale_mult
 
 
 static func _norm_act(act: String) -> String:

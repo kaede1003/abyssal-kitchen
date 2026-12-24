@@ -60,7 +60,7 @@ func _exit_dialog() -> void:
 	UI.button(p,"仍然退出" if fail else "确认退出",Rect2(321,211,257,56),owner_game.quit_game.bind(fail),"danger")
 
 func _options() -> void:
-	var p := Ink.backplate(self,Rect2(320,35,800,740),.98)
+	var p := Ink.backplate(self,Rect2(320,56,800,696),.98)
 	UI.label(p,"游戏设置",Rect2(49,27,242,55),32,Ink.Gold)
 	var large:bool=Game.settings.get("large_text",false)
 	var reading:=UI.button(p,"字号：大字" if large else "字号：标准",Rect2(337,30,266,48),_toggle.bind("large_text"),"selected" if large else "quiet",20)
@@ -101,16 +101,6 @@ func _options() -> void:
 		if id=="fullscreen": UI.tip(switch,"切换全屏    F11")
 	if not OS.has_feature("web"):
 		_window_size(p)
-	var steam_note := ("  ·  " + Steam.status_label()) if Steam else ""
-	var ver_text := "v%s%s" % [ProjectSettings.get_setting("application/config/version"), steam_note]
-	var ver_lbl := UI.label(p, ver_text, Rect2(52,684,388,33), 16, UI.DIM)
-	ver_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	if Steam and Steam.initialized:
-		var ach_btn := UI.button(p, "Steam 成就", Rect2(446,678,144,42), Steam.open_achievements_overlay, "quiet", 18)
-		UI.tip(ach_btn, "打开 Steam 成就界面")
-	var credits_btn:=UI.button(p,"制作名单",Rect2(598,678,150,42),Game.menu_requested.emit.bind("credits"),"quiet",19)
-	credits_btn.name="Credits"
-	UI.tip(credits_btn,"查看制作团队与开源致谢")
 
 func _languages()->void:
 	languages=UI.layer(self,UI.RECT,true)

@@ -592,7 +592,7 @@ func connect_routes(cave) -> void:
 	for p: Vector2i in elites:
 		_alcove(cave,p,true)
 	for i in points.size():
-		_alcove(cave,points[i],false,["eel","relic","spice"][i])
+		_alcove(cave,points[i],false,["eel","chip","spice"][i])
 	_bog(cave)
 
 

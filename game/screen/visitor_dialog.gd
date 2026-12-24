@@ -257,8 +257,6 @@ func _draw() -> void:
 
 	# Header bar (clean single-rim plate, ONLY one X close button at top-right)
 	Ink.console_frame(self, Rect2(44, 18, 1352, 78), 0.96, accent)
-	Cast.item(self, Vector2(1118, 57), "coin", 3.1)
-	Ink.text(self, Vector2(1152, 66), str(Game.s.credits), 26, Ink.Gold, 160)
 	Ink.text(self, Vector2(420, 54), str(spec.get("name", "来访专员")), 28, Ink.White, 540, UI.CENTER)
 	Ink.text(self, Vector2(420, 82), str(spec.get("title", "来访")), 16, accent, 540, UI.CENTER)
 

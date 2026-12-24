@@ -278,7 +278,7 @@ func _test_tide_bell_3seal_puzzle() -> void:
 	var started: bool = d.depth_events.use(d)
 	check(started and d.depth_events.task.get("id", "") == "tune", "Pressing E starts 3-Seal Ancient Tide Bell puzzle")
 	check(d.depth_events.task.get("seals", []).size() == 3, "Tide Bell spawns 3 interactive Tide Seals")
-	check(d.hud.find_child("CelestialDial", true, false) != null, "Top-center CelestialDial mounted on Dive HUD")
+	check(d.hud.find_child("DiveCompass", true, false) != null and d.hud.find_child("CelestialDial", true, false) == null, "Top-center DiveCompass replaces CelestialDial on Dive HUD")
 	# Activate seal 0, then center on bell to photograph conduits + 1/3 lit + 2 unlit brass pedestals!
 	var seals: Array[Vector2i] = Events.tune_seals(tune_item)
 	_teleport_diver(d, d.center_of(seals[0]))

@@ -1,15 +1,22 @@
 extends RefCounted
-## Seven deployable appliances. Drawn in the 576-pixel hull's native units
-## and anchored to its feet. No transform changes, including in dinner mode.
+## Seven deployable climate shield pylons. Drawn in the 576-pixel hull's native
+## units and anchored to its feet. No transform changes, including dinner mode.
 const INK=Color("0b142a")
-const RAIL=Color("334e6a")
 const STEEL=Color("91abc2")
 const BRASS=Color("e79b52")
 const FROST=Color("fff5cc")
 const HOT=Color("fe644c")
 const COLD=Color("6cffff")
+const AMBER=Color("ffae48")
 const TINT=[FROST,Color("ffbd53"),Color("93ffbe"),Color("ffd281"),
 	Color("64f6fd"),Color("c6a3ff"),Color("cdff66"),Color("ff9444")]
+const PYLON_H=[0.0,96.0,108.0,94.0,96.0,114.0,102.0,112.0]
+const STOWED_W:=41.0
+const LANTERN_UV_Y:=0.217
+const STOWED_LENS_UV_Y:=0.483
+const TEX_DEPLOYED:Texture2D=preload("res://game/art/v23/props/camp_pylon_deployed.png")
+const TEX_STOWED:Texture2D=preload("res://game/art/v23/props/camp_pylon_stowed.png")
+const TEX_SOFT_GLOW:Texture2D=preload("res://game/art/v23/vfx/soft_glow.png")
 var c:CanvasItem
 var p:Vector2
 var t:float
@@ -28,7 +35,7 @@ func paint(canvas:CanvasItem,base:Vector2,at:float,unit:float,opening:float,weat
 		active:bool,texture:Texture2D,preview_hull:int=-1) -> void:
 	c=canvas;p=base;t=at;scale=unit;id=weather;fx=texture;online=active
 	ext=smoothstep(.65,.99,opening)
-	dye=TINT[id]
+	dye=TINT[clampi(id,0,TINT.size()-1)]
 	var state=canvas.get_node_or_null("/root/Game")
 	var hull:=clampi(int(state.s.get("hull",0)),0,4) if state!=null else 0
 	if preview_hull>=0:hull=clampi(preview_hull,0,4)
@@ -41,10 +48,12 @@ func paint(canvas:CanvasItem,base:Vector2,at:float,unit:float,opening:float,weat
 		_field()
 	for side in [-1,1]:
 		var x:=a if side<0 else b
-		_platform(x)
-		if not active:
-			_stowed(x)
+		_shadow(x,21.0 if not active else 23.0)
+		if not active or ext<.08:
+			_stowed(x,1.0)
 			continue
+		if ext<.35:
+			_stowed(x,1.0-smoothstep(.08,.35,ext))
 		_pillar(x,side)
 	if not active:
 		_drift()
@@ -54,54 +63,43 @@ func _at(x:float,y:float) -> Vector2:
 	return p+Vector2(x,y)*scale
 
 
-func _box(x:float,y:float,w:float,h:float,col:Color) -> void:
-	c.draw_rect(Rect2(_at(x,y),Vector2(w,h)*scale),col)
-
-
 func _line(x:float,y:float,u:float,v:float,col:Color,width:=1.0) -> void:
-	c.draw_line(_at(x,y),_at(u,v),col,maxf(.38,width*scale))
+	c.draw_line(_at(x,y),_at(u,v),col,maxf(.42,width*scale),true)
+
+
+func _dot(x:float,y:float,r:float,col:Color) -> void:
+	c.draw_circle(_at(x,y),maxf(.45,r*scale),col)
 
 
 func _halo(x:float,y:float,r:float,col:Color) -> void:
-	c.draw_texture_rect_region(fx,Rect2(_at(x-r,y-r),Vector2.ONE*2*r*scale),Rect2(4,380,128,128),col)
+	var rect:=Rect2(_at(x-r,y-r),Vector2.ONE*2.0*r*scale)
+	if TEX_SOFT_GLOW!=null:
+		c.draw_texture_rect(TEX_SOFT_GLOW,rect,false,col)
+	elif fx!=null:
+		c.draw_texture_rect_region(fx,rect,Rect2(4,380,128,128),col)
 
 
-func _lamp(x:int,y:int,w:int,color:Color,r:=14) -> void:
-	_box(x-w/2-1,y-2,w+2,5,INK)
-	_box(x-w/2,y-1,w,3,color)
-	_box(x-w/2+2,y-1,w-4,1,FROST)
-	_halo(x,y,r,Color(color,.54+.23*sin(t*3+x*.08)))
+func _shadow(x:float,half_w:float) -> void:
+	c.draw_set_transform(_at(x,0.6),0.0,Vector2(1.0,0.22))
+	c.draw_circle(Vector2.ZERO,half_w*scale,Color(0.03,0.04,0.09,0.34),true,-1,true)
+	c.draw_circle(Vector2.ZERO,half_w*0.66*scale,Color(0.02,0.03,0.07,0.42),true,-1,true)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-func _body(x:int,y:int,w:int,h:int,col:Color) -> void:
-	if h<4:return
-	_box(x-w/2,y+1,w,h-2,INK)
-	_box(x-w/2+2,y,w-4,h,INK)
-	_box(x-w/2+2,y+2,w-4,h-5,col)
-	_box(x-w/2+3,y+1,w-7,2,STEEL)
-	_box(x-w/2+2,y+3,2,h-6,RAIL)
-	_box(x+w/2-4,y+3,2,h-5,INK)
-
-
-func _platform(x:int) -> void:
-	_body(x,-9,29,10,RAIL)
-	_body(x,-14,22,8,BRASS)
-	_box(x-7,-12,14,2,INK)
-	for i in [-10,6]:
-		_box(x+i,-5,4,2,dye if online else HOT)
-		_box(x+i,-4,2,1,FROST)
-
-
-func _stowed(x:int) -> void:
-	_body(x,-23,16,12,RAIL)
-	var power:=sin(t*3.2+x*.24)
-	_lamp(x,-19,8,HOT if power>-.3 else Color("a75149"),16)
-	_box(x-2,-28,4,5,INK)
-	_box(x-1,-27,2,3,HOT)
+func _stowed(x:int,alpha:float) -> void:
+	if alpha<=0.01:return
+	var tex:=TEX_STOWED
+	var h:=STOWED_W*(float(tex.get_height())/maxf(1.0,float(tex.get_width())))
+	var rect:=Rect2(_at(x-STOWED_W*0.5,-h+0.8),Vector2(STOWED_W,h)*scale)
+	c.draw_texture_rect(tex,rect,false,Color(1.0,1.0,1.0,alpha))
+	var pulse:=0.58+0.34*sin(t*3.1+x*0.24)
+	var lens_y:=-h*(1.0-STOWED_LENS_UV_Y)+0.8
+	_halo(x,lens_y,12.0+2.5*pulse,Color(AMBER,0.38*pulse*alpha))
+	_halo(x,lens_y,5.5,Color(FROST,0.32*pulse*alpha))
 
 
 func _field_point(q:float) -> Vector2:
-	var level:float=[0,82,102,76,80,107,95,106][id]
+	var level:float=float(PYLON_H[clampi(id,0,PYLON_H.size()-1)])*0.955
 	var cx:=float(a)+float(b-a)*(.048*q*(1-q)*(1-2*q)+q*q*(3-2*q))
 	var crest:=246.0 if high>345 else 224.0
 	if scale<.85:crest+=30.0
@@ -112,191 +110,178 @@ func _field_point(q:float) -> Vector2:
 
 func _field() -> void:
 	var strength:=smoothstep(.72,.98,ext)
-	var last:=_field_point(0)
-	# A narrow perimeter and translucent top edge leave diners readable.
-	for j in range(1,65):
+	var gilded:=FROST.lerp(dye,0.48)
+	var pts:=PackedVector2Array()
+	var inner_pts:=PackedVector2Array()
+	for j in range(65):
 		var q:=j/64.0
 		var v:=_field_point(q)
-		var arc:=.55+.20*sin(t*2.9+q*11)
-		_line(last.x,last.y,v.x,v.y,Color(dye,.16*strength),4)
-		_line(last.x,last.y,v.x,v.y,Color(dye,arc*strength),1.34)
-		if j%8==0:
-			_box(v.x-1,v.y-1,3,3,Color(FROST,.91*strength))
-		if id==2:
-			_line(last.x,last.y+4,v.x,v.y+4,Color(COLD,.61*strength),1.1)
-			if j%4==0:_line(v.x,v.y,v.x,v.y+5,Color(FROST,.83*strength),1.3)
+		pts.append(_at(v.x,v.y))
+		inner_pts.append(_at(v.x,v.y+2.6))
+	# Multi-layered translucent gossamer energy barrier (zero blocky square dots)
+	c.draw_polyline(pts,Color(dye,0.08*strength),maxf(1.2,9.5*scale),true)
+	c.draw_polyline(pts,Color(dye,0.19*strength),maxf(0.8,3.6*scale),true)
+	for j in range(1,65):
+		var q:=j/64.0
+		var shimmer:=0.56+0.24*sin(t*2.9+q*11.0)
 		if id==7:
-			var heat:=.5+.5*sin(4*q*TAU+t*2.1)
+			var heat:=0.5+0.5*sin(4.0*q*TAU+t*2.1)
 			var tone:=COLD.lerp(HOT,heat)
-			_line(last.x,last.y-6,v.x+1,v.y-3,INK,8)
-			_line(last.x,last.y-7,v.x+1,v.y-4,RAIL,5)
-			_line(last.x,last.y-9,v.x,v.y-6,tone,2)
-		last=v
-	# Under rain, droplets collect on the panes and run to both gutters.
-	for i in range(14 if id==2 else 6):
-		var f:=fposmod(t*(.31 if id==2 else .18)+i*.283,1)
-		var q:float=.5+(.48*f if i%2 else -.48*f)
-		var v:=_field_point(q)
-		if id==2:
-			_box(v.x-1,v.y-4,2,4,COLD)
-			_box(v.x,v.y-4,1,2,FROST)
+			c.draw_line(pts[j-1],pts[j],Color(tone,0.18*strength),maxf(1.0,6.0*scale),true)
+			c.draw_line(pts[j-1],pts[j],Color(FROST.lerp(tone,0.55),shimmer*strength),maxf(0.55,1.4*scale),true)
 		else:
-			_halo(v.x,v.y,10,Color(dye,.59*strength))
-			_box(v.x-2,v.y,5,1,FROST)
-			_box(v.x,v.y-2,1,5,FROST)
+			c.draw_line(pts[j-1],pts[j],Color(gilded,shimmer*strength),maxf(0.5,1.15*scale),true)
+	c.draw_polyline(inner_pts,Color(COLD if id==2 else FROST,0.24*strength),maxf(0.4,0.75*scale),true)
+	if id==2:
+		for j in range(2,64,4):
+			var v:=_field_point(j/64.0)
+			_line(v.x,v.y+0.5,v.x,v.y+5.0,Color(COLD,0.34*strength),0.85)
+	# Subtle luminous emitter anchors where the dome springs from both pylon spires
+	for end_q in [0.0,1.0]:
+		var anchor:=_field_point(end_q)
+		var pulse:=0.72+0.28*sin(t*3.8+end_q*PI)
+		_halo(anchor.x,anchor.y,15.0,Color(dye,0.42*pulse*strength))
+		_halo(anchor.x,anchor.y,6.0,Color(FROST,0.56*pulse*strength))
+	# Smooth soft_glow traveling motes gliding from dome crest toward both gutters
+	var mote_count:=14 if id==2 else 7
+	for i in range(mote_count):
+		var f:=fposmod(t*(.28 if id==2 else .16)+i*.283,1.0)
+		var q:float=.5+(.49*f if i%2 else -.49*f)
+		var v:=_field_point(q)
+		var fade:=sin(f*PI)
+		if id==2:
+			_line(v.x,v.y-2.5,v.x,v.y+2.5,Color(COLD,0.68*fade*strength),1.15)
+			_halo(v.x,v.y,5.5,Color(COLD,0.28*fade*strength))
+		else:
+			_halo(v.x,v.y,9.5,Color(dye,0.42*fade*strength))
+			_halo(v.x,v.y,4.0,Color(FROST,0.75*fade*strength))
+			_dot(v.x,v.y,1.05,Color(FROST,0.92*fade*strength))
 
 
 func _pillar(x:int,side:int) -> void:
-	var h:=roundi(ext*float([0,82,102,76,80,107,95,106][id]))
-	if h<16:return
-	_body(x,-h,11,h-7,RAIL)
-	_box(x-2,-h+3,3,h-16,dye)
-	for y in range(-h+10,-17,19):
-		_box(x-6,y,12,4,INK)
-		_box(x-5,y,9,1,BRASS)
-		_box(x-1,y,3,2,dye)
-	_body(x,-h-8,20,17,RAIL)
-	_lamp(x,-h,11,dye,24)
+	var target_h:float=float(PYLON_H[clampi(id,0,PYLON_H.size()-1)])
+	if target_h<=1.0:return
+	var rise_u:=smoothstep(0.08,1.0,ext)
+	var draw_h:=maxf(target_h*0.26,target_h*rise_u)
+	var tex:=TEX_DEPLOYED
+	var full_w:=target_h*(float(tex.get_width())/maxf(1.0,float(tex.get_height())))
+	var draw_w:=full_w*lerpf(1.07,1.0,rise_u)
+	var alpha:=smoothstep(0.08,0.24,ext)
+	var rect:=Rect2(_at(x-draw_w*0.5,-draw_h+0.8),Vector2(draw_w,draw_h)*scale)
+	# Subtle warm ambient tint so the riveted brass blends naturally with each biome
+	var body_tint:=Color.WHITE.lerp(dye,0.08)*Color(1.0,1.0,1.0,alpha)
+	c.draw_texture_rect(tex,rect,false,body_tint)
+	# Biome-tinted glass plasma lantern halo + gentle breathing inner filament glow
+	var lantern_y:=-draw_h*(1.0-LANTERN_UV_Y)+0.8
+	var pulse:=0.72+0.28*sin(t*3.0+x*0.08)
+	_halo(x,lantern_y,26.0*lerpf(0.55,1.0,rise_u),Color(dye,0.34*pulse*alpha))
+	_halo(x,lantern_y,12.0*lerpf(0.55,1.0,rise_u),Color(FROST,0.42*pulse*alpha))
 	if ext<.83:return
 	match id:
-		1:_cyclone(x,side)
-		2:_greenhouse(x,side)
-		3:_deicer(x,side)
-		4:_ballast(x,side)
-		5:_conductor(x,side)
-		6:_purifier(x,side)
-		7:_radiator(x,side)
+		1:_fx_cyclone(x,side,draw_h)
+		2:_fx_greenhouse(x,side,draw_h)
+		3:_fx_deicer(x,side,draw_h)
+		4:_fx_ballast(x,side,draw_h)
+		5:_fx_conductor(x,side,draw_h)
+		6:_fx_purifier(x,side,draw_h)
+		7:_fx_radiator(x,side,draw_h)
 
 
-func _cyclone(x:int,side:int) -> void:
-	_body(x,-72,22,43,Color("5a3e3d"))
-	_box(x-7,-68,14,34,Color("271d30"))
-	for j in range(7):
-		var y:=fposmod(t*26+j*5.0,33.0)
-		_line(x-7,-68+y-2,x+7,-68+y+2,dye,2)
-		_box(x-6+roundi(fposmod(t*37+j*5.0,11)),y-69,3,2,FROST)
-	_body(x,-28,20,13,BRASS)
-	for j in range(15):
-		var f:=fposmod(t*.91+j*.071,1.0)
-		var a0:=f*11+t*4
-		var pos:=x+side*(8+(1-f)*19)+8*sin(a0)
-		_box(pos,-18-58*f,3,1.8,Color(FROST,.85))
+func _fx_cyclone(x:int,side:int,h:float) -> void:
+	for j in range(10):
+		var f:=fposmod(t*0.72+j*0.10,1.0)
+		var swirl:=sin(f*10.0+t*4.0+j)*9.0
+		var px:=x+side*(6.0+(1.0-f)*16.0)+swirl
+		var py:=-10.0-h*0.86*f
+		var a0:=sin(f*PI)*0.75
+		_line(px,py,px-side*3.2,py+2.4,Color(FROST.lerp(dye,0.5),a0),0.95)
+		if j%3==0:_halo(px,py,4.5,Color(dye,0.28*a0))
 
 
-func _greenhouse(x:int,side:int) -> void:
-	_body(x,-35,25,23,Color("1c6170"))
-	_box(x-8,-31,15,12,Color("0f3643"))
-	var fill:=5+roundi(2.2*sin(t*2))
-	_box(x-7,-19-fill,13,fill,dye)
-	_box(x-7,-20-fill,13,1,FROST)
-	_line(x,-96,x+side*10,-85,COLD,3)
-	_line(x+side*10,-85,x+side*10,-34,INK,5)
-	_line(x+side*10,-85,x+side*10,-34,STEEL,2)
-	for j in range(4):
-		_box(x+side*10-1,-86+fposmod(t*44+j*13,50),2,5,FROST)
-	for j in [-1,1]:
-		_line(x,-42,x+10*j,-49,dye,4)
-		_line(x,-44,x+6*j,-49,FROST,1)
+func _fx_greenhouse(x:int,side:int,h:float) -> void:
+	var lantern_y:=-h*(1.0-LANTERN_UV_Y)
+	for j in range(6):
+		var f:=fposmod(t*0.42+j*0.167,1.0)
+		var px:=x+side*(10.0+sin(t*2.4+j)*4.0)
+		var py:=lantern_y+f*(h*0.62)
+		var a0:=sin(f*PI)*0.78
+		_line(px,py-2.4,px,py+1.8,Color(COLD,a0),0.95)
+		_dot(px,py+1.8,0.85,Color(FROST,a0))
 
 
-func _deicer(x:int,side:int) -> void:
-	for i in range(5):
-		var y:=-62+i*9
-		_body(x,y,21,8,Color("6d473b"))
-		_lamp(x,y+3,14,FROST if sin(i+t*4.6)>.5 else dye,13)
-		_box(x+side*8,y+5,3,3,BRASS)
-	for i in range(8):
-		var u:=x-side*(11+6*i)
-		var warm:=.5+.5*sin(t*4-i*.79)
-		_box(u,-3,5,2,dye.lerp(HOT,warm))
-		_halo(u,-4,12,Color(HOT,warm*.62))
-		_box(u,-5-fposmod(t*14+i*5,13),1,2,Color(FROST,warm*.71))
-
-
-func _ballast(x:int,side:int) -> void:
-	# Twin compressed-air floats with staggered pressure jets.
-	var lift:=roundi(1.5*sin(t*2+side))
-	_body(x,-44+lift,26,29,Color("186479"))
-	_body(x,-40+lift,30,19,Color("34949a"))
-	for j in [-8,6]:
-		_box(x+j,-42+lift,4,24,INK)
-		_box(x+j+1,-41+lift,2,21,STEEL)
-	_lamp(x,-31+lift,9,COLD)
+func _fx_deicer(x:int,side:int,h:float) -> void:
 	for i in range(6):
-		var y:=fposmod(29*t+11*i,72)
-		var u:=x+side*(17+4*sin(y*.16))
-		c.draw_arc(_at(u,-16-y),scale*(1.2+i%3),0,TAU,11,Color(COLD,.86),.78*scale)
-		_box(u-1,-18-y,1,1,FROST)
+		var f:=fposmod(t*0.55+i*0.167,1.0)
+		var u:=x-side*(12.0+6.0*i)
+		var warm:=0.45+0.55*sin(t*3.6-i*0.8)
+		_halo(u,-4.0,11.0,Color(HOT,warm*0.26))
+		_halo(u,-5.0-f*16.0,4.5,Color(dye,warm*sin(f*PI)*0.42))
+	_halo(x,-h*0.46,16.0,Color(HOT,0.18+0.08*sin(t*4.0)))
 
 
-func _conductor(x:int,side:int) -> void:
-	_body(x,-182,10,76,RAIL)
-	_box(x-1,-177,3,68,BRASS)
-	for i in range(5):
-		var y:=-152+i*8
-		_body(x,y,24,7,STEEL)
-		_box(x-9,y+2,17,2,COLD)
-		_box(x-8,y+2,5,1,FROST)
-	_lamp(x,-180,9,COLD,32)
-	for direction in [-1,1]:
-		_line(x,-32,x+direction*15,-4,INK,6)
-		_line(x,-31,x+direction*15,-5,BRASS,3)
-		_box(x+direction*15-4,-4,9,5,INK)
-		_box(x+direction*15-3,-3,7,2,COLD)
-	var phase:=fposmod(t+(0 if side<0 else 2.9),7.4)
+func _fx_ballast(x:int,side:int,h:float) -> void:
+	for i in range(7):
+		var f:=fposmod(t*0.36+i*0.143,1.0)
+		var y:=-10.0-f*h*0.82
+		var u:=x+side*(15.0+4.5*sin(f*TAU+i))
+		var r:=1.1+float(i%3)*0.65
+		var a0:=sin(f*PI)*0.78
+		c.draw_arc(_at(u,y),maxf(0.7,r*scale),0.0,TAU,12,Color(COLD,a0),maxf(0.45,0.72*scale),true)
+		_dot(u-r*0.35,y-r*0.35,0.38,Color(FROST,a0))
+
+
+func _fx_conductor(x:int,side:int,h:float) -> void:
+	var tip_y:=-h*0.97
+	var pulse:=0.6+0.4*sin(t*6.0+side)
+	_halo(x,tip_y,14.0,Color(COLD,0.32*pulse))
+	var phase:=fposmod(t+(0.0 if side<0 else 2.9),7.4)
 	if absf(phase-1.5)>.32:return
-	var power:=1-absf(phase-1.5)/.32
-	var old:=Vector2(x,-180)
+	var power:=1.0-absf(phase-1.5)/.32
+	var old:=Vector2(x,tip_y)
 	for j in range(1,11):
-		var u:=x+side*(8*j+roundi(15*sin(j*18+floorf(t*13))))
-		var v:=-180-j*23
-		_line(old.x,old.y,u,v,Color(dye,.38*power),7)
-		_line(old.x,old.y,u,v,Color(COLD,.96*power),3)
-		_line(old.x,old.y,u,v,Color(FROST,power),1)
+		var u:=x+side*(7.0*j+roundf(14.0*sin(j*18.0+floorf(t*13.0))))
+		var v:=tip_y-j*21.0
+		_line(old.x,old.y,u,v,Color(dye,0.34*power),5.5)
+		_line(old.x,old.y,u,v,Color(COLD,0.92*power),2.2)
+		_line(old.x,old.y,u,v,Color(FROST,power),0.85)
 		old=Vector2(u,v)
-	_halo(x,-178,62,Color(COLD,.82*power))
-	_line(x,-170,x,-6,Color(COLD,power),2)
-	_halo(x,-5,40,Color(dye,.64*power))
+	_halo(x,tip_y,44.0,Color(COLD,0.62*power))
+	_halo(x,-4.0,28.0,Color(dye,0.38*power))
 
 
-func _purifier(x:int,side:int) -> void:
-	var u:=x-side*14
-	_body(x,-86,19,62,Color("225e51"))
-	_body(u,-81,8,66,Color("516678"))
-	_line(u,-79,x,-79,BRASS,3)
+func _fx_purifier(x:int,side:int,h:float) -> void:
 	for i in range(9):
-		_box(x-6,-80+i*6,12,4,INK)
-		_box(x-6,-79+i*6,10,1,dye)
-	var wave:=fposmod(t*41,48.0)
-	_box(mini(x,u),-78+wave,14,3,dye)
-	_halo(x,-78+wave,22,Color(dye,.6))
-	for i in range(11):
-		var f:=fposmod(t*.71+i/11.0,1)
-		var v:=x+side*(11+f*19)+4*sin(i*6.3+t)
-		_box(v,-28-31*f,2,3,Color(.84,.43,1,1-f*.62))
+		var f:=fposmod(t*0.52+i/9.0,1.0)
+		var v:=x+side*(9.0+f*18.0)+4.0*sin(i*6.3+t*1.8)
+		var y:=-18.0-f*h*0.74
+		var a0:=sin(f*PI)*0.82
+		_halo(v,y,5.2,Color(dye,0.36*a0))
+		_dot(v,y,0.95,Color(Color("e6b0ff").lerp(FROST,0.4),a0))
 
 
-func _radiator(x:int,side:int) -> void:
-	for j in range(8):
-		var y:=-95+10*j
-		var warmth:=.5+.5*sin(t*2.33-j*.6)
-		var u:=x+side*(17+roundi(3*warmth))
+func _fx_radiator(x:int,side:int,h:float) -> void:
+	for j in range(7):
+		var f:=fposmod(t*0.48+j/7.0,1.0)
+		var warmth:=0.5+0.5*sin(t*2.4-j*0.7)
 		var col:=COLD.lerp(HOT,warmth)
-		_line(x,y+5,u,y-3,INK,9)
-		_line(x,y+4,u,y-4,RAIL,6)
-		_line(x+side*4,y+1,u,y-5,col,2.5)
-		_box(u-1,y-5,3,3,FROST)
-		_halo(u,y-3,11,Color(col,.47))
+		var px:=x+side*(10.0+6.0*sin(f*PI+j))
+		var py:=-12.0-f*h*0.78
+		var a0:=sin(f*PI)*0.75
+		_halo(px,py,6.5,Color(col,0.34*a0))
+		_dot(px,py,0.9,Color(FROST,0.85*a0))
 
 
 func _drift() -> void:
-	# No canopy: limited foreground streaks pass in front of the shell.
-	# Spare the dining strip so requests stay legible.
-	for j in range(33):
-		var x:=a+fposmod(j*149.9-t*(66 if id==1 else 20),b-a)
-		var y:=-240+fposmod(j*43+t*(126 if id in [2,5] else 34),231)
-		if -170<x and x<112 and -146<y and y< -51:continue
+	# No shield active: subtle weather streaks pass across the apron while
+	# sparing the central diner counter strip so guest requests stay crisp.
+	for j in range(28):
+		var x:=a+fposmod(j*149.9-t*(66.0 if id==1 else 20.0),b-a)
+		var y:=-240.0+fposmod(j*43.0+t*(126.0 if id in [2,5] else 34.0),231.0)
+		if -170.0<x and x<112.0 and -146.0<y and y<-51.0:continue
 		if id in [2,5]:
-			_line(x,y,x-3,y+12,Color(.73,.87,1,.59))
+			_line(x,y,x-2.8,y+11.0,Color(.73,.87,1,.48),0.85)
+		elif id==1:
+			_line(x,y,x-4.5,y+0.8,Color(dye,.50),0.9)
 		else:
-			_box(x,y,4 if id==1 else 2,2,Color(dye,.64))
+			_dot(x,y,1.0,Color(dye,.56))
+

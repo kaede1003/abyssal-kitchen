@@ -38,8 +38,10 @@ static func _mole(c: CanvasItem, feet: Vector2, t: float, m: Dictionary, action:
 	var mining: bool = m.state == "dig"
 	var facing := int(m.facing)
 	var is_elite := bool(m.get("elite", 0))
-	var h := MonsterLive2D.world_height("mole", is_elite)
-	var scale := h / 45.0
+	var tier := int(m.get("tier", 0))
+	var is_rare := bool(m.has("pack_id"))
+	var h := MonsterLive2D.world_height("mole", is_elite, 1.0, tier, is_rare)
+	var scale := h / 34.0
 	var seed := fposmod(float(m.home.x) * 0.13 + float(m.home.y) * 0.07, TAU)
 	var windup := _windup_u(m, action)
 	var hit_u := clampf(float(m.get("hurt", 0.0)) / 0.15, 0.0, 1.0)
@@ -108,8 +110,10 @@ static func paint(squad, c: CanvasItem, feet: Vector2, t: float, m: Dictionary, 
 		preload("res://game/world/deep_hunt_art.gd").paint(d, m, c, feet - Vector2(0, 7), t)
 		return
 	var is_elite := bool(m.get("elite", 0))
-	var h := MonsterLive2D.world_height(m.kind, is_elite)
-	var vfx_scale := h / 42.0
+	var tier := int(m.get("tier", 0))
+	var is_rare := bool(m.has("pack_id"))
+	var h := MonsterLive2D.world_height(m.kind, is_elite, 1.0, tier, is_rare)
+	var vfx_scale := h / 34.0
 	if m.kind == "mole":
 		_mole(c, feet, t, m, action)
 	else:

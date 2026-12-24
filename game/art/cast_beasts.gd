@@ -55,15 +55,15 @@ const V23_MOLE_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_mo
 const V23_GECKO_STRIP: Texture2D = preload("res://game/art/v23/creatures/strip_gecko.png")
 
 const SPECIES_SIZE := {
-	"crab": 42.0,
-	"bat": 40.0,
-	"moth": 40.0,
-	"slime": 44.0,
-	"golem": 50.0,
-	"hound": 44.0,
-	"mole": 45.0,
-	"gecko": 40.0,
-	"boss": 122.0,
+	"crab": 27.0,
+	"bat": 24.0,
+	"moth": 26.0,
+	"slime": 32.0,
+	"golem": 46.0,
+	"hound": 36.0,
+	"mole": 34.0,
+	"gecko": 24.0,
+	"boss": 132.0,
 }
 
 const SPECIES_YOFF := {
@@ -108,7 +108,7 @@ static func _strip_frame(kind: String, action: String, t: float) -> int:
 		_: return 0 if fposmod(t * 1.4, 2.0) < 1.35 else 1
 
 
-static func pose(r: Rig, t: float, kind: String, action: String) -> void:
+static func pose(r: Rig, t: float, kind: String, action: String, tier: int = 0, rare: bool = false) -> void:
 	var c := r.canvas
 	var foot_pos := r.basis.origin
 	var facing := -1 if r.basis.x.x < 0.0 else 1
@@ -117,12 +117,12 @@ static func pose(r: Rig, t: float, kind: String, action: String) -> void:
 	var h: float
 	if world_scale >= 2.15 and kind != "boss":
 		# HUD portrait & projector callers (size ~2.4 inside 74x74 frame)
-		var base_h := float(SPECIES_SIZE.get(kind, 42.0))
+		var base_h := float(SPECIES_SIZE.get(kind, 32.0))
 		h = clampf(base_h * 0.56 * world_scale, 48.0, 58.0)
 	elif is_elite:
-		h = MonsterLive2D.world_height(kind, true)
+		h = MonsterLive2D.world_height(kind, true, 1.0, tier, rare)
 	else:
-		h = MonsterLive2D.world_height(kind, false, world_scale)
+		h = MonsterLive2D.world_height(kind, false, world_scale, tier, rare)
 
 	var hurt := action == "hurt"
 	var ready := action == "windup" or action == "charge"

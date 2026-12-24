@@ -22,18 +22,19 @@ const FIELDS:=[
 # Birth depth is absolute so a shuffled upper biome cannot grant late ore.
 const STRATUM_DEPTH_FLOORS := {
 	"stone": 20, "ore": 20, "cap": 20,
-	"spice": 90, "eel": 150,
-	"crystal": 260, "chip": 520, "relic": 680,
+	"spice": 120, "eel": 300,
+	"crystal": 340, "chip": 800, "relic": 1200,
 }
+# [kind, abundance, min_row, max_row, min_area, max_area, preferred host biomes]
 const DISTRICTS:=[
-	["crystal",18,52,5,13,[5,8,10,13,16]],
-	["chip",8,104,2,4,[10,13,14,15]],
-	["relic",8,136,2,4,[9,11,14,16]],
-	["eel",9,30,3,5,[5,6,9]],
-	["spice",10,18,3,6,[3,4,7,15]],
-	["cap",16,4,3,7,[1,4,7,12]],
-	["ore",24,4,6,14,[2,3,13,15]],
-	["stone",20,4,6,14,[1,2,5,8,14]]
+	["crystal",22,68,350,5,13,[5,8,10,13,16]],
+	["chip",14,160,385,2,4,[10,13,14,15]],
+	["relic",13,240,392,2,4,[9,11,14,16]],
+	["eel",10,60,190,3,5,[5,6,9]],
+	["spice",12,24,160,3,6,[3,4,7,15]],
+	["cap",14,4,80,3,7,[1,4,7,12]],
+	["ore",24,4,300,6,14,[2,3,13,15]],
+	["stone",20,4,220,6,14,[1,2,5,8,14]]
 ]
 var mine
 var rng:=RandomNumberGenerator.new()
@@ -300,8 +301,13 @@ func _bank(p:Vector2i,bounds:Rect2i)->Rect2i:
 
 
 func _blue_contact(center:int,first:bool)->void:
-	var min_depth:=52 if first else rng.randi_range(58,86)
-	var bounds:=Rect2i(maxi(center-9,1-mine.half_width),min_depth,19,8 if first else 10)
+	if first:
+		var seed_key:int=mine.relief_seed if mine.relief_seed>0 else mine.seed_id
+		var side:=-1 if (seed_key%2)!=0 else 1
+		center=side*clampi(absi(center) if absi(center)>=26 else 32,26,44)
+	var min_depth:=48 if first else rng.randi_range(68,92)
+	var span:=10
+	var bounds:=Rect2i(maxi(center-9,1-mine.half_width),min_depth,19,span)
 	var options:Array[Vector2i]=[]
 	var exposed:Array[Vector2i]=[]
 	for x in range(bounds.position.x,mini(bounds.end.x,mine.half_width)):
@@ -327,7 +333,12 @@ func _prospect(spec:Array)->void:
 	var kind:String=spec[0]
 	var precious:=kind in ["crystal","chip","relic"]
 	var crop:=kind in ["cap","spice","eel"]
-	var bounds:=Rect2i(1-mine.half_width,spec[2],mine.width-2,mine.depth-1-spec[2])
+	var min_row:int=clampi(int(spec[2]),1,maxi(1,mine.depth-2))
+	var max_row:int=clampi(int(spec[3]),min_row+1,mine.depth-1)
+	var min_area:int=int(spec[4])
+	var max_area:int=int(spec[5])
+	var biomes:Array=spec[6]
+	var bounds:=Rect2i(1-mine.half_width,min_row,mine.width-2,maxi(1,max_row-min_row))
 	# Several candidate host rocks compete. Water or exposed cave walls
 	# favour living roots. A broad noise field divides rich and barren banks.
 	var best:=-INF
@@ -337,14 +348,22 @@ func _prospect(spec:Array)->void:
 		var p:=Vector2i(rng.randi_range(bounds.position.x,bounds.end.x-1),
 				rng.randi_range(bounds.position.y,bounds.end.y-1))
 		if margin.has(p) or not _rock(p):continue
+		if p.x in mine.stops:continue
+		var abs_x:=absi(p.x)
+		if kind=="crystal" and abs_x<18:continue
+		if kind=="chip" and abs_x<26:continue
+		if kind=="relic" and abs_x<30:continue
 		var distance:=10-absi(posmod(p.x+10,20)-10)
-		if absi(p.x)<20:distance=5-absi(posmod(p.x+5,10)-5)
+		if abs_x<20:distance=5-absi(posmod(p.x+5,10)-5)
 		if precious and distance<3:continue
 		var zone:int=mine.mainland.zones[mine.mainland._band(p.y)]
-		var score:=rng.randf()+strata.get_noise_2d(p.x*.66,p.y+spec[2]*3)*1.35
-		if zone in spec[5]:score+=1.18
+		var score:=rng.randf()+strata.get_noise_2d(p.x*.66,p.y+min_row*3)*1.35
+		if zone in biomes:score+=1.18
 		if crop and kind!="eel":score-=.007*p.y
 		if distance>=4:score+=.2
+		if precious:
+			if abs_x>=48:score+=1.6
+			elif abs_x>=34:score+=1.2
 		for step:Vector2i in AXES:
 			var tile:String=mine.tile(p.x+step.x,p.y+step.y)
 			if tile=="water" and kind=="eel":score+=3.
@@ -355,9 +374,9 @@ func _prospect(spec:Array)->void:
 		viable+=1
 		if viable==6:break
 	if viable==0:return
-	if precious:bounds=_bank(origin,bounds)
+	bounds=_bank(origin,bounds)
 	var strike:=strata.get_noise_2d(origin.x,origin.y)*1.32
-	var area:=rng.randi_range(spec[3],spec[4])
+	var area:=rng.randi_range(min_area,max_area)
 	var patch:=_lens(origin,Vector2.from_angle(strike),area,bounds,true,.27)
-	if patch.size()<maxi(2,int(spec[3])-2):return
+	if patch.size()<maxi(2,min_area-2):return
 	for p in patch:_stamp(p,kind,3 if crop else 0)

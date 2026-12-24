@@ -882,6 +882,11 @@ func deliver_story_quest(qid: String) -> bool:
 		notice(L10n.t("该地层探索度尚未达到要求"))
 		Sound.fx("deny")
 		return false
+	var req_disc := str(spec.get("requires_discovery", ""))
+	if not req_disc.is_empty() and not s.get("discoveries", {}).has(req_disc):
+		notice(L10n.t("需先采集毒沼琥珀") if req_disc == "harvest/antitoxin" else L10n.t("前置探索尚未完成"))
+		Sound.fx("deny")
+		return false
 	var bill: Dictionary = spec.get("cost", {})
 	if not pay(bill):
 		notice(L10n.t("委托样本不足"))
@@ -895,11 +900,11 @@ func upgrade_lock_reason(id: String) -> String:
 		return ""
 	var lv := int(s.get("gear", {}).get("rope", 1))
 	if lv == 1 and not story_quest_done("story_rope_lv2"):
-		return L10n.t("需先完成主线委托「老友的信号样本」（S1 探索度 ≥ 40%）解锁牵引绳 2 级")
+		return L10n.t("需先完成主线委托「老友的信号样本」（S1 探索度 ≥ 42% · 深 220m+）解锁牵引绳 2 级")
 	if lv == 2 and not story_quest_done("story_rope_lv3"):
-		return L10n.t("需先完成主线委托「中层中继校准」（S2 探索度 ≥ 42% · 深 450m+）解锁牵引绳 3 级")
+		return L10n.t("需先完成主线委托「中层中继校准」（S2 探索度 ≥ 45% · 深 560m+）解锁牵引绳 3 级")
 	if lv == 3 and not story_quest_done("story_rope_lv4"):
-		return L10n.t("需先完成主线委托「深渊核心信标」（S3 探索度 ≥ 40% · 深 1000m+）解锁牵引绳 4 级")
+		return L10n.t("需先完成主线委托「深渊核心信标」（S3 探索度 ≥ 42% · 深 940m+）解锁牵引绳 4 级")
 	return ""
 
 

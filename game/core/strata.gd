@@ -9,13 +9,15 @@ const Districts = preload("res://game/core/districts.gd")
 
 const LAYERS := [
 	{"id": 1, "name": "表层荧苔层", "min_m": 0,    "max_m": 300,  "min_row": 1,   "max_row": 60,  "target_pct": 35, "band_tiles": 2200, "landmarks": ["event/rescue", "event/tune", "ruin/R001", "ruin/R002", "elite/26"]},
-	{"id": 2, "name": "暗河潮窟层", "min_m": 300,  "max_m": 700,  "min_row": 60,  "max_row": 140, "target_pct": 38, "band_tiles": 3200, "landmarks": ["event/fossil", "event/pollinate", "ruin/R003", "ruin/R004", "ruin/R005", "elite/58"]},
-	{"id": 3, "name": "毒沼晶窟层", "min_m": 700,  "max_m": 1200, "min_row": 140, "max_row": 240, "target_pct": 40, "band_tiles": 3800, "landmarks": ["event/forge", "harvest/antitoxin", "ruin/R006", "ruin/R007", "ruin/R008", "ruin/R009", "elite/92"]},
+	{"id": 2, "name": "暗河潮窟层", "min_m": 300,  "max_m": 700,  "min_row": 60,  "max_row": 140, "target_pct": 40, "band_tiles": 3200, "landmarks": ["event/fossil", "event/pollinate", "ruin/R003", "ruin/R004", "ruin/R005", "elite/58"]},
+	{"id": 3, "name": "毒沼晶窟层", "min_m": 700,  "max_m": 1200, "min_row": 140, "max_row": 240, "target_pct": 42, "band_tiles": 3800, "landmarks": ["event/forge", "harvest/antitoxin", "ruin/R006", "ruin/R007", "ruin/R008", "ruin/R009", "elite/92"]},
 	{"id": 4, "name": "熔脊古械层", "min_m": 1200, "max_m": 1600, "min_row": 240, "max_row": 320, "target_pct": 42, "band_tiles": 3200, "landmarks": ["event/cargo", "event/lens", "ruin/R010", "ruin/R011", "ruin/R012"]},
 	{"id": 5, "name": "圣殿裂隙层", "min_m": 1600, "max_m": 2000, "min_row": 320, "max_row": 400, "target_pct": 30, "band_tiles": 2000, "landmarks": ["boss"]},
 ]
 
 const ACTIVE_HALF_SPAN := 115
+const SHAFT_HALF_SPAN := 14
+const SHAFT_FOG_WEIGHT := 0.35
 const FOG_WEIGHT := 68.0
 const LANDMARK_STEP := 11.0
 const LANDMARK_CAP := 22.0
@@ -123,12 +125,19 @@ static func _fog_ratio(layer: Dictionary, width: int, depth: int, half_width: in
 		row_hi = clampi(roundi(float(layer.max_row) * scale_r), row_lo, depth + 1)
 		band_tiles = maxf(1.0, float(layer.band_tiles) * (float(span_w) / 231.0) * scale_r)
 
-	var seen_count := 0
+	var shaft_lo := maxi(col_lo, -SHAFT_HALF_SPAN + half_width)
+	var shaft_hi_excl := mini(col_hi_excl, SHAFT_HALF_SPAN + half_width + 1)
+	var shaft_w := maxi(0, shaft_hi_excl - shaft_lo)
+	var weighted_seen := 0.0
 	for y in range(row_lo, row_hi):
 		var base := y * width
-		var zeros := seen.slice(base + col_lo, base + col_hi_excl).count(0)
-		seen_count += span_w - zeros
-	return clampf(float(seen_count) / maxf(1.0, band_tiles), 0.0, 1.0)
+		var total_seen := span_w - seen.slice(base + col_lo, base + col_hi_excl).count(0)
+		var central_seen := 0
+		if shaft_w > 0:
+			central_seen = shaft_w - seen.slice(base + shaft_lo, base + shaft_hi_excl).count(0)
+		var lateral_seen := total_seen - central_seen
+		weighted_seen += float(lateral_seen) + float(central_seen) * SHAFT_FOG_WEIGHT
+	return clampf(weighted_seen / maxf(1.0, band_tiles), 0.0, 1.0)
 
 
 static func _compute_layer_pct(s: Dictionary, layer: Dictionary, width: int, depth: int, half_width: int, is_continental: bool, seen: PackedByteArray) -> int:

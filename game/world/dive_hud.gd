@@ -247,10 +247,11 @@ func setup(screen) -> void:
 	if "free_guard" in dive.fauna and dive.fauna.free_guard.enabled:
 		_target("conch", Rect2(100, 148, 79, 46), dive.summon_guard)
 		_target("conch_target", Rect2(181, 148, 204, 46), dive.cycle_guard)
-	var dial := preload("res://game/ui/celestial_dial.gd").new()
-	dial.setup("dive", false, false, 1)
-	dial.menu_requested.connect(func(): Game.menu_requested.emit("pause"))
-	_rail.add_child(dial)
+	var compass := preload("res://game/ui/dive_compass.gd").new()
+	compass.setup(dive)
+	compass.menu_requested.connect(func(): Game.menu_requested.emit("pause"))
+	_rail.add_child(compass)
+	compass.attach_edge_indicator(_rail)
 	_dialogs = UI.layer(self, UI.RECT, true)
 	_dialogs.hide()
 	tick(0.0)
@@ -719,11 +720,11 @@ func _status() -> void:
 	if dive.ambience.corrosion>0 and not dive.recovering:
 		var burn:="毒水" if dive.ambience.liquid_contact else "毒雾"
 		var hue:=Color("3a5d1c")
-		var pbox := Rect2(414,24,172,36)
+		var pbox := Rect2(634,102,172,34)
 		Dial.cut(self, pbox, Color("5a7a34"), 7)
 		Dial.cut(self, pbox.grow(-1.5), Color("f4ebd1ee"), 6)
 		var poison:=burn+"  −%d / 秒"%dive.ambience.corrosion
-		Dial.readout(self,Vector2(500,42),poison,L10n.fit(UI.FONT,L10n.t(poison),156,figure_px(17)),hue)
+		Dial.readout(self,pbox.get_center(),poison,L10n.fit(UI.FONT,L10n.t(poison),156,figure_px(17)),hue)
 	if dive.recovering:
 		line = "返航中"
 		tint = Dial.SEA
@@ -861,7 +862,8 @@ func _floaters() -> void:
 		if point.x - half.x < 415 and _regions.has("conch") and _regions.conch.visible:
 			top = maxf(top, _regions.conch.position.y + 52)
 		if point.x + half.x > 1120: top = 224.0 if dive.jet_fuel < dive.JET_CAPACITY else 184.0
-		if point.x + half.x > 590 and point.x - half.x < 850: top = maxf(top, 152.0)
+		if point.x + half.x > 452 and point.x - half.x < 988: top = maxf(top, 108.0)
+		if dive.ambience.corrosion > 0 and not dive.recovering and point.x + half.x > 626 and point.x - half.x < 814: top = maxf(top, 144.0)
 		var bottom := 612.0 if _in_battle else 706.0
 		if point.x - half.x < 161 or point.x + half.x > 1205: bottom = minf(716, bottom)
 		var rect := _place_note(Rect2(point - half, half * 2.0), occupied, top)

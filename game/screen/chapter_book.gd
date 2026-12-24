@@ -155,11 +155,9 @@ func _draw()->void:
 	var tone:Color=TONES[selected]
 	Ink.text(self,Vector2(128,113),"深井航记",32,Ink.Gold,164)
 
-	Ink.text(self,Vector2(850,108),"随船挂件",19,Ink.Fog,92)
+	Ink.text(self,Vector2(965,108),"随船挂件",19,Ink.Fog,92)
 	var worn:=Parts.slot(Game.s)
-	Ink.text(self,Vector2(951,108),"空置" if worn<0 else Parts.NAMES[worn],20,Ink.Aqua,146)
-	Cast.item(self,Vector2(1119,99),"coin",2.4)
-	Ink.text(self,Vector2(1147,107),str(Game.s.credits),21,Ink.Gold,116)
+	Ink.text(self,Vector2(1066,108),"空置" if worn<0 else Parts.NAMES[worn],20,Ink.Aqua,180)
 	draw_line(Vector2(118,136),Vector2(1317,136),Color("7d583055"),1.5)
 	for i in 8:
 		var y:=145+71*i
