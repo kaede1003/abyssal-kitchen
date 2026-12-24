@@ -213,7 +213,6 @@ class DinerBlueprintCanvas extends Control:
 
 		# Title header (inset clear of ornate parchment corner filigree leaves)
 		Ink.text(self, Vector2(90, 38), "飞船内部餐馆 · 设施改造图", 20, INK_DARK, 360, HORIZONTAL_ALIGNMENT_LEFT, false)
-		Ink.text(self, Vector2(458, 38), "点击配件查看详情，再次点击可直接升级", 13, INK_WALNUT, size.x - 548, UI.RIGHT, false)
 		draw_rect(Rect2(56, 48, size.x - 112, 1.5), Color(SEPIA_SOFT, 0.45))
 
 		# Subtle parchment floor shadow under cutaway hull
@@ -352,7 +351,8 @@ var page := 0
 var pick := ["rope", "hangar", "cap", "", "quest"]
 var confirm: Control
 var _fuel_modal: Control
-var log_page := 0
+var _log_scroll: ScrollContainer
+var _log_scroll_tween: Tween
 var award := ""
 var _camp_hud: Control
 
@@ -428,8 +428,9 @@ func key_pressed(code: Key) -> void:
 		_open("district")
 	elif code == KEY_F and page == 4:
 		_freight()
-	elif code in [KEY_PAGEUP, KEY_PAGEDOWN] and page == 4 and pick[4] == "log":
-		_page(-1 if code == KEY_PAGEUP else 1)
+	elif code in [KEY_PAGEUP, KEY_PAGEDOWN, KEY_UP, KEY_DOWN] and page == 4 and pick[4] == "log":
+		var step := 384 if code in [KEY_PAGEUP, KEY_PAGEDOWN] else 64
+		_scroll_logs(-step if code in [KEY_PAGEUP, KEY_UP] else step)
 	elif code in [KEY_UP, KEY_DOWN]:
 		var items: Array = [[], C.SHOP.keys(), _owned_item_ids(), [], SUBPAGES][page]
 		if not items.is_empty():
@@ -492,13 +493,12 @@ func _submit(ok: bool) -> void:
 	_refresh()
 
 
-func _credits(host: Control) -> void:
-	UI.icon(host, "coin", Vector2(1141, 67), 3.25)
-	L.label(host, str(Game.s.credits), 1173, 36, 141, 59, 25, Ink.Gold)
-
-
 func _refresh(offset := Vector2.ZERO) -> void:
 	_close_fuel_modal()
+	_log_scroll = null
+	if is_instance_valid(_log_scroll_tween):
+		_log_scroll_tween.kill()
+		_log_scroll_tween = null
 	if is_instance_valid(frame):
 		remove_child(frame)
 		frame.queue_free()
@@ -542,8 +542,6 @@ func _refresh(offset := Vector2.ZERO) -> void:
 	if has_prot:
 		var pb := L.tab(frame, Rect2(EDGE - 12 + 5 * step, 31, tab_w, 68), "armor", "防护", _open.bind("protection"), "深井防护    U", false)
 		pb.name = "Tab_5"
-	if page in [1, 3]:
-		_credits(frame)
 	Dial.key(frame, "close", Rect2(1320, 29, 70, 72), closed.emit, "关闭    Esc", "", "plain", 1.35)
 
 	var content := UI.layer(frame)
@@ -625,23 +623,23 @@ func _story_chapters(s: Dictionary) -> Array:
 	var exp_word := L10n.t("探索")
 
 	var ch1_done := story_done or (Game.story_quest_done("story_s1_survey") and Game.story_quest_done("story_rope_lv2")) or rope_lv >= 2
-	var ch1_ratio := 1.0 if ch1_done else clampf(float(s1_pct) / 40.0, 0.08, 0.94)
-	var ch1_sub := "S1 %s %d%%/35%%" % [exp_word, s1_pct]
+	var ch1_ratio := clampf(float(s1_pct) / 100.0, 0.0, 1.0)
+	var ch1_sub := "S1 %s  %d%% / 100%%" % [exp_word, s1_pct]
 
 	var ch2_open := ch1_done or deepest_m >= 260 or s2_pct > 0
 	var ch2_done := story_done or (Game.story_quest_done("story_s2_caverns") and Game.story_quest_done("story_rope_lv3")) or rope_lv >= 3 or boss_dead
-	var ch2_ratio := 1.0 if ch2_done else (clampf(float(s2_pct) / 42.0, 0.08, 0.94) if ch2_open else 0.0)
-	var ch2_sub := "S2 %s %d%%/38%%" % [exp_word, s2_pct]
+	var ch2_ratio := clampf(float(s2_pct) / 100.0, 0.0, 1.0)
+	var ch2_sub := "S2 %s  %d%% / 100%%" % [exp_word, s2_pct]
 
 	var ch3_open := ch2_done or deepest_m >= 650 or s3_pct > 0 or boss_dead
 	var ch3_done := story_done or (Game.story_quest_done("story_rope_lv4") and clues >= 3) or boss_dead
-	var ch3_ratio := 1.0 if ch3_done else (clampf(float(s3_pct) / 40.0, 0.08, 0.94) if ch3_open else 0.0)
-	var ch3_sub := "S3 %s %d%%/40%%" % [exp_word, s3_pct]
+	var ch3_ratio := clampf(float(s3_pct) / 100.0, 0.0, 1.0)
+	var ch3_sub := "S3 %s  %d%% / 100%%" % [exp_word, s3_pct]
 
 	var ch4_open := ch3_done or deepest_m >= 1150 or s4_pct > 0 or repaired >= 2 or Game.can_leave()
 	var ch4_done := story_done
-	var ch4_ratio := 1.0 if ch4_done else (clampf(float(s4_pct) / 40.0, 0.08, 0.95) if ch4_open else 0.0)
-	var ch4_sub := "S4 %s %d%%/40%%" % [exp_word, s4_pct]
+	var ch4_ratio := clampf(float(s4_pct) / 100.0, 0.0, 1.0)
+	var ch4_sub := "S4 %s  %d%% / 100%%" % [exp_word, s4_pct]
 
 	return [
 		{"num": "01", "title": "第一章 · 表层勘探", "sub": ch1_sub, "state": "done" if ch1_done else "active", "ratio": ch1_ratio},
@@ -775,9 +773,8 @@ func _character_profile(host: Control) -> void:
 		Ink.text(right, Vector2(246, 40), "武器与宝石", 14, INK_WALNUT, 126, UI.RIGHT, false)
 		right.draw_rect(Rect2(56, 56, 344, 1.5), Color(SEPIA_SOFT, 0.55))
 
-		# Clean decorative separator and concise hint above CTA (ZERO crossed-out 6-stat/protection boxes!)
+		# Clean decorative separator above CTA (ZERO web-style hints or crossed-out boxes)
 		right.draw_rect(Rect2(28, 396, 400, 1.5), Color(SEPIA_SOFT, 0.45))
-		Ink.text(right, Vector2(28, 434), "点击武器栏或下方按钮，前往强化装备与镶嵌宝石", 14, INK_WALNUT, 400, UI.CENTER, false)
 	)
 
 	var weapon_slots := [
@@ -840,8 +837,9 @@ func _character_profile(host: Control) -> void:
 					b.draw_arc(gc, r_sock, 0.0, TAU, 28, SEPIA_SOFT, 1.5, true)
 					b.draw_circle(gc, 2.0, Color(SEPIA_SOFT, 0.45))
 
-			var combo_txt := Gems.combo_summary(w_gems) if not w_gems.is_empty() else "点击镶嵌武器宝石"
-			Ink.text(b, Vector2(198.0, 112.0 + dy), combo_txt, 12, INK_TEAL if not w_gems.is_empty() else INK_WALNUT, 190.0, HORIZONTAL_ALIGNMENT_LEFT, false)
+			var combo_txt := Gems.combo_summary(w_gems) if not w_gems.is_empty() else ""
+			if not combo_txt.is_empty():
+				Ink.text(b, Vector2(198.0, 112.0 + dy), combo_txt, 12, INK_TEAL, 190.0, HORIZONTAL_ALIGNMENT_LEFT, false)
 		)
 		wb.name = info.btn_name
 
@@ -1582,28 +1580,86 @@ func _deliver() -> void:
 	_submit(Game.deliver())
 
 
+func _scroll_logs(delta: int) -> void:
+	if not is_instance_valid(_log_scroll):
+		return
+	var vbar := _log_scroll.get_v_scroll_bar()
+	var max_val := int(maxf(0.0, vbar.max_value - vbar.page)) if vbar else 0
+	var target := clampi(_log_scroll.scroll_vertical + delta, 0, max_val)
+	if target == _log_scroll.scroll_vertical:
+		return
+	if is_instance_valid(_log_scroll_tween):
+		_log_scroll_tween.kill()
+		_log_scroll_tween = null
+	if Game.settings.motion and not Game.test_mode:
+		_log_scroll_tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		_log_scroll_tween.tween_property(_log_scroll, "scroll_vertical", target, 0.14)
+	else:
+		_log_scroll.scroll_vertical = target
+
+
+func _style_log_scrollbar(scroll: ScrollContainer) -> void:
+	var vbar := scroll.get_v_scroll_bar()
+	if not is_instance_valid(vbar):
+		return
+	vbar.custom_minimum_size = Vector2(10, 0)
+	vbar.add_theme_stylebox_override("scroll", UI.box(Color("e6d4aecc"), Color("9c794e66"), 5, 1))
+	vbar.add_theme_stylebox_override("scroll_focus", StyleBoxEmpty.new())
+	vbar.add_theme_stylebox_override("grabber", UI.box(Color("b08a56"), Color("7d5830aa"), 5, 1))
+	vbar.add_theme_stylebox_override("grabber_highlight", UI.box(Color("9a520d"), Color("6e4214"), 5, 1))
+	vbar.add_theme_stylebox_override("grabber_pressed", UI.box(Color("7d4c14"), Color("4a2a12"), 5, 1))
+
+
 func _logs(host: Control) -> void:
 	var entries: Array = Game.s.log
 	if entries.is_empty():
+		_log_scroll = null
 		L.display(host, Vector2(720, 420), "journal")
 		L.label(host, "暂无航行记录", 420, 510, 600, 56, 24, Ink.Fog, UI.CENTER)
 		return
-	log_page = clampi(log_page, 0, (entries.size() - 1) / 6)
-	for i in 6:
-		var idx := 6 * log_page + i
-		if idx >= entries.size():
-			break
-		var event: Dictionary = entries[idx]
-		var y := 224 + 70 * i
-		L.label(host, "%s  第 %d 天" % [event.planet, event.day], EDGE, y, 315, 52, 20, L.BLUE)
-		var message := L.label(host, event.text, 392, y, 959, 52, 21)
-		UI.tip(message, event.text)
-		if i < 5:
-			L.rule(host, EDGE, y + 62, 1296)
+	var scroll := ScrollContainer.new()
+	scroll.name = "LogScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus = false
+	UI.place(host, scroll, Rect2(48, 212, 1344, 468), Control.MOUSE_FILTER_PASS)
+	_style_log_scrollbar(scroll)
+	var list := VBoxContainer.new()
+	list.name = "LogList"
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 0)
+	scroll.add_child(list)
+	for i in entries.size():
+		var event: Dictionary = entries[i]
+		var row := Panel.new()
+		row.custom_minimum_size = Vector2(0, 64)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color("f8efd9a8") if i % 2 == 0 else Color("efe0c09c")
+		st.border_width_bottom = 1 if i < entries.size() - 1 else 0
+		st.border_color = Color("9c794e55")
+		row.add_theme_stylebox_override("panel", st)
+		list.add_child(row)
+		var tag := L.label(row, "%s  第 %d 天" % [event.planet, event.day], 20, 0, 304, 64, 19, L.BLUE)
+		tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var message := L.label(row, str(event.text), 336, 4, 964, 56, 20)
+		message.set_anchors_preset(Control.PRESET_FULL_RECT)
+		message.offset_left = 336
+		message.offset_right = -24
+		message.offset_top = 4
+		message.offset_bottom = -4
+		message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		message.clip_text = true
+		message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UI.tip(message, str(event.text))
+	_log_scroll = scroll
+	L.rule(host, EDGE, 688, 1304)
 	var s := Game.s
 	var summary := "停靠 %d 站    最深 %d 米    招待 %d 位食客" % [s.visited, Game.depth_meters(int(s.stats.get("deepest", 0))), s.stats.get("served", 0)]
-	L.label(host, summary, EDGE, 696, 820, 60, 21, Ink.Fog)
-	_pager(host, log_page, ceili(entries.size() / 6.0))
+	L.label(host, summary, EDGE, 696, 1260, 56, 21, Ink.Fog)
 
 
 func _trophies(host: Control) -> void:
@@ -1631,16 +1687,3 @@ func _trophies(host: Control) -> void:
 func _view_badge(id: String) -> void:
 	award = id
 	_refresh()
-
-
-func _pager(host: Control, n: int, total: int) -> void:
-	if total <= 1:
-		return
-	L.link(host, "Prev", Rect2(1009, 692, 116, 60), "", "上一页", _page.bind(-1), "上一页    PgUp", Ink.Fog, 20, n > 0)
-	L.label(host, "%d / %d" % [n + 1, total], 1116, 692, 121, 60, 22, Ink.Gold, UI.CENTER)
-	L.link(host, "Next", Rect2(1295, 692, 109, 60), "", "下一页", _page.bind(1), "下一页    PgDn", Ink.Fog, 20, n + 1 < total)
-
-
-func _page(delta: int) -> void:
-	log_page += delta
-	_refresh(Vector2(0, delta * 12))

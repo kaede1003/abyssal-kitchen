@@ -15,6 +15,11 @@ const V23_SHIPS := [
 	preload("res://game/art/v23/ships/ship_2.png"), preload("res://game/art/v23/ships/ship_3.png"),
 	preload("res://game/art/v23/ships/ship_4.png")
 ]
+const V23_SHIPS_FLY := [
+	preload("res://game/art/v23/ships/ship_0_fly.png"), preload("res://game/art/v23/ships/ship_1_fly.png"),
+	preload("res://game/art/v23/ships/ship_2_fly.png"), preload("res://game/art/v23/ships/ship_3_fly.png"),
+	preload("res://game/art/v23/ships/ship_4_fly.png")
+]
 const CELL := Vector2(576, 256)
 const ANCHOR := Vector2(340, 238)
 const LAST := 23
@@ -610,9 +615,10 @@ func draw(hangar: int, stove: int, deployment: float, thrust: float, damaged: bo
 	var d := clampf(deployment, 0.0, 1.0)
 	var power := clampf(thrust, 0.0, 1.0)
 	var grounded := (not orbital) and power < 0.01
-	var v23_tex: Texture2D = V23_SHIPS[hull]
+	var v23_fly: Texture2D = V23_SHIPS_FLY[hull]
+	var v23_land: Texture2D = V23_SHIPS[hull]
 	var ship_w := 342.0 if not orbital else 390.0
-	var ship_h := ship_w * (float(v23_tex.get_height()) / maxf(1.0, float(v23_tex.get_width())))
+	var ship_h := ship_w * (float(v23_land.get_height()) / maxf(1.0, float(v23_land.get_width())))
 	var ship_x := ANCHOR.x - ship_w * 0.50
 	var ship_y := ANCHOR.y - ship_h * (238.0 / 256.0)
 	if grounded and d >= .21:
@@ -624,7 +630,14 @@ func draw(hangar: int, stove: int, deployment: float, thrust: float, damaged: bo
 		_engines(power, smoothstep(.0,.21,d), damaged, not orbital, ship_x, ship_y, ship_w, ship_h)
 	if grounded:
 		_chimney_smoke(ship_x, ship_y, ship_w, ship_h)
-	_part(v23_tex, Rect2(Vector2.ZERO, v23_tex.get_size()), ship_x, ship_y, ship_w, ship_h)
+	if orbital or d < 0.35:
+		_part(v23_fly, Rect2(Vector2.ZERO, v23_fly.get_size()), ship_x, ship_y, ship_w, ship_h)
+	elif d <= 0.65:
+		var blend := smoothstep(0.35, 0.65, d)
+		_part(v23_fly, Rect2(Vector2.ZERO, v23_fly.get_size()), ship_x, ship_y, ship_w, ship_h)
+		_part(v23_land, Rect2(Vector2.ZERO, v23_land.get_size()), ship_x, ship_y, ship_w, ship_h, Color(1.0, 1.0, 1.0, blend))
+	else:
+		_part(v23_land, Rect2(Vector2.ZERO, v23_land.get_size()), ship_x, ship_y, ship_w, ship_h)
 	if grounded:
 		_parked_idle_fx(ship_x, ship_y, ship_w, ship_h)
 	else:

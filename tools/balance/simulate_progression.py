@@ -5,10 +5,14 @@ Deterministic 25-day Story Mode numerical balance simulator for Abyssal Kitchen 
 Models:
 1. Five 2000m depth strata (0-300m, 300-700m, 700-1200m, 1200-1600m, 1600-2000m)
    with composite Per-Stratum Exploration % (game/core/strata.gd):
-   - Fog-of-war coverage (68%) across x in [-115, +115] with central shaft
+   - Fog-of-war coverage (55%) across x in [-115, +115] with central shaft
      (|x| <= 14) discounted to 0.35x weight and lateral wings at 1.0x weight
-   - Landmark / Ruin / Event / Elite discoveries (22%, +11% each up to 2)
-   - Depth penetration within the stratum (10%)
+   - ALL Landmark / Ruin / Event / Harvest / Elite / Boss discoveries
+     (25% scaled across all layer landmarks, or 37% when story_quests is empty)
+   - Layer story quests (12% scaled across all layer story_quests)
+   - Depth penetration within the stratum (8%)
+   - Strict 100% gate: reaching 100% requires fog >= 98%, depth >= 99%, ALL
+     landmarks, and ALL layer story quests; otherwise clamped to <= 99%.
    Validates that every stratum requires 35%-45% exploration (inside the 30%-70%
    target window) before advancing to the next dungeon layer.
 2. Six interlocking Story Mode Quests (game/core/catalog.gd & commissions.gd):
@@ -50,6 +54,10 @@ from typing import Dict, List, Tuple
 
 SHAFT_HALF_SPAN = 14
 SHAFT_FOG_WEIGHT = 0.35
+FOG_WEIGHT = 55.0
+LANDMARK_WEIGHT = 25.0
+QUEST_WEIGHT = 12.0
+DEPTH_WEIGHT = 8.0
 SHAFT_EXCLUSION_X = {"crystal": 18, "chip": 26, "relic": 30}
 FIRST_CRYSTAL_OUTCROP_M = (240, 290)  # Single lateral S1 outcrop at |x| in [26..44]
 
@@ -62,6 +70,8 @@ STRATA = [
         "scale": 1.00,
         "target_pct": 35,
         "band_tiles": 2200,
+        "landmarks_total": 5,
+        "story_quests": ["story_s1_survey", "story_rope_lv2"],
         "elite": None,
         "mobs": ["crab", "bat", "slime"],
         "tier_armor": 1,
@@ -79,6 +89,8 @@ STRATA = [
         "scale": 1.55,
         "target_pct": 40,
         "band_tiles": 3200,
+        "landmarks_total": 6,
+        "story_quests": ["story_s2_caverns", "story_rope_lv3"],
         "elite": ("镜钳岩蟹", 320, 151, "crab", 1.31, 0.52),
         "mobs": ["crab", "mole", "slime", "golem"],
         "tier_armor": 2,
@@ -96,6 +108,8 @@ STRATA = [
         "scale": 2.35,
         "target_pct": 42,
         "band_tiles": 3800,
+        "landmarks_total": 7,
+        "story_quests": ["story_rope_lv4"],
         "elite": ("逐金鼹王", 760, 197, "mole", 1.36, 0.40),
         "mobs": ["mole", "slime", "golem"],
         "tier_armor": 3,
@@ -113,6 +127,8 @@ STRATA = [
         "scale": 3.35,
         "target_pct": 42,
         "band_tiles": 3200,
+        "landmarks_total": 5,
+        "story_quests": ["story_s4_sanctum"],
         "elite": ("焚脉傀儡", 1240, 258, "golem", 1.43, 0.30),
         "mobs": ["mole", "golem"],
         "tier_armor": 4,
@@ -130,6 +146,8 @@ STRATA = [
         "scale": 4.50,
         "target_pct": 30,
         "band_tiles": 2000,
+        "landmarks_total": 1,
+        "story_quests": [],
         "elite": None,
         "mobs": ["mole", "golem"],
         "tier_armor": 4,
@@ -435,17 +453,31 @@ def compute_stratum_pct(
     landmarks: int,
     deepest_m: int,
     shaft_tiles: int = 0,
+    quests_done: int = 0,
 ) -> int:
-    """Exact mirror of game/core/strata.gd composite exploration formula with 0.35x shaft discount."""
+    """Exact mirror of game/core/strata.gd strict 100% composite exploration formula."""
     layer = STRATA_BY_ID[stratum_id]
     min_m, max_m = layer["range_m"]
     eff_shaft = max(0, min(fog_tiles, shaft_tiles))
     lateral_tiles = max(0, fog_tiles - eff_shaft)
     weighted_fog = float(lateral_tiles) + float(eff_shaft) * SHAFT_FOG_WEIGHT
     fog_ratio = min(1.0, max(0.0, weighted_fog / float(layer["band_tiles"])))
-    landmark_bonus = min(22.0, landmarks * 11.0)
-    depth_bonus = min(1.0, max(0.0, (deepest_m - min_m) / max(1.0, float(max_m - min_m)))) * 10.0
-    return max(0, min(100, round(fog_ratio * 68.0 + landmark_bonus + depth_bonus)))
+    total_lm = int(layer["landmarks_total"])
+    found_lm = max(0, min(total_lm, landmarks))
+    total_q = len(layer["story_quests"])
+    found_q = max(0, min(total_q, quests_done))
+    lm_weight = LANDMARK_WEIGHT + (QUEST_WEIGHT if total_q == 0 else 0.0)
+    q_weight = QUEST_WEIGHT if total_q > 0 else 0.0
+    lm_bonus = (float(found_lm) / float(total_lm)) * lm_weight if total_lm > 0 else 0.0
+    q_bonus = (float(found_q) / float(total_q)) * q_weight if total_q > 0 else 0.0
+    depth_ratio = min(1.0, max(0.0, (deepest_m - min_m) / max(1.0, float(max_m - min_m))))
+    all_lm_done = total_lm == 0 or found_lm >= total_lm
+    all_q_done = total_q == 0 or found_q >= total_q
+    raw = fog_ratio * FOG_WEIGHT + lm_bonus + q_bonus + depth_ratio * DEPTH_WEIGHT
+    pct = max(0, min(100, round(raw)))
+    if pct >= 100 and not (fog_ratio >= 0.98 and all_lm_done and all_q_done and depth_ratio >= 0.99):
+        pct = 99
+    return pct
 
 
 def gate_endurance_pool(raw_hp: int) -> int:
@@ -663,12 +695,14 @@ class CampaignState:
     total_spent: int = 0
 
     def stratum_pct(self, sid: int) -> int:
+        q_done = sum(1 for qid in STRATA_BY_ID[sid]["story_quests"] if qid in self.story_quests)
         return compute_stratum_pct(
             sid,
             self.stratum_fog[sid],
             self.stratum_landmarks[sid],
             self.deepest_m,
             shaft_tiles=self.stratum_shaft_fog[sid],
+            quests_done=q_done,
         )
 
     def overall_explore_pct(self) -> int:
@@ -1269,7 +1303,7 @@ def verify_sequence_break_guard(boss_summary: dict, final_st: CampaignState) -> 
 
     # 4. Sequential unlock & interlocking dependency check (pearls/antitoxin/cinder, zero circular deps)
     st.deepest_m = 220
-    st.stratum_fog[1] = 1400  # lateral fog -> ~43% + 7% depth = 50%
+    st.stratum_fog[1] = 1400  # lateral fog -> 35% + 6% depth = 41% (clears survey -> 47% -> clears rope_lv2)
     st.try_deliver_story_quests([])
     ok_q1_q2 = ("story_s1_survey" in st.story_quests) and ("story_rope_lv2" in st.story_quests)
     ok_bit1 = st.try_upgrade_bit([])
@@ -1284,10 +1318,12 @@ def verify_sequence_break_guard(boss_summary: dict, final_st: CampaignState) -> 
         story_quests={"story_s1_survey": 2, "story_rope_lv2": 3, "story_s2_caverns": 6, "story_rope_lv3": 8},
         stock={"chip": 5, "crystal": 5},
     )
-    st_r4.stratum_fog[3] = 2400
+    st_r4.stratum_fog[3] = 2700  # lateral fog -> 39.1% + 3.8% depth = 43% (>= 42% even without landmarks)
+    r4_pct_ready = st_r4.stratum_pct(3) >= 42
     st_r4.try_deliver_story_quests([])
-    r4_blocked_no_disc = "story_rope_lv4" not in st_r4.story_quests
+    r4_blocked_no_disc = r4_pct_ready and ("story_rope_lv4" not in st_r4.story_quests)
     st_r4.discoveries.append("harvest/antitoxin")
+    st_r4.stratum_landmarks[3] = 1
     st_r4.try_deliver_story_quests([])
     r4_ok_with_disc = "story_rope_lv4" in st_r4.story_quests
     checks.append({
@@ -1337,6 +1373,30 @@ def verify_sequence_break_guard(boss_summary: dict, final_st: CampaignState) -> 
         ),
         "pass": bool(boss_summary["ok"]),
     })
+
+    # 9. Strict 100% exploration gate across all 5 strata: missing even 1 landmark OR 1 story quest stays < 100%
+    strict_missing_ok = True
+    strict_full_ok = True
+    strict_details = []
+    for st_cfg in STRATA:
+        sid = int(st_cfg["id"])
+        band = int(st_cfg["band_tiles"])
+        max_m = int(st_cfg["range_m"][1])
+        lm_tot = int(st_cfg["landmarks_total"])
+        q_tot = len(st_cfg["story_quests"])
+        full_pct = compute_stratum_pct(sid, band, lm_tot, max_m, quests_done=q_tot)
+        miss_lm_pct = compute_stratum_pct(sid, band, max(0, lm_tot - 1), max_m, quests_done=q_tot)
+        miss_q_pct = compute_stratum_pct(sid, band, lm_tot, max_m, quests_done=max(0, q_tot - 1)) if q_tot > 0 else None
+        if full_pct != 100:
+            strict_full_ok = False
+        if miss_lm_pct >= 100 or (miss_q_pct is not None and miss_q_pct >= 100):
+            strict_missing_ok = False
+        q_part = f"/缺任务={miss_q_pct}%" if miss_q_pct is not None else ""
+        strict_details.append(f"S{sid}(缺地标={miss_lm_pct}%{q_part},全齐={full_pct}%)")
+    checks.append({
+        "check": "严格 100% 探索门控（满迷雾+满深度但缺地标或主线必须 < 100%，全齐达 100%）：" + " ".join(strict_details),
+        "pass": strict_missing_ok and strict_full_ok,
+    })
     return checks
 
 
@@ -1352,7 +1412,7 @@ def render_markdown_report(
     lines: List[str] = []
     lines.append("# Abyssal Kitchen v28 分层探索度（30%–70%）、横向矿脉与 6 阶段主线模拟报告")
     lines.append("")
-    lines.append("> 由 `tools/balance/simulate_progression.py` 确定性模拟生成，校验 5 层 2000m 地层横向探索度门控（35%–45%，中心井筒 |x|≤14 按 0.35× 折算）、材料深度下限（chip≥800m, relic≥1200m）、6 个互锁主线任务曲线、Boss 深度血量与氧气气泡收支、以及夜间餐厅菜品熟练度。")
+    lines.append("> 由 `tools/balance/simulate_progression.py` 确定性模拟生成，校验 5 层 2000m 地层严格 100% 探索度公式（迷雾 55% / 全部地标 25%［S5 并入主线权重为 37%］/ 层主线 12% / 深度 8%，中心井筒 |x|≤14 按 0.35× 折算）、跨层探索门控（35%–45%）、材料深度下限（chip≥800m, relic≥1200m）、6 个互锁主线任务曲线、Boss 深度血量与氧气气泡收支、以及夜间餐厅菜品熟练度。")
     lines.append("")
     status = "ALL CHECKS PASSED" if not all_failures else f"FAILED ({len(all_failures)} issues)"
     lines.append(f"**总体校验结论**：`{status}`")

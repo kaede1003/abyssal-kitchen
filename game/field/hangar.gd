@@ -146,6 +146,7 @@ func _ready() -> void:
 	_switch("deploy",Rect2(1025,686,356,65),_accept)
 	_label("fleet",Rect2(233,21,121,52),24,GOLD,UI.CENTER)
 	_label("coins",Rect2(1196,42,132,45),21,GOLD,UI.RIGHT)
+	_labels.coins.visible=false
 	_label("name",Rect2(1025,86,357,58),42,TEXT)
 	_label("role",Rect2(1027,145,354,32),20,BROWN)
 	_label("skill",Rect2(1063,310,314,34),21,GOLD)
@@ -262,9 +263,12 @@ func _refresh() -> void:
 		_hint("climate%d"%j,("首站大气  Q / E\n" if choose_origin else "")+"%s  %s\n%s\n%s"%[item.name,item.planet,item.preview,Weather.caption(j,_fitted(j),Game.s.get("world",{}).has("continent"))])
 	_labels.fleet.text=""
 	_labels.fleet.visible=false
-	_labels.coins.text="" if at_title else "%d 星币"%int(Game.s.credits)
 	if choose_origin:
 		_labels.coins.text="随机首站" if departure_seed==0 else Game.Catalog.BIOMES[departure_seed%3]
+		_labels.coins.visible=true
+	else:
+		_labels.coins.text=""
+		_labels.coins.visible=false
 	if permit:
 		_labels.name.text=spec.name
 		_labels.role.text=spec.title
@@ -587,12 +591,6 @@ func _draw() -> void:
 	var spec:Dictionary=_ships[selected]
 	var permit:=Game.owned(selected)
 	Dial.print_at(self,Vector2(1024,73),"船籍  "+(str(spec.id) if permit else "？？？"),20,FOREST,136,HORIZONTAL_ALIGNMENT_LEFT,0)
-	if not at_title:
-		var coin_txt:String=L10n.t(_labels.coins.text)
-		var coin_sz:int=L10n.fit(Dial.TYPE,coin_txt,132.0,21)
-		var coin_w:float=Dial.TYPE.get_string_size(coin_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,coin_sz).x
-		var coin_x:float=clampf(1328.0-coin_w-22.0,1174.0,1268.0)
-		Cast.item(self,Vector2(coin_x,64),"coin",2.25)
 	if permit:
 		for y in [184,307,476]:
 			draw_rect(Rect2(1025,y,356,1),Color("8b67405c"))

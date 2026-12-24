@@ -177,7 +177,7 @@ func _draw_row(b:Button,i:int)->void:
 		stamp=r.reason
 	var pill_col:=Ink.Pink if sold_out else (Ink.Aqua if r.reason.is_empty() else Ink.Gold)
 	Ink.pill(b,Rect2(78,39,116,24),stamp,pill_col,14)
-	Ink.text(b,Vector2(292,44),r.stock,18,Ink.Fog,112,UI.CENTER,false)
+	Ink.text(b,Vector2(292,44),r.stock,18,Ink.Fog,110,UI.CENTER,false)
 	var price_col:=Ink.Gold if r.reason.is_empty() else Ink.Fog
 	if r.fee>0:
 		Cast.item(b,Vector2(422,h*0.5),r.token,2.0)
@@ -193,10 +193,8 @@ func _draw_row(b:Button,i:int)->void:
 func _draw()->void:
 	draw_rect(UI.RECT,Color("160e07dc"))
 	Ink.console_frame(self,Rect2(44,18,1352,78),0.96,Stand.PAINT[stand_kind])
-	Cast.item(self,Vector2(1118,57),"coin",3.1)
-	Ink.text(self,Vector2(1152,66),str(Game.s.credits),26,Ink.Gold,160)
-	Ink.text(self,Vector2(420,56),heading,28,Ink.White,540,UI.CENTER)
-	Ink.text(self,Vector2(420,82),caption,16,Ink.Aqua,540,UI.CENTER)
+	Ink.text(self,Vector2(450,56),heading,28,Ink.White,540,UI.CENTER)
+	Ink.text(self,Vector2(450,82),caption,16,Ink.Aqua,540,UI.CENTER)
 	Ink.console_frame(self,Rect2(44,114,572,650),0.95,Stand.PAINT[stand_kind])
 	var vid:String=str(shop.get("visitor_id",""))
 	if on_surface and not vid.is_empty():

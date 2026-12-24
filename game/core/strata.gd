@@ -1,27 +1,28 @@
 extends RefCounted
 ## Per-stratum exploration tracking across the 5 canonical underground dungeon layers.
-## Combines fog-of-war coverage (68%), landmark/ruin/elite discoveries (22%), and
-## depth penetration (10%) so players are encouraged to explore 30%–70% of each
-## stratum rather than rushing a single vertical shaft.
+## Combines fog-of-war coverage (55%), ALL landmark/ruin/event/harvest/elite/boss
+## discoveries (25%, or 37% when a layer has no story quests), layer story quests
+## (12%), and depth penetration (8%). Reaching 100% strictly requires clearing fog
+## (>= 98%), full depth (>= 99%), ALL landmarks, and ALL layer story quests.
 
 const Caverns = preload("res://game/world/caverns.gd")
 const Districts = preload("res://game/core/districts.gd")
 
 const LAYERS := [
-	{"id": 1, "name": "表层荧苔层", "min_m": 0,    "max_m": 300,  "min_row": 1,   "max_row": 60,  "target_pct": 35, "band_tiles": 2200, "landmarks": ["event/rescue", "event/tune", "ruin/R001", "ruin/R002", "elite/26"]},
-	{"id": 2, "name": "暗河潮窟层", "min_m": 300,  "max_m": 700,  "min_row": 60,  "max_row": 140, "target_pct": 40, "band_tiles": 3200, "landmarks": ["event/fossil", "event/pollinate", "ruin/R003", "ruin/R004", "ruin/R005", "elite/58"]},
-	{"id": 3, "name": "毒沼晶窟层", "min_m": 700,  "max_m": 1200, "min_row": 140, "max_row": 240, "target_pct": 42, "band_tiles": 3800, "landmarks": ["event/forge", "harvest/antitoxin", "ruin/R006", "ruin/R007", "ruin/R008", "ruin/R009", "elite/92"]},
-	{"id": 4, "name": "熔脊古械层", "min_m": 1200, "max_m": 1600, "min_row": 240, "max_row": 320, "target_pct": 42, "band_tiles": 3200, "landmarks": ["event/cargo", "event/lens", "ruin/R010", "ruin/R011", "ruin/R012"]},
-	{"id": 5, "name": "圣殿裂隙层", "min_m": 1600, "max_m": 2000, "min_row": 320, "max_row": 400, "target_pct": 30, "band_tiles": 2000, "landmarks": ["boss"]},
+	{"id": 1, "name": "表层荧苔层", "min_m": 0,    "max_m": 300,  "min_row": 1,   "max_row": 60,  "target_pct": 35, "band_tiles": 2200, "landmarks": ["event/rescue", "event/tune", "ruin/R001", "ruin/R002", "elite/26"], "story_quests": ["story_s1_survey", "story_rope_lv2"]},
+	{"id": 2, "name": "暗河潮窟层", "min_m": 300,  "max_m": 700,  "min_row": 60,  "max_row": 140, "target_pct": 40, "band_tiles": 3200, "landmarks": ["event/fossil", "event/pollinate", "ruin/R003", "ruin/R004", "ruin/R005", "elite/58"], "story_quests": ["story_s2_caverns", "story_rope_lv3"]},
+	{"id": 3, "name": "毒沼晶窟层", "min_m": 700,  "max_m": 1200, "min_row": 140, "max_row": 240, "target_pct": 42, "band_tiles": 3800, "landmarks": ["event/forge", "harvest/antitoxin", "ruin/R006", "ruin/R007", "ruin/R008", "ruin/R009", "elite/92"], "story_quests": ["story_rope_lv4"]},
+	{"id": 4, "name": "熔脊古械层", "min_m": 1200, "max_m": 1600, "min_row": 240, "max_row": 320, "target_pct": 42, "band_tiles": 3200, "landmarks": ["event/cargo", "event/lens", "ruin/R010", "ruin/R011", "ruin/R012"], "story_quests": ["story_s4_sanctum"]},
+	{"id": 5, "name": "圣殿裂隙层", "min_m": 1600, "max_m": 2000, "min_row": 320, "max_row": 400, "target_pct": 30, "band_tiles": 2000, "landmarks": ["boss"], "story_quests": []},
 ]
 
 const ACTIVE_HALF_SPAN := 115
 const SHAFT_HALF_SPAN := 14
 const SHAFT_FOG_WEIGHT := 0.35
-const FOG_WEIGHT := 68.0
-const LANDMARK_STEP := 11.0
-const LANDMARK_CAP := 22.0
-const DEPTH_WEIGHT := 10.0
+const FOG_WEIGHT := 55.0
+const LANDMARK_WEIGHT := 25.0
+const QUEST_WEIGHT := 12.0
+const DEPTH_WEIGHT := 8.0
 
 
 static func stratum_for_depth(depth_m: int) -> int:
@@ -79,17 +80,34 @@ static func _has_landmark(s: Dictionary, key: String) -> bool:
 	return false
 
 
-static func _landmark_bonus(s: Dictionary, layer: Dictionary) -> float:
+static func _has_story_quest(s: Dictionary, qid: String) -> bool:
+	var sq: Variant = s.get("story_quests", {})
+	return sq is Dictionary and sq.has(qid)
+
+
+static func _landmark_counts(s: Dictionary, layer: Dictionary) -> Dictionary:
+	var list: Array = layer.get("landmarks", [])
 	var found := 0
-	for lm in layer.landmarks:
+	for lm in list:
 		if _has_landmark(s, str(lm)):
 			found += 1
-	return minf(LANDMARK_CAP, float(found) * LANDMARK_STEP)
+	return {"found": found, "total": list.size()}
 
 
-static func _depth_bonus(s: Dictionary, layer: Dictionary, is_continental: bool, cave_depth: int) -> float:
-	var stat_deep := int(s.get("stats", {}).get("deepest", 0))
-	var dive_deep := int(s.get("dive", {}).get("deepest", 0))
+static func _quest_counts(s: Dictionary, layer: Dictionary) -> Dictionary:
+	var list: Array = layer.get("story_quests", [])
+	var found := 0
+	for qid in list:
+		if _has_story_quest(s, str(qid)):
+			found += 1
+	return {"found": found, "total": list.size()}
+
+
+static func _depth_ratio(s: Dictionary, layer: Dictionary, is_continental: bool, cave_depth: int) -> float:
+	var stats: Variant = s.get("stats", {})
+	var dive: Variant = s.get("dive", {})
+	var stat_deep := int(stats.get("deepest", 0)) if stats is Dictionary else 0
+	var dive_deep := int(dive.get("deepest", 0)) if dive is Dictionary else 0
 	var deepest_tiles := maxi(stat_deep, dive_deep)
 	var eff_m: float
 	if is_continental:
@@ -98,7 +116,7 @@ static func _depth_bonus(s: Dictionary, layer: Dictionary, is_continental: bool,
 		eff_m = float(deepest_tiles) * (2000.0 / maxf(1.0, float(cave_depth)))
 	var min_m := float(layer.min_m)
 	var max_m := float(layer.max_m)
-	return clampf((eff_m - min_m) / maxf(1.0, max_m - min_m), 0.0, 1.0) * DEPTH_WEIGHT
+	return clampf((eff_m - min_m) / maxf(1.0, max_m - min_m), 0.0, 1.0)
 
 
 static func _fog_ratio(layer: Dictionary, width: int, depth: int, half_width: int, is_continental: bool, seen: PackedByteArray) -> float:
@@ -140,11 +158,31 @@ static func _fog_ratio(layer: Dictionary, width: int, depth: int, half_width: in
 	return clampf(weighted_seen / maxf(1.0, band_tiles), 0.0, 1.0)
 
 
+static func _pct_from_fog(s: Dictionary, layer: Dictionary, fog_r: float, is_continental: bool, cave_depth: int) -> int:
+	var eff_fog := clampf(fog_r, 0.0, 1.0)
+	var lm_counts := _landmark_counts(s, layer)
+	var q_counts := _quest_counts(s, layer)
+	var found_lm := int(lm_counts.found)
+	var total_lm := int(lm_counts.total)
+	var found_q := int(q_counts.found)
+	var total_q := int(q_counts.total)
+	var lm_weight := LANDMARK_WEIGHT + (QUEST_WEIGHT if total_q == 0 else 0.0)
+	var q_weight := QUEST_WEIGHT if total_q > 0 else 0.0
+	var lm_bonus := (float(found_lm) / float(total_lm)) * lm_weight if total_lm > 0 else 0.0
+	var q_bonus := (float(found_q) / float(total_q)) * q_weight if total_q > 0 else 0.0
+	var dep_r := _depth_ratio(s, layer, is_continental, cave_depth)
+	var all_lm_done := total_lm == 0 or found_lm >= total_lm
+	var all_q_done := total_q == 0 or found_q >= total_q
+	var raw := eff_fog * FOG_WEIGHT + lm_bonus + q_bonus + dep_r * DEPTH_WEIGHT
+	var pct := clampi(roundi(raw), 0, 100)
+	if pct >= 100 and not (eff_fog >= 0.98 and all_lm_done and all_q_done and dep_r >= 0.99):
+		pct = 99
+	return pct
+
+
 static func _compute_layer_pct(s: Dictionary, layer: Dictionary, width: int, depth: int, half_width: int, is_continental: bool, seen: PackedByteArray) -> int:
 	var fog_r := _fog_ratio(layer, width, depth, half_width, is_continental, seen)
-	var lm := _landmark_bonus(s, layer)
-	var dep := _depth_bonus(s, layer, is_continental, depth)
-	return clampi(roundi(fog_r * FOG_WEIGHT + lm + dep), 0, 100)
+	return _pct_from_fog(s, layer, fog_r, is_continental, depth)
 
 
 static func _cave_dims_from_state(s: Dictionary) -> Dictionary:
@@ -164,15 +202,33 @@ static func _write_cache(s: Dictionary, width: int, depth: int, half_width: int,
 		return
 	var world: Dictionary = s.get_or_add("world", {})
 	var cache: Dictionary = world.get_or_add("stratum_exp", {})
+	var fog_cache: Dictionary = world.get_or_add("stratum_fog", {})
 	var has_atlas := world.has("atlas") and world.atlas is Dictionary
 	var atlas_cache: Dictionary = world.atlas.get_or_add("stratum_exp", {}) if has_atlas else {}
+	var atlas_fog_cache: Dictionary = world.atlas.get_or_add("stratum_fog", {}) if has_atlas else {}
+	var has_live_fog := width > 0 and depth > 0 and seen.size() >= width * (depth + 1)
 	for layer in LAYERS:
 		var key := str(layer.id)
-		var computed := _compute_layer_pct(s, layer, width, depth, half_width, is_continental, seen)
+		var has_fog_key := fog_cache.has(key) or (has_atlas and atlas_fog_cache.has(key))
+		var best_fog := 0.0
+		if fog_cache.has(key):
+			best_fog = maxf(best_fog, float(fog_cache[key]))
+		if has_atlas and atlas_fog_cache.has(key):
+			best_fog = maxf(best_fog, float(atlas_fog_cache[key]))
+		if has_live_fog:
+			best_fog = maxf(best_fog, _fog_ratio(layer, width, depth, half_width, is_continental, seen))
+		best_fog = clampf(best_fog, 0.0, 1.0)
+		if has_live_fog or has_fog_key:
+			fog_cache[key] = best_fog
+			if has_atlas:
+				atlas_fog_cache[key] = best_fog
+		var computed := _pct_from_fog(s, layer, best_fog, is_continental, depth)
 		var prev := int(cache.get(key, 0))
 		if has_atlas:
 			prev = maxi(prev, int(atlas_cache.get(key, 0)))
 		var best := clampi(maxi(prev, computed), 0, 100)
+		if best >= 100 and computed < 100:
+			best = 99
 		cache[key] = best
 		if has_atlas:
 			atlas_cache[key] = best
@@ -203,25 +259,38 @@ static func stratum_pct(s: Dictionary, stratum_id: int) -> int:
 	var key := str(id)
 	var layer: Dictionary = LAYERS[id - 1]
 	var world: Variant = s.get("world", {})
-	var cached := -1
+	var dims := _cave_dims_from_state(s)
+	var has_fog_cache := false
+	var best_fog_r := 0.0
+	var legacy_exp := -1
 	if world is Dictionary:
+		var wfog: Variant = world.get("stratum_fog", {})
+		if wfog is Dictionary and wfog.has(key):
+			has_fog_cache = true
+			best_fog_r = maxf(best_fog_r, float(wfog[key]))
 		var wexp: Variant = world.get("stratum_exp", {})
 		if wexp is Dictionary and wexp.has(key):
-			cached = maxi(cached, int(wexp[key]))
+			legacy_exp = maxi(legacy_exp, int(wexp[key]))
 		var atlas: Variant = world.get("atlas", {})
 		if atlas is Dictionary:
+			var afog: Variant = atlas.get("stratum_fog", {})
+			if afog is Dictionary and afog.has(key):
+				has_fog_cache = true
+				best_fog_r = maxf(best_fog_r, float(afog[key]))
 			var aexp: Variant = atlas.get("stratum_exp", {})
 			if aexp is Dictionary and aexp.has(key):
-				cached = maxi(cached, int(aexp[key]))
-	if cached >= 0:
-		var is_cont := world is Dictionary and int(world.get("continent", {}).get("version", 0)) == 1
-		var cdepth := 400 if is_cont else Caverns.DEPTH
-		var floor_pct := roundi(_landmark_bonus(s, layer) + _depth_bonus(s, layer, is_cont, cdepth))
-		return clampi(maxi(cached, floor_pct), 0, 100)
-	var dims := _cave_dims_from_state(s)
-	var b64 := str(world.get("seen", "")) if world is Dictionary else ""
-	var raw := Marshalls.base64_to_raw(b64) if not b64.is_empty() else PackedByteArray()
-	return _compute_layer_pct(s, layer, int(dims.width), int(dims.depth), int(dims.half_width), bool(dims.continental), raw)
+				legacy_exp = maxi(legacy_exp, int(aexp[key]))
+		var b64 := str(world.get("seen", ""))
+		if not b64.is_empty():
+			var raw := Marshalls.base64_to_raw(b64)
+			if raw.size() >= int(dims.width) * (int(dims.depth) + 1):
+				best_fog_r = maxf(best_fog_r, _fog_ratio(layer, int(dims.width), int(dims.depth), int(dims.half_width), bool(dims.continental), raw))
+	var live_pct := _pct_from_fog(s, layer, best_fog_r, bool(dims.continental), int(dims.depth))
+	if not has_fog_cache and legacy_exp >= 0:
+		if live_pct >= 100:
+			return 100
+		return clampi(maxi(live_pct, mini(legacy_exp, 99)), 0, 99)
+	return live_pct
 
 
 static func overall_pct(s: Dictionary) -> int:

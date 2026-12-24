@@ -161,16 +161,40 @@ func _branch(b: Control, i: int) -> void:
 	var tone:=AQUA if i<2 else BRASS
 	var id:String=Lab.IDS[i]
 	var n:=Lab.rank(Game.s,id)
-	if selected==i or b.is_hovered():
-		b.draw_colored_polygon(PackedVector2Array([Vector2(0,9),Vector2(342,9),Vector2(322,47),Vector2(342,97),Vector2(0,97)]),Color(tone,.15 if selected==i else .08))
-		b.draw_line(Vector2(0,9),Vector2(0,97),tone,4)
-	UI.Cast.item(b,Vector2(47,52),Lab.ICONS[id],4.0)
-	Ink.text(b,Vector2(94,50),Lab.TITLES[id],25,Ink.White if selected==i else Ink.Fog,146)
-	for j in Lab.MAX_RANK:
-		var p:=Vector2(101+j*23,74)
-		L._diamond(b,p,6,tone if j<n else Color("c7b28b"))
+	var is_sel: bool = selected == i
+	var is_hot: bool = b is BaseButton and (b as BaseButton).is_hovered()
+	var card:=Rect2(0,4,b.size.x,b.size.y-8)
+	var bg:=Color("fff6e3") if is_sel else (Color("f8edd5") if is_hot else Color("f3e5c6"))
+	var rim:=tone if is_sel else (Color(tone,0.65) if is_hot else Color("8b694088"))
+	b.draw_style_box(UI.box(bg,rim,10,2 if is_sel else 1),card)
+	if is_sel or is_hot:
+		b.draw_rect(Rect2(2,12,4,b.size.y-24),tone)
+	UI.Cast.item(b,Vector2(38,52),Lab.ICONS[id],3.4)
+	Ink.text(b,Vector2(72,33),Lab.TITLES[id],22,Ink.White if is_sel else Ink.Fog,162)
 	if Lab.active(Game.s,id):
-		Ink.text(b,Vector2(233,48),"已装配",17,tone,89)
+		Ink.pill(b,Rect2(244,14,84,22),"已装配",tone,13)
+	for j in Lab.MAX_RANK:
+		var p:=Vector2(78+j*18,51)
+		L._diamond(b,p,4.6,tone if j<n else Color("c7b28b"))
+	Ink.text(b,Vector2(228,56),"Lv.%d / %d"%[n,Lab.MAX_RANK],14,tone if n>0 else Ink.Fog,100,UI.RIGHT,false)
+	var track:=Rect2(72,81,256,11)
+	b.draw_style_box(UI.box(Color("e2cfa9"),Color("8a663d"),5,1),track)
+	if n>=Lab.MAX_RANK:
+		Ink.text(b,Vector2(72,75),"研究进度",13,STEEL,92,HORIZONTAL_ALIGNMENT_LEFT,false)
+		Ink.text(b,Vector2(168,75),"满级",13,AQUA,160,UI.RIGHT,false)
+		b.draw_style_box(UI.box(AQUA,Color.TRANSPARENT,4,0),Rect2(track.position+Vector2(2,2),track.size-Vector2(4,4)))
+	else:
+		var prog:=Lab.progress(Game.s)
+		var req:=maxi(1,int(Lab.REQUIRED[n]))
+		var ready:=prog>=req
+		var ratio:=clampf(float(prog)/float(req),0.0,1.0)
+		var fill_col:=AQUA if ready else Ink.Gold
+		var val_txt:="%d / %d  已达标"%[prog,req] if ready else "%d / %d"%[prog,req]
+		Ink.text(b,Vector2(72,75),"研究进度",13,STEEL,92,HORIZONTAL_ALIGNMENT_LEFT,false)
+		Ink.text(b,Vector2(168,75),val_txt,13,fill_col,160,UI.RIGHT,false)
+		if ratio>0.0:
+			var fw:=maxf(4.0,(track.size.x-4.0)*ratio)
+			b.draw_style_box(UI.box(fill_col,Color.TRANSPARENT,4,0),Rect2(track.position+Vector2(2,2),Vector2(fw,track.size.y-4.0)))
 
 
 func _blueprint() -> void:
@@ -201,11 +225,6 @@ func _draw() -> void:
 	draw_line(Vector2(906,443),Vector2(1355,443),Color("7d583055"),1.5)
 	UI.Cast.item(self,Vector2(116,81),"chip",3.7)
 	Ink.text(self,Vector2(159,95),"舰载工艺",32,Ink.Gold,215)
-	Ink.text(self,Vector2(350,92),"研究进度  %d 点"%Lab.progress(Game.s),22,AQUA,340)
-	UI.Cast.item(self,Vector2(990,81),"yeast",3)
-	Ink.text(self,Vector2(1018,92),str(Game.count("yeast")),23,Ink.White,100)
-	UI.Cast.item(self,Vector2(1136,81),"credits",3)
-	Ink.text(self,Vector2(1166,92),str(Game.s.credits),23,BRASS,145)
 	_blueprint()
 	var id:String=Lab.IDS[selected]
 	var level:=Lab.rank(Game.s,id)

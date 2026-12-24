@@ -210,11 +210,8 @@ func _quests() -> void:
 	_check(s.quest.is_empty() and s.credits==before+85 and game.count("cap")==caps-2,"Contract delivery")
 	for i in 8: game.log_line("测试记录 %d" % i)
 	_click("Journal_log")
-	_check(_button("Prev").disabled,"First log page")
-	_click("Next")
-	_check(store.log_page==1,"Log next page")
-	_click("Prev")
-	_check(store.log_page==0,"Log previous page")
+	var log_scroll := store.find_child("LogScroll", true, false) as ScrollContainer
+	_check(log_scroll != null and _button("Prev") == null and _button("Next") == null,"Logs use ScrollContainer without pager")
 	_click("Journal_trophies")
 	for id in game.Catalog.REWARDS:
 		_click("Award_"+id)

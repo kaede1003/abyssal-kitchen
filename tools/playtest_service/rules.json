@@ -29,12 +29,13 @@
       "id": "R003",
       "category": "ui",
       "screen": "hangar",
-      "title": "船坞右上角金币按翻译后金额宽度动态避让",
+      "title": "船坞右上角不再显示星币金额与金币图标（Round 7 图4）",
       "source": "round1_visual_qa",
       "check_type": "code_pattern",
       "file": "game/field/hangar.gd",
-      "must_contain": "L10n.t(_labels.coins.text)",
-      "fix_pattern": "measure_l10n_before_icon_layout"
+      "must_contain": "_labels.coins.visible=false",
+      "fix_pattern": "remove_hangar_top_right_credits",
+      "regex_must_not_contain": "Cast\\.item\\(self,Vector2\\(coin_x"
     },
     {
       "id": "R004",
@@ -51,12 +52,13 @@
       "id": "R005",
       "category": "ui",
       "screen": "explore_hub",
-      "title": "探索中心地名胶囊按翻译后文案计算宽度防截断",
+      "title": "探索中心按唯一入口重排并按宽度自适应文本，移除点击进入网页提示（Round 7 图12/13）",
       "source": "round1_visual_qa",
       "check_type": "code_pattern",
       "file": "game/screen/explore_hub.gd",
-      "must_contain": "深井航图与章节",
-      "fix_pattern": "measure_l10n_before_pill_width"
+      "must_contain": "Pillar_chart",
+      "fix_pattern": "redesign_explore_hub_unique_cards_no_web_hints",
+      "regex_must_not_contain": "点击进入|点击前往工坊整备"
     },
     {
       "id": "R006",
@@ -475,12 +477,13 @@
       "id": "R040",
       "category": "ui",
       "screen": "explore_hub",
-      "title": "探索与档案中心整合为 4 大主题支柱，消除碎片化",
+      "title": "探索与档案中心采用 2x2 主卡 + 5 格底部功能条，消除重复入口（Round 7 图12）",
       "source": "round3_acceptance",
       "check_type": "code_pattern",
       "file": "game/screen/explore_hub.gd",
-      "must_contain": "星港图鉴与黑匣",
-      "fix_pattern": "consolidate_explore_hub_into_four_pillars"
+      "must_contain": "Hub_chapters",
+      "fix_pattern": "deduplicate_explore_hub_2x2_plus_5_strip",
+      "regex_must_not_contain": "\"Hub_district\"|Sub_book|Sub_field_build|Sub_medals"
     },
     {
       "id": "R041",
@@ -961,6 +964,140 @@
         "game/core/catalog.gd"
       ],
       "fix_pattern": "stratify_2000m_materials_and_enforce_horizontal_exploration"
+    },
+    {
+      "id": "R077",
+      "category": "ui",
+      "screen": "market",
+      "title": "黑市移除顶部星币，隐藏未解锁宝石，持有列仅显示仓+包纯数字（Round 7 图1/2）",
+      "source": "round7_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/bazaar.gd",
+      "must_contain": "Gems.unlocked(Game.s, gid)",
+      "regex_must_contain": "Game\\.count\\(id,\\s*false\\)\\s*\\+\\s*Game\\.count\\(id,\\s*true\\)",
+      "regex_must_not_contain": "\"仓 ×|\"包 ×|\"持有 %d\"|\"%d 发\"",
+      "related_files": [
+        "game/screen/market.gd"
+      ],
+      "fix_pattern": "hide_locked_gems_and_plain_int_stock_in_bazaar"
+    },
+    {
+      "id": "R078",
+      "category": "gameplay",
+      "screen": "camp",
+      "title": "营地来访 NPC 按职能去重并降低到访频率与并发上限（Round 7）",
+      "source": "round7_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/surface_world.gd",
+      "must_contain": "MAX_CONCURRENT_VISITORS := 2",
+      "regex_must_contain": "34\\.0 \\+ float\\(rng\\.randi_range\\(0, 14\\)\\)",
+      "regex_must_not_contain": "minf\\([^)]*3\\.8\\)",
+      "fix_pattern": "deduplicate_camp_npc_roles_and_slow_cadence"
+    },
+    {
+      "id": "R079",
+      "category": "art",
+      "screen": "hangar",
+      "title": "全部 5 艘飞船具备收起起落架飞行贴图并按 deployment/orbital 切换（Round 7 图3）",
+      "source": "round7_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/art/hulls.gd",
+      "must_contain": "V23_SHIPS_FLY",
+      "regex_must_contain": "(?s)(?=.*ship_0_fly\\.png)(?=.*ship_1_fly\\.png)(?=.*ship_2_fly\\.png)(?=.*ship_3_fly\\.png)(?=.*ship_4_fly\\.png)",
+      "related_files": [
+        "game/art/v23/ships/ship_0_fly.png",
+        "game/art/v23/ships/ship_1_fly.png",
+        "game/art/v23/ships/ship_2_fly.png",
+        "game/art/v23/ships/ship_3_fly.png",
+        "game/art/v23/ships/ship_4_fly.png"
+      ],
+      "fix_pattern": "add_retracted_gear_fly_textures_for_all_5_ships"
+    },
+    {
+      "id": "R080",
+      "category": "ui",
+      "screen": "equipment",
+      "title": "装备界面移除右上角星币与右侧冗余凿岩协同说明卡（Round 7 图5）",
+      "source": "round7_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/field/equipment.gd",
+      "regex_must_not_contain": "role_rect|凿岩提速|点击强化与镶嵌",
+      "fix_pattern": "remove_equipment_credits_and_role_explanation_card"
+    },
+    {
+      "id": "R081",
+      "category": "ui",
+      "screen": "workshop",
+      "title": "工坊全部页签移除顶栏星币并清理蓝图点击提示（Round 7 图6/7）",
+      "source": "round7_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "regex_must_not_contain": "func _credits\\(|点击配件查看详情，再次点击可直接升级",
+      "fix_pattern": "remove_workshop_header_credits_and_blueprint_hint"
+    },
+    {
+      "id": "R082",
+      "category": "ui",
+      "screen": "protection_shop",
+      "title": "防护商店移除顶部星币，装配费充足绿(Ink.Aqua)不足红(Ink.Pink)（Round 7 图8）",
+      "source": "round7_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/outfit_shop.gd",
+      "regex_must_contain": "Ink\\.Aqua if Game\\.s\\.credits>=price else Ink\\.Pink",
+      "regex_must_not_contain": "var funds:=|Ink\\.Gold if Game\\.s\\.credits>=price",
+      "fix_pattern": "color_outfit_fee_green_red_and_hide_header_credits"
+    },
+    {
+      "id": "R083",
+      "category": "ui",
+      "screen": "workshop_log",
+      "title": "航行日志移除翻页按钮改为 ScrollContainer 滚轮滚动（Round 7 图9）",
+      "source": "round7_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_contain": "LogScroll",
+      "regex_must_not_contain": "func _pager\\(|\"上一页\"|\"下一页\"",
+      "fix_pattern": "replace_workshop_log_pagination_with_scroll_container"
+    },
+    {
+      "id": "R084",
+      "category": "balance",
+      "screen": "strata",
+      "title": "地层探索度上限 100%，全地标与主线任务完成才达 100%，UI 统一显示 / 100%（Round 7 图10）",
+      "source": "round7_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/core/strata.gd",
+      "must_contain": "QUEST_WEIGHT",
+      "regex_must_contain": "pct = 99",
+      "related_files": [
+        "game/screen/workshop.gd",
+        "game/world/dive_hud.gd"
+      ],
+      "fix_pattern": "enforce_strict_100pct_stratum_completion_gate"
+    },
+    {
+      "id": "R085",
+      "category": "ui",
+      "screen": "research_board",
+      "title": "研究板移除顶栏统计/酵母/星币，将研究进度条放入各研究卡内（Round 7 图11）",
+      "source": "round7_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/research_board.gd",
+      "must_contain": "已达标",
+      "regex_must_not_contain": "研究进度  %d 点|UI\\.icon\\([^)]*\"yeast\"|UI\\.icon\\([^)]*\"coin\"",
+      "fix_pattern": "embed_research_progress_inside_cards_and_clean_header"
+    },
+    {
+      "id": "R086",
+      "category": "ui",
+      "screen": "explore_hub",
+      "title": "探索中心去除重复入口与网页点击提示，重排为 2x2 主卡 + 5 格底部条（Round 7 图12/13）",
+      "source": "round7_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/explore_hub.gd",
+      "must_contain": "Hub_life_support",
+      "regex_must_not_contain": "点击进入|点击前往工坊整备|\"Hub_district\"",
+      "fix_pattern": "redesign_explore_hub_zero_duplicates_no_web_copy"
     }
   ]
 }

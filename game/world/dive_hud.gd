@@ -333,7 +333,7 @@ func _tooltips() -> void:
 		var sid := Strata.stratum_for_depth(dm)
 		var layer := Strata.layer_info(sid)
 		var spct := Strata.stratum_pct(Game.s, sid)
-		stratum_note = "\nS%d %s  ·  %s %d%% / %d%%" % [sid, L10n.t(str(layer.name)), L10n.t("探索度"), spct, int(layer.target_pct)]
+		stratum_note = "\nS%d %s  ·  %s %d%% / 100%%" % [sid, L10n.t(str(layer.name)), L10n.t("探索度"), spct]
 	_regions.position.tooltip_text = sector_prefix + ("Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x) + stratum_note
 	_regions.minimap.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图" + stratum_note
 	var m_scale := float(dive.Caverns.CONTINENT_METERS_PER_TILE if dive.cave.continental else 1)

@@ -36,6 +36,8 @@ const Gems = preload("res://game/world/gems.gd")
 const Arsenal = preload("res://game/world/arsenal.gd")
 const SurfaceWorld = preload("res://game/world/surface_world.gd")
 const StoryFlow = preload("res://game/ui/story_flow.gd")
+const Hulls = preload("res://game/art/hulls.gd")
+const Sales = preload("res://game/world/bazaar.gd")
 const UI = preload("res://game/ui/ui.gd")
 
 const VIEW_W := 1440.0
@@ -528,6 +530,48 @@ func _stage_02_camp_movement_dial_npcs() -> void:
 				if absf(standing[a_i] - standing[b_i]) < 2.8:
 					npc_overlap = true
 	_record("animation", not npc_overlap, "Camp visiting NPCs maintain >= 2.8 separation with zero overlap across 150s sim")
+	# Round-7: Verify deduplicated daily visitor queue, MAX_CONCURRENT_VISITORS <= 2, and calm cadence
+	var day1_q: Array = sim_mgr.get("queue", [])
+	var sim_d2 := SurfaceWorld.create_visitor_manager(Game.cave_seed(), 2)
+	var day2_q: Array = sim_d2.get("queue", [])
+	var no_dup_traders := (not ("caravan_trader" in day1_q and "caravan_jelly" in day1_q)) and (not ("caravan_trader" in day2_q and "caravan_jelly" in day2_q))
+	var d1_quests := 0
+	for qv in day1_q:
+		if str(qv).begins_with("quest_"): d1_quests += 1
+	var d2_quests := 0
+	for qv in day2_q:
+		if str(qv).begins_with("quest_"): d2_quests += 1
+	_record("logic", SurfaceWorld.MAX_CONCURRENT_VISITORS <= 2 and no_dup_traders and d1_quests <= 1 and d2_quests <= 1 and day1_q.size() <= 3 and day2_q.size() <= 3,
+		"Camp NPC queue deduplicates overlapping traders/quests (max_conc=%d, d1=%s, d2=%s)" % [SurfaceWorld.MAX_CONCURRENT_VISITORS, str(day1_q), str(day2_q)])
+	# Round-7: Verify Market hides locked gems (surface & underground) and formats stock strictly as plain integer (warehouse+bag total)
+	var mkt_shop := {"kind": 10, "surface": true, "sold": {}}
+	var ug_shop := {"kind": 1, "surface": false, "sold": {}}
+	var mkt_ids: Array = Sales.ids(mkt_shop)
+	var ug_ids: Array = Sales.ids(ug_shop)
+	var all_gem_ids := Gems.all_ids()
+	var mkt_locked := false
+	var mkt_plain := true
+	for mid in mkt_ids:
+		var mstr := str(mid)
+		if mstr in all_gem_ids and not Gems.unlocked(Game.s, mstr):
+			mkt_locked = true
+		var mrow: Dictionary = Sales.quote(null, mkt_shop, mstr)
+		var stk_txt := str(mrow.get("stock", ""))
+		if stk_txt.is_empty() or not stk_txt.is_valid_int():
+			mkt_plain = false
+	for uid in ug_ids:
+		var ustr := str(uid)
+		if ustr in all_gem_ids and not Gems.unlocked(Game.s, ustr):
+			mkt_locked = true
+	var old_st_ore := int(Game.s.stock.get("ore", 0))
+	var old_bg_ore := int(Game.s.bag.get("ore", 0))
+	Game.s.stock["ore"] = 3
+	Game.s.bag["ore"] = 2
+	var ore_stk := str(Sales.quote(null, mkt_shop, "ore").get("stock", ""))
+	Game.s.stock["ore"] = old_st_ore
+	Game.s.bag["ore"] = old_bg_ore
+	_record("ui", (not mkt_locked) and mkt_plain and ore_stk == "5",
+		"Market hides locked gems (surface+underground) and formats stock as plain warehouse+bag int (ore=%s)" % ore_stk)
 
 	# Check clock sync between top-left HUD and Celestial Dial & no numeric speed labels
 	var numeric_speed := _find(camp, func(c: Control): return c is Button and str((c as Button).text) in ["1x", "2x", "×1", "×2", "1×", "2×"])
@@ -700,6 +744,9 @@ func _stage_03_wardrobe_character() -> void:
 	if eq0_panel and eq0_panel.has_method("_value"):
 		_record("ui", eq0_panel.IDS.size() == 5 and not ("weapon" in eq0_panel.IDS), "Equipment Mode 0 holds strictly 5 core items (no weapon row)")
 		_record("logic", str(eq0_panel._value(2)) == "600 m", "Equipment Mode 0 displays 2000m-scaled rope length (%s)" % str(eq0_panel._value(2)))
+	var eq_hdr_cred := _find(camp.overlay, func(c: Control): return c is Label and str((c as Label).text).strip_edges() == str(Game.s.credits) and c.position.x >= 1100.0 and c.position.y <= 110.0)
+	var eq_fluff := _find(camp.overlay, func(c: Control): return c is Label and "凿岩提速" in str((c as Label).text))
+	_record("ui", eq_hdr_cred == null and eq_fluff == null, "Equipment Mode 0 hides top-right credits and removes extra explanation card")
 	await _snap("12_equipment_gear", "outer")
 
 	# Click center Chef portrait to open Character Wardrobe (real player path!)
@@ -805,8 +852,8 @@ func _stage_05_workshop_warehouse_logic() -> void:
 	_audit_ui("05_workshop_diner", ws)
 	var hdr_cred_1 := _find(ws.frame, func(c: Control): return c is Label and str((c as Label).text) == str(Game.s.credits) and c.position.x >= 1100.0 and c.position.y <= 100.0)
 	var has_cutaway_btns := _find_by_name(ws, "Facility_hangar") != null and _find_by_name(ws, "Facility_stove") != null and _find_by_name(ws, "Facility_seats") != null
-	_record("ui", has_cutaway_btns and _find_by_name(ws, "Restock") == null and hdr_cred_1 != null,
-		"Workshop Tab 1 shows integrated Ship Interior Cutaway blueprint, shows top-bar credits, and omits Restock shortcut")
+	_record("ui", has_cutaway_btns and _find_by_name(ws, "Restock") == null and hdr_cred_1 == null,
+		"Workshop Tab 1 shows integrated Ship Interior Cutaway blueprint, hides top-bar credits, and omits Restock shortcut")
 	await _snap("16_workshop_diner", "outer")
 
 	# Tab 2: Warehouse owned-only grid (zero unowned cards, zero sell UI, zero bottom consumables, hides credits)
@@ -840,8 +887,8 @@ func _stage_05_workshop_warehouse_logic() -> void:
 	_audit_ui("05_workshop_dock", ws)
 	var hdr_cred_3 := _find(ws.frame, func(c: Control): return c is Label and str((c as Label).text) == str(Game.s.credits) and c.position.x >= 1100.0 and c.position.y <= 100.0)
 	var fuel_plus := _find_by_name(ws, "BuyFuelPlus")
-	_record("ui", fuel_plus != null and _find_by_name(ws, "Refine_yeast") == null and _find_by_name(ws, "Restock") == null and hdr_cred_3 != null,
-		"Workshop Dock uses streamlined 2-column layout with BuyFuelPlus and shows top-bar credits")
+	_record("ui", fuel_plus != null and _find_by_name(ws, "Refine_yeast") == null and _find_by_name(ws, "Restock") == null and hdr_cred_3 == null,
+		"Workshop Dock uses streamlined 2-column layout with BuyFuelPlus and hides top-bar credits")
 	await _snap("18_workshop_dock", "outer")
 	if fuel_plus:
 		var old_yeast := Game.count("yeast")
@@ -865,14 +912,22 @@ func _stage_05_workshop_warehouse_logic() -> void:
 		Game.s.stock["core"] = old_core
 		Game.s.market = old_mkt
 
-	# Tab 4: Log (verify no achievements sub-tab mixed in!)
+	# Tab 4: Log (switch to 航行记录 subtab, verify no achievements sub-tab mixed in, scrollable LogScroll without pagination!)
 	await _tap(KEY_5)
 	await _frames(8)
+	var jlog_btn := _find_by_name(ws, "Journal_log")
+	_record("ui", jlog_btn != null, "Workshop Tab 4 exposes Journal_log (航行记录) subtab")
+	if jlog_btn:
+		await _click_node(jlog_btn)
+		await _frames(8)
 	_audit_ui("05_workshop_log", ws)
 	await _snap("19_workshop_log", "outer")
 	var hdr_cred_4 := _find(ws.frame, func(c: Control): return c is Label and str((c as Label).text) == str(Game.s.credits) and c.position.x >= 1100.0 and c.position.y <= 100.0)
 	var stray_ach := _find_button_text(ws, "成就")
-	_record("ui", stray_ach == null and hdr_cred_4 == null, "Journal Log page omits Achievements tab and hides top-bar credits")
+	var log_scroll := _find_by_name(ws, "LogScroll")
+	var log_pager := _find_by_name(ws, "Prev") != null or _find_by_name(ws, "Next") != null or _find_button_text(ws, "上一页") != null or _find_button_text(ws, "下一页") != null
+	_record("ui", stray_ach == null and hdr_cred_4 == null and log_scroll is ScrollContainer and not log_pager,
+		"Journal Log page omits Achievements, hides top-bar credits, and uses ScrollContainer without pager")
 
 	await _tap(KEY_ESCAPE)
 	await _frames(6)
@@ -956,8 +1011,9 @@ func _stage_07_protection_shop() -> void:
 		var rope_lbl := _find(shop, func(c: Control): return c is Label and "绳长" in str((c as Label).text))
 		var left_prot_tab := _find(shop, func(c: Control): return c is BaseButton and c.position.x < 300.0 and c.position.y < 100.0 and "井下防护" in str(c.tooltip_text))
 		var has_j := bool(Game.s.world.get("journey", false))
-		_record("ui", rope_lbl == null and left_prot_tab == null and ((not has_j) or (bk_btn != null and bk_btn.position.x >= 1100.0 and bk_btn.position.y <= 100.0)),
-			"Protection shop removes top-left tabs & bottom-left 绳长, placing BattleKit top-right (journey=%s)" % str(has_j))
+		var prot_hdr_cred := _find(shop, func(c: Control): return c is Label and str((c as Label).text).strip_edges() == str(Game.s.credits) and c.position.x >= 950.0 and c.position.y <= 115.0)
+		_record("ui", rope_lbl == null and left_prot_tab == null and prot_hdr_cred == null and ((not has_j) or (bk_btn != null and bk_btn.position.x >= 1100.0 and bk_btn.position.y <= 100.0)),
+			"Protection shop removes top-left tabs, bottom-left 绳长, and top-right credits, placing BattleKit top-right (journey=%s)" % str(has_j))
 		await _snap("22_protection_shop", "outer")
 		# Step through equipment rows using Down arrow key while shop is valid
 		var saw_2000m_scale := false
@@ -1017,6 +1073,15 @@ func _stage_08_ship_hangar_gating_birds() -> void:
 		var locked_switched := Game.switch_ship(1)
 		_record("logic", not locked_switched and int(Game.s.get("hull", 0)) == before_hull,
 			"Locked ship #2 (F02) cannot be equipped before unlock")
+		# Round-7: Hangar hides top-right coins & all 5 retracted-gear fly sprites load at 1024x512
+		var coins_lbl: Variant = h.get("_labels").get("coins", null) if h.get("_labels") is Dictionary else null
+		var coins_hidden: bool = (coins_lbl == null) or (not (coins_lbl as Control).visible)
+		var fly_ok := Hulls.V23_SHIPS_FLY.size() == 5
+		for fi in Hulls.V23_SHIPS_FLY.size():
+			var ftex: Texture2D = Hulls.V23_SHIPS_FLY[fi]
+			if ftex == null or ftex.get_width() != 1024 or ftex.get_height() != 512:
+				fly_ok = false
+		_record("ui", coins_hidden and fly_ok, "Hangar hides top-right coins and loads all 5 1024x512 retracted-gear fly ships")
 		# Try pressing Space to test 起飞 (takeoff animation) on unlocked ship #1
 		await _tap(KEY_SPACE)
 		await _frames(24)
@@ -1054,7 +1119,19 @@ func _stage_09_explore_journal_starmap_gating() -> void:
 		var p2 := _find_by_name(camp.overlay, "Hub_book")
 		var p3 := _find_by_name(camp.overlay, "Hub_field_build")
 		var p4 := _find_by_name(camp.overlay, "Hub_medals")
-		_record("ui", p1 != null and p2 != null and p3 != null and p4 != null, "Explore Hub consolidates scattered tools into 4 clear thematic pillars")
+		var p5 := _find_by_name(camp.overlay, "Hub_chapters")
+		var p6 := _find_by_name(camp.overlay, "Hub_wilds")
+		var p7 := _find_by_name(camp.overlay, "Hub_reef")
+		var p8 := _find_by_name(camp.overlay, "Hub_journey")
+		var p9 := _find_by_name(camp.overlay, "Hub_life_support")
+		var dup_dist := _find_by_name(camp.overlay, "Hub_district")
+		var web_hint := _find(camp.overlay, func(c: Control):
+			if c is Label and ("点击进入" in (c as Label).text or "点击前往" in (c as Label).text): return true
+			return c is BaseButton and ("点击进入" in str(c.tooltip_text) or "点击前往" in str(c.tooltip_text))
+		)
+		var all9 := p1 != null and p2 != null and p3 != null and p4 != null and p5 != null and p6 != null and p7 != null and p8 != null and p9 != null
+		_record("ui", all9 and dup_dist == null and web_hint == null,
+			"Explore Hub renders 9 unique buttons (2x2 + 5-tile strip) with zero duplicates or 点击进入 web hints")
 		await _snap("26_explore_hub", "outer")
 		if p3 != null:
 			await _click_node(p3)
@@ -1073,6 +1150,21 @@ func _stage_09_explore_journal_starmap_gating() -> void:
 			await _tap(KEY_ESCAPE)
 			await _frames(6)
 	Game.s.repaired = old_rep
+
+	# Round-7: Open Research Board via hotkey T and verify clean header + card-embedded progress
+	await _tap(KEY_T)
+	await _frames(10)
+	if is_instance_valid(camp.overlay) and camp.modal_id == "research":
+		var rb: Control = camp.overlay
+		_audit_ui("09_research_board", rb)
+		var rb_hdr_cred := _find(rb, func(c: Control): return c is Label and str((c as Label).text).strip_edges() == str(Game.s.credits) and c.position.y <= 120.0)
+		var rb_hdr_pts := _find(rb, func(c: Control): return c is Label and "研究进度" in str((c as Label).text) and "点" in str((c as Label).text))
+		_record("ui", rb_hdr_cred == null and rb_hdr_pts == null, "Research Board removes header progress/yeast/credits")
+		await _snap("26c_research_board", "outer")
+		await _tap(KEY_ESCAPE)
+		await _frames(6)
+	else:
+		_record("outer", false, "Research Board opens cleanly via hotkey T")
 
 	# Open Journey Log via hotkey P
 	await _tap(KEY_P)
@@ -1497,6 +1589,27 @@ func _stage_12_progression_balance_audit() -> void:
 	var del_rope2 := Game.deliver_story_quest("story_rope_lv2")
 	var rope_unlocked_after := del_rope2 and Game.upgrade_lock_reason("rope").is_empty() and Game.can_upgrade("rope")
 	_record("logic", rope_unlocked_after, "Delivering story_rope_lv2 unlocks Rope Lv2 blueprint")
+
+	# Round-7: Verify strict 100% Strata completion gate (must discover ALL landmarks + story quests + fog + depth)
+	var full_seen := PackedByteArray()
+	full_seen.resize(mcave.width * (mcave.depth + 1))
+	full_seen.fill(1)
+	var s1_gate_state := {
+		"seed_id": 42,
+		"stats": {"deepest": 60},
+		"story_quests": {"story_s1_survey": 1, "story_rope_lv2": 1},
+		"discoveries": {"event/rescue": true, "event/tune": true, "ruin/R001": true, "ruin/R002": true}, # missing elite/26
+		"world": {"continent": {"version": 1, "story": true}},
+	}
+	Strata.record_seen(s1_gate_state, mcave, full_seen)
+	var pct_miss_lm := Strata.stratum_pct(s1_gate_state, 1)
+	s1_gate_state.discoveries["elite/26"] = true
+	s1_gate_state.story_quests.erase("story_rope_lv2")
+	var pct_miss_q := Strata.stratum_pct(s1_gate_state, 1)
+	s1_gate_state.story_quests["story_rope_lv2"] = 1
+	var pct_complete := Strata.stratum_pct(s1_gate_state, 1)
+	_record("logic", pct_miss_lm < 100 and pct_miss_q < 100 and pct_complete == 100,
+		"Strata strict 100%% gate: missing_lm=%d%%, missing_q=%d%%, complete=%d%%" % [pct_miss_lm, pct_miss_q, pct_complete])
 
 	# 6. Round-3: Dish Mastery level scaling (Lv1 -> Lv5)
 	_record("logic", Game.dish_level("soup") == 1, "Fresh dish starts at Mastery Lv1")

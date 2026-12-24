@@ -21,7 +21,7 @@ const VISITOR_ROSTER := [
 	{
 		"id": "caravan_trader", "role": "caravan", "shop_idx": 0, "shop_kind": 10,
 		"name": "咕噜商长", "title": "星际行商商队", "accent": Color("ffb85c"),
-		"wait_sec": 34.0,
+		"wait_sec": 52.0,
 		"greet": "星际行商商队路过，来看看今日限量补给！",
 		"bye": "商队启程去下一站啦，明天再见～",
 		"lines": [
@@ -32,7 +32,7 @@ const VISITOR_ROSTER := [
 	{
 		"id": "caravan_mystic", "role": "caravan", "shop_idx": 1, "shop_kind": 11,
 		"name": "星瞳秘商", "title": "秘境黑市商队", "accent": Color("a48cff"),
-		"wait_sec": 32.0,
+		"wait_sec": 48.0,
 		"greet": "星光指引我来到船前……要看些稀有珍藏吗？",
 		"bye": "星雾散去，我们下个潮汐再会。",
 		"lines": [
@@ -43,7 +43,7 @@ const VISITOR_ROSTER := [
 	{
 		"id": "caravan_jelly", "role": "caravan", "shop_idx": 0, "shop_kind": 10,
 		"name": "泡芙海商", "title": "深海补给商队", "accent": Color("72ece1"),
-		"wait_sec": 30.0,
+		"wait_sec": 50.0,
 		"greet": "咕噜噜～漂洋过海送来补给泡泡啦！",
 		"bye": "乘着晚风继续漂流咯～",
 		"lines": [
@@ -54,7 +54,7 @@ const VISITOR_ROSTER := [
 	{
 		"id": "quest_courier", "role": "quest",
 		"name": "翎羽专员", "title": "星港委托信使", "accent": Color("6ce8ff"),
-		"wait_sec": 30.0,
+		"wait_sec": 48.0,
 		"greet": "主厨！星港刚发来一批紧急物资委托！",
 		"bye": "我先飞去下一座着陆场派单，祝下井顺利！",
 		"lines": [
@@ -66,7 +66,7 @@ const VISITOR_ROSTER := [
 	{
 		"id": "quest_scholar", "role": "quest",
 		"name": "茸茸博士", "title": "深渊生态学者", "accent": Color("79f2a8"),
-		"wait_sec": 29.0,
+		"wait_sec": 46.0,
 		"greet": "呀！这艘飞船底下的地层孢子好有趣！",
 		"bye": "标本记录完毕，回营地整理论文去咯！",
 		"lines": [
@@ -78,7 +78,7 @@ const VISITOR_ROSTER := [
 	{
 		"id": "quest_critic", "role": "quest",
 		"name": "咪酱评审", "title": "星际美食评委", "accent": Color("ff9e7d"),
-		"wait_sec": 28.0,
+		"wait_sec": 45.0,
 		"greet": "喵～闻着香味就找来了，今晚菜单准备好了吗？",
 		"bye": "期待今晚的热菜，我先去转转啦喵～",
 		"lines": [
@@ -188,33 +188,30 @@ static func visitor_spec(vid: String) -> Dictionary:
 
 
 static func create_visitor_manager(seed_id: int, day: int) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(Vector2i(seed_id + day * 131, 9107))
-	var order: Array = []
-	for row in VISITOR_ROSTER:
-		order.append(str(row.id))
-	# Deterministic pleasant mix: always alternate caravan <-> quest so both appear quickly!
-	var caravans := ["caravan_trader", "caravan_mystic", "caravan_jelly"]
+	# Deduplicated, role-distinct daily queue (max 2-3 unique-role visitors per day):
+	# - 1 Supply Caravan (alternating shop_kind: 10 traders by day parity)
+	# - 1 Quest Delegate (rotating across the 3 quest NPCs)
+	# - Optional Black-Market Curio Caravan (shop_kind: 11) on even days starting Day 2
+	var caravan := "caravan_trader" if posmod(day, 2) == 1 else "caravan_jelly"
 	var quests := ["quest_courier", "quest_scholar", "quest_critic"]
-	var c_start := posmod(day + seed_id, caravans.size())
-	var q_start := posmod(day * 2 + seed_id, quests.size())
-	var queue: Array = []
-	for i in 3:
-		queue.append(caravans[(c_start + i) % caravans.size()])
-		queue.append(quests[(q_start + i) % quests.size()])
+	var quest: String = quests[posmod(day - 1, quests.size())]
+	var queue: Array = [caravan, quest]
+	if day >= 2 and day % 2 == 0:
+		queue.append("caravan_mystic")
 	return {
 		"seed": seed_id,
 		"day": day,
 		"queue": queue,
 		"cursor": 0,
-		"next_spawn": 0.35, # First visitor walks in from off-screen almost immediately!
-		"visitors": [],     # Array of live visitor dicts (max 2: left slot & right slot)
+		"next_spawn": 2.0, # First visitor walks in smoothly shortly after arriving on apron
+		"visitors": [],    # Array of live visitor dicts (capped at MAX_CONCURRENT_VISITORS)
 		"serial": 0
 	}
 
 
-const QUEUE_SLOTS := [6.2, 10.2, 14.2]
-const MIN_VISITOR_GAP := 3.0
+const MAX_CONCURRENT_VISITORS := 2
+const QUEUE_SLOTS := [6.2, 10.4]
+const MIN_VISITOR_GAP := 4.0
 
 
 static func _next_queue_index(mgr: Dictionary, allow_front_fill: bool = false) -> int:
@@ -442,13 +439,16 @@ static func spawn_visitor(mgr: Dictionary, forced_id: String = "", forced_side: 
 static func tick_visitors(mgr: Dictionary, dt: float, player_x: float, paused_uid: String = "") -> void:
 	if mgr.is_empty():
 		return
-	# Advance orderly right-side arrival queue (up to 3 visitors lined up neatly beside the ship!)
-	if _next_queue_index(mgr) >= 0:
+	# Advance orderly right-side arrival queue (capped at MAX_CONCURRENT_VISITORS with calm cadence)
+	var active_count: int = mgr.visitors.size()
+	if active_count < MAX_CONCURRENT_VISITORS and _next_queue_index(mgr) >= 0:
 		mgr.next_spawn = maxf(0.0, float(mgr.next_spawn) - dt)
 		if float(mgr.next_spawn) <= 0.0:
 			var spawned := spawn_visitor(mgr)
 			if not spawned.is_empty():
-				mgr.next_spawn = 3.2 if mgr.visitors.size() < 2 else 6.8
+				var rng := RandomNumberGenerator.new()
+				rng.seed = hash(Vector3i(int(mgr.get("seed", 42)), int(mgr.get("day", 1)), int(mgr.get("serial", 0)) * 37 + 19))
+				mgr.next_spawn = 34.0 + float(rng.randi_range(0, 14))
 
 	var departed_any := false
 	var vi: int = mgr.visitors.size() - 1
@@ -533,7 +533,7 @@ static func tick_visitors(mgr: Dictionary, dt: float, player_x: float, paused_ui
 				v.walk_dist = float(v.get("walk_dist", 0.0)) + absf(float(v.x) - old_x)
 				if absf(float(v.x) - exit_x) <= 0.15:
 					mgr.visitors.remove_at(vi)
-					mgr.next_spawn = minf(float(mgr.next_spawn), 3.8)
+					mgr.next_spawn = maxf(float(mgr.next_spawn), 22.0)
 					departed_any = true
 		vi -= 1
 	if departed_any or _needs_repack(mgr, paused_uid):

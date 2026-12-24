@@ -132,7 +132,7 @@ def analyze_shots(shots_dir: Path, manifest: list, run_dir: Path) -> dict:
         "16_workshop_diner", "17_workshop_warehouse", "18_workshop_dock",
         "19_workshop_log", "20_equipment_gem_slots", "21_gem_picker_popover",
         "22_protection_shop", "23_hangar_birds_f0", "25_hangar_takeoff",
-        "26_explore_hub", "27_journey_log", "27b_chapter_book",
+        "26_explore_hub", "26c_research_board", "27_journey_log", "27b_chapter_book",
         "31_dive_map", "32_dive_guide", "33_dive_achievements",
     ]
     gameplay_tags = [

@@ -144,10 +144,10 @@ func _refresh() -> void:
 	stock.clear()
 	lead={}
 	L.shade(frame,742,887,.26)
-	Ink.backplate(frame,Rect2(34,39,364,732),.90)
-	Ink.backplate(frame,Rect2(939,39,466,73),.90,false)
-	Ink.backplate(frame,Rect2(939,128,466,643),.90)
 	var has_journey := bool(Game.s.world.get("journey",false))
+	Ink.backplate(frame,Rect2(34,39,364,732),.90)
+	Ink.backplate(frame,Rect2(1138,39,267,73) if has_journey else Rect2(1325,39,80,73),.90,false)
+	Ink.backplate(frame,Rect2(939,128,466,643),.90)
 	for i in Outfit.IDS.size():
 		var id:String=Outfit.IDS[i]
 		var row:=Ink.key(frame,Rect2(50,64+110*i,332,96),_select.bind(id),
@@ -160,9 +160,6 @@ func _refresh() -> void:
 	plate.draw.connect(_instrument)
 	UI.tip(plate,DETAIL[selected]+("\n按住 F 喷气。" if selected=="jet" else ""))
 	_ruler()
-	UI.icon(frame,"coin",Vector2(972,75),3.4)
-	var funds:=str(Game.s.credits)
-	L.label(frame,funds,1002,45,140 if has_journey else 250,59,26 if funds.length()<9 else 20,Ink.Gold)
 	if has_journey:
 		var kit_btn:=Ink.key(frame,Rect2(1152,48,168,54),combat_requested.emit,
 			"长战整备    6  手柄 Y\n探索图纸、制作与切换战备。",_battle_kit_button)
@@ -371,7 +368,7 @@ func _order() -> void:
 	var price:int=bill.credits
 	UI.icon(frame,"coin",Vector2(x+17,440),2.8)
 	L.label(frame,"装配费",x+52,416,146,46,22,Ink.White)
-	L.label(frame,str(price),x+219,416,179,46,25,Ink.Gold if Game.s.credits>=price else Ink.Pink,UI.RIGHT)
+	L.label(frame,str(price),x+219,416,179,46,25,Ink.Aqua if Game.s.credits>=price else Ink.Pink,UI.RIGHT)
 	var y:=470
 	for part in bill:
 		if part=="credits":

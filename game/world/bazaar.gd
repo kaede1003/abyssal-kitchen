@@ -38,15 +38,22 @@ static func ids(shop:Dictionary)->Array:
 	if shop.get("surface",false):
 		base=SURFACE_GOODS.get(k,[]).duplicate()
 		for gid in Gems.merchant_stock(Game.s, k):
-			if gid not in base:
+			if Gems.unlocked(Game.s, gid) and gid not in base:
 				base.append(gid)
 	elif k>=0 and k<GOODS.size():
 		base=GOODS[k].duplicate()
 		if k < 6:
 			for gid in Gems.merchant_stock(Game.s, k):
-				if gid not in base:
+				if Gems.unlocked(Game.s, gid) and gid not in base:
 					base.insert(maxi(0, base.size() - 1), gid)
-	return base
+	var all_gems := Gems.all_ids()
+	var filtered: Array = []
+	for item_id in base:
+		var sid := str(item_id)
+		if sid in all_gems and not Gems.unlocked(Game.s, sid):
+			continue
+		filtered.append(item_id)
+	return filtered
 
 static func quote(d,shop:Dictionary,id:String)->Dictionary:
 	if shop.is_empty() or not id in ids(shop):return {}
@@ -62,7 +69,7 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 		var data:Array=C.SUPPLIES[id]
 		row.cost=data[1]+(2 if on_surface else 4)
 		row.tip=data[2]
-		row.stock="×%d"%s.consumables[id]
+		row.stock=str(int(s.consumables.get(id,0)))
 		row.tip+="\n随身携带上限 9"
 		if s.consumables[id]>=9:row.reason="随身补给已满"
 		if k==1 and id=="med":row.cost=14
@@ -71,7 +78,7 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 		var bill:=Mag.quote(s,id)
 		row.label=spec.name
 		row.tip=Game.item_name(id)+"  "+Mag.tip(s,id)
-		row.stock="%d 发"%s.magazines[id].reserve
+		row.stock=str(int(s.magazines.get(id,{}).get("reserve",0)))
 		row.tip+="\n备弹上限 %d 发"%spec.limit
 		if bill.is_empty():
 			row.reason="备弹已满"
@@ -87,10 +94,8 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 		if k==1 and id=="cap":row.cost=maxi(8,ref_price-2)
 		if k==3 and id in ["ore","stone"]:row.cost=maxi(10,ref_price-3)
 		row.tip=str(spec[5])
-		if on_surface:
-			row.stock="仓 ×%d"%Game.count(id,false)
-		else:
-			row.stock="包 ×%d"%Game.count(id,true)
+		row.stock=str(Game.count(id,false)+Game.count(id,true))
+		if not on_surface:
 			var fit_w:=floori((Game.attr("weight")-Game.weight())/Game.unit_weight(id))
 			var fit_v:=floori((Game.attr("volume")-Game.volume())/Game.unit_volume(id))
 			if mini(fit_w,fit_v)<1:
@@ -100,7 +105,7 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 		row.label="黑市燃料"
 		row.cost=45
 		row.tip="偶数日带货返航并招待灰帽商人，次日限量供应 2 格。"
-		row.stock="%d/%d 格"%[s.fuel,s.max_fuel]
+		row.stock=str(int(s.fuel))
 		if not s.market:
 			row.left=0
 			row.reason="今日未到"
@@ -134,7 +139,7 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 		row.label=Gems.label(id)
 		row.tip=Gems.description(id)
 		row.cost=Gems.price(s,id)
-		row.stock="持有 %d"%Gems.count(s,id)
+		row.stock=str(Gems.count(s,id))
 		row.token=Gems.TRIBUTE[id][0]
 		row.fee=Gems.TRIBUTE[id][1]
 		row.tip+="\n每颗星球每天合计限购一颗，重复购入同种宝石加价。"

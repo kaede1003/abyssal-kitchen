@@ -744,8 +744,6 @@ func _draw_header() -> void:
 		var rim := GOLD if active else (MINT if hot else Color("8a663d"))
 		draw_style_box(UI.box(bg, rim, 9, 2 if active else 1), r)
 		_txt(Vector2(r.position.x, r.position.y + 32), t[1], 20, GOLD if active else PAPER, r.size.x, UI.CENTER)
-	Cast.item(self, Vector2(1176, 54), "coin", 3.1)
-	_txt(Vector2(1204, 63), str(Game.s.credits), 24, GOLD, 100)
 	var hot_c := _hover("close")
 	draw_style_box(UI.box(Color("ebd39b") if hot_c else Color("f8efd9"), GOLD if hot_c else Color("7d5830"), 10, 2), Rect2(1344, 24, 66, 66))
 	Dial.mark(self, "close", Vector2(1377, 57), GOLD if hot_c else PAPER, 1.05)
@@ -798,7 +796,6 @@ func _draw_left_panel() -> void:
 			_txt(Vector2(sx + 106, sy + 22), st[2], 17, GOLD if st[3] else PAPER, 66, UI.RIGHT)
 	else:
 		_txt(Vector2(64, 142), "主副武器", 20, MINT, 150)
-		_txt(Vector2(214, 142), "点击强化与镶嵌", 16, FOG, 206, UI.RIGHT)
 		for i in Gear.WEAPONS.size():
 			var wid: String = Gear.WEAPONS[i]
 			var lv := Gear.level(Game.s, wid)
@@ -1035,7 +1032,7 @@ func _draw_right_panel() -> void:
 		var fitted := Gems.installed(Game.s, id)
 		_txt(Vector2(912, sep_y + 30), "当前连锁效果  (%d / %d 槽)" % [fitted.size(), Gems.max_slots(id)], 18, GOLD, 384)
 		if fitted.is_empty():
-			_txt(Vector2(912, sep_y + 74), "未镶嵌宝石，点击上方圆形槽位从背包选装。", 16, FOG, 384)
+			_txt(Vector2(912, sep_y + 74), "未镶嵌宝石", 16, FOG, 384)
 		else:
 			var row_step := 33.0 if is_locked else 38.0
 			for gi in fitted.size():
@@ -1107,41 +1104,8 @@ func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason:
 		_txt(Vector2(cell.position.x, cell.position.y + 19.0), "%d 级" % (k + 1), 13, GOLD if is_cur else (MINT if is_nxt else FOG), cell.size.x, UI.CENTER, self, false)
 		_txt(Vector2(cell.position.x, cell.position.y + 39.0), _value_at(selected, k + 1), 14, PAPER if (is_cur or is_nxt) else FOG, cell.size.x, UI.CENTER, self, false)
 
-	# 2. Stratum Capability / Equipment Role Card (y=598..672)
-	var role_rect := Rect2(912, growth_rect.end.y + 10.0, 384, 72)
-	draw_style_box(UI.box(Color("faf1dc"), Color("8b694099"), 9, 1), role_rect)
-	var has_prot := Outfit.enabled(Game.s)
-	var cap_m := Game.depth_meters(Outfit.depth_limit(Game.s))
-	var role_title := ""
-	var role_tag := ""
-	var role_body := ""
-	match id:
-		"drill":
-			role_title = "凿岩提速 · 岩层协同"
-			role_tag = ("抗压上限 %d m" % cap_m) if has_prot else "全地形提速"
-			role_body = "冲击钻加快挖矿并省氧；解锁更深岩层权限需在「深井防护」升级深层抗压罩。" if has_prot else "显著加快岩脉与硬层凿穿效率，降低单潜氧气消耗。"
-		"rope":
-			role_title = "直井下探与绕岩余量"
-			role_tag = ("抗压上限 %d m" % cap_m) if has_prot else ("当前 %s" % _value(2))
-			role_body = "与深层抗压罩共同决定可达深度，并为横向绕岩与矿样采集保留绳索余量。" if has_prot else "延长可抵达的地下深度，深入古门与深层矿脉。"
-		"oxygen":
-			role_title = "高压储气与深层续航"
-			role_tag = "当前 " + _value(3)
-			role_body = "提升储氧上限并缓减深层毒雾与高压区的额外耗氧压力。"
-		"armor":
-			role_title = "机体耐久与抗冲击"
-			role_tag = "当前 " + _value(1)
-			role_body = "提高生命值上限，增强高处坠落与深层守卫遭遇战的生存容错。"
-		"pack":
-			role_title = "负重与货舱容积双提升"
-			role_tag = "当前 %d 格" % int(Game.attr("volume"))
-			role_body = ("下级升至 %s / %d 格，单潜可带回更多珍稀矿材与食材。" % [_value_at(4, next_lv), int(Game.gear_value("volume", next_lv))]) if not maxed else "载重与货舱容积均已强化至最高规格。"
-	_txt(Vector2(926, role_rect.position.y + 23.0), role_title, 15, GOLD, 232)
-	_txt(Vector2(1158, role_rect.position.y + 23.0), role_tag, 14, MINT, 124, UI.RIGHT)
-	_draw_wrapped(Vector2(926, role_rect.position.y + 44.0), role_body, 13, FOG, 356, 2, 18.0)
-
-	# 3. Quest Unlock Gate / Local Craft Status Card (y=680..772)
-	var gate_rect := Rect2(912, role_rect.end.y + 10.0, 384, 90)
+	# 2. Quest Unlock Gate / Local Craft Status Card (directly beneath growth_rect)
+	var gate_rect := Rect2(912, growth_rect.end.y + 12.0, 384, 96)
 	if is_locked:
 		draw_style_box(UI.box(Color("f5e3ba"), GOLD, 10, 2), gate_rect)
 		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 86, 24), "解锁条件", GOLD, 14)
@@ -1172,7 +1136,7 @@ func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason:
 		var foot := ""
 		var foot_col := FOG
 		if can_up:
-			foot = "材料齐备，点击上方「强化」按钮或按 F 键即可升级。"
+			foot = "材料齐备，可强化（F）。"
 			foot_col = MINT
 		elif underground:
 			foot = "当前位于井下，返回地表飞船旁后即可执行装备强化。"
