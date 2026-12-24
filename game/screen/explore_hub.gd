@@ -215,8 +215,8 @@ func _build()->void:
 	_pillars=_collect()
 	_card_frames.clear()
 	_primary_btns.clear()
-	UI.swatch(self,UI.RECT,Color("060e1ec4"))
-	var plate:=Ink.backplate(self,PANEL_RECT,.95)
+	UI.swatch(self,UI.RECT,Color("160e07cc"))
+	var plate:=Ink.backplate(self,PANEL_RECT,.96)
 	UI.icon(plate,"compass",Vector2(52,50),3.8)
 	Ink.label(plate,"探索与档案",Rect2(88,20,250,54),30,Ink.White)
 	var hdr_info:=UI.layer(plate,Rect2(342,20,710,56))
@@ -229,7 +229,7 @@ func _build()->void:
 		Ink.text(hdr_info,Vector2(0,36),note,17,Ink.Fog,700,UI.RIGHT,false)
 	)
 	Dial.key(plate,"close",Rect2(1078,22,58,56),handle_back,"返回    Esc","","plain",1.2)
-	UI.swatch(plate,Rect2(34,90,1092,1),Color("a0cddc45"))
+	UI.swatch(plate,Rect2(34,90,1092,1),Color("7d583055"))
 
 	for i in _pillars.size():
 		var item:Dictionary=_pillars[i]
@@ -270,7 +270,7 @@ func _build()->void:
 		else:
 			var lock_bar:=UI.layer(card,Rect2(16,192,CARD_W-32.0,48))
 			lock_bar.draw.connect(func():
-				lock_bar.draw_style_box(UI.box(Color("091525c0"),Color("253a5088"),8,1),Rect2(Vector2.ZERO,lock_bar.size))
+				lock_bar.draw_style_box(UI.box(Color("e7d6b3"),Color("8b694077"),8,1),Rect2(Vector2.ZERO,lock_bar.size))
 				Ink.text(lock_bar,Vector2(10,30),"推进主线探索后解锁对应子系统",15,Ink.Fog,lock_bar.size.x-20.0,UI.CENTER,false)
 			)
 
@@ -290,21 +290,21 @@ func _draw_card_frame(card:Control,idx:int)->void:
 	var accent:Color=item.tint
 	var enabled:bool=bool(item.enabled)
 	var active:bool=(idx==_focus_idx)
-	var bg:=Color("12253cf0") if active else Color("0d1c30e0")
-	var rim:=Color(accent,0.85 if active else 0.42) if enabled else Color("2b405688")
+	var bg:=Color("faf1dcfa") if active else Color("f1e3c4f2")
+	var rim:=Color(accent,0.90 if active else 0.50) if enabled else Color("8b694080")
 	var st:=UI.box(bg,rim,13,2 if active else 1)
 	st.anti_aliasing=true
 	st.corner_detail=6
 	card.draw_style_box(st,Rect2(Vector2.ZERO,card.size))
-	card.draw_rect(Rect2(16,2,card.size.x-32.0,2),Color(accent,0.65 if active else 0.22))
+	card.draw_rect(Rect2(16,2,card.size.x-32.0,2),Color(accent,0.70 if active else 0.28))
 	if active and enabled:
 		var arm:=12.0
-		var col:=Color("e8b96dcc")
+		var col:=Color("9a520dcc")
 		card.draw_line(Vector2(6,6+arm),Vector2(6,6),col,2.0,true)
 		card.draw_line(Vector2(6,6),Vector2(6+arm,6),col,2.0,true)
 		card.draw_line(Vector2(card.size.x-6-arm,card.size.y-6),Vector2(card.size.x-6,card.size.y-6),col,2.0,true)
 		card.draw_line(Vector2(card.size.x-6,card.size.y-6),Vector2(card.size.x-6,card.size.y-6-arm),col,2.0,true)
-	card.draw_rect(Rect2(16,182,card.size.x-32.0,1),Color("2f4c68"))
+	card.draw_rect(Rect2(16,182,card.size.x-32.0,1),Color("7d583044"))
 
 
 func _draw_primary(b:Button,idx:int)->void:
@@ -314,13 +314,13 @@ func _draw_primary(b:Button,idx:int)->void:
 	var enabled:bool=bool(item.enabled)
 	var hot:bool=(b.is_hovered() and enabled) or (idx==_focus_idx and enabled)
 	if b.is_hovered() and enabled:
-		b.draw_style_box(UI.box(Color("19334dc8"),Color(accent,0.55),10,1),Rect2(Vector2.ZERO,b.size))
+		b.draw_style_box(UI.box(Color("fff6e3"),Color(accent,0.60),10,1),Rect2(Vector2.ZERO,b.size))
 
 	# Emblem medallion on left
 	var ec:=Vector2(54.0,78.0)
-	b.draw_circle(ec,34.0,Color("081526e0"),true,-1,true)
-	b.draw_arc(ec,34.0,0.0,TAU,40,Color(accent,0.82 if hot else 0.40) if enabled else Color("354c64"),2.0,true)
-	Cast.item(b,ec,str(item.icon),4.2 if hot else 3.9,Color.WHITE if enabled else Color("8fa6bc88"))
+	b.draw_circle(ec,34.0,Color("f7ecd4"),true,-1,true)
+	b.draw_arc(ec,34.0,0.0,TAU,40,Color(accent,0.88 if hot else 0.48) if enabled else Color("9e8560"),2.0,true)
+	Cast.item(b,ec,str(item.icon),4.2 if hot else 3.9,Color.WHITE if enabled else Color("8d7a6288"))
 	if bool(item.alert):
 		Ink._draw_jewel(b,Vector2(20,20),Ink.Gold)
 
@@ -328,7 +328,7 @@ func _draw_primary(b:Button,idx:int)->void:
 	Ink.text(b,Vector2(104,44),str(item.title),24,Ink.Gold if hot else (Ink.White if enabled else Ink.Fog),240)
 	var k:=str(item.key)
 	if not k.is_empty():
-		b.draw_style_box(UI.box(Color("0b1828dd"),Color("6f93a488"),5,1),Rect2(b.size.x-36.0,14.0,26.0,22.0))
+		b.draw_style_box(UI.box(Color("e8d6b2"),Color("8b694099"),5,1),Rect2(b.size.x-36.0,14.0,26.0,22.0))
 		Ink.text(b,Vector2(b.size.x-36.0,30.0),k,13,Ink.Fog,26.0,UI.CENTER,false)
 	var badge:String=str(item.badge)
 	if not badge.is_empty():
@@ -342,10 +342,10 @@ func _draw_primary(b:Button,idx:int)->void:
 
 	# Progress / Telemetry bar
 	var bar:=Rect2(104.0,98.0,b.size.x-118.0,13.0)
-	b.draw_style_box(UI.box(Color("081322"),Color("2f4c68"),5,1),bar)
+	b.draw_style_box(UI.box(Color("e2cfa9"),Color("8b6940aa"),5,1),bar)
 	var ratio:float=clampf(float(item.ratio),0.0,1.0)
 	if ratio>0.0:
-		b.draw_rect(Rect2(bar.position.x+2.0,bar.position.y+2.0,maxf(4.0,(bar.size.x-4.0)*ratio),bar.size.y-4.0),accent if enabled else Color("4a637c"))
+		b.draw_rect(Rect2(bar.position.x+2.0,bar.position.y+2.0,maxf(4.0,(bar.size.x-4.0)*ratio),bar.size.y-4.0),accent if enabled else Color("9e8560"))
 	Ink.text(b,Vector2(104,138),str(item.stat),15,accent if enabled else Ink.Fog,250,HORIZONTAL_ALIGNMENT_LEFT,false)
 	if enabled:
 		Ink.text(b,Vector2(b.size.x-132.0,138), "点击进入  ›",15,Ink.Gold if b.is_hovered() else Ink.Fog,118.0,UI.RIGHT,false)
@@ -359,8 +359,8 @@ func _draw_sub_pill(b:Button,pillar_idx:int,sub_idx:int)->void:
 	var accent:Color=_pillars[pillar_idx].tint
 	var hot:=b.is_hovered()
 	var dy:=1.0 if b.button_pressed else 0.0
-	var bg:=Color("1b3650f0") if hot else Color("0b1829dc")
-	var rim:=accent if hot else Color("3b5d7a")
+	var bg:=Color("f2dba8") if hot else Color("eddcb8")
+	var rim:=accent if hot else Color("8b694099")
 	b.draw_style_box(UI.box(bg,rim,8,2 if hot else 1),Rect2(0.0,dy,b.size.x,b.size.y-2.0))
 	var compact:=b.size.x<150.0
 	var mid_y:=b.size.y*0.5+dy

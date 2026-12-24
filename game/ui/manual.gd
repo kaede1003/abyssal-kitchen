@@ -87,7 +87,7 @@ var _tween: Tween
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	Ink.tint(self,Rect2(0,621,1440,189),Color("060b1891"),true)
+	Ink.tint(self,Rect2(0,621,1440,189),Color("160e0788"),true)
 	for i in TABS.size():
 		var tab := Ink.key(self,Rect2(22,158+i*116,119,75),_turn.bind(i),
 			NAMES[i]+"    "+str(i+1),_bookmark.bind(i))

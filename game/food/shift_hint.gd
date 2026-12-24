@@ -75,12 +75,12 @@ func _draw()->void:
 	var at:=Vector2(0,dip)
 	var pts:=PackedVector2Array([Vector2(0,24),Vector2(15,2),Vector2(width-15,2),Vector2(width,24),Vector2(width-15,47),Vector2(15,47)])
 	for j in pts.size():pts[j]+=at
-	draw_colored_polygon(pts,Color("224863fa") if hot else Color("0d2238f5"))
+	draw_colored_polygon(pts,Color("f3dfadfa") if hot else Color("faf1dcf6"))
 	pts.append(pts[0])
-	draw_polyline(pts,Color(color,.8 if flash>1. else .58),1.6,true)
+	draw_polyline(pts,Color(color,.85 if flash>1. else .68),1.8,true)
 	UI.Cast.item(self,at+Vector2(34,25),symbol,2.4)
 	var key_w:=0 if shortcut.is_empty() else 76
 	Ink.text(self,at+Vector2(55,32),text_line,21,Ink.White,width-78-key_w,UI.CENTER)
 	if key_w>0:
-		draw_style_box(UI.box(Color("1f3a4b"),Color(color,.7),6,1),Rect2(at+Vector2(width-90,9),Vector2(66,31)))
+		draw_style_box(UI.box(Color("eedcb6"),Color(color,.78),6,1),Rect2(at+Vector2(width-90,9),Vector2(66,31)))
 		Ink.text(self,at+Vector2(width-90,31),shortcut,18,color,66,UI.CENTER)

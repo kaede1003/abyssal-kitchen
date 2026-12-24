@@ -8,6 +8,7 @@ signal menu_requested(id: String)
 const FireArchive = preload("res://game/core/fire_archive.gd")
 const Chef=preload("res://game/core/deep_chef.gd")
 const Commissions=preload("res://game/core/commissions.gd")
+const Strata=preload("res://game/core/strata.gd")
 const Keepsakes=preload("res://game/core/keepsakes.gd")
 const Convoy=preload("res://game/world/convoy.gd")
 const Reef=preload("res://game/world/reef.gd")
@@ -265,12 +266,19 @@ func read_slot(save_slot: int) -> bool:
 	if not s.get("comics_seen") is Array:
 		s.comics_seen = []
 	var cur_rope := int(s.gear.get("rope", 1))
+	var cur_bit := preload("res://game/core/outfit.gd").level(s, "bit")
+	if (cur_bit >= 1 or cur_rope >= 2) and not s.story_quests.has("story_s1_survey"):
+		s.story_quests["story_s1_survey"] = 1
 	if cur_rope >= 2 and not s.story_quests.has("story_rope_lv2"):
 		s.story_quests["story_rope_lv2"] = 1
+	if (cur_bit >= 3 or cur_rope >= 3) and not s.story_quests.has("story_s2_caverns"):
+		s.story_quests["story_s2_caverns"] = 1
 	if cur_rope >= 3 and not s.story_quests.has("story_rope_lv3"):
 		s.story_quests["story_rope_lv3"] = 1
 	if cur_rope >= 4 and not s.story_quests.has("story_rope_lv4"):
 		s.story_quests["story_rope_lv4"] = 1
+	if cur_bit >= 7 and not s.story_quests.has("story_s4_sanctum"):
+		s.story_quests["story_s4_sanctum"] = 1
 	if not loaded.has("tutorial_done") and (int(s.day) > 1 or int(s.stats.get("dives", 0)) > 0):
 		s.tutorial_done = true
 		s.dive_tutorial_done = true
@@ -573,6 +581,7 @@ func finish_dive(dead: bool, depth: int) -> void:
 	Research.open_night(s,not dead and (depth>=14 or local_food_count()>0))
 	s.bag = {}
 	s.dive = {}
+	Strata.refresh_state(s)
 	refresh_collection()
 	Steam.sync_state_achievements_and_stats(s)
 	go("base")
@@ -867,6 +876,12 @@ func deliver_story_quest(qid: String) -> bool:
 		notice(L10n.t("探索深度尚未达到要求"))
 		Sound.fx("deny")
 		return false
+	var stratum_id := int(spec.get("stratum", 1))
+	var min_explore := int(spec.get("min_explore_pct", 0))
+	if min_explore > 0 and Strata.stratum_pct(s, stratum_id) < min_explore:
+		notice(L10n.t("该地层探索度尚未达到要求"))
+		Sound.fx("deny")
+		return false
 	var bill: Dictionary = spec.get("cost", {})
 	if not pay(bill):
 		notice(L10n.t("委托样本不足"))
@@ -880,11 +895,11 @@ func upgrade_lock_reason(id: String) -> String:
 		return ""
 	var lv := int(s.get("gear", {}).get("rope", 1))
 	if lv == 1 and not story_quest_done("story_rope_lv2"):
-		return L10n.t("需先完成主线委托「老友的信号样本」解锁牵引绳 2 级")
+		return L10n.t("需先完成主线委托「老友的信号样本」（S1 探索度 ≥ 40%）解锁牵引绳 2 级")
 	if lv == 2 and not story_quest_done("story_rope_lv3"):
-		return L10n.t("需先完成主线委托「中层中继校准」（深 420m+）解锁牵引绳 3 级")
+		return L10n.t("需先完成主线委托「中层中继校准」（S2 探索度 ≥ 42% · 深 450m+）解锁牵引绳 3 级")
 	if lv == 3 and not story_quest_done("story_rope_lv4"):
-		return L10n.t("需先完成主线委托「深渊核心信标」（深 1000m+）解锁牵引绳 4 级")
+		return L10n.t("需先完成主线委托「深渊核心信标」（S3 探索度 ≥ 40% · 深 1000m+）解锁牵引绳 4 级")
 	return ""
 
 
@@ -1210,6 +1225,7 @@ func record_ruin(id:String)->void:
 				give("credits",int(task.credit))
 				log_line("%s付了 %d 星币的勘查费。"%[task.client,task.credit])
 				break
+		Strata.refresh_state(s)
 		refresh_collection()
 
 func record_beast(kind:String)->void:

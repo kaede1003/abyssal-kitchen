@@ -30,17 +30,17 @@ func setup(parent: Control, dish: String, index: int, portions: int, sealed: boo
 	button.mouse_entered.connect(queue_redraw)
 	button.mouse_exited.connect(queue_redraw)
 	figure = UI.icon(self,dish,Vector2(83,45),6.3)
-	nameplate = Art.soft(UI.label(self,Game.item_name(id),Rect2(3,96,160,38),24,Art.MILK,UI.CENTER))
+	nameplate = UI.label(self,Game.item_name(id),Rect2(3,96,160,38),24,Art.PRINT,UI.CENTER)
 	if button.disabled:
 		figure.modulate = Color(.74,.72,.78,.75)
-		nameplate.add_theme_color_override("font_color",Art.FOG)
+		nameplate.add_theme_color_override("font_color",Art.BROWN)
 		if sold:
-			Art.soft(UI.label(self,"缺货",Rect2(3,139,160,35),21,Art.CORAL,UI.CENTER))
+			UI.label(self,"缺货",Rect2(3,139,160,35),21,Art.OXIDE,UI.CENTER)
 		return
 	UI.icon(self,"coin",Vector2(28,157),2.25)
-	price = Art.soft(UI.label(self,"",Rect2(46,136,57,42),24,Art.MILK))
+	price = UI.label(self,"",Rect2(46,136,57,42),24,Art.PRINT)
 	regular_count = "不限" if id == "bread" else "99+" if portions > 99 else "%d份" % portions
-	quantity = Art.soft(UI.label(self,regular_count,Rect2(96,136,63,42),24,Art.FOG,UI.RIGHT))
+	quantity = UI.label(self,regular_count,Rect2(96,136,63,42),24,Art.BROWN,UI.RIGHT)
 
 
 func select(mark: bool, value: int, premium: Dictionary = {}, portions := 0, letter := false, fresh_letter := false, paired := false) -> void:
@@ -52,10 +52,10 @@ func select(mark: bool, value: int, premium: Dictionary = {}, portions := 0, let
 	if not button.disabled:
 		nameplate.text = Game.item_name(id) if ingredient.is_empty() else premium.name
 		quantity.text = regular_count if ingredient.is_empty() else "99+" if portions>99 else "%d份" % portions
-		quantity.add_theme_color_override("font_color",Art.FOG if ingredient.is_empty() else Art.GLASS)
+		quantity.add_theme_color_override("font_color",Art.BROWN if ingredient.is_empty() else Art.LEAF)
 		price.text = str(value)
-		price.add_theme_color_override("font_color", Art.BRIGHT if special else Art.MILK)
-		nameplate.add_theme_color_override("font_color", Art.BRIGHT if special else (Art.GLASS if companion else Art.MILK))
+		price.add_theme_color_override("font_color", Color("9a520d") if special else Art.PRINT)
+		nameplate.add_theme_color_override("font_color", Color("9a520d") if special else (Art.LEAF if companion else Art.PRINT))
 	queue_redraw()
 
 
@@ -64,18 +64,18 @@ func _draw() -> void:
 	var y := 40.0 if hover and Game.settings.motion else 45.0
 	figure.position.y = y - figure.size.y * .5
 	if special or hover or companion:
-		Art.glow(self,Vector2(83,y),Vector2(91,65),Color("ffbc4a8a") if special else Color("f7c56b54"))
-		Art.rounded(self,Rect2(42,80,82,5),Art.BRIGHT if special else Art.GLASS,3)
+		Art.glow(self,Vector2(83,y),Vector2(91,65),Color("d4923850") if special else Color("d4923828"))
+		Art.rounded(self,Rect2(42,80,82,5),Color("b06012") if special else Art.LEAF,3)
 	if special:
 		UI.Cast.item(self,Vector2(123,y-27),"star",2.3)
-		Art.dot(self,Vector2(40,y-10),Art.BRIGHT,3)
+		Art.dot(self,Vector2(40,y-10),Color("b06012"),3)
 	elif companion:
 		var knot:=Vector2(125,y-22)
-		Art.glow(self,knot,Vector2(25,22),Color("5af2ef72"))
+		Art.glow(self,knot,Vector2(25,22),Color("16695e44"))
 		for side in [-1,1]:
 			var link:=knot+Vector2(side*5,side*-3)
 			draw_arc(link,7,0,TAU,16,Art.BLACK,5,true)
-			draw_arc(link,7,0,TAU,16,Art.GLASS,2.5,true)
+			draw_arc(link,7,0,TAU,16,Art.LEAF,2.5,true)
 		Art.dot(self,knot+Vector2(9,-12),Art.MILK,2)
 	if supper:
 		var badge := Vector2(39, y - 24)
@@ -94,15 +94,15 @@ func _draw() -> void:
 		if supper_fresh:
 			Art.dot(self, badge + Vector2(9, -9), Art.BRIGHT, 2)
 	if not ingredient.is_empty():
-		Art.glow(self,Vector2(34,y+17),Vector2(29,23),Color("6be2d255"))
+		Art.glow(self,Vector2(34,y+17),Vector2(29,23),Color("16695e3a"))
 		if ingredient.begins_with("D"):
 			var icon:=preload("res://game/field/artwork.gd").texture(ingredient)
 			draw_texture_rect(icon,Rect2(10,y-6,46,46),false)
 		else:
 			UI.Cast.item(self,Vector2(33,y+17),ingredient,2.8)
-		Art.dot(self,Vector2(20,y+2),Art.GLASS,2)
+		Art.dot(self,Vector2(20,y+2),Art.LEAF,2)
 	if locked:
-		Art.rounded(self,Rect2(76,145,14,16),Art.DIM,7)
-		Art.rounded(self,Rect2(79,148,8,10),Art.BLACK,4)
-		Art.rounded(self,Rect2(72,154,22,16),Art.DIM,4)
-		Art.tile(self,82,159,3,6,Art.BLACK)
+		Art.rounded(self,Rect2(76,145,14,16),Color("7d5830"),7)
+		Art.rounded(self,Rect2(79,148,8,10),Color("f4e6c7"),4)
+		Art.rounded(self,Rect2(72,154,22,16),Color("7d5830"),4)
+		Art.tile(self,82,159,3,6,Color("f4e6c7"))

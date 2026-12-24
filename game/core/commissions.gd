@@ -4,6 +4,8 @@ extends RefCounted
 ## replaces the trade bundle only for missing story parts. It cannot be sold.
 const Book=preload("res://game/core/journey.gd")
 const Catalog=preload("res://game/core/catalog.gd")
+const Strata=preload("res://game/core/strata.gd")
+const Outfit=preload("res://game/core/outfit.gd")
 const SALVAGE:=["servo","gyro","igniter"]
 # Old campaigns keep the original manifests below. New ones receive
 # samples, keeping the rest of each upgrade tied to the field. A dish made
@@ -141,7 +143,14 @@ static func valid(s:Dictionary)->bool:
 	return true
 
 
-const STORY_ORDER := ["story_rope_lv2", "story_rope_lv3", "story_rope_lv4"]
+const STORY_ORDER := [
+	"story_s1_survey",
+	"story_rope_lv2",
+	"story_s2_caverns",
+	"story_rope_lv3",
+	"story_rope_lv4",
+	"story_s4_sanctum",
+]
 
 
 static func story_offers(s: Dictionary) -> Array:
@@ -151,13 +160,22 @@ static func story_offers(s: Dictionary) -> Array:
 	var deepest_tiles: int = int(s.get("stats", {}).get("deepest", 0))
 	var deepest_m: int = deepest_tiles * 5
 	var cur_rope: int = int(s.get("gear", {}).get("rope", 1))
+	var cur_bit: int = Outfit.level(s, "bit")
 	var out: Array = []
+	var prev_claimed := true
 	for i in STORY_ORDER.size():
 		var qid: String = STORY_ORDER[i]
 		var spec: Dictionary = Catalog.STORY_QUESTS[qid]
-		var claimed: bool = done.has(qid) or cur_rope >= int(spec.target_level)
-		var prev_ok: bool = (i == 0) or done.has(STORY_ORDER[i - 1]) or cur_rope >= int(spec.target_level) - 1
-		var depth_ok: bool = deepest_m >= int(spec.min_depth_m)
+		var stratum_id: int = int(spec.get("stratum", 1))
+		var layer: Dictionary = Strata.layer_info(stratum_id)
+		var explore_pct: int = Strata.stratum_pct(s, stratum_id)
+		var min_explore_pct: int = int(spec.get("min_explore_pct", 0))
+		var explore_ok: bool = explore_pct >= min_explore_pct
+		var gear_id: String = str(spec.get("gear", "rope"))
+		var target_lv: int = int(spec.get("target_level", 1))
+		var claimed: bool = done.has(qid) or (gear_id == "rope" and cur_rope >= target_lv) or (gear_id == "bit" and cur_bit >= target_lv)
+		var prev_ok: bool = (i == 0) or prev_claimed
+		var depth_ok: bool = deepest_m >= int(spec.get("min_depth_m", 0))
 		var items_ok := true
 		var stock: Dictionary = s.get("stock", {})
 		for item_id in spec.cost:
@@ -169,18 +187,25 @@ static func story_offers(s: Dictionary) -> Array:
 			"title": str(spec.title),
 			"client": str(spec.client),
 			"desc": str(spec.desc),
-			"gear": str(spec.gear),
-			"target_level": int(spec.target_level),
-			"min_depth_m": int(spec.min_depth_m),
+			"gear": gear_id,
+			"target_level": target_lv,
+			"stratum": stratum_id,
+			"stratum_name": str(layer.get("name", "")),
+			"explore_pct": explore_pct,
+			"min_explore_pct": min_explore_pct,
+			"explore_ok": explore_ok,
+			"min_depth_m": int(spec.get("min_depth_m", 0)),
 			"cost": spec.cost.duplicate(),
 			"reward_credits": int(spec.reward_credits),
+			"unlock_label": str(spec.get("unlock_label", "")),
 			"comic": str(spec.get("comic", "")),
 			"prev_ok": prev_ok,
 			"depth_ok": depth_ok,
 			"items_ok": items_ok,
-			"ready": (not claimed) and prev_ok and depth_ok and items_ok,
+			"ready": (not claimed) and prev_ok and depth_ok and explore_ok and items_ok,
 			"claimed": claimed,
 		})
+		prev_claimed = claimed
 	return out
 
 

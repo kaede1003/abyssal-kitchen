@@ -12,11 +12,11 @@ const ORIGIN:=Vector2(448,408)
 const SOCKETS:=[Vector2(230,258),Vector2(175,406),Vector2(230,554),
 	Vector2(666,258),Vector2(721,406),Vector2(666,554)]
 const BADGE:=["bell","drill","shuttle","gyro","armor","igniter"]
-const COPPER:=Color("b16b40")
-const BRASS:=Color("ffdc96")
-const METAL:=Color("516f86")
-const DIM:=Color("9cb3c5")
-const DARK:=Color("0b1726")
+const COPPER:=Color("9b4f26")
+const BRASS:=Color("9a520d")
+const METAL:=Color("8d6d48")
+const DIM:=Color("61482f")
+const DARK:=Color("2b1b0e")
 const CRISP=preload("res://game/art/pixel_crisp.gdshader")
 var selected:=0
 var clock:=0.0
@@ -25,6 +25,10 @@ var figure:Control
 var sparks:=0.0
 var buttons:Array[Button]=[]
 var _wait:=0.0
+
+
+static func _ink(c:Color)->Color:
+	return c.darkened(0.38) if c.get_luminance()>0.42 else c
 
 
 func _ready()->void:
@@ -74,7 +78,7 @@ func _refresh()->void:
 	var have:=Parts.known(Game.s,id)
 	var ready:=Parts.unlocked(Game.s,id)
 	var on:=Parts.selected(Game.s,Parts.slot(id))==id
-	var tone:Color=Parts.COLORS[selected]
+	var tone:Color=_ink(Parts.COLORS[selected])
 	var kind:="主件" if selected<3 else "辅件"
 	var status:="已装配" if on else ("已入库" if have else ("图纸齐备" if ready else "未解锁"))
 	L.label(panel,Parts.NAMES[selected],998,168,314,54,34,Ink.White)
@@ -90,7 +94,7 @@ func _refresh()->void:
 		else:
 			var n:=Parts.IDS.find(other)
 			UI.icon(panel,BADGE[n],Vector2(925,468),3.3)
-			L.label(panel,Parts.NAMES[n],961,444,356,47,23,Parts.COLORS[n])
+			L.label(panel,Parts.NAMES[n],961,444,356,47,23,_ink(Parts.COLORS[n]))
 			L.para(panel,Parts.ACTIONS[n],Rect2(902,507,433,125),21,Ink.Fog)
 	else:
 		L.label(panel,"制作材料" if ready else "图纸线索",902,384,410,44,23,BRASS)
@@ -145,21 +149,21 @@ func _socket(b:Button,i:int)->void:
 	var ready:=Parts.unlocked(Game.s,id)
 	var hot:=selected==i or b.is_hovered()
 	var p:=Vector2(66,50)
-	var color:Color=Parts.COLORS[i] if ready else DIM
-	if on or hot:L._glow(b,p,68,Color(color,.28))
-	b.draw_circle(p,42,DARK,true,-1,true)
+	var color:Color=_ink(Parts.COLORS[i]) if ready else DIM
+	if on or hot:L._glow(b,p,58,Color(color,.18))
+	b.draw_circle(p,42,Color("d8c094"),true,-1,true)
 	b.draw_circle(p,39,BRASS if hot else (color if on else METAL),false,2.4,true)
-	b.draw_circle(p,34,Color("1b3047") if hot else Color("132230"),true,-1,true)
-	Cast.item(b,p,BADGE[i],4.65 if hot else 4.05,Ink.White if ready else Color("758fa2"))
+	b.draw_circle(p,34,Color("fff6e3") if hot else Color("f6e8c8"),true,-1,true)
+	Cast.item(b,p,BADGE[i],4.65 if hot else 4.05,Color.WHITE if ready else Color("a69378"))
 	if not ready:
 		var lock:=p+Vector2(28,26)
-		b.draw_circle(lock,12,DARK,true,-1,true)
+		b.draw_circle(lock,12,Color("f7ecd4"),true,-1,true)
 		b.draw_arc(lock-Vector2(0,3),4,PI,TAU,10,BRASS,2,true)
 		b.draw_rect(Rect2(lock-Vector2(6,3),Vector2(12,9)),BRASS)
-		b.draw_circle(lock+Vector2(0,1),1.5,DARK)
+		b.draw_circle(lock+Vector2(0,1),1.5,Color("fff6e3"))
 	if on:
 		b.draw_circle(p+Vector2(29,-26),10,color,true,-1,true)
-		b.draw_polyline(PackedVector2Array([p+Vector2(24,-26),p+Vector2(28,-22),p+Vector2(34,-30)]),DARK,2.5,true)
+		b.draw_polyline(PackedVector2Array([p+Vector2(24,-26),p+Vector2(28,-22),p+Vector2(34,-30)]),Ink.Ivory,2.5,true)
 	Ink.text(b,Vector2(0,119),Parts.NAMES[i],22,BRASS if hot else (color if on else Ink.Fog),132,UI.CENTER)
 
 
@@ -169,52 +173,52 @@ func _draw_chef()->void:
 	if not gear.is_empty():
 		var pin:=ORIGIN+Vector2(-84,-71+sin(clock*2.6)*4)
 		var idx:=Parts.IDS.find(gear)
-		figure.draw_circle(pin,20,DARK,true,-1,true)
-		figure.draw_circle(pin,18,Parts.COLORS[idx],false,2.0,true)
+		figure.draw_circle(pin,20,Color("faf1dc"),true,-1,true)
+		figure.draw_circle(pin,18,_ink(Parts.COLORS[idx]),false,2.2,true)
 		Cast.item(figure,pin,BADGE[idx],2.4)
 	Cast.item(figure,Vector2(939,213),BADGE[selected],6.5)
 
 
 func _dial()->void:
-	var tint:Color=Parts.COLORS[selected]
+	var tint:Color=_ink(Parts.COLORS[selected])
 	var center:=ORIGIN
-	L._glow(self,center,306,Color(tint,.21))
+	L._glow(self,center,260,Color(tint,.11))
 	for i in 2:
 		var dir:=1 if i else -1
 		var rot:=PI if i==0 else 0.0
 		var gear:=Parts.selected(Game.s,"primary" if i==0 else "aux")
-		var light:Color=Parts.COLORS[Parts.IDS.find(gear)] if gear else METAL
-		draw_arc(center,255,rot-.67,rot+.67,40,Color("070f1f"),14,true)
-		draw_arc(center,255,rot-.67,rot+.67,40,Color(light,.5),3,true)
+		var light:Color=_ink(Parts.COLORS[Parts.IDS.find(gear)]) if gear else METAL
+		draw_arc(center,255,rot-.67,rot+.67,40,Color("d8c196"),14,true)
+		draw_arc(center,255,rot-.67,rot+.67,40,Color(light,.65),3,true)
 		for j in 3:
 			var socket:=3*i+j
 			var hot:bool=gear==Parts.IDS[socket]
-			var line:Color=light if hot else Color("33485d")
+			var line:Color=light if hot else Color("b49a74")
 			var aim:Vector2=center.direction_to(SOCKETS[socket])
 			var link:=PackedVector2Array([SOCKETS[socket],center+aim*185,center+Vector2(dir*140,(j-1)*48)])
-			draw_polyline(link,Color("091222"),9,true)
+			draw_polyline(link,Color("c7ae82"),8,true)
 			draw_polyline(link,line,3,true)
 			if hot:
 				var u:=fposmod(clock*1.4,1.0)
 				var sample:=link[0].lerp(link[1],u*2) if u<.5 else link[1].lerp(link[2],u*2-1)
-				L._diamond(self,sample,4,Ink.White)
-	draw_circle(center,149,Color("152637"),true,-1,true)
+				L._diamond(self,sample,4,BRASS)
+	draw_circle(center,149,Color("e7d5af"),true,-1,true)
 	draw_circle(center,143,COPPER,false,3,true)
-	draw_circle(center,138,Color("3f5568"),false,2,true)
-	draw_circle(center,126,Color("0c1724"),true,-1,true)
+	draw_circle(center,138,Color("9a794f"),false,2,true)
+	draw_circle(center,126,Color("f7ecd4"),true,-1,true)
 	for i in 60:
 		var a:=TAU*i/60
 		var v:=Vector2.from_angle(a)
 		draw_line(center+v*127,center+v*(138 if i%5==0 else 132),BRASS if i%5==0 else METAL,2,true)
 	for i in 4:
 		var start:=PI*.5*i+.06+sin(clock*.45)*.13
-		draw_arc(center,153,start,start+1.45,32,Color(BRASS,.63),1.55,true)
-		draw_arc(center,120,start+.08,start+.88,22,Color(tint,.45),2,true)
-	draw_rect(Rect2(center+Vector2(-68,71),Vector2(137,6)),Color("406779"))
+		draw_arc(center,153,start,start+1.45,32,Color(BRASS,.72),1.7,true)
+		draw_arc(center,120,start+.08,start+.88,22,Color(tint,.55),2,true)
+	draw_rect(Rect2(center+Vector2(-68,71),Vector2(137,6)),Color("8d6d48"))
 	for i in 3:
 		var p:=center+Vector2(-26+i*22,92)
 		draw_rect(Rect2(p,Vector2(14,6)),tint)
-		L._glow(self,p+Vector2(7,3),11,Color(tint,.42))
+		L._glow(self,p+Vector2(7,3),11,Color(tint,.25))
 	if sparks>0:
 		for i in 24:
 			var dir:=Vector2.from_angle(TAU*i/24)
@@ -223,10 +227,10 @@ func _dial()->void:
 
 
 func _draw()->void:
-	draw_rect(UI.RECT,Color("050d1ce0"))
-	Ink.console_frame(self,Rect2(47,43,1346,724),0.96,Color("6bb0c2"),Color("e8b96d"))
-	draw_line(Vector2(88,119),Vector2(1351,119),Color("6bb0c248"),1.5)
-	draw_line(Vector2(857,153),Vector2(857,718),Color("6bb0c248"),1.5)
+	draw_rect(UI.RECT,Color("160e07dc"))
+	Ink.console_frame(self,Rect2(47,43,1346,724),0.96,Ink.Aqua,Ink.Brass)
+	draw_line(Vector2(88,119),Vector2(1351,119),Color("7d583055"),1.5)
+	draw_line(Vector2(857,153),Vector2(857,718),Color("7d583055"),1.5)
 	Cast.item(self,Vector2(115,80),"repair",3.52)
 	Ink.text(self,Vector2(156,95),"遗物工坊",32,Ink.Gold,197)
 	Ink.text(self,Vector2(350,93),Game.s.ship_name,22,DIM,295)

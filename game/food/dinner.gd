@@ -265,23 +265,23 @@ func _header() -> void:
 	var ship := str(Game.s.get("ship_name","胡椒号"))
 	var sky:=int(Game.s.get("climate",0))
 	var terms:=Shift.Weather.caption(sky,shift.d.weather==Shift.Weather.CLEAR,Game.s.get("world",{}).has("continent"))
-	var night := _stat(30,"moon",162,Art.MILK,ship + "    ·    " + Game.s.planet+"\n"+terms)
+	var night := _stat(30,"moon",162,Art.PRINT,ship + "    ·    " + Game.s.planet+"\n"+terms)
 	_figure(night,"第 %d 夜" % Game.s.day,26)
-	count = _stat(201,"dinner",156,Art.MILK,"满意食客 / 今晚预约\n"+_brew_note())
+	count = _stat(201,"dinner",156,Art.PRINT,"满意食客 / 今晚预约\n"+_brew_note())
 	if stage == "prep":
 		var clue_note:="地心情报\n最后一条来自星际旅客。"
 		if Game.s.world.has("continent"):
 			clue_note="每晚招待 3 位满意食客。\n第二、三条情报还需上桌 1 单当日鲜味。\n最后一条来自星际旅客。"
 		if shift.d.weather!=Shift.Weather.CLEAR:
 			clue_note+="\n今晚机库停运。回船后可在舰队加装防护。"
-		var clues := _stat(363,"signal",134,Art.GLASS,clue_note)
+		var clues := _stat(363,"signal",134,Art.LEAF,clue_note)
 		clues.text = "%d / 3" % Game.s.clues
 	elif stage == "service":
-		yeast = _stat(363,"yeast",117,Art.GLASS,"星酵可提炼为燃料。\n"+_brew_note())
-	prestige = _stat(997,"star",108,Art.MILK,"餐厅口碑")
-	credits = _stat(1115,"coin",183,Art.BRIGHT,"星币余额")
+		yeast = _stat(363,"yeast",117,Art.LEAF,"星酵可提炼为燃料。\n"+_brew_note())
+	prestige = _stat(997,"star",108,Art.PRINT,"餐厅口碑")
+	credits = _stat(1115,"coin",183,Breeze.Gold,"星币余额")
 	if stage == "service":
-		earned = Art.soft(UI.label(layer,"",Rect2(1150,15,140,52),25,Art.GLASS))
+		earned = Art.soft(UI.label(layer,"",Rect2(1150,15,140,52),25,Art.LEAF))
 		UI.tip(earned,"今晚营业额，已计入星币。")
 	help_key = Tool.new().make(layer,"help","",Rect2(1304,17,48,48),_menu.bind("help"),"手册   ·   F1")
 	pause_key = Tool.new().make(layer,"pause","",Rect2(1363,17,48,48),_menu.bind("pause"),"暂停   ·   Esc")
@@ -298,9 +298,9 @@ func _snack() -> void:
 	dish.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dish.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	UI.place(group,dish,Rect2(0,0,44,44))
-	offer = Art.soft(UI.label(group,"",Rect2(48,0,298,44),24,Art.MILK))
+	offer = Art.soft(UI.label(group,"",Rect2(48,0,298,44),24,Art.PRINT))
 	_figure(offer,"%s  ×%d" % [item.name,Game.count(item.id)],24)
-	offer_state = Art.soft(UI.label(group,"",Rect2(349,0,87,44),21,Art.GLASS,UI.RIGHT))
+	offer_state = Art.soft(UI.label(group,"",Rect2(349,0,87,44),21,Art.LEAF,UI.RIGHT))
 
 
 func _prep() -> void:
@@ -322,7 +322,7 @@ func _prep() -> void:
 		open_help = help
 		signboard = Sign.new()
 		signboard.setup(layer,shift,_select_style)
-		style_warning = Art.soft(UI.label(layer,"",Rect2(1134,578,273,33),20,Art.CORAL,UI.CENTER))
+		style_warning = Art.soft(UI.label(layer,"",Rect2(1134,578,273,33),20,Art.OXIDE,UI.CENTER))
 	_show_selection()
 
 
@@ -449,8 +449,8 @@ func _show_selection() -> void:
 			caption = "保留" if plain else "仅招牌"
 			tip = "今晚保留全部小吃。" if plain else "仅为招牌菜搭配小吃，改卖烤饼时保留剩余小吃。"
 		offer_state.text = caption
-		offer_state.add_theme_color_override("font_color", Art.BRIGHT if keep else Art.GLASS)
-		offer.modulate = Art.FOG if plain and keep else Color.WHITE
+		offer_state.add_theme_color_override("font_color", Breeze.Gold if keep else Art.LEAF)
+		offer.modulate = Color(1, 1, 1, 0.55) if plain and keep else Color.WHITE
 		UI.tip(offer.get_parent(), tip)
 
 
@@ -504,8 +504,9 @@ func _service() -> void:
 		var pct := clampf(float(done) / float(tot), 0.0, 1.0)
 		var dots := ".".repeat(1 + (posmod(floori(room.t * 2.2), 3) if Game.settings.motion else 2))
 		var title_txt := "已暂停" if dinner_paused else (L10n.t("营业中") + dots)
-		Breeze.text(status_layer, Vector2(0, 56), title_txt, 24, Color("ffbe68") if dinner_paused else Breeze.Gold, 274.0, UI.CENTER, false)
-		status_layer.draw_rect(Rect2(24, 82, 226, 8), Color("07111fe8"))
+		Breeze.text(status_layer, Vector2(0, 56), title_txt, 24, Breeze.Pink if dinner_paused else Breeze.Gold, 274.0, UI.CENTER, false)
+		status_layer.draw_rect(Rect2(24, 82, 226, 8), Color("dcc7a0"))
+		status_layer.draw_rect(Rect2(24, 82, 226, 8), Color("7d583088"), false, 1.0)
 		status_layer.draw_rect(Rect2(25, 83, 224.0 * pct, 6), Breeze.Gold if dinner_paused else Breeze.Aqua)
 		Breeze.text(status_layer, Vector2(0, 108), "%d / %d" % [done, tot], 14, Breeze.Fog, 274.0, UI.CENTER, false)
 	)
@@ -515,8 +516,8 @@ func _service() -> void:
 		var b := Breeze.key(layer, Rect2(bx, 728, 102, 34), _set_speed.bind(rate), ("快进  >" if rate == 1 else "快快进  >>") + "  (%d / X)" % (k + 1), func(btn: Button):
 			var active := (not dinner_paused) and int(shift.d.speed) == rate
 			var hot := btn.is_hovered()
-			var bg := Color("1f4258ee") if active else (Color("183044d8") if hot else Color("0d1c2dc0"))
-			var rim := Breeze.Gold if active else (Breeze.Aqua if hot else Color("4a6e8677"))
+			var bg := Color("f3d89ef4") if active else (Color("f8eccbec") if hot else Color("faf1dcf0"))
+			var rim := Breeze.Gold if active else (Breeze.Aqua if hot else Color("7d583088"))
 			btn.draw_style_box(UI.box(bg, rim, 8, 2 if active else 1), Rect2(Vector2.ZERO, btn.size))
 			CelestialDial.draw_play_glyph(btn, btn.size * 0.5, rate, Breeze.Gold if active else Breeze.White, 1.15)
 		)
@@ -661,7 +662,7 @@ func _report() -> void:
 	if r.market and not m5.is_empty():
 		var trade := UI.layer(layer, Rect2(1134, 586, 276, 40))
 		UI.icon(trade, "fuel", Vector2(26, 20), 2.3)
-		Art.soft(UI.label(trade, "明早黑市", Rect2(56, 3, 214, 34), 20, Art.BRIGHT))
+		Art.soft(UI.label(trade, "明早黑市", Rect2(56, 3, 214, 34), 20, Breeze.Gold))
 		UI.tip(trade, "灰帽商人将在西侧神秘商人处限量出售燃料。")
 		var banner := UI.layer(layer, Rect2(1134, 625, 276, 40))
 		banner.name = "ShoreReceipt"
@@ -672,7 +673,7 @@ func _report() -> void:
 	elif r.market:
 		var trade := UI.layer(layer,Rect2(1140,610,252,56))
 		UI.icon(trade,"fuel",Vector2(56,30),3.0)
-		Art.soft(UI.label(trade,"明早黑市",Rect2(85,6,150,46),23,Art.BRIGHT))
+		Art.soft(UI.label(trade,"明早黑市",Rect2(85,6,150,46),23,Breeze.Gold))
 		UI.tip(trade,"灰帽商人将在西侧神秘商人处限量出售燃料。")
 	elif not m5.is_empty():
 		var banner := UI.layer(layer, Rect2(1134, 608, 276, 56))
@@ -706,7 +707,7 @@ func _m5_receipt(r: Dictionary) -> Dictionary:
 	var title := ""
 	var short := ""
 	var icon := "signal"
-	var color := Art.GLASS
+	var color := Art.LEAF
 	# Check if tonight delivers a Shore Suppers family letter.
 	if w.atlas.has("kitchen") and Game.local_haul():
 		var order := Suppers.request(s)
@@ -717,7 +718,7 @@ func _m5_receipt(r: Dictionary) -> Dictionary:
 			title = "深井来信  %s" % story[0]
 			short = "深井来信"
 			icon = gift[0]
-			color = Art.BRIGHT
+			color = Breeze.Gold
 			notes.append("%s来信（第 %d / 4 封）回礼 %s ×%d" % [story[1], j + 1, Game.item_name(gift[0]), gift[1]])
 	var preview:Dictionary=D.supper_preview(s,r,Game.local_haul())
 	if preview.upgraded:
@@ -728,7 +729,7 @@ func _m5_receipt(r: Dictionary) -> Dictionary:
 			title=place
 			short=label
 			icon="signal" if tier==1 else ("chip" if tier==2 else "carapace")
-			color=Art.GLASS if tier==1 else Art.BRIGHT
+			color=Art.LEAF if tier==1 else Breeze.Gold
 		for id in preview.rewards:
 			place+="  %s ×%d"%[Game.item_name(id),preview.rewards[id]]
 		notes.append(place+"（收摊后结算）")
@@ -789,7 +790,7 @@ func _notes(r: Dictionary) -> void:
 			for sid in stolen:
 				lost_names.append("%s×%d" % [Game.item_name(str(sid)), int(stolen[sid])])
 			loss_txt += "  遗失 " + " ".join(lost_names)
-		var warn := UI.label(task, "", Rect2(44, 3, 400, 38), 18, Art.CORAL)
+		var warn := UI.label(task, "", Rect2(44, 3, 400, 38), 18, Art.OXIDE)
 		_figure(warn, loss_txt, 18)
 		UI.tip(task, "后期餐馆常有闹事者。在「餐厅」雇佣或升级保安可平息骚乱，保护营收与仓库物资。")
 	elif saves > 0:

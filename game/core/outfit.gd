@@ -96,9 +96,20 @@ static func cost(state: Dictionary, id: String, core:=false) -> Dictionary:
 # or unspent quest item is required. Older small caves lack these encounters.
 static func requirement(state:Dictionary,id:String)->String:
 	if id=="bit":
-		var core:=preload("res://game/core/crosscut.gd").hint(state,level(state,id)+1)
+		var rank:=level(state,id)
+		if str(state.get("mode",""))=="story" and state.get("world",{}).has("continent"):
+			var done:Dictionary=state.get("story_quests",{})
+			if rank==0 and not done.has("story_s1_survey"):
+				return "需完成主线「表层勘探图谱」（S1 探索度 ≥ 35%）"
+			if rank==2 and not done.has("story_s2_caverns"):
+				return "需完成主线「暗河遗迹测绘」（S2 探索度 ≥ 38%）"
+			if rank==4 and not done.has("story_rope_lv4"):
+				return "需完成主线「深渊核心信标」（S3 探索度 ≥ 40%）"
+			if rank==6 and not done.has("story_s4_sanctum"):
+				return "需完成主线「古械圣殿密匙」（S4 探索度 ≥ 40%）"
+		var core:=preload("res://game/core/crosscut.gd").hint(state,rank+1)
 		if not core.is_empty():return core
-		return preload("res://game/core/inlays.gd").bit_hint(state,level(state,id)+1)
+		return preload("res://game/core/inlays.gd").bit_hint(state,rank+1)
 	if id not in ["mask","jet"] or not state.world.get("journey",false):return ""
 	var facts:Dictionary=state.get("discoveries",{})
 	var native:Dictionary=state.world.atlas.get("wilds",{})

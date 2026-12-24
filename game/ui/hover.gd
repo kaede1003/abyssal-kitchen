@@ -18,7 +18,7 @@ func _init(source: Control, hint: String, cave: bool=false, avoid: Vector2=Vecto
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_theme_font_override("font",FONT)
 	add_theme_font_size_override("font_size",font_px())
-	add_theme_color_override("font_color",Color("fff0d6"))
+	add_theme_color_override("font_color",Color("2b1b0e"))
 	add_theme_constant_override("line_spacing",3)
 	pointer=source.get_global_mouse_position()
 	subject=source.get_global_rect()

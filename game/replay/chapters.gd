@@ -85,11 +85,11 @@ func _render()->void:
 func _line(b:Button,i:int)->void:
 	var chosen:bool=host.index==i
 	if chosen or b.is_hovered():
-		P.Dial.badge(b,Rect2(Vector2.ZERO,b.size),Color("1c394a"))
+		P.Dial.badge(b,Rect2(Vector2.ZERO,b.size),Color("eed9aa") if chosen else Color("f6e7c4"))
 	if chosen:L._diamond(b,Vector2(8,24),4,Ink.Gold)
 	Ink.text(b,Vector2(17,31),"%02d"%(i+1),18,Ink.Gold if chosen else L.BLUE,63,UI.CENTER)
 	Ink.text(b,Vector2(426,31),Shelf.duration(offsets[i]),18,Ink.Aqua,101,UI.RIGHT)
 
 
 func _pager(b:Button,dir:int)->void:
-	P.glyph(b,"previous" if dir<0 else "next",b.size*.5,P.STEEL if b.disabled else (Ink.Gold if b.is_hovered() else Ink.White),.74)
+	P.glyph(b,"previous" if dir<0 else "next",b.size*.5,Color("a38a6b") if b.disabled else (Ink.Gold if b.is_hovered() else Ink.White),.74)

@@ -61,7 +61,7 @@ func approach(item:Dictionary)->bool:
 	var p:Vector2=d.center_of(target)
 	var events=d.depth_events
 	check(events.tip(d,p).is_empty() and not events.use(d,p),"A hidden event cannot be used through fog")
-	for i in 3600:
+	for i in 5400:
 		if d.hp<=0:break
 		if d.hp<d.hp_max*.4:key(KEY_1)
 		if d.oxygen<24:key(KEY_2)

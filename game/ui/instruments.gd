@@ -3,22 +3,22 @@ extends RefCounted
 const UI=preload("res://game/ui/ui.gd")
 const TYPE=preload("res://game/assets/fonts/ArkPixel12.ttf")
 const Cast=preload("res://game/art/cast.gd")
-const INK:=Color("111528")
-const HONEY:=Color("ffcf7e")
-const CREAM:=Color("fff0cd")
-const ICE:=Color("87f5ec")
+const INK:=Color("2b1b0e")
+const HONEY:=Color("e3a545")
+const CREAM:=Color("fff6e2")
+const ICE:=Color("16695e")
 
 static func print_at(c:CanvasItem, p:Vector2, txt:String, font_size:int, tint:Color, w:float, align:int=HORIZONTAL_ALIGNMENT_LEFT, line:int=5) -> void:
 	txt=L10n.t(txt)
 	font_size=L10n.fit(TYPE,txt,w,font_size)
-	if line>0:
-		c.draw_string_outline(TYPE,p.round(),txt,align,w,font_size,line,Color("0a1020"))
+	if line>0 and tint.get_luminance()>=0.45:
+		c.draw_string_outline(TYPE,p.round(),txt,align,w,font_size,line,Color("1d1208"))
 	c.draw_string(TYPE,p.round(),txt,align,w,font_size,tint)
 
 static func label(parent:Node, text:String, rect:Rect2, fs:int=24, col:Color=CREAM, align:int=HORIZONTAL_ALIGNMENT_LEFT, line:int=5) -> Label:
 	var value:=UI.label(parent,text,rect,fs,col,align)
 	value.add_theme_font_override("font",TYPE)
-	if line>0: UI.outline(value,line,Color("0a1020"))
+	if line>0 and col.get_luminance()>=0.45: UI.outline(value,line,Color("1d1208"))
 	return value
 
 static func badge(c:CanvasItem, rect:Rect2, tint: Color, bevel:float=8.) -> void:
@@ -42,20 +42,20 @@ static func _badge_edges(rect:Rect2,bevel:float)->PackedVector2Array:
 static func fuel(c:CanvasItem,p:Vector2,value:int,unit:float=1.0) -> void:
 	var capacity:=maxi(1,int(Game.s.get("max_fuel",12)))
 	var level:=clampf(float(value)/capacity,0.0,1.0)
-	var fill:=Color("ff8582") if level<0.2 else Color("ffd488")
+	var fill:=Color("c44234") if level<0.2 else Color("d88b28")
 	Cast.item(c,p+Vector2(15,15)*unit,"fuel",2.85*unit)
 	var left:=p+Vector2(46,15)*unit
 	var right:=left+Vector2.RIGHT*132*unit
 	var round_end:=6.0*unit
-	c.draw_line(left,right,Color("303a50"),12*unit,true)
+	c.draw_line(left,right,Color("d2bd96"),12*unit,true)
 	for endpoint in [left,right]:
-		c.draw_circle(endpoint,round_end,Color("303a50"),true,-1.0,true)
+		c.draw_circle(endpoint,round_end,Color("d2bd96"),true,-1.0,true)
 	if level>0:
 		var finish:=left.lerp(right,level)
 		c.draw_line(left,finish,fill,12*unit,true)
 		for endpoint in [left,finish]:
 			c.draw_circle(endpoint,round_end,fill,true,-1.0,true)
-		c.draw_line(left-Vector2(0,4)*unit,finish-Vector2(0,4)*unit,Color(1,1,1,.34),unit,true)
+		c.draw_line(left-Vector2(0,4)*unit,finish-Vector2(0,4)*unit,Color(1,1,1,.38),unit,true)
 	var fs:=roundi(unit*27)
 	var number:=str(value)
 	var span:=UI.FONT.get_string_size(number,0,-1,fs).x
@@ -63,8 +63,7 @@ static func fuel(c:CanvasItem,p:Vector2,value:int,unit:float=1.0) -> void:
 	for i in 2:
 		var txt:=number if i==0 else "/%d"%capacity
 		var size:=fs if i==0 else roundi(unit*24)
-		var col:=Color("fff8e9") if i==0 else Color("c0d4df")
-		c.draw_string_outline(UI.FONT,pos.round(),txt,0,-1,size,4,Color("080d1fa8"))
+		var col:=Color("2b1b0e") if i==0 else Color("61482f")
 		c.draw_string(UI.FONT,pos.round(),txt,0,-1,size,col)
 		pos.x+=span+unit*2
 
@@ -87,12 +86,15 @@ static func mark(c:CanvasItem, id:String, p:Vector2, tint:Color, zoom:float=1.) 
 		return
 	var step:=2.0*zoom
 	var glyph:Array=patterns[id]
-	for pass_id in 2:
+	var needs_outline:=tint.get_luminance()>=0.45
+	for pass_id in (2 if needs_outline else 1):
+		var col:=Color("1d1208") if (needs_outline and pass_id==0) else tint
+		var grow_px:=2 if (needs_outline and pass_id==0) else 0
 		for y in glyph.size():
 			for x in glyph[y].length():
 				if glyph[y][x]=="#":
 					var a:=p+Vector2(x-5.5,y-5.5)*step
-					c.draw_rect(Rect2(a.round(),Vector2.ONE*ceilf(step)).grow(2 if pass_id==0 else 0),INK if pass_id==0 else tint)
+					c.draw_rect(Rect2(a.round(),Vector2.ONE*ceilf(step)).grow(grow_px),col)
 
 class Switch extends Button:
 	var symbol:String
@@ -106,43 +108,45 @@ class Switch extends Button:
 
 static func _paint(b:Switch) -> void:
 	var hot:=b.is_hovered() and not b.disabled
-	var tint:=HONEY if hot else CREAM
-	if b.disabled: tint=Color("7e8796")
+	var ink_col:=Color("9a520d") if hot else Color("2b1b0e")
+	if b.disabled: ink_col=Color("8c765a")
 	var at:=Vector2(0,2 if b.button_pressed else (-2 if hot else 0))
 	var center:=b.size*.5+at
 	var main:=b.mode in ["main","confirm"]
 	if main:
 		var a:=Rect2(at,b.size-Vector2(0,5))
-		badge(b,a.grow(3),INK,12)
-		badge(b,a,Color("ac5037") if not b.disabled else Color("354660"),11)
-		a.size.y-=5.
-		badge(b,a.grow(-1),Color("ffcb71") if not hot else Color("ffe49b"),10.)
-		b.draw_rect(Rect2(at.x+12,at.y+1,b.size.x-24,3),Color("fff3bc"))
+		badge(b,a.grow(2),Color("6e4210") if not b.disabled else Color("8f7a5e"),11)
+		badge(b,a,Color("c98d30") if not b.disabled else Color("cbbca2"),10)
+		a.size.y-=4.
+		badge(b,a.grow(-1),Color("f0b958") if hot else (Color("e3a545") if not b.disabled else Color("dfd0b3")),9.)
+		if not b.disabled:
+			b.draw_rect(Rect2(at.x+12,at.y+1,b.size.x-24,2.5),Color("fff6d999"))
 		var shift:=0
 		if not b.symbol.is_empty():
-			mark(b,b.symbol,Vector2(34,center.y-5),tint,1.09)
+			mark(b,b.symbol,Vector2(34,center.y-5),Color("241307"),1.09)
 			shift=34
-		print_at(b,Vector2(shift,center.y+5),b.legend,24,Color("281a25"),b.size.x-shift-7,HORIZONTAL_ALIGNMENT_CENTER,0)
+		print_at(b,Vector2(shift,center.y+5),b.legend,24,Color("241307") if not b.disabled else Color("7d684f"),b.size.x-shift-7,HORIZONTAL_ALIGNMENT_CENTER,0)
 	elif b.mode=="tool":
 		var r:=Rect2(at+Vector2(1,0),b.size-Vector2(2,5))
-		badge(b,r,Color("111625"),9)
-		badge(b,r.grow(-3),HONEY if hot else Color("8e7165"),7)
-		badge(b,r.grow(-5),Color("42546b") if hot else Color("253041"),6)
-		b.draw_rect(Rect2(r.position+Vector2(10,6),Vector2(r.size.x-20,2)),Color("657584"))
-		Cast.item(b,center-Vector2(0,4),b.symbol,b.icon_factor*3.55)
+		var st:=UI.box(Color("efe0ba") if hot else Color("f8efd9"),Color("9a520d") if hot else Color("7d5830"),9,2 if hot else 1)
+		b.draw_style_box(st,r)
+		Cast.item(b,center-Vector2(0,3),b.symbol,b.icon_factor*3.55)
 	else:
 		var has_text:=not b.legend.is_empty()
 		var x:=22.0 if has_text else center.x
-		if hot and not has_text and not b.symbol.is_empty():
-			b.draw_arc(center,22.0,0.0,TAU,32,Color("ffcf7e80"),2.0,true)
+		if not has_text and not b.symbol.is_empty():
+			var bg:=Color("ebd39bf5") if hot else (Color("e2d4b8c8") if b.disabled else Color("f8efd9f0"))
+			var rim:=Color("9a520d") if hot else (Color("9c856688") if b.disabled else Color("7d5830cc"))
+			var pad:=Rect2(Vector2(3,3)+Vector2(0,1 if b.button_pressed else 0),b.size-Vector2(6,6))
+			b.draw_style_box(UI.box(bg,rim,10,2 if hot else 1),pad)
 		if not b.symbol.is_empty():
-			mark(b,b.symbol,Vector2(x,center.y),tint,b.icon_factor)
+			mark(b,b.symbol,Vector2(x,center.y),ink_col,b.icon_factor)
 		if has_text:
 			var left:=0 if b.symbol.is_empty() else 46
-			print_at(b,Vector2(left,center.y+9),b.legend,24,tint,b.size.x-left,HORIZONTAL_ALIGNMENT_LEFT,5)
+			print_at(b,Vector2(left,center.y+9),b.legend,24,ink_col,b.size.x-left,HORIZONTAL_ALIGNMENT_LEFT,0)
 	if b.flag:
-		b.draw_rect(Rect2(b.size.x-13,1,11,11),Color("130f20"))
-		b.draw_rect(Rect2(b.size.x-11,3,7,7),Color("ff784c"))
+		b.draw_rect(Rect2(b.size.x-13,1,11,11),Color("4a2a12"))
+		b.draw_rect(Rect2(b.size.x-11,3,7,7),Color("c83a2b"))
 
 
 static func key(parent:Control,symbol:String,rect:Rect2,call:Callable,hint:String="",legend:String="",mode:String="plain",factor:float=1.0) -> Button:

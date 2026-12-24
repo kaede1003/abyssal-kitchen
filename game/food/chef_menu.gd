@@ -10,10 +10,10 @@ const Artwork=preload("res://game/field/artwork.gd")
 const Marks=preload("res://game/food/marks.gd")
 const UI=preload("res://game/ui/ui.gd")
 const Ink=preload("res://game/ui/breeze.gd")
-const DARK:=Color("15313b")
-const BRASS:=Color("d8a05e")
-const PARCHMENT:=Color("fff4de")
-const MUTED:=Color("a9c9c4")
+const DARK:=Color("f2e4c6")
+const BRASS:=Color("b88746")
+const PARCHMENT:=Color("2b1b0e")
+const MUTED:=Color("61482f")
 var shift:Shift
 var index:=0
 var page:Control
@@ -43,7 +43,7 @@ static func tag(host:Control,current:Shift,open:Callable)->void:
 			head="新菜录入"
 			tip="含私房菜金  +%d 星币\n选择一种随行餐    K"%d.report.course_surcharge
 	var key:=Ink.key(host,Rect2(946,83,210,68),open,tip,func(b):
-		b.draw_style_box(UI.box(Color("173842f6"),Ink.Gold if b.is_hovered() else Color("729998"),13,2),Rect2(0,2,210,62))
+		b.draw_style_box(UI.box(Color("faf1dcf2"),Ink.Gold if b.is_hovered() else Color("7d5830"),13,2),Rect2(0,2,210,62))
 		Cast.item(b,Vector2(34,33),Chef.RECIPES[j] if j>=0 else "dinner",3.55)
 		Ink.text(b,Vector2(67,27),head,18,Ink.Gold,133)
 		Ink.text(b,Vector2(67,52),line,20,Ink.White,136))
@@ -169,8 +169,8 @@ func _fixed_bed(k:int)->Vector2i:
 
 
 func _draw()->void:
-	draw_rect(UI.RECT,Color("060b18cf"))
-	Art.rounded(self,Rect2(174,97,1092,622),Color("070b1aa8"),22)
+	draw_rect(UI.RECT,Color("160e07cf"))
+	Art.rounded(self,Rect2(174,97,1092,622),Color("1a1109a8"),22)
 	Art.rounded(self,Rect2(174,89,1092,619),Art.WOOD,20)
 	Art.rounded(self,Rect2(178,93,1084,605),BRASS,18)
 	Art.rounded(self,Rect2(181,96,1078,599),DARK,17)
@@ -182,7 +182,7 @@ func _draw()->void:
 	for coord in [Vector2(701,118),Vector2(701,670),Vector2(1236,670)]:
 		draw_circle(coord,6,BRASS)
 		draw_circle(coord+Vector2(0,-1),3,Art.BRIGHT)
-	Art.glow(self,Vector2(809,249),Vector2(125,116),Color("53837478"))
+	Art.glow(self,Vector2(809,249),Vector2(125,116),Color("16695e28"))
 	Cast.guest(self,Vector2(810,277),clock,order.guest,1,"idle",4.1)
 	Ink.text(self,Vector2(903,184),Shift.GUESTS[order.guest][0],21,Ink.Aqua,259,HORIZONTAL_ALIGNMENT_LEFT,false)
 	Ink.text(self,Vector2(900,237),order.title,32,Ink.Gold,299,HORIZONTAL_ALIGNMENT_LEFT,false)
@@ -203,7 +203,7 @@ func _draw()->void:
 			if index in [1,2,4]:_label(467,_origin(),MUTED,20)
 		_label(531,"随行餐  ·  "+order.bonus,PARCHMENT,21)
 		if shift.d.stage=="report":_label(614,"下次营业可留席",MUTED)
-		elif not issue.is_empty():_label(614,issue,Art.BRIGHT,23)
+		elif not issue.is_empty():_label(614,issue,Art.OXIDE,23)
 
 
 func _process(dt:float)->void:

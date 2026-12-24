@@ -18,11 +18,11 @@ const Trials=preload("res://game/world/abyss_trials.gd")
 const Cache=preload("res://game/world/hidden_cache.gd")
 const TABS:=["黑匣子","考察","追猎","私房菜","委托","救援","寻访","星闻"]
 const ICONS:=["signal","relic","core","dinner","coin","ship","relic","compass"]
-const TEAL:=Color("84e5d2")
-const GOLD:=Color("ffcb81")
-const WHITE:=Color("fff1d8")
-const FOG:=Color("a3bbcb")
-const STITCH:=Color("365366")
+const TEAL:=Color("16695e")
+const GOLD:=Color("9a520d")
+const WHITE:=Color("2b1b0e")
+const FOG:=Color("61482f")
+const STITCH:=Color("7d583066")
 const DEPTH_ART:=[
 	preload("res://game/art/horizons/biomes-1.png"),
 	preload("res://game/art/horizons/biomes-2.png"),
@@ -226,9 +226,12 @@ func _draw_entry(c:Button,i:int)->void:
 	var lit:bool=data.get("done",false)
 	var ink:=GOLD if active or c.is_hovered() else WHITE
 	if active or c.is_hovered():
-		c.draw_colored_polygon(PackedVector2Array([Vector2(6,9),Vector2(378,3),Vector2(390,25),Vector2(376,48),Vector2(10,46),Vector2(0,25)]),Color("294056") if active else Color("213449"))
+		c.draw_colored_polygon(PackedVector2Array([Vector2(6,9),Vector2(378,3),Vector2(390,25),Vector2(376,48),Vector2(10,46),Vector2(0,25)]),Color("f3dfad") if active else Color("f6e9cc"))
 	if lit:c.draw_polyline(PackedVector2Array([Vector2(19,25),Vector2(25,31),Vector2(35,18)]),TEAL,3)
-	else:c.draw_circle(Vector2(26,25),6,data.get("color",ink),active,-1 if active else 2)
+	else:
+		var dot_col:Color=data.get("color",ink)
+		if dot_col.get_luminance()>0.45:dot_col=dot_col.darkened(0.35)
+		c.draw_circle(Vector2(26,25),6,dot_col,active,-1 if active else 2)
 	Ink.text(c,Vector2(52,34),data.title,22,ink,211)
 	if data.get("ready",false):Ink.text(c,Vector2(282,34),"可领",19,GOLD,74,UI.RIGHT)
 	if page==7:
@@ -266,51 +269,51 @@ func _paragraph(y:int,copy:String,tone:=WHITE)->int:
 
 func _shaft()->void:
 	for band in 5:
-		var y:=170+band*105
+		var y:=166+band*102
 		var facet:int=[0,4,9,15,14][band]
 		var bank:Texture2D=DEPTH_ART[facet/4]
 		var size:=bank.get_size()*.5
 		var uv:=Rect2(size*Vector2(facet%2+.084,facet%4/2+.15),size*Vector2(.823,.66))
-		draw_texture_rect_region(bank,Rect2(108,y,233,106),uv,Color(1,1,1,.76))
+		draw_texture_rect_region(bank,Rect2(108,y,233,103),uv,Color(1,1,1,.84))
 		for jj in 9:
-			var veil:=Color("0a1526",.54*(1.0-jj/9.0))
+			var veil:=Color("1a1109",.48*(1.0-jj/9.0))
 			draw_rect(Rect2(108,y+jj*3,233,3),veil)
-			draw_rect(Rect2(108,y+102-jj*3,233,3),veil)
-	draw_rect(Rect2(108,170,68,526),Color("071623b7"))
+			draw_rect(Rect2(108,y+99-jj*3,233,3),veil)
+	draw_rect(Rect2(108,166,68,512),Color("1a1109c2"))
 	var world_tiles:int=Cave.dimensions(Game.cave_seed(),Game.s.world.continent.story).y if Game.s.world.has("continent") else 180
 	for i in 20:
-		var p:=Vector2(116,186+26*i)
-		draw_line(p,p+Vector2(14 if i%4==0 else 7,0),Color("a3caca9c"),2)
+		var p:=Vector2(116,182+25*i)
+		draw_line(p,p+Vector2(14 if i%4==0 else 7,0),Color("e8d2a8bb"),2)
 		if i%4==0:
 			var tile_mark:int=roundi(float(i)*float(world_tiles)/20.0)
-			_text(132,int(p.y+6),str(Game.depth_meters(tile_mark)),14,FOG,46)
+			_text(132,int(p.y+6),str(Game.depth_meters(tile_mark)),14,Ink.Ivory,46)
 	var depth:=0
 	if not rows.is_empty():depth=rows[selected].get("y",rows[selected].get("depth",38+selected*34))
 	if page==4:depth=clampi(9+selected*6,10,145)
 	var frac:float=clampf(float(depth)/float(maxi(1,world_tiles)),0.0,1.0)
-	var end:=Vector2(236,clampi(186+roundi(frac*472.0),210,658))
-	draw_line(Vector2(236,169),end,Color("071225"),8)
-	draw_line(Vector2(236,169),end,Color("d68952"),4)
-	for yy in range(178,int(end.y)-8,21):draw_rect(Rect2(232,yy,8,4),GOLD)
-	for i in 3:draw_circle(end,48-10*i,Color("72f5ea0e"))
-	draw_arc(end,39+sin(elapsed*2)*3,0,TAU,36,Color("aaf9f18f"),1.5)
+	var end:=Vector2(236,clampi(182+roundi(frac*460.0),206,646))
+	draw_line(Vector2(236,166),end,Color("21150c"),8)
+	draw_line(Vector2(236,166),end,Color("d68952"),4)
+	for yy in range(175,int(end.y)-8,21):draw_rect(Rect2(232,yy,8,4),Color("f2c26b"))
+	for i in 3:draw_circle(end,48-10*i,Color("f5d28016"))
+	draw_arc(end,39+sin(elapsed*2)*3,0,TAU,36,Color("f7dba09a"),1.5)
 	Cast.chef(self,end+Vector2(0,23),elapsed,1,"idle","drill",2.2)
-	_text(114,728,"深度（米）",18,FOG,220,UI.CENTER)
+	_text(114,715,"深度（米）",18,FOG,220,UI.CENTER)
 
 
 func _draw()->void:
-	draw_rect(UI.RECT,Color("050918d6"))
-	Ink.console_frame(self,Rect2(75,65,1288,683),0.96,Color("6bb0c2"),Color("e8b96d"))
-	for yy in [154,700]:draw_line(Vector2(105,yy),Vector2(1330,yy),Color("6bb0c248"),1.5)
+	draw_rect(UI.RECT,Color("160e07d6"))
+	Ink.console_frame(self,Rect2(75,65,1288,683),0.96,Ink.Aqua,Ink.Brass)
+	for yy in [154,688]:draw_line(Vector2(105,yy),Vector2(1330,yy),STITCH,1.5)
 	_text(120,132,D.NAMES[Game.s.world.district],31,GOLD,250)
 	_shaft()
-	draw_line(Vector2(799,184),Vector2(799,675),STITCH,2)
+	draw_line(Vector2(799,184),Vector2(799,670),STITCH,2)
 	var label:String=["行星档案" if local else "飞行记录","地层来讯","巢穴踪迹","食客的心愿","地层委托","求救信号","实地寻访","行星来信"][page]
 	_text(397,202,label,24,TEAL,325)
 	if rows.size()>8:
 		draw_rect(Rect2(777,232,3,448),STITCH)
 		draw_rect(Rect2(776,232+int(448.0*first/rows.size()),5,int(448.0*8/rows.size())),TEAL)
-	_text(395,729,Game.planet_name()+"  "+("暮色" if Game.s.evening else "白昼"),19,FOG,627)
+	_text(395,716,Game.planet_name()+"  "+("暮色" if Game.s.evening else "白昼"),19,FOG,627)
 	if rows.is_empty():
 		if page==2 and Game.s.world.get("sites",{}).has("layout"):
 			_paragraph(344,L10n.t("本区没有深层巢穴。可到其他矿区追猎。"),FOG)

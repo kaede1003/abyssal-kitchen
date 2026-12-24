@@ -24,6 +24,13 @@ const ShopArt = preload("res://game/art/shop_art.gd")
 const RemainsSprite = preload("res://game/world/remains_sprite.gd")
 const DiningRoom = preload("res://game/food/dining_room.gd")
 const Outfit = preload("res://game/core/outfit.gd")
+const Strata = preload("res://game/core/strata.gd")
+const Commissions = preload("res://game/core/commissions.gd")
+const Catalog = preload("res://game/core/catalog.gd")
+const Inlays = preload("res://game/core/inlays.gd")
+const Endurance = preload("res://game/world/gate_endurance.gd")
+const BossOxygen = preload("res://game/world/boss_oxygen.gd")
+const DepthEvents = preload("res://game/world/depth_events.gd")
 const Gems = preload("res://game/world/gems.gd")
 const Arsenal = preload("res://game/world/arsenal.gd")
 const SurfaceWorld = preload("res://game/world/surface_world.gd")
@@ -53,6 +60,45 @@ class RigCanvas extends Control:
 	func _draw() -> void:
 		if cb.is_valid():
 			cb.call(self)
+
+
+class MockStrataCave extends RefCounted:
+	var width := 353
+	var depth := 400
+	var half_width := 176
+	var continental := true
+
+
+class MockEventView extends RefCounted:
+	func burst(_p: Vector2, _col: Color, _n: int, _spd: float) -> void:
+		pass
+	func ring(_p: Vector2, _col: Color, _rad: float, _dur: float) -> void:
+		pass
+
+
+class MockEventDive extends RefCounted:
+	const TILE := 20.0
+	const NONE := Vector2i(-9999, -9999)
+	var recovering := false
+	var hp := 60.0
+	var hp_max := 100.0
+	var oxygen := 100.0
+	var actor := Vector2.ZERO
+	var vel := Vector2.ZERO
+	var firing := 1.0
+	var suspended := true
+	var climbing := false
+	var grounded := true
+	var fall_distance := 0.0
+	var rope := {"taut": false}
+	var drill_cell := NONE
+	var view := MockEventView.new()
+	func wet() -> bool:
+		return false
+	func center_of(c: Vector2i) -> Vector2:
+		return Vector2(float(c.x) * TILE + TILE * 0.5, float(c.y) * TILE + TILE * 0.5)
+	func hint(_msg: String, _dur := 2.0) -> void:
+		pass
 
 
 func _process(delta: float) -> void:
@@ -578,7 +624,7 @@ func _stage_02_camp_movement_dial_npcs() -> void:
 	Game.s.climate = old_clim
 	camp.view._rain_amt = 0.0
 
-	# Interact with visiting NPC on apron
+	# Interact with visiting NPC on apron (Round-4: NO mouse-click raycast, NO SurfacePrompt box, ONLY overhead [E] keycap!)
 	surf.player_x = 0.0
 	var mgr: Dictionary = camp.visitors_mgr
 	var visitors: Array = mgr.get("visitors", [])
@@ -587,6 +633,15 @@ func _stage_02_camp_movement_dial_npcs() -> void:
 		target_v.state = "waiting"
 		surf.player_x = clampf(float(target_v.x), -12.0, 12.0)
 		await _frames(8)
+		_record("ui", _find_by_name(camp, "SurfacePrompt") == null and _find_by_name(camp, "VisitorKeyPrompt") != null,
+			"Near NPC shows overhead [E] keycap (VisitorKeyPrompt) without floating SurfacePrompt box")
+		# Verify left-clicking the NPC does NOT open dialog (must press E!)
+		if is_instance_valid(camp.view):
+			var vx_click: float = camp.view._sx(float(target_v.x)) * 3.0
+			var vy_click: float = (camp.view._gy(float(target_v.x), camp.view.scenery_seed()) - 18.0) * 3.0
+			await _click_pt(Vector2(clampf(vx_click, 80.0, 1360.0), clampf(vy_click, 140.0, 620.0)))
+			await _frames(6)
+			_record("gameplay", not is_instance_valid(camp.overlay), "Left-clicking camp NPC does NOT trigger dialog (E key required)")
 		await _tap(KEY_E)
 		await _frames(10)
 		_record("outer", is_instance_valid(camp.overlay), "Pressing E near visiting NPC opens dialog/shop")
@@ -730,63 +785,74 @@ func _stage_05_workshop_warehouse_logic() -> void:
 	_record("ui", stray_swap == null, "Workshop bottom bar removes redundant Swap weapon button")
 	var ws_outfit_btn := _find_by_name(ws, "Outfit")
 	var ws_dup_upgrade := _find_by_name(ws, "Upgrade")
-	_record("ui", ws_outfit_btn != null and ws_dup_upgrade == null, "Workshop Tab 0 is Character Profile (no duplicate gear upgrade button)")
+	var ws_wep_main := _find_by_name(ws, "WeaponBar_main")
+	var ws_wep_spare := _find_by_name(ws, "WeaponBar_spare")
+	var ws_prot_link := _find_by_name(ws, "ProtectionLink")
+	_record("ui", ws_outfit_btn != null and ws_dup_upgrade == null and ws_wep_main != null and ws_wep_spare != null and ws_prot_link == null,
+		"Workshop Tab 0 is clean Character Profile with 2 horizontal weapon+gem bars and zero redundant stats/links")
 	await _snap("15_workshop_gear", "outer")
 
-	# Tab 1: Diner upgrades
+	# Tab 1: Diner Ship Interior Cutaway Blueprint & Leader-Line Upgrade Callouts
 	await _tap(KEY_2)
 	await _frames(8)
 	_audit_ui("05_workshop_diner", ws)
+	var has_cutaway_btns := _find_by_name(ws, "Facility_hangar") != null and _find_by_name(ws, "Facility_stove") != null and _find_by_name(ws, "Facility_seats") != null
+	_record("ui", has_cutaway_btns and _find_by_name(ws, "Restock") == null,
+		"Workshop Tab 1 shows integrated Ship Interior Cutaway blueprint with leader-line callouts and no Restock shortcut")
 	await _snap("16_workshop_diner", "outer")
 
-	# Tab 2: Warehouse sell-only panel + quantity stepper + exact credit/stock reconciliation
+	# Tab 2: Warehouse owned-only grid (zero unowned cards, zero sell UI, zero bottom consumables)
 	await _tap(KEY_3)
 	await _frames(8)
 	_audit_ui("05_workshop_warehouse", ws)
 	await _snap("17_workshop_warehouse", "outer")
-	# Ensure buy button is absent (sell-only per design)
 	var buy_btn := _find_by_name(ws, "TradeBuy")
-	_record("ui", buy_btn == null, "Warehouse has no Buy button (sell-only panel)")
-	# Test SellPlus / SellMinus / exact sell math
-	var stone_before := Game.count("stone")
-	var cred_before := int(Game.s.credits)
-	var unit_price := int(Game.Catalog.ITEMS["stone"][3])
-	# Select stone row ("岩板") or read currently picked warehouse item (ws.pick[2])
-	var stone_row := _find_button_text(ws, "岩板")
-	if stone_row:
-		await _click_node(stone_row)
-		await _frames(4)
-	var plus_btn := _find_by_name(ws, "SellPlus")
-	if plus_btn and not plus_btn.disabled:
-		await _click_node(plus_btn)
-		await _frames(4)
-	var picked_id := str(ws.pick[2]) if ws.get("pick") != null and ws.pick.size() > 2 else "stone"
-	var qty_chosen := int(ws.sell_qty)
-	var item_before := Game.count(picked_id)
-	var item_price := int(Game.Catalog.ITEMS[picked_id][3])
-	var cred_pre_sell := int(Game.s.credits)
 	var sell_btn := _find_by_name(ws, "TradeSell")
-	if sell_btn == null:
-		sell_btn = _find_button_text(ws, "卖出")
-	if sell_btn and not sell_btn.disabled and item_before >= qty_chosen:
-		await _click_node(sell_btn)
-		await _frames(6)
-		var cred_after := int(Game.s.credits)
-		var item_after := Game.count(picked_id)
-		_record("logic", item_after == item_before - qty_chosen and cred_after == cred_pre_sell + qty_chosen * item_price,
-			"Warehouse sell math exact (%s %d->%d, credits %d->%d)" % [picked_id, item_before, item_after, cred_pre_sell, cred_after])
-	# Exploit probes: buy disabled, negative/over-stock sell blocked
+	var plus_btn := _find_by_name(ws, "SellPlus")
+	_record("ui", buy_btn == null and sell_btn == null and plus_btn == null,
+		"Warehouse removes all Buy/Sell UI and shows clean owned-only cargo inspection")
+	var unowned_shown := false
+	for cid in Game.Catalog.ITEMS.keys():
+		if Game.count(str(cid)) == 0 and _find_by_name(ws, "Entry_" + str(cid)) != null:
+			unowned_shown = true
+			break
+	_record("ui", not unowned_shown, "Warehouse hides zero-count items and leaves unused slots blank")
+	# Backend exploit probes: buy disabled, negative/over-stock sell blocked
 	var c_snap := int(Game.s.credits)
 	_record("logic", not Game.trade("ore", true, 1), "Exploit guard: direct buy trade rejected")
 	_record("logic", not Game.trade("stone", false, -5), "Exploit guard: negative sell rejected")
 	_record("logic", not Game.trade("stone", false, 999), "Exploit guard: over-stock sell rejected")
 	_record("logic", int(Game.s.credits) == c_snap, "Exploit guard: failed trades leave credits unchanged")
 
-	# Tab 3: Dock (ship repair)
+	# Tab 3: Dock (2-column ship repair + fuel cells with + button & shortage modal)
 	await _tap(KEY_4)
 	await _frames(8)
 	_audit_ui("05_workshop_dock", ws)
+	var fuel_plus := _find_by_name(ws, "BuyFuelPlus")
+	_record("ui", fuel_plus != null and _find_by_name(ws, "Refine_yeast") == null and _find_by_name(ws, "Restock") == null,
+		"Workshop Dock uses streamlined 2-column layout with BuyFuelPlus beside fuel cells")
 	await _snap("18_workshop_dock", "outer")
+	if fuel_plus:
+		var old_yeast := Game.count("yeast")
+		var old_core := Game.count("core")
+		Game.s.stock["yeast"] = 0
+		Game.s.stock["core"] = 0
+		var old_mkt := bool(Game.s.market)
+		Game.s.market = false
+		await _click_node(fuel_plus)
+		await _frames(8)
+		var fmodal := _find_by_name(ws, "FuelShortageModal")
+		_record("ui", fmodal != null, "Clicking + fuel without materials pops FuelShortageModal listing needed materials")
+		if fmodal:
+			var fclose := _find_by_name(fmodal, "FuelModalClose")
+			if fclose:
+				await _click_node(fclose)
+			else:
+				await _tap(KEY_ESCAPE)
+			await _frames(6)
+		Game.s.stock["yeast"] = old_yeast
+		Game.s.stock["core"] = old_core
+		Game.s.market = old_mkt
 
 	# Tab 4: Log (verify no achievements sub-tab mixed in!)
 	await _tap(KEY_5)
@@ -1303,22 +1369,111 @@ func _stage_12_progression_balance_audit() -> void:
 	# 4. Cannot bypass Deep Pressure Shield cap to reach 1880m gate on Day 1
 	var bit0_m := Game.depth_meters(Outfit.LIMIT[0])
 	_record("logic", bit0_m < gate_m * 0.25, "Day 1 Deep Pressure Shield cap (%d m) prevents rushing 1880m gate" % bit0_m)
-	# 5. Round-3: Story Mode locks Rope Lv2 behind Old Friend commission until delivered!
+	# 5. Round-5: Strata 5-layer 30%-70% exploration pacing & 6 expanded Main Story Quests
+	var strata_layers_ok := Strata.LAYERS.size() == 5
+	for lay in Strata.LAYERS:
+		var tpct := int(lay.get("target_pct", 0))
+		if tpct < 30 or tpct > 70:
+			strata_layers_ok = false
+	_record("logic", strata_layers_ok, "Strata exposes 5 dungeon layers with target_pct in [30, 70]")
+	var s1_fresh := Strata.stratum_pct(Game.s, 1)
+	_record("logic", s1_fresh == 0, "Fresh Day 1 save starts at 0%% Stratum 1 exploration (got %d%%)" % s1_fresh)
+	var expected_quests := [
+		"story_s1_survey",
+		"story_rope_lv2",
+		"story_s2_caverns",
+		"story_rope_lv3",
+		"story_rope_lv4",
+		"story_s4_sanctum",
+	]
+	var quests_ok := Commissions.STORY_ORDER.size() == 6
+	for qi in expected_quests.size():
+		if qi >= Commissions.STORY_ORDER.size() or str(Commissions.STORY_ORDER[qi]) != expected_quests[qi] or not Catalog.STORY_QUESTS.has(expected_quests[qi]):
+			quests_ok = false
+	_record("logic", quests_ok, "Commissions.STORY_ORDER and Catalog.STORY_QUESTS expose all 6 Main Story Quests")
+
+	# Day 1 Story Mode locks BOTH bit Lv1 (story_s1_survey) AND rope Lv2 (story_rope_lv2) even with ample materials!
 	Game.s.credits = 500
 	Game.give("stone", 10)
 	Game.give("ore", 10)
-	var locked_before := not Game.upgrade_lock_reason("rope").is_empty() and not Game.can_upgrade("rope")
-	_record("logic", locked_before, "Story Mode locks Rope Lv2 behind Old Friend Signal Commission even with ample materials")
 	Game.give("crystal", 2)
-	var delivered := Game.deliver_story_quest("story_rope_lv2")
-	var unlocked_after := delivered and Game.upgrade_lock_reason("rope").is_empty() and Game.can_upgrade("rope")
-	_record("logic", unlocked_after, "Delivering Signal Core story commission unlocks Rope Lv2 blueprint")
+	var bit_locked_day1 := not Outfit.requirement(Game.s, "bit").is_empty() and not Outfit.purchase("bit")
+	_record("logic", bit_locked_day1, "Day 1 Story Mode locks bit Lv1 behind story_s1_survey (S1 >= 35%% exploration)")
+	var rope_locked_day1 := not Game.upgrade_lock_reason("rope").is_empty() and not Game.can_upgrade("rope")
+	_record("logic", rope_locked_day1, "Day 1 Story Mode locks Rope Lv2 behind story_rope_lv2 even with ample materials")
+	_record("logic", not Game.deliver_story_quest("story_s1_survey") and not Game.deliver_story_quest("story_rope_lv2"),
+		"Story quests cannot be turned in at 0%% stratum exploration / 0m depth")
+
+	# Simulate genuine S1 exploration (>= 40%%, 140m depth) -> turning in story_s1_survey & story_rope_lv2 unlocks bit Lv1 and rope Lv2!
+	var mcave := MockStrataCave.new()
+	var mseen := PackedByteArray()
+	mseen.resize(mcave.width * (mcave.depth + 1))
+	mseen.fill(0)
+	for sy in range(1, 50):
+		var row_base := sy * mcave.width + mcave.half_width
+		for sx in range(-60, 61):
+			mseen[row_base + sx] = 1
+	Game.s.stats.deepest = 28
+	Strata.record_seen(Game.s, mcave, mseen)
+	var s1_explored := Strata.stratum_pct(Game.s, 1)
+	_record("logic", s1_explored >= 40, "Strata.record_seen updates S1 exploration naturally (%d%% >= 40%%)" % s1_explored)
+	var del_s1 := Game.deliver_story_quest("story_s1_survey")
+	var bit_unlocked_after := del_s1 and Outfit.requirement(Game.s, "bit").is_empty()
+	_record("logic", bit_unlocked_after, "Delivering story_s1_survey unlocks Deep Pressure Shield bit Lv1 blueprint")
+	var del_rope2 := Game.deliver_story_quest("story_rope_lv2")
+	var rope_unlocked_after := del_rope2 and Game.upgrade_lock_reason("rope").is_empty() and Game.can_upgrade("rope")
+	_record("logic", rope_unlocked_after, "Delivering story_rope_lv2 unlocks Rope Lv2 blueprint")
+
 	# 6. Round-3: Dish Mastery level scaling (Lv1 -> Lv5)
 	_record("logic", Game.dish_level("soup") == 1, "Fresh dish starts at Mastery Lv1")
 	Game.s.dish_cooked["soup"] = 16
 	_record("logic", Game.dish_level("soup") == 4, "Cooking 16 bowls raises Dish Mastery to Lv4")
 	# 7. Round-3: Protection 'bit' cleanly reframed as 深层抗压罩
 	_record("ui", str(Outfit.LABEL.get("bit", "")) == "深层抗压罩", "Protection 'bit' reframed cleanly as 深层抗压罩")
+
+	# 8. Round-5: Depth-scaled Boss HP (Endurance.pool) & BossOxygen formal textures
+	var s5_boss_hp := Endurance.pool(2731)
+	_record("logic", s5_boss_hp >= 7500 and s5_boss_hp <= 10000,
+		"Endurance.pool(2731) yields challenging depth-scaled S5 Sanctum Boss HP (%d in [7500, 10000])" % s5_boss_hp)
+	_record("visual", BossOxygen != null and BossOxygen.TEX_BUBBLE != null and BossOxygen.TEX_VENT != null and float(BossOxygen.O2_REFILL) > 0.0,
+		"BossOxygen loads cleanly with non-null formal TEX_BUBBLE & TEX_VENT textures (O2_REFILL=%.0fs)" % float(BossOxygen.O2_REFILL))
+
+	# 9. Round-5: Retry-safe fragile cargo shatter (stage -> 0, item.done == false) & bit Lv7 non-softlock via story_s4_sanctum
+	var de := DepthEvents.new()
+	de.setup(null, {})
+	var cargo_item: Dictionary = {}
+	for ev_item in de.nodes:
+		if str(ev_item.get("id", "")) == "cargo":
+			cargo_item = ev_item
+			break
+	var cargo_retry_ok := false
+	if not cargo_item.is_empty():
+		var md := MockEventDive.new()
+		md.actor = md.center_of(DepthEvents.cell(cargo_item))
+		md.hp = 60.0
+		md.firing = 1.0
+		md.suspended = true
+		de.current = cargo_item
+		de.task = {
+			"id": "cargo", "stage": 1, "hp": 100.0, "low": 0.0,
+			"age": 1.0, "heat": 0.0, "a": 1, "b": 2, "reach": 17,
+			"shell_max": 3, "shell": 3, "grace": 0.0,
+		}
+		de.tick(md, 0.05)
+		var cracked_once := int(de.task.get("shell", -1)) == 2 and float(de.task.get("grace", 0.0)) > 0.0 and int(de.task.get("stage", -1)) == 1
+		de.tick(md, 1.2)
+		de.tick(md, 0.05)
+		var cracked_twice := int(de.task.get("shell", -1)) == 1 and int(de.task.get("stage", -1)) == 1
+		de.tick(md, 1.2)
+		de.tick(md, 0.05)
+		cargo_retry_ok = cracked_once and cracked_twice and int(de.task.get("stage", -1)) == 0 and (not bool(cargo_item.get("done", false))) and (not Game.s.world.get("expeditions", {}).has("cargo"))
+	_record("logic", cargo_retry_ok, "DepthEvents fragile cargo 3-pip shell cracks (3->2->1) with grace and shatters to stage=0 keeping item.done=false")
+	var bit7_locked := not Inlays.bit_hint(Game.s, 7).is_empty()
+	Game.s.get_or_add("story_quests", {})["story_s4_sanctum"] = 1
+	var bit7_unlocked_via_story := Inlays.bit_hint(Game.s, 7).is_empty()
+	_record("logic", bit7_locked and bit7_unlocked_via_story,
+		"Inlays.bit_hint(7) unlocks cleanly via story_s4_sanctum (bit Lv7 never soft-locked by fragile egg)")
+
 
 
 # ==============================================================================

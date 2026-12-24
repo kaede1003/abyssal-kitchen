@@ -29,9 +29,19 @@ const METHODS:=[
 	"开火烧红后停火，冷却到金区压印。",
 	"从蛹心向两侧开掘，分三处取样。"]
 const Catalog=preload("res://game/core/catalog.gd")
+const CARGO_SHELL_MAX:=3
+const CARGO_SHELL_GRACE:=1.0
+const CARGO_MIN_RUN:=17
+const CARGO_MAX_RUN:=20
 var task:Dictionary={}
 var current:Dictionary={}
 var nodes:Array=[]
+var _fail_counts:Dictionary={}
+var _last_reach:Dictionary={}
+
+
+func _cargo_shell_cap()->int:
+	return CARGO_SHELL_MAX+(1 if int(_fail_counts.get("cargo",0))>=2 else 0)
 
 
 static func entries(s:Dictionary)->Array:
@@ -106,6 +116,8 @@ func setup(_d,save:Dictionary)->void:
 	nodes=entries(Game.s)
 	task={}
 	current={}
+	_fail_counts={}
+	_last_reach={}
 	if save.is_empty():return
 	for item in nodes:
 		if not item.done and item.id==save.get("id",""):
@@ -120,6 +132,16 @@ func setup(_d,save:Dictionary)->void:
 				if save.stage>(1 if item.id=="cargo" else 0):return
 			current=item
 			task=save.duplicate(true)
+			if task.has("reach"):
+				_last_reach[item.id]=int(task.reach)
+			if item.id=="cargo":
+				if float(task.low)>200.0 or float(task.low)<0.0:
+					task.low=0.0
+				if task.has("reach"):
+					var smax:int=clampi(int(task.get("shell_max",CARGO_SHELL_MAX)),1,6)
+					task["shell_max"]=smax
+					task["shell"]=clampi(int(task.get("shell",smax)),1,smax)
+					task["grace"]=clampf(float(task.get("grace",0.0)),0.0,5.0)
 			if item.id=="tune":
 				var s_arr:Variant=task.get("seals",null)
 				if not (s_arr is Array) or s_arr.size()!=3:
@@ -150,9 +172,20 @@ func _station(d,click:Vector2)->Dictionary:
 	return {}
 
 
-func _begin(d,item:Dictionary)->void:
+func _cargo_remote_cell(d,item:Dictionary)->Vector2i:
+	if item.is_empty() or item.id!="cargo" or not Game.s.world.get("atlas",{}).get("crosscut",false):
+		return d.NONE
+	var reach:int=int(_last_reach.get("cargo",0))
+	if reach==0:
+		reach=Paths.branch(d.cave,cell(item),CARGO_MIN_RUN,CARGO_MAX_RUN)
+		if reach!=0:_last_reach["cargo"]=reach
+	if reach==0:return d.NONE
+	return cell(item)+Vector2i(reach,0)
+
+
+func _begin(d,item:Dictionary,preset_reach:=0)->void:
 	current=item
-	task={"id":item.id,"stage":0,"hp":d.hp,"low":d.actor.y,"age":0.,"heat":0.,
+	task={"id":item.id,"stage":0,"hp":d.hp,"low":0.0,"age":0.,"heat":0.,
 		"a":1+posmod(item.variant,3),"b":1+posmod(item.variant+1,3)}
 	if item.id=="tune":
 		task.seals=[0,0,0]
@@ -170,17 +203,31 @@ func _begin(d,item:Dictionary)->void:
 		task.a=2
 		task.b=3
 	if item.id in ["cargo","lens"] and Game.s.world.get("atlas",{}).get("crosscut",false):
-		var width:=Paths.branch(d.cave,cell(item))
-		if width:task.reach=width
+		var width:int=preset_reach if preset_reach!=0 else (Paths.branch(d.cave,cell(item),CARGO_MIN_RUN,CARGO_MAX_RUN) if item.id=="cargo" else Paths.branch(d.cave,cell(item)))
+		if width:
+			task.reach=width
+			_last_reach[item.id]=width
+			if item.id=="cargo":
+				var smax:=_cargo_shell_cap()
+				task["shell_max"]=smax
+				task["shell"]=smax
+				task["grace"]=0.0
 	d.view.ring(d.center_of(cell(item)),Art.TINT[item.kind],27,.45)
 	Sound.fx("seal")
-	d.hint(item.title+"   "+item.clue,3.1)
+	if item.id=="cargo" and not task.has("reach") and int(_fail_counts.get("cargo",0))>=2:
+		d.hint("已稳固冰卵护托 · 再次尝试更不易碎裂",3.1)
+	else:
+		d.hint(item.title+"   "+item.clue,3.1)
 
 
 func _lose(d,reason:String)->void:
+	if not task.is_empty():
+		var failed_id:=str(task.get("id",""))
+		if not failed_id.is_empty():
+			_fail_counts[failed_id]=int(_fail_counts.get(failed_id,0))+1
 	current={}
 	task={}
-	d.hint(reason+"  ·  可原地重试",1.75)
+	d.hint(reason+" · 可原地按 E 再次挑战",2.4)
 	Sound.fx("deny")
 
 
@@ -289,10 +336,17 @@ func _operate(d,far:bool)->void:
 		if not far or task.stage:
 			d.hint(current.clue,2.)
 			return
-		task.low=d.actor.y
+		var smax:=_cargo_shell_cap()
+		task.low=0.0
 		task.hp=d.hp
+		task["shell_max"]=smax
+		task["shell"]=smax
+		task["grace"]=0.0
 		_stamp(d,d.center_of(remote()))
-		d.hint(L10n.t("冰卵入舱，回井收绳"),1.6)
+		if int(_fail_counts.get("cargo",0))>=2:
+			d.hint(L10n.t("已稳固冰卵护托 · 再次尝试更不易碎裂"),2.8)
+		else:
+			d.hint(L10n.t("冰卵入舱，回井收绳"),1.6)
 		return
 	if far:task.b=(task.b+1)%4
 	else:
@@ -327,7 +381,16 @@ func use(d,pointer:=Vector2.INF)->bool:
 		_operate(d,true)
 		return true
 	var item:=_station(d,pointer)
-	if item.is_empty():return false
+	if item.is_empty():
+		if task.is_empty() and Game.s.world.get("atlas",{}).get("crosscut",false):
+			for cand:Dictionary in nodes:
+				if cand.done or cand.id!="cargo":continue
+				var nest:=_cargo_remote_cell(d,cand)
+				if nest!=d.NONE and _reachable(d,nest,pointer,33.0):
+					_begin(d,cand,int(_last_reach.get("cargo",0)))
+					if task.has("reach"):_operate(d,true)
+					return true
+		return false
 	if task.is_empty():_begin(d,item)
 	elif task.id==item.id and task.has("reach"):_operate(d,false)
 	elif task.id==item.id:_answer(d,d.center_of(cell(item)))
@@ -347,6 +410,12 @@ func tip(d,pointer:Vector2)->String:
 				return "潮音机关印 %d   靠近按 E 或点击激活" % (i+1)
 	if task.has("reach") and _visible(d,remote()) and pointer.distance_to(d.center_of(remote()))<=13:
 		return current.title+"   "+L10n.t("点击或按 E")+"\n"+current.clue
+	if task.is_empty() and Game.s.world.get("atlas",{}).get("crosscut",false):
+		for cand:Dictionary in nodes:
+			if cand.done or cand.id!="cargo":continue
+			var nest:=_cargo_remote_cell(d,cand)
+			if nest!=d.NONE and _visible(d,nest) and pointer.distance_to(d.center_of(nest))<=13:
+				return cand.title+"   "+L10n.t("点击或按 E")+"\n"+cand.clue
 	if task.get("id")=="fossil":
 		var spot:=fossil()
 		if _visible(d,spot) and pointer.distance_to(d.center_of(spot))<=12:
@@ -375,7 +444,8 @@ func tick(d,dt:float)->void:
 		# outlying instrument and the return ascent all belong to one job.
 		var edge:Vector2=d.center_of(remote())
 		var nearest:=Geometry2D.get_closest_point_to_segment(d.actor,p,edge)
-		if d.actor.distance_to(nearest)>220.:
+		var leash:=280.0 if task.id=="cargo" else 220.0
+		if d.actor.distance_to(nearest)>leash:
 			_lose(d,"离开了现场")
 			return
 		if task.id=="lens":
@@ -392,17 +462,54 @@ func tick(d,dt:float)->void:
 			elif d.actor.y<=1 and d.climbing:_finish(d)
 		"cargo":
 			var fracture:bool=d.suspended if current.variant&1 else d.firing>0
-			task.low=minf(float(task.low),d.actor.y)
-			if fracture or d.hp+.01<task.hp or d.actor.y-task.low>62:
-				if task.has("reach"):
-					task.stage=0
-					d.view.burst(d.actor,Art.TINT[current.kind],14,41.)
-					Sound.fx("deny")
-					d.hint(L10n.t("冰卵碎裂，回冰巢重取"),1.8)
-				else:_lose(d,"冰卵裂开了")
-			elif delta.y<= -160 and (not task.has("reach") or absf(delta.x)<=27.):_finish(d)
+			var drop_margin:=100.0 if int(_fail_counts.get("cargo",0))>=2 else 76.0
+			var heavy_fall:=false
+			if d.suspended or d.rope.taut or d.wet() or d.climbing:
+				task.low=0.0
+			elif not d.grounded:
+				task.low=maxf(float(task.low),float(d.fall_distance))
+			else:
+				heavy_fall=float(task.low)>drop_margin
+				task.low=0.0
+			if d.hp>float(task.hp):task.hp=d.hp
+			var hit_dmg:bool=d.hp+.01<float(task.hp)
+			var shock:bool=fracture or hit_dmg or heavy_fall
+			if task.has("reach"):
+				var grace:=maxf(0.0,float(task.get("grace",0.0))-dt)
+				task["grace"]=grace
+				if grace>0.0:
+					task.hp=d.hp
+				elif shock:
+					var smax:int=int(task.get("shell_max",_cargo_shell_cap()))
+					var left:int=int(task.get("shell",smax))-1
+					task.hp=d.hp
+					task.low=0.0
+					if left>0:
+						task["shell"]=left
+						task["grace"]=CARGO_SHELL_GRACE
+						d.view.burst(d.actor,Art.TINT[current.kind],8,28.)
+						Sound.fx("break")
+						d.hint("%s (%d/%d)" % [L10n.t("冰卵护壳受损"),left,smax],1.9)
+					else:
+						_fail_counts["cargo"]=int(_fail_counts.get("cargo",0))+1
+						var next_max:=_cargo_shell_cap()
+						task.stage=0
+						task["shell_max"]=next_max
+						task["shell"]=next_max
+						task["grace"]=0.0
+						d.view.burst(d.actor,Art.TINT[current.kind],14,41.)
+						Sound.fx("deny")
+						d.hint(L10n.t("冰卵碎裂 · 回到冰巢可无限次重取挑战"),2.4)
+				if task.stage>0 and delta.y<= -160.0 and absf(delta.x)<=44.0:
+					_finish(d)
+			else:
+				if shock:_lose(d,"冰卵裂开了")
+				elif delta.y<= -160.0:_finish(d)
 		"pollinate":
 			if d.firing>0 or d.drill_cell!=d.NONE:
+				if task.stage>0 or float(task.heat)>0.15:
+					_fail_counts["pollinate"]=int(_fail_counts.get("pollinate",0))+1
+					d.hint("月翼受惊 · 停火即可重新吸引",1.8)
 				task.stage=0
 				task.heat=0.
 			elif task.stage==1:

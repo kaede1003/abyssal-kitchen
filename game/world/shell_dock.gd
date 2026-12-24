@@ -48,15 +48,15 @@ static func paint(c: CanvasItem, p: Vector2, item, focus: String) -> void:
 	for i in 2:
 		var box := Rect2(p + Vector2(81*i,0),Vector2(204 if i else 79,46))
 		var hot := focus == ("conch_target" if i else "conch")
-		Dial.cut(c, box, Color("ffc365") if hot else Color("517a90"), 9)
-		Dial.cut(c, box.grow(-2), Color("20394ef5") if hot else Color("081427e8"), 8)
+		Dial.cut(c, box, Color("b06012") if hot else Color("7d5830"), 9)
+		Dial.cut(c, box.grow(-2), Color("f8eccbf5") if hot else Color("f4e6c7ee"), 8)
 	for y in PIXELS.size():
 		for x in PIXELS[y].length():
 			var ch: String = PIXELS[y][x]
 			if ch != " ":
-				c.draw_rect(Rect2(p+Vector2(6+2*x,9+2*y),Vector2(2,2)),GLASS[ch] if n else Color("5d7788"))
-	Dial.readout(c,p+Vector2(50,24),str(n),21,Dial.WHITE if n else Dial.FG)
-	Dial.readout(c,p+Vector2(68,12),"4",12,Dial.FG)
+				c.draw_rect(Rect2(p+Vector2(6+2*x,9+2*y),Vector2(2,2)),GLASS[ch] if n else Color("9c8668"))
+	Dial.readout(c,p+Vector2(50,24),str(n),21,Color("2b1b0e") if n else Color("8a7054"))
+	Dial.readout(c,p+Vector2(68,12),"4",12,Color("61482f"))
 	var id := "B%03d" % int(Game.s.get("tide_target",1))
 	var icon := Art.texture(id)
 	if icon:
@@ -67,6 +67,6 @@ static func paint(c: CanvasItem, p: Vector2, item, focus: String) -> void:
 	var px := 17 if lines.size()==1 else 13
 	for line in lines:px=mini(px,L10n.fit(UI.FONT,line,117,px,10))
 	for i in lines.size():
-		Dial.readout(c,p+Vector2(189,23 if lines.size()==1 else 15+16*i),lines[i],px,Dial.WHITE)
-	Dial.readout(c,p+Vector2(272,12),"5",12,Dial.FG)
-	c.draw_polyline(PackedVector2Array([p+Vector2(261,20),p+Vector2(266,25),p+Vector2(261,30)]),Dial.WARM,2.)
+		Dial.readout(c,p+Vector2(189,23 if lines.size()==1 else 15+16*i),lines[i],px,Color("2b1b0e"))
+	Dial.readout(c,p+Vector2(272,12),"5",12,Color("61482f"))
+	c.draw_polyline(PackedVector2Array([p+Vector2(261,20),p+Vector2(266,25),p+Vector2(261,30)]),Color("9a520d"),2.)

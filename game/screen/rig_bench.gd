@@ -10,7 +10,7 @@ const UI=preload("res://game/ui/ui.gd")
 const Dial=preload("res://game/ui/instruments.gd")
 const STATS:=["横向钻速","绳索延长","百米以下额外耗氧"]
 const STAGES:=["未安装","Ⅰ","Ⅱ"]
-const TINT:=[Ink.Gold,Ink.Aqua,Color("a9ccff")]
+const TINT:=[Ink.Gold,Ink.Aqua,Color("3c5e8a")]
 var selected:=0
 var panel:Control
 var hub:Control
@@ -72,9 +72,9 @@ func _refresh()->void:
 	var level:=Rig.rank(s,selected)
 	var charge:=Rig.power(s)
 	var tint:Color=TINT[selected]
-	Ink.backplate(panel,Rect2(46,24,1348,86),.90,false)
-	Ink.backplate(panel,Rect2(46,126,446,646),.90)
-	Ink.backplate(panel,Rect2(860,126,534,646),.90)
+	Ink.backplate(panel,Rect2(46,24,1348,86),.94,false)
+	Ink.backplate(panel,Rect2(46,126,446,646),.95)
+	Ink.backplate(panel,Rect2(860,126,534,646),.95)
 	UI.icon(panel,Rig.ICONS[selected],Vector2(678,364),13.)
 	L.label(panel,"深井改装",78,29,363,70,35,Ink.Gold)
 	for i in 4:
@@ -133,22 +133,22 @@ func _branch(b:Button,i:int)->void:
 	var tint:Color=TINT[i]
 	var s:=Game.s
 	var lv:=Rig.rank(s,i)
-	var tone:=tint if chosen or hot else Ink.Fog
+	var tone:=tint if chosen or hot else Ink.White
 	var card:=Rect2(2,2,b.size.x-4,b.size.y-4)
-	var bg:=Color("1b334ce8") if chosen else (Color("14283fd4") if hot else Color("0d1c2eb8"))
-	var rim:=tint if chosen else (Color("7bc0d299") if hot else Color("3b5c7066"))
+	var bg:=Color("fff6e3fa") if chosen else (Color("f5e8cbf2") if hot else Color("eddcb9e8"))
+	var rim:=tint if chosen else (Color("9a6f3dcc") if hot else Color("7d583066"))
 	var st:=UI.box(bg,rim,11,2 if chosen else 1)
 	st.anti_aliasing=true
 	st.corner_detail=6
 	b.draw_style_box(st,card)
 	if chosen:
 		b.draw_rect(Rect2(4,12,4,b.size.y-24),tint)
-		L._glow(b,Vector2(50,63),54,Color(tint,.24))
+		L._glow(b,Vector2(50,63),48,Color(tint,.18))
 	UI.Cast.item(b,Vector2(52,63),Rig.ICONS[i],4.8 if chosen else 4.2)
 	Ink.text(b,Vector2(104,54),Rig.NAMES[i],24,tone,234)
-	Ink.text(b,Vector2(104,88),STATS[i],18,L.BLUE,230)
+	Ink.text(b,Vector2(104,88),STATS[i],18,Ink.Fog,230)
 	for n in 2:
-		L._diamond(b,Vector2(347+20*n,46),7,tint if lv>n else Color("344f67"))
+		L._diamond(b,Vector2(347+20*n,46),7,tint if lv>n else Color("cbb48a"))
 	if Rig.power(s)==i:UI.Cast.item(b,Vector2(358,82),"crystal",2.5)
 
 
@@ -161,14 +161,14 @@ func _process(delta:float)->void:
 func _draw_hub()->void:
 	var c:=Vector2(678,379)
 	var tint:Color=TINT[selected]
-	L._glow(hub,c,279,Color(tint,.14))
-	hub.draw_circle(c,151,Color("0a1523cf"))
-	hub.draw_arc(c,155,0,TAU,160,Color(tint,.45),1.7,true)
+	L._glow(hub,c,260,Color("1a110977"))
+	hub.draw_circle(c,151,Color("f4e6c7f2"),true,-1,true)
+	hub.draw_arc(c,155,0,TAU,160,Color("7d5830dd"),2.2,true)
 	for j in 60:
 		var axis:=Vector2.from_angle(TAU*j/60.)
-		hub.draw_line(c+axis*161,c+axis*(173 if j%5==0 else 165),Color(tint,.64 if j%5==0 else .32),2,true)
+		hub.draw_line(c+axis*161,c+axis*(173 if j%5==0 else 165),Color(tint,.72 if j%5==0 else .38),2,true)
 	for j in 3:
 		var a:=clock*.32+j*TAU/3.
-		hub.draw_arc(c,144,a,a+.84,36,Color(tint,.7),3,true)
+		hub.draw_arc(c,144,a,a+.84,36,Color(tint,.78),3,true)
 		L._diamond(hub,c+Vector2.from_angle(a+.84)*144,4,tint)
 	Ink.text(hub,c+Vector2(-110,96),STAGES[Rig.rank(Game.s,selected)],22,tint,220,UI.CENTER)

@@ -5,10 +5,10 @@ const UI = preload("res://game/ui/ui.gd")
 const Ink = preload("res://game/ui/breeze.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Dial = preload("res://game/ui/instruments.gd")
-const BLUE := Color("90b8d1")
-const SHADOW := Color("071024")
-const DARK := Color("091224")
-const SOFT := Color("cce3ff2d")
+const BLUE := Color("4f6473")
+const SHADOW := Color("1a1109")
+const DARK := Color("21160d")
+const SOFT := Color("7d5a3444")
 
 
 static func number(value: float) -> String:
@@ -36,8 +36,8 @@ static func _edge(host: Control, width: float, right: bool) -> void:
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0,.26,.43,.54,.66,.77,.88,1])
 	ramp.colors = PackedColorArray([
-		Color(SHADOW,.985),Color(DARK,.967),Color(DARK,.925),Color(DARK,.835),
-		Color(DARK,.56),Color(DARK,.205),Color(DARK,.052),Color(DARK,0)])
+		Color(SHADOW,.84),Color(DARK,.78),Color(DARK,.68),Color(DARK,.54),
+		Color(DARK,.34),Color(DARK,.14),Color(DARK,.04),Color(DARK,0)])
 	var gradient := GradientTexture2D.new()
 	gradient.width = 192
 	gradient.height = 2
@@ -55,8 +55,8 @@ static func shade(host: Control, left: float, right: float, cover := .15) -> voi
 	UI.swatch(host,UI.RECT,Color(SHADOW,cover))
 	_edge(host,left,false)
 	_edge(host,right,true)
-	Ink.tint(host,Rect2(0,0,1440,240),Color("080d20f2"))
-	Ink.tint(host,Rect2(0,569,1440,241),Color("070c20e0"),true)
+	Ink.tint(host,Rect2(0,0,1440,240),Color("1d130ac8"))
+	Ink.tint(host,Rect2(0,569,1440,241),Color("1a1109bc"),true)
 
 
 static func appear(node: Control, offset: Vector2, duration := .18) -> void:
@@ -70,7 +70,7 @@ static func appear(node: Control, offset: Vector2, duration := .18) -> void:
 static func enable(button: Button, on: bool) -> Button:
 	button.disabled = not on
 	if not on:
-		button.modulate = Color("abc0d9a0")
+		button.modulate = Color("c9b89ba8")
 		button.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	return button
 
@@ -82,14 +82,14 @@ static func action(host: Control, key: String, rect: Rect2, icon: String, captio
 		button = Ink.main(host,rect,icon,caption,call,hint)
 	else:
 		button = Ink.key(host,rect,Callable(),hint,func(b):
-			var st := UI.box(Color("0d1928c0"),Color("45617866"),11,1)
+			var st := UI.box(Color("dfd0b3d4"),Color("9c815c88"),10,1)
 			st.anti_aliasing = true
 			st.corner_detail = 6
 			b.draw_style_box(st,Rect2(2,5,b.size.x-4,b.size.y-10))
 			var grip := Vector2(28,b.size.y*0.5)
-			b.draw_arc(grip-Vector2(0,4),5.5,PI,TAU,13,BLUE,2.6,true)
-			b.draw_rect(Rect2(grip-Vector2(7.5,2.5),Vector2(15,13)),BLUE)
-			b.draw_circle(grip+Vector2(0,3.5),2,SHADOW)
+			b.draw_arc(grip-Vector2(0,4),5.5,PI,TAU,13,Color("7d5a34"),2.6,true)
+			b.draw_rect(Rect2(grip-Vector2(7.5,2.5),Vector2(15,13)),Color("7d5a34"))
+			b.draw_circle(grip+Vector2(0,3.5),2,Color("dfd0b3"))
 			Ink.text(b,Vector2(48,b.size.y*0.5+8),caption,21,Ink.Fog,b.size.x-62,UI.CENTER,false)
 		)
 		button.disabled = true
@@ -104,9 +104,9 @@ static func link(host: Control, key: String, rect: Rect2, icon: String, caption:
 		var hot: bool = b.is_hovered() and not b.disabled
 		var dy := 1.0 if b.button_pressed else 0.0
 		var card := Rect2(0,4,b.size.x,b.size.y-8)
-		var bg := Color("1c344de8") if hot else Color("132336aa")
-		var rim := Color(tint,0.75) if hot else Color.TRANSPARENT
-		b.draw_style_box(UI.box(bg,rim,9,1 if hot else 0),card)
+		var bg := Color("efe0baf0") if hot else Color("f7edd6c8")
+		var rim := Color(tint,0.78) if hot else Color("9e7a4e55")
+		b.draw_style_box(UI.box(bg,rim,9,2 if hot else 1),card)
 		var mid := Vector2(24,b.size.y*.5+dy)
 		if not icon.is_empty():
 			Cast.item(b,mid,icon,2.75 if hot else 2.55)
@@ -145,9 +145,9 @@ static func tab(host: Control, rect: Rect2, icon: String, title: String, click: 
 		var hot: bool = b.is_hovered()
 		var dy := 1 if b.button_pressed else (-1 if hot else 0)
 		var card := Rect2(2,4,b.size.x-4,b.size.y-8)
-		var bg := Color("1c3550f0") if chosen else (Color("172c44d8") if hot else Color("12213480"))
-		var rim := Color("e6b868aa") if chosen else (Color("78b2c466") if hot else Color.TRANSPARENT)
-		b.draw_style_box(UI.box(bg,rim,9,1 if (chosen or hot) else 0),card)
+		var bg := Color("f8efd9f8") if chosen else (Color("efe0bae6") if hot else Color("e7d6b3b8"))
+		var rim := Color("9a520d") if chosen else (Color("7d583088") if hot else Color("8f6d4544"))
+		b.draw_style_box(UI.box(bg,rim,9,2 if chosen else 1),card)
 		var mid: float = b.size.y*.5+dy
 		var tone := Ink.Gold if chosen or hot else Ink.Fog
 		Cast.item(b,Vector2(27,mid),icon,3.05 if chosen else 2.75)
@@ -165,15 +165,15 @@ static func row(host: Control, rect: Rect2, id: String, title: String, value: St
 		var hot: bool = b.is_hovered()
 		var dy := 1 if b.button_pressed else (-1 if hot else 0)
 		var card := Rect2(4,3,b.size.x-8,b.size.y-6)
-		var bg := Color("1b344ee8") if chosen else (Color("152a40d4") if hot else Color("101e3088"))
-		var rim := Color("e6b86899") if chosen else (Color("6eaec466") if hot else Color.TRANSPARENT)
-		b.draw_style_box(UI.box(bg,rim,9,1 if (chosen or hot) else 0),card)
+		var bg := Color("f8efd9f8") if chosen else (Color("f2e3c3ea") if hot else Color("ebd9b7bf"))
+		var rim := Color("9a520d") if chosen else (Color("8f683d88") if hot else Color("8f6d453d"))
+		b.draw_style_box(UI.box(bg,rim,9,2 if chosen else 1),card)
 		if chosen:
-			b.draw_rect(Rect2(6,10,3,b.size.y-20),Ink.Gold)
+			b.draw_rect(Rect2(6,10,3.5,b.size.y-20),Ink.Gold)
 		var mid: float = floorf(b.size.y*.5)+dy
 		var tone := Ink.Gold if chosen else (Ink.White if hot else Ink.Fog)
 		if hot or chosen:
-			_glow(b,Vector2(42,mid),34,Color("46e3e83d") if not chosen else Color("ffb85455"))
+			_glow(b,Vector2(42,mid),34,Color("16695e22") if not chosen else Color("d88f2a33"))
 		Cast.item(b,Vector2(42,mid),id,3.75 if chosen or hot else 3.25)
 		Ink.text(b,Vector2(84,mid+8),title,22,tone,138 if equipped else 160)
 		if equipped:
@@ -192,18 +192,18 @@ static func token(host: Control, box: Rect2, id: String, caption: String, count:
 		var hot: bool = b.is_hovered()
 		var dy := 1 if b.button_pressed else (-2 if hot else 0)
 		var card := Rect2(4,4,b.size.x-8,b.size.y-8)
-		var bg := Color("1c354ee8") if chosen else (Color("152a40d4") if hot else Color("11203298"))
-		var rim := Color("e6b868aa") if chosen else (Color("6eaec466") if hot else Color.TRANSPARENT)
-		b.draw_style_box(UI.box(bg,rim,10,1 if (chosen or hot) else 0),card)
+		var bg := Color("f8efd9f8") if chosen else (Color("f2e3c3ea") if hot else Color("ebd9b7c8"))
+		var rim := Color("9a520d") if chosen else (Color("8f683d88") if hot else Color("8f6d4544"))
+		b.draw_style_box(UI.box(bg,rim,10,2 if chosen else 1),card)
 		var c := Vector2(b.size.x*.5,b.size.y*.40+dy)
 		var gear := count>=0
 		var p := c-Vector2(18 if gear else 0,0)
 		if chosen or hot:
-			_glow(b,c,44,Color("f5ab5a44") if chosen else Color("88e5ed38"))
+			_glow(b,c,44,Color("d88f2a30") if chosen else Color("16695e20"))
 		if owned or hot or chosen:
 			Cast.item(b,p,id,4.6 if hot or chosen else 4.1)
 		else:
-			Cast.item(b,p,id,3.8,Color("90a9c7a8"))
+			Cast.item(b,p,id,3.8,Color("8a7459a8"))
 		if gear:
 			Ink.text(b,Vector2(c.x+16,c.y+10),str(count),19,Ink.White if owned else BLUE,b.size.x*.5-22)
 		var tint := Ink.Gold if chosen or hot else (Ink.White if owned else BLUE)
@@ -229,13 +229,13 @@ class Display extends Control:
 	func _draw() -> void:
 		var c := size*.5
 		var bob := roundf(sin(time*2.56)*2)
-		for i in range(20,0,-1):
-			draw_circle(c,3.5*i,Color("4ae5e904"))
+		for i in range(16,0,-1):
+			draw_circle(c,3.5*i,Color("9a520d08"))
 		for i in 3:
 			var angle := time*.16+i*TAU/3
-			draw_arc(c,53,angle,angle+1.39,23,Color("70dcde72"),1.7,true)
+			draw_arc(c,53,angle,angle+1.39,23,Color("7d583088"),1.7,true)
 			var dot := c+Vector2.from_angle(angle)*53
-			draw_circle(dot,2,Ink.Aqua)
+			draw_circle(dot,2.3,Ink.Aqua)
 		Cast.item(self,c+Vector2(0,bob),symbol,6.26)
 
 

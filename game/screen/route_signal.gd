@@ -6,7 +6,7 @@ const UI=preload("res://game/ui/ui.gd")
 const Breeze=preload("res://game/ui/breeze.gd")
 const Light=preload("res://game/ui/chart_light.gd")
 const RECT:=Rect2(403,12,615,68)
-const TINT:=[Color("ffbd68"),Color("76e9e5"),Color("c8adff")]
+const TINT:=[Color("9a520d"),Color("16695e"),Color("6b4294")]
 const CREW:=["mole","pilot","robot"]
 const KEYS:=[KEY_Q,KEY_E,KEY_X]
 var ticket:Dictionary={}
@@ -66,9 +66,9 @@ func on_key(event:InputEventKey)->bool:
 
 static func _seal(c:CanvasItem,origin:Vector2,who:int,t:float)->void:
 	var tone:Color=TINT[who]
-	Light.haze(c,origin,Vector2(41,36),Color(tone,.21))
-	c.draw_circle(origin,27,Color("071420"))
-	c.draw_arc(origin,27,.17,TAU-.17,48,Color(tone,.78),2,true)
+	Light.haze(c,origin,Vector2(41,36),Color(tone,.16))
+	c.draw_circle(origin,27,Color("faf1dc"))
+	c.draw_arc(origin,27,.17,TAU-.17,48,Color(tone,.85),2,true)
 	UI.Cast.guest(c,origin+Vector2(0,23),t,CREW[who],1,"idle",2.17)
 	for j in 3:
 		var h:=3.0+9.0*absf(sin(t*5.3+j*1.7))
@@ -109,7 +109,7 @@ func _pair(b:Button,i:int)->void:
 	var tone:Color=TINT[ticket.kind]
 	var y:=29.0+(2 if b.button_pressed else (-1 if hot else 0))
 	if hot:
-		Light.haze(b,Vector2(94,y),Vector2(103,36),Color(tone,.24))
+		Light.haze(b,Vector2(94,y),Vector2(103,36),Color(tone,.18))
 		b.draw_line(Vector2(12,53),Vector2(175,53),tone,2)
 	UI.Cast.item(b,Vector2(24,y),q.give,2.65)
 	UI.Cast.item(b,Vector2(118,y),q.gain,2.65)
@@ -127,7 +127,7 @@ static func preview(c:CanvasItem,s:Dictionary,destination:int)->void:
 	if e.is_empty():return
 	var tone:Color=TINT[e.kind]
 	var pt:=RECT.get_center()
-	Light.haze(c,pt,Vector2(292,58),Color("071425e8"))
+	Light.plate(c,RECT,true)
 	var title:String=Contact.SIGNALS[e.kind].name
 	Breeze.text(c,pt+Vector2(-205,8),"航线来讯",19,Light.FOG,95)
 	Breeze.text(c,pt+Vector2(-104,8),title,21,tone,100)

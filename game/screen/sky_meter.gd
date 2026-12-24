@@ -4,8 +4,8 @@ extends Node
 const UI=preload("res://game/ui/ui.gd")
 const B=preload("res://game/ui/breeze.gd")
 const PlanetSky=preload("res://game/core/planet_sky.gd")
-const PALETTE:=[Color("bae6fe"),Color("ffbf7c"),Color("81cfff"),Color("ccf4ff"),
-	Color("61dfdc"),Color("d1b2ff"),Color("d4ed90"),Color("ffaa7e")]
+const PALETTE:=[Color("1f5d7a"),Color("9a520d"),Color("24577d"),Color("256873"),
+	Color("16695e"),Color("673b82"),Color("45681c"),Color("a83b24")]
 # Highlight / body / shadow runs for the eight quieter fronts.
 # The moon above still tells the time when a night sky clears.
 const QUIET:=[
@@ -17,8 +17,8 @@ const QUIET:=[
 	"..........h/..........h/...m.....hhh/..mmm..hhhhh.hh/...m.....hhh/..........h/......m...h/....mmmmm/.....mmm/......m",
 	".........hhh/.......hm...h/...hh.hh...hh/..h..h...hmmm/.....mm.mmd/..mmmmmmmmmmm/.m...........m/.....ddddddd/..ddd.......d",
 	".......h/......hh/.....hmm/.....hmmm...h/...h.hhhhmm.hh/..hmhh....hmmh/..hmh..h..hmmd/.dmhh.hhh.hmd/...mmhhhhmmd/....dddddd"]
-const EDGE:=Color("0c1b30")
-const RIM:=Color("517383")
+const EDGE:=Color("2b1b0e")
+const RIM:=Color("7d5830")
 var conditions:=""
 var stamp:=""
 var observed:Dictionary={}
@@ -79,17 +79,17 @@ func display(sky:Dictionary)->void:
 
 func draw_meter(b:Control)->void:
 	if observed.is_empty():return
-	b.draw_line(Vector2(0,11),Vector2(0,77),Color("83b1c65e"),1.)
+	b.draw_line(Vector2(0,11),Vector2(0,77),Color("7d583058"),1.)
 	var hue:Color=PALETTE[observed.id]
 	var sunlight:=twilight in ["黎明","黄昏"]
 	var moon:=twilight=="夜晚"
-	var color:=Color("badfff") if moon else Color("ffc68d") if sunlight else B.White
+	var color:=Color("2e4a70") if moon else Color("9a520d") if sunlight else B.White
 	UI.Cast.item(b,Vector2(27,24),"moon" if moon else "sun",2.45)
 	if sunlight:
-		b.draw_rect(Rect2(10,27,34,11),Color("102239"))
-		b.draw_rect(Rect2(11,27,32,2),Color("ffc878"))
-		b.draw_rect(Rect2(17,31,18,2),Color("ff9266"))
-		b.draw_rect(Rect2(26,35,11,2),Color("df6e64"))
+		b.draw_rect(Rect2(10,27,34,11),Color("f3e5c7"))
+		b.draw_rect(Rect2(11,27,32,2),Color("c97b28"))
+		b.draw_rect(Rect2(17,31,18,2),Color("b45828"))
+		b.draw_rect(Rect2(26,35,11,2),Color("9e3d28"))
 	B.text(b,Vector2(49,33),stamp,25,color,83)
 	_windsock(b,hue)
 	_symbol(b,int(observed.id),hue)
@@ -109,7 +109,7 @@ func _windsock(b:Control,col:Color)->void:
 		var x:=p.x+sign_x*(k*5+4)-2
 		var y:=p.y+1+k*(4-count)
 		var h:=maxi(3,9-2*k)
-		b.draw_rect(Rect2(x,y,5,h),bright if k%2==0 else B.White)
+		b.draw_rect(Rect2(x,y,5,h),bright if k%2==0 else Color("faf1dc"))
 
 
 # Paint a small native-pixel glyph rather than shrinking a whole sky plate.

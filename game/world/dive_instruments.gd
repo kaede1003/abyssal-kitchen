@@ -46,11 +46,11 @@ static func pin(c: CanvasItem, p: Vector2) -> void:
 static func scale_bar(c: CanvasItem, area: Rect2, ratio: float, tint: Color, ticks := 12) -> void:
 	var pitch := area.size.x / ticks
 	var h := area.size.y
-	cut(c, area.grow(2), BLACK, 3.0)
+	cut(c, area.grow(2), Color("24170e"), 3.0)
 	for i in ticks:
 		var amount := clampf(ratio * ticks - i, 0.0, 1.0)
 		var slot := Rect2((area.position + Vector2(i * pitch, 0)).round(), Vector2(pitch - 2, h))
-		c.draw_rect(slot, Color("263243"))
+		c.draw_rect(slot, Color("3c2c1f"))
 		if amount > 0.0:
 			slot.size.x = maxf(1.0, roundf(slot.size.x * amount))
 			c.draw_rect(slot, tint.darkened(0.29))
@@ -62,7 +62,7 @@ static func caption(c: CanvasItem, center: Vector2, text: String, px: int, tint 
 	text=L10n.t(text)
 	var w := UI.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var start := (center + Vector2(-w * 0.5, px * 0.35)).round()
-	if ink > 0:
+	if ink > 0 and tint.get_luminance() >= 0.45:
 		c.draw_string_outline(UI.FONT, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink, BLACK)
 	c.draw_string(UI.FONT, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
 
@@ -105,15 +105,16 @@ static func readout(c: CanvasItem, p: Vector2, text: String, px: int, tint := WH
 	var width := UI.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var dx := 0.5 if align == HORIZONTAL_ALIGNMENT_CENTER else (1.0 if align == HORIZONTAL_ALIGNMENT_RIGHT else 0.0)
 	var start := (p + Vector2(-width * dx, px * 0.35)).round()
-	c.draw_string_outline(UI.FONT, start + Vector2(0, 2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 6, Color("08122270"))
-	c.draw_string_outline(UI.FONT, start + Vector2(0, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 3, Color("0a132595"))
+	if tint.get_luminance() >= 0.45:
+		c.draw_string_outline(UI.FONT, start + Vector2(0, 2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 6, Color("140c0670"))
+		c.draw_string_outline(UI.FONT, start + Vector2(0, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 3, Color("1a100895"))
 	c.draw_string(UI.FONT, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
 
 
 static func portrait(c: CanvasItem, center: Vector2, skin: int, over: bool) -> void:
 	# Clean circular porthole medallion matching the live v2.3 ChefLive2D coat, hat, and visor!
 	var r := 39.0 if over else 37.0
-	shadow(c, center + Vector2(0, 4), Vector2(102, 96), Color("081224a4") if not over else Color("66dac756"))
+	shadow(c, center + Vector2(0, 4), Vector2(102, 96), Color("160e07a4") if not over else Color("d4923856"))
 	ChefLive2D.draw_portrait(c, center, r, skin, Color("f0c472") if over else Color("c99c58cc"), 2.2 if over else 1.8)
 
 
@@ -133,9 +134,9 @@ static func glass(c: CanvasItem, origin: Vector2, width: float, level: float, ti
 	var center := origin + Vector2(width * 0.5, 0)
 	var filled := roundf(width * clampf(level, 0.0, 1.0))
 	var height := 14.0 if over else 12.0
-	capsule(c, center + Vector2(0, 1.5), width + 4, height + 5, Color("050c19a8"))
-	capsule(c, center, width + 1, height + 1, Color("172638"))
-	capsule(c, center, width, height, Color("243449"))
+	capsule(c, center + Vector2(0, 1.5), width + 4, height + 5, Color("1a110960"))
+	capsule(c, center, width + 1, height + 1, Color("6e4e2d"))
+	capsule(c, center, width, height, Color("d8c39b"))
 	if filled > 0:
 		var position := origin + Vector2(filled * 0.5, 0)
 		capsule(c, position, filled, height, tint.darkened(0.24))
@@ -147,7 +148,7 @@ static func glass(c: CanvasItem, origin: Vector2, width: float, level: float, ti
 	# Subtle precision quarter ticks inside the gauge tube
 	for i in range(1, 4):
 		var tx := roundf(origin.x + width * float(i) * 0.25)
-		c.draw_line(Vector2(tx, origin.y - height * 0.42), Vector2(tx, origin.y + height * 0.42), Color("09142348"), 1.0)
+		c.draw_line(Vector2(tx, origin.y - height * 0.42), Vector2(tx, origin.y + height * 0.42), Color("3c281748"), 1.0)
 
 
 static func heart(c: CanvasItem, center: Vector2, tint := CORAL) -> void:
@@ -190,9 +191,9 @@ static func backing(c: CanvasItem, area: Rect2, radius := 19.0) -> void:
 		_outlines[area] = [body, edge, Transform2D(0, Vector2(0, 3.0)) * bottom,
 			Transform2D(0, Vector2(0, -1.6)) * bottom, top_arc]
 	var shape: Array = _outlines[area]
-	c.draw_polyline(shape[2], Color("03081696"), 5.0, true)
-	c.draw_colored_polygon(shape[0], Color("081526e2"))
-	c.draw_polyline(shape[1], Color("050c19e8"), 3.6, true)
-	c.draw_polyline(shape[1], Color("dfa958cc"), 1.8, true)
-	c.draw_polyline(shape[4], Color("fff0c458"), 1.4, true)
-	c.draw_polyline(shape[3], Color("7bd8e028"), 1.0, true)
+	c.draw_polyline(shape[2], Color("1a110988"), 5.0, true)
+	c.draw_colored_polygon(shape[0], Color("f4e6c7ee"))
+	c.draw_polyline(shape[1], Color("6e4e2de8"), 3.4, true)
+	c.draw_polyline(shape[1], Color("c9964ecc"), 1.5, true)
+	c.draw_polyline(shape[4], Color("fffaf070"), 1.4, true)
+	c.draw_polyline(shape[3], Color("7d583028"), 1.0, true)

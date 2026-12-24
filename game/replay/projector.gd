@@ -4,9 +4,9 @@ const Ink=preload("res://game/ui/breeze.gd")
 const L=preload("res://game/ui/ledger.gd")
 const Dial=preload("res://game/ui/instruments.gd")
 const Cast=preload("res://game/art/cast.gd")
-const DARK:=Color("0b1729")
-const BRASS:=Color("c47843")
-const STEEL:=Color("3b5974")
+const DARK:=Color("241307")
+const BRASS:=Color("b8803c")
+const STEEL:=Color("8b6b49")
 
 
 static func gear(c:CanvasItem,p:Vector2,r:float,angle:float,col:Color)->void:
@@ -15,7 +15,7 @@ static func gear(c:CanvasItem,p:Vector2,r:float,angle:float,col:Color)->void:
 	c.draw_circle(p+Vector2.UP*1.2,r-1,col,true,-1,true)
 	for j in 5:
 		c.draw_circle(p+Vector2.from_angle(angle+j*TAU/5.)*r*.60,r*.22,DARK,true,-1,true)
-	c.draw_circle(p,r*.16,Ink.White,true,-1,true)
+	c.draw_circle(p,r*.16,Ink.Ivory,true,-1,true)
 
 
 static func glyph(c:CanvasItem,key:String,p:Vector2,col:Color,scale:=1.)->void:
@@ -56,7 +56,7 @@ static func lens(c:CanvasItem,p:Vector2,t:float)->void:
 	Dial.badge(c,Rect2(p+Vector2(-22,-4),Vector2(40,25)),STEEL,4.)
 	gear(c,p+Vector2(-12,-11),13,-t*.57,Ink.Gold)
 	gear(c,p+Vector2(11,-10),10,-t*.63,Ink.Aqua)
-	for i in 3:c.draw_rect(Rect2(p+Vector2(-16+i*5,9),Vector2(2,7)),Ink.Fog)
+	for i in 3:c.draw_rect(Rect2(p+Vector2(-16+i*5,9),Vector2(2,7)),Ink.Ivory)
 	c.draw_circle(p+Vector2(10,10),3,Ink.Pink)
 
 
@@ -69,7 +69,7 @@ static func _horizon(c:CanvasItem,at:Vector2,w:int,depth:int,t:float,seed_id:int
 		c.draw_rect(Rect2(at+Vector2(0,start),Vector2(w,ceilf(depth/24.))),Color("162849").lerp(twilight,i/24.))
 	for i in 33:
 		var pin:=at+Vector2((i*97+seed_id)%w,5+(i*i*91+seed_id)%96)
-		c.draw_rect(Rect2(pin,Vector2.ONE*(1+i%2)),Color(Ink.White,.62+.32*sin(i+t)))
+		c.draw_rect(Rect2(pin,Vector2.ONE*(1+i%2)),Color(Ink.Ivory,.62+.32*sin(i+t)))
 		if i%8==0:c.draw_rect(Rect2(pin-Vector2(2,-1),Vector2(6,1)),Color(gold,.6))
 	var sun:=at+Vector2(339,65)
 	L._glow(c,sun,104,Color(gold,.58))
@@ -98,7 +98,7 @@ static func strip(c:Control,t:float,seed_id:int,phase:String)->void:
 	# Illustrated leader, generated only from the recording's public metadata.
 	var w:=roundi(c.size.x)
 	var h:=roundi(c.size.y)
-	Dial.badge(c,Rect2(0,0,w,h),Color("060e1c"))
+	Dial.badge(c,Rect2(0,0,w,h),Color("24170e"))
 	_horizon(c,Vector2(8,18),w-16,h-36,t,seed_id,phase)
 	for i in range(8,w-14,18):
-		for y in [6,h-12]:c.draw_rect(Rect2(i,y,10,5),Color("395269"))
+		for y in [6,h-12]:c.draw_rect(Rect2(i,y,10,5),Color("7a5b3e"))

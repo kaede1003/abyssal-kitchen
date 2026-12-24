@@ -59,7 +59,7 @@ void fragment() {
 	COLOR = vec4(vec3(graphite),smoothstep(0.06,0.48,COLOR.a));
 }
 """
-	UI.swatch(self,UI.RECT,Color("091122ce"))
+	UI.swatch(self,UI.RECT,Color("160e07ce"))
 	for i in GROUPS.size():
 		var b := Ink.key(self,Rect2(22,149+i*76,120,64),_select_tab.bind(i),NAMES[i]+"索引",_tab_ink.bind(i))
 		b.name="Group_%d" % i

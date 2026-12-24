@@ -60,6 +60,7 @@ var aftermath = Remnants.new()
 var dens:=Dens.new()
 var keepers:=preload("res://game/world/ruin_keepers.gd").new()
 var free_guard := FreeGuard.new()
+var boss_o2 = preload("res://game/world/boss_oxygen.gd").new()
 var rhythm = preload("res://game/world/combat_rhythm.gd").new()
 
 
@@ -145,6 +146,7 @@ func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: S
 
 func setup(screen, saved: Array, restoring: bool) -> void:
 	dive = screen
+	boss_o2.reset(hash(Vector3i(dive.cave.seed_id, int(Game.s.day), 77321)))
 	keepers.setup(dive)
 	free_guard.setup(self)
 	rhythm.restore(Game.s.get("dive",{}).get("rhythm",{}))
@@ -554,6 +556,7 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 	if boss:
 		if not field:value=Endurance.temper(m,value,pulse or blade,impact,volley_period)
 		value=_pierce(m,value,not field)
+	var plate_just_broke := false
 	if boss and regional:
 		value=Shell.constrain(self,m,value,at)
 		if value<=0:return
@@ -563,6 +566,7 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 			m.plates[section]-=value
 			m.flares[section]=0.19
 			if m.plates[section]<=0:
+				plate_just_broke = true
 				m.shed[section]=Chain.SPLIT_TIME
 				if not field:aftermath.begin(self,m,section)
 				var count:int=m.plates.count(0)
@@ -591,6 +595,8 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		if m.has("gate_pool") and value>0 and not impact and (pulse or blade) and dive.support.kit==0:
 			dive.support.hit(dive,volley_period,false)
 		if not field:Game.s.world.guardian_hp = int(m.hp)
+		if value > 0:
+			boss_o2.on_boss_damaged(dive, m, value, at, plate_just_broke)
 	m.hurt = 0.15
 	if not boss:
 		Elites.hit(m)

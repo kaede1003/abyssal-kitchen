@@ -54,7 +54,7 @@ class GateView extends Control:
 			elapsed+=dt
 			queue_redraw()
 	func _draw()->void:
-		Light.haze(self,Vector2(720,409),Vector2(526,327),Color(Light.INK,.86))
+		Light.haze(self,Vector2(720,241),Vector2(170,120),Color(Light.AQUA,.14))
 		Light.portal(self,Vector2(720,241),elapsed,2.4,Light.AQUA)
 
 class Ship extends Node2D:
@@ -70,8 +70,8 @@ func _ready() -> void:
 	Game.prepare_routes()
 	sector=Sector.new()
 	UI.place(self,sector,UI.RECT)
-	Breeze.tint(self,Rect2(0,0,1440,147),Color("080d1dd1")).z_index=4
-	Breeze.tint(self,Rect2(0,647,1440,163),Color("070e1ff0"),true).z_index=4
+	Breeze.tint(self,Rect2(0,0,1440,147),Color("0e0c14c8")).z_index=4
+	Breeze.tint(self,Rect2(0,647,1440,163),Color("0e0c14e0"),true).z_index=4
 	ink=Overlay.new()
 	ink.chart=self
 	ink.z_index=6
@@ -160,9 +160,9 @@ func _instruments(c:CanvasItem) -> void:
 	var f:Dictionary=s.flight
 	var clock:=t if Game.settings.motion else 0.0
 	Light.system_mark(c,Vector2(56,49),clock)
-	if home.visible:c.draw_line(Vector2(title_edge,30),Vector2(title_edge,66),Color("92b9c789"),1.2,true)
-	if action.visible:c.draw_line(Vector2(1202,730),Vector2(1202,772),Color("92b9c789"),1.2,true)
-	c.draw_line(Vector2(1347,30),Vector2(1347,66),Color("92b9c789"),1.2,true)
+	if home.visible:c.draw_line(Vector2(title_edge,30),Vector2(title_edge,66),Color("7d583066"),1.2,true)
+	if action.visible:c.draw_line(Vector2(1202,730),Vector2(1202,772),Color("7d583066"),1.2,true)
+	c.draw_line(Vector2(1347,30),Vector2(1347,66),Color("7d583066"),1.2,true)
 	Instruments.fuel(c,Vector2(1057,31),s.fuel)
 	if s.prepaid>0:
 		Breeze.text(c,Vector2(1074,96),"已预付 %d 格"%s.prepaid,20,Light.AQUA,250,UI.RIGHT)
@@ -211,11 +211,12 @@ func _forecast(c:CanvasItem,s:Dictionary,i:int)->void:
 	var law:=landing_rules(s,i)
 	if law.is_empty():return
 	var start:=Vector2(226,721)
-	Light.haze(c,start+Vector2(54,24),Vector2(105,67),Color("04101ce8"))
+	Light.plate(c,Rect2(start.x-14,start.y-16,142,88),true)
 	for j in 3:
 		var pt:=start+Vector2(0,27*j)
 		var k:int=[law["trait"],law.other,0][j]
 		var col:Color=Light.FOG if j==2 else Laws.TINT[k]
+		if col.get_luminance()>0.42:col=col.darkened(0.38)
 		var text:String=Laws.ORBITS[law.current] if j==2 else Laws.NAMES[k]
 		c.draw_circle(pt+Vector2(1,0),3.25,col)
 		Breeze.text(c,pt+Vector2(13,7),text,20,col,107)
@@ -352,7 +353,7 @@ func paint(c:CanvasItem) -> void:
 		var origin:bool=i==s.solar.home
 		var row:Dictionary=s.routes[i]
 		var color:=Light.GOLD if active else (Light.AQUA if here else Light.FOG)
-		if busy and not active:color=Color("95aebf")
+		if busy and not active:color=Color("8c765a")
 		if here or active:
 			for k in range(4):
 				var a:=k*PI*.5+.52
@@ -467,8 +468,8 @@ func _gate() -> void:
 	_pointer_out()
 	confirm=UI.layer(self,UI.RECT,true)
 	confirm.z_index=10
-	UI.swatch(confirm,UI.RECT,Color("050b1ad8"))
-	Breeze.backplate(confirm,Rect2(368,140,704,510),.82)
+	UI.swatch(confirm,UI.RECT,Color("160e07d8"))
+	Breeze.backplate(confirm,Rect2(368,140,704,510),.96)
 	var d:=GateView.new()
 	UI.place(confirm,d,UI.RECT)
 	Breeze.label(confirm,"跃迁到新星系",Rect2(355,313,730,64),34,Light.WHITE,UI.CENTER)

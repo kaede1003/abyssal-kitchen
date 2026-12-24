@@ -9,11 +9,11 @@ const Ink=preload("res://game/ui/breeze.gd")
 const L=preload("res://game/ui/ledger.gd")
 const Dial=preload("res://game/ui/instruments.gd")
 const Cast=preload("res://game/art/cast.gd")
-const COLORS:=[Color("7febed"),Color("ffcb74"),Color("ff937b")]
+const COLORS:=[Color("16695e"),Color("9a520d"),Color("b43c26")]
 const RANKS:=["未制作","一阶","二阶"]
 const ROUTES:=["遗迹调律","深层料理","狩猎战利品"]
-const STEEL:=Color("58738a")
-const DEEP:=Color("071326")
+const STEEL:=Color("8d6d48")
+const DEEP:=Color("3b2715")
 var selected:=0
 var clock:=0.
 var flash:=0.
@@ -29,7 +29,7 @@ func _ready()->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	selected=maxi(0,Support.slot(Game.s))
 	L.shade(self,885,925,.24)
-	Ink.backplate(self,Rect2(38,34,1364,84),.90,false)
+	Ink.backplate(self,Rect2(38,34,1364,84),.94,false)
 	L.label(self,"战备",102,43,170,66,36,Ink.Gold)
 	UI.icon(self,"blade",Vector2(69,76),4.1)
 	Dial.key(self,"close",Rect2(1328,44,57,59),handle_back,
@@ -39,7 +39,7 @@ func _ready()->void:
 	skin.shader=preload("res://game/art/pixel_crisp.gdshader")
 	station.material=skin
 	station.draw.connect(_display)
-	Ink.backplate(self,Rect2(683,135,697,612),.92)
+	Ink.backplate(self,Rect2(683,135,697,612),.95)
 	details=UI.layer(self)
 	for i in 3:
 		var b:=Ink.key(self,Rect2(58+202*i,536,196,203),_select.bind(i),Support.NAMES[i],_module.bind(i))
@@ -99,65 +99,65 @@ func _display()->void:
 	var t:=clock
 	var active:=Support.slot(Game.s)
 	var equipped:=active>=0
-	var tint:Color=COLORS[active] if equipped else Color("5c7894")
-	var pad_tint:Color=COLORS[selected] if equipped else Color("4a6b86")
+	var tint:Color=COLORS[active] if equipped else Color("8a6a44")
+	var pad_tint:Color=COLORS[selected] if equipped else Color("8a6a44")
 	var floor_at:=Vector2(323,331)
 	var center:=Vector2(475,166)
 	var sheen:=flash*2. if Game.settings.motion else 0.
-	L._glow(c,Vector2(319,203),287,Color(DEEP,.82))
-	L._glow(c,Vector2(286,236),169,Color(pad_tint,.19 if equipped else .10))
-	# Inspection lift and shared battle-kit socket circuit
+	L._glow(c,Vector2(319,203),287,Color("1a1109",0.52))
+	L._glow(c,Vector2(286,236),169,Color(pad_tint,.18 if equipped else .09))
+	# Inspection lift and shared battle-kit socket circuit in antique brass & warm parchment
 	c.draw_set_transform(floor_at,0.,Vector2(1,.24))
-	for part in [[39.,DEEP],[25.,STEEL],[17.,Color("1d3045")],[0.,DEEP]]:
+	for part in [[39.,Color("2c1d10")],[25.,Color("7a5832")],[17.,Color("b89660")],[0.,Color("efe0be")]]:
 		c.draw_circle(Vector2(0,part[0]),201,part[1],true,-1,true)
 	c.draw_arc(Vector2.ZERO,189,0.,TAU,96,pad_tint,4.,true)
 	for j in 8:
 		var a:=j*PI/4.+t*(.23 if equipped else .06)
-		c.draw_arc(Vector2.ZERO,169,a,a+.34,14,Color(pad_tint,.50 if equipped else .24),6.,true)
+		c.draw_arc(Vector2.ZERO,169,a,a+.34,14,Color(pad_tint,.55 if equipped else .28),6.,true)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
-	# Power cable: unpowered slate when empty, energized with gliding beads when equipped!
+	# Power cable: antique sepia brass line, energized with gliding beads when equipped
 	var wire:=PackedVector2Array([Vector2(411,330),Vector2(446,330),Vector2(475,301),center])
-	c.draw_polyline(wire,Color(DEEP,.82),7.)
-	c.draw_polyline(wire,Color(tint,.55 if equipped else .28),2.)
+	c.draw_polyline(wire,Color(DEEP,.84),7.)
+	c.draw_polyline(wire,Color(tint,.78 if equipped else .36),2.2)
 	if equipped:
 		for k in 2:
 			var a:=fposmod(t*.97+k*.5,1.)
 			var bead:=Vector2(475,301-a*42.)
-			L._diamond(c,bead,3.5,Color(tint,sin(a*PI)))
+			L._diamond(c,bead,3.8,Color("f4ca72",sin(a*PI)))
 	for k in 6:
 		var p:=Vector2(180+52*k,358+floorf(15.*sin(k*PI/5.)))
 		c.draw_rect(Rect2(p-Vector2(10,3),Vector2(20,6)),DEEP)
-		c.draw_rect(Rect2(p-Vector2(8,2),Vector2(16,3)),Color(pad_tint,(.64+.29*sin(t*1.8-k)) if equipped else .26))
-	L._glow(c,Vector2(260,336),97,Color(pad_tint,.17))
+		c.draw_rect(Rect2(p-Vector2(8,2),Vector2(16,3)),Color(pad_tint,(.72+.25*sin(t*1.8-k)) if equipped else .32))
+	L._glow(c,Vector2(260,336),97,Color(pad_tint,.16))
 	c.draw_set_transform(Vector2(260,338),0.,Vector2(1,.19))
-	c.draw_circle(Vector2.ZERO,62,Color("050b18db"),true,-1,true)
+	c.draw_circle(Vector2.ZERO,62,Color("24160bb8"),true,-1,true)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	Cast.chef(c,Vector2(260,337),t,1,"idle","none",7.9)
 	# Central Battle Kit Socket: strictly EMPTY when unequipped, illuminated with equipped module when active!
 	if equipped:
-		L._glow(c,center,176,Color(tint,.34+sheen*.28))
-		c.draw_circle(center,94,Color("0c1e35ed"),true,-1,true)
-		c.draw_arc(center,92,0.,TAU,86,Color(tint,.72),2.2,true)
+		L._glow(c,center,176,Color(tint,.28+sheen*.24))
+		c.draw_circle(center,94,Color("f7ecd3f4"),true,-1,true)
+		c.draw_arc(center,92,0.,TAU,86,Color(tint,.85),2.6,true)
 		for k in 3:
 			var offset:=TAU*k/3.+t*.23
-			c.draw_arc(center,103,offset,offset+1.31,26,tint,2.2,true)
+			c.draw_arc(center,103,offset,offset+1.31,26,tint,2.4,true)
 			L._diamond(c,center+Vector2.from_angle(offset)*103,5,tint)
 		for k in 10:
 			var progress:=fposmod(t*.38+k*.71,1.)
 			var pos:=Vector2(475+sin(k*2.4)*65.,317-progress*86)
-			L._diamond(c,pos,2.+k%2,Color(tint,sin(PI*progress)*.85))
+			L._diamond(c,pos,2.+k%2,Color(tint,sin(PI*progress)*.82))
 		if sheen>0.:
 			c.draw_arc(center,109+(1.-sheen)*56.,0.,TAU,72,Color(tint,sheen*.7),3.,true)
 		Cast.item(c,center+Vector2(0,roundf(sin(2.3*t)*4.)),Support.ICONS[active],10.7)
 	else:
-		c.draw_circle(center,94,Color("071222ee"),true,-1,true)
-		c.draw_arc(center,92,0.,TAU,86,Color("3c556e"),1.8,true)
+		c.draw_circle(center,94,Color("f2e4c6f2"),true,-1,true)
+		c.draw_arc(center,92,0.,TAU,86,Color("7d5830"),2.2,true)
 		for k in 12:
 			var a0:=TAU*float(k)/12.0
-			c.draw_arc(center,72,a0,a0+0.30,10,Color("38526a",0.65),1.8,true)
-		c.draw_circle(center,36,Color("050d1ae6"),true,-1,true)
-		c.draw_arc(center,36,0.,TAU,32,Color("324a62",0.6),1.2,true)
-		Ink.text(c,Vector2(center.x-68,center.y+8),"未装配",20,Color("7390aa"),136,UI.CENTER)
+			c.draw_arc(center,72,a0,a0+0.30,10,Color("8d6d48",0.72),1.8,true)
+		c.draw_circle(center,36,Color("e5d3ae"),true,-1,true)
+		c.draw_arc(center,36,0.,TAU,32,Color("7d5830",0.7),1.4,true)
+		Ink.text(c,Vector2(center.x-68,center.y+8),"未装配",20,Ink.Fog,136,UI.CENTER)
 
 
 func _module(b:Button,i:int)->void:
@@ -166,20 +166,24 @@ func _module(b:Button,i:int)->void:
 	var rank:=Support.rank(Game.s,i)
 	var active:=Support.slot(Game.s)==i
 	var tone:Color=COLORS[i]
+	var card:=Rect2(2,2,b.size.x-4,b.size.y-4)
+	var bg:=Color("faf1dcfa") if on else (Color("f4e6c7f6") if hot else Color("eddcb9ee"))
+	var rim:=tone if on else (Color("9a6f3d") if hot else Color("7d5830b8"))
+	b.draw_style_box(UI.box(bg,rim,12,2 if on else 1),card)
 	var p:=Vector2(98,55 if not hot else 52)
-	if on or hot:L._glow(b,p,95,Color(tone,.32))
-	b.draw_circle(p,45,Color("0c1d33dc"),true,-1,true)
-	b.draw_arc(p,47,0.,TAU,44,tone if on else STEEL,2. if on else 1.,true)
+	if on or hot:L._glow(b,p,62,Color(tone,.20))
+	b.draw_circle(p,44,Color("f9f0db"),true,-1,true)
+	b.draw_arc(p,46,0.,TAU,44,tone if on else STEEL,2.2 if on else 1.2,true)
 	if on:
-		b.draw_arc(p,53,PI*1.15,PI*1.85,24,tone,2.,true)
-		L._diamond(b,p-Vector2(0,53),5,tone)
+		b.draw_arc(p,52,PI*1.15,PI*1.85,24,tone,2.,true)
+		L._diamond(b,p-Vector2(0,52),5,tone)
 	Cast.item(b,p,Support.ICONS[i],6.5 if on else 5.55)
-	Ink.text(b,Vector2(0,138),Support.NAMES[i],25,tone if on or hot else Ink.White,196,UI.CENTER)
-	Ink.text(b,Vector2(0,174),RANKS[rank]+("  使用中" if active else ""),20,
-		Ink.Aqua if active else Ink.Fog,196,UI.CENTER)
+	Ink.text(b,Vector2(10,138),Support.NAMES[i],23,tone if on or hot else Ink.White,176,UI.CENTER)
+	Ink.text(b,Vector2(10,174),RANKS[rank]+("  使用中" if active else ""),19,
+		Ink.Aqua if active else Ink.Fog,176,UI.CENTER)
 	if on:
-		b.draw_line(Vector2(35,196),Vector2(161,196),tone,2.)
-		L._diamond(b,Vector2(98,196),5,tone)
+		b.draw_line(Vector2(35,193),Vector2(161,193),tone,2.2)
+		L._diamond(b,Vector2(98,193),5,tone)
 
 
 func _refresh()->void:
@@ -191,7 +195,7 @@ func _refresh()->void:
 	var active:=Support.slot(Game.s)
 	var tone:Color=COLORS[selected]
 	var word:String="战备槽空闲" if active<0 else "使用中  "+Support.NAMES[active]+" "+RANKS[Support.rank(Game.s,active)]
-	var socket:=L.label(details,word,225,47,435,62,22,Ink.Aqua if active>=0 else Ink.Fog)
+	var socket:=L.label(details,word,295,47,420,62,22,Ink.Aqua if active>=0 else Ink.Fog)
 	socket.name="Socket"
 	UI.tip(socket,"任一时刻只装一件。切换免费，保留所有已制作的战备。")
 	UI.icon(details,"coin",Vector2(1100,76),3.3)
@@ -232,7 +236,7 @@ func _refresh()->void:
 			equip_button=L.link(details,"Switch",Rect2(729,644,228,58),Support.ICONS[selected],label,_toggle,hint,tone,24)
 
 
-func _recipe(rank:int,tone:Color)->void:
+func _recipe(rank:int,_tone:Color)->void:
 	var need:=Support.need(Game.s,selected)
 	var bill:=Support.cost(Game.s,selected)
 	var ready:=need.is_empty() and Game.has(bill)
@@ -245,30 +249,21 @@ func _recipe(rank:int,tone:Color)->void:
 	elif not ready:
 		hint="还缺 "+Game.cost_text(bill,true)
 		caption="材料不足" if Game.s.credits>=bill.credits else "星币不足"
-	UI.icon(details,"journal",Vector2(752,433),3.2)
-	L.label(details,"图纸来源" if not need.is_empty() else "已取得图纸",789,406,520,52,22,Ink.Gold if not need.is_empty() else tone)
-	if not need.is_empty():
-		var lead:=L.para(details,need,Rect2(731,451,596,58),22,Ink.White)
-		lead.name="Lead"
-		UI.tip(lead,need+"\n任意一项即可。")
-	else:
-		var active:=Support.slot(Game.s)
-		var line:="使用单个战备槽，随时可卸下。"
-		if active==selected:line="保留当前装配，升级到二阶。"
-		elif active>=0:line="替换%s，可免费换回。"%Support.NAMES[active]
-		L.label(details,line,731,453,596,48,21,Ink.Fog)
-	L.rule(details,730,518,596)
 	var k:=0
 	for item in bill:
 		var x:=729+204*k
 		var amount:int=bill[item]
 		var missing:=maxi(0,amount-Game.count(item))
 		var caption_item:String=str(amount)+" 星币" if item=="credits" else Game.item_name(item)+" ×"+str(amount)
-		var icon:=UI.icon(details,item,Vector2(x+20,574),3.15)
-		var title:=L.label(details,caption_item,x+51,528,147,57,22,Ink.White)
-		var status:=L.label(details,"还缺 "+str(missing) if missing else "已备齐",x+51,576,148,33,19,Ink.Pink if missing else Ink.Aqua)
+		var icon:=UI.icon(details,item,Vector2(x+20,484),3.15)
+		var title:=L.label(details,caption_item,x+51,438,147,57,22,Ink.White)
+		var status:=L.label(details,"还缺 "+str(missing) if missing else "已备齐",x+51,486,148,33,19,Ink.Pink if missing else Ink.Aqua)
 		var tooltip:=caption_item+"  持有 "+str(Game.count(item))
 		if item!="credits":tooltip+="\n"+Game.item_tip(item)
 		for node in [icon,title,status]:UI.tip(node,tooltip)
 		k+=1
+	if not need.is_empty():
+		var req_line := L.para(details, L10n.t("解锁条件") + " · " + L10n.t(need), Rect2(729, 558, 600, 52), 18, Ink.Gold)
+		req_line.name = "UnlockRequirement"
+		UI.tip(req_line, need)
 	build_button=L.action(details,"Build",Rect2(1057,637,277,75),"repair",caption,_build,hint,ready)

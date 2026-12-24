@@ -236,18 +236,18 @@ func _process(dt:float)->void:
 func _arrow(b:Button,side:int)->void:
 	var p:=b.size*.5
 	var v:=Vector2(8*side,0)
-	b.draw_polyline(PackedVector2Array([p-v+Vector2.UP*10,p+v,p-v+Vector2.DOWN*10]),Ink.Gold if b.is_hovered() else Ink.Aqua,3.4,true)
+	b.draw_polyline(PackedVector2Array([p-v+Vector2.UP*10,p+v,p-v+Vector2.DOWN*10]),Color("ffda80") if b.is_hovered() else Color("7fe6d8"),3.4,true)
 
 func _badge(b:Button,i:int)->void:
 	var p:=b.size*.5+Vector2.UP*(3 if i==active_card else 0)
 	var unlocked:=plates.has(str(i))
-	var tint:=Ink.Gold if unlocked else Color("8fa0b6")
-	if i==lane:tint=Ink.Aqua
+	var tint:=Color("ffda80") if unlocked else Color("8fa0b6")
+	if i==lane:tint=Color("7fe6d8")
 	b.draw_circle(p,37,NAVY)
 	Pen.arc(b,p,Vector2(36,36),tint,2.0 if i==lane else 1.0)
 	Pen.icon(b,Freight.gift(i),p,Vector2(58,58) if unlocked else Vector2(48,48))
 	if i==lane:
-		b.draw_line(p+Vector2(-11,43),p+Vector2(11,43),Ink.Aqua,3)
+		b.draw_line(p+Vector2(-11,43),p+Vector2(11,43),Color("7fe6d8"),3)
 
 func _button(b:Button)->void:
 	var tint:=TEAL if plan!="withdraw" else RUST
@@ -262,14 +262,14 @@ func _back(b:Button)->void:
 	Pen.text(b,Vector2(0,29),b.accessibility_name,b.size.x,19,RUST if b.is_hovered() else DULL,UI.CENTER)
 
 func _draw()->void:
-	draw_rect(UI.RECT,Color("040a16c9"))
-	draw_rect(Rect2(160,119,1120,584),Color("0a0c20bd"))
+	draw_rect(UI.RECT,Color("160e07cc"))
+	draw_rect(Rect2(160,119,1120,584),Color("1a1109c4"))
 	draw_texture_rect(Cosmos.nebula(),SKY,false,Color("aac6ed"))
 	for i in 260:
 		var p:=Vector2(171+fposmod(i*183.71+sin(i)*67,680),119+fposmod(i*34.12+cos(i)*17,562)).round()
 		var w:=1+i%2
 		draw_rect(Rect2(p,Vector2(w,w)),Color("cdefff78"))
-	draw_rect(SKY,Color("6e9fa6"),false,2)
+	draw_rect(SKY,Color("8d6d48"),false,2)
 	for i in 54:
 		draw_rect(Rect2(168+13*i,119,7,4),Color("e9ca82" if i%2 else "5fb9ad"))
 	var paper:=Rect2(861,111,419,587)
@@ -284,26 +284,26 @@ func _draw()->void:
 		draw_dashed_line(Vector2(911,y),Vector2(1233,y),Color("bd8c60"),1.35,8)
 	UI.Cast.item(self,Vector2(228,182),"ship",3.65)
 	Pen.text(self,Vector2(267,197),"星港货单",330,36,PAPER)
-	Pen.text(self,Vector2(600,194),Game.s.planet,209,22,Ink.Aqua,UI.RIGHT)
+	Pen.text(self,Vector2(600,194),Game.s.planet,209,22,Color("7fe6d8"),UI.RIGHT)
 	var route:=PackedVector2Array()
 	for i in 51:
 		var u:=i/50.0
 		var pt:=ORIGIN.lerp(DEST,u)+Vector2.UP*(62*sin(PI*u))
-		if i%2==0:draw_circle(pt,2.3,Ink.Gold)
+		if i%2==0:draw_circle(pt,2.3,Color("ffda80"))
 		route.append(pt)
 	var ship:=route[roundi(13+24*fposmod(.19*clock+.41,1.0))]
 	UI.Cast.item(self,ship,"ship",2.5)
 	for side in 2:
 		var x:=ORIGIN.x if side==0 else DEST.x
 		var kind:=Freight.origin(lane) if side==0 else Freight.target(lane)
-		Pen.text(self,Vector2(x-117,447),Freight.port(kind),234,25,Ink.White,UI.CENTER)
-		Pen.text(self,Vector2(x-117,475),"取货" if side==0 else "交付",234,17,Ink.Aqua,UI.CENTER)
+		Pen.text(self,Vector2(x-117,447),Freight.port(kind),234,25,Ink.Ivory,UI.CENTER)
+		Pen.text(self,Vector2(x-117,475),"取货" if side==0 else "交付",234,17,Color("7fe6d8"),UI.CENTER)
 	Pen.line(self,Vector2(207,493),Vector2(807,493),Color("c5d5cc66"))
 	Pen.text(self,Vector2(211,533),"航线食谱",260,24,PAPER)
-	Pen.text(self,Vector2(548,531),"六道集齐" if plates.size()==6 else "已收集 %d 道"%plates.size(),254,19,Ink.Gold,UI.RIGHT)
+	Pen.text(self,Vector2(548,531),"六道集齐" if plates.size()==6 else "已收集 %d 道"%plates.size(),254,19,Color("ffda80"),UI.RIGHT)
 	var selected:=active_card if active_card>=0 else lane
 	var tag:=Game.item_name(Freight.gift(selected)) if plates.has(str(selected)) else "首次签收后收录"
-	Pen.text(self,Vector2(202,668),tag,601,19,Ink.Fog,UI.CENTER)
+	Pen.text(self,Vector2(202,668),tag,601,19,Color("dfd0b8"),UI.CENTER)
 	Pen.text(self,Vector2(911,171),"随船冷藏",194,20,DULL)
 	Pen.text(self,Vector2(909,227),"鲜货托运",297,34,FONT)
 	Pen.stamp(self,Vector2(1180,188),status,status in ["已签收","已到港","待签收"])

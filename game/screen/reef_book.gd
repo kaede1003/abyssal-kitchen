@@ -64,13 +64,17 @@ func _process(dt:float)->void:
 	queue_redraw()
 
 
+static func _ink(c:Color)->Color:
+	return c.darkened(0.38) if c.get_luminance()>0.42 else c
+
+
 func _caption(b:Button,i:int)->void:
 	var row:Dictionary=rows[i]
 	var left:=-1 if i<2 else 150
 	var top:=159 if i<2 else 67
 	var wide:=274 if i<2 else 177
 	var align:int=UI.CENTER if i<2 else HORIZONTAL_ALIGNMENT_LEFT
-	var tone:Color=Reef.COLORS[i] if i==selected or b.is_hovered() else Ink.White
+	var tone:Color=_ink(Reef.COLORS[i]) if i==selected or b.is_hovered() else Ink.White
 	Ink.text(b,Vector2(left,top),row.title,25,tone,wide,align)
 	var sub:="%d m"%Game.depth_meters(row.y)
 	if row.done:sub+="  已带回"
@@ -87,20 +91,20 @@ func _side_trip(b:Button)->void:
 
 func _draw()->void:
 	if rows.is_empty():return
-	draw_rect(UI.RECT,Color("030c19d9"))
-	Ink.console_frame(self,Rect2(82,42,1276,718),0.96,Color("6bb0c2"),Color("e8b96d"))
+	draw_rect(UI.RECT,Color("160e07d9"))
+	Ink.console_frame(self,Rect2(82,42,1276,718),0.96,Ink.Aqua,Ink.Brass)
 	Ink.text(self,Vector2(500,112),"活 礁 沉 城",35,Ink.Gold,440,UI.CENTER)
 	Ink.text(self,Vector2(995,105),Game.planet_name(),23,Ink.Fog,233,UI.RIGHT)
-	draw_line(Vector2(114,136),Vector2(1324,136),Color("6bb0c248"),1.5)
+	draw_line(Vector2(114,136),Vector2(1324,136),Color("7d583055"),1.5)
 	Art.bay(self,t)
 	Art.routes(self,rows,selected,t)
 	Art.preview(self,Vector2(1085,290),layout,t)
 	if not confirming:
 		for i in 2:
 			Ink.text(self,Vector2(853,446+68*i),["藻芯","瓷环"][i],20,Ink.Fog,60)
-		draw_line(Vector2(852,543),Vector2(1315,543),Color("6bb0c248"),1.5)
+		draw_line(Vector2(852,543),Vector2(1315,543),Color("7d583055"),1.5)
 	Ink.text(self,Vector2(875,186),"潮铳改装",22,Ink.Aqua,427,UI.CENTER)
-	draw_line(Vector2(115,697),Vector2(808,697),Color("6bb0c248"),1.5)
+	draw_line(Vector2(115,697),Vector2(808,697),Color("7d583055"),1.5)
 
 
 func _cycle(socket:int)->void:
@@ -115,15 +119,15 @@ func _pick(socket:int,id:int)->void:
 func _stamp(b:Button,socket:int,id:int)->void:
 	var hot:=layout[socket]==id
 	var owned:=Reef.available(Game.s,socket,id)
-	var hue:Color=Art.COLORS[2*socket+id]
+	var hue:Color=_ink(Art.COLORS[2*socket+id])
 	var card:=Rect2(2,4,186,52)
-	var bg:=Color(hue,.18) if hot else (Color("172f46cc") if b.is_hovered() else Color("0d1d30aa"))
-	var rim:=hue if hot else (Color("7cc2d488") if b.is_hovered() else Color("3b5c7066"))
+	var bg:=Color("fff6e3fa") if hot else (Color("f5e8caf2") if b.is_hovered() else Color("eddcb9e6"))
+	var rim:=hue if hot else (Color("9a6f3dcc") if b.is_hovered() else Color("7d583066"))
 	var st:=UI.box(bg,rim,9,2 if hot else 1)
 	st.anti_aliasing=true
 	st.corner_detail=6
 	b.draw_style_box(st,card)
-	Cast.item(b,Vector2(38,30),Art.ICONS[2*socket+id],2.8,Color.WHITE if owned else Color("758093"))
+	Cast.item(b,Vector2(38,30),Art.ICONS[2*socket+id],2.8,Color.WHITE if owned else Color("9e8b73"))
 	Ink.text(b,Vector2(68,38),Reef.CHOICES[socket][id],22,hue if hot else (Ink.White if owned else Ink.Fog),88)
 	if Reef.built(Game.s,socket,id):L._diamond(b,Vector2(160,30),5,hue)
 	elif not owned:
@@ -152,7 +156,7 @@ func _select(index:int)->void:
 	UI.clear(paper)
 	for pin in pins:pin.queue_redraw()
 	var item:Dictionary=rows[selected]
-	var tone:Color=Reef.COLORS[selected] if selected<4 else Ink.Aqua
+	var tone:Color=_ink(Reef.COLORS[selected]) if selected<4 else Ink.Aqua
 	var status:="西" if item.x<0 else "东"
 	var where:="%s %d 井  %d m"%[status,absi(item.x),item.y]
 	var heading:String=item.title

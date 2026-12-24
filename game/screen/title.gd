@@ -46,13 +46,13 @@ func _ready() -> void:
 	UI.place(self,shade,Rect2(0,0,760,810))
 	var mark := Mark.new()
 	UI.place(self,mark,Rect2(69,106,556,160))
-	Instruments.label(self,"地 心 美 食",Rect2(150,258,386,60),36,UI.CREAM,UI.CENTER,9)
+	Instruments.label(self,"地 心 美 食",Rect2(150,258,386,60),36,UI.IVORY,UI.CENTER,9)
 	for x in [58,548]:
 		UI.swatch(self,Rect2(x-3,286,88,7),Color("2c273d"))
 		UI.swatch(self,Rect2(x,288,82,3),Color("ffe092"))
 	layer = UI.layer(self)
 	_menu()
-	Instruments.label(self,"v"+str(ProjectSettings.get_setting("application/config/version")),Rect2(1284,751,126,40),18,UI.DIM,UI.RIGHT)
+	Instruments.label(self,"v"+str(ProjectSettings.get_setting("application/config/version")),Rect2(1284,751,126,40),18,Color("dfd0b8"),UI.RIGHT)
 
 func _menu() -> void:
 	UI.clear(layer)
@@ -95,7 +95,7 @@ func _select(index: int, sound: bool=true) -> void:
 	selection = posmod(index,buttons.size())
 	for i in range(buttons.size()):
 		buttons[i].position.x = 201 if i==selection else 184
-		buttons[i].add_theme_color_override("font_color",UI.GOLD if i==selection else UI.CREAM)
+		buttons[i].add_theme_color_override("font_color",UI.BRIGHT_GOLD if i==selection else UI.IVORY)
 	queue_redraw()
 
 func _process(dt: float) -> void:
@@ -119,7 +119,7 @@ func _mode_picker() -> void:
 	_picker_cards = []
 	modal = UI.layer(self,UI.RECT,true)
 	modal.set_meta("mode_picker",true)
-	UI.swatch(modal,UI.RECT,Color("040918c9"))
+	UI.swatch(modal,UI.RECT,Color("160e07cc"))
 	var card := UI.panel(modal,Rect2(340,210,760,390))
 	UI.label(card,"新的旅程",Rect2(44,28,500,52),32)
 	UI.button(card,"返回",Rect2(614,32,106,46),handle_back,"quiet",19)
@@ -146,8 +146,8 @@ func _focus_mode(index:int, sound:bool=true) -> void:
 	_picker_choice = posmod(index,_picker_cards.size())
 	for i in _picker_cards.size():
 		var on := i == _picker_choice
-		var rim := (UI.AMBER if i==0 else UI.MINT) if on else Color("324962")
-		var bg := Color("1f324d") if on else Color("152338d9")
+		var rim := (UI.AMBER if i==0 else UI.MINT) if on else Color("8a663d")
+		var bg := Color("fff6e3") if on else Color("eddcb9")
 		_picker_cards[i].add_theme_stylebox_override("normal",UI.box(bg,rim,10,3 if on else 2))
 
 func _start_mode(mode: String) -> void:
@@ -162,7 +162,7 @@ func _start_mode(mode: String) -> void:
 func _slots(overwrite: bool=false) -> void:
 	handle_back()
 	modal = UI.layer(self,UI.RECT,true)
-	UI.swatch(modal,UI.RECT,Color("040918c9"))
+	UI.swatch(modal,UI.RECT,Color("160e07cc"))
 	var card := UI.panel(modal,Rect2(309,121,822,568))
 	UI.label(card,"为新旅程选择存档" if overwrite else "航行存档",Rect2(44,29,565,56),34)
 	UI.label(card,"存档已满。" if overwrite else "自动保存",Rect2(44,82,681,39),19,UI.DIM)
@@ -170,7 +170,7 @@ func _slots(overwrite: bool=false) -> void:
 	for j in range(3):
 		var entry: Dictionary = slots[j+1]
 		var y := 143+132*j
-		var row := UI.panel(card,Rect2(42,y,738,116),UI.PANEL,UI.BORDER)
+		var row := UI.panel(card,Rect2(42,y,738,116),UI.VELLUM,UI.BORDER,10)
 		UI.chip(row, Rect2(20,32,52,47),"%02d" % (j+1),UI.BLUE,20)
 		if not entry.is_empty():
 			UI.label(row,"%s    第 %d 天    %s" % [entry.planet,entry.day,Game.PHASE_NAMES[entry.phase]],Rect2(94,14,470,43),24)
@@ -187,7 +187,7 @@ func _choose_slot(which: int, overwrite: bool) -> void:
 		return
 	pending_slot = which
 	UI.clear(modal)
-	UI.swatch(modal,UI.RECT,Color("040918c9"))
+	UI.swatch(modal,UI.RECT,Color("160e07cc"))
 	var dialog := UI.panel(modal,Rect2(405,256,630,298))
 	UI.label(dialog,"覆盖存档 %02d ？" % which,Rect2(43,36,510,50),30)
 	UI.label(dialog,"原有旅程和备份将被替换，此操作无法撤销。",Rect2(43,96,550,62),21,UI.DIM)

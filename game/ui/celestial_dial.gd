@@ -23,14 +23,17 @@ const DIAL_W := 320.0 * SCALE
 const DIAL_H := 186.0 * SCALE
 const PIVOT := Vector2(160.0 * SCALE, 132.0 * SCALE)
 const ARCH_R := 91.0 * SCALE
-# Exact pixel-measured circular socket centers on dial_bezel.png:
-# LEFT (||): (108.5, 163.0), CENTER (1x -> >): (159.0, 163.0), RIGHT (2x -> >>): (209.5, 163.0)
-# Inner slate disc radius in source is 15.75px -> 12.285px scaled (brass bezel ring starts at 12.9px).
-const SOCKET_Y := 163.0 * SCALE
-const SOCKET_X_PAUSE := 108.5 * SCALE
-const SOCKET_X_1X := 159.0 * SCALE
-const SOCKET_X_2X := 209.5 * SCALE
-const SOCKET_INNER_R := 12.3
+# Exact pixel-measured circular socket centers on dial_bezel.png (320x186, continuous texture coords):
+# LEFT (||): (109.00, 163.48), CENTER (1x -> >): (159.45, 163.42), RIGHT (2x -> >>): (210.15, 163.48)
+# Inner dark ring radius in source is 16.22..16.38px -> 12.65..12.78px scaled (brass ring starts right outside 12.8px).
+const SOCKET_Y := 163.48 * SCALE
+const SOCKET_X_PAUSE := 109.00 * SCALE
+const SOCKET_X_1X := 159.45 * SCALE
+const SOCKET_X_2X := 210.15 * SCALE
+const SOCKET_CENTER_PAUSE := Vector2(SOCKET_X_PAUSE, 163.48 * SCALE)
+const SOCKET_CENTER_1X := Vector2(SOCKET_X_1X, 163.42 * SCALE)
+const SOCKET_CENTER_2X := Vector2(SOCKET_X_2X, 163.48 * SCALE)
+const SOCKET_INNER_R := 12.7
 const BTN_R := 17.0
 
 var mode := "camp" # "camp", "dinner", or "dive"
@@ -69,28 +72,31 @@ func _ready() -> void:
 	name = "CelestialDial"
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	size = Vector2(DIAL_W, DIAL_H)
-	position = Vector2((1440.0 - DIAL_W) * 0.5, -1.0)
+	# Exact integer position so 2d/snap/snap_2d_transforms_to_pixel=true adds zero rounding offset.
+	position = Vector2(roundf((1440.0 - DIAL_W) * 0.5), -1.0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if mode != "dinner":
 		_sample_sky_minutes()
 	_build_buttons()
 
 
-func _medallion_rect_at(cx: float, cy: float = SOCKET_Y) -> Rect2:
-	var c := Vector2(cx, cy)
-	return Rect2(c - Vector2(BTN_R, BTN_R), Vector2(BTN_R * 2.0, BTN_R * 2.0))
+func _medallion_rect_at(center: Vector2) -> Rect2:
+	# Anchor button top-left on exact integer pixels so snap_2d_transforms_to_pixel never shifts the button;
+	# _draw_* then draws at (center - b.position) for 0.0px subpixel-exact concentricity inside the brass ring.
+	var tl := Vector2(floorf(center.x - BTN_R), floorf(center.y - BTN_R))
+	return Rect2(tl, Vector2(BTN_R * 2.0 + 1.0, BTN_R * 2.0 + 1.0))
 
 
 func _build_buttons() -> void:
 	if show_speed:
-		_btn_pause = Ink.key(self, _medallion_rect_at(SOCKET_X_PAUSE), _on_pause_click, "暂停 / 继续时间", _draw_pause_btn)
+		_btn_pause = Ink.key(self, _medallion_rect_at(SOCKET_CENTER_PAUSE), _on_pause_click, "暂停 / 继续时间", _draw_pause_btn.bind(SOCKET_CENTER_PAUSE))
 		_btn_pause.name = "DialPause"
-		_btn_1x = Ink.key(self, _medallion_rect_at(SOCKET_X_1X), _on_speed_click.bind(1), "快进  >", _draw_speed_btn.bind(1))
+		_btn_1x = Ink.key(self, _medallion_rect_at(SOCKET_CENTER_1X), _on_speed_click.bind(1), "快进  >", _draw_speed_btn.bind(1, SOCKET_CENTER_1X))
 		_btn_1x.name = "DialSpeed1x"
-		_btn_2x = Ink.key(self, _medallion_rect_at(SOCKET_X_2X), _on_speed_click.bind(2), "快快进  >>", _draw_speed_btn.bind(2))
+		_btn_2x = Ink.key(self, _medallion_rect_at(SOCKET_CENTER_2X), _on_speed_click.bind(2), "快快进  >>", _draw_speed_btn.bind(2, SOCKET_CENTER_2X))
 		_btn_2x.name = "DialSpeed2x"
 	else:
-		_btn_pause = Ink.key(self, _medallion_rect_at(SOCKET_X_1X), _on_pause_click, "暂停菜单  Esc", _draw_pause_btn)
+		_btn_pause = Ink.key(self, _medallion_rect_at(SOCKET_CENTER_1X), _on_pause_click, "暂停菜单  Esc", _draw_pause_btn.bind(SOCKET_CENTER_1X))
 		_btn_pause.name = "DialPause"
 
 
@@ -144,59 +150,59 @@ func _process(dt: float) -> void:
 
 
 func _draw_socket_medallion(b: Button, c: Vector2, active: bool, hot: bool) -> void:
-	# Unified recessed dark-slate medallion seated strictly INSIDE dial_bezel.png's painted brass socket
-	# (r = 12.3px, leaving the outer hand-painted brass bezel ring 100% visible & unclipped).
+	# Unified recessed medallion seated strictly INSIDE dial_bezel.png's painted brass socket
+	# (r = 12.7px covers the baked "||"/"1x"/"2x" slate disc while keeping the outer brass bezel ring 100% sharp).
 	var r := SOCKET_INNER_R
-	var outer_fill := Color("16202e") if not active else Color("2a2218")
+	var outer_fill := Color("16202e") if not active else Color("2c1e0f")
 	var inner_fill := Color("243345")
 	if active:
-		inner_fill = Color("362e23")
+		inner_fill = Color("4f3418")
 	elif hot:
 		inner_fill = Color("2d4257")
 	b.draw_circle(c, r, outer_fill)
-	b.draw_circle(c + Vector2(0.0, 0.35), r - 0.75, inner_fill)
+	b.draw_circle(c + Vector2(0.0, 0.30), r - 0.75, inner_fill)
 	# Subtle top recessed bezel cast shadow + delicate lower rim specular glint
-	b.draw_arc(c, r - 1.25, -PI * 0.90, -PI * 0.10, 20, Color("0b121c96"), 1.3, true)
-	b.draw_arc(c, r - 1.35, PI * 0.16, PI * 0.84, 18, Color("ffe5a666" if active else "708ba638"), 1.0, true)
-	# Active state: warm golden inner radial glow sitting strictly inside the socket (no overflowing yellow circle!)
+	b.draw_arc(c, r - 1.35, -PI * 0.90, -PI * 0.10, 22, Color("0b121c96"), 1.3, true)
+	b.draw_arc(c, r - 1.45, PI * 0.16, PI * 0.84, 18, Color("ffe8aa7a" if active else "708ba638"), 1.0, true)
+	# Active state: luminous warm golden inner glow strictly inside the brass socket
 	if active:
-		b.draw_circle(c, r - 1.6, Color("ffc8622a"))
-		b.draw_circle(c, r * 0.62, Color("ffe49c24"))
+		b.draw_circle(c, r - 1.5, Color("ffc85838"))
+		b.draw_circle(c, r * 0.70, Color("ffe28e3c"))
+		b.draw_circle(c, r * 0.40, Color("fff4c62a"))
 	elif hot:
-		b.draw_circle(c, r - 1.6, Color("ffd98a18"))
-	# Inner metallic brass bevel rim strictly inside the dark socket border
-	var bevel_col := Color("ffd97d") if active else (Color("ebd08e") if hot else Color("c79d5d8c"))
-	var bevel_w := 1.75 if active else (1.35 if hot else 1.0)
-	b.draw_arc(c, r - 0.65, 0.0, TAU, 32, bevel_col, bevel_w, true)
+		b.draw_circle(c, r - 1.6, Color("ffd98a1c"))
+	# Inner metallic brass bevel rim strictly inside the dark socket groove
+	var bevel_col := Color("ffe388") if active else (Color("ebd08e") if hot else Color("c79d5d8c"))
+	var bevel_w := 1.8 if active else (1.35 if hot else 1.0)
+	b.draw_arc(c, r - 0.85, 0.0, TAU, 36, bevel_col, bevel_w, true)
 
 
-func _draw_pause_btn(b: Button) -> void:
-	var c := b.size * 0.5
+func _draw_pause_btn(b: Button, target_center: Vector2) -> void:
+	var c := target_center - b.position
 	var hot := b.is_hovered()
 	var active := sim_paused and show_speed
 	_draw_socket_medallion(b, c, active, hot)
-	var col := Color("fff1c4") if active else (Color("f6df9e") if hot else Color("e3c284"))
-	var shadow_col := Color("0d141ee0")
-	if active:
-		draw_play_glyph(b, c + Vector2(0.8, 0.9), 1, shadow_col, 0.86)
-		draw_play_glyph(b, c + Vector2(0.8, 0.0), 1, col, 0.86)
-	else:
-		for sx: float in [-3.4, 1.0]:
-			b.draw_rect(Rect2(c.x + sx, c.y - 4.4 + 0.9, 2.5, 9.2), shadow_col)
-			b.draw_rect(Rect2(c.x + sx, c.y - 4.6, 2.5, 9.2), col)
-			b.draw_rect(Rect2(c.x + sx, c.y - 4.6, 2.5, 1.6), Color("fff6d4", 0.55 if not hot else 0.78))
+	# ALWAYS render twin vertical pause bars "||" — illuminate medallion & bars when paused (never morph into ">").
+	var col := Color("fff8dc") if active else (Color("f6df9e") if hot else Color("e3c284"))
+	var shadow_col := Color("241306d8") if active else Color("0d141ee0")
+	for sx: float in [-3.45, 0.95]:
+		if active:
+			b.draw_rect(Rect2(c.x + sx - 0.8, c.y - 5.4, 4.1, 10.8), Color("ffd87042"))
+		b.draw_rect(Rect2(c.x + sx, c.y - 4.4 + 0.85, 2.5, 9.2), shadow_col)
+		b.draw_rect(Rect2(c.x + sx, c.y - 4.6, 2.5, 9.2), col)
+		b.draw_rect(Rect2(c.x + sx, c.y - 4.6, 2.5, 1.6), Color("ffffffcc" if active else ("fff6d4c8" if hot else "fff6d48c")))
 
 
-func _draw_speed_btn(b: Button, rate: int) -> void:
-	var c := b.size * 0.5
+func _draw_speed_btn(b: Button, rate: int, target_center: Vector2) -> void:
+	var c := target_center - b.position
 	var hot := b.is_hovered()
 	var active := (not sim_paused) and time_speed == rate
 	_draw_socket_medallion(b, c, active, hot)
-	var col := Color("fff1c4") if active else (Color("f6df9e") if hot else Color("e3c284"))
-	var shadow_col := Color("0d141ee0")
+	var col := Color("fff8dc") if active else (Color("f6df9e") if hot else Color("e3c284"))
+	var shadow_col := Color("241306d8") if active else Color("0d141ee0")
 	var g_scale := 0.88 if rate == 1 else 0.78
-	var g_center := c + Vector2(0.8 if rate == 1 else 0.4, 0.0)
-	draw_play_glyph(b, g_center + Vector2(0.0, 0.9), rate, shadow_col, g_scale)
+	var g_center := c + Vector2(0.8 if rate == 1 else 0.35, 0.0)
+	draw_play_glyph(b, g_center + Vector2(0.0, 0.85), rate, shadow_col, g_scale)
 	draw_play_glyph(b, g_center, rate, col, g_scale)
 
 
@@ -273,10 +279,9 @@ func _draw() -> void:
 
 	# 5. In Dive mode (show_speed == false), replace the unused left/right speed glyphs with matching brass rivets
 	if not show_speed:
-		for sx in [SOCKET_X_PAUSE, SOCKET_X_2X]:
-			var mc := Vector2(sx, SOCKET_Y)
+		for mc in [SOCKET_CENTER_PAUSE, SOCKET_CENTER_2X]:
 			draw_circle(mc, SOCKET_INNER_R, Color("1d2b3c"))
-			draw_arc(mc, SOCKET_INNER_R - 0.6, 0.0, TAU, 28, Color("c79d5d96"), 1.2, true)
+			draw_arc(mc, SOCKET_INNER_R - 0.75, 0.0, TAU, 32, Color("c79d5d96"), 1.2, true)
 			draw_circle(mc, 4.0, Color("5a3b20"))
 			draw_circle(mc, 2.8, Color("d49d52"))
 			draw_circle(mc + Vector2(-0.8, -0.8), 0.9, Color("fff0bd"))
@@ -286,8 +291,9 @@ func _draw() -> void:
 	var pill_w := 56.0
 	var pill_h := 17.0
 	var pill_r := Rect2(PIVOT.x - pill_w * 0.5, PIVOT.y - 34.0, pill_w, pill_h)
-	var pill_st := UI.box(Color("081322d8"), Color("e2b05ecc") if not sim_paused else Color("ff9f60ee"), 6, 1)
+	var pill_st := UI.box(Color("1a130ee6"), Color("e4b464d4") if not sim_paused else Color("ffaa52f0"), 6, 1)
 	pill_st.anti_aliasing = true
 	draw_style_box(pill_st, pill_r)
-	var tcol := Color("ffbe68") if sim_paused else (Ink.Gold if is_evening else Ink.White)
+	# Explicit warm ivory/gold over the dark clock enamel (independent of parchment Ink.* dark-on-light text tokens)
+	var tcol := Color("ffc66e") if sim_paused else (Color("ffda88") if is_evening else Color("fff6e2"))
 	Ink.text(self, Vector2(pill_r.position.x, pill_r.position.y + 13.0), time_str, 12, tcol, pill_w, UI.CENTER, false)

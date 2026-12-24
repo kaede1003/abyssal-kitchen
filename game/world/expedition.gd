@@ -158,6 +158,7 @@ var _full_time := 0.0
 var _supply_cooldown := 0.0
 var _braked := false
 var _oxygen_starved := 0.0
+var _gate_prep_tip_shown := false
 
 
 static func tile_at(p: Vector2) -> Vector2i:
@@ -308,6 +309,7 @@ func sync_save() -> void:
 	world.lost = lost
 	world.caches = caches
 	world.seen = Marshalls.raw_to_base64(seen)
+	_record_strata_seen()
 	Game.s.dive = {
 		"elapsed": elapsed, "hp": hp, "air": oxygen, "starved": _oxygen_starved, "deepest": deepest,
 		"vx": vel.x, "vy": vel.y, "facing": facing, "safe": invincible, "impact_lock":impact_lock,
@@ -757,6 +759,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	ambience.tick(self,dt)
 	if hp > 0.0:
 		fauna.tick(dt)
+		if hp > 0.0:fauna.boss_o2.tick(self,dt)
 		if hp>0:reflector.tick(self,dt)
 		if hp>0:hearth.tick(self,dt)
 		if hp>0:depth_events.tick(self,dt)
@@ -1146,9 +1149,23 @@ func _update_position() -> void:
 	near_cache = _closest_cache()
 
 
+func _record_strata_seen() -> void:
+	if ResourceLoader.exists("res://game/core/strata.gd"):
+		var strata_mod = load("res://game/core/strata.gd")
+		if strata_mod and strata_mod.has_method("record_seen"):
+			strata_mod.record_seen(Game.s, cave, seen)
+
+
 func _reveal(cell: Vector2i) -> void:
 	sight.scan(cave, cell, seen, fauna.boss_active or fauna.aftermath.focus>0.0, elapsed,
 		field_kit.lamp if field_kit and combat_tuning.is_empty() else 0, 2 if Inlays.tuned(Game.s,16) else int(Inlays.has(Game.s,16)))
+	_record_strata_seen()
+	if not _gate_prep_tip_shown and combat_tuning.is_empty() and not Game.s.boss_dead and not bool(Game.s.world.get("gate_prep_tip", false)) and cave.gate.y > 0:
+		var gidx: int = cave.gate.y * cave.width + cave.gate.x + cave.half_width
+		if gidx >= 0 and gidx < sight.visible.size() and sight.visible[gidx] != 0:
+			_gate_prep_tip_shown = true
+			Game.s.world["gate_prep_tip"] = true
+			hint("古门圣殿将开启 · 攻击首领与地热气孔可获取氧气气泡", 3.6)
 
 
 # Exposure is neither a melee strike nor a projectile. Never let it

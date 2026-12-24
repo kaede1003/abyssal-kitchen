@@ -7,6 +7,7 @@ const Ink = preload("res://game/ui/breeze.gd")
 const StoryComic = preload("res://game/ui/story_comic.gd")
 const TutorialMask = preload("res://game/ui/tutorial_mask.gd")
 const Commissions = preload("res://game/core/commissions.gd")
+const Strata = preload("res://game/core/strata.gd")
 
 
 static func suppressed() -> bool:
@@ -34,13 +35,13 @@ static func camp_tutorial_steps() -> Array:
 		},
 		{
 			"title": "在此下井探索",
-			"body": "按 Enter 或点击「在此下井」即可在当前位置开井下潜，采集矿石、食材与 260m 深处的信号蓝晶。",
+			"body": "按 Enter 或点击「在此下井」即可在当前位置开井下潜，充分探索地下洞窟、采集矿石与食材提升地层探索度。",
 			"target_node": "DiveBtn",
 			"target_rect": Rect2(1106, 686, 304, 102),
 		},
 		{
 			"title": "工坊装备与主线蓝图",
-			"body": "按 Tab 打开工坊：强化牵引绳、武器并镶嵌元素宝石；完成老友机械师主线委托即可逐级解锁更深牵引绳。",
+			"body": "按 Tab 打开工坊：强化牵引绳、武器并镶嵌元素宝石；完成老友机械师主线委托即可逐级解锁更深抗压罩与牵引绳。",
 			"target_node": "Workshop",
 			"target_rect": Rect2(26, 684, 168, 106),
 		},
@@ -159,6 +160,10 @@ static func maybe_show_dive_tutorial(parent: Control) -> Control:
 	return mask
 
 
+static func maybe_trigger_story_comics(camp) -> bool:
+	return check_camp_triggers(camp)
+
+
 static func check_camp_triggers(camp) -> bool:
 	if not is_instance_valid(camp) or is_instance_valid(camp.overlay):
 		return false
@@ -184,9 +189,9 @@ static func check_camp_triggers(camp) -> bool:
 		show_comic(camp, "ch2_rope_lv2")
 		return true
 
-	# 3. Deep strata Ancient Gate discovery comic (>= 650m)
+	# 3. Deep strata Ancient Gate discovery comic (story_rope_lv4 or deepest >= 650m)
 	var deepest_m := Game.depth_meters(int(Game.s.get("stats", {}).get("deepest", 0)))
-	if deepest_m >= 650 and not comic_seen("ch3_ancient_gate"):
+	if (Game.story_quest_done("story_rope_lv4") or deepest_m >= 650) and not comic_seen("ch3_ancient_gate"):
 		show_comic(camp, "ch3_ancient_gate")
 		return true
 
@@ -210,8 +215,10 @@ static func try_npc_story_turn_in(camp, visitor: Dictionary) -> bool:
 		return false
 	if is_instance_valid(camp):
 		camp.rebuild()
-		if ready_qid == "story_rope_lv2" and not comic_seen("ch2_rope_lv2") and not suppressed():
-			show_comic(camp, "ch2_rope_lv2")
+		var spec: Dictionary = Game.Catalog.STORY_QUESTS.get(ready_qid, {})
+		var cid := str(spec.get("comic", ""))
+		if not cid.is_empty() and not comic_seen(cid) and not suppressed():
+			show_comic(camp, cid)
 	return true
 
 
@@ -245,36 +252,64 @@ static func open_story_quest_dialog(camp, qid: String = "") -> Control:
 	if is_instance_valid(camp.hud):
 		camp.hud.visible = false
 
-	UI.swatch(box, UI.RECT, Color("070c18c4"))
-	var panel := UI.layer(box, Rect2(330, 178, 780, 454))
-	Ink.backplate(panel, Rect2(Vector2.ZERO, panel.size), 0.95)
-	UI.icon(panel, "rope", Vector2(56, 54), 3.6)
-	UI.label(panel, str(entry.title), Rect2(96, 26, 460, 46), 30, Ink.Gold)
-	UI.label(panel, str(entry.client), Rect2(560, 34, 186, 36), 18, Ink.Aqua, UI.RIGHT)
-	UI.swatch(panel, Rect2(32, 92, 716, 2), Color("5b85a066"))
-	UI.paragraph(panel, str(entry.desc), Rect2(36, 110, 708, 92), 20, Ink.White)
+	UI.swatch(box, UI.RECT, Color("160e07c4"))
+	var panel := UI.layer(box, Rect2(315, 148, 810, 514))
+	Ink.backplate(panel, Rect2(Vector2.ZERO, panel.size), 0.96)
+	var icon_id := "armor" if str(entry.get("gear", "rope")) == "bit" else "rope"
+	UI.icon(panel, icon_id, Vector2(58, 56), 3.6)
+	UI.label(panel, str(entry.title), Rect2(98, 28, 480, 46), 30, Ink.Gold)
+	UI.label(panel, str(entry.client), Rect2(582, 36, 192, 36), 18, Ink.Aqua, UI.RIGHT)
+	UI.swatch(panel, Rect2(34, 94, 742, 2), Color("7d583066"))
+	UI.paragraph(panel, str(entry.desc), Rect2(38, 110, 734, 86), 19, Ink.White)
+
+	# Stratum Exploration % Progress Bar (30%–70% exploration pacing)
+	var stratum_id := int(entry.get("stratum", 1))
+	var stratum_name := str(entry.get("stratum_name", Strata.layer_info(stratum_id).name))
+	var exp_pct := int(entry.get("explore_pct", Strata.stratum_pct(Game.s, stratum_id)))
+	var min_exp := int(entry.get("min_explore_pct", 0))
+	var exp_ok := bool(entry.get("explore_ok", exp_pct >= min_exp))
+	var exp_header := "S%d %s  ·  %s %d%% / %d%%" % [stratum_id, L10n.t(stratum_name), L10n.t("探索度"), exp_pct, min_exp]
+	UI.label(panel, exp_header, Rect2(38, 204, 734, 30), 18, Ink.Aqua if exp_ok else Ink.Gold)
+	var meter := UI.layer(panel, Rect2(38, 240, 734, 18))
+	meter.draw.connect(func():
+		var track := Rect2(0, 2, 734, 14)
+		meter.draw_style_box(UI.box(Color("e6d4ae"), Color("6e4e2d"), 6, 1), track)
+		var fill_w := clampf(float(exp_pct) / 100.0, 0.0, 1.0) * (track.size.x - 4.0)
+		if fill_w > 1.0:
+			var fcol := Color("16695e") if exp_ok else Color("c47514")
+			meter.draw_style_box(UI.box(fcol, Color.TRANSPARENT, 4, 0), Rect2(2, 4, maxf(6.0, fill_w), 10))
+		if min_exp > 0 and min_exp < 100:
+			var tx := 2.0 + (track.size.x - 4.0) * float(min_exp) / 100.0
+			meter.draw_line(Vector2(tx, 0), Vector2(tx, 18), Color("2b1b0e"), 2.0, true)
+	)
 
 	var deepest_m := Game.depth_meters(int(Game.s.get("stats", {}).get("deepest", 0)))
 	var min_d := int(entry.min_depth_m)
 	var depth_line := (L10n.t("探索深度要求") + "：%d m / %d m") % [deepest_m, min_d] if min_d > 0 else (L10n.t("当前最深") + "：%d m") % deepest_m
-	UI.label(panel, depth_line, Rect2(36, 214, 708, 34), 19, Ink.Aqua if bool(entry.depth_ok) else Ink.Pink)
+	UI.label(panel, depth_line, Rect2(38, 274, 734, 34), 18, Ink.Aqua if bool(entry.depth_ok) else Ink.Pink)
 
 	var req_parts := PackedStringArray()
 	var cost: Dictionary = entry.cost
 	for item_id in cost:
 		req_parts.append("%s %d/%d" % [L10n.t(Game.item_name(item_id)), Game.count(item_id), int(cost[item_id])])
-	UI.label(panel, L10n.t("需求样本") + "：" + "   ".join(req_parts), Rect2(36, 254, 708, 36), 19, Ink.Aqua if bool(entry.items_ok) else Ink.Gold)
-	UI.label(panel, L10n.t("解锁奖励") + "：+%d %s   ·   %s Lv%d" % [int(entry.reward_credits), L10n.t("星币"), L10n.t("牵引绳"), int(entry.target_level)], Rect2(36, 298, 708, 36), 19, Ink.Gold)
+	UI.label(panel, L10n.t("需求样本") + "：" + "   ".join(req_parts), Rect2(38, 314, 734, 34), 18, Ink.Aqua if bool(entry.items_ok) else Ink.Gold)
+	var unlock_text := str(entry.get("unlock_label", ""))
+	if unlock_text.is_empty():
+		unlock_text = "%s Lv%d" % [L10n.t("牵引绳"), int(entry.target_level)]
+	else:
+		unlock_text = L10n.t(unlock_text)
+	UI.label(panel, L10n.t("解锁奖励") + "：+%d %s   ·   %s" % [int(entry.reward_credits), L10n.t("星币"), unlock_text], Rect2(38, 354, 734, 36), 18, Ink.Gold)
 
-	var btn_close := UI.button(panel, "稍后再说", Rect2(44, 366, 248, 58), camp.close_modal, "quiet", 20)
+	var btn_close := UI.button(panel, "稍后再说", Rect2(44, 424, 248, 58), camp.close_modal, "quiet", 20)
 	btn_close.name = "StoryQuestCloseBtn"
 
 	var can_turn := bool(entry.ready)
-	var btn_turn := UI.button(panel, "交付并解锁蓝图", Rect2(440, 366, 296, 58), func():
+	var comic_id := str(entry.get("comic", ""))
+	var btn_turn := UI.button(panel, "交付并解锁蓝图", Rect2(468, 424, 298, 58), func():
 		if Game.deliver_story_quest(target_id):
 			camp.close_modal(false)
-			if target_id == "story_rope_lv2" and not comic_seen("ch2_rope_lv2") and not suppressed():
-				show_comic(camp, "ch2_rope_lv2")
+			if not comic_id.is_empty() and not comic_seen(comic_id) and not suppressed():
+				show_comic(camp, comic_id)
 			else:
 				camp.rebuild()
 	, "primary" if can_turn else "quiet", 20)
@@ -302,7 +337,7 @@ static func attach_camp_story_chip(camp) -> void:
 		"rope",
 		"交付主线委托",
 		open_story_quest_dialog.bind(camp, ready_qid),
-		L10n.t("交付主线样本解锁更深牵引绳蓝图"),
+		L10n.t("交付主线委托解锁更深抗压罩与牵引绳蓝图"),
 		Ink.Gold,
 		18
 	)

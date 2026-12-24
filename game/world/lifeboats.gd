@@ -72,16 +72,32 @@ static func valid(s:Dictionary)->bool:
 func setup(d,save:Dictionary)->void:
 	aboard=Game.s.get("crew",{})
 	spent=int(save.get("spent",0))
+	index=-1
+	phase=0
+	lifted=false
+	returning=false
+	next_shot=0.0
+	loom=null
 	if not Game.s.world.get("journey",false) or not Game.s.world.get("atlas",{}).get("required",false):return
 	index=PORTS.find(Game.s.world.district)
 	if index<0 or aboard.has(IDS[index]):
 		index=-1
 		return
 	anchor=d.center_of(Vector2i(X[index],Y[index]))
-	phase=clampi(save.get("phase",0),0,3)
-	lifted=save.get("rising",false)
-	returning=save.get("return",false)
-	next_shot=clampf(save.get("next",0),0,.6)
+	var saved_phase:=clampi(int(save.get("phase",0)),0,3)
+	var saved_lifted:=bool(save.get("rising",false))
+	var saved_returning:=bool(save.get("return",false))
+	var max_phase:int=[1,1,3,3][index] if saved_returning else [1,1,2,3][index]
+	if saved_phase>max_phase or (saved_returning and saved_phase!=[1,1,3,3][index]) or (saved_lifted and index!=1) or (saved_phase==0 and (saved_returning or saved_lifted)):
+		phase=0
+		lifted=false
+		returning=false
+		next_shot=0.0
+	else:
+		phase=saved_phase
+		lifted=saved_lifted
+		returning=saved_returning
+		next_shot=clampf(float(save.get("next",0.0)),0.0,0.6)
 	if index==3 and Game.s.world.atlas.get("crosscut",false) and (not phase or save.has("loom")):
 		loom=Loom.new(d,anchor,save.get("loom",[]))
 		if loom.layout.is_empty():loom=null
@@ -191,7 +207,11 @@ func use(d,pointer:=Vector2.INF)->bool:
 				d.view.ring(aim,Color("76faff"),30.,.5)
 			Sound.fx("bell")
 			d.view.burst(aim,COLORS[index],12,32)
-	if not returning:d.hint(_stage(),2.6)
+	if not returning:
+		if index==2 and phase in [1,2] and not d.fauna._visible(d.actor,marker()):
+			d.hint("先凿通舱口上方井道，再在舱口朝上射击",2.6)
+		else:
+			d.hint(_stage(),2.6)
 	return true
 
 

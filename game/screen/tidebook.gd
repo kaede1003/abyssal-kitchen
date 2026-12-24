@@ -17,8 +17,8 @@ const Cast=preload("res://game/art/cast.gd")
 const BG:=[preload("res://game/art/horizons/biomes-1.png"),preload("res://game/art/horizons/biomes-2.png"),
 	preload("res://game/art/horizons/biomes-3.png"),preload("res://game/art/horizons/biomes-4.png")]
 const ART:=[4,9,6,12]
-const NIGHT:=Color("0a1c2c")
-const SEA:=Color("153046")
+const NIGHT:=Color("1a1109")
+const SEA:=Color("cbb48a")
 const FORMS:=[["双生","风授","虫害"],["追光","避光","猎潮"],["沉珠","浮珠","双珠"],["蜜蜂","雷蛾","双扑"]]
 const LEADS:=[
 	["菌丝一半结出蓝芽，一半长着赤瘤。","风把一只授粉蜂吹进了花道。","菌帽下，蛀虫正沿着菌丝巡游。"],
@@ -30,6 +30,10 @@ var selected:=0
 var t:=0.
 var controls:Control
 var buttons:Array[Button]=[]
+
+
+static func _ink(c:Color)->Color:
+	return c.darkened(0.38) if c.get_luminance()>0.42 else c
 
 
 func _ready()->void:
@@ -72,19 +76,20 @@ func _select(index:int)->void:
 	var row:Dictionary=rows[selected]
 	for b in buttons:b.queue_redraw()
 	UI.clear(controls)
-	var tone:Color=Companion.COLORS[selected]
+	var bright_tone:Color=Companion.COLORS[selected]
+	var tone:Color=_ink(bright_tone)
 	var coast:String=Wild.Ports.NAMES[row.port]
 	var well:="%s %d 井"%["西" if row.x<0 else "东",absi(row.x)]
-	L.label(controls,coast+"  "+well,589,183,450,40,22,tone)
-	L.label(controls,row.title,585,224,435,80,48)
-	L.label(controls,LEADS[selected][row.variant],589,307,684,46,22,Ink.White)
+	L.label(controls,coast+"  "+well,589,183,450,40,22,bright_tone)
+	L.label(controls,row.title,585,224,435,80,48,Ink.Ivory)
+	L.label(controls,LEADS[selected][row.variant],589,307,684,46,22,Ink.Ivory)
 	var path:String=row.hint
 	Ink.key(controls,Rect2(563,155,742,234),Callable(),path,func(_b):pass)
 	var finished:bool=row.done
 	var equipped:=Wild.slot(Game.s)==selected
 	var ready:=Tasting.pages(Game.s).has(str(selected))
 	var flavor:String=Tasting.TITLE[selected]+"  "+Tasting.TECHNIQUE[selected]
-	var fading:=Color("8593a3")
+	var fading:=Color("9c8668")
 	for i in 2:
 		var chosen:bool=i==row.choice
 		var bright:bool=not finished or chosen
@@ -143,25 +148,25 @@ func _ribbon(b:Button,i:int)->void:
 	var tone:Color=Companion.COLORS[i]
 	var strong:=i==selected or b.is_hovered()
 	var card:=Rect2(0,0,385,106)
-	_scene(b,i,card,Color.WHITE if strong else Color(.64,.74,.81))
-	for j in 35:b.draw_rect(Rect2(j*11,0,11,106),Color(NIGHT,.80-.50*sin(j*.045)))
-	b.draw_rect(card,tone if strong else Color("4a6e8277"),false,2.0 if strong else 1.0)
+	_scene(b,i,card,Color.WHITE if strong else Color(.75,.72,.68))
+	for j in 35:b.draw_rect(Rect2(j*11,0,11,106),Color(NIGHT,.82-.48*sin(j*.045)))
+	b.draw_rect(card,tone if strong else Color("8b694099"),false,2.0 if strong else 1.0)
 	if strong:b.draw_rect(Rect2(0,0,5,106),tone)
 	var row:Dictionary=rows[i]
-	Ink.text(b,Vector2(26,42),row.title,25,tone if strong else Ink.White,236)
+	Ink.text(b,Vector2(26,42),row.title,25,tone if strong else Ink.Ivory,236)
 	var depth_txt:="%d m"%Game.depth_meters(row.y)
-	Ink.text(b,Vector2(26,78),depth_txt,20,Ink.Fog,86)
+	Ink.text(b,Vector2(26,78),depth_txt,20,Color("dfd0b8"),86)
 	if row.done:
-		Ink.pill(b,Rect2(114,58,86,26),row.choices[row.choice],tone,14)
+		Ink.pill(b,Rect2(114,58,86,26),row.choices[row.choice],_ink(tone),14)
 	Cast.item(b,Vector2(329,51),row.icon,4.3 if strong else 3.7)
 	if Wild.slot(Game.s)==i:b.draw_circle(Vector2(363,18),5,tone)
 
 
 func _draw()->void:
 	if rows.is_empty():return
-	draw_rect(UI.RECT,Color("040c1ad8"))
-	Ink.console_frame(self,Rect2(88,48,1264,694),0.96,Color("6bb0c2"),Color("e8b96d"))
-	draw_line(Vector2(124,136),Vector2(1316,136),Color("6bb0c248"),1.5)
+	draw_rect(UI.RECT,Color("160e07d8"))
+	Ink.console_frame(self,Rect2(88,48,1264,694),0.96,Ink.Aqua,Ink.Brass)
+	draw_line(Vector2(124,136),Vector2(1316,136),Color("7d583055"),1.5)
 	Ink.text(self,Vector2(536,111),"逐  潮  纪",34,Ink.Gold,365,UI.CENTER)
 	var active:=Wild.slot(Game.s)
 	var sym_txt:String="无共生" if active<0 else str(Wild.NAMES[active])
@@ -171,10 +176,11 @@ func _draw()->void:
 	for j in 68:draw_rect(Rect2(560+j*11,149,11,238),Color(NIGHT,.96*pow(1.-j/68.,1.35)))
 	for j in 34:draw_rect(Rect2(560,387-(j+1)*4,748,4),Color(NIGHT,pow(1.-j/34.,1.7)))
 	var tone:Color=Companion.COLORS[selected]
+	var ink_tone:Color=_ink(tone)
 	for j in 50:
 		var p:=Vector2(588+fposmod(j*95.3+t*(j%4+1),693.),165+fposmod(j*47.9-t*(j%9+2),182.))
 		draw_rect(Rect2(p,Vector2.ONE*(1+j%3)),Color(tone,.35+.26*sin(j+t)))
-	for i in 2:draw_line(Vector2(586,397+i*202),Vector2(1274,397+i*202),Color(tone,.37),1.)
+	for i in 2:draw_line(Vector2(586,397+i*202),Vector2(1274,397+i*202),Color(ink_tone,.37),1.)
 	var hub:=Vector2(1186,257+4*sin(1.6*t))
 	for j in 4:
 		var a:=j*PI*.5+t*.11
@@ -182,8 +188,8 @@ func _draw()->void:
 	Cast.item(self,hub,rows[selected].icon,8.)
 	for j in 2:
 		var y:=444+85*j
-		draw_line(Vector2(675,y-22),Vector2(675,y+20),Color(tone,.36),2)
-		draw_circle(Vector2(675,y),5,tone if rows[selected].choice==j else SEA)
+		draw_line(Vector2(675,y-22),Vector2(675,y+20),Color(ink_tone,.36),2)
+		draw_circle(Vector2(675,y),5,ink_tone if rows[selected].choice==j else SEA)
 
 
 func _unhandled_input(e:InputEvent)->void:

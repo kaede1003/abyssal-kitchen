@@ -8,10 +8,10 @@ const L=preload("res://game/ui/ledger.gd")
 const Dial=preload("res://game/ui/instruments.gd")
 const Hulls=preload("res://game/art/hulls.gd")
 const Samples=preload("res://game/field/artwork.gd")
-const NAVY:=Color("0a172bf7")
-const STEEL:=Color("7e9db2")
-const AQUA:=Color("78e8e1")
-const BRASS:=Color("ffcb7c")
+const NAVY:=Color("f2e4c6fa")
+const STEEL:=Color("61482f")
+const AQUA:=Color("16695e")
+const BRASS:=Color("9a520d")
 const ROUTES:=[Vector2(261,393),Vector2(639,393)]
 var selected:=0
 var sample:=""
@@ -50,8 +50,8 @@ func _draw_routes() -> void:
 		var from:=Vector2(354+179*i,334)
 		var to:Vector2=ROUTES[i]
 		var tint:=AQUA if i==0 else BRASS
-		_routes.draw_polyline(PackedVector2Array([from,from+Vector2(0,20),to-Vector2(0,12),to]),Color(tint,.72),2,true)
-		_routes.draw_circle(from,9,Color("081627"))
+		_routes.draw_polyline(PackedVector2Array([from,from+Vector2(0,20),to-Vector2(0,12),to]),Color(tint,.78),2,true)
+		_routes.draw_circle(from,9,Color("faf1dc"))
 		_routes.draw_circle(from,6+sin(clock*3)*1.2,tint)
 		_routes.draw_circle(to,4,tint)
 		Ink.text(_routes,to+Vector2(-160,33),"下潜舱" if i==0 else "料理舱",23,tint,320,UI.CENTER)
@@ -119,7 +119,7 @@ func _refresh() -> void:
 		L.link(panel,"Mount",Rect2(921,665,176,66),"repair","装配",_switch,"装配已完成的工艺    R\n替换本舱室当前装配。",AQUA)
 	elif active:
 		var badge:=Panel.new()
-		badge.add_theme_stylebox_override("panel",UI.box(Color("163d4990"),AQUA if selected<2 else BRASS,14,1))
+		badge.add_theme_stylebox_override("panel",UI.box(Color("e2f1ea") if selected<2 else Color("f3dfad"),AQUA if selected<2 else BRASS,14,1))
 		UI.place(panel,badge,Rect2(920,676,126,44))
 		L.label(panel,"已装配",920,676,126,44,21,AQUA if selected<2 else BRASS,UI.CENTER)
 	if not maxed:
@@ -162,27 +162,27 @@ func _branch(b: Control, i: int) -> void:
 	var id:String=Lab.IDS[i]
 	var n:=Lab.rank(Game.s,id)
 	if selected==i or b.is_hovered():
-		b.draw_colored_polygon(PackedVector2Array([Vector2(0,9),Vector2(342,9),Vector2(322,47),Vector2(342,97),Vector2(0,97)]),Color(tone,.14 if selected==i else .06))
+		b.draw_colored_polygon(PackedVector2Array([Vector2(0,9),Vector2(342,9),Vector2(322,47),Vector2(342,97),Vector2(0,97)]),Color(tone,.15 if selected==i else .08))
 		b.draw_line(Vector2(0,9),Vector2(0,97),tone,4)
 	UI.Cast.item(b,Vector2(47,52),Lab.ICONS[id],4.0)
 	Ink.text(b,Vector2(94,50),Lab.TITLES[id],25,Ink.White if selected==i else Ink.Fog,146)
 	for j in Lab.MAX_RANK:
 		var p:=Vector2(101+j*23,74)
-		L._diamond(b,p,6,tone if j<n else Color("41576a"))
+		L._diamond(b,p,6,tone if j<n else Color("c7b28b"))
 	if Lab.active(Game.s,id):
 		Ink.text(b,Vector2(233,48),"已装配",17,tone,89)
 
 
 func _blueprint() -> void:
 	for x in range(92,824,24):
-		draw_line(Vector2(x,132),Vector2(x,391),Color("6197ae17"))
+		draw_line(Vector2(x,132),Vector2(x,391),Color("7d58301e"))
 	for y in range(132,392,24):
-		draw_line(Vector2(92,y),Vector2(824,y),Color("6197ae17"))
+		draw_line(Vector2(92,y),Vector2(824,y),Color("7d58301e"))
 	var center:=Vector2(450,258)
-	L._glow(self,center,271,Color("2588c54c"))
+	L._glow(self,center,260,Color("b4874626"))
 	for k in 4:
 		var a:=k*PI*.5+.1
-		draw_arc(center,145,a,a+1.37,32,Color("90cfdd48"),1.5,true)
+		draw_arc(center,145,a,a+1.37,32,Color("7d583055"),1.6,true)
 
 
 func _effect(id: String, n: int) -> String:
@@ -194,11 +194,11 @@ func _effect(id: String, n: int) -> String:
 
 
 func _draw() -> void:
-	draw_rect(UI.RECT,Color("050c1ad8"))
-	Ink.console_frame(self,Rect2(47,43,1346,724),0.96,Color("6bb0c2"),Color("e8b96d"))
-	draw_line(Vector2(87,119),Vector2(1354,119),Color("6bb0c248"),1.5)
-	draw_line(Vector2(863,156),Vector2(863,704),Color("6bb0c248"),1.5)
-	draw_line(Vector2(906,443),Vector2(1355,443),Color("6bb0c248"),1.5)
+	draw_rect(UI.RECT,Color("160e07d8"))
+	Ink.console_frame(self,Rect2(47,43,1346,724),0.96,Ink.Aqua,Ink.Brass)
+	draw_line(Vector2(87,119),Vector2(1354,119),Color("7d583055"),1.5)
+	draw_line(Vector2(863,156),Vector2(863,704),Color("7d583055"),1.5)
+	draw_line(Vector2(906,443),Vector2(1355,443),Color("7d583055"),1.5)
 	UI.Cast.item(self,Vector2(116,81),"chip",3.7)
 	Ink.text(self,Vector2(159,95),"舰载工艺",32,Ink.Gold,215)
 	Ink.text(self,Vector2(348,92),Game.s.ship_name,23,STEEL,254)

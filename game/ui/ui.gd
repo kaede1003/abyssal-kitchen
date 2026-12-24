@@ -3,23 +3,29 @@ extends RefCounted
 ## 1440 × 810 frame and never depend on the desktop's system fonts.
 const Cast = preload("res://game/art/cast.gd")
 const FONT = preload("res://game/assets/fonts/NotoSC-Bold.otf")
-const INK := Color("101728")
-const DEEP := Color("0b1324")
-const PANEL := Color("172339")
-const BORDER := Color("384d68")
-const CREAM := Color("fff1d5")
-const DIM := Color("afc3d6")
-const AMBER := Color("ffc363")
-const MINT := Color("6ee6c2")
-const RED := Color("ff7766")
-const BLUE := Color("79cffa")
-const GOLD := Color("ffda80")
-const SKY := Color("d6edfc")
+const INK := Color("2b1b0e")
+const DEEP := Color("1f140b")
+const PANEL := Color("f2e4c6")
+const VELLUM := Color("f8efd9")
+const BORDER := Color("6e4e2d")
+const CREAM := Color("2b1b0e")
+const DIM := Color("61482f")
+const AMBER := Color("9a520d")
+const MINT := Color("16695e")
+const RED := Color("b42c22")
+const BLUE := Color("255a7e")
+const GOLD := Color("9a520d")
+const SKY := Color("2d5f78")
+const IVORY := Color("fff6e2")
+const BRIGHT_GOLD := Color("ffda80")
 const RECT := Rect2(0,0,1440,810)
 const CENTER := HORIZONTAL_ALIGNMENT_CENTER
 const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
 
 const Hover=preload("res://game/ui/hover.gd")
+const TEX_PARCHMENT_PANEL: Texture2D = preload("res://game/art/v23/ui/parchment_panel.png")
+const TEX_PARCHMENT_CARD: Texture2D = preload("res://game/art/v23/ui/parchment_card.png")
+const TEX_PARCHMENT_TILE: Texture2D = preload("res://game/art/v23/ui/parchment_paper_tile.png")
 const TEX_FRAME_BRASS: Texture2D = preload("res://game/art/v23/ui/frame_brass.png")
 const TEX_FRAME_ORNATE: Texture2D = preload("res://game/art/v23/ui/frame_ornate.png")
 const TEX_BTN_IDLE: Texture2D = preload("res://game/art/v23/ui/btn_idle.png")
@@ -49,6 +55,55 @@ static func nine_slice(tex: Texture2D, margin: float=18.0, modulate: Color=Color
 	st.set_content_margin_all(0)
 	return st
 
+static func parchment_box(r: Rect2=Rect2(0,0,300,200), modulate: Color=Color.WHITE) -> StyleBox:
+	if r.size.x >= 340.0 and r.size.y >= 280.0:
+		return nine_slice(TEX_PARCHMENT_PANEL, 108.0, modulate)
+	if r.size.x >= 56.0 and r.size.y >= 36.0:
+		return nine_slice(TEX_PARCHMENT_CARD, 14.0, modulate)
+	return box(Color("f3e5c7", modulate.a), Color("6e4e2d", modulate.a), 10, 2)
+
+static func parchment_card_box(modulate: Color=Color.WHITE) -> StyleBoxTexture:
+	return nine_slice(TEX_PARCHMENT_CARD, 14.0, modulate)
+
+class ParchmentFrame extends Panel:
+	static func _slice(tex: Texture2D, m: float) -> StyleBoxTexture:
+		var st := StyleBoxTexture.new()
+		st.texture = tex
+		st.texture_margin_left = m
+		st.texture_margin_right = m
+		st.texture_margin_top = m
+		st.texture_margin_bottom = m
+		st.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+		st.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+		st.set_content_margin_all(0)
+		return st
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		if r.size.x < 16.0 or r.size.y < 16.0:
+			return
+		var sh := StyleBoxFlat.new()
+		sh.bg_color = Color(0.14, 0.08, 0.03, 0.22)
+		sh.set_corner_radius_all(12)
+		sh.shadow_size = 10
+		sh.shadow_color = Color(0.10, 0.055, 0.02, 0.42)
+		sh.shadow_offset = Vector2(0, 3)
+		draw_style_box(sh, r.grow(-3.0))
+		if r.size.x >= 340.0 and r.size.y >= 280.0:
+			draw_style_box(_slice(TEX_PARCHMENT_PANEL, 108.0), r)
+			var wash := StyleBoxFlat.new()
+			wash.bg_color = Color("f4e7ca", 0.72)
+			wash.set_corner_radius_all(8)
+			draw_style_box(wash, r.grow(-22.0))
+		elif r.size.x >= 56.0 and r.size.y >= 36.0:
+			draw_style_box(_slice(TEX_PARCHMENT_CARD, 14.0), r)
+		else:
+			var fb := StyleBoxFlat.new()
+			fb.bg_color = Color("f3e5c7")
+			fb.border_color = Color("6e4e2d")
+			fb.set_border_width_all(2)
+			fb.set_corner_radius_all(10)
+			draw_style_box(fb, r)
+
 class HintButton extends Button:
 	func _make_custom_tooltip(for_text: String) -> Object:
 		if Game.s.phase=="dinner" and global_position.y>=570:
@@ -72,9 +127,10 @@ static func make_theme() -> Theme:
 	th.default_font = FONT
 	th.default_font_size = 21
 	th.set_color("font_color","Label",CREAM)
-	var surface := box(Color("0e1828f5"), Color("c99b56aa"), 8, 1)
+	var surface := box(Color("faf1dcfa"), Color("6e4e2d"), 8, 2)
 	surface.shadow_size = 6
-	surface.shadow_color = Color("040914aa")
+	surface.shadow_color = Color("1a100755")
+	surface.shadow_offset = Vector2(0, 2)
 	surface.content_margin_left = 12.0
 	surface.content_margin_right = 12.0
 	surface.content_margin_top = 7.0
@@ -92,7 +148,7 @@ static func box(bg: Color, border: Color, radius: int=8, width: int=1, edge: int
 	st.set_corner_radius_all(radius)
 	st.anti_aliasing = true
 	st.corner_detail = 6
-	st.shadow_color = Color(0.02,0.032,0.075,0.52)
+	st.shadow_color = Color(0.14,0.08,0.03,0.34)
 	st.shadow_size = 0
 	if edge>0:
 		st.border_width_bottom = edge
@@ -110,12 +166,18 @@ static func layer(parent: Node, rect: Rect2=RECT, block: bool=false) -> Control:
 	place(parent,control,rect,Control.MOUSE_FILTER_STOP if block else Control.MOUSE_FILTER_IGNORE)
 	return control
 
-static func panel(parent: Node, rect: Rect2, bg: Color=Color("0e1828f2"), border: Color=Color("c99b568c"), radius: int=10) -> Panel:
+static func panel(parent: Node, rect: Rect2, bg: Color=PANEL, border: Color=BORDER, radius: int=10) -> Panel:
+	if bg == PANEL and border == BORDER and rect.size.x >= 56.0 and rect.size.y >= 36.0:
+		var frame := ParchmentFrame.new()
+		frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		place(parent, frame, rect)
+		return frame
 	var bg_panel := Panel.new()
-	var st := box(bg, border, radius, 1 if border.a > 0.05 else 0)
+	var st := box(bg, border, radius, 2 if (border == BORDER and border.a > 0.05) else (1 if border.a > 0.05 else 0))
 	if rect.size.x >= 180.0 and rect.size.y >= 80.0:
 		st.shadow_size = 8
-		st.shadow_color = Color("03071280")
+		st.shadow_color = Color("1a100750")
+		st.shadow_offset = Vector2(0, 3)
 	bg_panel.add_theme_stylebox_override("panel", st)
 	place(parent, bg_panel, rect)
 	return bg_panel
@@ -145,7 +207,7 @@ static func paragraph(parent: Node, txt: String, rect: Rect2, font_size: int=21,
 	l.add_theme_constant_override("line_spacing",5)
 	return l
 
-static func outline(l: Label, thickness: int=6, color: Color=INK) -> Label:
+static func outline(l: Label, thickness: int=6, color: Color=Color("1d1208")) -> Label:
 	l.add_theme_color_override("font_outline_color",color)
 	l.add_theme_constant_override("outline_size",thickness)
 	return l
@@ -156,55 +218,57 @@ static func button(parent: Node, txt: String, rect: Rect2, callback: Callable, s
 	b.add_theme_font_override("font",FONT)
 	b.add_theme_font_size_override("font_size",font_size)
 	var fill := CREAM
-	var vivid := style in ["primary","mint"]
+	var vivid := style in ["primary","mint","danger"]
 	match style:
 		"primary":
-			fill = Color("1f1410")
-			b.add_theme_stylebox_override("normal", box(Color("ebb14e"), Color("b87b26"), 8, 1, 3))
-			b.add_theme_stylebox_override("hover", box(Color("f7c868"), Color("ffe5a0"), 8, 1, 3))
-			b.add_theme_stylebox_override("pressed", box(Color("cf9334"), Color("9e641c"), 8, 1, 1))
+			fill = Color("241307")
+			b.add_theme_stylebox_override("normal", box(Color("e3a545"), Color("7d4d15"), 8, 2, 3))
+			b.add_theme_stylebox_override("hover", box(Color("f0b958"), Color("5c350c"), 8, 2, 3))
+			b.add_theme_stylebox_override("pressed", box(Color("c98d30"), Color("6e4210"), 8, 2, 1))
 		"mint":
-			fill = Color("0a1f28")
-			b.add_theme_stylebox_override("normal", box(Color("52d6bc"), Color("2b907d"), 8, 1, 3))
-			b.add_theme_stylebox_override("hover", box(Color("72ebd2"), Color("b8fff0"), 8, 1, 3))
-			b.add_theme_stylebox_override("pressed", box(Color("3bb59c"), Color("227364"), 8, 1, 1))
+			fill = Color("fff8e8")
+			b.add_theme_stylebox_override("normal", box(Color("1f7a6d"), Color("124740"), 8, 2, 3))
+			b.add_theme_stylebox_override("hover", box(Color("289484"), Color("0f3b35"), 8, 2, 3))
+			b.add_theme_stylebox_override("pressed", box(Color("175e54"), Color("0e3832"), 8, 2, 1))
 		"danger":
-			b.add_theme_stylebox_override("normal", box(Color("b84440"), Color("7a2422"), 8, 1, 3))
-			b.add_theme_stylebox_override("hover", box(Color("d65650"), Color("ff9e96"), 8, 1, 3))
-			b.add_theme_stylebox_override("pressed", box(Color("943330"), Color("631d1b"), 8, 1, 1))
+			fill = Color("fff6e6")
+			b.add_theme_stylebox_override("normal", box(Color("b63a2e"), Color("6b1e17"), 8, 2, 3))
+			b.add_theme_stylebox_override("hover", box(Color("cc473a"), Color("571610"), 8, 2, 3))
+			b.add_theme_stylebox_override("pressed", box(Color("912b21"), Color("52150f"), 8, 2, 1))
 		"selected":
-			fill = GOLD
-			b.add_theme_stylebox_override("normal", box(Color("1e3852f2"), Color("e8b968"), 8, 2))
-			b.add_theme_stylebox_override("hover", box(Color("254563f8"), Color("ffd484"), 8, 2))
-			b.add_theme_stylebox_override("pressed", box(Color("162b40f0"), Color("c99848"), 8, 2))
+			fill = Color("241307")
+			b.add_theme_stylebox_override("normal", box(Color("ecd39e"), Color("9a520d"), 8, 2, 2))
+			b.add_theme_stylebox_override("hover", box(Color("f4dfb0"), Color("7d4109"), 8, 2, 2))
+			b.add_theme_stylebox_override("pressed", box(Color("dec286"), Color("6e3908"), 8, 2, 1))
 		"link":
 			fill = DIM
 			b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-			b.add_theme_stylebox_override("hover", box(Color("1b3048cc"), Color("6fa8be77"), 8, 1))
-			b.add_theme_stylebox_override("pressed", box(Color("132438d8"), Color("53829677"), 8, 1))
+			b.add_theme_stylebox_override("hover", box(Color("e9d8b4cc"), Color("8f683d88"), 8, 1))
+			b.add_theme_stylebox_override("pressed", box(Color("dec99ed8"), Color("7d562d99"), 8, 1))
 		"bare":
-			fill = DIM
+			fill = IVORY
 		_:
-			var base_bg := Color("162436d4") if style == "quiet" else Color("192b40e8")
-			b.add_theme_stylebox_override("normal", box(base_bg, Color("4b688488"), 8, 1, 2))
-			b.add_theme_stylebox_override("hover", box(Color("223a54f2"), Color("e5b96ecc"), 8, 1, 2))
-			b.add_theme_stylebox_override("pressed", box(Color("111e2ee8"), Color("b88e4acc"), 8, 1, 1))
-	b.add_theme_stylebox_override("disabled", box(Color("111c2aa8"), Color("30435666"), 8, 1))
-	b.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, Color("fffbdd"), 8, 2))
+			var base_bg := VELLUM if style == "quiet" else Color("f1e1be")
+			b.add_theme_stylebox_override("normal", box(base_bg, Color("7d5830"), 8, 1, 2))
+			b.add_theme_stylebox_override("hover", box(Color("ebd5a7"), Color("9a520d"), 8, 2, 2))
+			b.add_theme_stylebox_override("pressed", box(Color("dec28c"), Color("6e4e2d"), 8, 1, 1))
+	b.add_theme_stylebox_override("disabled", box(Color("dfd2b5b8"), Color("9c856680"), 8, 1))
+	b.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, Color("9a520d"), 8, 2))
 	b.add_theme_color_override("font_color",fill)
-	b.add_theme_color_override("font_hover_color",fill if vivid else GOLD)
+	b.add_theme_color_override("font_hover_color",fill if vivid else Color("7d3f07"))
 	b.add_theme_color_override("font_hover_pressed_color",fill)
 	b.add_theme_color_override("font_pressed_color",fill)
 	b.add_theme_color_override("font_focus_color",fill)
-	b.add_theme_color_override("font_disabled_color",Color("6f8398"))
+	b.add_theme_color_override("font_disabled_color",Color("8c765a"))
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.focus_mode = Control.FOCUS_NONE
 	b.clip_text = true
 	if style=="bare":
 		for mode in ["normal","hover","pressed","focus","disabled"]:
 			b.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
-		b.add_theme_color_override("font_color",CREAM)
-		b.add_theme_color_override("font_outline_color",Color("0c1122"))
+		b.add_theme_color_override("font_color",IVORY)
+		b.add_theme_color_override("font_hover_color",BRIGHT_GOLD)
+		b.add_theme_color_override("font_outline_color",Color("1b1008"))
 		b.add_theme_constant_override("outline_size",6)
 	if callback.is_valid():
 		b.pressed.connect(_click.bind(callback))
@@ -234,7 +298,7 @@ static func meter(parent: Node, rect: Rect2, ratio: float, color: Color) -> Prog
 	bar.step = 0.001
 	bar.value = clampf(ratio,0.0,1.0)
 	bar.show_percentage = false
-	bar.add_theme_stylebox_override("background",box(Color("0a1222"),Color("0a1222"),3,0))
+	bar.add_theme_stylebox_override("background",box(Color("d8c5a0"),Color("7d583088"),3,1))
 	bar.add_theme_stylebox_override("fill",box(color,color,3,0))
 	place(parent,bar,rect)
 	return bar
@@ -245,13 +309,14 @@ static func clear(parent: Node) -> void:
 		child.queue_free()
 
 static func chip(parent: Node, rect: Rect2, text: String, tint: Color=AMBER, font_size: int=17) -> Panel:
-	var badge := panel(parent,rect,INK.lerp(tint,0.13),INK.lerp(tint,0.31),5)
-	label(badge,text,Rect2(Vector2.ZERO,rect.size),font_size,tint,CENTER)
+	var ink_col := tint if tint.get_luminance() < 0.45 else tint.darkened(0.42)
+	var badge := panel(parent,rect,VELLUM.lerp(ink_col,0.12),ink_col.lerp(BORDER,0.45),6)
+	label(badge,text,Rect2(Vector2.ZERO,rect.size),font_size,ink_col,CENTER)
 	return badge
 
 static func badge(parent: Node, center: Vector2, icon_id: String, width: int=66, factor: float=3.5) -> void:
 	var half := Vector2.ONE*width*0.5
-	panel(parent,Rect2(center-half,half*2),Color("0e192c"),Color("354865"),7)
+	panel(parent,Rect2(center-half,half*2),Color("f7ecd4"),Color("7d5830"),7)
 	icon(parent,icon_id,center,factor)
 
 

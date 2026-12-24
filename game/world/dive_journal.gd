@@ -4,24 +4,23 @@ extends RefCounted
 const UI = preload("res://game/ui/ui.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Dial = preload("res://game/world/dive_instruments.gd")
-const INNER := Color("101927")
+const INNER := Color("221810")
 const Cores=preload("res://game/core/crosscut.gd")
-const ETCH := Color("34435a")
+const ETCH := Color("7d583055")
 const GEARS := ["rope", "drill", "oxygen", "armor", "blade", "pulse"]
+const MAP_GOLD := Color("ffd275")
+const MAP_AQUA := Color("62e8d8")
+const MAP_PINK := Color("ff7e76")
 
 
 class Housing extends Control:
-	var accent := Dial.WARM
+	var accent := Color("b06012")
 
 	func _draw() -> void:
-		Dial.plate(self, Rect2(Vector2.ZERO, size), Color("192333fd"), Color("586573"), 19)
-		var stripe := Rect2(22, 4, 78, 5)
+		B.console_frame(self, Rect2(Vector2.ZERO, size), 0.96, Color("16695e"), Color("7d5830"))
+		var stripe := Rect2(26, 12, 74, 4)
 		draw_rect(stripe, accent)
-		Dial.stripes(self, Vector2(109, 11), 4, accent)
-		for x in [15, size.x - 15]:
-			Dial.pin(self, Vector2(x, size.y - 14))
-		draw_rect(Rect2(22, 77, size.x - 44, 2), Dial.BLACK)
-		draw_rect(Rect2(22, 79, size.x - 44, 1), ETCH)
+		draw_rect(Rect2(26, 77, size.x - 52, 2), Color("7d583055"))
 
 
 class Suit extends Control:
@@ -30,20 +29,20 @@ class Suit extends Control:
 	func _draw() -> void:
 		var c := Vector2(size.x * 0.5, (size.y - 60.0) * 0.5).round()
 		var radius := minf(101.0, c.y - 9)
-		Dial.cut(self, Rect2(Vector2.ZERO, size), INNER, 9)
+		Dial.cut(self, Rect2(Vector2.ZERO, size), Color("e9d7b2"), 9)
 		for y in range(10, int(size.y) - 60, 18):
-			draw_rect(Rect2(7, y, size.x - 14, 1), Color("80a9ce10"))
-		draw_circle(c, radius, Color("1d3041"))
-		draw_circle(c, radius - 9, Color("18283a"))
+			draw_rect(Rect2(7, y, size.x - 14, 1), Color("7d583018"))
+		draw_circle(c, radius, Color("f6ead0"))
+		draw_circle(c, radius - 9, Color("efe0bc"))
 		for i in 36:
 			var axis := Vector2.from_angle(TAU * i / 36.0)
 			draw_line(c + axis * (radius - (12 if i % 9 == 0 else 4)),
-				c + axis * radius, Dial.SEA if i % 9 == 0 else Color("507080"), 2)
-		draw_line(c - Vector2(radius + 15, 0), c + Vector2(radius + 15, 0), Color("66bbec27"))
-		draw_line(c - Vector2(0, radius + 5), c + Vector2(0, radius + 5), Color("66bbec27"))
+				c + axis * radius, Color("16695e") if i % 9 == 0 else Color("8b6b49"), 2)
+		draw_line(c - Vector2(radius + 15, 0), c + Vector2(radius + 15, 0), Color("7d583033"))
+		draw_line(c - Vector2(0, radius + 5), c + Vector2(0, radius + 5), Color("7d583033"))
 		var factor := minf(6.0, radius / 14.0)
 		var feet := c + Vector2(-11, factor * 12.0)
-		Dial.cut(self, Rect2(feet + Vector2(-45, 0), Vector2(100, 7)), Dial.BLACK, 3)
+		Dial.cut(self, Rect2(feet + Vector2(-45, 0), Vector2(100, 7)), Color("7d583044"), 3)
 		Cast.chef(self, feet, 0.31, 1, "idle", loadout, factor)
 		for i in GEARS.size():
 			var p := Vector2(22 + 40 * i, size.y - 37)
@@ -52,31 +51,24 @@ class Suit extends Control:
 			for tick in 4:
 				var lit: bool = tick < Game.s.gear[id]
 				draw_rect(Rect2(p + Vector2(-14 + tick * 7, 20), Vector2(5, 4)),
-					Dial.WARM if lit else ETCH)
+					Color("b06012") if lit else Color("cbb48c"))
 
 
 const B = preload("res://game/ui/breeze.gd")
 const Habitat = preload("res://game/world/habitats.gd")
 const Art = preload("res://game/field/artwork.gd")
 const Ink = preload("res://game/world/survey_ink.gd")
-const MUTE := Color("92adbd")
-const MAP_INK := Color("09152b")
-const GRID := Color("9ac5d438")
+const MUTE := Color("61482f")
+const MAP_INK := Color("1a1109")
+const GRID := Color("7d583044")
 
 
 class Haze extends Control:
 	var pane := Rect2(69, 32, 1302, 744)
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("0509173b"))
-		var a := pane.position
-		var b := pane.end
-		var points := PackedVector2Array([a + Vector2(10, 0), Vector2(b.x - 10, a.y),
-			Vector2(b.x, a.y + 10), b - Vector2(0, 10), b - Vector2(10, 0),
-			Vector2(a.x + 10, b.y), Vector2(a.x, b.y - 10), a + Vector2(0, 10)])
-		draw_colored_polygon(points, Color(0.0431, 0.1059, 0.1686, 0.72))
-		points.append(points[0])
-		draw_polyline(points, Color("9cbacd95"), 1.5, true)
+		draw_rect(Rect2(Vector2.ZERO, size), Color("160e0796"))
+		B.console_frame(self, pane, 0.97, Color("16695e"), Color("7d5830"))
 
 
 class Legend:
@@ -410,11 +402,14 @@ class Scanner extends Control:
 			var cell: Vector2i = dive.tile_at((current + last) * 0.5)
 			if _tiles.has(cell) and _contains(cell):
 				draw_line(_project(last), _project(current), Color("092031"), 5, true)
-				draw_line(_project(last), _project(current), B.Aqua, 2.6, true)
+				draw_line(_project(last), _project(current), MAP_AQUA, 2.6, true)
 			last = current
 
 	func _draw() -> void:
 		var area:=Rect2i(first,first_row,columns,rows)
+		var vp := Rect2(offset - 3.0, top - 3.0, columns * pitch + 6.0, rows * pitch + 6.0)
+		draw_rect(vp, Color("141b24"))
+		draw_rect(vp, Color("7d5830cc"), false, 2.0)
 		_draw_scale()
 		ink.chart(self,dive,area,pitch,_tiles,Vector2(offset,top))
 		var last: Vector2 = dive.rope.anchor
@@ -435,7 +430,7 @@ class Scanner extends Control:
 			if Game.s.mode=="story" and hull.y>top-20.:
 				# A berth is public, but the geology underneath may be unknown.
 				draw_rect(Rect2(hull.x-14,top-2,28,3),MAP_INK)
-				draw_rect(Rect2(hull.x-12,top-2,24,1),B.Gold)
+				draw_rect(Rect2(hull.x-12,top-2,24,1),MAP_GOLD)
 			Cast.item(self,hull,"ship",1.6 if hull.y<=top-20. else 2.2)
 		var actor: Vector2i = dive.tile_at(dive.actor)
 		actor.y = maxi(0, actor.y)
@@ -529,7 +524,7 @@ class Strata extends Control:
 				for n in 4:
 					draw_rect(Rect2(p.x-7+n*2,mid-24+n*2,14-4*n,2),B.Gold)
 			if i == pinned or hot:
-				draw_rect(Rect2(p.x-9,mid+19,18,3),color if hot else MUTE)
+				draw_rect(Rect2(p.x-9,mid+19,18,3),color.darkened(0.35) if hot and color.get_luminance() > 0.48 else (color if hot else MUTE))
 			Ink.gem(self,p,z,marks[z],hot)
 			if Inlays.tuned(Game.s,z):
 				var star := p+Vector2(11,-11)
@@ -556,7 +551,8 @@ class InlayNote extends Control:
 
 	func _draw() -> void:
 		var z := strip.focus_zone()
-		var tint: Color = Ink.RIM[z]
+		var raw_tint: Color = Ink.RIM[z]
+		var tint: Color = raw_tint.darkened(0.42) if raw_tint.get_luminance() > 0.42 else raw_tint
 		var room: Dictionary = strip.routes.get(z,{})
 		var mark: int = strip.marks[z]
 		var status := ""
@@ -636,7 +632,7 @@ class Pins:
 			"chest":Ink.stamp(c,pos,"chest")
 			"looted":Ink.stamp(c,pos,"chest",1,Color("8caccd"))
 			"site", "stele", "stele_lit", "gate":
-				var tint:=B.Gold if kind=="gate" else B.Aqua
+				var tint:=MAP_GOLD if kind=="gate" else MAP_AQUA
 				c.draw_rect(Rect2(pos-Vector2(6,5),Vector2(12,10)),MAP_INK)
 				c.draw_rect(Rect2(pos-Vector2(5,4),Vector2(10,2)),tint)
 				for x in [-4,2]:c.draw_rect(Rect2(pos+Vector2(x,-2),Vector2(2,6)),tint)
@@ -646,7 +642,7 @@ class Pins:
 			"vendor":Cast.item(c,pos,"coin",1.05)
 			"air","antitoxin","cinder","pearls":Cast.item(c,pos,kind,1.05)
 			_:
-				var color:=B.Pink if kind=="lost" else B.Gold
+				var color:=MAP_PINK if kind=="lost" else MAP_GOLD
 				c.draw_circle(pos,5,MAP_INK)
 				c.draw_circle(pos,3.6,color)
 				c.draw_rect(Rect2(pos-Vector2(1,2),Vector2(2,4)),MAP_INK)
@@ -659,6 +655,9 @@ class Pins:
 			return
 		if shadow:
 			c.draw_circle(at, 14, Color("09111cde"), true, -1, true)
+		var g_col := MAP_GOLD if shadow else B.Gold
+		var a_col := MAP_AQUA if shadow else B.Aqua
+		var p_col := MAP_PINK if shadow else B.Pink
 		match kind:
 			"event":Cast.item(c,at,"signal",1.68)
 			"hunt":Cast.item(c,at,"blade",1.70)
@@ -669,18 +668,18 @@ class Pins:
 			"chest":
 				Ink.stamp(c,at,"chest",2)
 			"gate", "site":
-				var col := B.Gold if kind == "gate" else B.Aqua
+				var col := g_col if kind == "gate" else a_col
 				c.draw_colored_polygon(PackedVector2Array([at + Vector2(-11,-3),at + Vector2(0,-10),at + Vector2(11,-3)]),col)
 				c.draw_rect(Rect2(at + Vector2(-9, 6),Vector2(18,3)),col)
 				for dx in [-7, 0, 7]:
 					c.draw_rect(Rect2(at + Vector2(dx-1, -2),Vector2(3,8)),col)
 			"stele", "stele_lit":
-				var col := Color("6effc5") if kind == "stele_lit" else Color("86dcff")
+				var col := (Color("6effc5") if shadow else B.Aqua) if kind == "stele_lit" else (Color("86dcff") if shadow else Color("2b637e"))
 				var pts := PackedVector2Array([at + Vector2(0, -11), at + Vector2(8, -1), at + Vector2(5, 9), at + Vector2(-5, 9), at + Vector2(-8, -1)])
 				c.draw_colored_polygon(pts, col)
 				c.draw_circle(at + Vector2(0, -1), 3.2, Color("fff4cf") if kind == "stele_lit" else MAP_INK)
 				if kind == "stele_lit":
-					c.draw_arc(at, 11.5, 0, TAU, 24, Color("6effc588"), 1.5, true)
+					c.draw_arc(at, 11.5, 0, TAU, 24, Color(col, 0.55), 1.5, true)
 			"lit":
 				c.draw_circle(at, 11.5, Color("46291e"))
 				c.draw_arc(at, 11.5, 0, TAU, 24, Color("ffbe62"), 1.8, true)
@@ -693,13 +692,13 @@ class Pins:
 				c.draw_circle(at, 4.2, Color("ffb55c"))
 				c.draw_circle(at + Vector2(0, -1), 2.0, Color("fff6d6"))
 			"looted":
-				var col := MUTE
+				var col := Color("9ab0c4") if shadow else MUTE
 				c.draw_rect(Rect2(at - Vector2(9, 0), Vector2(18, 8)), col)
 				c.draw_rect(Rect2(at - Vector2(9, 10), Vector2(18, 5)), col)
 				c.draw_rect(Rect2(at - Vector2(2, 2), Vector2(4, 6)), MAP_INK)
-				c.draw_polyline(PackedVector2Array([at+Vector2(0,3),at+Vector2(5,8),at+Vector2(12,-3)]), B.Aqua, 3)
+				c.draw_polyline(PackedVector2Array([at+Vector2(0,3),at+Vector2(5,8),at+Vector2(12,-3)]), a_col, 3)
 			_:
-				var col := B.Pink if kind == "lost" else (B.Gold if kind == "core" else B.Aqua)
+				var col := p_col if kind == "lost" else (g_col if kind == "core" else a_col)
 				var r := 10 if kind == "lost" else 7
 				c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r,0), at + Vector2(0,-r), at + Vector2(r,0), at + Vector2(0,r)]), col)
 				c.draw_circle(at, 3, MAP_INK)
@@ -800,7 +799,7 @@ class Cargo extends Control:
 			var name_text := Game.item_name(id)
 			var count := "× %d" % int(cargo[id])
 			if hovered == n:
-				Dial.shadow(self, area.get_center(), Vector2(352, 81), Color("63d6e627"))
+				Dial.shadow(self, area.get_center(), Vector2(352, 81), Color("d492382c"))
 			var texture: Texture2D = Art.texture(id)
 			if texture:
 				draw_texture_rect(texture, Rect2(center - Vector2(27, 27), Vector2(54, 54)), false)
@@ -819,7 +818,7 @@ class Cargo extends Control:
 static func open(root: Control, d) -> void:
 	if d.card == "pack":
 		# Legacy entry point. The live belt routes inventory to the satchel.
-		UI.swatch(root, UI.RECT, Color("0409179b"))
+		UI.swatch(root, UI.RECT, Color("160e079b"))
 		_pack(root, d)
 		return
 	var shade := Haze.new()
@@ -1029,21 +1028,21 @@ static func _leave(root: Control, d, dead: bool) -> void:
 		B.main(root, Rect2(747, y, 251, 70), "ship", "返航", d.start_recall, "Enter  ·  结束探索，带回物资")
 
 
-static func _case(root: Control, dims: Vector2, icon: String, name_text: String, accent := Dial.WARM) -> Housing:
+static func _case(root: Control, dims: Vector2, icon: String, name_text: String, accent := Color("b06012")) -> Housing:
 	var shell := Housing.new()
 	shell.accent = accent
 	UI.place(root, shell, Rect2(((UI.RECT.size - dims) * 0.5).round(), dims))
 	UI.icon(shell, icon, Vector2(48, 44), 3.0)
-	UI.label(shell, name_text, Rect2(83, 14, 230, 56), 26)
+	UI.label(shell, name_text, Rect2(83, 14, 230, 56), 26, B.White)
 	return shell
 
 
 static func _nav(shell: Control, d, next: String) -> void:
 	var w := shell.size.x
-	var alt := UI.button(shell, "", Rect2(w - 144, 17, 62, 52), d.toggle_card.bind(next), "bare")
+	var alt := UI.button(shell, "", Rect2(w - 144, 17, 62, 52), d.toggle_card.bind(next), "quiet")
 	UI.icon(alt, next, Vector2(31, 26), 2.8)
 	UI.tip(alt, "M 洞穴图" if next == "map" else "B 背包")
-	var close := UI.button(shell, "×", Rect2(w - 74, 12, 59, 61), d.show_card.bind(""), "bare", 34)
+	var close := UI.button(shell, "×", Rect2(w - 74, 12, 59, 61), d.show_card.bind(""), "quiet", 34)
 	UI.tip(close, "Esc 继续探索")
 
 
@@ -1060,7 +1059,7 @@ static func _pack(root: Control, d) -> void:
 	for i in 2:
 		var x := 208 + 246 * i
 		var value := Game.weight() / Game.attr("weight") if i == 0 else Game.volume() / Game.attr("volume")
-		var paint := Dial.WARM if i == 0 else Dial.SEA
+		var paint := B.Gold if i == 0 else B.Aqua
 		UI.label(shell, weight if i == 0 else capacity, Rect2(x, 15, 237, 35), 18, UI.RED if value >= 1.0 else paint)
 		UI.meter(shell, Rect2(x, 55, 200, 6), value, paint)
 	var figure := Suit.new()
@@ -1072,23 +1071,23 @@ static func _pack(root: Control, d) -> void:
 		UI.tip(target, "%s   %d 级\n%s" % [Game.item_name(id), Game.s.gear[id], Game.Catalog.GEAR[id][1]])
 	if items.is_empty():
 		UI.icon(shell, "pack", Vector2(552, height * 0.5 + 13), 4.5)
-		UI.label(shell, "背包空空", Rect2(290, height * 0.5 + 52, 530, 34), 20, Dial.FOG, UI.CENTER)
+		UI.label(shell, "背包空空", Rect2(290, height * 0.5 + 52, 530, 34), 20, B.Fog, UI.CENTER)
 		return
 	for header in [["物资", 306], ["数量", 452], ["重量", 548], ["体积", 672]]:
-		UI.label(shell, header[0], Rect2(header[1], 92, 86, 32), 17, Dial.FOG)
+		UI.label(shell, header[0], Rect2(header[1], 92, 86, 32), 17, B.Fog)
 	for i in items.size():
 		var id: String = items[i]
 		var count := Game.count(id, true)
 		var y := 130 + 43 * i
 		UI.swatch(shell, Rect2(296, y - 2, 519, 1), ETCH)
 		UI.icon(shell, id, Vector2(321, y + 19), 2.5)
-		UI.label(shell, Game.item_name(id), Rect2(350, y, 101, 39), 19)
-		UI.label(shell, "×%d" % count, Rect2(451, y, 75, 39), 19, Dial.WARM)
+		UI.label(shell, Game.item_name(id), Rect2(350, y, 101, 39), 19, B.White)
+		UI.label(shell, "×%d" % count, Rect2(451, y, 75, 39), 19, B.Gold)
 		UI.label(shell, "%s 千克" % str(Game.unit_weight(id) * count), Rect2(546, y, 120, 39), 17, UI.DIM)
 		UI.label(shell, "%d 格" % (Game.unit_volume(id) * count), Rect2(673, y, 71, 39), 17, UI.DIM)
 		var info := UI.layer(shell, Rect2(294, y, 457, 41))
 		UI.tip(info, Game.item_tip(id))
-		var drop := UI.button(shell, "－", Rect2(761, y, 55, 40), d.drop_one.bind(id), "bare", 24)
+		var drop := UI.button(shell, "－", Rect2(761, y, 55, 40), d.drop_one.bind(id), "quiet", 24)
 		UI.tip(drop, "放下 1 份%s   ·   E 重新拾取" % Game.item_name(id))
 
 
@@ -1117,7 +1116,7 @@ class Pocket:
 					var cell:=Vector2i((((previous+next)*.5-zero)/PITCH).floor())
 					if frame.has_point(cell) and ink.known(cell) and clip.has_point(previous) and clip.has_point(next):
 						c.draw_line(previous,next,MAP_INK,3.6,true)
-						c.draw_line(previous,next,B.Aqua,1.65,true)
+						c.draw_line(previous,next,MAP_AQUA,1.65,true)
 					previous=next
 			a=b
 
@@ -1152,8 +1151,8 @@ class Pocket:
 				if posmod(x,4):continue
 				var mark:=zero+Vector2(x,y)*PITCH
 				if clip.grow(-2).has_point(mark):
-					c.draw_rect(Rect2(mark-Vector2(1,0),Vector2(3,1)),GRID)
-					c.draw_rect(Rect2(mark-Vector2(0,1),Vector2(1,3)),GRID)
+					c.draw_rect(Rect2(mark-Vector2(1,0),Vector2(3,1)),Color("9ac5d430"))
+					c.draw_rect(Rect2(mark-Vector2(0,1),Vector2(1,3)),Color("9ac5d430"))
 		Ink.skyline(c,clip,zero.y)
 		ink.window(c,origin,clip)
 		_route(c,d,frame,zero,clip.grow(-2))
@@ -1173,7 +1172,7 @@ class Pocket:
 			var axis:=clampf(home.x,clip.position.x+5,clip.end.x-5)
 			var edge:=Vector2(axis,clip.position.y+3)
 			c.draw_polyline(PackedVector2Array([edge+Vector2(-4,4),edge,edge+Vector2(4,4)]),MAP_INK,4,true)
-			c.draw_polyline(PackedVector2Array([edge+Vector2(-4,4),edge,edge+Vector2(4,4)]),B.Aqua,2,true)
+			c.draw_polyline(PackedVector2Array([edge+Vector2(-4,4),edge,edge+Vector2(4,4)]),MAP_AQUA,2,true)
 		for pin in pins:
 			var p:Vector2=(zero+(Vector2(pin.p)+Vector2(.5,.5))*PITCH).round()
 			if not clip.grow(-6).has_point(p):continue

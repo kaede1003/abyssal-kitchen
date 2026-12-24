@@ -322,8 +322,8 @@ func _test_gate_boss_single_sortie_rebalance() -> void:
 	const Endurance = preload("res://game/world/gate_endurance.gd")
 	var base_pool: int = Endurance.pool(645)
 	var max_pool: int = Endurance.pool(1365)
-	check(base_pool >= 14000 and base_pool <= 22000, "Gate Boss base HP rebalanced for single sortie (%d)" % base_pool)
-	check(max_pool <= 24000, "Gate Boss max HP stays within single-sortie range (%d)" % max_pool)
+	check(base_pool >= 4000 and base_pool <= 5600, "Gate Boss base HP rebalanced for single sortie (%d)" % base_pool)
+	check(max_pool >= 5500 and max_pool <= 10500, "Gate Boss max HP stays within depth-scaled challenge range (%d)" % max_pool)
 	Game.new_game("story", 42)
 	Game.go("dive")
 	Game.s.boss_dead = false

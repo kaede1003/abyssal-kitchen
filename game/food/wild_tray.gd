@@ -26,7 +26,7 @@ const PIXELS:=[
 	"   #cgggwwcg##g#  ","  #ggwwgcgggwcg#  ","  #cgwgcgcggccr#  "," #wgcgcwggccgrrg# ",
 	" #rrggggggrrrrt#  ","##ttwwgwgwwggtt## ","#gtrrccccccccrtg# "," ##gtrrrrrrrtg##  ",
 	"   #ggtttttgg#    ","    ####gg###     ","    #ttggggt#     ","    #########     "]]
-const TINT:=[Color("94ffcd"),Color("ffa67d"),Color("a2e6ff"),Color("ffd064")]
+const TINT:=[Color("16695e"),Color("b44c22"),Color("255a7e"),Color("9a520d")]
 const STEP:=94
 var menu:Array[int]=[]
 var model
@@ -110,10 +110,10 @@ func _option(b:Button,i:int)->void:
 
 
 func _draw()->void:
-	Paper.rounded(self,Rect2(1,6,size.x,size.y-2),Color("100e1ca5"),18)
-	Paper.rounded(self,Rect2(Vector2.ZERO,size),Color("865039"),16)
-	Paper.rounded(self,Rect2(2,2,size.x-4,size.y-5),Color("ffce83"),14)
-	Paper.rounded(self,Rect2(4,5,size.x-8,size.y-9),Color("152932"),12)
+	Paper.rounded(self,Rect2(1,6,size.x,size.y-2),Color("1a110990"),18)
+	Paper.rounded(self,Rect2(Vector2.ZERO,size),Color("6e4e2d"),16)
+	Paper.rounded(self,Rect2(2,2,size.x-4,size.y-5),Color("d8a962"),14)
+	Paper.rounded(self,Rect2(4,5,size.x-8,size.y-9),Color("f5e7c9"),12)
 	for x in [12,size.x-12]:
 		draw_circle(Vector2(x,16),4,Paper.WOOD)
 		draw_circle(Vector2(x,15),2,Paper.HONEY)

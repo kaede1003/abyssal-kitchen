@@ -295,7 +295,7 @@ func _render()->void:
 func _deck()->void:
 	Projector.lens(artwork,Vector2(162,113),clock)
 	var x:=771
-	for y in range(185,621,14):artwork.draw_rect(Rect2(x,y,2,6),Color("3f566c"))
+	for y in range(185,621,14):artwork.draw_rect(Rect2(x,y,2,6),Color("7d583088"))
 	for y in [158,631]:L._diamond(artwork,Vector2(x,y),5,Ink.Gold)
 
 
@@ -334,9 +334,9 @@ func _row(b:Button,i:int)->void:
 	var info:Dictionary=entry.info
 	var chosen:=i==selected
 	var accent:=Ink.Gold if chosen or b.is_hovered() else Ink.White
-	if chosen:
-		Dial.badge(b,Rect2(0,0,b.size.x,b.size.y),Color("1c384a"))
-		L._diamond(b,Vector2(2,37),5,Ink.Gold)
+	if chosen or b.is_hovered():
+		Dial.badge(b,Rect2(0,0,b.size.x,b.size.y),Color("eed9aa") if chosen else Color("f6e7c4"))
+		if chosen:L._diamond(b,Vector2(2,37),5,Ink.Gold)
 	Projector.gear(b,Vector2(35,37),17,i*1.03,Ink.Pink if info.is_empty() else (Ink.Gold if chosen else L.BLUE))
 	var name_on_tape:=_display_title(entry,entry.path.get_file())
 	b.draw_string(UI.FONT,Vector2(72,31),_short(name_on_tape,22,399),HORIZONTAL_ALIGNMENT_LEFT,400,22,accent)
@@ -408,12 +408,14 @@ func _capture()->void:
 		field.max_length=60
 		field.text=title
 		for mode in ["normal","focus"]:
-			var box:=UI.box(Color("0c1f34"),Projector.STEEL if mode=="normal" else Ink.Aqua,9)
+			var box:=UI.box(Color("fff8e6"),Color("7d5830") if mode=="normal" else Ink.Aqua,9,2)
 			box.content_margin_left=13
 			box.content_margin_right=13
 			field.add_theme_stylebox_override(mode,box)
 		field.add_theme_constant_override("minimum_character_width",1)
 		field.add_theme_color_override("font_color",Ink.White)
+		field.add_theme_color_override("font_placeholder_color",Ink.Fog)
+		field.add_theme_color_override("caret_color",Ink.Aqua)
 		field.text_changed.connect(_name_changed)
 		field.text_submitted.connect(func(_s:String):field.release_focus())
 		UI.place(drawer,field,Rect2(814,450,493,58),Control.MOUSE_FILTER_STOP)

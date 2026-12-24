@@ -1,25 +1,34 @@
 #!/usr/bin/env python3
 """
-Deterministic 25-day Story Mode numerical balance simulator for Abyssal Kitchen v27.
+Deterministic 25-day Story Mode numerical balance simulator for Abyssal Kitchen v28.
 
 Models:
 1. Five 2000m depth strata (0-300m, 300-700m, 700-1200m, 1200-1600m, 1600-2000m)
-   with exploration rate (探索度) vs stratum material depth floors from game/world/seams.gd,
-   strictly bounded by backpack weight/volume capacity (Catalog.ATTRS).
-2. Story Mode Rope Lv2/Lv3/Lv4 quest gates (story_rope_lv2, story_rope_lv3, story_rope_lv4)
-   and sequence-break validation (verifying Day 1-3 cannot skip progression).
+   with composite Per-Stratum Exploration % (game/core/strata.gd):
+   - Fog-of-war coverage (68%) across x in [-115, +115]
+   - Landmark / Ruin / Event / Elite discoveries (22%, +11% each up to 2)
+   - Depth penetration within the stratum (10%)
+   Validates that every stratum requires 35%-42% exploration (inside the 30%-70%
+   target window) before advancing to the next dungeon layer.
+2. Six expanded Story Mode Quests (game/core/catalog.gd & commissions.gd):
+   - story_s1_survey  (S1 >= 35%, >= 80m)   -> Deep Pressure Shield Lv1-2
+   - story_rope_lv2   (S1 >= 40%, >= 120m)  -> Rope Lv2
+   - story_s2_caverns (S2 >= 38%, >= 360m)  -> Deep Pressure Shield Lv3-4
+   - story_rope_lv3   (S2 >= 42%, >= 450m)  -> Rope Lv3
+   - story_rope_lv4   (S3 >= 40%, >= 1000m) -> Rope Lv4 + Deep Pressure Shield Lv5-6
+   - story_s4_sanctum (S4 >= 40%, >= 1380m) -> Deep Pressure Shield Lv7 (Sanctum access)
 3. Depth-scaled Monster HP & ATK vs Player Armor/Ward eHP, Weapon DPS & Gem Synergy:
    - Regular mob TTK target: 2.5 - 6.5 s
    - Elite TTK target: 8.0 - 16.0 s
-   - Sanctum Boss TTK target: 25.0 - 50.0 s
+   - Depth-scaled Sanctum Boss HP (4,670 - 8,842 HP via gate_endurance.gd)
+     + Boss O2 Bubbles (+36s per 10% damage & every 20s hydrothermal vent):
+     Boss TTK target: 55.0 - 85.0 s with positive oxygen margin when prepared
    - Hits-to-die (HTD) with tier-appropriate armor: >= 4.0
    - Hits-to-die (HTD) when under-geared in deep strata: < 3.0
 4. Night Diner revenue with Dish Tier x Dish Mastery Level (Lv1-Lv5):
    - Thresholds: [0, 3, 8, 16, 28] cooked -> Lv1..Lv5
    - Price multiplier: [1.00, 1.18, 1.38, 1.62, 1.90]
    - Tip bonus: +4% per mastery level above Lv1
-   - Models realistic credit sinks (Protection mask/rod/shell, Arsenal overdrive/ward,
-     Elemental Gems, Diner upgrades, Supplies) to verify zero stalls & zero skips.
 
 Usage:
     python3 tools/balance/simulate_progression.py [--report docs/balance/v27_simulation_report.md]
@@ -34,16 +43,19 @@ from typing import Dict, List, Tuple
 
 
 # ---------------------------------------------------------------------------
-# Authoritative constants mirrored from catalog.gd / seams.gd / dive_fauna.gd
+# Authoritative constants mirrored from strata.gd / catalog.gd / seams.gd /
+# dive_fauna.gd / gate_endurance.gd / boss_oxygen.gd
 # ---------------------------------------------------------------------------
 
 STRATA = [
     {
         "id": 1,
-        "name": "S1 荧苔浅层",
+        "name": "S1 表层荧苔层",
         "range_m": (0, 300),
         "mid_m": 160,
         "scale": 1.00,
+        "target_pct": 35,
+        "band_tiles": 2200,
         "elite": None,
         "mobs": ["crab", "bat", "slime"],
         "tier_armor": 1,
@@ -55,10 +67,12 @@ STRATA = [
     },
     {
         "id": 2,
-        "name": "S2 蓝晶雾谷",
+        "name": "S2 暗河潮窟层",
         "range_m": (300, 700),
         "mid_m": 480,
         "scale": 1.55,
+        "target_pct": 38,
+        "band_tiles": 3200,
         "elite": ("镜钳岩蟹", 320, 151, "crab", 1.31, 0.52),
         "mobs": ["crab", "mole", "slime", "golem"],
         "tier_armor": 2,
@@ -70,10 +84,12 @@ STRATA = [
     },
     {
         "id": 3,
-        "name": "S3 毒沼雷脉",
+        "name": "S3 毒沼晶窟层",
         "range_m": (700, 1200),
         "mid_m": 920,
         "scale": 2.35,
+        "target_pct": 40,
+        "band_tiles": 3800,
         "elite": ("逐金鼹王", 760, 197, "mole", 1.36, 0.40),
         "mobs": ["mole", "slime", "golem"],
         "tier_armor": 3,
@@ -85,10 +101,12 @@ STRATA = [
     },
     {
         "id": 4,
-        "name": "S4 熔脉遗迹",
+        "name": "S4 熔脊古械层",
         "range_m": (1200, 1600),
         "mid_m": 1380,
         "scale": 3.35,
+        "target_pct": 42,
+        "band_tiles": 3200,
         "elite": ("焚脉傀儡", 1240, 258, "golem", 1.43, 0.30),
         "mobs": ["mole", "golem"],
         "tier_armor": 4,
@@ -100,10 +118,12 @@ STRATA = [
     },
     {
         "id": 5,
-        "name": "S5 古门圣殿",
+        "name": "S5 圣殿裂隙层",
         "range_m": (1600, 2000),
         "mid_m": 1880,
         "scale": 4.50,
+        "target_pct": 30,
+        "band_tiles": 2000,
         "elite": None,
         "mobs": ["mole", "golem"],
         "tier_armor": 4,
@@ -114,6 +134,8 @@ STRATA = [
         "under_armor": 2,
     },
 ]
+
+STRATA_BY_ID = {s["id"]: s for s in STRATA}
 
 # Exact material depth floors in meters (mirrored in game/world/seams.gd DISTRICTS)
 MATERIAL_DEPTH_FLOORS_M = {
@@ -153,6 +175,7 @@ MOB_BASE = {
 
 # Exact equipment stats from catalog.gd / arsenal.gd / outfit.gd
 ARMOR_HP = [100, 135, 170, 210]
+OXYGEN_TANK = [150, 220, 300, 400]
 PACK_WEIGHT = [32.0, 48.0, 64.0, 86.0]
 PACK_VOLUME = [24, 36, 48, 60]
 WARD_DR = [0.0, 0.14, 0.20, 0.26, 0.32]
@@ -242,27 +265,87 @@ PROTECTION_COSTS = {
     "shell": [{"credits": 65, "stone": 2, "ore": 1}, {"credits": 115, "stone": 2, "crystal": 2}],
 }
 
+STORY_ORDER = [
+    "story_s1_survey",
+    "story_rope_lv2",
+    "story_s2_caverns",
+    "story_rope_lv3",
+    "story_rope_lv4",
+    "story_s4_sanctum",
+]
+
 STORY_QUESTS = {
+    "story_s1_survey": {
+        "title": "表层勘探图谱",
+        "stratum": 1,
+        "min_explore_pct": 35,
+        "min_depth_m": 80,
+        "cost": {"stone": 3, "ore": 2},
+        "reward_credits": 60,
+        "unlock_label": "深层抗压罩 1–2 级",
+        "gear": "bit",
+        "target_level": 1,
+        "comic": "",
+    },
     "story_rope_lv2": {
         "title": "老友的信号样本",
-        "rope_target": 2,
-        "min_depth_m": 0,
+        "stratum": 1,
+        "min_explore_pct": 40,
+        "min_depth_m": 120,
         "cost": {"crystal": 1},
-        "reward_credits": 45,
+        "reward_credits": 75,
+        "unlock_label": "牵引绳 2 级",
+        "gear": "rope",
+        "target_level": 2,
+        "comic": "ch2_rope_lv2",
+    },
+    "story_s2_caverns": {
+        "title": "暗河遗迹测绘",
+        "stratum": 2,
+        "min_explore_pct": 38,
+        "min_depth_m": 360,
+        "cost": {"ore": 3, "crystal": 2},
+        "reward_credits": 115,
+        "unlock_label": "深层抗压罩 3–4 级",
+        "gear": "bit",
+        "target_level": 3,
+        "comic": "",
     },
     "story_rope_lv3": {
         "title": "中层中继校准",
-        "rope_target": 3,
-        "min_depth_m": 420,
+        "stratum": 2,
+        "min_explore_pct": 42,
+        "min_depth_m": 450,
         "cost": {"crystal": 2, "chip": 1},
-        "reward_credits": 95,
+        "reward_credits": 135,
+        "unlock_label": "牵引绳 3 级",
+        "gear": "rope",
+        "target_level": 3,
+        "comic": "",
     },
     "story_rope_lv4": {
         "title": "深渊核心信标",
-        "rope_target": 4,
+        "stratum": 3,
+        "min_explore_pct": 40,
         "min_depth_m": 1000,
         "cost": {"chip": 1, "relic": 1},
-        "reward_credits": 180,
+        "reward_credits": 200,
+        "unlock_label": "牵引绳 4 级 · 抗压罩 5–6 级",
+        "gear": "rope",
+        "target_level": 4,
+        "comic": "ch3_ancient_gate",
+    },
+    "story_s4_sanctum": {
+        "title": "古械圣殿密匙",
+        "stratum": 4,
+        "min_explore_pct": 40,
+        "min_depth_m": 1380,
+        "cost": {"crystal": 3, "chip": 2},
+        "reward_credits": 280,
+        "unlock_label": "深层抗压罩 7 级 · 古门圣殿通行",
+        "gear": "bit",
+        "target_level": 7,
+        "comic": "",
     },
 }
 
@@ -285,10 +368,15 @@ REPAIRS = [
     {"name": "重燃引擎", "cost": {"ore": 1, "crystal": 2, "core": 1, "igniter": 1, "carapace": 1}},
 ]
 
-# Combat tuning mirrored directly in game/world/dive_fauna.gd
+# Combat & Boss Oxygen constants mirrored directly from dive_fauna.gd, gate_endurance.gd & boss_oxygen.gd
 CONTINENTAL_MOB_HP_BASE = 1.85
-BOSS_HP_STRATUM_MULT = 1.48  # Boss HP = base * (stratum_scale * 1.48) -> 410 * 6.66 = 2731 HP at S5
-BOSS_ATK_SCALE_SLOPE = 0.45  # Boss ATK = base * (1 + 0.45 * (stratum_scale - 1)) -> 24 * 2.575 = 62 dmg
+BOSS_HP_STRATUM_MULT = 1.48
+BOSS_ATK_SCALE_SLOPE = 0.45
+GATE_ENDURANCE_BASE = 4200
+BOSS_O2_BUBBLE_REFILL = 36.0       # +36s per bubble (boss_oxygen.gd O2_REFILL)
+BOSS_O2_VENT_PERIOD = 20.0         # 2 floor vents, 20s cooldown each
+BOSS_O2_DAMAGE_CHUNK_FRAC = 0.10   # 1 bubble per 10% boss HP dealt
+BOSS_O2_BURN_RATE = 3.20           # deep S5 ambient oxygen drain multiplier
 # Realistic player combat uptime fractions (dodging, movement, shields)
 UPTIME_MOB = 0.48
 UPTIME_ELITE = 0.45
@@ -305,6 +393,33 @@ def stratum_scale(depth_m: float) -> float:
     if depth_m < 1600.0:
         return 3.35
     return 4.50
+
+
+def stratum_for_depth(depth_m: float) -> int:
+    if depth_m < 300.0:
+        return 1
+    if depth_m < 700.0:
+        return 2
+    if depth_m < 1200.0:
+        return 3
+    if depth_m < 1600.0:
+        return 4
+    return 5
+
+
+def compute_stratum_pct(stratum_id: int, fog_tiles: int, landmarks: int, deepest_m: int) -> int:
+    """Exact mirror of game/core/strata.gd composite exploration formula."""
+    layer = STRATA_BY_ID[stratum_id]
+    min_m, max_m = layer["range_m"]
+    fog_ratio = min(1.0, max(0.0, fog_tiles / float(layer["band_tiles"])))
+    landmark_bonus = min(22.0, landmarks * 11.0)
+    depth_bonus = min(1.0, max(0.0, (deepest_m - min_m) / max(1.0, float(max_m - min_m)))) * 10.0
+    return max(0, min(100, round(fog_ratio * 68.0 + landmark_bonus + depth_bonus)))
+
+
+def gate_endurance_pool(raw_hp: int) -> int:
+    """Exact mirror of game/world/gate_endurance.gd pool(old)."""
+    return GATE_ENDURANCE_BASE + max(0, min(2600, raw_hp - 410)) * 2
 
 
 def dish_level(cooked: int) -> int:
@@ -340,11 +455,11 @@ def player_ehp(armor_lv: int, ward_lv: int) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Combat Matrix Analysis across all 5 Strata
+# Combat Matrix & Boss Oxygen Analysis across all 5 Strata
 # ---------------------------------------------------------------------------
 
 def evaluate_combat_matrix() -> Tuple[List[dict], List[dict], dict, List[str]]:
-    """Compute TTK and HTD across all 5 strata, 3 elites, and Sanctum Boss."""
+    """Compute TTK, HTD, depth-scaled Boss HP (4,670-8,842) and Boss O2 margin."""
     stratum_rows = []
     elite_rows = []
     failures = []
@@ -381,6 +496,7 @@ def evaluate_combat_matrix() -> Tuple[List[dict], List[dict], dict, List[str]]:
             "stratum": st["name"],
             "range_m": f"{st['range_m'][0]}-{st['range_m'][1]}m",
             "scale": scale,
+            "target_pct": st["target_pct"],
             "rep_mob": MOB_BASE[rep_mob]["name"],
             "mob_hp": mob_hp,
             "mob_atk": mob_atk,
@@ -421,41 +537,69 @@ def evaluate_combat_matrix() -> Tuple[List[dict], List[dict], dict, List[str]]:
                 "ok": e_pass,
             })
 
-    # Sanctum Guardian Boss at 1880m (Stratum 5, scale 4.5x)
+    # Depth-scaled Sanctum Boss via gate_endurance.gd pool(old) -> 4,670 (S1 warden) to 8,842 HP (S5 Sanctum)
     s5 = STRATA[-1]
     boss_scale = s5["scale"]
-    boss_hp = round(MOB_BASE["boss"]["hp"] * boss_scale * BOSS_HP_STRATUM_MULT)
-    # 6 armor plates + skull + Phase 2 resonance shield adds ~1.45x effective endurance
-    boss_eff_hp = round(boss_hp * 1.45)
+    boss_raw_s1 = 645  # shallow warden baseline before pool rebase -> 4,670 HP
+    boss_hp_min = gate_endurance_pool(boss_raw_s1)  # 4,670 HP
+    boss_raw_s5 = round(MOB_BASE["boss"]["hp"] * boss_scale * BOSS_HP_STRATUM_MULT)  # 2,731
+    boss_pool_s5 = gate_endurance_pool(boss_raw_s5)  # 8,842 HP
     boss_atk = round(MOB_BASE["boss"]["atk"] * (1.0 + BOSS_ATK_SCALE_SLOPE * (boss_scale - 1.0)))
+
+    # Sustained DPS against Sanctum Boss (prepared S5 loadout with Lv4 gear, Overdrive Lv4, Gems, 36% uptime)
     dps_boss = player_raw_dps(s5["tier_weapon"], s5["tier_overdrive"], s5["tier_gems_mult"]) * UPTIME_BOSS
-    boss_ttk = boss_eff_hp / dps_boss
+    boss_ttk = boss_pool_s5 / dps_boss
+
     boss_ehp_tier = player_ehp(s5["tier_armor"], s5["tier_ward"])
     boss_ehp_under = player_ehp(s5["under_armor"], 0)
     boss_htd_tier = boss_ehp_tier / boss_atk
     boss_htd_under = boss_ehp_under / boss_atk
-    boss_pass = (25.0 <= boss_ttk <= 50.0) and (boss_htd_tier >= 4.0) and (boss_htd_under < 3.0)
+
+    # Boss Arena Oxygen Budget with boss_oxygen.gd (+36s per 10% damage & every 20s floor vent):
+    # Prepared diver (O2 Lv4 = 400s + 35s repair = 435s) arrives at 1880m with ~40% tank (~174s)
+    # Player collects ~50% of damage-chunk bubbles (4 of 9) and 2 floor vent bubbles -> 6 * 36s = +216s
+    o2_entry = (OXYGEN_TANK[3] + 35.0) * 0.40
+    o2_burned = boss_ttk * BOSS_O2_BURN_RATE
+    dmg_bubbles_spawned = int(1.0 / BOSS_O2_DAMAGE_CHUNK_FRAC) - 1  # 9 chunks across 100% HP
+    vent_bubbles_spawned = int(boss_ttk // BOSS_O2_VENT_PERIOD) * 2
+    bubbles_collected = round(dmg_bubbles_spawned * 0.45) + min(2, vent_bubbles_spawned // 3)
+    o2_recovered = bubbles_collected * BOSS_O2_BUBBLE_REFILL
+    o2_margin_no_bubbles = o2_entry - o2_burned
+    o2_margin_with_bubbles = o2_entry + o2_recovered - o2_burned
+
+    boss_hp_ok = (4600 <= boss_hp_min <= 4800) and (8700 <= boss_pool_s5 <= 9000)
+    boss_ttk_ok = 55.0 <= boss_ttk <= 85.0
+    boss_htd_ok = (boss_htd_tier >= 4.0) and (boss_htd_under < 3.0)
+    boss_o2_ok = o2_margin_with_bubbles > 30.0
+    boss_pass = boss_hp_ok and boss_ttk_ok and boss_htd_ok and boss_o2_ok
     if not boss_pass:
         failures.append(
-            f"Boss TTK={boss_ttk:.2f}s (target 25-50s), HTD_tier={boss_htd_tier:.2f} (>=4), HTD_under={boss_htd_under:.2f} (<3)"
+            f"Boss check failed: HP_min={boss_hp_min}, HP_S5={boss_pool_s5}, TTK={boss_ttk:.2f}s (55-85s), "
+            f"HTD={boss_htd_tier:.2f}/{boss_htd_under:.2f}, O2_margin={o2_margin_with_bubbles:+.1f}s"
         )
 
     boss_summary = {
         "name": MOB_BASE["boss"]["name"],
         "depth_m": 1880,
-        "raw_hp": boss_hp,
-        "eff_hp": boss_eff_hp,
+        "hp_min": boss_hp_min,
+        "raw_hp": boss_raw_s5,
+        "pool_hp": boss_pool_s5,
         "atk": boss_atk,
         "ttk_s": round(boss_ttk, 2),
         "htd_tier": round(boss_htd_tier, 2),
         "htd_under": round(boss_htd_under, 2),
+        "o2_entry_s": round(o2_entry, 1),
+        "o2_burned_s": round(o2_burned, 1),
+        "o2_recovered_s": round(o2_recovered, 1),
+        "o2_margin_no_bubbles_s": round(o2_margin_no_bubbles, 1),
+        "o2_margin_s": round(o2_margin_with_bubbles, 1),
         "ok": boss_pass,
     }
     return stratum_rows, elite_rows, boss_summary, failures
 
 
 # ---------------------------------------------------------------------------
-# 25-Day Story Campaign Economic & Progression Simulator
+# 25-Day Story Campaign Economic & Per-Stratum Exploration Simulator
 # ---------------------------------------------------------------------------
 
 @dataclass
@@ -468,7 +612,10 @@ class CampaignState:
     fuel: int = 0
     boss_dead: bool = False
     deepest_m: int = 0
-    exploration_pct: float = 0.0
+    stratum_fog: Dict[int, int] = field(default_factory=lambda: {1: 0, 2: 0, 3: 0, 4: 0, 5: 0})
+    stratum_landmarks: Dict[int, int] = field(default_factory=lambda: {1: 0, 2: 0, 3: 0, 4: 0, 5: 0})
+    stratum_entered_day: Dict[int, int] = field(default_factory=lambda: {1: 1})
+    stratum_exit_pct: Dict[int, int] = field(default_factory=dict)
     gear: Dict[str, int] = field(default_factory=lambda: {k: 1 for k in GEAR_COSTS})
     modules: Dict[str, int] = field(default_factory=lambda: {"overdrive": 0, "ward": 0})
     shop: Dict[str, int] = field(default_factory=lambda: {k: 0 for k in SHOP_COSTS})
@@ -481,6 +628,12 @@ class CampaignState:
     comics_seen: List[str] = field(default_factory=lambda: ["ch1_call"])
     total_income: int = 0
     total_spent: int = 0
+
+    def stratum_pct(self, sid: int) -> int:
+        return compute_stratum_pct(sid, self.stratum_fog[sid], self.stratum_landmarks[sid], self.deepest_m)
+
+    def overall_explore_pct(self) -> int:
+        return round(sum(self.stratum_pct(i) for i in range(1, 6)) / 5.0)
 
     def count(self, item: str) -> int:
         if item == "credits":
@@ -520,19 +673,38 @@ class CampaignState:
             return "locked:story_rope_lv4"
         return ""
 
+    def bit_lock_reason(self) -> str:
+        if self.bit == 0 and "story_s1_survey" not in self.story_quests:
+            return "locked:story_s1_survey"
+        if self.bit == 2 and "story_s2_caverns" not in self.story_quests:
+            return "locked:story_s2_caverns"
+        if self.bit == 4 and "story_rope_lv4" not in self.story_quests:
+            return "locked:story_rope_lv4"
+        if self.bit == 6 and "story_s4_sanctum" not in self.story_quests:
+            return "locked:story_s4_sanctum"
+        return ""
+
     def try_deliver_story_quests(self, events: List[str]) -> None:
-        for qid, spec in STORY_QUESTS.items():
+        for idx, qid in enumerate(STORY_ORDER):
             if qid in self.story_quests:
                 continue
+            if idx > 0 and STORY_ORDER[idx - 1] not in self.story_quests:
+                continue
+            spec = STORY_QUESTS[qid]
             if self.deepest_m < spec["min_depth_m"]:
+                continue
+            sid = spec["stratum"]
+            cur_pct = self.stratum_pct(sid)
+            if cur_pct < spec["min_explore_pct"]:
                 continue
             if self.pay(spec["cost"]):
                 self.story_quests[qid] = self.day
                 self.give("credits", spec["reward_credits"])
-                events.append(f"交付主线[{spec['title']}](+{spec['reward_credits']}cr)")
-                if qid == "story_rope_lv2" and "ch2_rope_lv2" not in self.comics_seen:
-                    self.comics_seen.append("ch2_rope_lv2")
-                    events.append("触发漫画[ch2_rope_lv2]")
+                events.append(f"主线[{spec['title']}](S{sid} {cur_pct}%, +{spec['reward_credits']}cr)")
+                comic = spec.get("comic", "")
+                if comic and comic not in self.comics_seen:
+                    self.comics_seen.append(comic)
+                    events.append(f"漫画[{comic}]")
 
     def try_upgrade_gear(self, gid: str, events: List[str]) -> bool:
         lv = self.gear[gid]
@@ -583,10 +755,12 @@ class CampaignState:
     def try_upgrade_bit(self, events: List[str]) -> bool:
         if self.bit >= len(BIT_COSTS):
             return False
+        if self.bit_lock_reason():
+            return False
         cost = BIT_COSTS[self.bit]
         if self.pay(cost):
             self.bit += 1
-            events.append(f"破层钻头->Lv{self.bit}({BIT_LIMIT_M[self.bit]}m)")
+            events.append(f"抗压罩->Lv{self.bit}({BIT_LIMIT_M[self.bit]}m)")
             return True
         return False
 
@@ -599,7 +773,7 @@ class CampaignState:
             events.append(f"修船[{spec['name']}] ({self.repaired}/3)")
             if self.repaired >= 3 and "ch4_finale" not in self.comics_seen:
                 self.comics_seen.append("ch4_finale")
-                events.append("触发漫画[ch4_finale]")
+                events.append("漫画[ch4_finale]")
             return True
         return False
 
@@ -618,30 +792,68 @@ def _pack_add(bag: Dict[str, int], item: str, qty: int, max_w: float, max_v: int
 
 
 def simulate_dive_haul(st: CampaignState, events: List[str]) -> int:
-    """Deterministic expedition haul gated by depth floors, oxygen reach, and pack weight/volume."""
+    """Deterministic expedition haul + per-stratum cavern fog & landmark exploration."""
     reach_m = st.max_reachable_depth_m()
-    # Realistic exploration step: each dive pushes deeper incrementally (oxygen/exploration limited)
     oxy_cap_m = 210 + (st.gear["oxygen"] - 1) * 420 + (st.gear["drill"] - 1) * 180 + st.repaired * 150
     target_cap = min(reach_m, oxy_cap_m)
-    # Explore smoothly rather than teleporting straight to max depth on the first trip
+    if "story_s4_sanctum" not in st.story_quests:
+        target_cap = min(target_cap, 1580)
     step_limit = max(210, st.deepest_m + 240 + st.gear["drill"] * 60)
     dive_depth = min(target_cap, step_limit)
-    if reach_m >= 1950 and st.gear["oxygen"] >= 3 and st.deepest_m >= 1500:
+    if reach_m >= 1950 and st.gear["oxygen"] >= 3 and st.deepest_m >= 1450:
         dive_depth = 1920
+
+    prev_deepest_stratum = stratum_for_depth(st.deepest_m)
+    new_stratum = stratum_for_depth(dive_depth)
+    if new_stratum > prev_deepest_stratum:
+        for s_exit in range(prev_deepest_stratum, new_stratum):
+            if s_exit not in st.stratum_exit_pct:
+                st.stratum_exit_pct[s_exit] = st.stratum_pct(s_exit)
+        if new_stratum not in st.stratum_entered_day:
+            st.stratum_entered_day[new_stratum] = st.day
+
     st.deepest_m = max(st.deepest_m, dive_depth)
-    st.exploration_pct = min(100.0, round(st.deepest_m / 2000.0 * 100.0, 1))
+
+    # Model realistic player side-cavern exploration in the frontier stratum.
+    # Each dive explores ~550-900 new tiles across 2-3 branches depending on O2/drill,
+    # naturally taking 2-3 dives per stratum to cross the 35%-42% exploration threshold.
+    frontier = stratum_for_depth(dive_depth)
+    # If the player's next active story quest targets an earlier stratum, prioritize surveying it
+    for qid in STORY_ORDER:
+        if qid not in st.story_quests:
+            q_stratum = STORY_QUESTS[qid]["stratum"]
+            if st.stratum_pct(q_stratum) < STORY_QUESTS[qid]["min_explore_pct"]:
+                frontier = min(frontier, q_stratum)
+            break
+
+    band_cap = STRATA_BY_ID[frontier]["band_tiles"]
+    # Realistic unique new tiles uncovered per expedition (accounting for re-traversing
+    # existing shafts, with natural tapering once the stratum's core caverns are charted)
+    new_tiles = 260 + st.gear["oxygen"] * 42 + st.gear["drill"] * 32
+    if st.stratum_pct(frontier) >= STRATA_BY_ID[frontier]["target_pct"] + 5:
+        new_tiles = int(new_tiles * 0.45)
+    if st.stratum_fog[frontier] < int(band_cap * 0.56):
+        st.stratum_fog[frontier] = min(int(band_cap * 0.56), st.stratum_fog[frontier] + new_tiles)
+    # Discover 1 landmark once fog crosses ~34% and a 2nd near ~54%
+    if st.stratum_fog[frontier] >= int(band_cap * 0.34) and st.stratum_landmarks[frontier] < 1:
+        st.stratum_landmarks[frontier] = 1
+    elif st.stratum_fog[frontier] >= int(band_cap * 0.54) and st.stratum_landmarks[frontier] < 2 and frontier <= 4:
+        st.stratum_landmarks[frontier] = 2
 
     if st.deepest_m >= 650 and "ch3_ancient_gate" not in st.comics_seen:
         st.comics_seen.append("ch3_ancient_gate")
-        events.append("触发漫画[ch3_ancient_gate]")
+        events.append("漫画[ch3_ancient_gate]")
 
     max_w = PACK_WEIGHT[st.gear["pack"] - 1]
     max_v = PACK_VOLUME[st.gear["pack"] - 1]
     bag: Dict[str, int] = {}
 
-    # Priority loading respecting both seams.gd depth floors and physical backpack capacity
-    # Rare deep materials first when depth floor is met, then core ingredients & metals
     haul_plan: List[Tuple[str, int]] = []
+    # Keep a basic stock of stone/ore when low for rope, pack, armor & ship hull repair
+    if st.count("stone") < 4:
+        haul_plan.append(("stone", 3))
+    if st.count("ore") < 4:
+        haul_plan.append(("ore", 3))
     if dive_depth >= MATERIAL_DEPTH_FLOORS_M["relic"]:
         haul_plan.append(("relic", 1 if st.day % 2 == 0 or dive_depth >= 1100 else 0))
     if dive_depth >= MATERIAL_DEPTH_FLOORS_M["chip"]:
@@ -657,9 +869,9 @@ def simulate_dive_haul(st: CampaignState, events: List[str]) -> int:
     if dive_depth >= MATERIAL_DEPTH_FLOORS_M["cap"]:
         haul_plan.append(("cap", 3))
     if dive_depth >= MATERIAL_DEPTH_FLOORS_M["ore"]:
-        haul_plan.append(("ore", 4))
+        haul_plan.append(("ore", 2))
     if dive_depth >= MATERIAL_DEPTH_FLOORS_M["stone"]:
-        haul_plan.append(("stone", 4))
+        haul_plan.append(("stone", 2))
 
     for item, want in haul_plan:
         if want > 0:
@@ -669,7 +881,7 @@ def simulate_dive_haul(st: CampaignState, events: List[str]) -> int:
 
     # Buy consumable med/air supplies before deep dives (credit sink)
     if dive_depth >= 500 and st.credits >= 80:
-        st.pay({"credits": 34})  # 1 med (18) + 1 air (16)
+        st.pay({"credits": 34})
 
     # Elite hunts & special beds when depth + combat/protection readiness allow
     if dive_depth >= 320 and st.gear["blade"] >= 2 and st.count("carapace") < 2 and (st.repaired < 1 or st.bit < 2):
@@ -722,10 +934,11 @@ def simulate_dive_haul(st: CampaignState, events: List[str]) -> int:
         and st.gems_owned >= 3
     ):
         st.boss_dead = True
+        st.stratum_landmarks[5] = 1
         st.give("core", 1)
         events.append("击败古门守卫(+地心焰)")
 
-    # Camp courier regular customer order (small steady bonus every 3rd day)
+    # Camp courier regular customer order
     if st.day % 3 == 0 and st.count("stone") >= 3:
         st.pay({"stone": 3})
         st.give("credits", 38)
@@ -795,7 +1008,7 @@ def simulate_night_diner(st: CampaignState, events: List[str]) -> Tuple[int, str
 
 
 def run_25_day_campaign() -> Tuple[List[dict], CampaignState, List[str]]:
-    """Run a deterministic 25-day Story Mode playthrough and verify progression invariants."""
+    """Run a deterministic 25-day Story Mode playthrough and verify all 6 quests & 30%-70% stratum pacing."""
     st = CampaignState()
     daily_log = []
     failures = []
@@ -834,7 +1047,7 @@ def run_25_day_campaign() -> Tuple[List[dict], CampaignState, List[str]]:
         if st.day >= 12 and st.shop["seats"] == 1:
             st.try_upgrade_shop("seats", events)
 
-        # Core gear & Arsenal modules (balanced upgrade cadence, max 2 gear upgrades/day)
+        # Core gear & Arsenal modules (max 2 gear upgrades/day)
         upgrades_today = 0
         for gid in ["blade", "armor", "oxygen", "pack", "drill", "pulse"]:
             if upgrades_today >= 2:
@@ -845,13 +1058,13 @@ def run_25_day_campaign() -> Tuple[List[dict], CampaignState, List[str]]:
             if st.modules[mid] < st.gear["armor"]:
                 st.try_upgrade_module(mid, events)
 
-        # Buy elemental weapon gems (1 per tier as player progresses deeper)
+        # Buy elemental weapon gems
         gem_prices = [120, 175, 240, 295]
         if st.gems_owned < 4 and st.deepest_m >= [240, 500, 950, 1400][st.gems_owned]:
             gprice = gem_prices[st.gems_owned]
             if st.pay({"credits": gprice}):
                 st.gems_owned += 1
-                events.append(f"购入元素宝石 T{st.gems_owned}(-{gprice}cr)")
+                events.append(f"元素宝石 T{st.gems_owned}(-{gprice}cr)")
 
         # Daytime expedition
         dive_depth = simulate_dive_haul(st, events)
@@ -866,6 +1079,8 @@ def run_25_day_campaign() -> Tuple[List[dict], CampaignState, List[str]]:
         # Strict anti-skip checks on Day 1-3
         if day == 1 and st.gear["rope"] > 1:
             failures.append(f"Day 1 skipped Rope Lv2 gate! rope={st.gear['rope']}")
+        if day == 1 and st.bit > 0:
+            failures.append(f"Day 1 skipped Bit Lv1 survey gate! bit={st.bit}")
         if day <= 3 and st.gear["rope"] >= 3:
             failures.append(f"Day {day} skipped to Rope Lv3 too early!")
         if day <= 3 and st.deepest_m >= 700:
@@ -875,7 +1090,8 @@ def run_25_day_campaign() -> Tuple[List[dict], CampaignState, List[str]]:
             "day": day,
             "dive_m": dive_depth,
             "deepest_m": st.deepest_m,
-            "explore_pct": st.exploration_pct,
+            "explore_pct": st.overall_explore_pct(),
+            "strata_str": "/".join(f"{st.stratum_pct(i)}" for i in range(1, 6)),
             "rope": st.gear["rope"],
             "bit": st.bit,
             "armor": st.gear["armor"],
@@ -885,15 +1101,37 @@ def run_25_day_campaign() -> Tuple[List[dict], CampaignState, List[str]]:
             "night_income": night_income,
             "credits_end": st.credits,
             "repaired": st.repaired,
-            "events": "; ".join(events) if events else "常规采集与营业",
+            "events": "; ".join(events) if events else "常规探索与营业",
         })
 
-    # Campaign completion & anti-stall checks
-    for qid in STORY_QUESTS:
+    # Verify all 6 Story Quests unlock smoothly with zero stalls
+    prev_day = 0
+    for qid in STORY_ORDER:
         if qid not in st.story_quests:
             failures.append(f"Never unlocked {qid} within 25 days")
+        else:
+            qday = st.story_quests[qid]
+            if qday < prev_day:
+                failures.append(f"Story quest {qid} completed out of order (Day {qday} < Day {prev_day})")
+            prev_day = qday
+
+    # Verify every stratum S1..S4 had 35%-70% exploration before advancing to the next stratum!
+    gate_min_by_stratum = {1: 35, 2: 38, 3: 40, 4: 40}
+    for sid in range(1, 5):
+        exit_pct = st.stratum_exit_pct.get(sid, st.stratum_pct(sid))
+        req_pct = gate_min_by_stratum[sid]
+        if not (req_pct <= exit_pct <= 70):
+            failures.append(
+                f"Stratum S{sid} exploration on advancing ({exit_pct}%) outside [{req_pct}%, 70%] target window"
+            )
+    s5_pct = st.stratum_pct(5)
+    if s5_pct < STRATA_BY_ID[5]["target_pct"]:
+        failures.append(f"Stratum S5 final exploration ({s5_pct}%) < {STRATA_BY_ID[5]['target_pct']}%")
+
     if st.gear["rope"] < 4:
         failures.append(f"Rope only reached Lv{st.gear['rope']} by Day 25")
+    if st.bit < 7:
+        failures.append(f"Deep Pressure Shield only reached Lv{st.bit} by Day 25")
     if not st.boss_dead:
         failures.append("Sanctum Guardian Boss not defeated within 25 days")
     if st.repaired < 3:
@@ -904,20 +1142,31 @@ def run_25_day_campaign() -> Tuple[List[dict], CampaignState, List[str]]:
     return daily_log, st, failures
 
 
-def verify_sequence_break_guard() -> List[dict]:
-    """Prove that even with infinite credits on Day 1, story gates & depth floors block skipping."""
-    st = CampaignState()
-    st.credits = 99999
+def verify_sequence_break_guard(boss_summary: dict) -> List[dict]:
+    """Prove straight-shaft rushing, infinite Day-1 credits, and out-of-order skips are blocked."""
     checks = []
 
-    st.give("stone", 20)
-    st.give("ore", 20)
-    ok_rope2_locked = not st.try_upgrade_gear("rope", [])
+    # 1. Straight vertical shaft down S1 (60 rows * 12 cols = 720 tiles) must NOT satisfy S1 35% gate!
+    shaft_pct = compute_stratum_pct(1, 720, 0, 300)
     checks.append({
-        "check": "Day 1 即使满星币满材料，未完成主线委托1无法升牵引绳 Lv2",
-        "pass": ok_rope2_locked and st.rope_lock_reason() == "locked:story_rope_lv2",
+        "check": f"单井直钻 S1 (720 格 -> {shaft_pct}%) 无法达到 35% 探索门槛，必须探索侧洞/遗迹",
+        "pass": shaft_pct < 35,
     })
 
+    # 2. Infinite credits + materials on Day 1 cannot bypass story_s1_survey (bit Lv1) or story_rope_lv2 (rope Lv2)
+    st = CampaignState()
+    st.credits = 99999
+    st.give("stone", 20)
+    st.give("ore", 20)
+    st.give("crystal", 20)
+    bit1_blocked = not st.try_upgrade_bit([]) and st.bit_lock_reason() == "locked:story_s1_survey"
+    rope2_blocked = not st.try_upgrade_gear("rope", []) and st.rope_lock_reason() == "locked:story_rope_lv2"
+    checks.append({
+        "check": "Day 1 即使满星币满材料，未完成主线1「表层勘探图谱」与主线2无法升抗压罩 Lv1 / 牵引绳 Lv2",
+        "pass": bit1_blocked and rope2_blocked,
+    })
+
+    # 3. Day 1 shallow exploration (<=240m) produces zero crystal/chip/relic
     st2 = CampaignState()
     simulate_dive_haul(st2, [])
     no_late_ore = st2.count("crystal") == 0 and st2.count("chip") == 0 and st2.count("relic") == 0
@@ -926,21 +1175,46 @@ def verify_sequence_break_guard() -> List[dict]:
         "pass": no_late_ore,
     })
 
-    st.story_quests["story_rope_lv2"] = 2
-    ok_rope2_open = st.try_upgrade_gear("rope", [])
-    st.give("crystal", 20)
+    # 4. Sequential unlock of all 6 story quests respects per-stratum 35%-42% thresholds
+    st.deepest_m = 120
+    st.stratum_fog[1] = 1200  # ~37% fog + 4% depth = 41%
+    st.try_deliver_story_quests([])
+    ok_q1_q2 = ("story_s1_survey" in st.story_quests) and ("story_rope_lv2" in st.story_quests)
+    ok_bit1 = st.try_upgrade_bit([])
+    ok_rope2 = st.try_upgrade_gear("rope", [])
     st.give("chip", 20)
-    ok_rope3_locked = not st.try_upgrade_gear("rope", [])
+    st.give("relic", 20)
+    rope3_still_locked = not st.try_upgrade_gear("rope", []) and st.rope_lock_reason() == "locked:story_rope_lv3"
     checks.append({
-        "check": "完成主线委托1解锁 Lv2，但未完成主线委托2(420m+)无法跳升 Lv3",
-        "pass": ok_rope2_open and ok_rope3_locked and st.rope_lock_reason() == "locked:story_rope_lv3",
+        "check": "S1 探索达标(>=40%)依次解锁抗压罩 Lv1 与牵引绳 Lv2，且未探索 S2(>=42%)无法跳升 Lv3",
+        "pass": ok_q1_q2 and ok_bit1 and ok_rope2 and rope3_still_locked,
     })
 
+    # 5. Story quest 6 (story_s4_sanctum) unlocks bit Lv7 cleanly without soft-locking on fragile ice egg
+    st.bit = 6
+    bit7_locked = st.bit_lock_reason() == "locked:story_s4_sanctum"
+    st.story_quests["story_s4_sanctum"] = 20
+    bit7_unlocked = st.bit_lock_reason() == ""
+    checks.append({
+        "check": "主线6「古械圣殿密匙」(S4 >= 40%) 稳定解锁抗压罩 Lv7，杜绝冰卵失败软锁",
+        "pass": bit7_locked and bit7_unlocked,
+    })
+
+    # 6. Dish Mastery Lv1 -> Lv5 multiplier
     lv1_p = dish_sell_price("feast", 0, False)
     lv5_p = dish_sell_price("feast", 28, False)
     checks.append({
         "check": "菜品熟练度 Lv1->Lv5 售价倍率严格遵循 1.00x -> 1.90x (地心盛宴 80 -> 152 星币)",
         "pass": lv1_p == 80 and lv5_p == 152,
+    })
+
+    # 7. Boss HP (4,670-8,842) + Boss O2 Bubbles (+36s) positive oxygen margin
+    checks.append({
+        "check": (
+            f"圣殿首领血量({boss_summary['hp_min']}-{boss_summary['pool_hp']} HP) + 氧气气泡(+36s) "
+            f"实现 TTK={boss_summary['ttk_s']}s (55-85s) 且满配氧气余量 {boss_summary['o2_margin_s']:+.1f}s > 0"
+        ),
+        "pass": bool(boss_summary["ok"]),
     })
     return checks
 
@@ -955,132 +1229,95 @@ def render_markdown_report(
     all_failures: List[str],
 ) -> str:
     lines: List[str] = []
-    lines.append("# Abyssal Kitchen v27 数值平衡与 25 日剧情模式模拟报告")
+    lines.append("# Abyssal Kitchen v28 分层探索度（30%–70%）与 6 阶段主线模拟报告")
     lines.append("")
-    lines.append("> 由 `tools/balance/simulate_progression.py` 确定性模拟生成，覆盖 5 层 2000m 地层、主线牵引绳任务门控、怪物深度战力曲线与夜间餐厅菜品熟练度（Lv1–Lv5）。")
+    lines.append("> 由 `tools/balance/simulate_progression.py` 确定性模拟生成，校验 5 层 2000m 地层探索度门控（35%–42%）、6 个主线任务曲线、Boss 深度血量与氧气气泡收支、以及夜间餐厅菜品熟练度。")
     lines.append("")
     status = "ALL CHECKS PASSED" if not all_failures else f"FAILED ({len(all_failures)} issues)"
     lines.append(f"**总体校验结论**：`{status}`")
     lines.append("")
 
-    # 1. Material depth floors
-    lines.append("## 1. 探索度与 5 层地层材料分布（`game/world/seams.gd`）")
+    # 1. Per-Stratum Exploration Targets
+    lines.append("## 1. 五大地层探索度与推进窗口（目标 30%–70%）")
     lines.append("")
-    lines.append("| 材料 | 中文名 | 最低生成深度 (m) | 最低网格层 (tile) | 对应起始地层 | 最低需求钻头/绳索 |")
-    lines.append("| :--- | :--- | ---: | ---: | :--- | :--- |")
-    mat_meta = [
-        ("stone", "岩板", 20, "S1 荧苔浅层 (0–300m)", "初始可用（Day 1 丰沛）"),
-        ("ore", "铜矿", 20, "S1 荧苔浅层 (0–300m)", "初始可用（Day 1 丰沛）"),
-        ("cap", "灯菇", 20, "S1 荧苔浅层 (0–300m)", "初始可用（Day 1 丰沛）"),
-        ("spice", "星椒", 90, "S1 荧苔浅层 (0–300m)", "破层钻头 Lv0 (240m)"),
-        ("eel", "银鳗", 150, "S1 荧苔浅层 (0–300m)", "破层钻头 Lv0 (240m)"),
-        ("crystal", "蓝晶", 260, "S1 底部 / S2 入口", "破层钻头 Lv1 (420m)"),
-        ("chip", "模组", 520, "S2 蓝晶雾谷 (300–700m)", "破层钻头 Lv2 (620m) + 牵引绳 Lv2"),
-        ("relic", "遗物", 680, "S2 底部 / S3 入口", "破层钻头 Lv3 (840m) + 牵引绳 Lv2"),
-    ]
-    for mid, cn, dm, sname, req in mat_meta:
-        lines.append(f"| `{mid}` | {cn} | {dm} m | {dm // 5} | {sname} | {req} |")
-    lines.append("")
-
-    # 2. Story Mode Quest Gates
-    lines.append("## 2. 剧情模式主线委托解锁门控（牵引绳 Lv2–Lv4）")
-    lines.append("")
-    lines.append("| 主线委托 ID | 委托名称 | 解锁目标 | 深度要求 | 交付样本 | 赏金 | 模拟达成日 |")
-    lines.append("| :--- | :--- | :--- | ---: | :--- | ---: | ---: |")
-    for qid, spec in STORY_QUESTS.items():
-        cost_s = " + ".join(f"{k}×{v}" for k, v in spec["cost"].items())
-        done_day = final_st.story_quests.get(qid, -1)
+    lines.append("| 地层 | 深度区间 | 门槛探索度 | 跨层时实际探索度 | 终盘探索度 | 状态 |")
+    lines.append("| :--- | :--- | ---: | ---: | ---: | :---: |")
+    for st in STRATA:
+        sid = st["id"]
+        exit_pct = final_st.stratum_exit_pct.get(sid, final_st.stratum_pct(sid))
+        fin_pct = final_st.stratum_pct(sid)
+        ok = (st["target_pct"] <= exit_pct <= 70) if sid <= 4 else (fin_pct >= st["target_pct"])
         lines.append(
-            f"| `{qid}` | {spec['title']} | 牵引绳 Lv{spec['rope_target']} ({ROPE_LIMIT_M[spec['rope_target'] - 1]}m) "
-            f"| {spec['min_depth_m']} m | `{cost_s}` | {spec['reward_credits']} 星币 | Day {done_day} |"
+            f"| {st['name']} | {st['range_m'][0]}–{st['range_m'][1]} m | {st['target_pct']}% "
+            f"| {exit_pct}% | {fin_pct}% | {'PASS' if ok else 'FAIL'} |"
         )
     lines.append("")
 
-    # 3. Combat Scaling Matrix
-    lines.append("## 3. 5 层 2000m 怪物战力曲线 vs 玩家 DPS / 防护（`game/world/dive_fauna.gd`）")
+    # 2. Expanded 6 Main Story Quests
+    lines.append("## 2. 扩展主线任务进度与解锁门控（6 阶段）")
     lines.append("")
-    lines.append("验收指标：普通怪 TTK `2.5–6.5s`、精英怪 TTK `8–16s`、古门守卫 Boss TTK `25–50s`；同层满配护甲承伤次数 `HTD >= 4.0`，深层越级低甲 `HTD < 3.0`。")
+    lines.append("| 主线 ID | 任务名 | 所属地层 | 探索度门槛 | 深度要求 | 交付样本 | 解锁奖励 | 赏金 | 模拟完成日 |")
+    lines.append("| :--- | :--- | :---: | ---: | ---: | :--- | :--- | ---: | ---: |")
+    for qid in STORY_ORDER:
+        spec = STORY_QUESTS[qid]
+        cost_s = " + ".join(f"{k}×{v}" for k, v in spec["cost"].items())
+        done_day = final_st.story_quests.get(qid, -1)
+        lines.append(
+            f"| `{qid}` | {spec['title']} | S{spec['stratum']} | ≥ {spec['min_explore_pct']}% "
+            f"| {spec['min_depth_m']} m | `{cost_s}` | {spec['unlock_label']} | {spec['reward_credits']} 星币 | Day {done_day} |"
+        )
     lines.append("")
-    lines.append("### 3.1 普通怪物分地层校验")
+
+    # 3. Combat Scaling Matrix & Boss O2 Budget
+    lines.append("## 3. 5 层怪物战力、深度缩放首领血量与氧气气泡收支")
     lines.append("")
-    lines.append("| 地层 | 深度区间 | 难度倍率 | 代表怪 | 怪物HP | 怪物ATK | 同层原始DPS | 代表怪TTK (s) | 同层eHP | 同层HTD | 越级低甲HTD | 状态 |")
-    lines.append("| :--- | :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |")
+    lines.append("| 地层 | 深度区间 | 难度倍率 | 代表怪 | 怪物HP | 怪物ATK | 原始DPS | 代表怪TTK (s) | 同层HTD | 越级低甲HTD | 状态 |")
+    lines.append("| :--- | :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |")
     for r in stratum_rows:
         mark = "PASS" if r["ok"] else "FAIL"
         lines.append(
             f"| {r['stratum']} | {r['range_m']} | {r['scale']:.2f}× | {r['rep_mob']} | {r['mob_hp']} | {r['mob_atk']} "
-            f"| {r['player_raw_dps']} | {r['rep_ttk_s']:.2f} | {r['tier_ehp']} | {r['htd_tier']:.2f} | {r['htd_under']:.2f} | {mark} |"
+            f"| {r['player_raw_dps']} | {r['rep_ttk_s']:.2f} | {r['htd_tier']:.2f} | {r['htd_under']:.2f} | {mark} |"
         )
     lines.append("")
 
-    lines.append("### 3.2 三大地层精英与古门守卫 Boss 校验")
+    lines.append("### 3.1 精英怪与古门守卫 Boss（含氧气气泡预算）")
     lines.append("")
-    lines.append("| 首领名称 | 所在深度 | 所属地层 | 面板HP | 等效HP | 攻击力 | 预计TTK (s) | 同层HTD | 越级低甲HTD | 状态 |")
-    lines.append("| :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |")
+    lines.append("| 首领名称 | 所在深度 | 面板/池HP | 攻击力 | 预计TTK (s) | 同层HTD | 越级HTD | 氧气净余量 | 状态 |")
+    lines.append("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |")
     for e in elite_rows:
         mark = "PASS" if e["ok"] else "FAIL"
         lines.append(
-            f"| {e['name']} | {e['depth_m']} m | {e['stratum']} | {e['raw_hp']} | {e['eff_hp']} | {e['atk']} "
-            f"| {e['ttk_s']:.2f} | {e['htd_tier']:.2f} | {e['htd_under']:.2f} | {mark} |"
+            f"| {e['name']} | {e['depth_m']} m | {e['eff_hp']} | {e['atk']} "
+            f"| {e['ttk_s']:.2f} | {e['htd_tier']:.2f} | {e['htd_under']:.2f} | — | {mark} |"
         )
     b = boss_summary
     b_mark = "PASS" if b["ok"] else "FAIL"
     lines.append(
-        f"| **{b['name']}（古门守卫）** | {b['depth_m']} m | S5 古门圣殿 | {b['raw_hp']} | {b['eff_hp']} | {b['atk']} "
-        f"| **{b['ttk_s']:.2f}** | **{b['htd_tier']:.2f}** | **{b['htd_under']:.2f}** | **{b_mark}** |"
+        f"| **{b['name']}（古门守卫）** | {b['depth_m']} m | {b['hp_min']}–**{b['pool_hp']}** | {b['atk']} "
+        f"| **{b['ttk_s']:.2f}** | **{b['htd_tier']:.2f}** | **{b['htd_under']:.2f}** "
+        f"| **{b['o2_margin_s']:+.1f}s** (无气泡 {b['o2_margin_no_bubbles_s']:+.1f}s) | **{b_mark}** |"
     )
     lines.append("")
 
-    # 4. Dish Mastery Table
-    lines.append("## 4. 夜间餐厅菜品阶位 × 熟练度等级（Lv1–Lv5）收益曲线")
-    lines.append("")
-    lines.append("阈值：`Lv1 (0+)` / `Lv2 (3+)` / `Lv3 (8+)` / `Lv4 (16+)` / `Lv5 (28+)`；售价倍率：`[1.00, 1.18, 1.38, 1.62, 1.90]`；小费加成：每升 1 级额外 `+4%`（Lv5 共 `+16%`）。")
-    lines.append("")
-    lines.append("| 菜品 | 炉灶需求 | Lv1 基础价 | Lv2 (1.18×) | Lv3 (1.38×) | Lv4 (1.62×) | Lv5 (1.90×) | 招牌 Lv5 (+25%) |")
-    lines.append("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-    for did in ["soup", "grill", "skewer", "rice", "feast"]:
-        rec = RECIPES[did]
-        prices = [dish_sell_price(did, t, False) for t in MASTERY_THRESHOLDS]
-        spec5 = dish_sell_price(did, MASTERY_THRESHOLDS[-1], True)
-        lines.append(
-            f"| {rec['name']} (`{did}`) | Lv{rec['stove']} | {prices[0]} | {prices[1]} | {prices[2]} | {prices[3]} | {prices[4]} | {spec5} |"
-        )
-    lines.append("")
-
-    # 5. Sequence-Break & Invariant Guards
-    lines.append("## 5. 防跳关与防卡死专项校验")
+    # 4. Sequence-Break & Invariant Guards
+    lines.append("## 4. 防直钻跳关与防软锁专项校验")
     lines.append("")
     for g in guard_checks:
         lines.append(f"- [{'x' if g['pass'] else ' '}] {g['check']}")
     lines.append("")
 
-    # 6. 25-Day Campaign Curve
-    lines.append("## 6. 25 日剧情模式全流程经济与进度曲线")
+    # 5. 25-Day Campaign Curve
+    lines.append("## 5. 25 日剧情模式全流程经济与分层探索曲线")
     lines.append("")
-    lines.append("| 天数 | 当日下潜 | 历史最深 | 探索度 | 绳/钻 | 甲/刃 | 招牌菜(熟练度) | 晚市收入 | 日终星币 | 修船 | 关键里程碑 |")
-    lines.append("| ---: | ---: | ---: | ---: | :---: | :---: | :--- | ---: | ---: | :---: | :--- |")
+    lines.append("| 天数 | 当日下潜 | 最深 | 总探索 | S1/S2/S3/S4/S5% | 绳/罩 | 甲/刃 | 招牌菜 | 晚市收入 | 结余 | 修船 | 里程碑 |")
+    lines.append("| ---: | ---: | ---: | ---: | :---: | :---: | :---: | :--- | ---: | ---: | :---: | :--- |")
     for row in daily_log:
         lines.append(
-            f"| Day {row['day']:02d} | {row['dive_m']}m | {row['deepest_m']}m | {row['explore_pct']:.1f}% "
-            f"| R{row['rope']}/B{row['bit']} | A{row['armor']}/W{row['blade']} "
+            f"| Day {row['day']:02d} | {row['dive_m']}m | {row['deepest_m']}m | {row['explore_pct']}% "
+            f"| `{row['strata_str']}` | R{row['rope']}/B{row['bit']} | A{row['armor']}/W{row['blade']} "
             f"| {row['dish']} Lv{row['dish_lv']} | +{row['night_income']} | {row['credits_end']} | {row['repaired']}/3 | {row['events']} |"
         )
-    lines.append("")
-
-    lines.append("### 25 日终盘统计")
-    lines.append("")
-    lines.append(f"- 最终最深探索：`{final_st.deepest_m}m`（探索度 `{final_st.exploration_pct:.1f}%`）")
-    lines.append(f"- 装备等级：牵引绳 `Lv{final_st.gear['rope']}` / 破层钻头 `Lv{final_st.bit}` / 勘探服 `Lv{final_st.gear['armor']}` / 热能刃 `Lv{final_st.gear['blade']}` / 脉冲枪 `Lv{final_st.gear['pulse']}`")
-    lines.append(f"- 战术模组与宝石：疾速齿轮 `Lv{final_st.modules['overdrive']}` / 缓冲甲片 `Lv{final_st.modules['ward']}` / 元素宝石 `{final_st.gems_owned}` 颗")
-    lines.append(f"- 古门与飞船：情报 `{final_st.clues}/3` / 守卫击败 `{final_st.boss_dead}` / 船体修复 `{final_st.repaired}/3` / 燃料 `{final_st.fuel}/12`")
-    lines.append(f"- 累计经济：总收入 `{final_st.total_income}` 星币 / 总投入 `{final_st.total_spent}` 星币 / 日终结余 `{final_st.credits}` 星币")
-    lines.append(f"- 触发剧情漫画：`{', '.join(final_st.comics_seen)}`")
-    dish_summary = ", ".join(
-        f"{RECIPES[k]['name']} Lv{dish_level(v)} ({v}份)"
-        for k, v in sorted(final_st.dish_cooked.items(), key=lambda kv: -kv[1])
-        if k != "bread"
-    )
-    lines.append(f"- 菜品熟练度分布：{dish_summary}")
     lines.append("")
 
     if all_failures:
@@ -1094,7 +1331,7 @@ def render_markdown_report(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Abyssal Kitchen v27 25-day progression & balance simulator")
+    parser = argparse.ArgumentParser(description="Abyssal Kitchen v28 stratum exploration & balance simulator")
     parser.add_argument(
         "--report",
         default="docs/balance/v27_simulation_report.md",
@@ -1104,7 +1341,7 @@ def main() -> int:
 
     stratum_rows, elite_rows, boss_summary, combat_failures = evaluate_combat_matrix()
     daily_log, final_st, campaign_failures = run_25_day_campaign()
-    guard_checks = verify_sequence_break_guard()
+    guard_checks = verify_sequence_break_guard(boss_summary)
     guard_failures = [g["check"] for g in guard_checks if not g["pass"]]
 
     all_failures = combat_failures + campaign_failures + guard_failures
@@ -1117,12 +1354,17 @@ def main() -> int:
     out_path.write_text(report_md, encoding="utf-8")
 
     print(f"Report written to {out_path}")
-    print(f"Strata checked: {len(stratum_rows)} | Elites checked: {len(elite_rows)} | Boss TTK: {boss_summary['ttk_s']}s")
+    print(
+        f"Strata checked: {len(stratum_rows)} | Elites checked: {len(elite_rows)} | "
+        f"Boss HP: {boss_summary['hp_min']}-{boss_summary['pool_hp']} | "
+        f"Boss TTK: {boss_summary['ttk_s']}s | Boss O2 margin: {boss_summary['o2_margin_s']:+.1f}s"
+    )
+    print(f"Stratum exit % (S1..S4): {final_st.stratum_exit_pct} | Final %: {[final_st.stratum_pct(i) for i in range(1, 6)]}")
     print(
         f"Campaign Day 25: deepest={final_st.deepest_m}m rope=Lv{final_st.gear['rope']} "
         f"bit=Lv{final_st.bit} repaired={final_st.repaired}/3 boss_dead={final_st.boss_dead} fuel={final_st.fuel}"
     )
-    print(f"Story quests completed: {final_st.story_quests}")
+    print(f"Story quests completed ({len(final_st.story_quests)}/6): {final_st.story_quests}")
     print(f"Comics triggered: {final_st.comics_seen}")
     if all_failures:
         print("FAILURES:")

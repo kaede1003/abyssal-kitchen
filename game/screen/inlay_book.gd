@@ -17,9 +17,9 @@ const Kit=preload("res://game/core/outfit.gd")
 const Art=preload("res://game/field/artwork.gd")
 const Records=preload("res://game/field/note_records.gd")
 const Inlays=preload("res://game/core/inlays.gd")
-const GROUND:=Color("112332")
-const DARK:=Color("081522")
-const LINE:=Color("426775")
+const GROUND:=Color("f2e4c6")
+const DARK:=Color("2b1b0e")
+const LINE:=Color("7d583066")
 const STRIDE:=36
 var bands:Array[Dictionary]=[]
 var selected:=0
@@ -29,6 +29,10 @@ var paper:Control
 var time:=0.
 var owned:=0
 var deep:=0
+
+
+static func _ink(c:Color)->Color:
+	return c.darkened(0.38) if c.get_luminance()>0.42 else c
 
 
 # Use the actual persistent layout when available. For an unvisited field,
@@ -176,7 +180,7 @@ func _draw_tune(b:Button,zone:int)->void:
 	var ready:=Inlays.ready(Game.s,zone)
 	var hue:=B.Gold if active or b.is_hovered() else B.Aqua if ready else B.Fog
 	b.draw_colored_polygon(PackedVector2Array([Vector2(0,2),Vector2(635,2),Vector2(660,24),Vector2(635,46),Vector2(0,46)]),
-		Color(hue,.13 if ready or b.is_hovered() else .055))
+		Color(hue,.15 if ready or b.is_hovered() else .07))
 	Cast.item(b,Vector2(22,24),"journal",2.55)
 	B.text(b,Vector2(48,32),Inlays.condition(Game.s,zone),20,B.White,400)
 	if ready:
@@ -229,7 +233,7 @@ func _refresh()->void:
 func _path(b:Button,index:int,label:String)->void:
 	var color:=B.Gold if side==index else B.Aqua if b.is_hovered() else B.Fog
 	if side==index or b.is_hovered():
-		b.draw_rect(Rect2(0,8,159,36),Color(color,.10))
+		b.draw_rect(Rect2(0,8,159,36),Color(color,.12))
 		b.draw_line(Vector2(19,46),Vector2(136,46),color,2)
 	B.text(b,Vector2(2,34),label,22,color,155,UI.CENTER)
 
@@ -238,20 +242,20 @@ func _row(b:Button,index:int)->void:
 	var row:=bands[index]
 	var zone:int=row.zone
 	var hot:=selected==index or b.is_hovered()
-	var tone:Color=Ink.RIM[zone]
+	var tone:Color=_ink(Ink.RIM[zone])
 	if hot:
 		b.draw_colored_polygon(PackedVector2Array([Vector2(1,1),Vector2(438,1),Vector2(455,18),Vector2(438,35),Vector2(1,35)]),
-			Color(tone,.17 if selected==index else .08))
+			Color(tone,.17 if selected==index else .09))
 	if selected==index:b.draw_rect(Rect2(0,1,4,34),tone)
 	var gem:=Vector2(101,18)
-	var hue:Color=tone if row.done else Color("70838f")
+	var hue:Color=tone if row.done else Color("9c8668")
 	b.draw_colored_polygon(PackedVector2Array([gem+Vector2.UP*10,gem+Vector2.RIGHT*9,
 		gem+Vector2.DOWN*10,gem+Vector2.LEFT*9]),hue)
 	if Inlays.tuned(Game.s,zone):
 		b.draw_circle(gem,13,B.Gold,false,2.)
-		b.draw_rect(Rect2(gem-Vector2(3,3),Vector2(6,6)),B.White)
+		b.draw_rect(Rect2(gem-Vector2(3,3),Vector2(6,6)),B.Ivory)
 	elif not row.done:b.draw_rect(Rect2(gem-Vector2(4,4),Vector2(8,8)),GROUND)
-	else:b.draw_rect(Rect2(gem-Vector2(4,5),Vector2(4,5)),B.White)
+	else:b.draw_rect(Rect2(gem-Vector2(4,5),Vector2(4,5)),B.Ivory)
 	B.text(b,Vector2(129,26),Layers.NAMES[zone],21,tone if hot or row.done else B.White,185)
 	B.text(b,Vector2(304,25),"%d–%d m"%[row.start,row.end],18,B.Fog,122,UI.RIGHT)
 
@@ -272,7 +276,7 @@ func _jewel(at:Vector2,zone:int,col:Color)->void:
 		var vx:=Vector2(10*width,5)
 		draw_rect(Rect2(left-Vector2(5,0),vx+Vector2(10,0)),DARK)
 		draw_rect(Rect2(left,vx),col if k<=0 else shade)
-		draw_rect(Rect2(left,Vector2(5,5)),B.White if k<=0 else col.lightened(.35))
+		draw_rect(Rect2(left,Vector2(5,5)),B.Ivory if k<=0 else col.lightened(.35))
 		draw_rect(Rect2(left+Vector2(10*width-5,0),Vector2(5,5)),col.darkened(.16))
 		if width>3:
 			draw_rect(Rect2(left+Vector2(10,0),vx-Vector2(20,0)),col.lerp(DARK,.75))
@@ -282,8 +286,8 @@ func _jewel(at:Vector2,zone:int,col:Color)->void:
 				draw_rect(Rect2(at+Vector2((i-2)*6-3,(j-2)*6),Vector2(6,6)),col.lightened(.40))
 	for point in [Vector2(-37,-16),Vector2(29,32)]:
 		var size:=2.+roundf(1.5*sin(time*3.+point.x))
-		draw_rect(Rect2(at+point-Vector2(1,size*2),Vector2(2,4*size)),B.White)
-		draw_rect(Rect2(at+point-Vector2(size,1),Vector2(2*size,2)),B.White)
+		draw_rect(Rect2(at+point-Vector2(1,size*2),Vector2(2,4*size)),B.Ivory)
+		draw_rect(Rect2(at+point-Vector2(size,1),Vector2(2*size,2)),B.Ivory)
 
 
 func _draw()->void:

@@ -1,6 +1,7 @@
 extends Control
 
 const UI = preload("res://game/ui/ui.gd")
+const Ink = preload("res://game/ui/breeze.gd")
 const Menu = preload("res://game/ui/menu.gd")
 const SCENES := {
 	"title":"res://game/screen/title.gd",
@@ -53,8 +54,7 @@ class DiveLoader extends Control:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		process_mode = Node.PROCESS_MODE_ALWAYS
 		_title = UI.label(self, "正在下潜 · 深渊勘探", Rect2(CARD.position.x + 28, CARD.position.y + 114, CARD.size.x - 56, 34), 25, UI.GOLD, UI.CENTER)
-		UI.outline(_title, 4, Color("070f1d"))
-		_stage = UI.label(self, "正在校准深渊坐标...", Rect2(BAR.position.x, BAR.position.y - 36, BAR.size.x - 86, 28), 18, UI.SKY, HORIZONTAL_ALIGNMENT_LEFT)
+		_stage = UI.label(self, "正在校准深渊坐标...", Rect2(BAR.position.x, BAR.position.y - 36, BAR.size.x - 86, 28), 18, UI.MINT, HORIZONTAL_ALIGNMENT_LEFT)
 		_percent = UI.label(self, "0%", Rect2(BAR.position.x + BAR.size.x - 84, BAR.position.y - 36, 84, 28), 20, UI.GOLD, UI.RIGHT)
 		_tip = UI.label(self, "W 键攀绳上升  ·  R 键随时返航  ·  左键或 J 键钻探岩层", Rect2(CARD.position.x + 24, BAR.position.y + 40, CARD.size.x - 48, 24), 14, UI.DIM, UI.CENTER)
 		for lbl in [_title, _stage, _percent, _tip]:
@@ -75,68 +75,55 @@ class DiveLoader extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		# Seamless deep abyssal slate vertical gradient (never dead black, zero banding).
+		# Warm deep umber-sepia expedition lantern gradient.
 		var bg_pts := PackedVector2Array([Vector2(0, 0), Vector2(1440, 0), Vector2(1440, 810), Vector2(0, 810)])
-		var bg_cols := PackedColorArray([Color("0d1d33"), Color("0d1d33"), Color("040a14"), Color("040a14")])
+		var bg_cols := PackedColorArray([Color("21150c"), Color("21150c"), Color("110a05"), Color("110a05")])
 		draw_polygon(bg_pts, bg_cols)
 		var pulse := 0.5 + 0.5 * sin(_clock * 3.1)
 		var card_center := CARD.get_center()
-		# Butter-smooth feathered radial golden-cyan ambient lantern wash behind central console.
+		# Soft warm lantern aura behind central parchment sheet.
 		var aura_r := 420.0 + 18.0 * pulse
-		draw_texture_rect(SOFT_GLOW, Rect2(card_center + Vector2(-aura_r, -aura_r - 16.0), Vector2(aura_r * 2.0, aura_r * 2.0)), false, Color("29a6b5", 0.20 + 0.06 * pulse))
+		draw_texture_rect(SOFT_GLOW, Rect2(card_center + Vector2(-aura_r, -aura_r - 16.0), Vector2(aura_r * 2.0, aura_r * 2.0)), false, Color("c48a3c", 0.18 + 0.05 * pulse))
 		var warm_r := 250.0 + 12.0 * pulse
 		draw_texture_rect(SOFT_GLOW, Rect2(card_center + Vector2(-warm_r, -warm_r - 30.0), Vector2(warm_r * 2.0, warm_r * 2.0)), false, Color("f0be63", 0.14 + 0.05 * pulse))
-		# Drifting abyssal motes.
+		# Drifting warm lantern dust motes.
 		for i in 22:
 			var mx := fposmod(float(i * 197 + 63) + sin(_clock * 0.65 + float(i)) * 18.0, 1440.0)
 			var my := fposmod(float(i * 113 + 41) - _clock * (14.0 + float(i % 5) * 4.0), 810.0)
 			var ma := 0.16 + 0.22 * (0.5 + 0.5 * sin(_clock * 2.2 + float(i) * 1.4))
-			var mc := Color("6ee6c2", ma) if i % 2 == 0 else Color("ffda80", ma)
+			var mc := Color("7ad9c4", ma) if i % 2 == 0 else Color("f2ca78", ma)
 			draw_circle(Vector2(mx, my), 1.6 + float(i % 3) * 0.55, mc)
-		# Ornate deep-slate diving console panel.
-		draw_rect(CARD.grow(10.0), Color("030812", 0.55))
-		draw_rect(CARD, Color("0d1a2cf2"))
-		draw_rect(Rect2(CARD.position, Vector2(CARD.size.x, 42.0)), Color("152942", 0.55))
-		draw_rect(CARD, Color("c99b56bb"), false, 2.0)
-		draw_rect(CARD.grow(-5.0), Color("4ec8d855"), false, 1.0)
-		# Brass corner accents.
-		for cx in [CARD.position.x + 10.0, CARD.end.x - 10.0]:
-			for cy in [CARD.position.y + 10.0, CARD.end.y - 10.0]:
-				draw_circle(Vector2(cx, cy), 3.2, Color("d4a45a", 0.85))
-				draw_circle(Vector2(cx - 0.8, cy - 0.8), 1.1, Color("fff3cf", 0.85))
-		# Pulsing drill / abyssal lantern emblem at top center of card.
+		# Hand-drawn aged parchment diving ledger panel.
+		Ink.ConsolePlate.draw_plate(self, CARD, 0.98)
+		# Pulsing brass drill / abyssal lantern emblem at top center of parchment card.
 		var emblem := Vector2(720.0, CARD.position.y + 62.0)
-		var er := 56.0 + 6.0 * pulse
-		draw_texture_rect(SOFT_GLOW, Rect2(emblem - Vector2(er, er), Vector2(er * 2.0, er * 2.0)), false, Color("56e5d5", 0.26 + 0.08 * pulse))
-		var gr := 34.0 + 4.0 * pulse
-		draw_texture_rect(SOFT_GLOW, Rect2(emblem - Vector2(gr, gr), Vector2(gr * 2.0, gr * 2.0)), false, Color("ffcf6e", 0.30 + 0.10 * pulse))
-		draw_arc(emblem, 26.0, _clock * 1.35, _clock * 1.35 + PI * 1.15, 28, Color("6ee6c2", 0.65), 2.0, true)
-		draw_arc(emblem, 26.0, _clock * 1.35 + PI * 1.35, _clock * 1.35 + TAU - 0.2, 20, Color("ffcf6e", 0.72), 2.0, true)
-		draw_arc(emblem, 18.5, -_clock * 1.8, -_clock * 1.8 + PI * 1.35, 24, Color("ffdf8e", 0.55), 1.4, true)
+		var er := 48.0 + 5.0 * pulse
+		draw_texture_rect(SOFT_GLOW, Rect2(emblem - Vector2(er, er), Vector2(er * 2.0, er * 2.0)), false, Color("d49238", 0.22 + 0.07 * pulse))
+		draw_arc(emblem, 26.0, _clock * 1.35, _clock * 1.35 + PI * 1.15, 28, Color("16695e", 0.78), 2.2, true)
+		draw_arc(emblem, 26.0, _clock * 1.35 + PI * 1.35, _clock * 1.35 + TAU - 0.2, 20, Color("9a520d", 0.85), 2.2, true)
+		draw_arc(emblem, 18.5, -_clock * 1.8, -_clock * 1.8 + PI * 1.35, 24, Color("7d562d", 0.65), 1.5, true)
 		# Lantern brass cap & glowing drill-lantern core.
-		draw_rect(Rect2(emblem + Vector2(-9, -15), Vector2(18, 4)), Color("d6a456"))
-		draw_circle(emblem + Vector2(0, -1), 10.5, Color("102238"))
-		draw_circle(emblem + Vector2(0, -1), 8.2, Color("56e4d8").lerp(Color("ffda7d"), 0.45 + 0.35 * pulse))
-		draw_circle(emblem + Vector2(-2, -3), 3.2, Color("fffbe6", 0.92))
-		# Downward drill chevron under the lantern.
+		draw_rect(Rect2(emblem + Vector2(-9, -15), Vector2(18, 4)), Color("8c5d23"))
+		draw_circle(emblem + Vector2(0, -1), 10.5, Color("2b1b0e"))
+		draw_circle(emblem + Vector2(0, -1), 8.2, Color("269a8b").lerp(Color("e8a63c"), 0.45 + 0.35 * pulse))
+		draw_circle(emblem + Vector2(-2, -3), 3.0, Color("fff8e2", 0.92))
+		# Downward brass drill chevron under the lantern.
 		var drill_y := 13.0 + sin(_clock * 5.2) * 1.6
 		var tri := PackedVector2Array([
 			emblem + Vector2(-8.0, drill_y),
 			emblem + Vector2(8.0, drill_y),
 			emblem + Vector2(0.0, drill_y + 11.0),
 		])
-		draw_colored_polygon(tri, Color("f5c465"))
-		draw_polyline(PackedVector2Array([tri[0], tri[2], tri[1]]), Color("fff5d1", 0.85), 1.3, true)
-		# Glowing golden-cyan animated progress bar.
-		draw_rect(BAR.grow(3.0), Color("050b16", 0.9))
-		draw_rect(BAR, Color("091425"))
-		draw_rect(BAR, Color("476b89", 0.9), false, 1.5)
+		draw_colored_polygon(tri, Color("c47d24"))
+		draw_polyline(PackedVector2Array([tri[0], tri[2], tri[1]]), Color("5e3a16", 0.9), 1.4, true)
+		# Recessed vellum progress groove with botanical-teal to honey-amber fill.
+		draw_style_box(UI.box(Color("e2cfa9"), Color("7d5830"), 6, 2), BAR)
 		var inner := BAR.grow(-3.0)
 		var fill_w := inner.size.x * progress
 		if fill_w > 1.0:
 			var f_rect := Rect2(inner.position, Vector2(fill_w, inner.size.y))
-			var left_col := Color("3cd8cf")
-			var right_col := Color("63ecd6").lerp(Color("ffcf66"), clampf(progress * 1.05, 0.2, 1.0))
+			var left_col := Color("1c8276")
+			var right_col := Color("2ca392").lerp(Color("d98c26"), clampf(progress * 1.05, 0.2, 1.0))
 			var pts := PackedVector2Array([
 				f_rect.position,
 				Vector2(f_rect.end.x, f_rect.position.y),
@@ -145,20 +132,17 @@ class DiveLoader extends Control:
 			])
 			var cols := PackedColorArray([left_col, right_col, right_col.darkened(0.14), left_col.darkened(0.14)])
 			draw_polygon(pts, cols)
-			# Crisp top specular highlight.
-			draw_rect(Rect2(f_rect.position, Vector2(fill_w, 3.0)), Color("fff8df", 0.48))
-			# Sweeping animated golden-cyan shimmer band.
+			draw_rect(Rect2(f_rect.position, Vector2(fill_w, 3.0)), Color("fff8df", 0.45))
 			var sweep := fposmod(_clock * 1.15, 1.45) - 0.2
 			var sx := f_rect.position.x + sweep * inner.size.x
 			var sw := 58.0
 			var clip_l := maxf(f_rect.position.x, sx)
 			var clip_r := minf(f_rect.end.x, sx + sw)
 			if clip_r > clip_l:
-				draw_rect(Rect2(clip_l, f_rect.position.y, clip_r - clip_l, f_rect.size.y), Color("ffffff", 0.22))
-			# Glowing tip spark at the leading edge.
+				draw_rect(Rect2(clip_l, f_rect.position.y, clip_r - clip_l, f_rect.size.y), Color("fff9e8", 0.26))
 			var tip := Vector2(f_rect.end.x, f_rect.position.y + f_rect.size.y * 0.5)
-			draw_circle(tip, 11.0, Color("ffda7a", 0.22 + 0.10 * pulse))
-			draw_circle(tip, 5.0, Color("fff7db", 0.72))
+			draw_circle(tip, 9.0, Color("e3a545", 0.28 + 0.10 * pulse))
+			draw_circle(tip, 4.2, Color("fff7db", 0.85))
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -180,7 +164,7 @@ func _ready() -> void:
 	if Steam:
 		Steam.overlay_toggled.connect(_steam_overlay_toggled)
 		Steam.steam_shutdown.connect(quit_game.bind(true))
-	curtain = UI.swatch(self,UI.RECT,Color("0b1121"))
+	curtain = UI.swatch(self,UI.RECT,Color("140d07"))
 	curtain.z_index = 90
 	curtain.visible = false
 	add_child(pad)
@@ -358,7 +342,7 @@ func _show_toast() -> void:
 	var message: String = queue.pop_front()
 	var w := clampf(UI.FONT.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+70,218,1070)
 	var y := _toast_y()
-	displayed_toast = UI.panel(self,Rect2(720-w/2,y,w,44),Color("122a38fb"),Color("508c90"),6)
+	displayed_toast = UI.panel(self,Rect2(720-w/2,y,w,44),Color("faf1dcfa"),Color("7d5830"),8)
 	displayed_toast.z_index = 65
 	UI.label(displayed_toast,message,Rect2(8,0,w-16,44),19,UI.MINT,UI.CENTER)
 	var tw := create_tween()
@@ -642,7 +626,7 @@ func _tick_focus(delta:float,focused:bool)->void:
 		return
 	away_seconds+=delta
 	if focus_hold and away_seconds>=.45 and not is_instance_valid(focus_indicator):
-		focus_indicator=UI.panel(self,Rect2(500,10,440,45),Color("122a38f2"),Color("508c90"),7)
+		focus_indicator=UI.panel(self,Rect2(500,10,440,45),Color("faf1dcf6"),Color("7d5830"),8)
 		focus_indicator.z_index=66
 		focus_indicator.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		UI.label(focus_indicator,"已暂停 · 切回游戏自动继续",Rect2(10,0,420,45),20,UI.MINT,UI.CENTER)

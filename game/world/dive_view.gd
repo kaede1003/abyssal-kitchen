@@ -513,6 +513,8 @@ func _draw_cable(c: CanvasItem) -> void:
 			c.draw_circle(p + Vector2(0, bob), 8.5, Color(col, 0.16))
 			c.draw_circle(p + Vector2(0, bob), 5.4, Color(col, 0.28))
 			Cast.item(c, p + Vector2(0, bob), str(drop.id), 1.05)
+	if "boss_o2" in dive.fauna:
+		dive.fauna.boss_o2.draw(c, cam, dive.elapsed)
 
 
 func _draw_weapons(c: CanvasItem) -> void:

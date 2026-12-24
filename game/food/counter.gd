@@ -41,6 +41,8 @@ static func center(i: int, n: int) -> int:
 
 
 static func soft(label: Label, opacity := .68) -> Label:
+	if label.get_theme_color("font_color").get_luminance() < 0.45:
+		return label
 	label.add_theme_color_override("font_shadow_color", Color(BLACK, opacity))
 	label.add_theme_constant_override("shadow_offset_x", 0)
 	label.add_theme_constant_override("shadow_offset_y", 2)

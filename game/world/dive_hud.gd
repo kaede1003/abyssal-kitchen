@@ -11,6 +11,7 @@ const Enamel = preload("res://game/world/dive_enamel.gd")
 const Lesson = preload("res://game/world/dive_lesson.gd")
 const ShellDock = preload("res://game/world/shell_dock.gd")
 const BossDial = preload("res://game/world/encounter_meter.gd")
+const Strata = preload("res://game/core/strata.gd")
 const WINCH := Vector2(1170, 72)
 const MINI := Rect2(1224, 16, 194, 108)
 const HEALTH := Rect2(100, 16, 296, 34)
@@ -222,7 +223,7 @@ func setup(screen) -> void:
 	if "support" in dive and dive.support.kit>=0:_target("aux",Rect2(100,102,233,39))
 	_target("air_stat", AIR)
 	_round("chef", FACE, 42, dive.toggle_card.bind("chef"))
-	_target("position", Rect2(1218, 136, 204, 38), dive.toggle_card.bind("map"))
+	_target("position", Rect2(1218, 134, 204, 42), dive.toggle_card.bind("map"))
 	_target("minimap", MINI.grow(6), dive.toggle_card.bind("map"))
 	_round("rope", WINCH, 39, dive.jet_tap)
 	_round("map", MAP, 30, dive.toggle_card.bind("map"))
@@ -325,8 +326,15 @@ func _tooltips() -> void:
 	var sector_prefix:=""
 	if Game.s.world.has("atlas"):
 		sector_prefix=Game.Districts.NAMES[int(Game.s.world.district)]+"  ·  "
-	_regions.position.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x
-	_regions.minimap.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图"
+	var stratum_note := ""
+	if dive.depth > 0:
+		var dm: int = dive.Caverns.depth_meters(dive.depth, dive.cave.continental)
+		var sid := Strata.stratum_for_depth(dm)
+		var layer := Strata.layer_info(sid)
+		var spct := Strata.stratum_pct(Game.s, sid)
+		stratum_note = "\nS%d %s  ·  %s %d%% / %d%%" % [sid, L10n.t(str(layer.name)), L10n.t("探索度"), spct, int(layer.target_pct)]
+	_regions.position.tooltip_text = sector_prefix + ("Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x) + stratum_note
+	_regions.minimap.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图" + stratum_note
 	var m_scale := float(dive.Caverns.CONTINENT_METERS_PER_TILE if dive.cave.continental else 1)
 	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    按住 F 喷气 · 落地补充\n喷气 %d 级    剩余 %.2f 秒    满载 %.2f 秒" % [(dive.rope.length / 20.0) * m_scale, ceili((dive.rope.max_length / 20.0) * m_scale), dive.jet_grade, dive.jet_fuel, dive.JET_CAPACITY]
 	var gun:Dictionary=dive.weapon_stats()
@@ -499,7 +507,7 @@ func _support()->void:
 	var unit=dive.support
 	var s:Dictionary=unit.state
 	var pos:Vector2=_regions.aux.position
-	var hue:Color=[Dial.CYAN,Dial.WARM,Dial.SEA][unit.kit]
+	var hue:Color=[Color("16695e"),Color("9a520d"),Color("1d7050")][unit.kit]
 	Dial.backing(self,Rect2(pos,Vector2(233,39)),12.)
 	Cast.item(self,pos+Vector2(25,20),unit.ICONS[unit.kit],1.9)
 	var label: String = unit.summary()
@@ -508,15 +516,15 @@ func _support()->void:
 	var origin:=pos+Vector2(162,20)
 	if unit.kit==0:
 		var w:float=57.*clampf(s.heat/(3. if unit.level==1 else 2.),0.,1.)
-		Dial.capsule(self,origin+Vector2(28.5,0),57.,7.,Dial.CHROME)
+		Dial.capsule(self,origin+Vector2(28.5,0),57.,7.,Color("d4bc92"))
 		Dial.capsule(self,origin+Vector2(w*.5,0),w,7.,hue)
 	else:
 		var n:int=[0,3 if unit.level==1 else 5,4 if unit.level==1 else 3][unit.kit]
 		for i in int(n):
 			var lit:bool=s.shield or (i<s.charges if unit.kit==1 else i<s.count)
 			var at:=origin+Vector2(4.+i*48./(n-1.),0.)
-			draw_circle(at,4.4,hue if lit else Dial.CHROME)
-			if lit:draw_circle(at-Vector2(1,1),1.7,Dial.WHITE)
+			draw_circle(at,4.4,hue if lit else Color("c9b38b"))
+			if lit:draw_circle(at-Vector2(1,1),1.7,Color("fff7e0"))
 		if s.cool>0:draw_line(origin+Vector2.DOWN*10,origin+Vector2(57.*s.cool/18.,10),hue,2.)
 	if unit.flash>0 and Game.settings.motion:
 		draw_arc(pos+Vector2(25,20),15.,0.,TAU,28,Color(hue,minf(unit.flash*2.,1.)),2.)
@@ -529,16 +537,17 @@ func _rhythm() -> void:
 	if r.streak <= 0 or r.left <= 0.0:
 		return
 	var ratio := clampf(r.left / r.GRACE, 0.0, 1.0)
-	var tone: Color = r.FINISH if r.streak >= 2 else r.COUNTER
+	var tone: Color = Color("b06012") if r.streak >= 2 else Color("16695e")
 	var box := Rect2(276 if _regions.magazine.visible else 100, 102, 167, 36)
 	var at := box.position + Vector2(0, 18)
-	Dial.cut(self, box, Color("081526e2"), 7)
-	Dial.caption(self, at + Vector2(33, 0), "连击", 15, Color("cde2ec"), 2)
+	Dial.cut(self, box, Enamel.BRASS_DIM, 7)
+	Dial.cut(self, box.grow(-1.5), Color("f4e6c7ee"), 6)
+	Dial.caption(self, at + Vector2(33, 0), "连击", 15, Color("2b1b0e"), 0)
 	for k in 3:
 		var center := at + Vector2(70 + k * 19, 0)
 		var lit: bool = k < r.streak
 		var b := Rect2(center - Vector2.ONE * 6, Vector2.ONE * 12)
-		Dial.cut(self, b, tone if lit else Color("33495e"), 5)
+		Dial.cut(self, b, tone if lit else Color("d4bc92"), 5)
 		if lit: draw_circle(center, 1.7, Color("fff8de"))
 	Dial.glass(self, at + Vector2(123, 0), 35, ratio, tone)
 
@@ -551,7 +560,7 @@ func _vitals() -> void:
 	var hp := clampf(float(dive.hp) / dive.hp_max, 0.0, 1.0)
 	var scarce := hp <= .2
 	var low: bool = dive.oxygen <= 25.0
-	Dial.shadow(self, Vector2(246, 52), Vector2(336, 118), Color("071225c8"))
+	Dial.shadow(self, Vector2(246, 52), Vector2(336, 118), Color("160e07b8"))
 	Enamel.hearts(self, Vector2(104, 22), hp, _health_tail, scarce)
 	Enamel.oxygen(self, Vector2(104, 64), dive.oxygen / dive.air_max, ALERT if low else Dial.CYAN)
 	Dial.readout(self, Vector2(388, 34), str(ceili(dive.hp)), figure_px(21), ALERT if scarce else (Dial.CORAL if _active == "health" else Dial.WHITE), HORIZONTAL_ALIGNMENT_RIGHT)
@@ -565,41 +574,51 @@ func _bearing() -> void:
 	var regions=preload("res://game/world/habitats.gd")
 	var title: String = regions.NAMES[regions.zone_at(cell.x,cell.y,Game.cave_seed(),Game.s.climate)] if dive.depth>0 else "地表井口"
 	var amount: float = clampf(dive.rope.length / maxf(dive.rope.max_length, 1.0), 0.0, 1.0)
-	var color := ALERT if amount >= 0.97 else (Dial.SEA if dive.suspended else Color("ffcb73"))
+	var color := Color("b42c22") if amount >= 0.97 else (Color("16695e") if dive.suspended else Color("b06012"))
 	Enamel.minimap(self, MINI, _active == "minimap")
 	_pocket.draw(self, dive, MINI)
-	var plaque := Rect2(1218, 136, 204, 38)
-	Dial.cut(self, plaque, Dial.CYAN if _active == "position" else Enamel.BRASS_DIM, 7)
-	Dial.cut(self, plaque.grow(-1.5), Color("0b1627e8"), 6)
-	var label_px := L10n.fit(UI.FONT, L10n.t(title), 112, figure_px(17), 10)
-	Dial.readout(self, Vector2(1228, 155), title, label_px, Color("ffecc2") if _active != "position" else Dial.CYAN, HORIZONTAL_ALIGNMENT_LEFT)
+	var plaque := Rect2(1218, 134, 204, 42)
+	Dial.cut(self, plaque, Color("16695e") if _active == "position" else Enamel.BRASS_DIM, 7)
+	Dial.cut(self, plaque.grow(-1.5), Color("f4e6c7ee"), 6)
 	var disp_m: int = dive.Caverns.depth_meters(dive.depth, dive.cave.continental)
-	Dial.readout(self, Vector2(1394, 155), str(disp_m), figure_px(21), Dial.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
-	Dial.readout(self, Vector2(1402, 156), "m", 16, Enamel.GOLD)
-	draw_circle(WINCH, 35, Color("101724e6"))
+	if dive.depth > 0:
+		var sid := Strata.stratum_for_depth(disp_m)
+		var spct := Strata.stratum_pct(Game.s, sid)
+		var target_pct := int(Strata.layer_info(sid).target_pct)
+		var label_px := L10n.fit(UI.FONT, L10n.t(title), 116, mini(15, figure_px(15)), 10)
+		Dial.readout(self, Vector2(1228, 147), title, label_px, Color("2b1b0e") if _active != "position" else Color("16695e"), HORIZONTAL_ALIGNMENT_LEFT)
+		var exp_col := Color("16695e") if spct >= target_pct else Color("9a520d")
+		Dial.readout(self, Vector2(1228, 164), "S%d %d%%" % [sid, spct], 12, exp_col, HORIZONTAL_ALIGNMENT_LEFT)
+	else:
+		var label_px := L10n.fit(UI.FONT, L10n.t(title), 112, figure_px(17), 10)
+		Dial.readout(self, Vector2(1228, 155), title, label_px, Color("2b1b0e") if _active != "position" else Color("16695e"), HORIZONTAL_ALIGNMENT_LEFT)
+	Dial.readout(self, Vector2(1394, 155), str(disp_m), figure_px(21), Color("2b1b0e"), HORIZONTAL_ALIGNMENT_RIGHT)
+	Dial.readout(self, Vector2(1402, 156), "m", 16, Color("9a520d"))
+	draw_circle(WINCH + Vector2(0, 2), 36, Color("1a110970"))
+	draw_circle(WINCH, 36, Enamel.BRASS_DIM)
+	draw_circle(WINCH, 34, Color("f4e6c7ee"))
 	if _active == "rope":
-		Dial.shadow(self, WINCH, Vector2(113, 113), Color("ffd17838"))
+		Dial.shadow(self, WINCH, Vector2(113, 113), Color("d4923842"))
 	var start := PI * 0.72
 	var arc := PI * 1.56
-	draw_arc(WINCH, 31, start, start + arc, 64, Color("061222a2"), 8.5, true)
-	draw_arc(WINCH, 31, start, start + arc, 64, Enamel.BRASS_DIM, 4.2, true)
-	draw_arc(WINCH, 31, start, start + arc * maxf(0.002, amount), maxi(4, ceili(amount * 64)), color, 4.6, true)
-	draw_circle(WINCH + Vector2.from_angle(start + amount * arc) * 31.0, 2.5, color)
+	draw_arc(WINCH, 30, start, start + arc, 64, Color("d4bc92"), 6.5, true)
+	draw_arc(WINCH, 30, start, start + arc * maxf(0.002, amount), maxi(4, ceili(amount * 64)), color, 4.6, true)
+	draw_circle(WINCH + Vector2.from_angle(start + amount * arc) * 30.0, 2.6, color)
 	Cast.item(self, WINCH, "rope", 3.65 if _active == "rope" else 3.45)
 	var fuel:float=dive.jet_fuel/dive.JET_CAPACITY
-	var tint:=Dial.CYAN if fuel>.23 else ALERT
-	draw_arc(WINCH,24,PI*.18,PI*.82,32,Color("081021"),6,true)
-	if fuel>0:draw_arc(WINCH,24,PI*.82-PI*.64*fuel,PI*.82,32,tint,3.5,true)
+	var tint:=Color("16695e") if fuel>.23 else Color("b42c22")
+	draw_arc(WINCH,23,PI*.18,PI*.82,32,Color("d4bc92"),5.5,true)
+	if fuel>0:draw_arc(WINCH,23,PI*.82-PI*.64*fuel,PI*.82,32,tint,3.5,true)
 	if fuel<.999 or _active=="rope":
 		var label:="喷气   %.2f s"%dive.jet_fuel
 		var r:=Rect2(1188,180,228,36)
 		Dial.cut(self, r, Enamel.BRASS_DIM, 7)
-		Dial.cut(self, r.grow(-1.5), Color("0b1627e8"), 6)
+		Dial.cut(self, r.grow(-1.5), Color("f4e6c7ee"), 6)
 		Dial.readout(self,Vector2(1258,198),label,L10n.fit(UI.FONT,L10n.t(label),128,figure_px(16)),tint)
 		var x:=1334.
-		draw_rect(Rect2(x,195,67,7),Color("253447"))
+		draw_rect(Rect2(x,195,67,7),Color("d4bc92"))
 		draw_rect(Rect2(x,195,67*fuel,7),tint)
-		if dive.jet_delay>0. and dive.grounded:draw_rect(Rect2(x,195,2,7),Dial.WARM)
+		if dive.jet_delay>0. and dive.grounded:draw_rect(Rect2(x,195,2,7),Color("b06012"))
 
 
 func _tool(id: String, icon: String, at: Vector2, size: float, selected := false) -> void:
@@ -616,33 +635,35 @@ func _magazine() -> void:
 	var slot:Dictionary=Game.s.magazines[id]
 	var spec:Dictionary=Game.Arsenal.Magazines.FEEDS[id]
 	var tone:Color=Game.Arsenal.TINT[id]
+	if tone.get_luminance() > 0.55:
+		tone = tone.darkened(0.28)
 	var plate:=MAGAZINE
 	var x:=int(plate.get_center().x)
 	var y:=int(plate.get_center().y)
 	Dial.backing(self,plate,14)
 	if slot.wait>0:
 		var fraction:=clampf(1.0-slot.wait/spec.delay,0,1)
-		Dial.capsule(self,Vector2(x-46,y),44,6,Color("33465e"))
+		Dial.capsule(self,Vector2(x-46,y),44,6,Color("d4bc92"))
 		if fraction>.05:Dial.capsule(self,Vector2(x-68+22*fraction,y),44*fraction,6,tone)
 	else:
 		var pitch:float=48.0/spec.size
 		for k in spec.size:
 			var at:=Vector2(x-70+k*pitch,y-7)
-			var tint:=tone if k<slot.loaded else Color("40536a")
+			var tint:=tone if k<slot.loaded else Color("cdb78e")
 			draw_rect(Rect2(at,Vector2(pitch-3,15)),tint)
 			draw_rect(Rect2(at+Vector2(1,-2),Vector2(pitch-5,2)),tint.lightened(.15))
 	var charge:=Game.Arsenal.Magazines.counter(Game.s,id)
 	Dial.readout(self,Vector2(x+27,y),charge,L10n.fit(UI.FONT,L10n.t(charge),92,18,10),
-		ALERT if slot.loaded==0 and slot.wait<=0 else Dial.WHITE)
+		Color("b42c22") if slot.loaded==0 and slot.wait<=0 else Color("2b1b0e"))
 
 
 func _shortcut(at:Vector2, index:int, selected:bool)->void:
 	var center:=at+Vector2(20,20)
 	var key_rect:=Rect2(center-Vector2(11,11),Vector2(22,22))
-	var tint:=Enamel.GOLD if selected else Dial.PAPER
-	Dial.cut(self,key_rect.grow(1.),Enamel.INK,5.)
-	Dial.cut(self,key_rect,Enamel.BRASS if selected else Enamel.EDGE,4.)
-	Dial.cut(self,key_rect.grow(-1.),Color("251b1d") if selected else Enamel.INK,3.)
+	var tint:=Color("fff6e2")
+	Dial.cut(self,key_rect.grow(1.),Color("24170e"),5.)
+	Dial.cut(self,key_rect,Color("b06012") if selected else Enamel.BRASS_DIM,4.)
+	Dial.cut(self,key_rect.grow(-1.),Color("6b3910") if selected else Color("3b2817"),3.)
 	Dial.caption(self,center,SHORTCUTS[index],mini(18,figure_px(16)),tint)
 
 
@@ -650,8 +671,9 @@ func _equipment() -> void:
 	_magazine()
 	var dock_y := _tool_at(0).y - 38.0
 	var dock_rect := Rect2(534, dock_y, 372, 76)
+	Dial.cut(self, Rect2(dock_rect.position + Vector2(0, 2.5), dock_rect.size), Color("1a11097a"), 10)
 	Dial.cut(self, dock_rect, Enamel.BRASS_DIM, 10)
-	Dial.cut(self, dock_rect.grow(-1.5), Color("0a1424cc"), 9)
+	Dial.cut(self, dock_rect.grow(-1.8), Color("f2e4c6ea"), 9)
 	for i in TOOLS.size():
 		var id: String = TOOLS[i]
 		var key: String = Game.s.weapon if id == "weapon" else id
@@ -659,20 +681,20 @@ func _equipment() -> void:
 		_tool(id, key, at, 46 if _hand == id else 41, _hand == id)
 		if id in SUPPLY:
 			if id=="med" and dive.repair_wait>0.0:
-				draw_arc(at,29.0,-PI*.5,-PI*.5+TAU*dive.repair_wait/dive.REPAIR_WAIT,40,ALERT,3,true)
+				draw_arc(at,29.0,-PI*.5,-PI*.5+TAU*dive.repair_wait/dive.REPAIR_WAIT,40,Color("b42c22"),3,true)
 			var count := int(Game.s.consumables.get(id, 0))
 			var number:=str(count)
 			var px:=L10n.fit(UI.FONT,number,38,mini(22,figure_px(18)))
-			Dial.readout(self,at+Vector2(-25,-18),number,px,Dial.WHITE if count>0 else Color("b5bdc4"),HORIZONTAL_ALIGNMENT_LEFT)
+			Dial.readout(self,at+Vector2(-25,-18),number,px,Color("2b1b0e") if count>0 else Color("8a7054"),HORIZONTAL_ALIGNMENT_LEFT)
 		elif id == "weapon" and dive.strike_cooldown > 0:
 			var speed := maxf(.05,dive.strike_interval)
 			var fraction := clampf(dive.strike_cooldown / speed, 0.0, 1.0)
-			draw_arc(at, 31.0, -PI / 2.0, -PI / 2.0 + TAU * fraction, 48, Dial.CYAN, 2.5, true)
+			draw_arc(at, 31.0, -PI / 2.0, -PI / 2.0 + TAU * fraction, 48, Color("16695e"), 2.5, true)
 		_shortcut(at,i,_hand==id)
 	for i in Game.s.modules.size():
 		var part:String=Game.s.modules[i]
 		var point:=_tool_at(1)+Vector2(22-44*i,-22)
-		draw_circle(point,10.5,Dial.BLACK)
+		draw_circle(point,10.5,Color("3b2817"))
 		Cast.item(self,point,part,1.52)
 		if part=="siphon" and dive.siphon_timer>0:
 			draw_arc(point,10,-PI/2,-PI/2+TAU*dive.siphon_timer/Game.Arsenal.REPAIR_DELAY,20,Dial.CYAN,1.7)
@@ -682,7 +704,7 @@ func _equipment() -> void:
 	LoadMeter.paint(self, _active == "pack", _regions.pack.button_pressed)
 	for cache in dive.caches:
 		if cache.kind == "lost" or cache.items.has("core"):
-			draw_circle(MAP + Vector2(18, -17), 6.0, Dial.BLACK)
+			draw_circle(MAP + Vector2(18, -17), 6.0, Color("24170e"))
 			draw_circle(MAP + Vector2(18, -17), 4.2, Dial.WARM if cache.items.has("core") else ALERT)
 			break
 
@@ -696,10 +718,10 @@ func _status() -> void:
 	var tint := ALERT
 	if dive.ambience.corrosion>0 and not dive.recovering:
 		var burn:="毒水" if dive.ambience.liquid_contact else "毒雾"
-		var hue:=Color("d8ef81")
+		var hue:=Color("3a5d1c")
 		var pbox := Rect2(414,24,172,36)
-		Dial.cut(self, pbox, Color("668a44"), 7)
-		Dial.cut(self, pbox.grow(-1.5), Color("0d1c1ae8"), 6)
+		Dial.cut(self, pbox, Color("5a7a34"), 7)
+		Dial.cut(self, pbox.grow(-1.5), Color("f4ebd1ee"), 6)
 		var poison:=burn+"  −%d / 秒"%dive.ambience.corrosion
 		Dial.readout(self,Vector2(500,42),poison,L10n.fit(UI.FONT,L10n.t(poison),156,figure_px(17)),hue)
 	if dive.recovering:

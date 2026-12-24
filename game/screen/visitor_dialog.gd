@@ -108,6 +108,10 @@ func _regular_kind() -> String:
 	return ""
 
 
+func _ink_accent(c: Color) -> Color:
+	return c.darkened(0.38) if c.get_luminance() > 0.40 else c
+
+
 func _rebuild_actions() -> void:
 	UI.clear(content_layer)
 	var s := Game.s
@@ -117,7 +121,7 @@ func _rebuild_actions() -> void:
 	# 1. Main Starport Quest Card (634, 148, 734, 232)
 	var q_card := UI.layer(content_layer, Rect2(634, 148, 734, 232))
 	q_card.draw.connect(func():
-		var st := UI.box(Color("111e30cc"), Color("4a708a66"), 10, 1)
+		var st := UI.box(Color("faf1dcfa"), Color("16695e77"), 10, 1)
 		q_card.draw_style_box(st, Rect2(Vector2.ZERO, q_card.size))
 		Ink.text(q_card, Vector2(22, 34), "星港物资委托", 22, Ink.Aqua, 260, HORIZONTAL_ALIGNMENT_LEFT, false)
 	)
@@ -134,14 +138,14 @@ func _rebuild_actions() -> void:
 		var ready := have >= need
 		var q_body := UI.layer(q_card, Rect2(22, 54, 420, 156))
 		q_body.draw.connect(func():
-			q_body.draw_style_box(UI.box(Color("0b1524d8"), Color("4a708a55"), 8, 1), Rect2(0, 16, 68, 68))
+			q_body.draw_style_box(UI.box(Color("f2e4c6"), Color("7d583066"), 8, 1), Rect2(0, 16, 68, 68))
 			Cast.item(q_body, Vector2(34, 50), item_id, 3.6)
 			Ink.text(q_body, Vector2(84, 40), "交付 %d 份%s" % [need, Game.item_name(item_id)], 22, Ink.White, 320, HORIZONTAL_ALIGNMENT_LEFT, false)
 			Ink.text(q_body, Vector2(84, 70), "委托人  %s" % str(q.client), 16, Ink.Fog, 320, HORIZONTAL_ALIGNMENT_LEFT, false)
 			Ink.text(q_body, Vector2(84, 100), "赏金 %d 星币   口碑 +3" % int(q.reward), 17, Ink.Gold, 320, HORIZONTAL_ALIGNMENT_LEFT, false)
 			var pct := clampf(float(have) / maxf(1.0, float(need)), 0.0, 1.0)
-			q_body.draw_rect(Rect2(0, 124, 356, 12), Color("091220e0"))
-			q_body.draw_rect(Rect2(1, 125, 354.0 * pct, 10), Color("5fe3a8") if ready else Color("58b4e6"))
+			q_body.draw_rect(Rect2(0, 124, 356, 12), Color("e0cca4"))
+			q_body.draw_rect(Rect2(1, 125, 354.0 * pct, 10), Color("1f7a6d") if ready else Color("c98224"))
 			Ink.text(q_body, Vector2(366, 136), "%d/%d" % [have, need], 15, Ink.Aqua if ready else Ink.Fog, 54, HORIZONTAL_ALIGNMENT_LEFT, false)
 		)
 		if ready:
@@ -149,13 +153,16 @@ func _rebuild_actions() -> void:
 			btn_del.name = "DeliverQuest"
 			btn_del.mouse_entered.connect(_say.bind("货都齐啦！快交给我结账吧！"))
 		else:
-			Ink.pill(q_card, Rect2(560, 138, 146, 36), "采集中", Ink.Fog, 16)
+			var status_pill := UI.layer(q_card, Rect2(560, 138, 146, 36))
+			status_pill.draw.connect(func():
+				Ink.pill(status_pill, Rect2(Vector2.ZERO, status_pill.size), "采集中", Ink.Fog, 16)
+			)
 
 	# 2. Visitor Personal Daily Micro-Order Card (634, 400, 734, 212)
 	var micro := SurfaceWorld.micro_order_available(s, vid)
 	var m_card := UI.layer(content_layer, Rect2(634, 400, 734, 212))
 	m_card.draw.connect(func():
-		var st := UI.box(Color("111e30cc"), Color("c9985266"), 10, 1)
+		var st := UI.box(Color("faf1dcfa"), Color("9a520d77"), 10, 1)
 		m_card.draw_style_box(st, Rect2(Vector2.ZERO, m_card.size))
 		Ink.text(m_card, Vector2(22, 34), "来访随手小委托", 22, Ink.Gold, 260, HORIZONTAL_ALIGNMENT_LEFT, false)
 	)
@@ -168,7 +175,7 @@ func _rebuild_actions() -> void:
 		var m_ready := m_have >= m_qty
 		var m_body := UI.layer(m_card, Rect2(22, 54, 420, 138))
 		m_body.draw.connect(func():
-			m_body.draw_style_box(UI.box(Color("0b1524d8"), Color("c9985255"), 8, 1), Rect2(0, 14, 64, 64))
+			m_body.draw_style_box(UI.box(Color("f2e4c6"), Color("9a520d66"), 8, 1), Rect2(0, 14, 64, 64))
 			Cast.item(m_body, Vector2(32, 46), m_item, 3.4)
 			Ink.text(m_body, Vector2(80, 38), str(micro.label), 20, Ink.White, 330, HORIZONTAL_ALIGNMENT_LEFT, false)
 			Ink.text(m_body, Vector2(80, 68), "赏金 %d 星币   口碑 +%d" % [int(micro.reward), int(micro.rep)], 17, Ink.Gold, 330, HORIZONTAL_ALIGNMENT_LEFT, false)
@@ -185,8 +192,8 @@ func _rebuild_actions() -> void:
 		var wish_dish := Regulars.dish(reg_kind)
 		var btn_reg := Ink.key(content_layer, Rect2(634, 636, 734, 96), _toggle_regular.bind(reg_kind), "", func(b: Button):
 			var hot := b.is_hovered()
-			var bg := Color("1c3a4cf0") if is_pin else (Color("182d44e8") if hot else Color("111e30cc"))
-			var rim := Ink.Gold if is_pin else (Ink.Aqua if hot else Color("58829a77"))
+			var bg := Color("f3dfad") if is_pin else (Color("fff6e3") if hot else Color("f6e8c8"))
+			var rim := Ink.Gold if is_pin else (Ink.Aqua if hot else Color("7d583088"))
 			b.draw_style_box(UI.box(bg, rim, 10, 2 if is_pin else 1), Rect2(Vector2.ZERO, b.size))
 			Cast.item(b, Vector2(44, 48), "dinner", 3.3)
 			Ink.text(b, Vector2(84, 40), "今晚留席 · %s" % wish_dish, 20, Ink.Gold if is_pin else Ink.White, 420, HORIZONTAL_ALIGNMENT_LEFT, false)
@@ -245,24 +252,24 @@ func _complete_micro() -> void:
 
 
 func _draw() -> void:
-	draw_rect(UI.RECT, Color("050e1de6"))
-	var accent: Color = spec.get("accent", Ink.Aqua)
+	draw_rect(UI.RECT, Color("160e07dc"))
+	var accent := _ink_accent(spec.get("accent", Ink.Aqua))
 
 	# Header bar (clean single-rim plate, ONLY one X close button at top-right)
-	Ink.console_frame(self, Rect2(44, 18, 1352, 78), 0.94, accent)
+	Ink.console_frame(self, Rect2(44, 18, 1352, 78), 0.96, accent)
 	Cast.item(self, Vector2(1118, 57), "coin", 3.1)
 	Ink.text(self, Vector2(1152, 66), str(Game.s.credits), 26, Ink.Gold, 160)
 	Ink.text(self, Vector2(420, 54), str(spec.get("name", "来访专员")), 28, Ink.White, 540, UI.CENTER)
 	Ink.text(self, Vector2(420, 82), str(spec.get("title", "来访")), 16, accent, 540, UI.CENTER)
 
 	# Left Live2D Animated Visitor Portrait & Reactive Banter Box
-	Ink.console_frame(self, Rect2(44, 114, 542, 650), 0.92, accent)
+	Ink.console_frame(self, Rect2(44, 114, 542, 650), 0.95, accent)
 	var portrait_rect := Rect2(74, 144, 482, 412)
 	var act := "greet" if happy_t > 0.0 else "talk"
 	VisitorLive2D.draw_portrait(self, str(spec.get("id", "quest_courier")), portrait_rect, act, clock)
 
 	var box_r := Rect2(74, 576, 482, 158)
-	draw_style_box(UI.box(Color("0b1524e6"), Color(accent, 0.45), 10, 1), box_r)
+	draw_style_box(UI.box(Color("faf1dcfa"), Color(accent, 0.60), 10, 1), box_r)
 	Ink.text(self, Vector2(96, 610), L10n.t(str(spec.get("name", ""))), 19, accent, 440, HORIZONTAL_ALIGNMENT_LEFT, false)
 	draw_multiline_string(UI.FONT, Vector2(96, 646), L10n.t(speech_line), HORIZONTAL_ALIGNMENT_LEFT, 438.0, 19, 4, Ink.White)
 
@@ -270,4 +277,4 @@ func _draw() -> void:
 		Ink.pill(self, Rect2(114, 524, 402, 38), banner_msg, Ink.Gold, 18)
 
 	# Right Task Console Frame (clean, zero clutter!)
-	Ink.console_frame(self, Rect2(606, 114, 790, 650), 0.94, Ink.Gold)
+	Ink.console_frame(self, Rect2(606, 114, 790, 650), 0.96, Ink.Gold)

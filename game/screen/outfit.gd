@@ -226,15 +226,15 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_rect(UI.RECT, Color("091222"))
+	draw_rect(UI.RECT, Color("21150c"))
 	for i in 120:
 		var p := Vector2(posmod(773 * i, 1439), posmod(97 * i * i + 31 * i, 809))
-		draw_rect(Rect2(p, Vector2.ONE * (1 + i % 2)), Color("91b5ef42"))
-	# Clean single-rim matte framing for stage and right customization console
-	draw_style_box(UI.box(Color("0a1426"), Color("4d6d88"), 10, 2), STAGE.grow(3))
-	draw_style_box(UI.box(Color("0d192bf0"), Color("4f6f8a"), 14, 1), COUNTER)
-	draw_rect(Rect2(1035, 107, 344, 1), Color("3c5973"))
-	draw_rect(Rect2(1035, 571, 344, 1), Color("3c5973"))
+		draw_rect(Rect2(p, Vector2.ONE * (1 + i % 2)), Color("e8c47a38"))
+	# Warm antique brass stage bezel and aged parchment customization ledger
+	draw_style_box(UI.box(Color("2a1c10"), Color("8c6332"), 10, 2), STAGE.grow(3))
+	Ink.ConsolePlate.draw_plate(self, COUNTER, 0.98)
+	draw_rect(Rect2(1035, 107, 344, 1), Color("7d583055"))
+	draw_rect(Rect2(1035, 571, 344, 1), Color("7d583055"))
 
 
 static func _gem(b: Button, pos: Vector2, color: Color) -> void:
@@ -256,12 +256,12 @@ func _paint(b: Button, kind: String, choice: int) -> void:
 		"display":
 			_actor(b)
 		"shuffle":
-			var st_sh := UI.box(Color("1a3048d8") if hot else Color("112236b8"), Ink.Gold if hot else Color("4a6b84"), 10, 1)
+			var st_sh := UI.box(Color("f2dba8") if hot else Color("faf1dc"), Ink.Gold if hot else Color("7d5830"), 10, 1)
 			b.draw_style_box(st_sh, Rect2(2, 6, b.size.x - 4, b.size.y - 12))
 			Instruments.print_at(b, Vector2(0, 34), "换一组", 21, Ink.Gold if hot else Ink.Aqua, b.size.x, UI.CENTER, 0)
 		"coat":
-			var rim := Ink.Gold if active else (Ink.Aqua if hot else Color("46647d"))
-			b.draw_style_box(UI.box(Color("102033"), rim, 8, 2 if active or hot else 1), rect)
+			var rim := Ink.Gold if active else (Ink.Aqua if hot else Color("7d5830"))
+			b.draw_style_box(UI.box(Color("faf1dc"), rim, 8, 2 if active or hot else 1), rect)
 			var well := rect.grow(-6 if active else -5)
 			var color := Color(COLORS[choice])
 			b.draw_rect(well, color.lightened(0.10) if hot else color)
@@ -270,8 +270,8 @@ func _paint(b: Button, kind: String, choice: int) -> void:
 			if active:
 				_gem(b, rect.position + Vector2(14, 14), Color.WHITE)
 		"hat":
-			var bg := Color("1f344be8") if active else (Color("172b42e0") if hot else Color("0d1c2fd8"))
-			var rim := Ink.Gold if active else (Ink.Aqua if hot else Color("3e5d78"))
+			var bg := Color("fff6e3") if active else (Color("f5e8ca") if hot else Color("ebd9b5"))
+			var rim := Ink.Gold if active else (Ink.Aqua if hot else Color("7d5830"))
 			b.draw_style_box(UI.box(bg, rim, 12, 2 if active else 1), rect)
 			if active:
 				b.draw_rect(Rect2(12, b.size.y - 4, b.size.x - 24, 3), Ink.Gold)
@@ -284,8 +284,8 @@ func _paint(b: Button, kind: String, choice: int) -> void:
 			b.draw_set_transform_matrix(Transform2D.IDENTITY)
 			Instruments.print_at(b, rect.position + Vector2(0, 174), HATS[choice], 22, Ink.Gold if active else Ink.White, b.size.x, UI.CENTER, 0)
 		"eye":
-			var bg := Color("1d344de8") if active else (Color("15283fe0") if hot else Color("0c1a2cd8"))
-			var rim := Ink.Gold if active else (Ink.Aqua if hot else Color("41617c"))
+			var bg := Color("fff6e3") if active else (Color("f5e8ca") if hot else Color("ebd9b5"))
+			var rim := Ink.Gold if active else (Ink.Aqua if hot else Color("7d5830"))
 			b.draw_style_box(UI.box(bg, rim, 10, 2 if active else 1), rect)
 			# Complete centered Chef helmet & full face visor so all 4 expressions read 100% clearly!
 			var sp := Transform2D(0.0, Vector2(1.26, 1.26), 0.0, Vector2(b.size.x * 0.5 - 3.0, 62.0))
@@ -300,12 +300,12 @@ func _paint(b: Button, kind: String, choice: int) -> void:
 				_gem(b, rect.position + Vector2(11, 11), Ink.Gold)
 		"back", "confirm":
 			var primary := kind == "confirm"
-			var fill := (Color("d46b38") if hot else Color("b95628")) if primary else (Color("1e354d") if hot else Color("122437"))
-			var rim := Ink.Gold if primary else (Ink.Aqua if hot else Color("4a6b84"))
+			var fill := (Color("efb859") if hot else Color("e3a545")) if primary else (Color("f2dba8") if hot else Color("faf1dc"))
+			var rim := Color("6e4214") if primary else (Ink.Aqua if hot else Color("7d5830"))
 			b.draw_style_box(UI.box(fill, rim, 10, 2 if primary or hot else 1), rect)
-			Instruments.print_at(b, rect.position + Vector2(0, 45), "确认造型" if primary else "返回", 24, Color("fff9df") if primary else Ink.White, b.size.x, UI.CENTER, 0)
+			Instruments.print_at(b, rect.position + Vector2(0, 45), "确认造型" if primary else "返回", 24, Color("241307") if primary else Ink.White, b.size.x, UI.CENTER, 0)
 	if selected:
-		b.draw_rect(rect.grow(3), Color("5bcbcf"), false, 2)
+		b.draw_rect(rect.grow(3), Ink.Aqua, false, 2)
 
 
 func _actor(b: Button) -> void:

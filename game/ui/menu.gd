@@ -17,7 +17,7 @@ func draw_page(id: String) -> void:
 		previous = page
 		page = id
 	UI.clear(self)
-	UI.swatch(self,UI.RECT,Color("060b18c5"))
+	UI.swatch(self,UI.RECT,Color("160e07be"))
 	match page:
 		"pause":
 			_pause()
@@ -41,9 +41,9 @@ func back() -> void:
 		owner_game.close_menu()
 
 func _pause() -> void:
-	var p := Ink.backplate(self, Rect2(490, 178, 460, 454), 0.96)
+	var p := Ink.backplate(self, Rect2(490, 178, 460, 454), 0.98)
 	UI.label(p, "旅程暂停", Rect2(40, 26, 380, 56), 34, Ink.Gold, UI.CENTER)
-	UI.swatch(p, Rect2(56, 90, 348, 2), Color("dfaa5c66"))
+	UI.swatch(p, Rect2(56, 90, 348, 2), Color("7d583066"))
 	UI.button(p, "继续游戏", Rect2(64, 114, 332, 64), back, "primary", 24)
 	UI.button(p, "游戏设置", Rect2(64, 198, 332, 58), draw_page.bind("settings"), "default", 22)
 	UI.button(p, "保存并返回标题", Rect2(64, 274, 332, 58), owner_game.return_title, "default", 22)
@@ -51,7 +51,7 @@ func _pause() -> void:
 		UI.button(p, "退出游戏", Rect2(64, 350, 332, 58), draw_page.bind("quit"), "danger", 22)
 
 func _exit_dialog() -> void:
-	var p := Ink.backplate(self,Rect2(410,249,620,312),.94)
+	var p := Ink.backplate(self,Rect2(410,249,620,312),.98)
 	var fail := page=="failed"
 	UI.label(p,"无法保存" if fail else "退出游戏？",Rect2(41,30,518,57),32)
 	var detail := "将保存当前进度。" if Game.playing else "下次见，船长。"
@@ -60,8 +60,8 @@ func _exit_dialog() -> void:
 	UI.button(p,"仍然退出" if fail else "确认退出",Rect2(321,211,257,56),owner_game.quit_game.bind(fail),"danger")
 
 func _options() -> void:
-	var p := Ink.backplate(self,Rect2(320,35,800,740),.93)
-	UI.label(p,"游戏设置",Rect2(49,27,242,55),32)
+	var p := Ink.backplate(self,Rect2(320,35,800,740),.98)
+	UI.label(p,"游戏设置",Rect2(49,27,242,55),32,Ink.Gold)
 	var large:bool=Game.settings.get("large_text",false)
 	var reading:=UI.button(p,"字号：大字" if large else "字号：标准",Rect2(337,30,266,48),_toggle.bind("large_text"),"selected" if large else "quiet",20)
 	reading.name="ReadingSize"
@@ -82,15 +82,15 @@ func _options() -> void:
 		slider.step = 0.01
 		slider.max_value = 1.0
 		slider.value = Game.settings[id]
-		slider.add_theme_stylebox_override("slider",UI.box(Color("344760"),Color("344760"),5,0))
+		slider.add_theme_stylebox_override("slider",UI.box(Color("d3be96"),Color("7d583088"),5,1))
 		slider.get_theme_stylebox("slider").content_margin_top = 5
 		slider.get_theme_stylebox("slider").content_margin_bottom = 5
 		for key in ["grabber_area","grabber_area_highlight"]:
-			slider.add_theme_stylebox_override(key,UI.box(UI.AMBER,UI.AMBER,4,0))
+			slider.add_theme_stylebox_override(key,UI.box(Color("d68c28"),Color("9a520d"),4,0))
 		UI.place(p,slider,Rect2(213,y+2,405,47),Control.MOUSE_FILTER_STOP)
 		slider.value_changed.connect(_volume.bind(id,num))
 		slider.drag_ended.connect(_store_levels)
-	UI.swatch(p,Rect2(47,394,706,2),UI.BORDER)
+	UI.swatch(p,Rect2(47,394,706,2),Color("7d583066"))
 	for i in range(4):
 		var id: String = ["fullscreen","motion","hints","autopause"][i]
 		if id=="fullscreen" and OS.has_feature("web"):
@@ -115,9 +115,9 @@ func _options() -> void:
 func _languages()->void:
 	languages=UI.layer(self,UI.RECT,true)
 	languages.name="Languages"
-	UI.swatch(languages,UI.RECT,Color("060b18c5"))
+	UI.swatch(languages,UI.RECT,Color("160e07c0"))
 	var card:=Ink.backplate(languages,Rect2(300,146,840,518),.98)
-	UI.label(card,"语言",Rect2(52,30,499,61),34)
+	UI.label(card,"语言",Rect2(52,30,499,61),34,Ink.Gold)
 	UI.button(card,"返回",Rect2(641,34,143,51),back,"quiet",20)
 	for i in L10n.CODES.size():
 		var box:=Rect2(48+(i%2)*383,112+76*(i/2),362,60)

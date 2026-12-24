@@ -23,13 +23,13 @@ func make(parent: Control, id: String, title: String, area: Rect2, callback: Cal
 	button.accessibility_name = title if not title.is_empty() else description.get_slice(" ",0)
 	match kind:
 		"open","serve","close":
-			caption = Art.soft(UI.label(self,title,Rect2(104,11,112,64),31,Art.MILK,UI.CENTER))
+			caption = UI.label(self,title,Rect2(104,11,112,64),31,Color("2b1b0e"),UI.CENTER)
 			var symbol: String = {"open":"bell", "serve":"dinner", "close":"sun"}[id]
 			figure = UI.icon(self,symbol,Vector2(65,43),5.05)
 		"policy":
-			caption = Art.soft(UI.label(self,title,Rect2(87,0,145,55),23,Art.MILK,UI.CENTER))
+			caption = UI.label(self,title,Rect2(87,0,145,55),23,Color("2b1b0e"),UI.CENTER)
 		"tea","speed":
-			caption = Art.soft(UI.label(self,title,Rect2(52,0,65,55),25,Art.MILK,UI.CENTER))
+			caption = UI.label(self,title,Rect2(52,0,65,55),25,Color("2b1b0e"),UI.CENTER)
 		"help":
 			figure = UI.icon(self,"journal",Vector2(24,24),2.95)
 	return self
@@ -42,63 +42,63 @@ func update(title: String, inactive: bool, lit: bool = false) -> void:
 	on = lit
 	if caption:
 		caption.text = title
-		caption.modulate = Color("b4aaba") if inactive else Color.WHITE
+		caption.modulate = Color(1, 1, 1, 0.5) if inactive else Color.WHITE
 	if figure:
-		figure.modulate = Color("8e8491") if inactive else Color.WHITE
+		figure.modulate = Color(0.75, 0.72, 0.68, 0.62) if inactive else Color.WHITE
 	if changed:
 		queue_redraw()
 
 
 func _tea(hover: bool) -> void:
 	var y := -2 if hover else 1
-	var glaze := Art.DIM if button.disabled else Art.GLASS
+	var glaze := Color("9c8668") if button.disabled else Art.LEAF
 	Art.rounded(self,Rect2(36,y+20,15,15),glaze,6)
-	Art.rounded(self,Rect2(36,y+23,11,9),Art.BLACK,5)
+	Art.rounded(self,Rect2(36,y+23,11,9),Color("f4e6c7"),5)
 	Art.rounded(self,Rect2(9,y+15,33,26),glaze,7)
 	Art.rounded(self,Rect2(12,y+17,27,6),Art.COPPER,3)
-	Art.tile(self,16,y+17,18,2,Art.BRIGHT)
+	Art.tile(self,16,y+17,18,2,Art.HONEY)
 	Art.tile(self,14,y+24,3,8,Art.MILK)
-	Art.rounded(self,Rect2(6,y+41,40,3),Art.MILK,2)
+	Art.rounded(self,Rect2(6,y+41,40,3),Color("7d5830"),2)
 	if not button.disabled:
 		for x in [20,30]:
-			Art.tile(self,x,y+8,3,4,Art.MILK)
-			Art.tile(self,x+2,y+3,3,5,Art.MILK)
+			Art.tile(self,x,y+8,3,4,Color("9a520d"))
+			Art.tile(self,x+2,y+3,3,5,Color("9a520d"))
 
 
 func _draw() -> void:
 	var hover := button.is_hovered() and not button.disabled
-	var bright := Art.BRIGHT if hover else Art.MILK
+	var bright := Color("9a520d") if hover else Color("2b1b0e")
 	if hover:
-		Art.glow(self,size*.5,size*.74,Color("ffc6733d"))
+		Art.glow(self,size*.5,size*.74,Color("d4923836"))
 	match kind:
 		"open","serve","close":
 			var active := not button.disabled
 			var lift := 3 if button.button_pressed else -3 if hover else 0
 			if active:
-				var tint := Color("ffc5516e") if hover else Color("ffa84240")
+				var tint := Color("d4923850") if hover else Color("d4923828")
 				Art.glow(self,Vector2(119,45),Vector2(152,72),tint)
-				Art.dot(self,Vector2(40,18+lift),Art.BRIGHT,3)
+				Art.dot(self,Vector2(40,18+lift),Color("b06012"),3)
 			var half := 92 if hover else 78
-			var stripe := Art.BRIGHT if active else Color("8a7580")
+			var stripe := Color("b06012") if active else Color("9c8668")
 			Art.rounded(self,Rect2(123-half,81+lift,half*2,4),stripe,2)
 			figure.position.y = 43 + lift - figure.size.y * .5
 			caption.position.y = 11 + lift
-			caption.self_modulate = bright
+			caption.add_theme_color_override("font_color", bright)
 		"policy":
-			var tone := Art.GLASS if on else Color("af8990")
-			Art.rounded(self,Rect2(21,14,58,27),Color(tone,.36),14)
+			var tone := Art.LEAF if on else Color("8f7356")
+			Art.rounded(self,Rect2(21,14,58,27),Color(tone,.28),14)
 			Art.rounded(self,Rect2(54 if on else 23,16,23,23),tone,12)
-			caption.self_modulate = bright
+			caption.add_theme_color_override("font_color", bright)
 		"tea":
 			_tea(hover)
-			caption.self_modulate = bright
+			caption.add_theme_color_override("font_color", bright)
 		"speed":
 			for x in [11,29]:
 				var points := PackedVector2Array([Vector2(x,16),Vector2(x+13,28),Vector2(x,40)])
-				draw_polyline(points,Art.GLASS if on else Art.BRIGHT,5,true)
-			caption.self_modulate = Art.GLASS if on else bright
+				draw_polyline(points,Art.LEAF if on else Color("9a520d"),5,true)
+			caption.add_theme_color_override("font_color", Art.LEAF if on else bright)
 		"help":
-			figure.modulate = bright
+			figure.modulate = Color.WHITE
 			figure.position.y = 4 if hover else 6
 		"pause":
 			var c := size * 0.5
@@ -108,5 +108,5 @@ func _draw() -> void:
 				var a := float(i) * TAU / 8.0
 				draw_line(c + Vector2(cos(a), sin(a)) * (r_in - 0.5), c + Vector2(cos(a), sin(a)) * r_out, bright, 3.2, true)
 			draw_arc(c, r_in, 0.0, TAU, 24, bright, 2.8, true)
-			draw_circle(c, 3.4, Color("0a1728"))
+			draw_circle(c, 3.4, Color("f4e6c7"))
 			draw_arc(c, 3.4, 0.0, TAU, 16, bright, 1.4, true)

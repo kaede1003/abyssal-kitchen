@@ -31,11 +31,11 @@ const TABS := [
 	["medals", "achievement", "成就", "H"],
 ]
 
-const GOLD := Color("f5c469")
-const MINT := Color("69e8d3")
-const PAPER := Color("fff8e8")
-const FOG := Color("9bb4cc")
-const PINK := Color("ff8e7a")
+const GOLD := Color("9a520d")
+const MINT := Color("16695e")
+const PAPER := Color("2b1b0e")
+const FOG := Color("61482f")
+const PINK := Color("b42c22")
 
 const STAGE_PIVOT := Vector2(670.0, 620.0)
 const CHEF_SCALE := 9.8
@@ -722,12 +722,17 @@ func _draw_wrapped(pos: Vector2, line: String, sz: int, col: Color, max_w: float
 		Ink.text(self, pos + Vector2(0.0, float(li) * line_h), lines[li], sz, col, max_w, HORIZONTAL_ALIGNMENT_LEFT, false)
 
 
-func _panel_bg(r: Rect2, alpha := 0.94) -> void:
-	draw_style_box(UI.box(Color(0.05, 0.095, 0.165, alpha), Color("584c35"), 12, 1), r)
+func _gem_ink(gid: String) -> Color:
+	var c: Color = Gems.tint(gid)
+	return c.darkened(0.36) if c.get_luminance() > 0.42 else c
+
+
+func _panel_bg(r: Rect2, alpha := 0.96) -> void:
+	Ink.ConsolePlate.draw_plate(self, r, alpha)
 
 
 func _draw_header() -> void:
-	_panel_bg(Rect2(36, 20, 1280, 68), 0.95)
+	_panel_bg(Rect2(36, 20, 1280, 68), 0.96)
 	_txt(Vector2(58, 63), "主厨装备", 28, GOLD, 160)
 	var tabs := [["mode_gear", "装备强化", Rect2(224, 30, 152, 48), mode == 0], ["mode_arms", "武器配件", Rect2(386, 30, 152, 48), mode == 1]]
 	for t in tabs:
@@ -735,22 +740,22 @@ func _draw_header() -> void:
 		var r: Rect2 = t[2]
 		var active: bool = t[3]
 		var hot := _hover(key)
-		var bg := Color("1a334e") if active else (Color("14273e") if hot else Color("0d1a2c"))
-		var rim := GOLD if active else (MINT if hot else Color("36526d"))
+		var bg := Color("f0d7a2") if active else (Color("f6e8c8") if hot else Color("ead9b5"))
+		var rim := GOLD if active else (MINT if hot else Color("8a663d"))
 		draw_style_box(UI.box(bg, rim, 9, 2 if active else 1), r)
 		_txt(Vector2(r.position.x, r.position.y + 32), t[1], 20, GOLD if active else PAPER, r.size.x, UI.CENTER)
 	Cast.item(self, Vector2(1176, 54), "coin", 3.1)
 	_txt(Vector2(1204, 63), str(Game.s.credits), 24, GOLD, 100)
 	var hot_c := _hover("close")
-	draw_style_box(UI.box(Color("1a2d44") if hot_c else Color("0f1e31"), GOLD if hot_c else Color("43607b"), 10, 1), Rect2(1344, 24, 66, 66))
+	draw_style_box(UI.box(Color("ebd39b") if hot_c else Color("f8efd9"), GOLD if hot_c else Color("7d5830"), 10, 2), Rect2(1344, 24, 66, 66))
 	Dial.mark(self, "close", Vector2(1377, 57), GOLD if hot_c else PAPER, 1.05)
 
 
 func _draw_left_panel() -> void:
-	_panel_bg(Rect2(36, 104, 412, 682), 0.94)
+	_panel_bg(Rect2(36, 104, 412, 682), 0.96)
 	if mode == 0:
-		_txt(Vector2(58, 140), "核心装备", 20, MINT, 220)
-		_txt(Vector2(278, 140), "地表可直接强化" if not underground else "井下只读", 16, FOG, 150, UI.RIGHT)
+		_txt(Vector2(64, 142), "核心装备", 20, MINT, 200)
+		_txt(Vector2(272, 142), "地表可直接强化" if not underground else "井下只读", 16, FOG, 148, UI.RIGHT)
 		for i in IDS.size():
 			var id := _gear(i)
 			var lv := int(Game.s.gear[id])
@@ -760,8 +765,8 @@ func _draw_left_panel() -> void:
 			var r := Rect2(54, 156 + i * 84, 376, 74)
 			var chosen := i == selected
 			var hot := _hover(IDS[i])
-			var bg := Color("1a334c") if chosen else (Color("13263b") if hot else Color("0c1828"))
-			var rim := GOLD if chosen else (MINT if hot else Color("2b435c"))
+			var bg := Color("fff6e3") if chosen else (Color("f5e8ca") if hot else Color("eddcb9"))
+			var rim := GOLD if chosen else (MINT if hot else Color("8b694099"))
 			draw_style_box(UI.box(bg, rim, 9, 2 if chosen else 1), r)
 			Cast.item(self, r.position + Vector2(36, 37), id, 3.1)
 			_txt(r.position + Vector2(72, 33), Game.item_name(id), 20, GOLD if chosen else PAPER, 165)
@@ -771,9 +776,9 @@ func _draw_left_panel() -> void:
 			if can_up:
 				draw_circle(r.position + Vector2(362, 37), 4.5, MINT)
 			elif locked and not cost.is_empty():
-				draw_circle(r.position + Vector2(362, 37), 4.5, Color("f5b64c"))
-		draw_rect(Rect2(54, 596, 376, 1), Color("2b445e"))
-		_txt(Vector2(58, 624), "机体核心参数", 17, MINT, 200)
+				draw_circle(r.position + Vector2(362, 37), 4.5, Color("c4781c"))
+		draw_rect(Rect2(60, 592, 364, 1), Color("7d583055"))
+		_txt(Vector2(64, 618), "机体核心参数", 17, MINT, 200)
 		var core_stats := [
 			["armor", "耐久", _value(1), selected == 1],
 			["oxygen", "供氧", _value(3), selected == 3],
@@ -786,14 +791,14 @@ func _draw_left_panel() -> void:
 			var st: Array = core_stats[k]
 			var col := k % 2
 			var row := k / 2
-			var sx := 56.0 + float(col) * 190.0
-			var sy := 640.0 + float(row) * 44.0
-			Cast.item(self, Vector2(sx + 16, sy + 18), st[0], 1.9)
-			_txt(Vector2(sx + 36, sy + 24), st[1], 15, FOG, 74)
-			_txt(Vector2(sx + 110, sy + 24), st[2], 17, GOLD if st[3] else PAPER, 70, UI.RIGHT)
+			var sx := 62.0 + float(col) * 180.0
+			var sy := 630.0 + float(row) * 40.0
+			Cast.item(self, Vector2(sx + 16, sy + 16), st[0], 1.85)
+			_txt(Vector2(sx + 36, sy + 22), st[1], 15, FOG, 70)
+			_txt(Vector2(sx + 106, sy + 22), st[2], 17, GOLD if st[3] else PAPER, 66, UI.RIGHT)
 	else:
-		_txt(Vector2(58, 140), "主副武器", 20, MINT, 160)
-		_txt(Vector2(218, 140), "点击强化与镶嵌", 16, FOG, 210, UI.RIGHT)
+		_txt(Vector2(64, 142), "主副武器", 20, MINT, 150)
+		_txt(Vector2(214, 142), "点击强化与镶嵌", 16, FOG, 206, UI.RIGHT)
 		for i in Gear.WEAPONS.size():
 			var wid: String = Gear.WEAPONS[i]
 			var lv := Gear.level(Game.s, wid)
@@ -805,8 +810,8 @@ func _draw_left_panel() -> void:
 			var hot := _hover("arm_" + wid)
 			var is_main: bool = wid == str(Game.s.weapon)
 			var is_spare: bool = wid == Gear.spare(Game.s)
-			var bg := Color("1a334c") if chosen else (Color("13263b") if hot else Color("0c1828"))
-			var rim := GOLD if chosen else (MINT if is_main else Color("2b435c"))
+			var bg := Color("fff6e3") if chosen else (Color("f5e8ca") if hot else Color("eddcb9"))
+			var rim := GOLD if chosen else (MINT if is_main else Color("8b694099"))
 			draw_style_box(UI.box(bg, rim, 9, 2 if chosen else 1), r)
 			Cast.item(self, r.position + Vector2(32, 30), wid, 2.9)
 			_txt(r.position + Vector2(66, 30), Gear.LABELS[wid], 19, GOLD if chosen else (PAPER if lv > 0 else FOG), 144)
@@ -816,21 +821,21 @@ func _draw_left_panel() -> void:
 			for si in scount:
 				var dp := r.position + Vector2(72.0 + float(si) * 14.0, 47.0)
 				if si < fitted.size():
-					draw_circle(dp, 4.0, Gems.tint(fitted[si]))
+					draw_circle(dp, 4.0, _gem_ink(fitted[si]))
 				else:
-					draw_arc(dp, 3.6, 0.0, TAU, 16, Color("486985"), 1.3, true)
+					draw_arc(dp, 3.6, 0.0, TAU, 16, Color("8d6d48"), 1.3, true)
 			if is_main or is_spare:
 				var pill := Rect2(r.position + Vector2(214, 16), Vector2(56, 28))
-				draw_style_box(UI.box(Color("154946") if is_main else Color("4a3818"), MINT if is_main else GOLD, 6, 1), pill)
+				draw_style_box(UI.box(Color("d4ece6") if is_main else Color("f3dfad"), MINT if is_main else GOLD, 6, 1), pill)
 				_txt(pill.position + Vector2(0, 20), "主手" if is_main else "副手", 15, MINT if is_main else GOLD, pill.size.x, UI.CENTER)
 			var rtxt := "未制造" if lv == 0 else ("满级" if wcost.is_empty() else "%d 级" % lv)
 			_txt(r.position + Vector2(276, 36), rtxt, 17, PAPER if lv > 0 else FOG, 74, UI.RIGHT)
 			if wcan_up:
 				draw_circle(r.position + Vector2(362, 30), 4.2, MINT)
 			elif wlocked and not wcost.is_empty():
-				draw_circle(r.position + Vector2(362, 30), 4.2, Color("f5b64c"))
+				draw_circle(r.position + Vector2(362, 30), 4.2, Color("c4781c"))
 
-		draw_rect(Rect2(54, 504, 376, 1), Color("2b445e"))
+		draw_rect(Rect2(54, 504, 376, 1), Color("7d583055"))
 		_txt(Vector2(58, 530), "战斗配件  (%d / 2)" % Game.s.modules.size(), 19, MINT, 360)
 		for i in Gear.PARTS.size():
 			var pid: String = Gear.PARTS[i]
@@ -841,8 +846,8 @@ func _draw_left_panel() -> void:
 			var r := Rect2(54 + col * 192, 540 + row * 112, 184, 102)
 			var chosen := selected_arm == pid
 			var hot := _hover("arm_" + pid)
-			var bg := Color("1a334c") if chosen else (Color("123138") if armed else (Color("13263b") if hot else Color("0c1828")))
-			var rim := GOLD if chosen else (MINT if armed else Color("2b435c"))
+			var bg := Color("fff6e3") if chosen else (Color("e0efe8") if armed else (Color("f5e8ca") if hot else Color("eddcb9")))
+			var rim := GOLD if chosen else (MINT if armed else Color("8b694099"))
 			draw_style_box(UI.box(bg, rim, 9, 2 if chosen else 1), r)
 			Cast.item(self, r.position + Vector2(34, 38), pid, 2.8)
 			_txt(r.position + Vector2(66, 36), Gear.LABELS[pid], 18, GOLD if chosen else (PAPER if lv > 0 else FOG), 110)
@@ -852,10 +857,10 @@ func _draw_left_panel() -> void:
 
 
 func _draw_center_stage() -> void:
-	_panel_bg(Rect2(464, 104, 412, 682), 0.92)
+	_panel_bg(Rect2(464, 104, 412, 682), 0.95)
 	# Dedicated Upper Kit Card (y=120..248 -> 90+ px clear ABOVE Chef's tall hat! ZERO overlap!)
 	var kit_box := Rect2(480, 120, 380, 128)
-	draw_style_box(UI.box(Color("0b1627e8"), Color("33506c"), 10, 1), kit_box)
+	draw_style_box(UI.box(Color("faf1dc"), Color("7d5830aa"), 10, 1), kit_box)
 	if Kit.available(Game.s):
 		var kid := Kit.current(Game.s)
 		var accent: Color = {"light": MINT, "standard": PAPER, "heavy": GOLD}[kid]
@@ -877,23 +882,23 @@ func _draw_center_stage() -> void:
 		_txt(Vector2(492, 174), "主厨机体", 24, MINT, 356, UI.CENTER)
 		_txt(Vector2(492, 208), "状态在线", 17, FOG, 356, UI.CENTER)
 
-	# Illuminated Grounded Holo-Pedestal under Chef (NO redundant bottom hint text pill!)
+	# Grounded Brass & Parchment Pedestal under Chef
 	draw_set_transform(STAGE_PIVOT + Vector2(0.0, 5.0), 0.0, Vector2(1.0, 0.24))
-	draw_circle(Vector2.ZERO, 134.0, Color("071526e8"), true, -1, true)
-	draw_arc(Vector2.ZERO, 130.0, 0.0, TAU, 64, Color("5edec866"), 3.0, true)
-	draw_arc(Vector2.ZERO, 96.0, 0.0, TAU, 48, Color("f0be6a44"), 2.0, true)
-	draw_circle(Vector2.ZERO, 54.0, Color("040a14bb"), true, -1, true)
+	draw_circle(Vector2.ZERO, 134.0, Color("d8c196dd"), true, -1, true)
+	draw_arc(Vector2.ZERO, 130.0, 0.0, TAU, 64, Color("7d5830aa"), 3.0, true)
+	draw_arc(Vector2.ZERO, 96.0, 0.0, TAU, 48, Color("9a520d77"), 2.0, true)
+	draw_circle(Vector2.ZERO, 54.0, Color("5a3f2244"), true, -1, true)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 	# Transient toast ONLY when a user action produces feedback (e.g., upgrade/socket confirmation)
 	if not _feedback.is_empty() and _feedback_t > 0.0:
 		var pill := Rect2(530, 718, 280, 40)
-		draw_style_box(UI.box(Color("112338e8"), GOLD, 9, 1), pill)
+		draw_style_box(UI.box(Color("faf1dcf6"), GOLD, 9, 2), pill)
 		_txt(Vector2(pill.position.x, pill.position.y + 27), _feedback, 17, GOLD, pill.size.x, UI.CENTER)
 
 
 func _draw_right_panel() -> void:
-	_panel_bg(Rect2(892, 104, 424, 682), 0.94)
+	_panel_bg(Rect2(892, 104, 424, 682), 0.96)
 	var id := _active_id()
 	var is_wep := id in Gear.WEAPONS
 	var is_part := id in Gear.PARTS
@@ -905,8 +910,8 @@ func _draw_right_panel() -> void:
 	var show_sock := _showing_sockets()
 
 	# Selected item emblem + name + rank
-	draw_circle(Vector2(946, 158), 32.0, Color("0c1a2c"), true, -1, true)
-	draw_arc(Vector2(946, 158), 32.0, 0.0, TAU, 40, GOLD, 1.8, true)
+	draw_circle(Vector2(946, 158), 32.0, Color("faf1dc"), true, -1, true)
+	draw_arc(Vector2(946, 158), 32.0, 0.0, TAU, 40, GOLD, 2.0, true)
 	Cast.item(self, Vector2(946, 158), id, 3.6)
 	_txt(Vector2(994, 152), Game.item_name(id), 26, PAPER, 210)
 	var rank_str := "未制造" if lv == 0 else ("已满级" if cost.is_empty() else "%d 级" % lv)
@@ -947,7 +952,7 @@ func _draw_right_panel() -> void:
 
 	# Circular Weapon Gem Sockets right inside the Weapon Detail Card (Mode 1 unlocked weapon ONLY!)
 	if show_sock:
-		draw_rect(Rect2(912, 274, 384, 1), Color("274059"))
+		draw_rect(Rect2(912, 274, 384, 1), Color("7d583055"))
 		var scount := Gems.max_slots(id)
 		var fitted := Gems.installed(Game.s, id)
 		for i in scount:
@@ -955,21 +960,21 @@ func _draw_right_panel() -> void:
 			if i > 0:
 				var prev_sc := _socket_center(i - 1, scount)
 				var mid := (prev_sc + sc) * 0.5
-				draw_line(prev_sc + Vector2(28.0, 0.0), sc - Vector2(28.0, 0.0), Color("3c5e7c"), 1.6, true)
-				draw_circle(mid, 2.2, Color("69e8d399"))
+				draw_line(prev_sc + Vector2(28.0, 0.0), sc - Vector2(28.0, 0.0), Color("8d6d48"), 1.6, true)
+				draw_circle(mid, 2.2, Color("16695ebb"))
 			var has_g := i < fitted.size()
 			var active_slot := _picker_slot == i
 			var hot_s := _hover("gem_circle_" + str(i))
-			var gcol: Color = Gems.tint(fitted[i]) if has_g else Color("4a6e8d")
-			var bg := Color("19324b") if (active_slot or hot_s) else (Color("112337") if has_g else Color("0a1525"))
-			var rim := GOLD if active_slot else (gcol if has_g else (MINT if hot_s else Color("3a5975")))
+			var gcol: Color = _gem_ink(fitted[i]) if has_g else Color("8d6d48")
+			var bg := Color("f0d7a2") if (active_slot or hot_s) else (Color("faf1dc") if has_g else Color("e7d6b3"))
+			var rim := GOLD if active_slot else (gcol if has_g else (MINT if hot_s else Color("8b6940")))
 			draw_circle(sc, 27.0, bg, true, -1, true)
-			draw_arc(sc, 27.0, 0.0, TAU, 36, rim, 2.4 if (has_g or active_slot or hot_s) else 1.5, true)
+			draw_arc(sc, 27.0, 0.0, TAU, 36, rim, 2.4 if (has_g or active_slot or hot_s) else 1.6, true)
 			if has_g:
 				Gems.icon(self, sc, fitted[i], 42.0)
 			else:
-				draw_line(sc + Vector2(-7, 0), sc + Vector2(7, 0), Color("5c82a3"), 2.0, true)
-				draw_line(sc + Vector2(0, -7), sc + Vector2(0, 7), Color("5c82a3"), 2.0, true)
+				draw_line(sc + Vector2(-7, 0), sc + Vector2(7, 0), Color("7d5830"), 2.0, true)
+				draw_line(sc + Vector2(0, -7), sc + Vector2(0, 7), Color("7d5830"), 2.0, true)
 		_txt(Vector2(912, 376), Gems.combo_summary(fitted), 15, MINT if not fitted.is_empty() else FOG, 384, UI.CENTER)
 
 	# Material costs row (cleanly below sockets in Mode 1 or below stats in Mode 0)
@@ -989,12 +994,12 @@ func _draw_right_panel() -> void:
 	else:
 		_txt(Vector2(912, cost_y), "返回地表后可制造与强化", 17, FOG, 384)
 
-	# Action buttons (high-contrast crisp warm-ivory text on rich burnt-copper primary button)
+	# Action buttons in warm vellum, botanical teal, and honey-ochre
 	if buttons.equip_spare.visible:
 		var r_sp: Rect2 = buttons.equip_spare.get_rect()
 		var is_sp := id == Gear.spare(Game.s)
 		var hot_sp := _hover("equip_spare")
-		draw_style_box(UI.box(Color("27394f") if is_sp else (Color("1b334b") if hot_sp else Color("122235")), GOLD if (is_sp or hot_sp) else Color("43607b"), 9, 2 if is_sp else 1), r_sp)
+		draw_style_box(UI.box(Color("f3dfad") if is_sp else (Color("f6e8c8") if hot_sp else Color("ead9b5")), GOLD if (is_sp or hot_sp) else Color("7d5830"), 9, 2 if is_sp else 1), r_sp)
 		var sp_lbl := "已副手" if (is_sp and r_sp.size.x < 130.0) else ("当前副手" if is_sp else ("副手" if r_sp.size.x < 130.0 else "设为副手"))
 		_txt(r_sp.position + Vector2(0, 33), sp_lbl, 17, GOLD if is_sp else PAPER, r_sp.size.x, UI.CENTER, self, false)
 
@@ -1009,21 +1014,21 @@ func _draw_right_panel() -> void:
 			lbl_m = "已主手" if active_m else "主手"
 		else:
 			lbl_m = "当前主手" if active_m else "设为主手"
-		draw_style_box(UI.box(Color("16524d") if active_m else (Color("1d3a54") if hot_m else Color("122437")), MINT if (active_m or hot_m) else Color("456480"), 9, 2 if active_m else 1), r_m)
-		_txt(r_m.position + Vector2(0, 33), lbl_m, 17, Color("dcfff8") if active_m else PAPER, r_m.size.x, UI.CENTER, self, false)
+		draw_style_box(UI.box(Color("1f7a6d") if active_m else (Color("f6e8c8") if hot_m else Color("ead9b5")), Color("114c44") if active_m else (MINT if hot_m else Color("7d5830")), 9, 2 if active_m else 1), r_m)
+		_txt(r_m.position + Vector2(0, 33), lbl_m, 17, Color("fff8e8") if active_m else PAPER, r_m.size.x, UI.CENTER, self, false)
 
 	if buttons.upgrade.visible:
 		var r_u: Rect2 = buttons.upgrade.get_rect()
 		var hot_u := _hover("upgrade")
-		var fill_u := (Color("df7732") if hot_u else Color("c75d24")) if can_up else (Color("2a1f10") if is_locked else Color("182433"))
-		var rim_u := GOLD if can_up else (Color("e0a448") if is_locked else Color("33485e"))
+		var fill_u := (Color("efb859") if hot_u else Color("e3a545")) if can_up else (Color("f0dfb5") if is_locked else Color("e2d2b0"))
+		var rim_u := Color("6e4214") if can_up else (GOLD if is_locked else Color("9e8560"))
 		draw_style_box(UI.box(fill_u, rim_u, 9, 2 if (can_up or is_locked) else 1), r_u)
 		var up_lbl := "需达成解锁条件" if is_locked else ("制造" if lv == 0 else "强化")
-		_txt(r_u.position + Vector2(0, 34), up_lbl, 20 if is_locked else 21, PAPER if can_up else (GOLD if is_locked else FOG), r_u.size.x, UI.CENTER, self, false)
+		_txt(r_u.position + Vector2(0, 34), up_lbl, 20 if is_locked else 21, Color("241307") if can_up else (GOLD if is_locked else FOG), r_u.size.x, UI.CENTER, self, false)
 
 	# Lower detail section: Mode 0 = Growth Preview & Unlock Conditions (NO duplicate 6-stat list!)
 	var sep_y := 532.0 if show_sock else 422.0
-	draw_rect(Rect2(912, sep_y, 384, 1), Color("28415a"))
+	draw_rect(Rect2(912, sep_y, 384, 1), Color("7d583055"))
 	if mode == 0:
 		_draw_growth_and_unlock(id, lv, cost, lock_reason, can_up, sep_y)
 	elif show_sock:
@@ -1037,20 +1042,20 @@ func _draw_right_panel() -> void:
 				var gid: String = fitted[gi]
 				var gy := sep_y + 44.0 + float(gi) * row_step
 				Gems.icon(self, Vector2(928, gy + 12), gid, 26.0)
-				_txt(Vector2(948, gy + 17), Gems.label(gid), 15, Gems.tint(gid), 98)
+				_txt(Vector2(948, gy + 17), Gems.label(gid), 15, _gem_ink(gid), 98)
 				_txt(Vector2(1048, gy + 17), Gems.short_tag(gid), 14, PAPER, 244)
 		if is_locked:
-			draw_style_box(UI.box(Color("2b1e0c"), Color("f5b64c"), 8, 1), Rect2(912, 722, 384, 48))
-			Ink.pill(self, Rect2(920, 734, 78, 24), "解锁条件", Color("f5b64c"), 13)
-			_txt(Vector2(1006, 751), lock_reason, 14, Color("ffe8b8"), 282)
+			draw_style_box(UI.box(Color("f5e3ba"), GOLD, 8, 1), Rect2(912, 722, 384, 48))
+			Ink.pill(self, Rect2(920, 734, 78, 24), "解锁条件", GOLD, 13)
+			_txt(Vector2(1006, 751), lock_reason, 14, PAPER, 282)
 	else:
 		_txt(Vector2(912, sep_y + 34), "战斗配件说明" if is_part else "武器蓝图说明", 18, MINT, 384)
 		_draw_wrapped(Vector2(912, sep_y + 68), "最多同时装配 2 件战斗配件，对主副手均生效。" if is_part else "制造解锁后即可在上方圆形槽位自由组合宝石。", 15, FOG, 384, 2, 22.0)
 		if is_locked:
-			draw_style_box(UI.box(Color("2b1e0c"), Color("f5b64c"), 9, 2), Rect2(912, 668, 384, 100))
-			Ink.pill(self, Rect2(924, 680, 86, 24), "解锁条件", Color("f5b64c"), 14)
+			draw_style_box(UI.box(Color("f5e3ba"), GOLD, 9, 2), Rect2(912, 668, 384, 100))
+			Ink.pill(self, Rect2(924, 680, 86, 24), "解锁条件", GOLD, 14)
 			_txt(Vector2(1018, 697), "剧情/探索进度门槛", 14, GOLD, 266, UI.RIGHT)
-			_draw_wrapped(Vector2(924, 728), lock_reason, 15, Color("ffe8b8"), 360, 2, 22.0)
+			_draw_wrapped(Vector2(924, 728), lock_reason, 15, PAPER, 360, 2, 22.0)
 
 
 func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason: String, can_up: bool, sep_y: float) -> void:
@@ -1061,7 +1066,7 @@ func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason:
 
 	# 1. Stat Growth Progress Bar & 4-Tier Ladder (y=464..586)
 	var growth_rect := Rect2(912, sep_y + 42.0, 384, 124)
-	draw_style_box(UI.box(Color("0b1727"), Color("28415a"), 9, 1), growth_rect)
+	draw_style_box(UI.box(Color("faf1dc"), Color("8b694099"), 9, 1), growth_rect)
 	var cur_raw := _raw_at(selected, lv)
 	var next_lv := mini(4, lv + 1)
 	var next_raw := _raw_at(selected, next_lv)
@@ -1083,28 +1088,28 @@ func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason:
 		_txt(Vector2(1018, growth_rect.position.y + 26.0), "%s → %s (%s)" % [_value_at(selected, lv), _value_at(selected, next_lv), delta_s], 15, MINT, 264, UI.RIGHT)
 
 	var bar := Rect2(926, growth_rect.position.y + 38.0, 356, 16)
-	draw_style_box(UI.box(Color("07111d"), Color("2c4762"), 6, 1), bar)
+	draw_style_box(UI.box(Color("e2cfa9"), Color("8a663d"), 6, 1), bar)
 	if next_ratio > cur_ratio:
-		draw_rect(Rect2(bar.position.x + 2.0, bar.position.y + 2.0, maxf(2.0, (bar.size.x - 4.0) * next_ratio), bar.size.y - 4.0), Color(MINT, 0.36))
-	draw_rect(Rect2(bar.position.x + 2.0, bar.position.y + 2.0, maxf(4.0, (bar.size.x - 4.0) * cur_ratio), bar.size.y - 4.0), GOLD if maxed else Color("e9ae52"))
+		draw_rect(Rect2(bar.position.x + 2.0, bar.position.y + 2.0, maxf(2.0, (bar.size.x - 4.0) * next_ratio), bar.size.y - 4.0), Color(MINT, 0.35))
+	draw_rect(Rect2(bar.position.x + 2.0, bar.position.y + 2.0, maxf(4.0, (bar.size.x - 4.0) * cur_ratio), bar.size.y - 4.0), Color("c47d1e") if maxed else Color("d88f2b"))
 	for tier in range(1, 4):
 		var tx := bar.position.x + 2.0 + (bar.size.x - 4.0) * clampf(_raw_at(selected, tier) / max_raw, 0.0, 1.0)
-		draw_line(Vector2(tx, bar.position.y + 1.0), Vector2(tx, bar.end.y - 1.0), Color("07111d"), 1.5)
+		draw_line(Vector2(tx, bar.position.y + 1.0), Vector2(tx, bar.end.y - 1.0), Color("7d5830"), 1.5)
 
 	# 4-tier numeric comparison strip
 	for k in 4:
 		var cell := Rect2(924.0 + float(k) * 90.5, growth_rect.position.y + 64.0, 84.5, 48.0)
 		var is_cur := (k + 1) == lv
 		var is_nxt := (not maxed) and (k + 1) == next_lv
-		var cbg := Color("19314a") if is_cur else (Color("102736") if is_nxt else Color("08121f"))
-		var crim := GOLD if is_cur else (MINT if is_nxt else Color("22384f"))
+		var cbg := Color("f3dfad") if is_cur else (Color("dff0ea") if is_nxt else Color("eee0be"))
+		var crim := GOLD if is_cur else (MINT if is_nxt else Color("9e805899"))
 		draw_style_box(UI.box(cbg, crim, 6, 1), cell)
 		_txt(Vector2(cell.position.x, cell.position.y + 19.0), "%d 级" % (k + 1), 13, GOLD if is_cur else (MINT if is_nxt else FOG), cell.size.x, UI.CENTER, self, false)
 		_txt(Vector2(cell.position.x, cell.position.y + 39.0), _value_at(selected, k + 1), 14, PAPER if (is_cur or is_nxt) else FOG, cell.size.x, UI.CENTER, self, false)
 
 	# 2. Stratum Capability / Equipment Role Card (y=598..672)
 	var role_rect := Rect2(912, growth_rect.end.y + 10.0, 384, 72)
-	draw_style_box(UI.box(Color("0b1727"), Color("274059"), 9, 1), role_rect)
+	draw_style_box(UI.box(Color("faf1dc"), Color("8b694099"), 9, 1), role_rect)
 	var has_prot := Outfit.enabled(Game.s)
 	var cap_m := Game.depth_meters(Outfit.depth_limit(Game.s))
 	var role_title := ""
@@ -1138,17 +1143,17 @@ func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason:
 	# 3. Quest Unlock Gate / Local Craft Status Card (y=680..772)
 	var gate_rect := Rect2(912, role_rect.end.y + 10.0, 384, 90)
 	if is_locked:
-		draw_style_box(UI.box(Color("2b1e0c"), Color("f5b64c"), 10, 2), gate_rect)
-		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 86, 24), "解锁条件", Color("f5b64c"), 14)
+		draw_style_box(UI.box(Color("f5e3ba"), GOLD, 10, 2), gate_rect)
+		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 86, 24), "解锁条件", GOLD, 14)
 		_txt(Vector2(1018, gate_rect.position.y + 28.0), "剧情任务 / 探索里程碑", 14, GOLD, 266, UI.RIGHT)
-		_draw_wrapped(Vector2(924, gate_rect.position.y + 56.0), lock_reason, 15, Color("ffe8b8"), 360, 2, 21.0)
+		_draw_wrapped(Vector2(924, gate_rect.position.y + 56.0), lock_reason, 15, PAPER, 360, 2, 21.0)
 	elif maxed:
-		draw_style_box(UI.box(Color("0b1f28"), Color("5eb8a8"), 9, 1), gate_rect)
+		draw_style_box(UI.box(Color("e2f1ea"), MINT, 9, 1), gate_rect)
 		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 74, 24), "已满级", MINT, 14)
 		_txt(Vector2(1008, gate_rect.position.y + 28.0), "工艺强化完成", 14, GOLD, 276, UI.RIGHT)
 		_draw_wrapped(Vector2(924, gate_rect.position.y + 56.0), "该核心装备已完成全部 4 级强化，各项参数达到巅峰。", 14, FOG, 360, 2, 20.0)
 	else:
-		draw_style_box(UI.box(Color("0b1929"), Color("2f566c"), 9, 1), gate_rect)
+		draw_style_box(UI.box(Color("faf1dc"), Color("16695e88"), 9, 1), gate_rect)
 		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 74, 24), "已解锁", MINT, 14)
 		var craft_tag := "强化条件已满足"
 		var craft_col := FOG
@@ -1182,22 +1187,22 @@ func _draw_picker() -> void:
 	if not _picker_layer.visible:
 		return
 	var c := _picker_layer
-	c.draw_rect(UI.RECT, Color(0.02, 0.04, 0.08, 0.45))
-	c.draw_style_box(UI.box(Color("0c192cf5"), GOLD, 12, 2), PICKER_RECT)
+	c.draw_rect(UI.RECT, Color(0.10, 0.06, 0.03, 0.45))
+	Ink.ConsolePlate.draw_plate(c, PICKER_RECT, 0.99)
 	_txt(PICKER_RECT.position + Vector2(18, 33), "背包宝石 · 槽位 %d" % (_picker_slot + 1), 19, GOLD, 220, HORIZONTAL_ALIGNMENT_LEFT, c, false)
 
 	# Close X button
 	var r_cl := _picker_close.get_rect()
-	c.draw_style_box(UI.box(Color("1c3048") if _picker_close.is_hovered() else Color("112033"), GOLD if _picker_close.is_hovered() else Color("446380"), 7, 1), r_cl)
+	c.draw_style_box(UI.box(Color("ebd39b") if _picker_close.is_hovered() else Color("faf1dc"), GOLD if _picker_close.is_hovered() else Color("7d5830"), 7, 1), r_cl)
 	Dial.mark(c, "close", r_cl.get_center(), PAPER, 0.65)
 
 	# Unequip button (only if current slot holds a gem)
 	if _picker_unequip.visible:
 		var r_un := _picker_unequip.get_rect()
-		c.draw_style_box(UI.box(Color("45232b") if _picker_unequip.is_hovered() else Color("2a1820"), PINK, 7, 1), r_un)
+		c.draw_style_box(UI.box(Color("f5d2cc") if _picker_unequip.is_hovered() else Color("f9e4df"), PINK, 7, 1), r_un)
 		_txt(r_un.position + Vector2(0, 22), "卸下", 15, PINK, r_un.size.x, UI.CENTER, c, false)
 
-	c.draw_rect(Rect2(PICKER_RECT.position.x + 14, PICKER_RECT.position.y + 48, PICKER_RECT.size.x - 28, 1), Color("2b4662"))
+	c.draw_rect(Rect2(PICKER_RECT.position.x + 14, PICKER_RECT.position.y + 48, PICKER_RECT.size.x - 28, 1), Color("7d583055"))
 
 	# Empty bag state -> cleanly shows "空"
 	if _picker_items.is_empty():
@@ -1212,8 +1217,8 @@ func _draw_picker() -> void:
 		var gid := _picker_items[idx]
 		var br := _picker_btns[i].get_rect()
 		var hot := _picker_btns[i].is_hovered()
-		var gcol := Gems.tint(gid)
-		c.draw_style_box(UI.box(Color("18324c") if hot else Color("0f1f33"), gcol if hot else Color("33506b"), 9, 2 if hot else 1), br)
+		var gcol := _gem_ink(gid)
+		c.draw_style_box(UI.box(Color("fff6e3") if hot else Color("f5e9cf"), gcol if hot else Color("8b694099"), 9, 2 if hot else 1), br)
 		Gems.icon(c, br.position + Vector2(br.size.x * 0.5, 29.0), gid, 44.0)
 		_txt(br.position + Vector2(4, 64), Gems.label(gid), 15, PAPER, br.size.x - 8, UI.CENTER, c, false)
 		_txt(br.position + Vector2(4, 80), Gems.short_tag(gid), 12, gcol, br.size.x - 8, UI.CENTER, c, false)
@@ -1223,7 +1228,7 @@ func _draw_picker() -> void:
 	if total_pages > 1:
 		for btn: Button in [_picker_prev, _picker_next]:
 			var r := btn.get_rect()
-			c.draw_style_box(UI.box(Color("19314a") if btn.is_hovered() and not btn.disabled else Color("102033"), Color("4a6d8c"), 7, 1), r)
+			c.draw_style_box(UI.box(Color("ebd39b") if btn.is_hovered() and not btn.disabled else Color("f5e8ca"), Color("7d5830"), 7, 1), r)
 		_txt(_picker_prev.get_rect().position + Vector2(0, 21), "上一页", 14, PAPER if not _picker_prev.disabled else FOG, _picker_prev.size.x, UI.CENTER, c, false)
 		_txt(_picker_next.get_rect().position + Vector2(0, 21), "下一页", 14, PAPER if not _picker_next.disabled else FOG, _picker_next.size.x, UI.CENTER, c, false)
 		_txt(Vector2(PICKER_RECT.position.x, PICKER_RECT.end.y - 21), "%d / %d" % [_picker_page + 1, total_pages], 15, GOLD, PICKER_RECT.size.x, UI.CENTER, c, false)
@@ -1236,8 +1241,8 @@ func _draw_rail() -> void:
 		var r := Rect2(1338, 126 + i * 102, 82, 92)
 		var active := i == 0
 		var hot := _hover(key)
-		var bg := Color("1b334c") if active else (Color("14273e") if hot else Color("0d1a2ce0"))
-		var rim := GOLD if active else (MINT if hot else Color("334f6b"))
+		var bg := Color("fff6e3") if active else (Color("f5e8ca") if hot else Color("ebd9b5f0"))
+		var rim := GOLD if active else (MINT if hot else Color("7d5830bb"))
 		draw_style_box(UI.box(bg, rim, 10, 2 if active else 1), r)
 		var ic := Vector2(r.position.x + r.size.x * 0.5, r.position.y + 34.0)
 		Cast.item(self, ic, str(tab[1]), 3.1)
@@ -1245,7 +1250,7 @@ func _draw_rail() -> void:
 
 
 func _draw() -> void:
-	draw_rect(UI.RECT, Color("07101ee6"))
+	draw_rect(UI.RECT, Color("1a1109dc"))
 	_draw_header()
 	_draw_left_panel()
 	_draw_center_stage()

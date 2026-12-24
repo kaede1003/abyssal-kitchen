@@ -21,8 +21,8 @@ const HD_ICON := {
 	"shell": preload("res://game/art/protection/shell.png"),
 	"jet": preload("res://game/art/protection/jet.png"),
 }
-const ACCENT := {"bit":Color("ffbb68"),"mask":Color("b3eb7c"),"rod":Color("b7a7ff"),
-	"lamp":Color("ffe5a0"),"shell":Color("ff8f77"),"jet":Color("7befe9")}
+const ACCENT := {"bit":Color("9a520d"),"mask":Color("2d6b24"),"rod":Color("5b3d8f"),
+	"lamp":Color("a66308"),"shell":Color("b43424"),"jet":Color("16695e")}
 const DETAIL := {
 	"bit":"抵御深层地压与硬岩封锁，解锁更深岩层下潜权限（与装备「冲击钻」提速互补，实际可达深度仍受绳长影响）。",
 	"mask":"一级阻断环境毒雾，二级免疫反应毒雾，三级才能抵挡毒水。升级也能降低额外耗氧。",
@@ -187,8 +187,8 @@ func _row(b: Button, id: String) -> void:
 	var hot:=b.is_hovered()
 	var c:Color=ACCENT[id]
 	var card:=Rect2(3,2,b.size.x-6,b.size.y-4)
-	var bg:=Color("1b334ce8") if on else (Color("14283fd4") if hot else Color("0d1c2ea8"))
-	var rim:=c if on else (Color("7bc0d299") if hot else Color("3b5c7066"))
+	var bg:=Color("fff6e3fa") if on else (Color("f5e8cbf2") if hot else Color("eee0bed8"))
+	var rim:=c if on else (Color("9a6f3dcc") if hot else Color("7d583066"))
 	var st:=UI.box(bg,rim,10,2 if on else 1)
 	st.anti_aliasing=true
 	st.corner_detail=6
@@ -199,7 +199,7 @@ func _row(b: Button, id: String) -> void:
 	if hot:
 		p.y-=1
 	if on or hot:
-		L._glow(b,p,42,Color(c,.38 if on else .18))
+		L._glow(b,p,38,Color(c,.22 if on else .12))
 	b.draw_texture_rect(HD_ICON[id],Rect2(p-Vector2(34,34),Vector2(68,68)),false)
 	var lv:=Outfit.level(Game.s,id)
 	Ink.text(b,Vector2(98,42),Outfit.LABEL[id],24,c if on else Ink.White,160)
@@ -207,25 +207,25 @@ func _row(b: Button, id: String) -> void:
 	var n:int=Outfit.PRICES[id].size()
 	var w:=floori(212.0/n)
 	for i in n:
-		b.draw_rect(Rect2(98+i*w,61,w-4,6),c if lv>i else Color("2a3d52"))
+		b.draw_rect(Rect2(98+i*w,61,w-4,6),c if lv>i else Color("d6c096"))
 
 
 func _instrument() -> void:
 	var p:=MID-plate.position
 	var c:Color=ACCENT[selected]
-	L._glow(plate,p,255,Color("05182adf"))
-	plate.draw_circle(p,172,Color("08182bd8"),true,-1,true)
-	plate.draw_arc(p,171,.0,TAU,92,Color("e8b96d88"),2.2,true)
-	plate.draw_arc(p,164,.0,TAU,92,Color("8ec5da7a"),1.5,true)
-	plate.draw_arc(p,137,.0,TAU,92,Color(c,.29),1.2,true)
+	L._glow(plate,p,255,Color("1a110990"))
+	plate.draw_circle(p,174,Color("f4e6c7f2"),true,-1,true)
+	plate.draw_arc(p,173,.0,TAU,92,Color("7d5830dd"),2.6,true)
+	plate.draw_arc(p,165,.0,TAU,92,Color("b48746bb"),1.6,true)
+	plate.draw_arc(p,137,.0,TAU,92,Color(c,.34),1.4,true)
 	for i in 48:
 		var d:=Vector2.from_angle(PI*2*i/48.0)
-		plate.draw_line(p+d*(150.0 if i%4==0 else 156.0),p+d*161,Color(c,.68 if i%4==0 else .36),2.0,true)
+		plate.draw_line(p+d*(150.0 if i%4==0 else 156.0),p+d*161,Color(c,.72 if i%4==0 else .38),2.0,true)
 	for i in 4:
 		var a:=i*PI*.5+clock*.16
-		plate.draw_arc(p,179,a,a+.82,24,c,2.2,true)
-		L._diamond(plate,p+Vector2.from_angle(a)*179,5,c)
-	L._glow(plate,p,142,Color(c,.31))
+		plate.draw_arc(p,181,a,a+.82,24,c,2.4,true)
+		L._diamond(plate,p+Vector2.from_angle(a)*181,5,c)
+	L._glow(plate,p,142,Color(c,.18))
 	var bob:=roundf(3.0*sin(clock*1.9))
 	plate.draw_texture_rect(HD_ICON[selected],Rect2(p+Vector2(-126,-126+bob),Vector2(252,252)),false)
 
@@ -233,7 +233,7 @@ func _instrument() -> void:
 func _ruler() -> void:
 	var x:=444
 	var w:=449
-	Ink.backplate(frame,Rect2(421,598,495,150),.84)
+	Ink.backplate(frame,Rect2(421,598,495,150),.94)
 	L.label(frame,"可下探",x,608,122,44,22,Ink.Fog)
 	var cap:=Outfit.depth_limit(Game.s)
 	var rope:=int(Game.attr("rope"))
@@ -250,12 +250,12 @@ func _ruler() -> void:
 			var end:int=Outfit.LIMIT[i]
 			var x0:=roundi(start*w/span)
 			var x1:=roundi(end*w/span)
-			var color:=Color("485b72") if start<world_depth else Color("2b3649")
+			var color:=Color("c8b087") if start<world_depth else Color("e0d1b3")
 			line.draw_rect(Rect2(x0,13,x1-x0-3,9),color)
 			if reach>start:
 				var fill:=roundi((mini(end,reach)-start)*w/span)
 				line.draw_rect(Rect2(x0,13,maxi(1,fill-3),9),tone)
-			var shade:=Ink.Fog if end<=world_depth else L.BLUE.darkened(.25)
+			var shade:=Ink.Fog if end<=world_depth else Color("9c8668")
 			var tick_m:=Game.depth_meters(end)
 			var tick_s:=str(tick_m) if tick_m<1000 else ("%.1fk"%(float(tick_m)/1000.0))
 			Ink.text(line,Vector2(x1-42,56),tick_s,15,shade,44,UI.RIGHT,false)
@@ -359,7 +359,7 @@ func _order() -> void:
 	if selected=="bit" and requirement.is_empty():
 		lead=_find_parts(bill)
 		if not lead.is_empty():
-			Ink.backplate(frame,Rect2(421,39,495,72),.88)
+			Ink.backplate(frame,Rect2(421,39,495,72),.92)
 			var station:String=lead.title+"  "+Game.cost_text(lead.useful)
 			var info:String=lead.method+"    F\n查看可达的材料来源，不会扣款或移动飞船。"
 			L.link(frame,"Route",Rect2(446,43,462,61),"journal",station,
@@ -378,11 +378,6 @@ func _order() -> void:
 	var caption:="装配" if lv==0 else "升级"
 	var hint:="装配%s    Enter\n%s" % [Outfit.LABEL[selected],Game.cost_text(bill)]
 	if not requirement.is_empty():
-		Ink.backplate(frame,Rect2(421,35,495,92),.91)
-		UI.icon(frame,"journal",Vector2(461,81),3.5)
-		L.label(frame,"图纸来源",497,44,318,32,19,Ink.Gold)
-		var source:=L.label(frame,requirement,497,76,403,40,21,Ink.White)
-		source.name="Blueprint"
 		caption="未得图纸"
 		hint=requirement
 	elif not ready:

@@ -301,6 +301,7 @@ func defeat(f,m:Dictionary) -> void:
 
 func _leave(f) -> void:
 	if f.dive.hint_text in [ESCAPE_TIP,ESCAPE_CONFIRM]:f.dive.hint("",0.)
+	if "boss_o2" in f:f.boss_o2.clear_vents()
 	f.Skills.retire(f,active)
 	f.mobs.erase(active)
 	active={}
@@ -548,6 +549,7 @@ func return_from_rift(f) -> bool:
 	d.view._focus = d.view._target()
 	d.view.cam = d.view._focus.round()
 	Game.s.world.erase("rift_arena")
+	if "boss_o2" in f:f.boss_o2.reset(hash(Vector3i(d.cave.seed_id, int(Game.s.day), 77329)))
 	d.view.ring(d.actor, RIFT_IN, 48.0, 0.7)
 	d.view.burst(d.actor, RIFT_OUT, 14, 42.0)
 	Sound.fx("seal")

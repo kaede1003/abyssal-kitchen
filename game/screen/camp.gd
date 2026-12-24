@@ -73,11 +73,10 @@ func set_time_speed(rate: int) -> void:
 
 func _hud_signature() -> String:
 	var open_flag := 1 if SurfaceWorld.is_open_hour(Game.s) else 0
-	var near_uid := str(view.nearby.get("uid", "")) if is_instance_valid(view) else ""
 	var q_item := str(Game.s.quest.get("item", ""))
 	var q_sig := q_item + ":" + str(Game.count(q_item) if not q_item.is_empty() else 0)
 	var sq_ready := Game.Commissions.next_ready_story_quest(Game.s)
-	return "%d|%d|%s|%s|%s" % [open_flag, Game.s.credits, near_uid, q_sig, sq_ready]
+	return "%d|%d|%s|%s" % [open_flag, Game.s.credits, q_sig, sq_ready]
 
 func jump_surface() -> bool:
 	if is_instance_valid(overlay) or Game.s.phase != "base" or not is_instance_valid(view):
@@ -104,6 +103,9 @@ func _process(dt: float) -> void:
 		var rl := hud.get_node_or_null("VisitorRings")
 		if rl:
 			rl.queue_redraw()
+		var kl := hud.get_node_or_null("VisitorKeyPrompt")
+		if kl:
+			kl.queue_redraw()
 		var bl := hud.get_node_or_null("VisitorBubbles")
 		if bl:
 			bl.queue_redraw()
@@ -666,7 +668,7 @@ func _skip_prompt() -> void:
 	_close_dialogue()
 	overlay = UI.layer(self, UI.RECT, true)
 	modal_id = "skip"
-	UI.swatch(overlay, UI.RECT, Color("090d1bc4"))
+	UI.swatch(overlay, UI.RECT, Color("1a120ac0"))
 	var p := UI.layer(overlay, Rect2(376, 232, 688, 344))
 	Ink.backplate(p, Rect2(Vector2.ZERO, p.size), .94)
 	var now_str := SurfaceWorld.time_text(int(SurfaceWorld.ensure(Game.s, Game.cave_seed()).minutes))
@@ -682,22 +684,22 @@ func _debrief() -> void:
 	overlay = UI.layer(self, UI.RECT, true)
 	modal_id = "haul"
 	var data: Dictionary = Game.s.debrief
-	UI.swatch(overlay, UI.RECT, Color("070c18c4"))
+	UI.swatch(overlay, UI.RECT, Color("1a120ac0"))
 	var p := UI.layer(overlay, Rect2(240, 118, 960, 574))
 	Ink.backplate(p, Rect2(Vector2.ZERO, p.size), .94)
 	UI.icon(p, "heart" if data.dead else "pack", Vector2(64, 58), 4)
-	UI.label(p, "克隆舱已激活" if data.dead else "返航清单", Rect2(108, 25, 480, 60), 31, UI.RED if data.dead else UI.MINT)
-	UI.label(p, "本次最深  %d 米" % Game.depth_meters(int(data.depth)), Rect2(640, 38, 278, 40), 21, UI.DIM, UI.RIGHT)
-	UI.swatch(p, Rect2(38, 106, 884, 2), Color("5b85a066"))
+	UI.label(p, "克隆舱已激活" if data.dead else "返航清单", Rect2(108, 25, 480, 60), 31, Ink.Pink if data.dead else Ink.Aqua)
+	UI.label(p, "本次最深  %d 米" % Game.depth_meters(int(data.depth)), Rect2(640, 38, 278, 40), 21, Ink.Fog, UI.RIGHT)
+	UI.swatch(p, Rect2(38, 106, 884, 2), Color("8b67405c"))
 	if data.dead:
 		var lost: Array = Game.s.world.get("lost", [])
 		var note := "背包留在了井下。"
 		if not lost.is_empty():
 			var pt: Dictionary = lost.back()
 			note = "遗失包  横坐标 %d  地下 %d 米" % [pt.x, Game.depth_meters(int(pt.y))]
-		UI.paragraph(p, note, Rect2(52, 152, 840, 168), 24, UI.CREAM)
+		UI.paragraph(p, note, Rect2(52, 152, 840, 168), 24, Ink.White)
 	elif data.haul.is_empty():
-		UI.paragraph(p, "空手返航，井道已记录。", Rect2(52, 152, 840, 157), 24, UI.CREAM)
+		UI.paragraph(p, "空手返航，井道已记录。", Rect2(52, 152, 840, 157), 24, Ink.White)
 	else:
 		# Scrollable loot sheet (replaces pagination)
 		var scroll := ScrollContainer.new()
@@ -715,7 +717,7 @@ func _debrief() -> void:
 			var card := Panel.new()
 			card.custom_minimum_size = Vector2(280, 62)
 			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var st := UI.box(Color("0f1d30d8"), Color("537d9966"), 10, 1)
+			var st := UI.box(Color("fbf1daea"), Color("8a664288"), 10, 1)
 			card.add_theme_stylebox_override("panel", st)
 			grid.add_child(card)
 			var tex := Art.texture(id)
@@ -737,12 +739,12 @@ func _debrief() -> void:
 		var scan := D.survey(s)
 		var order := Meals.request(s)
 		var note_text := ""
-		var note_col := UI.SKY
+		var note_col := Ink.Fog
 		var note_tip := ""
 		if not order.is_empty() and int(order.get("left", 1)) == 0:
 			var dish_name: String = Game.recipes()[order.dish].name
 			var fresh_ready: bool = Meals.fresh_for(order.dish)
-			note_col = Ink.Gold if fresh_ready else UI.AMBER
+			note_col = Ink.Gold if fresh_ready else Ink.Pink
 			note_text = "深井饭盒就绪：今晚供应当日鲜味「%s」可收来信" % dish_name if fresh_ready else "深井饭盒就绪：需当日鲜料烹饪「%s」才可收信" % dish_name
 			note_tip = "餐厅将自动精选最佳鲜味菜单。"
 		elif scan.tier == 0 and scan.seats.size() >= 4 and scan.n >= 3 and scan.food.is_empty():
@@ -790,17 +792,6 @@ func _input(e: InputEvent) -> void:
 			fv.gui_release_focus()
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton:
-		var me := e as InputEventMouseButton
-		if me.pressed and me.button_index == MOUSE_BUTTON_LEFT and not is_instance_valid(overlay) and Game.s.phase == "base" and is_instance_valid(view):
-			if me.position.y > 106.0 and me.position.y < 690.0:
-				var click_sx: float = me.position.x / 3.0
-				var click_wx: float = float(view.cam_x) + (click_sx - 240.0) / float(Surface.TILE_PX)
-				var clicked := SurfaceWorld.nearest_visitor(visitors_mgr, click_wx, 2.2)
-				if not clicked.is_empty() and interact_visitor(clicked):
-					var vp_m := get_viewport()
-					if vp_m: vp_m.set_input_as_handled()
-					return
 	if not e is InputEventKey:
 		return
 	var code: Key = e.keycode if e.keycode != KEY_NONE else e.physical_keycode

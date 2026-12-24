@@ -9,6 +9,7 @@ const Cast=preload("res://game/art/cast.gd")
 const Stand=preload("res://game/art/shop_art.gd")
 const Sales=preload("res://game/world/bazaar.gd")
 const Gem=preload("res://game/world/gems.gd")
+const Outfit=preload("res://game/core/outfit.gd")
 var dive
 var shop:Dictionary={}
 var art:=Stand.new()
@@ -23,10 +24,32 @@ var index:=-1
 var buttons:Array[Button]=[]
 var quotes:Array[Dictionary]=[]
 
+
+static func apply_expedition_stock(site:Dictionary)->void:
+	if site.is_empty() or not bool(site.get("surface",false)):return
+	if int(site.get("kind",-1))!=10:return
+	var bit_lv:=Outfit.level(Game.s,"bit")
+	var extra:=3 if bit_lv>=5 else (2 if bit_lv>=3 else 0)
+	if extra<=0:return
+	var cur_day:=int(site.get("day",Game.s.day))
+	var prev_day:=int(site.get("supply_boost_day",-1))
+	var prev_extra:=int(site.get("supply_boost_extra",0)) if prev_day==cur_day else 0
+	var delta:=extra-prev_extra
+	if delta<=0:return
+	var sold_map:Dictionary=site.get("sold",{})
+	for id in ["med","air"]:
+		sold_map[id]=int(sold_map.get(id,0))-delta
+	site["sold"]=sold_map
+	site["supply_boost_day"]=cur_day
+	site["supply_boost_extra"]=extra
+
+
 func setup(d,site:Dictionary)->void:
 	dive=d
 	shop=site
 	on_surface=bool(shop.get("surface",false))
+	if on_surface:
+		apply_expedition_stock(shop)
 	var k:=int(shop.get("kind",6))
 	stand_kind=(4 if k==10 else 6) if on_surface else clampi(k,0,Stand.PAINT.size()-1)
 	heading=str(shop.get("name","商贩"))
@@ -134,13 +157,13 @@ func _draw_row(b:Button,i:int)->void:
 	var h:=b.size.y
 	var active:=i==index or b.is_hovered()
 	var sold_out:=int(r.get("left",0))<=0
-	var bg:=Color("1b3048e8") if active and not b.disabled else (Color("121e2ec0") if not b.disabled else Color("0d152299"))
-	var border:=Color("f0b75e99") if active and not b.disabled else Color.TRANSPARENT
-	b.draw_style_box(UI.box(bg,border,9,1 if active and not b.disabled else 0),Rect2(0,0,w,h))
+	var bg:=Color("fff6e3fa") if active and not b.disabled else (Color("f5e9cff0") if not b.disabled else Color("e6d7b8cc"))
+	var border:=Ink.Gold if active and not b.disabled else Color("8b694055")
+	b.draw_style_box(UI.box(bg,border,9,2 if active and not b.disabled else 1),Rect2(0,0,w,h))
 	if active and not b.disabled:
 		b.draw_rect(Rect2(2,10,3,h-20),Ink.Gold)
 	var pos:=Vector2(38,h*0.5)
-	b.draw_style_box(UI.box(Color("0a1422d0"),Color.TRANSPARENT,7,0),Rect2(12,10,52,52))
+	b.draw_style_box(UI.box(Color("faf1dc"),Color("8b694066"),7,1),Rect2(12,10,52,52))
 	if r.id in Gem.IDS:Gem.icon(b,pos,r.id,42)
 	else:Cast.item(b,pos,r.icon,3.2)
 	var label:String=r.label
@@ -152,7 +175,7 @@ func _draw_row(b:Button,i:int)->void:
 		stamp="需击败"+Game.bounty(Gem.DEEDS[r.id]).get_slice(" ",0) if not Gem.unlocked(Game.s,r.id) else "限购 1"
 	elif not r.reason.is_empty() and r.left>0:
 		stamp=r.reason
-	var pill_col:=Color("d96b6b") if sold_out else (Ink.Aqua if r.reason.is_empty() else Ink.Gold)
+	var pill_col:=Ink.Pink if sold_out else (Ink.Aqua if r.reason.is_empty() else Ink.Gold)
 	Ink.pill(b,Rect2(78,39,116,24),stamp,pill_col,14)
 	Ink.text(b,Vector2(292,44),r.stock,18,Ink.Fog,112,UI.CENTER,false)
 	var price_col:=Ink.Gold if r.reason.is_empty() else Ink.Fog
@@ -163,18 +186,18 @@ func _draw_row(b:Button,i:int)->void:
 		Cast.item(b,Vector2(512,h*0.5),"coin",2.1)
 		Ink.text(b,Vector2(532,44),str(r.cost),22,price_col,72,HORIZONTAL_ALIGNMENT_LEFT,false)
 	if b.disabled:
-		Ink.pill(b,Rect2(w-84,21,70,30),"已罄" if sold_out else "不可",Color("566b7d"),15)
+		Ink.pill(b,Rect2(w-84,21,70,30),"已罄" if sold_out else "不可",Color("7d684f"),15)
 	else:
 		Ink.pill(b,Rect2(w-84,21,70,30),"购入",Ink.Gold if active else Ink.Aqua,16)
 
 func _draw()->void:
-	draw_rect(UI.RECT,Color("050e1de6"))
-	Ink.console_frame(self,Rect2(44,18,1352,78),0.94,Stand.PAINT[stand_kind])
+	draw_rect(UI.RECT,Color("160e07dc"))
+	Ink.console_frame(self,Rect2(44,18,1352,78),0.96,Stand.PAINT[stand_kind])
 	Cast.item(self,Vector2(1118,57),"coin",3.1)
 	Ink.text(self,Vector2(1152,66),str(Game.s.credits),26,Ink.Gold,160)
 	Ink.text(self,Vector2(420,56),heading,28,Ink.White,540,UI.CENTER)
 	Ink.text(self,Vector2(420,82),caption,16,Ink.Aqua,540,UI.CENTER)
-	Ink.console_frame(self,Rect2(44,114,572,650),0.92,Stand.PAINT[stand_kind])
+	Ink.console_frame(self,Rect2(44,114,572,650),0.95,Stand.PAINT[stand_kind])
 	var vid:String=str(shop.get("visitor_id",""))
 	if on_surface and not vid.is_empty():
 		var VisitorLive2D = preload("res://game/art/visitor_live2d.gd")
@@ -183,7 +206,7 @@ func _draw()->void:
 		VisitorLive2D.draw_portrait(self, vid, p_rect, v_act, clock)
 		var v_name := str(shop.get("visitor_name", heading))
 		var banter := "谢啦主厨，常来光顾！" if reveal > 0.0 else ("看看「%s」？品质包你满意！" % str(quotes[index].label) if index >= 0 and index < quotes.size() and not quotes[index].is_empty() else "今天刚到的货，随便挑！")
-		draw_style_box(UI.box(Color("0b1524e6"), Color("d6a45c55"), 10, 1), Rect2(84, 600, 492, 134))
+		draw_style_box(UI.box(Color("faf1dcfa"), Color("7d583088"), 10, 1), Rect2(84, 600, 492, 134))
 		Ink.text(self, Vector2(104, 634), v_name, 19, Ink.Gold, 452, HORIZONTAL_ALIGNMENT_LEFT, false)
 		draw_multiline_string(UI.FONT, Vector2(104, 668), L10n.t(banter), HORIZONTAL_ALIGNMENT_LEFT, 452.0, 18, 3, Ink.White)
 	else:
@@ -197,12 +220,12 @@ func _draw()->void:
 		Ink.text(self,Vector2(196,712),"%d / %d"%[ceili(dive.hp),dive.hp_max],19,Ink.White,124)
 		Cast.item(self,Vector2(360,704),"air",2.1)
 		Ink.text(self,Vector2(384,712),"%d s"%ceili(dive.oxygen),19,Ink.Aqua,124)
-	Ink.console_frame(self,Rect2(638,114,758,650),0.94,Ink.Gold)
+	Ink.console_frame(self,Rect2(638,114,758,650),0.96,Ink.Gold)
 	Ink.text(self,Vector2(670,156),"今日货架",24,Ink.Gold,260,HORIZONTAL_ALIGNMENT_LEFT,false)
-	draw_line(Vector2(666,174),Vector2(1366,174),Color("5f89a344"),1.2)
+	draw_line(Vector2(666,174),Vector2(1366,174),Color("7d583055"),1.2)
 	Ink.text(self,Vector2(674,195),"物品",16,Ink.Fog,220,HORIZONTAL_ALIGNMENT_LEFT,false)
 	Ink.text(self,Vector2(958,195),"持有",16,Ink.Fog,110,UI.CENTER,false)
 	Ink.text(self,Vector2(1134,195),"价格",16,Ink.Fog,120,UI.CENTER,false)
 	var reason:String=quotes[index].reason if index>=0 and index<quotes.size() else ""
 	if not reason.is_empty():
-		Ink.text(self,Vector2(674,748),reason,16,Color("f0827a"),686,UI.RIGHT,false)
+		Ink.text(self,Vector2(674,748),reason,16,Ink.Pink,686,UI.RIGHT,false)

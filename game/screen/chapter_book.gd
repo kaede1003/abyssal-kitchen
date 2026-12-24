@@ -17,8 +17,8 @@ const Kit=preload("res://game/core/outfit.gd")
 const ART:=[preload("res://game/art/horizons/biomes-1.png"),preload("res://game/art/horizons/biomes-2.png"),
 	preload("res://game/art/horizons/biomes-3.png"),preload("res://game/art/horizons/biomes-4.png")]
 const SCENES:=[1,2,4,6,13,9,14,15]
-const TONES:=[Color("ffda85"),Color("ffad80"),Color("72d6ff"),Color("acdd79"),Color("ff895e"),Color("dab0ff"),Color("fff38d"),Color("7fffe6")]
-const INK:=Color("091723")
+const TONES:=[Color("9a520d"),Color("a84a1e"),Color("1a6985"),Color("3b7022"),Color("b43b1e"),Color("6b4294"),Color("8e680b"),Color("16695e")]
+const INK:=Color("21150c")
 const KINDS:=["引路","风道","折光","伏猎","首领","机关","调度","抉择"]
 const XPOS:=[200,179,201,258,242,196,170,222]
 var rows:Array=[]
@@ -134,7 +134,7 @@ func _draw_chapter(b:Button,i:int)->void:
 	var tone:Color=TONES[i]
 	if hot:
 		var curve:=PackedVector2Array([Vector2(4,7),Vector2(358,4),Vector2(385,33),Vector2(360,61),Vector2(4,59),Vector2(-8,33)])
-		b.draw_colored_polygon(curve,Color(tone,.145 if i==selected else .08))
+		b.draw_colored_polygon(curve,Color(tone,.16 if i==selected else .09))
 		b.draw_line(Vector2(2,19),Vector2(2,48),tone,4)
 	Cast.item(b,Vector2(38,32),item.icon,3.0 if hot else 2.5)
 	Ink.text(b,Vector2(78,41),item.title,23,tone if hot else Ink.White,188)
@@ -149,8 +149,8 @@ func _draw_chapter(b:Button,i:int)->void:
 
 func _draw()->void:
 	if rows.is_empty():return
-	draw_rect(UI.RECT,Color("020b15d4"))
-	Ink.console_frame(self,Rect2(86,47,1266,704),0.96,Color("6bb0c2"),Color("e8b96d"))
+	draw_rect(UI.RECT,Color("160e07d6"))
+	Ink.console_frame(self,Rect2(86,47,1266,704),0.96,Ink.Aqua,Ink.Brass)
 	if inlays:return
 	var tone:Color=TONES[selected]
 	Ink.text(self,Vector2(128,113),"深井航记",32,Ink.Gold,164)
@@ -160,25 +160,25 @@ func _draw()->void:
 	Ink.text(self,Vector2(951,108),"空置" if worn<0 else Parts.NAMES[worn],20,Ink.Aqua,146)
 	Cast.item(self,Vector2(1119,99),"coin",2.4)
 	Ink.text(self,Vector2(1147,107),str(Game.s.credits),21,Ink.Gold,116)
-	draw_line(Vector2(118,136),Vector2(1317,136),Color("6bb0c248"),1.5)
+	draw_line(Vector2(118,136),Vector2(1317,136),Color("7d583055"),1.5)
 	for i in 8:
 		var y:=145+71*i
-		terrain(self,SCENES[i],Rect2(111,y,201,72),Color(.7,.83,.94,.76))
+		terrain(self,SCENES[i],Rect2(111,y,201,72),Color(.82,.85,.88,.84))
 		for j in 10:
-			var shade:=Color(INK,.66*(1.-j*.10))
+			var shade:=Color(INK,.62*(1.-j*.10))
 			for top in [y+2*j,y+70-j*2]:draw_rect(Rect2(111,top,201,2),shade)
-	draw_rect(Rect2(111,145,201,569),Color("04101f44"))
+	draw_rect(Rect2(111,145,201,569),Color("1a110944"))
 	var line:=PackedVector2Array([Vector2(200,145)])
 	for i in 8:line.append(_mark(i))
 	draw_polyline(line,INK,7)
-	draw_polyline(line,Color("ffa358"),2.8)
+	draw_polyline(line,Color("f09c4a"),2.8)
 	for i in 8:
 		var center:=_mark(i)
 		draw_circle(center,8,INK)
-		draw_circle(center,4.5,TONES[i] if rows[i].done else Ink.Fog)
+		draw_circle(center,4.5,TONES[i].lightened(0.38) if rows[i].done else Color("b89f78"))
 		if i==selected:
-			draw_circle(center,32,Color(INK,.64))
-			draw_arc(center,33+sin(t*3)*2,0,TAU,38,tone,2.)
+			draw_circle(center,32,Color(INK,.68))
+			draw_arc(center,33+sin(t*3)*2,0,TAU,38,tone.lightened(0.42),2.)
 			Cast.chef(self,center+Vector2(0,19),t,1,"idle","drill",2.1)
 	var band:=Rect2(766,154,545,153)
 	terrain(self,SCENES[selected],band,Color.WHITE)
@@ -186,11 +186,11 @@ func _draw()->void:
 		draw_rect(Rect2(766+19*i,154,20,153),Color(INK,.93*(1.-i/27.)))
 	for i in 70:
 		var p:=Vector2(806+fposmod(i*89.7,486),171+fposmod(i*33.-t*(1+i%7),124.))
-		draw_rect(Rect2(p,Vector2.ONE*(1+i%3)),Color(tone,.44+.25*sin(t+float(i))))
-	Ink.text(self,Vector2(791,200),KINDS[selected]+"  "+Ports.NAMES[rows[selected].port],22,tone,361)
-	Ink.text(self,Vector2(790,266),rows[selected].title,39,Ink.White,349)
+		draw_rect(Rect2(p,Vector2.ONE*(1+i%3)),Color(tone.lightened(0.45),.48+.25*sin(t+float(i))))
+	Ink.text(self,Vector2(791,200),KINDS[selected]+"  "+Ports.NAMES[rows[selected].port],22,tone.lightened(0.48),361)
+	Ink.text(self,Vector2(790,266),rows[selected].title,39,Ink.Ivory,349)
 	Cast.item(self,Vector2(1243,233+sin(t*2)*3),rows[selected].icon,6.5)
-	draw_line(Vector2(773,464),Vector2(1306,464),Color("6bb0c248"),1.5)
+	draw_line(Vector2(773,464),Vector2(1306,464),Color("7d583055"),1.5)
 
 
 func _mount()->void:

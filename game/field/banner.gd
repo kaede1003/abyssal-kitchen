@@ -227,7 +227,7 @@ func _caption() -> void:
 
 
 func _draw() -> void:
-	draw_rect(UI.RECT, Color("040913ec"))
+	draw_rect(UI.RECT, Color("140d07ec"))
 	draw_texture_rect(CLOTH, FABRIC, false)
 	_heading(512, "星港勋章")
 	_heading(928, "%d / %d" % [total, medals.size()])

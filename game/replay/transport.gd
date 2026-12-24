@@ -179,7 +179,7 @@ func _meter(c:Control)->void:
 	var total:int=maxi(1,host.info.get("total",1))
 	var width:=c.size.x-6
 	var filled:=width*clampf(host.position_ticks/float(total),0.,1.)
-	c.draw_rect(Rect2(3,8,width,3),P.STEEL)
+	c.draw_rect(Rect2(3,8,width,3),Color("d4bc92"))
 	if filled>0.:c.draw_rect(Rect2(3,8,filled,3),Ink.Aqua)
 	for fraction in cuts.ticks:
 		var x:=3.+width*fraction
@@ -192,7 +192,7 @@ func _meter(c:Control)->void:
 
 func _paint_record(b:Button)->void:
 	if not b.visible:return
-	Dial.badge(b,Rect2(Vector2.ZERO,b.size),Color("091526ea"))
+	b.draw_style_box(UI.box(Color("faf1dcf2"),Color("7d5830"),10,2),Rect2(Vector2.ZERO,b.size))
 	P.glyph(b,"record",Vector2(20,19),Ink.Pink if host.recording else Ink.Gold,.76)
 	var word:String=Shelf.duration(host.record_ticks) if host.recording else "录制待命"
 	Ink.text(b,Vector2(35,26),word,18,Ink.White,104,UI.CENTER)
@@ -200,7 +200,7 @@ func _paint_record(b:Button)->void:
 
 func _paint_tab(b:Button)->void:
 	if not active:return
-	Dial.badge(b,Rect2(Vector2.ZERO,b.size),Color("091526ee"))
+	b.draw_style_box(UI.box(Color("faf1dcf4"),Color("7d5830"),10,2),Rect2(Vector2.ZERO,b.size))
 	P.glyph(b,"play",Vector2(20,15),Ink.Aqua,.63)
 	Ink.text(b,Vector2(39,22),"回放   "+Shelf.duration(host.position_ticks),17,Ink.White,141)
 	Ink.text(b,Vector2(b.size.x-73,22),L.number(host.speed)+"×",17,Ink.Gold,62,UI.RIGHT)
@@ -208,7 +208,7 @@ func _paint_tab(b:Button)->void:
 
 func _paint_key(b:Button,id:String)->void:
 	var color:=Ink.Gold if b.is_hovered() else Ink.White
-	if b.disabled:color=P.STEEL
+	if b.disabled:color=Color("a38a6b")
 	var p:=b.size*.5+Vector2(0,int(b.button_pressed))
 	if id=="leave":
 		P.glyph(b,id,p+Vector2(-43,0),color,.75)
@@ -216,6 +216,7 @@ func _paint_key(b:Button,id:String)->void:
 	elif id=="speed":
 		Ink.text(b,Vector2(0,p.y+8),L.number(host.speed)+"×",23,Ink.Gold if b.is_hovered() else Ink.Aqua,b.size.x,UI.CENTER)
 	elif id=="play":
-		b.draw_circle(p,26,Ink.White if b.is_hovered() else Ink.Gold,true,-1,true)
+		b.draw_circle(p,26,Color("f0bc62") if b.is_hovered() else Color("e3a545"),true,-1,true)
+		b.draw_arc(p,26,0,TAU,32,Color("6e4e2d"),1.8,true)
 		P.glyph(b,"replay" if host.finished else ("play" if host.paused else "pause"),p,P.DARK)
 	else:P.glyph(b,id,p,color)

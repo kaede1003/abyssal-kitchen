@@ -212,6 +212,26 @@ static func _follower(d,c:CanvasItem,p:Vector2,t:float,bird:bool,tint:Color)->vo
 			c.draw_circle(mp,0.52,Color(WHITE,0.85*tw))
 
 
+static func _shell_pips(c:CanvasItem,center:Vector2,left:int,total:int,grace:float,t:float,tint:Color)->void:
+	if total<=0:return
+	var step:=7.5
+	var x0:=center.x-(float(total-1)*step)*0.5
+	var pulse:=0.65+0.35*sin(t*22.0) if grace>0.0 else 1.0
+	for i in total:
+		var pt:=Vector2(x0+float(i)*step,center.y)
+		var outer:=PackedVector2Array([pt+Vector2(0,-3.2),pt+Vector2(2.6,0),pt+Vector2(0,3.2),pt+Vector2(-2.6,0)])
+		c.draw_colored_polygon(outer,INK)
+		if i<left:
+			var inner:=PackedVector2Array([pt+Vector2(0,-2.1),pt+Vector2(1.7,0),pt+Vector2(0,2.1),pt+Vector2(-1.7,0)])
+			var col:=Color(tint.lightened(0.25),pulse) if grace>0.0 else tint
+			c.draw_colored_polygon(inner,col)
+			_dot(c,pt+Vector2(0,-0.6),Vector2(1,1),WHITE)
+		else:
+			var empty:=PackedVector2Array([pt+Vector2(0,-2.0),pt+Vector2(1.6,0),pt+Vector2(0,2.0),pt+Vector2(-1.6,0)])
+			c.draw_colored_polygon(empty,Color("1e2738"))
+			c.draw_polyline(PackedVector2Array([empty[0],empty[1],empty[2],empty[3],empty[0]]),Color(tint,0.35),0.7)
+
+
 static func foreground(events,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	var task:Dictionary=events.task
 	var item:Dictionary=events.current
@@ -233,6 +253,8 @@ static func foreground(events,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	if item.id in ["rescue","cargo"]:
 		_follower(d,c,here,t,item.id=="rescue",tint)
 		if item.id=="cargo":
+			if task.has("shell"):
+				_shell_pips(c,here-Vector2(0,39),int(task.get("shell",0)),int(task.get("shell_max",3)),float(task.get("grace",0.0)),t,tint)
 			_meter(c,here-Vector2(0,32),clampf((p.y-here.y)/160.,0.,1.),tint,false)
 		return
 	if not WINDOW.has_point(p):return

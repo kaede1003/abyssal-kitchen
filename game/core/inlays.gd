@@ -56,8 +56,8 @@ static func bit_hint(s:Dictionary,rank:int)->String:
 	if s.get("mode","")!="story" or deep_count(s)>=rank-6:return ""
 	if rank==7:
 		var marks:Dictionary=s.get("discoveries",{})
-		if marks.has("event/lens") or marks.has("event/cargo"):return ""
-		return "深层镶片，或护送冰卵、校准星镜"
+		if s.get("story_quests",{}).has("story_s4_sanctum") or marks.has("event/lens") or marks.has("event/cargo"):return ""
+		return "完成主线「古械圣殿密匙」，或深层镶片、校准星镜"
 	return "" if s.world.atlas.get("chapters",{}).has("6") else "两种深层镶片，或修复余烬列车"
 
 

@@ -57,12 +57,12 @@ static func vault(c,p:Vector2i,moons:bool)->Dictionary:
 	return plan
 
 
-static func branch(c,p:Vector2i)->int:
+static func branch(c,p:Vector2i,min_run:int=20,max_run:int=MAX_RUN)->int:
 	var rng:=_survey(c,p)
 	var best:=-INF
 	var reach:=0
 	for side:int in [-1,1]:
-		var width:=span(c,p,side,rng.randi_range(20,MAX_RUN))
+		var width:=span(c,p,side,rng.randi_range(min_run,max_run))
 		var score:=width*2.+_ground(c,p,side,width)+rng.randf_range(0.,5.)
 		if width>=4 and score>best:
 			best=score

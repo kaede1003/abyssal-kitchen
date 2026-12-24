@@ -30,8 +30,8 @@ func _comic() -> void:
 	flight = page.pictures[5].flight
 	skip = UI.button(self,"跳过",Rect2(1295,42,102,49),_next,"quiet",22)
 	skip.focus_mode = Control.FOCUS_NONE
-	skip.add_theme_stylebox_override("normal",UI.box(Color("111126df"),UI.CREAM,3,2))
-	skip.add_theme_stylebox_override("hover",UI.box(Color("a83b26"),UI.CREAM,3,2))
+	skip.add_theme_stylebox_override("normal",UI.box(Color("faf1dcf2"),Color("6e4e2d"),6,2))
+	skip.add_theme_stylebox_override("hover",UI.box(Color("e3a545"),Color("6e4214"),6,2))
 	UI.tip(skip,"跳过漫画  ·  Esc / 空格 / Enter")
 
 
@@ -55,16 +55,16 @@ func _flight(kind: String) -> void:
 		skip=ui[1]
 		# Darken the flight labels and skip button along with the ship.
 		flight.embedded=true
-		veil=UI.swatch(page,UI.RECT,Color("0b1121"))
+		veil=UI.swatch(page,UI.RECT,Color("140d07"))
 		veil.modulate.a=flight.cover()
 		if not Game.settings.motion:
 			call_deferred("_next")
 		return
-	var p:=UI.panel(page,Rect2(25,23,398,61),Color("101b2ee7"),UI.BORDER)
+	var p:=UI.panel(page,Rect2(25,23,398,61),UI.VELLUM,UI.BORDER,10)
 	UI.icon(p,"ship",Vector2(34,31),3)
 	var label:String = Game.s.planet
 	UI.label(p,("着陆   ·   " if kind=="entry" else "离港   ·   ")+label,Rect2(66,0,320,61),22)
-	status=UI.outline(UI.label(page,flight.caption(),Rect2(201,697,1038,61),26,UI.CREAM,UI.CENTER),7)
+	status=UI.outline(UI.label(page,flight.caption(),Rect2(201,697,1038,61),26,UI.IVORY,UI.CENTER),7)
 	skip=UI.button(page,"跳过",Rect2(1183,703,215,57),_next,"quiet",19)
 	if not Game.settings.motion:
 		call_deferred("_next")

@@ -584,6 +584,6 @@ func _draw() -> void:
 			_draw_seated_guest(i, guest, ginfo)
 	# 7. Articulated Live2D Security Guard patrolling, striking with plasma slash VFX & triggering target hit burst
 	_draw_guard(ginfo)
-	# Clean dark bottom border edge seamlessly blending into ticket rail at y=570
-	draw_rect(Rect2(0, 566, 1440, 244), Color("0a1120"))
+	# Clean warm walnut bottom border edge seamlessly blending into ticket rail at y=570
+	draw_rect(Rect2(0, 566, 1440, 244), Color("24170e"))
 	draw_set_transform_matrix(Transform2D.IDENTITY)

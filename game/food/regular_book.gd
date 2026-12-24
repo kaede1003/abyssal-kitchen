@@ -26,13 +26,13 @@ static func tag(host:Control,area:Rect2,open:Callable,letters:Array=[])->void:
 	if not letters.is_empty():title="新来信" if Guests.rank(who)<3 else "新故事"
 	var button:=Ink.key(host,area,open,"常客簿    J\n"+Guests.NAMES[who]+"  "+prompt,func(b):
 		var w:int=int(b.size.x)
-		b.draw_style_box(UI.box(Color("122337ed"),Color("ffd28c" if b.is_hovered() else "63878e"),14,2),Rect2(0,2,w,62))
-		b.draw_line(Vector2(56,10),Vector2(56,56),Color("74939980"),2)
+		b.draw_style_box(UI.box(Color("faf1dcf2"),Color("b06012" if b.is_hovered() else "7d5830"),14,2),Rect2(0,2,w,62))
+		b.draw_line(Vector2(56,10),Vector2(56,56),Color("7d583066"),2)
 		Cast.guest(b,Vector2(29,54),.6,who,1,"idle",1.55)
 		Ink.text(b,Vector2(70,27),title,18,Ink.Gold,w-76)
 		Ink.text(b,Vector2(70,53),Guests.dish(who),21,Ink.White,w-76)
 		for j in 3:
-			b.draw_circle(Vector2(w-55+14*j,21),4,Ink.Gold if Guests.rank(who)>j else Color("697984"))
+			b.draw_circle(Vector2(w-55+14*j,21),4,Ink.Gold if Guests.rank(who)>j else Color("b89f7c"))
 	)
 	button.name="Guestbook"
 
@@ -86,18 +86,18 @@ func _turn(who:String)->void:
 func _action(area:Rect2,title:String,press:Callable,tip:String,tint:Color)->void:
 	Ink.key(page,area,press,tip,func(b):
 		var hot:bool=b.is_hovered()
-		var st:=UI.box(tint.lightened(.12) if hot else tint,Ink.Gold if hot else tint.lightened(.3),10,2)
+		var st:=UI.box(tint.lightened(.12) if hot else tint,Ink.Gold if hot else tint.lightened(.25),10,2)
 		st.anti_aliasing=true
 		st.corner_detail=6
 		b.draw_style_box(st,Rect2(Vector2.ZERO,b.size))
-		Ink.text(b,Vector2(0,39),title,23,Ink.White,b.size.x,UI.CENTER,false))
+		Ink.text(b,Vector2(0,39),title,23,Ink.Ivory,b.size.x,UI.CENTER,false))
 
 
 func _portrait(b:Control,k:String)->void:
 	var hot:bool=(k==kind or b.is_hovered())
 	var card:=Rect2(2,4,b.size.x-4,b.size.y-8)
-	var bg:=Color("1b344ee8") if k==kind else (Color("14283fd4") if b.is_hovered() else Color("0d1c2eb8"))
-	var rim:=Ink.Gold if k==kind else (Color("7bc0d299") if b.is_hovered() else Color("3b5c7066"))
+	var bg:=Color("fff5df") if k==kind else (Color("f9eed4") if b.is_hovered() else Color("f2e3c2"))
+	var rim:=Ink.Gold if k==kind else (Color("7d5830aa") if b.is_hovered() else Color("7d583055"))
 	var st:=UI.box(bg,rim,11,2 if k==kind else 1)
 	st.anti_aliasing=true
 	st.corner_detail=6
@@ -118,10 +118,10 @@ func _portrait(b:Control,k:String)->void:
 
 
 func _draw()->void:
-	draw_rect(UI.RECT,Color("050c1ad4"))
-	Ink.console_frame(self,Rect2(174,88,1092,634),0.96,Color("6bb0c2"),Color("e8b96d"))
-	draw_line(Vector2(214,174),Vector2(1226,174),Color("6bb0c248"),1.5)
-	draw_line(Vector2(688,200),Vector2(688,676),Color("6bb0c238"),1.5)
+	draw_rect(UI.RECT,Color("160e07d4"))
+	Ink.console_frame(self,Rect2(174,88,1092,634),0.96,Color("16695e"),Color("7d5830"))
+	draw_line(Vector2(214,174),Vector2(1226,174),Color("7d583048"),1.5)
+	draw_line(Vector2(688,200),Vector2(688,676),Color("7d583038"),1.5)
 	Cast.item(self,Vector2(246,133),"dinner",3.4)
 	Ink.text(self,Vector2(280,145),"常客簿",32,Ink.Gold,240)
 	var pinned:=Guests.pinned()
@@ -138,7 +138,7 @@ func _draw()->void:
 	var n:=Guests.rank(kind)
 	var sub:="初次来访" if entry.is_empty() else "来过 %d 晚  上次点了%s"%[entry.visits,Game.item_name(entry.last_dish)]
 	Ink.text(self,Vector2(726,282),sub,19,Ink.Fog,470)
-	draw_line(Vector2(726,304),Vector2(1210,304),Color("6bb0c248"),1.5)
+	draw_line(Vector2(726,304),Vector2(1210,304),Color("7d583048"),1.5)
 	if n>=3:
 		Ink.text(self,Vector2(726,366),"《"+Guests.STORIES[kind]+"》",30,Ink.Aqua,470)
 		Ink.text(self,Vector2(726,422),"“给我留个老位子吧。”",23,Ink.White,470)

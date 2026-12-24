@@ -3,7 +3,7 @@ extends RefCounted
 ## larger shell. Neither the loadout nor elapsed time changes its health.
 const Chain=preload("res://game/art/wyrm_chain.gd")
 const Voice=preload("res://game/world/warden_sound.gd")
-const BASE:=16800
+const BASE:=4200
 const MAIN_RATE:=180.
 const CONDUIT_RATE:=36.
 const RANGE:=24.
@@ -19,7 +19,7 @@ const RESET:={"press_age":0.,"press_x":0.,"press_y":0.,"press_cool":0.,"press_ec
 
 
 static func pool(old:int)->int:
-	return BASE+clampi(old-645,0,720)*4
+	return BASE+clampi(old-410,0,2600)*2
 
 
 static func _scaled(have:int,old:int,total:int)->int:

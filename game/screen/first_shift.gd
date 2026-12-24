@@ -63,10 +63,10 @@ func _ink(b:Button)->void:
 	var light:=Ink.Gold if b.is_hovered() else Ink.Brass
 	var glow:=.5+.5*sin(elapsed*4.) if Game.settings.motion and elapsed<6. else .4
 	var border:=PackedVector2Array([Vector2(1,27),Vector2(14,4),Vector2(358,4),Vector2(373,27),Vector2(358,50),Vector2(14,50)])
-	b.draw_colored_polygon(border,Color("0b182af2"))
+	b.draw_colored_polygon(border,Color("faf1dcf6"))
 	border.append(border[0])
-	b.draw_polyline(border,Color(light,.58+glow*.28),1.8,true)
+	b.draw_polyline(border,Color(light,.68+glow*.26),2.0,true)
 	UI.Cast.item(b,Vector2(32,27),symbol,2.35)
 	Ink.text(b,Vector2(55,34),prompt,20,Ink.White,227,UI.CENTER)
-	b.draw_style_box(UI.box(Color("192d42"),Color(light,.78),6,1),Rect2(289,11,63,31))
+	b.draw_style_box(UI.box(Color("eedcb6"),Color(light,.85),6,1),Rect2(289,11,63,31))
 	Ink.text(b,Vector2(289,33),shortcut,17,Ink.Gold,63,UI.CENTER)

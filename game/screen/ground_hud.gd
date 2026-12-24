@@ -16,7 +16,7 @@ const SurfaceWorld = preload("res://game/world/surface_world.gd")
 const ChefLive2D = preload("res://game/art/chef_live2d.gd")
 
 
-static func _draw_gear_icon(b: Button, col: Color) -> void:
+static func _draw_gear_icon(b: Button, col: Color, hole_bg: Color) -> void:
 	var c := b.size * 0.5
 	var r_out := 10.5
 	var r_in := 7.6
@@ -26,14 +26,14 @@ static func _draw_gear_icon(b: Button, col: Color) -> void:
 		var p1 := c + Vector2(cos(a), sin(a)) * r_out
 		b.draw_line(p0, p1, col, 3.2, true)
 	b.draw_arc(c, r_in, 0.0, TAU, 24, col, 2.6, true)
-	b.draw_circle(c, 3.2, Color("0a1728"))
+	b.draw_circle(c, 3.2, hole_bg)
 	b.draw_arc(c, 3.2, 0.0, TAU, 16, col, 1.4, true)
 
 
 static func _draw_book_icon(b: Button, col: Color) -> void:
 	var c := b.size * 0.5
-	b.draw_rect(Rect2(c.x - 10.0, c.y - 8.0, 9.0, 16.0), Color(col, 0.22))
-	b.draw_rect(Rect2(c.x + 1.0, c.y - 8.0, 9.0, 16.0), Color(col, 0.22))
+	b.draw_rect(Rect2(c.x - 10.0, c.y - 8.0, 9.0, 16.0), Color(col, 0.16))
+	b.draw_rect(Rect2(c.x + 1.0, c.y - 8.0, 9.0, 16.0), Color(col, 0.16))
 	b.draw_rect(Rect2(c.x - 10.0, c.y - 8.0, 9.0, 16.0), col, false, 1.8)
 	b.draw_rect(Rect2(c.x + 1.0, c.y - 8.0, 9.0, 16.0), col, false, 1.8)
 	b.draw_line(Vector2(c.x - 7.5, c.y - 3.5), Vector2(c.x - 3.5, c.y - 3.5), col, 1.3)
@@ -44,17 +44,20 @@ static func _draw_book_icon(b: Button, col: Color) -> void:
 
 static func _draw_mini_tool_btn(b: Button, kind: String) -> void:
 	var hot := b.is_hovered()
-	var bg := Color("1c3a54ee") if hot else Color("0d1c2ee0")
-	var rim := Ink.Gold if hot else Color("b48c5099")
-	var st := UI.box(bg, rim, 10, 2 if hot else 1)
+	var pressed := b.button_pressed
+	var bg := Color("d8be92") if pressed else (Color("faf0d6") if hot else Color("e9d7b3"))
+	var rim := Color("b06b1cf0") if hot else Color("8a6642b8")
+	var st := UI.box(bg, rim, 9, 2 if hot else 1, 1 if pressed else 2)
 	st.anti_aliasing = true
 	st.corner_detail = 6
 	b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
-	var col := Ink.Gold if hot else Ink.White
+	if not pressed:
+		b.draw_line(Vector2(8, 2), Vector2(b.size.x - 8, 2), Color("fffaf07a"), 1.0)
+	var col := Color("9a520d") if hot else Color("3b2514")
 	if kind == "book":
 		_draw_book_icon(b, col)
 	else:
-		_draw_gear_icon(b, col)
+		_draw_gear_icon(b, col, bg)
 
 
 static func _draw_delicate_countdown_ring(layer: Control, camp, v: Dictionary, center: Vector2) -> void:
@@ -67,7 +70,7 @@ static func _draw_delicate_countdown_ring(layer: Control, camp, v: Dictionary, c
 	var bob := sin(anim_t * 2.8 + float(v.phase)) * 2.2 if Game.settings.motion else 0.0
 	var c := center + Vector2(0.0, bob)
 
-	# Compact, jewel-fine proportions at native 1440x810 HD resolution (r=15.5px vs old chunky 26.4px!)
+	# Compact, jewel-fine proportions at native 1440x810 HD resolution
 	var r_bezel := 15.5
 	var r_arc := 12.2
 	var ring_col := Color("f7cb6a") if is_caravan else Color("68ecd4")
@@ -79,17 +82,17 @@ static func _draw_delicate_countdown_ring(layer: Control, camp, v: Dictionary, c
 	if talking:
 		ring_col = Color("fff2b8")
 
-	# Subtle ambient aura & downward brass pin stem
+	# Subtle ambient aura & downward antique brass pin stem
 	layer.draw_circle(c, r_bezel + 4.5, Color(ring_col, 0.14 if talking else 0.09))
 	layer.draw_colored_polygon(
 		PackedVector2Array([c + Vector2(-3.2, r_bezel - 1.5), c + Vector2(3.2, r_bezel - 1.5), c + Vector2(0.0, r_bezel + 4.5)]),
-		Color("d8a458cc")
+		Color("d8a458d0")
 	)
-	# Dark translucent glass medallion + hairline brass bezel
-	layer.draw_circle(c, r_bezel, Color("071222ea"))
-	layer.draw_arc(c, r_bezel, 0.0, TAU, 36, Color("d8a458b8"), 1.3, true)
+	# Warm espresso glass medallion + hairline antique brass bezel
+	layer.draw_circle(c, r_bezel, Color("21160ee8"))
+	layer.draw_arc(c, r_bezel, 0.0, TAU, 36, Color("d8a458d0"), 1.35, true)
 	# Recessed dim track ring
-	layer.draw_arc(c, r_arc, 0.0, TAU, 36, Color("294158b8"), 2.0, true)
+	layer.draw_arc(c, r_arc, 0.0, TAU, 36, Color("523b26c0"), 2.0, true)
 	# Crisp clockwise radial countdown arc (draining smoothly from 12 o'clock)
 	if ratio > 0.005:
 		var a0 := -PI * 0.5
@@ -114,6 +117,65 @@ static func _draw_delicate_countdown_ring(layer: Control, camp, v: Dictionary, c
 			layer.draw_circle(c + Vector2(0.0, 3.5), 1.35, Color("fff1b0"))
 
 
+static func _draw_keycap_e(layer: Control, center: Vector2, anim_t: float) -> void:
+	# Tactile 3D-beveled parchment-ivory keyboard [E] keycap floating cleanly above the nearby NPC.
+	var bob := sin(anim_t * 4.5) * 2.6 if Game.settings.motion else 0.0
+	var pulse := 0.5 + 0.5 * sin(anim_t * 4.5) if Game.settings.motion else 0.5
+	var press_depth := pow(maxf(0.0, sin(anim_t * 2.25)), 6.0) * 2.2 if Game.settings.motion else 0.0
+	var c := (center + Vector2(0.0, bob)).round()
+
+	# Soft warm golden breathing halo so the keycap reads clearly against any sky or biome
+	layer.draw_circle(c, 27.5, Color("ffd46e", 0.14 + 0.10 * pulse))
+	layer.draw_circle(c, 21.0, Color("ffe394", 0.18 + 0.12 * pulse))
+
+	# Subtle ground-facing shadow & downward brass pointer chevron toward NPC head
+	var cap_w := 34.0
+	var cap_h := 32.0
+	var base_rect := Rect2(c.x - cap_w * 0.5, c.y - cap_h * 0.5 + 1.0, cap_w, cap_h + 4.0)
+	layer.draw_style_box(UI.box(Color("140c065c"), Color.TRANSPARENT, 9, 0), Rect2(base_rect.position + Vector2(0.0, 3.0), base_rect.size))
+	var ptr_y := base_rect.end.y - 0.5
+	layer.draw_colored_polygon(
+		PackedVector2Array([Vector2(c.x - 4.8, ptr_y), Vector2(c.x + 4.8, ptr_y), Vector2(c.x, ptr_y + 5.5)]),
+		Color("3b2412")
+	)
+	layer.draw_colored_polygon(
+		PackedVector2Array([Vector2(c.x - 3.3, ptr_y - 0.5), Vector2(c.x + 3.3, ptr_y - 0.5), Vector2(c.x, ptr_y + 4.0)]),
+		Color("b07a42")
+	)
+
+	# 3D keycap base skirt (warm walnut-brass)
+	var skirt_st := UI.box(Color("82572d"), Color("2b1b0e"), 8, 2)
+	skirt_st.anti_aliasing = true
+	skirt_st.corner_detail = 6
+	layer.draw_style_box(skirt_st, base_rect)
+
+	# Top keycap face (parchment-ivory with animated press travel and sepia ink rim)
+	var face_rect := Rect2(c.x - cap_w * 0.5, c.y - cap_h * 0.5 - 2.0 + press_depth, cap_w, cap_h)
+	var face_bg := Color("f8ecd2").lerp(Color("fff6e2"), pulse * 0.45)
+	var face_rim := Color("4a2e16")
+	var face_st := UI.box(face_bg, face_rim, 8, 2)
+	face_st.anti_aliasing = true
+	face_st.corner_detail = 6
+	layer.draw_style_box(face_st, face_rect)
+
+	# Delicate inner bevel highlights (bright top rim + warm parchment bottom shade)
+	layer.draw_line(
+		Vector2(face_rect.position.x + 7.0, face_rect.position.y + 3.0),
+		Vector2(face_rect.end.x - 7.0, face_rect.position.y + 3.0),
+		Color("ffffffc8"), 1.5, true
+	)
+	layer.draw_line(
+		Vector2(face_rect.position.x + 6.0, face_rect.end.y - 3.0),
+		Vector2(face_rect.end.x - 6.0, face_rect.end.y - 3.0),
+		Color("cfb282a8"), 1.5, true
+	)
+
+	# Centered bold "E" glyph only (no extra caption or box!)
+	var baseline_y := face_rect.position.y + face_rect.size.y * 0.5 + 7.5
+	layer.draw_string(UI.FONT, Vector2(face_rect.position.x, baseline_y + 1.0), "E", UI.CENTER, face_rect.size.x, 21, Color("fffdf4a8"))
+	layer.draw_string(UI.FONT, Vector2(face_rect.position.x, baseline_y), "E", UI.CENTER, face_rect.size.x, 21, Color("2b1b0e"))
+
+
 static func render(camp) -> void:
 	var hud: Control = camp.hud
 	var s := Game.s
@@ -123,10 +185,11 @@ static func render(camp) -> void:
 	var Outfit = preload("res://game/core/outfit.gd")
 	var Meals = preload("res://game/core/shore_suppers.gd")
 
-	Ink.tint(hud, Rect2(0, 0, 1440, 128), Color("070f1ec8"))
-	Ink.tint(hud, Rect2(0, 622, 1440, 188), Color("060d1ce6"), true)
+	# Soft warm sepia edge framing so the outdoor world harmonizes with warm parchment HUD plates
+	Ink.tint(hud, Rect2(0, 0, 1440, 118), Color("1a120a74"))
+	Ink.tint(hud, Rect2(0, 630, 1440, 180), Color("1810098c"), true)
 
-	# 1. Native 1440x810 HD Delicate Overhead Countdown Rings & Arrival Bubbles (under top/bottom HUD chrome)
+	# 1. Native 1440x810 HD Delicate Overhead Countdown Rings, Animated [E] Keycap & Parchment Speech Bubbles
 	if is_instance_valid(camp.view):
 		var ring_layer := UI.layer(hud, UI.RECT)
 		ring_layer.name = "VisitorRings"
@@ -134,15 +197,38 @@ static func render(camp) -> void:
 			if not is_instance_valid(camp.view):
 				return
 			var seed_id: int = camp.view.scenery_seed()
+			var prompt_active: bool = (not camp.view.nearby.is_empty() and not is_instance_valid(camp.overlay) and not is_instance_valid(camp.dialogue_box))
+			var nearby_uid: String = str(camp.view.nearby.get("uid", "")) if prompt_active else ""
 			for v in camp.visitors_mgr.get("visitors", []):
 				var st := str(v.get("state", ""))
 				if st not in ["greet", "waiting"]:
+					continue
+				# Replace the countdown ring cleanly with the tactile [E] keycap while player stands next to this NPC
+				if prompt_active and not nearby_uid.is_empty() and str(v.get("uid", "")) == nearby_uid:
 					continue
 				var vx: float = camp.view._sx(float(v.x)) * 3.0
 				if vx < -40.0 or vx > 1480.0:
 					continue
 				var vy: float = (camp.view._gy(float(v.x), seed_id) - 43.0) * 3.0
 				_draw_delicate_countdown_ring(ring_layer, camp, v, Vector2(vx, vy))
+		)
+
+		var key_layer := UI.layer(hud, UI.RECT)
+		key_layer.name = "VisitorKeyPrompt"
+		key_layer.draw.connect(func():
+			if not is_instance_valid(camp.view):
+				return
+			if camp.view.nearby.is_empty() or is_instance_valid(camp.overlay) or is_instance_valid(camp.dialogue_box):
+				return
+			var v: Dictionary = camp.view.nearby
+			if str(v.get("state", "")) not in ["greet", "waiting"]:
+				return
+			var vx: float = camp.view._sx(float(v.x)) * 3.0
+			if vx < -40.0 or vx > 1480.0:
+				return
+			var seed_id: int = camp.view.scenery_seed()
+			var vy: float = (camp.view._gy(float(v.x), seed_id) - 43.0) * 3.0
+			_draw_keycap_e(key_layer, Vector2(vx, vy), float(camp.view.t))
 		)
 
 		var bubble_layer := UI.layer(hud, UI.RECT)
@@ -164,20 +250,25 @@ static func render(camp) -> void:
 				var txt := L10n.t(btxt)
 				var a := clampf(bt * 1.4, 0.0, 1.0)
 				var tw := UI.FONT.get_string_size(txt, 0, -1, 16).x
-				var bw := clampf(tw + 30.0, 148.0, 420.0)
+				var bw := clampf(tw + 32.0, 148.0, 460.0)
+				var bsz := L10n.fit(UI.FONT, txt, bw - 28.0, 16)
 				var bh := 36.0
 				var bx := clampf(vx - bw * 0.5, 18.0, 1422.0 - bw)
 				var by := vy - bh
-				var box := UI.box(Color(0.04, 0.08, 0.15, 0.92 * a), Color(0.84, 0.65, 0.36, 0.80 * a), 9, 2)
+				var paper_col := Color(0.97, 0.92, 0.82, 0.96 * a)
+				var rim_col := Color(0.42, 0.28, 0.15, 0.92 * a)
+				var box := UI.box(paper_col, rim_col, 9, 2)
 				box.anti_aliasing = true
 				box.corner_detail = 6
 				bubble_layer.draw_style_box(box, Rect2(bx, by, bw, bh))
 				var tx := clampf(vx, bx + 20.0, bx + bw - 20.0)
 				bubble_layer.draw_colored_polygon(
-					PackedVector2Array([Vector2(tx - 7.0, by + bh - 1.0), Vector2(tx + 7.0, by + bh - 1.0), Vector2(tx, by + bh + 8.0)]),
-					Color(0.04, 0.08, 0.15, 0.92 * a)
+					PackedVector2Array([Vector2(tx - 7.0, by + bh - 2.0), Vector2(tx + 7.0, by + bh - 2.0), Vector2(tx, by + bh + 8.0)]),
+					paper_col
 				)
-				bubble_layer.draw_string(UI.FONT, Vector2(bx + 14.0, by + 24.0), txt, HORIZONTAL_ALIGNMENT_CENTER, bw - 28.0, 16, Color(0.98, 0.95, 0.86, a))
+				bubble_layer.draw_line(Vector2(tx - 7.0, by + bh - 1.0), Vector2(tx, by + bh + 8.0), rim_col, 1.8, true)
+				bubble_layer.draw_line(Vector2(tx + 7.0, by + bh - 1.0), Vector2(tx, by + bh + 8.0), rim_col, 1.8, true)
+				bubble_layer.draw_string(UI.FONT, Vector2(bx + 14.0, by + 24.0), txt, HORIZONTAL_ALIGNMENT_CENTER, bw - 28.0, bsz, Color(0.17, 0.11, 0.06, a))
 		)
 
 	# 2. Top-Center Stylized Semi-Circular Day/Night Celestial Astrolabe (Pause / > / >>)
@@ -188,7 +279,7 @@ static func render(camp) -> void:
 	hud.add_child(dial)
 
 	# 3. Top-Left Captain & Atmosphere Plaque (Planet & Weather are pure non-clickable telemetry!)
-	Ink.backplate(hud, Rect2(18, 14, 412, 86), .90)
+	Ink.backplate(hud, Rect2(18, 14, 412, 86), .94)
 	var h: int = int(s.look)
 	var face := Ink.key(hud, Rect2(26, 20, 74, 74), camp.open_device.bind("chef"), "主厨机体  C", func(b: Button):
 		var c := b.size * 0.5
@@ -217,16 +308,16 @@ static func render(camp) -> void:
 	# Tucked Objective Ribbon directly below Top-Left Captain Plaque (routes to true goal screen!)
 	var next: Array = camp._goal()
 	var obj_w := clampf(UI.FONT.get_string_size(L10n.t(next[1]), 0, -1, 18).x + 68.0, 186.0, 344.0)
-	Ink.backplate(hud, Rect2(18, 108, obj_w, 44), .86, false)
+	Ink.backplate(hud, Rect2(18, 108, obj_w, 44), .92, false)
 	var target: Callable = camp.open_goal.bind(next)
 	Ink.link(hud, Rect2(26, 108, obj_w - 14, 44), next[0], next[1], target, next[2], Ink.Gold, 18).name = "GoalChip"
 	var chip_x := 26.0 + obj_w
 	if not s.quest.is_empty() and Game.count(s.quest.item) >= s.quest.qty and chip_x < 450.0:
-		Ink.backplate(hud, Rect2(chip_x, 108, 108, 44), .86, false)
+		Ink.backplate(hud, Rect2(chip_x, 108, 108, 44), .92, false)
 		Ink.link(hud, Rect2(chip_x + 8, 108, 94, 44), "journal", "可交付", camp.open_book.bind(4), Game.quest_text(), Ink.Aqua, 17).name = "QuestChip"
 
 	# 4. Top-Right Resource Ledger (read-only static counters, non-clickable!) + Manual & Gear Menu buttons
-	Ink.backplate(hud, Rect2(954, 14, 468, 68), .90)
+	Ink.backplate(hud, Rect2(954, 14, 468, 68), .94)
 	var ledger := UI.layer(hud, Rect2(954, 14, 344, 68))
 	ledger.name = "ResourceLedger"
 	var top := [["coin", str(s.credits)], ["star", str(s.rep)], ["fuel", "%d/%d" % [s.fuel, s.max_fuel]]]
@@ -239,24 +330,11 @@ static func render(camp) -> void:
 			UI.Cast.item(ledger, Vector2(bx + 18.0, 34.0), tab[0], 2.55)
 			Ink.text(ledger, Vector2(bx + 38.0, 42.0), tab[1], 22, Ink.White, rw[i] - 38.0)
 	)
-	UI.swatch(hud, Rect2(1300, 26, 1, 44), Color("d9a65848"))
+	UI.swatch(hud, Rect2(1300, 26, 1, 44), Color("8a664258"))
 	Ink.key(hud, Rect2(1310, 24, 48, 48), camp._manual, "随船手册  F1", _draw_mini_tool_btn.bind("book")).name = "ManualBtn"
 	Ink.key(hud, Rect2(1364, 24, 48, 48), camp._pause, "系统菜单  Esc", _draw_mini_tool_btn.bind("gear")).name = "MenuBtn"
 
-	# 5. Crisp Interaction Capsule above the Hero Console Deck when near a Visitor
-	if is_instance_valid(camp.view) and not camp.view.nearby.is_empty():
-		var prompt_txt := SurfaceWorld.prompt_for_visitor(camp.view.nearby)
-		if not prompt_txt.is_empty():
-			var pw := clampf(UI.FONT.get_string_size(prompt_txt, 0, -1, 19).x + 52.0, 232.0, 460.0)
-			var cue_btn := Ink.key(hud, Rect2(720.0 - pw * 0.5, 622, pw, 44), camp.interact_surface, prompt_txt, func(b: Button):
-				var hot := b.is_hovered()
-				var st := UI.box(Color("162c44f2") if hot else Color("0d1a2ce8"), Ink.Gold, 10, 1)
-				b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
-				Ink.text(b, Vector2(0, 29), prompt_txt, 19, Ink.Gold if hot else Ink.White, b.size.x, UI.CENTER, false)
-			)
-			cue_btn.name = "SurfacePrompt"
-
-	# 6. HERO STYLIZED BOTTOM COMMAND CONSOLE (Single-rim slate bar with clean borderless tiles!)
+	# 5. HERO STYLIZED BOTTOM COMMAND CONSOLE (Warm parchment dock with crisp station tiles)
 	var has_prot := Outfit.enabled(s)
 	var pending_comm := 0
 	if s.world.has("journey"):
@@ -285,7 +363,7 @@ static func render(camp) -> void:
 	dock_items.append({"name": "Explore", "icon": "compass", "label": "探索", "key": "M", "call": camp.open_device.bind("explore"), "tip": "探索与档案  M", "mark": explore_mark})
 
 	var dock_rect := Rect2(20, 678, 826, 118)
-	Ink.backplate(hud, dock_rect, .92)
+	Ink.backplate(hud, dock_rect, .95)
 	var count := dock_items.size()
 	var inner_pad := 14.0
 	var tile_gap := 10.0
@@ -296,46 +374,46 @@ static func render(camp) -> void:
 		var b := Ink.tile(hud, Rect2(tx, 691, tile_w, 92), item.icon, item.label, item.call, item.tip, 21)
 		b.name = item.name
 		b.mark = item.mark
-		Ink.label(b, str(item.key), Rect2(9, 4, 44, 20), 12, Color("d8b272a0"), HORIZONTAL_ALIGNMENT_LEFT)
+		Ink.label(b, str(item.key), Rect2(9, 4, 44, 20), 12, Ink.Fog, HORIZONTAL_ALIGNMENT_LEFT)
 
-	# 7. Matching Right Launch & Service Operations Console
+	# 6. Matching Right Launch & Service Operations Console
 	var ops_rect := Rect2(862, 678, 558, 118)
-	Ink.backplate(hud, ops_rect, .92)
+	Ink.backplate(hud, ops_rect, .95)
 	var open_label := "开店营业" if open_hour else "提前营业"
 	var open_tip := "夜宵开店营业  N\n" + terms if open_hour else "提前营业  N（收摊后直接结束今天）\n" + terms
 	if not s.evening:
 		var open_btn := Ink.key(hud, Rect2(880, 694, 212, 86), camp._open_restaurant_check, open_tip, func(b: Button):
 			var pressed := b.button_pressed
 			var hot := b.is_hovered()
-			var bg := Color("12323a") if pressed else (Color("215660") if hot else Color("174049"))
-			var rim := Color("8be4d2") if hot else Color("4a9f92")
+			var bg := Color("154841") if pressed else (Color("25766b") if hot else Color("1d5e55"))
+			var rim := Color("94ded0") if hot else Color("3e8276")
 			var st := UI.box(bg, rim, 10, 1, 1 if pressed else 2)
 			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
 			if not pressed:
-				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("9ef5e838"), 1.0)
+				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("b8f4e842"), 1.0)
 			var dy := 1.5 if pressed else 0.0
-			Ink.text(b, Vector2(10, 17 + dy), "N", 12, Color("96dfd0b8"), 42, HORIZONTAL_ALIGNMENT_LEFT, false)
+			Ink.text(b, Vector2(10, 17 + dy), "N", 12, Color("cdeee7cc"), 42, HORIZONTAL_ALIGNMENT_LEFT, false)
 			UI.Cast.item(b, Vector2(46, 46 + dy), "dinner", 2.95)
-			Ink.text(b, Vector2(68, 53 + dy), open_label, 22, Color("f2fbf8") if hot else Color("d8efe9"), 132, UI.CENTER, false)
+			Ink.text(b, Vector2(68, 53 + dy), open_label, 22, Color("ffffff") if hot else Color("fff6e2"), 132, UI.CENTER, false)
 		)
 		open_btn.name = "OpenShop"
-		UI.swatch(hud, Rect2(1102, 700, 1, 74), Color("d9a65848"))
+		UI.swatch(hud, Rect2(1102, 700, 1, 74), Color("8a664258"))
 		preload("res://game/screen/first_shift.gd").offer(camp)
 		var here_x := roundi(float(surf.player_x))
 		var dig_tip := "在当前位置（%d m）下井  Enter" % here_x
 		var dive_btn := Ink.key(hud, Rect2(1114, 694, 288, 86), camp._primary, dig_tip, func(b: Button):
 			var pressed := b.button_pressed
 			var hot := b.is_hovered()
-			var bg := Color("492c14") if pressed else (Color("764922") if hot else Color("5c3718"))
-			var rim := Color("f0c478") if hot else Color("c7934d")
+			var bg := Color("7e4017") if pressed else (Color("b9662c") if hot else Color("9f5422"))
+			var rim := Color("f8d486") if hot else Color("6e3916")
 			var st := UI.box(bg, rim, 10, 1, 1 if pressed else 2)
 			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
 			if not pressed:
-				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("ffe4ae40"), 1.0)
+				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("ffebc052"), 1.0)
 			var dy := 1.5 if pressed else 0.0
-			Ink.text(b, Vector2(10, 17 + dy), "Enter", 12, Color("ebd09eb8"), 54, HORIZONTAL_ALIGNMENT_LEFT, false)
+			Ink.text(b, Vector2(10, 17 + dy), "Enter", 12, Color("f5ddb4cc"), 54, HORIZONTAL_ALIGNMENT_LEFT, false)
 			UI.Cast.item(b, Vector2(56, 46 + dy), "drill", 3.15 if hot else 3.0)
-			Ink.text(b, Vector2(82, 54 + dy), "在此下井", 25, Color("fff8e8") if hot else Color("f3e2c2"), 186, UI.CENTER, false)
+			Ink.text(b, Vector2(82, 54 + dy), "在此下井", 25, Color("ffffff") if hot else Color("fff8e8"), 186, UI.CENTER, false)
 		)
 		dive_btn.name = "DiveBtn"
 	else:
@@ -344,15 +422,15 @@ static func render(camp) -> void:
 		var open_ev := Ink.key(hud, Rect2(882, 694, 518, 86), camp._primary, open_tip, func(b: Button):
 			var pressed := b.button_pressed
 			var hot := b.is_hovered()
-			var bg := Color("12323a") if pressed else (Color("215660") if hot else Color("174049"))
-			var rim := Color("8be4d2") if hot else Color("4a9f92")
+			var bg := Color("154841") if pressed else (Color("25766b") if hot else Color("1d5e55"))
+			var rim := Color("94ded0") if hot else Color("3e8276")
 			var st := UI.box(bg, rim, 10, 1, 1 if pressed else 2)
 			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
 			if not pressed:
-				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("9ef5e838"), 1.0)
+				b.draw_line(Vector2(12, 2), Vector2(b.size.x - 12, 2), Color("b8f4e842"), 1.0)
 			var dy := 1.5 if pressed else 0.0
-			Ink.text(b, Vector2(12, 17 + dy), "Enter", 12, Color("96dfd0b8"), 54, HORIZONTAL_ALIGNMENT_LEFT, false)
+			Ink.text(b, Vector2(12, 17 + dy), "Enter", 12, Color("cdeee7cc"), 54, HORIZONTAL_ALIGNMENT_LEFT, false)
 			UI.Cast.item(b, Vector2(174, 46 + dy), "dinner", 3.1)
-			Ink.text(b, Vector2(198, 54 + dy), act, 25, Color("f2fbf8") if hot else Color("d8efe9"), 200, UI.CENTER, false)
+			Ink.text(b, Vector2(198, 54 + dy), act, 25, Color("ffffff") if hot else Color("fff6e2"), 200, UI.CENTER, false)
 		)
 		open_ev.name = "OpenShop"

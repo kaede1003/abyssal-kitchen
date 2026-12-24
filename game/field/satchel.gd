@@ -685,7 +685,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if tabs.is_empty():
 		return
-	draw_rect(UI.RECT, Color("030818e5"))
+	draw_rect(UI.RECT, Color("160e07e5"))
 	draw_texture_rect(BAG, FABRIC, false)
 	# Crisp 8-frame bubbling cyan energy canister animation seamlessly aligned over field-kit.png lantern
 	var c_frame: Texture2D = CANISTER_FRAMES[posmod(floori(_anim_t * 7.5), CANISTER_FRAMES.size())]

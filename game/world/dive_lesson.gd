@@ -48,29 +48,29 @@ func tick(d,dt:float,battle:bool)->void:
 
 static func _key(c:CanvasItem,p:Vector2,text:String,lit:bool)->void:
 	var box:=Rect2(p-Vector2(17,17),Vector2(34,34))
-	Dial.cut(c,Rect2(box.position+Vector2.DOWN*3,box.size),Color("98512c") if lit else Color("386381"),6)
-	Dial.cut(c,box,Enamel.GOLD if lit else Color("c1ebff"),6)
+	Dial.cut(c,Rect2(box.position+Vector2.DOWN*3,box.size),Color("7d5830"),6)
+	Dial.cut(c,box,Color("f0c46c") if lit else Color("fbf2dc"),6)
 	c.draw_rect(Rect2(p-Vector2(11,16),Vector2(22,2)),Color("fffbe6"))
-	Dial.caption(c,p,text,23,Enamel.INK)
+	Dial.caption(c,p,text,23,Color("2b1b0e"))
 
 
 func home(c:Control,hot:bool,pressed:bool)->void:
 	var focus:bool=visible and step==Step.RETURN and Game.settings.hints
-	var rim:=Dial.CYAN if hot else Enamel.GOLD if focus else Enamel.BRASS
+	var rim:=Color("16695e") if hot else (Color("b06012") if focus else Enamel.BRASS_DIM)
 	var rect:=HOME
 	if pressed:rect.position.y+=2
 	var mid:=rect.get_center()
 	if focus:
 		var pulse:=.4+.14*sin(age*5.) if Game.settings.motion else .46
-		Dial.shadow(c,mid,rect.size+Vector2(108,62),Color(Enamel.BRASS,pulse))
-	var fill := Color("e6b04d") if focus and not hot else (Color("233750") if hot else Color("111f33e8"))
-	Dial.cut(c, Rect2(rect.position + Vector2(0, 2.5), rect.size), Color("03081490"), 9)
+		Dial.shadow(c,mid,rect.size+Vector2(108,62),Color("e3a545",pulse))
+	var fill := Color("e6b04d") if focus and not hot else (Color("f8eccbf5") if hot else Color("f4e6c7ee"))
+	Dial.cut(c, Rect2(rect.position + Vector2(0, 2.5), rect.size), Color("1a11097a"), 9)
 	Dial.cut(c, rect, rim, 8)
 	Dial.cut(c, rect.grow(-1.5), fill, 7)
 	var ship:=Vector2(rect.position.x+31,mid.y)
 	Cast.item(c,ship,"ship",4.1 if hot else 3.8)
 	var px:=L10n.fit(UI.FONT,L10n.t("返航"),111,c.figure_px(24))
-	Dial.readout(c,mid-Vector2(1,1),"返航",px,Color("1a110c") if focus and not hot else (Dial.WHITE if hot else Enamel.GOLD))
+	Dial.readout(c,mid-Vector2(1,1),"返航",px,Color("241307") if focus and not hot else (Color("16695e") if hot else Color("2b1b0e")))
 	_key(c,mid+Vector2(80,-1),"R",true)
 
 
@@ -94,9 +94,9 @@ func paint(c:Control)->void:
 	if brief:
 		_key(c,center+Vector2(-192,-1),"A",false)
 		_key(c,center+Vector2(-149,-1),"D",false)
-		Dial.readout(c,center+Vector2(-69,0),caption,L10n.fit(UI.FONT,L10n.t(caption),105,c.figure_px(20)))
+		Dial.readout(c,center+Vector2(-69,0),caption,L10n.fit(UI.FONT,L10n.t(caption),105,c.figure_px(20)),Color("2b1b0e"))
 		_key(c,center+Vector2(32,-1),"J",false)
-		Dial.readout(c,center+Vector2(134,0),"按住钻探",L10n.fit(UI.FONT,L10n.t("按住钻探"),149,c.figure_px(20)))
+		Dial.readout(c,center+Vector2(134,0),"按住钻探",L10n.fit(UI.FONT,L10n.t("按住钻探"),149,c.figure_px(20)),Color("2b1b0e"))
 	else:
 		Cast.item(c,center-Vector2(158,0),icon,3.1)
-		Dial.readout(c,center+Vector2(22,0),caption,L10n.fit(UI.FONT,L10n.t(caption),307,c.figure_px(21)),Dial.SEA if step==Step.CARGO else Dial.PAPER)
+		Dial.readout(c,center+Vector2(22,0),caption,L10n.fit(UI.FONT,L10n.t(caption),307,c.figure_px(21)),Color("16695e") if step==Step.CARGO else Color("2b1b0e"))

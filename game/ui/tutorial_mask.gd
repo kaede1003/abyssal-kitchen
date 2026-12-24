@@ -9,7 +9,7 @@ signal completed(skipped: bool)
 const UI = preload("res://game/ui/ui.gd")
 const Ink = preload("res://game/ui/breeze.gd")
 
-const BACKDROP := Color(0.03, 0.05, 0.09, 0.72)
+const BACKDROP := Color(0.08, 0.05, 0.02, 0.72)
 const CARD_SIZE := Vector2(468, 214)
 
 var steps: Array = []

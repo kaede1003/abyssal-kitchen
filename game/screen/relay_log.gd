@@ -47,16 +47,16 @@ static func station(camp)->void:
 	elif not s.evening:blurb+="\n在手记中点击已解锁的矿区即可前往。"
 	var area:=Rect2(546,626,348,61)
 	var b:=Ink.key(camp.hud,area,camp.open_device.bind("district"),blurb,func(c):
-		var edge:=Ink.Gold if c.is_hovered() else Color("607c87")
-		c.draw_style_box(UI.box(Color("071928ee"),edge,15,2),Rect2(2,1,344,57))
+		var edge:=Ink.Gold if c.is_hovered() else Color("7d5830")
+		c.draw_style_box(UI.box(Color("faf1dcf2"),edge,15,2),Rect2(2,1,344,57))
 		Ink.text(c,Vector2(68,38),named,22,Ink.White,112)
 		for k in 3:
-			c.draw_circle(Vector2(178+k*11,29),4.0,Ink.Gold if facts.tier>k else Color("475971"))
+			c.draw_circle(Vector2(178+k*11,29),4.0,Ink.Gold if facts.tier>k else Color("cbb48a"))
 		for i in 4:
 			var p:=Vector2(215+15*i,30)
-			c.draw_line(p+Vector2(0,6),p-Vector2(0,5+3*i),Ink.Aqua if facts.seats.size()>i else Color("47617b"),6)
+			c.draw_line(p+Vector2(0,6),p-Vector2(0,5+3*i),Ink.Aqua if facts.seats.size()>i else Color("cbb48a"),6)
 		if supper_ready:
-			c.draw_circle(Vector2(276,20),5.5,Color("ff994f44"))
+			c.draw_circle(Vector2(276,20),5.5,Color("e3a54555"))
 			c.draw_circle(Vector2(276,20),3.2,Ink.Gold)
 	)
 	b.name="Signal"

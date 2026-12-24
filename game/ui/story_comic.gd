@@ -242,11 +242,11 @@ func _panel_screen_rect(norm: Rect2) -> Rect2:
 
 
 func _draw() -> void:
-	# Cinema backdrop
-	draw_rect(UI.RECT, Color(0.03, 0.05, 0.09, 0.94))
+	# Warm sepia cinema backdrop
+	draw_rect(UI.RECT, Color(0.09, 0.06, 0.03, 0.92))
 
 	# Top chapter bar
-	Ink.console_frame(self, Rect2(140, 12, 1084, 52), 0.92, Ink.Aqua, Ink.Brass)
+	Ink.console_frame(self, Rect2(140, 12, 1084, 52), 0.94, Ink.Aqua, Ink.Brass)
 	Ink.text(self, Vector2(166, 46), str(_chapter.get("title", "")), 22, Ink.Gold, 660, HORIZONTAL_ALIGNMENT_LEFT)
 
 	var panels: Array = _chapter.get("panels", [])
@@ -255,31 +255,31 @@ func _draw() -> void:
 	for i in total:
 		var cx := 1096.0 + float(i) * 28.0
 		var cy := 38.0
-		var col := Ink.Gold if i == panel_index else (Ink.Aqua if i < panel_index else Color("3b526a"))
+		var col := Ink.Gold if i == panel_index else (Ink.Aqua if i < panel_index else Color("bda37b"))
 		draw_circle(Vector2(cx, cy), 6.5 if i == panel_index else 4.5, col)
 	Ink.text(self, Vector2(960, 45), "%d / %d" % [panel_index + 1, maxi(1, total)], 18, Ink.Fog, 110, UI.RIGHT)
 
-	# Outer brass border around comic page
+	# Outer parchment & brass border around comic page
 	var frame_r := PLATE_RECT.grow(8.0)
 	Ink.console_frame(self, frame_r, 0.96, Ink.Gold, Ink.Brass)
 
 	if _tex:
 		draw_texture_rect(_tex, PLATE_RECT, false)
 	else:
-		draw_rect(PLATE_RECT, Color("101b2e"))
+		draw_rect(PLATE_RECT, Color("23170d"))
 
 	# Sequential panel reveal shading & active panel golden spotlight
 	var ease_in := 1.0 - pow(1.0 - _reveal_t, 3.0)
 	for i in total:
 		var p_rect := _panel_screen_rect(panels[i].rect)
 		if i > panel_index:
-			draw_rect(p_rect, Color(0.03, 0.05, 0.09, 0.90))
-			draw_rect(p_rect, Color(0.45, 0.56, 0.68, 0.22), false, 1.5)
+			draw_rect(p_rect, Color(0.09, 0.06, 0.03, 0.90))
+			draw_rect(p_rect, Color(0.62, 0.48, 0.30, 0.30), false, 1.5)
 		elif i < panel_index:
-			draw_rect(p_rect, Color(0.03, 0.05, 0.09, 0.32))
+			draw_rect(p_rect, Color(0.09, 0.06, 0.03, 0.30))
 		else:
 			if ease_in < 1.0:
-				draw_rect(p_rect, Color(0.03, 0.05, 0.09, (1.0 - ease_in) * 0.82))
+				draw_rect(p_rect, Color(0.09, 0.06, 0.03, (1.0 - ease_in) * 0.82))
 			var pulse := 0.5 + 0.5 * sin(_clock * 4.2) if Game.settings.motion else 0.65
 			var rim_col := Color("ffd97d", 0.78 + 0.22 * pulse)
 			draw_rect(p_rect.grow(3.0), Color("ffd470", 0.18 * pulse), false, 6.0)

@@ -634,6 +634,217 @@
       "file": "game/core/game.gd",
       "must_contain": "L10n.t(\"成就解锁\") + \"   ·   \" + L10n.t(title)",
       "fix_pattern": "localize_achievement_toast_title"
+    },
+    {
+      "id": "R053",
+      "category": "ui",
+      "screen": "celestial_dial",
+      "title": "天象表盘暂停按钮点亮时保持双竖杠 || 不变箭头，且三枚底座严格同心对齐",
+      "source": "round4_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/ui/celestial_dial.gd",
+      "must_contain": "SOCKET_X_2X",
+      "must_not_contain": "if active:\n\t\tdraw_play_glyph",
+      "fix_pattern": "keep_pause_bars_and_align_dial_medallions"
+    },
+    {
+      "id": "R054",
+      "category": "gameplay",
+      "screen": "camp",
+      "title": "营地 NPC 禁止鼠标远程点击交互，必须走近按 E 触发对话",
+      "source": "round4_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/camp.gd",
+      "must_not_contain": "interact_visitor(clicked)",
+      "fix_pattern": "require_walkup_e_key_for_npc_interaction"
+    },
+    {
+      "id": "R055",
+      "category": "ui",
+      "screen": "camp_hud",
+      "title": "营地移除重复 [E] 对话悬浮框，改为 NPC 头顶简洁动态 [E] 键帽",
+      "source": "round4_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/ground_hud.gd",
+      "must_contain": "VisitorKeyPrompt",
+      "must_not_contain": "SurfacePrompt",
+      "fix_pattern": "replace_npc_hover_boxes_with_overhead_e_keycap"
+    },
+    {
+      "id": "R056",
+      "category": "ui",
+      "screen": "workshop_profile",
+      "title": "工坊角色页展示 4 章手绘地图进度条与双长条武器宝石槽并移除冗余面板",
+      "source": "round4_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_contain": "WeaponBar_main",
+      "must_not_contain": "ProtectionLink",
+      "fix_pattern": "streamline_character_profile_with_banners_and_weapon_bars"
+    },
+    {
+      "id": "R057",
+      "category": "ui",
+      "screen": "workshop_diner",
+      "title": "工坊餐厅页整合为飞船内部剖面图动画、未升级虚影与拉线配件按钮（满级隐藏进度格）",
+      "source": "round4_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_contain": "ship_interior_cutaway.png",
+      "fix_pattern": "integrate_ship_cutaway_blueprint_with_ghosts_and_callouts"
+    },
+    {
+      "id": "R058",
+      "category": "ui",
+      "screen": "workshop_warehouse",
+      "title": "工坊仓库仅展示已有物品（空位留白）并移除卖出按钮与底部补给栏",
+      "source": "round4_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_contain": "仓库暂无物资",
+      "must_not_contain": "TradeSell",
+      "fix_pattern": "warehouse_owned_only_grid_without_sell_or_consumables"
+    },
+    {
+      "id": "R059",
+      "category": "ui",
+      "screen": "life_support",
+      "title": "战备/遗迹调律界面移除图纸来源说明板块",
+      "source": "round4_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/life_support.gd",
+      "must_not_contain": "图纸来源",
+      "fix_pattern": "remove_blueprint_source_block"
+    },
+    {
+      "id": "R060",
+      "category": "ui",
+      "screen": "hangar",
+      "title": "飞船停机坪仅在有舱封时精简展示舱封名称与激活状态",
+      "source": "round4_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/field/hangar.gd",
+      "must_contain": "_seal_info",
+      "fix_pattern": "concise_hangar_cabin_seal_status"
+    },
+    {
+      "id": "R061",
+      "category": "ui",
+      "screen": "workshop_dock",
+      "title": "工坊船坞精简两栏布局：燃料格子配加号购买与缺料弹窗、修复并加满后黄钮变起飞",
+      "source": "round4_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_contain": "BuyFuelPlus",
+      "must_not_contain": "Refine_yeast",
+      "fix_pattern": "streamline_dock_fuel_cells_plus_modal_and_unified_launch"
+    },
+    {
+      "id": "R062",
+      "category": "visual",
+      "screen": "parchment_theme",
+      "title": "全界面统一手绘羊皮纸风格与高对比度深棕墨水自动描边保护",
+      "source": "round4_acceptance",
+      "check_type": "code_pattern",
+      "file": "game/ui/ui.gd",
+      "must_contain": "parchment_panel.png",
+      "fix_pattern": "unify_hand_drawn_parchment_ui_theme"
+    },
+    {
+      "id": "R063",
+      "category": "gameplay",
+      "screen": "sanctum_boss",
+      "title": "圣殿与野外 Boss 战配备热液供氧喷口与受伤破甲氧气泡，并保持深度养成挑战血量",
+      "source": "round5_natural_pacing",
+      "check_type": "code_pattern",
+      "file": "game/world/boss_oxygen.gd",
+      "must_contain": "boss_o2_bubble.png",
+      "regex_must_contain": "(?s)(?=.*boss_o2_vent\\.png)(?=.*nearest_bubble)(?=.*on_boss_damaged)",
+      "related_files": [
+        "game/world/dive_fauna.gd",
+        "game/world/gate_endurance.gd",
+        "game/screen/market.gd"
+      ],
+      "fix_pattern": "add_boss_arena_oxygen_vents_bubbles_and_depth_scaled_hp"
+    },
+    {
+      "id": "R064",
+      "category": "logic",
+      "screen": "strata_progression",
+      "title": "五层地层 30%–70% 分层探索度追踪与 6 阶段主线任务阶梯解锁抗压罩和牵引绳",
+      "source": "round5_natural_pacing",
+      "check_type": "code_pattern",
+      "file": "game/core/strata.gd",
+      "must_contain": "stratum_pct",
+      "regex_must_contain": "(?s)(?=.*record_seen)(?=.*target_pct)",
+      "related_files": [
+        "game/core/catalog.gd",
+        "game/core/commissions.gd",
+        "game/core/outfit.gd"
+      ],
+      "fix_pattern": "add_per_stratum_exploration_pacing_and_6_story_quests"
+    },
+    {
+      "id": "R065",
+      "category": "gameplay",
+      "screen": "depth_events",
+      "title": "易碎冰卵等深层挑战事件失败后无限原地重试零卡死，且深层抗压罩 Lv7 可经主线解锁",
+      "source": "round5_natural_pacing",
+      "check_type": "code_pattern",
+      "file": "game/world/depth_events.gd",
+      "must_contain": "cargo",
+      "regex_must_contain": "(?s)(?=.*task\\.stage\\s*=\\s*0)(?=.*_fail_counts)",
+      "regex_must_not_contain": "func _lose\\([^\\n]*\\n(?:\\t[^\\n]*\\n){0,8}\\t.*item\\.done\\s*=\\s*true",
+      "related_files": [
+        "game/core/inlays.gd"
+      ],
+      "fix_pattern": "make_fragile_depth_events_retry_safe_with_story_unlock"
+    },
+    {
+      "id": "R066",
+      "category": "gameplay",
+      "screen": "story_full_clear",
+      "title": "零作弊自然玩家 AI 支持 Boss 战主动拾取氧气泡、各层自然探索与真实宝石镶嵌组合",
+      "source": "round5_natural_pacing",
+      "check_type": "code_pattern",
+      "file": "tests/story_full_clear.gd",
+      "must_contain": "explore_stratum",
+      "regex_must_contain": "(?s)(?=.*boss_o2)(?=.*nearest_bubble)(?=.*Strata\\.stratum_pct)",
+      "fix_pattern": "natural_zero_cheat_ai_stratum_exploration_and_boss_o2"
+    },
+    {
+      "id": "R067",
+      "category": "stability",
+      "screen": "boss_oxygen",
+      "title": "Boss 供氧喷口与氧气泡 RNG 必须使用确定性种子，保证 .akrep 回放 100% 一致",
+      "source": "round5_replay_determinism",
+      "check_type": "code_pattern",
+      "file": "game/world/boss_oxygen.gd",
+      "must_contain": "_rng.seed",
+      "regex_must_not_contain": "randomize\\(",
+      "related_files": [
+        "game/world/dive_fauna.gd",
+        "game/world/free_guard.gd"
+      ],
+      "fix_pattern": "seed_boss_oxygen_rng_deterministically_for_replay"
+    },
+    {
+      "id": "R068",
+      "category": "gameplay",
+      "screen": "depth_events",
+      "title": "易碎冰卵改为真实重摔判定、3 格冰壳耐久（含缓冲无敌帧）、17–20 格冰桥与 ±44px 回井宽容",
+      "source": "round5_cargo_opt",
+      "check_type": "code_pattern",
+      "file": "game/world/depth_events.gd",
+      "must_contain": "CARGO_SHELL_MAX",
+      "regex_must_contain": "(?s)(?=.*CARGO_SHELL_GRACE)(?=.*fall_distance)(?=.*44\\.0)",
+      "regex_must_not_contain": "minf\\([^)]*task\\.low",
+      "related_files": [
+        "game/world/crosscut_paths.gd",
+        "game/world/depth_event_art.gd"
+      ],
+      "fix_pattern": "cargo_real_fall_3pip_shell_shorter_bridge_wider_shaft"
     }
   ]
 }
+
