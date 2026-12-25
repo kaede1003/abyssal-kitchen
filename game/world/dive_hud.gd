@@ -136,7 +136,7 @@ class SurveyTip extends Control:
 				var label := "遗失包" if cache.kind == "lost" else ("落果" if cache.kind=="fruit" else "物资箱")
 				return label + "   ·   E 拾取\n" + Game.cost_text(cache.items)
 		if Rect2(dive.actor - Vector2(10, 17), Vector2(20, 27)).has_point(p):
-			return "A / D 移动     空格跳跃\nJ / 左键 钻探     W / F 喷气上升 · R 返航"
+			return "A / D 移动     空格跳跃\nJ / 左键 钻探     按住 W 喷气上升 · R 返航"
 		for foe in dive.fauna.mobs:
 			var boss: bool = foe.kind == "boss"
 			if foe.has("field_boss"):
@@ -349,7 +349,7 @@ func _tooltips() -> void:
 	_regions.position.tooltip_text = sector_prefix + ("Tab / M  ·  洞穴图    %s" % horiz_label) + stratum_note + relay_note
 	_regions.minimap.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图" + stratum_note + relay_note
 	var m_scale := float(dive.Caverns.CONTINENT_METERS_PER_TILE if dive.cave.continental else 1)
-	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米%s\nW / F 喷气上升 · Space 跳跃 · R 返航 · 落地补充\n喷气 %d 级    剩余 %.2f 秒    满载 %.2f 秒" % [(dive.rope.length / 20.0) * m_scale, ceili((dive.rope.max_length / 20.0) * m_scale), relay_note, dive.jet_grade, dive.jet_fuel, dive.JET_CAPACITY]
+	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米%s\nW 喷气 · 空格跳跃 · R 返航 · 落地补充\n喷气 %d 级    剩余 %.2f 秒    满载 %.2f 秒" % [(dive.rope.length / 20.0) * m_scale, ceili((dive.rope.max_length / 20.0) * m_scale), relay_note, dive.jet_grade, dive.jet_fuel, dive.JET_CAPACITY]
 	var gun:Dictionary=dive.weapon_stats()
 	var values:="%d × %d"%[gun.power,gun.count] if gun.id=="scatter" and not gun.has("mode") else str(gun.power)
 	var extras:=PackedStringArray()

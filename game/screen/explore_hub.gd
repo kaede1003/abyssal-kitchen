@@ -158,7 +158,7 @@ func _collect()->Array[Dictionary]:
 		# Zone 2 (indices 4..8)
 		{
 			"zone":2,"id":"chapters","btn":"Hub_chapters","title":"深井章节","subtitle":("%d / %d 完成" % [ch_done, ch_total]) if has_journey else "探索主线解锁",
-			"icon":"compass","key":"F","tint":Ink.Aqua,"badge":"","alert":false,"enabled":has_journey,
+			"icon":"compass","key":"","tint":Ink.Aqua,"badge":"","alert":false,"enabled":has_journey,
 		},
 		{
 			"zone":2,"id":"wilds","btn":"Hub_wilds","title":"逐潮纪","subtitle":"潮汐生态志" if live_journey else "远航后解锁",
@@ -387,7 +387,7 @@ func _input(e:InputEvent)->void:
 	if _leaving or not is_visible_in_tree() or not e is InputEventKey or not e.pressed or e.echo:return
 	var code:Key=e.keycode
 	var shortcut_map:={
-		KEY_G:"book",KEY_H:"medals",KEY_M:"district",KEY_F:"chapters",
+		KEY_G:"book",KEY_H:"medals",KEY_M:"district",
 		KEY_P:"journey",KEY_Z:"field_build",KEY_8:"wilds",KEY_7:"reef",KEY_6:"life_support"
 	}
 	if shortcut_map.has(code):

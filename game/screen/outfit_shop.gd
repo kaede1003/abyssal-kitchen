@@ -95,9 +95,7 @@ func _process(dt: float) -> void:
 
 
 func key_pressed(code: Key) -> void:
-	if code==KEY_F and not lead.is_empty():
-		source_requested.emit(lead.index,lead.choice)
-	elif code==KEY_X and _can_switch():
+	if code==KEY_X and _can_switch():
 		_switch_recipe()
 	elif code in [KEY_UP,KEY_DOWN]:
 		var next := posmod(Outfit.IDS.find(selected)+(1 if code==KEY_DOWN else -1),Outfit.IDS.size())
@@ -155,7 +153,7 @@ func _refresh() -> void:
 	plate=UI.layer(frame,Rect2(414,103,510,476))
 	plate.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	plate.draw.connect(_instrument)
-	UI.tip(plate,DETAIL[selected]+("\n按住 F 喷气。" if selected=="jet" else ""))
+	UI.tip(plate,DETAIL[selected]+("\n按住 W 启动喷气背包。" if selected=="jet" else ""))
 	_ruler()
 	Dial.key(frame,"close",Rect2(1337,45,56,58),handle_back,"返回    Esc","","plain",1.22)
 	_order()
@@ -340,7 +338,7 @@ func _order() -> void:
 		if not lead.is_empty():
 			Ink.backplate(frame,Rect2(421,39,495,72),.92)
 			var station:String=lead.title+"  "+Game.cost_text(lead.useful)
-			var info:String=lead.method+"    F\n查看可达的材料来源，不会扣款或移动飞船。"
+			var info:String=lead.method+"\n点击查看可达的材料来源，不会扣款或移动飞船。"
 			L.link(frame,"Route",Rect2(446,43,462,61),"journal",station,
 				source_requested.emit.bind(lead.index,lead.choice),info,Ink.Aqua,20)
 	var ready:=Game.has(bill) and requirement.is_empty()

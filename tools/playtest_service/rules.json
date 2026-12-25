@@ -1392,6 +1392,212 @@
       "severity": "high",
       "title": "Night Diner uses unified parchment dock, sole CelestialDial speed control, click-to-accept orders, and timeout riots",
       "match": "Item 9:"
+    },
+    {
+      "id": "R101",
+      "category": "visual",
+      "screen": "hangar",
+      "title": "船坞起飞时气候防御柱固定锚定在地面停机坪 pad_pos，不随飞船升空，且通电按 1.5s 完整展开",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/field/hangar.gd",
+      "must_contain": "var pad_pos:=Vector2(512,foot)",
+      "regex_must_contain": "(?s)(?=.*Climate\\.Guard\\.new\\(\\)\\.paint\\(c,pad_pos)(?=.*_shield_phase)",
+      "fix_pattern": "anchor_hangar_climate_pylons_to_ground_pad_pos_and_smooth_deploy"
+    },
+    {
+      "id": "R102",
+      "category": "art",
+      "screen": "climate_guard",
+      "title": "气候防御柱采用 8 枚正式分件机械展开贴图与刚性裁切，禁止竖向拉伸变形",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/art/climate_guard.gd",
+      "must_contain": "BASE_FRONT_LIP_UV_Y",
+      "regex_must_contain": "(?s)(?=.*pylon_base_housing\\.png)(?=.*pylon_hatch_left\\.png)(?=.*pylon_mast_lower\\.png)(?=.*pylon_mast_upper\\.png)(?=.*pylon_lantern_head\\.png)(?=.*pylon_fin_left\\.png)",
+      "regex_must_not_contain": "lerpf\\(1\\.07,\\s*1\\.0",
+      "fix_pattern": "replace_pylon_stretch_with_5stage_rigid_mechanical_parts"
+    },
+    {
+      "id": "R103",
+      "category": "ui",
+      "screen": "hangar",
+      "title": "船坞与探索子页面标题图标与入口图标 1:1 一致（星港船坞采用 ship 图标）",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/field/hangar.gd",
+      "must_contain": "Cast.item(self,Vector2(98,49),\"ship\",3.7)",
+      "regex_must_not_contain": "Cast\\.item\\(self,Vector2\\(98,49\\),\"hangar\"",
+      "fix_pattern": "align_screen_header_icons_with_entry_icons"
+    },
+    {
+      "id": "R104",
+      "category": "animation",
+      "screen": "chef_live2d",
+      "title": "厨师招手骨骼从外侧后方肩部自然抬起且位于躯干围裙后层，杜绝肩关节盖在胸口围裙上",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/art/chef_live2d.gd",
+      "must_contain": "var sh_wave := torso_xf * Vector2(17.6, -23.8)",
+      "regex_must_not_contain": "torso_xf \\* Vector2\\(12\\.2,\\s*-24\\.2\\)",
+      "fix_pattern": "anchor_wave_far_shoulder_behind_torso_with_natural_elbow_flexion"
+    },
+    {
+      "id": "R105",
+      "category": "ui",
+      "screen": "workshop",
+      "title": "工坊探索度卡片移除章节前缀、任务计数与底部胶囊，配备独立 S3 晶窟 Banner 并统一唯一百分比口径",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_contain": "story_banner_s3_crystal.png",
+      "regex_must_contain": "func _story_banner_tex",
+      "regex_must_not_contain": "第一章 ·|第二章 ·|第三章 ·|第四章 ·|第五章 ·",
+      "fix_pattern": "clean_workshop_stratum_cards_unique_s3_banner_and_unified_pct"
+    },
+    {
+      "id": "R106",
+      "category": "ui",
+      "screen": "life_support",
+      "title": "战备页面移除顶部冗余槽位状态、星币计数与右侧卡片解锁条件说明",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/life_support.gd",
+      "regex_must_not_contain": "战备槽空闲|UnlockRequirement|解锁条件 ·|UI\\.icon\\(details,\"coin\"",
+      "fix_pattern": "remove_redundant_socket_credits_and_unlock_hint_in_battlekit"
+    },
+    {
+      "id": "R107",
+      "category": "ui",
+      "screen": "journey_log",
+      "title": "航录各页签启用严格探索发现门控 _is_discovered，未发现条目标题、深度、图标与详情一律隐藏为 ???",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/journey_log.gd",
+      "must_contain": "func _is_discovered(",
+      "regex_must_contain": "(?s)(?=.*_draw_mystery_badge)(?=.*\"\\?\\?\\?\")",
+      "fix_pattern": "gate_all_journey_log_entries_behind_exploration_discovery_mystery"
+    },
+    {
+      "id": "R108",
+      "category": "gameplay",
+      "screen": "expedition",
+      "title": "改键规范：W 直接启动喷气背包（支持地面起飞）、彻底取消 F 键功能、Space 专职跳跃",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/expedition.gd",
+      "regex_must_not_contain": "\\bKEY_F\\b",
+      "file_checks": [
+        {
+          "file": "game/screen/camp.gd",
+          "regex_must_not_contain": "\\bKEY_F\\b"
+        },
+        {
+          "file": "game/screen/outfit_shop.gd",
+          "regex_must_not_contain": "\\bKEY_F\\b"
+        },
+        {
+          "file": "game/main.gd",
+          "must_contain": "W 键喷气背包"
+        }
+      ],
+      "fix_pattern": "bind_w_to_jetpack_space_to_jump_and_cancel_f_key"
+    },
+    {
+      "id": "R109",
+      "category": "ui",
+      "screen": "camp",
+      "title": "返航结算弹窗添加右上角关闭 X 按钮（CloseHaul）并移除左下角地表整备按钮，同时移除时钟旁风向标",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/camp.gd",
+      "must_contain": "CloseHaul",
+      "regex_must_not_contain": "\"地表整备\"",
+      "file_checks": [
+        {
+          "file": "game/screen/sky_meter.gd",
+          "regex_must_not_contain": "_windsock"
+        }
+      ],
+      "fix_pattern": "add_debrief_close_x_remove_surface_prep_and_sky_windsock"
+    },
+    {
+      "id": "R110",
+      "category": "logic",
+      "screen": "dinner",
+      "title": "彻底移除客人留座（常客簿/留席）功能，营地访客与晚市不再出现留座入口与强制排座",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/visitor_dialog.gd",
+      "regex_must_not_contain": "VISITOR_REGULAR|今晚留席|为 TA 留席|Regular_",
+      "file_checks": [
+        {
+          "file": "game/food/dinner.gd",
+          "regex_must_not_contain": "regular_book\\.gd|var guestbook"
+        },
+        {
+          "file": "game/food/shift.gd",
+          "regex_must_not_contain": "Regulars\\.seat\\("
+        },
+        {
+          "file": "game/screen/camp.gd",
+          "regex_must_not_contain": "\"guestbook\""
+        }
+      ],
+      "fix_pattern": "remove_guest_seat_reservation_across_camp_visitor_and_diner"
+    },
+    {
+      "id": "R111",
+      "category": "build",
+      "screen": "export",
+      "title": "Windows 导出自动执行 SHA-256 Authenticode 代码签名（sign_windows.sh）并纳入 check_exports.py PE 验签",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "tools/export.sh",
+      "must_contain": "sign_windows.sh",
+      "file_checks": [
+        {
+          "file": "tools/check_exports.py",
+          "must_contain": "check_pe64_authenticode"
+        }
+      ],
+      "fix_pattern": "integrate_osslsigncode_authenticode_signing_and_verification"
+    },
+    {
+      "id": "R112",
+      "category": "art",
+      "screen": "splash",
+      "title": "接入适配《深渊厨房》的太初坊（PRIMORA STUDIO）五层手绘开场 Splash 并在 main.gd 正常启动播放",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/splash.gd",
+      "must_contain": "primora_emblem.png",
+      "regex_must_contain": "(?s)(?=.*primora_bg_parchment\\.png)(?=.*primora_calligraphy\\.png)(?=.*primora_seal\\.png)(?=.*PRIMORA)",
+      "file_checks": [
+        {
+          "file": "game/main.gd",
+          "must_contain": "\"splash\":\"res://game/screen/splash.gd\""
+        }
+      ],
+      "fix_pattern": "integrate_primora_studio_abyssal_splash_into_boot_flow"
+    },
+    {
+      "id": "R113",
+      "category": "logic",
+      "screen": "settings",
+      "title": "游戏设置与屏幕分辨率跨重启可靠保存与恢复（兼容 Windows 任务栏 usable_rect 与启动延后窗口同步）",
+      "source": "round10_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/core/game.gd",
+      "must_contain": "func resolve_window_size(",
+      "regex_must_contain": "(?s)(?=.*window_choices_for_screen)(?=.*window_height)(?=.*_sync_window_rect)",
+      "file_checks": [
+        {
+          "file": "game/ui/menu.gd",
+          "must_contain": "window_height"
+        }
+      ],
+      "fix_pattern": "fix_settings_and_resolution_persistence_across_windows_restarts"
     }
   ]
 }

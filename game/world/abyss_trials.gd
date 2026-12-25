@@ -11,10 +11,10 @@ const X:=[40,-80,60,-100]
 const Y:=[61,80,127,179]
 const TITLES:=["逆潮泵井","驳船拦截","断层缝针","鲸落航道"]
 const HINTS:=[
-	"收绳穿过青阀，下落穿过金阀。第二次上行用喷气给涡轮增压。再打开两侧泄压阀。",
+	"按住 W 喷气穿过青阀，下落穿过金阀。第二次上行继续用喷气给涡轮增压。再打开两侧泄压阀。",
 	"移入光圈，沿虚线用脉冲枪射爆红雷。上下交替，再搜救两舱货物。",
 	"在井道两侧寻找金楔。移动到同一高度，朝楔子水平钻进。顺着裂纹找三枚缝合芯。",
-	"沿绳护送幼鲸上浮。紫色水母带调暗引路灯，青色藻带开灯，沿途停火，寻找两处鲸歌珊瑚。"]
+	"沿井道护送幼鲸上浮。紫色水母带调暗引路灯，青色藻带开灯，沿途停火，寻找两处鲸歌珊瑚。"]
 const NOTES:=[
 	"井底的积水退去。远岸渡口又响起了汽笛。",
 	"驳船卸下最后一批补给。船上只剩一封寄给主厨的信。",
@@ -201,7 +201,7 @@ func prompt()->String:
 		if current.id=="whale":caption+=" · 低照" if dark() else " · 明灯"
 		return caption+"  ·  "+locator
 	match current.id:
-		"bellows":return ["收绳穿青阀","下落穿金阀","喷气穿青阀","回落至泵井"][task.stage]
+		"bellows":return ["喷气穿青阀","下落穿金阀","喷气增压穿青阀","回落至泵井"][task.stage]
 		"skiff":return "光圈内向下射击" if task.stage==1 else "光圈内向上射击"
 		"seam":return "向右钻入金楔" if side()==1 else "向左钻入金楔"
 		"whale":return "紫潮  ·  引路灯调暗" if dark() else "青藻  ·  引路灯调亮"
@@ -210,10 +210,10 @@ func prompt()->String:
 
 func _control()->String:
 	match current.id:
-		"bellows":return "W 收绳  ·  F 喷气"
+		"bellows":return "W 喷气上升  ·  空格跳跃"
 		"skiff":return "右键瞄准射击  ·  使用主射法"
 		"seam":return "按住左键对准金楔"
-		"whale":return "L 切换引路灯  ·  W 收绳"
+		"whale":return "L 切换引路灯  ·  W 喷气上升"
 	return ""
 
 
@@ -326,7 +326,7 @@ func tick(d,dt:float)->void:
 	if current.id=="bellows":
 		if not _in_range(d,marker(),17.):return
 		match task.stage:
-			0:if d.climbing:_pass(d,marker())
+			0:if d.climbing or (d.suspended and d.vel.y<0) or d.vel.y< -12.:_pass(d,marker())
 			2:if d.suspended and d.vel.y<0:_pass(d,marker())
 			_:if not d.climbing and d.vel.y>16:_pass(d,marker())
 	elif current.id=="whale":

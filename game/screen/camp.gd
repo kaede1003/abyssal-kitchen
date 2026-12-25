@@ -424,10 +424,6 @@ func _mount_device(which: String, opts: Dictionary = {}) -> void:
 		if not Game.Research.available(Game.s): return
 		overlay = preload("res://game/screen/research_board.gd").new()
 		overlay.closed.connect(close_modal)
-	elif which == "guestbook":
-		if not Game.s.world.has("continent"): return
-		overlay = preload("res://game/food/regular_book.gd").new()
-		overlay.closed.connect(close_modal)
 	elif which == "life_support":
 		if not Game.s.world.get("journey", false): return
 		overlay = preload("res://game/screen/life_support.gd").new()
@@ -742,8 +738,9 @@ func _debrief() -> void:
 	var p := UI.layer(overlay, Rect2(240, 118, 960, 574))
 	Ink.backplate(p, Rect2(Vector2.ZERO, p.size), .94)
 	UI.icon(p, "heart" if data.dead else "pack", Vector2(64, 58), 4)
-	UI.label(p, "克隆舱已激活" if data.dead else "返航清单", Rect2(108, 25, 480, 60), 31, Ink.Pink if data.dead else Ink.Aqua)
-	UI.label(p, "本次最深  %d 米" % Game.depth_meters(int(data.depth)), Rect2(640, 38, 278, 40), 21, Ink.Fog, UI.RIGHT)
+	UI.label(p, "克隆舱已激活" if data.dead else "返航清单", Rect2(108, 25, 450, 60), 31, Ink.Pink if data.dead else Ink.Aqua)
+	UI.label(p, "本次最深  %d 米" % Game.depth_meters(int(data.depth)), Rect2(576, 38, 296, 40), 21, Ink.Fog, UI.RIGHT)
+	Instruments.key(p, "close", Rect2(890, 22, 52, 54), close_modal, "关闭    Esc", "", "plain", 1.15).name = "CloseHaul"
 	UI.swatch(p, Rect2(38, 106, 884, 2), Color("8b67405c"))
 	if data.dead:
 		var lost: Array = Game.s.world.get("lost", [])
@@ -820,7 +817,6 @@ func _debrief() -> void:
 			note_tip = "\n".join(notes) + "\n" + note_text if names.size() > 3 else "\n".join(notes)
 		var strip := UI.label(p, note_text, Rect2(42, 422, 876, 34), 18, note_col)
 		UI.tip(strip, note_tip)
-	Ink.link(p, Rect2(64, 470, 273, 76), "repair", "地表整备", close_modal, "返回地表  Esc", Ink.White, 24)
 	Ink.main(p, Rect2(618, 472, 286, 72), "dinner", "开店营业", Game.start_dinner, "开店营业  Enter")
 
 func handle_back() -> bool:
@@ -881,7 +877,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		open_book(code - KEY_1)
 		return
 	match code:
-		KEY_SPACE, KEY_W, KEY_UP:
+		KEY_SPACE:
 			if vp: vp.set_input_as_handled()
 			jump_surface()
 		KEY_ENTER:
@@ -893,9 +889,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_E:
 			if vp: vp.set_input_as_handled()
 			interact_surface()
-		KEY_F:
-			if vp: vp.set_input_as_handled()
-			open_device("chapters")
 		KEY_M:
 			if vp: vp.set_input_as_handled()
 			open_device("district")
@@ -923,9 +916,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_T:
 			if vp: vp.set_input_as_handled()
 			open_device("research")
-		KEY_J:
-			if vp: vp.set_input_as_handled()
-			open_device("guestbook")
 		KEY_U:
 			if vp: vp.set_input_as_handled()
 			open_device("protection")

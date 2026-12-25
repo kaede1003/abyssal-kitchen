@@ -611,8 +611,8 @@ func _act_01_boot_and_onboarding() -> void:
 		await _close_camp_overlay(camp)
 	await _handle_camp_overlays(camp)
 
-	# Starport Guide (KEY_G), Chapter Book (KEY_F), Medals (KEY_H)
-	for tour_pair in [[KEY_G, "guide"], [KEY_F, "chapters"], [KEY_H, "medals"]]:
+	# Starport Guide (KEY_G), Chapter Book (KEY_W), Medals (KEY_H)
+	for tour_pair in [[KEY_G, "guide"], [KEY_H, "medals"]]:
 		await _tap(tour_pair[0] as Key, 2, 8)
 		if is_instance_valid(camp.overlay):
 			await _close_camp_overlay(camp)
@@ -775,7 +775,7 @@ func _handle_camp_overlays(camp: Control) -> void:
 		var mid := str(camp.modal_id)
 		if mid == "haul":
 			await _frames(5)
-			var btn_ground := _find_button_text(camp.overlay, "地表整备")
+			var btn_ground := _find_by_name(camp.overlay, "CloseHaul")
 			if btn_ground != null:
 				await _click_node(btn_ground, 8)
 			else:
@@ -2569,7 +2569,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 			if cur_cell.y < exp.cave.vault.y - 2:
 				var dx_v: float = exp.center_of(exp.cave.vault).x - exp.actor.x
 				_set_key(KEY_W, false)
-				_set_key(KEY_F, false)
+				_set_key(KEY_W, false)
 				_set_key(KEY_K, false)
 				_set_key(KEY_A, dx_v < -6.0)
 				_set_key(KEY_D, dx_v > 6.0)
@@ -2614,7 +2614,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 					_set_key(KEY_S, false)
 					_set_key(KEY_A, flee_dir < 0 and d_mark < 48.0)
 					_set_key(KEY_D, flee_dir > 0 and d_mark < 48.0)
-					_set_key(KEY_F, d_mark < 38.0 and exp.jet_fuel > 0.15)
+					_set_key(KEY_W, d_mark < 38.0 and exp.jet_fuel > 0.15)
 					await _frames(1)
 					continue
 
@@ -2638,7 +2638,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 						_set_key(KEY_A, flee_p < 0)
 						_set_key(KEY_D, flee_p > 0)
 						_set_key(KEY_K, true)
-						_set_key(KEY_F, exp.jet_fuel > 0.18)
+						_set_key(KEY_W, exp.jet_fuel > 0.18)
 						await _frames(1)
 						continue
 
@@ -2666,8 +2666,8 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 					# Naturally steer toward Boss-dropped / hydrothermal vent O2 bubble while continuing to fire!
 					var bdx: float = b_pt.x - exp.actor.x
 					var bdy: float = b_pt.y - exp.actor.y
-					if bool(_held_keys.get(KEY_F, false)) and (not bool(exp.jet_held) or float(exp.jet_fuel) <= 0.02):
-						_set_key(KEY_F, false)
+					if bool(_held_keys.get(KEY_W, false)) and (not bool(exp.jet_held) or float(exp.jet_fuel) <= 0.02):
+						_set_key(KEY_W, false)
 					_set_key(KEY_J, false)
 					_set_key(KEY_S, false)
 					_set_key(KEY_W, false)
@@ -2676,7 +2676,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 					_set_key(KEY_K, true)
 					var need_rise: bool = bdy < -14.0
 					var can_jet: bool = need_rise and Outfit.level(Game.s, "jet") > 0 and ((bool(exp.jet_held) and float(exp.jet_fuel) > 0.04) or float(exp.jet_fuel) >= 0.22)
-					_set_key(KEY_F, can_jet)
+					_set_key(KEY_W, can_jet)
 					if need_rise and exp.grounded and absf(bdx) < 36.0:
 						_set_key(KEY_SPACE, true)
 						await _frames(2)
@@ -2696,8 +2696,8 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 					if exp.cave.solid(cur_cell.x + strafe_dir, cur_cell.y):
 						strafe_dir = -strafe_dir
 
-				if bool(_held_keys.get(KEY_F, false)) and (not bool(exp.jet_held) or float(exp.jet_fuel) <= 0.02):
-					_set_key(KEY_F, false)
+				if bool(_held_keys.get(KEY_W, false)) and (not bool(exp.jet_held) or float(exp.jet_fuel) <= 0.02):
+					_set_key(KEY_W, false)
 				_set_key(KEY_J, false)
 				_set_key(KEY_S, false)
 				_set_key(KEY_W, false)
@@ -2706,7 +2706,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 				_set_key(KEY_K, true)
 				# Jump / brief jet over horizontal sweeps or ground spikes!
 				var boss_charging := str(m.get("state", "")) in ["charge", "strike"]
-				_set_key(KEY_F, boss_charging and exp.jet_fuel > 0.2 and (tick_count % 24) < 12)
+				_set_key(KEY_W, boss_charging and exp.jet_fuel > 0.2 and (tick_count % 24) < 12)
 				if (tick_count % 36) == 0 and exp.grounded:
 					_set_key(KEY_SPACE, true)
 					await _frames(2)
@@ -2757,7 +2757,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 					_set_key(KEY_S, false)
 					_set_key(KEY_J, false)
 					_set_key(KEY_K, false)
-					_set_key(KEY_F, false)
+					_set_key(KEY_W, false)
 					_set_key(KEY_W, true)
 					await _frames(2)
 					continue
@@ -2799,7 +2799,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 						var dx0: float = exp.lifeboat.anchor.x - exp.actor.x
 						_set_key(KEY_J, false)
 						_set_key(KEY_K, false)
-						_set_key(KEY_F, false)
+						_set_key(KEY_W, false)
 						_set_key(KEY_S, false)
 						_set_key(KEY_A, dx0 < -5.0)
 						_set_key(KEY_D, dx0 > 5.0)
@@ -2824,8 +2824,8 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 							])
 							recall_requested = true
 							continue
-						if bool(_held_keys.get(KEY_F, false)) and (not bool(exp.jet_held) or float(exp.jet_fuel) <= 0.02):
-							_set_key(KEY_F, false)
+						if bool(_held_keys.get(KEY_W, false)) and (not bool(exp.jet_held) or float(exp.jet_fuel) <= 0.02):
+							_set_key(KEY_W, false)
 						var dx: float = exp.lifeboat.anchor.x - exp.actor.x
 						var dy_from_anchor: float = exp.actor.y - exp.lifeboat.anchor.y
 						var jet_cap: float = maxf(0.64, float(exp.JET_CAPACITY))
@@ -2833,7 +2833,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 							# Stage 0: Ensure jet_fuel >= 0.25 BEFORE winching up! Release W/F to touch ground & recharge!
 							if float(exp.jet_fuel) < 0.25:
 								_set_key(KEY_W, false)
-								_set_key(KEY_F, false)
+								_set_key(KEY_W, false)
 								_set_key(KEY_S, false)
 								_set_key(KEY_J, false)
 								_set_key(KEY_A, dx < -6.0)
@@ -2844,7 +2844,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 							if dy_from_anchor > -42.0:
 								var prev_k: Vector2 = exp.rope.bends.back() if not exp.rope.bends.is_empty() else exp.rope.anchor
 								if prev_k.y < exp.lifeboat.anchor.y - 36.0 and absf(prev_k.x - exp.lifeboat.anchor.x) < 100.0:
-									_set_key(KEY_F, false)
+									_set_key(KEY_W, false)
 									_set_key(KEY_S, false)
 									_set_key(KEY_J, false)
 									_set_key(KEY_A, dx < -6.0)
@@ -2857,7 +2857,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 									_set_key(KEY_J, false)
 									_set_key(KEY_A, dx < -4.0)
 									_set_key(KEY_D, dx > 4.0)
-									_set_key(KEY_F, ready_fly)
+									_set_key(KEY_W, ready_fly)
 								await _frames(1)
 								continue
 							else:
@@ -2867,12 +2867,12 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 								_set_key(KEY_J, false)
 								_set_key(KEY_A, dx < -4.0)
 								_set_key(KEY_D, dx > 4.0)
-								_set_key(KEY_F, true)
+								_set_key(KEY_W, true)
 								await _frames(1)
 								continue
 						elif exp.grounded and dy_from_anchor >= -12.0:
 							# Missed hatch on drop and landed below -> winch back up to drop through cleanly!
-							_set_key(KEY_F, false)
+							_set_key(KEY_W, false)
 							_set_key(KEY_S, false)
 							_set_key(KEY_J, false)
 							_set_key(KEY_A, dx < -4.0)
@@ -2883,7 +2883,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 							continue
 						else:
 							# Lifted! Release W & F and fall straight down through hatch (vel.y > 22 -> rescue!)
-							_set_key(KEY_F, false)
+							_set_key(KEY_W, false)
 							_set_key(KEY_W, false)
 							_set_key(KEY_J, false)
 							_set_key(KEY_A, dx < -3.0)
@@ -2919,7 +2919,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 							var dx_l: float = exp.lifeboat.anchor.x - exp.actor.x
 							_set_key(KEY_J, false)
 							_set_key(KEY_K, false)
-							_set_key(KEY_F, false)
+							_set_key(KEY_W, false)
 							_set_key(KEY_A, dx_l < -4.0)
 							_set_key(KEY_D, dx_l > 4.0)
 							_set_key(KEY_W, exp.actor.y > exp.lifeboat.anchor.y + 4.0)
@@ -2953,7 +2953,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 						if absf(dx) > 4.0:
 							_set_key(KEY_J, false)
 							_set_key(KEY_K, false)
-							_set_key(KEY_F, false)
+							_set_key(KEY_W, false)
 							_set_key(KEY_S, false)
 							_set_key(KEY_W, hold_w)
 							_set_key(KEY_A, dx < 0.0)
@@ -2965,7 +2965,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 						_set_key(KEY_J, false)
 						_set_key(KEY_K, false)
 						_set_key(KEY_S, false)
-						_set_key(KEY_F, false)
+						_set_key(KEY_W, false)
 						_set_key(KEY_W, hold_w)
 						if str(Game.s.weapon) != "pulse":
 							await _tap(KEY_Q, 2, 6)
@@ -3033,7 +3033,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 							_set_key(KEY_A, dx_fl < -4.0)
 							_set_key(KEY_D, dx_fl > 4.0)
 							_set_key(KEY_W, need_up and rope_ov)
-							_set_key(KEY_F, need_up and not rope_ov and float(exp.jet_fuel) > 0.15)
+							_set_key(KEY_W, need_up and not rope_ov and float(exp.jet_fuel) > 0.15)
 							_set_key(KEY_S, exp.actor.y < p_flower.y - 14.0)
 							await _frames(1)
 						else:
@@ -3045,7 +3045,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 						_set_key(KEY_J, false)
 						_set_key(KEY_K, false)
 						_set_key(KEY_S, false)
-						_set_key(KEY_F, false)
+						_set_key(KEY_W, false)
 						var open_r: bool = not exp.cave.solid(cur_cell.x + 1, cur_cell.y)
 						var open_l: bool = not exp.cave.solid(cur_cell.x - 1, cur_cell.y)
 						if open_r and not exp.cave.solid(cur_cell.x + 2, cur_cell.y):
@@ -3094,7 +3094,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 						var dx_fg: float = p_forge.x - exp.actor.x
 						_set_key(KEY_J, false)
 						_set_key(KEY_K, false)
-						_set_key(KEY_F, false)
+						_set_key(KEY_W, false)
 						_set_key(KEY_A, dx_fg < -4.0)
 						_set_key(KEY_D, dx_fg > 4.0)
 						_set_key(KEY_W, exp.actor.y > p_forge.y + 10.0)
@@ -3162,7 +3162,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 							_set_key(KEY_K, false)
 							_set_key(KEY_S, dy_r > 8.0)
 							_set_key(KEY_W, dy_r < -6.0)
-							_set_key(KEY_F, not exp.grounded and dy_r < -2.0 and float(exp.jet_fuel) > 0.06)
+							_set_key(KEY_W, not exp.grounded and dy_r < -2.0 and float(exp.jet_fuel) > 0.06)
 							_set_key(KEY_A, dir_r < 0)
 							_set_key(KEY_D, dir_r > 0)
 							_set_key(KEY_J, true)
@@ -3172,7 +3172,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 							var dx_r: float = rem_pt.x - exp.actor.x
 							_set_key(KEY_J, false)
 							_set_key(KEY_K, false)
-							_set_key(KEY_F, false)
+							_set_key(KEY_W, false)
 							_set_key(KEY_S, false)
 							_set_key(KEY_A, dx_r < -4.0)
 							_set_key(KEY_D, dx_r > 4.0)
@@ -3196,14 +3196,14 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 								_set_key(KEY_A, dir_h < 0)
 								_set_key(KEY_D, dir_h > 0)
 								_set_key(KEY_W, exp.rope.bends.is_empty() or absf(exp.rope.bends.back().x - exp.actor.x) < 120.0)
-								_set_key(KEY_F, Outfit.level(Game.s, "jet") > 0 and float(exp.jet_fuel) > 0.06)
+								_set_key(KEY_W, Outfit.level(Game.s, "jet") > 0 and float(exp.jet_fuel) > 0.06)
 								await _frames(1)
 								continue
 							# Otherwise let A* + _steer_to_cell guide cleanly across ledges/pits back to nav_goal (hub)!
 						else:
 							# At shaft! Check ceiling above, drill up if solid, otherwise winch UP with W!
 							_set_key(KEY_K, false)
-							_set_key(KEY_F, false)
+							_set_key(KEY_W, false)
 							_set_key(KEY_S, false)
 							_set_key(KEY_A, dx < -6.0)
 							_set_key(KEY_D, dx > 6.0)
@@ -3267,7 +3267,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 									_set_key(KEY_K, false)
 									_set_key(KEY_S, dy_l > 8.0)
 									_set_key(KEY_W, dy_l < -6.0)
-									_set_key(KEY_F, not exp.grounded and dy_l < -2.0 and float(exp.jet_fuel) > 0.06)
+									_set_key(KEY_W, not exp.grounded and dy_l < -2.0 and float(exp.jet_fuel) > 0.06)
 									_set_key(KEY_A, dir_l < 0)
 									_set_key(KEY_D, dir_l > 0)
 									_set_key(KEY_J, true)
@@ -3369,7 +3369,7 @@ func _execute_dive(camp: Control, mission: Dictionary) -> void:
 							_set_key(KEY_W, false)
 							_set_key(KEY_S, false)
 							_set_key(KEY_K, false)
-							_set_key(KEY_F, false)
+							_set_key(KEY_W, false)
 							_set_key(KEY_D, dir_drill > 0)
 							_set_key(KEY_A, dir_drill < 0)
 							_set_key(KEY_J, true)
@@ -3893,14 +3893,14 @@ func _step_mob_combat(exp: Control, m: Dictionary) -> void:
 			# Close in slightly
 			move_dir = 1 if dx >= 0.0 else -1
 
-	if bool(_held_keys.get(KEY_F, false)) and (not bool(exp.jet_held) or float(exp.jet_fuel) <= 0.02):
-		_set_key(KEY_F, false)
+	if bool(_held_keys.get(KEY_W, false)) and (not bool(exp.jet_held) or float(exp.jet_fuel) <= 0.02):
+		_set_key(KEY_W, false)
 	_set_key(KEY_J, false)
 	_set_key(KEY_W, false)
 	_set_key(KEY_S, want_sink)
 	_set_key(KEY_A, move_dir < 0)
 	_set_key(KEY_D, move_dir > 0)
-	_set_key(KEY_F, want_jet)
+	_set_key(KEY_W, want_jet)
 	_set_key(KEY_K, true)
 	if want_jump:
 		_set_key(KEY_SPACE, true)
@@ -3917,7 +3917,7 @@ func _steer_toward_point(exp: Control, pt: Vector2, drill_if_blocked := true) ->
 	_set_key(KEY_K, false)
 	_set_key(KEY_W, false)
 	_set_key(KEY_S, false)
-	_set_key(KEY_F, false)
+	_set_key(KEY_W, false)
 	_set_key(KEY_A, dir_x < 0)
 	_set_key(KEY_D, dir_x > 0)
 	_set_key(KEY_J, drill_if_blocked and dir_x != 0 and exp.cave.solid(cur.x + dir_x, cur.y))
@@ -3930,9 +3930,9 @@ func _steer_to_cell(exp: Control, cur: Vector2i, nxt: Vector2i, allow_jet: bool)
 	var px_dx: float = target_pt.x - exp.actor.x
 
 	# Crucial: expedition clears jet_held internally when jet_fuel hits 0!
-	# Release our tracked KEY_F whenever exp.jet_held is false so the next KEY_F press fires a real edge!
-	if bool(_held_keys.get(KEY_F, false)) and (not bool(exp.jet_held) or float(exp.jet_fuel) <= 0.02):
-		_set_key(KEY_F, false)
+	# Release our tracked KEY_W whenever exp.jet_held is false so the next KEY_W press fires a real edge!
+	if bool(_held_keys.get(KEY_W, false)) and (not bool(exp.jet_held) or float(exp.jet_fuel) <= 0.02):
+		_set_key(KEY_W, false)
 
 	_set_key(KEY_K, false)
 
@@ -3941,7 +3941,7 @@ func _steer_to_cell(exp: Control, cur: Vector2i, nxt: Vector2i, allow_jet: bool)
 		var align_x := 1 if px_dx > 5.0 else (-1 if px_dx < -5.0 else 0)
 		var blocked_down: bool = exp.cave.solid(cur.x, cur.y + 1) or exp.cave.solid(nxt.x, nxt.y)
 		_set_key(KEY_W, false)
-		_set_key(KEY_F, false)
+		_set_key(KEY_W, false)
 		_set_key(KEY_A, align_x < 0)
 		_set_key(KEY_D, align_x > 0)
 		_set_key(KEY_S, true)
@@ -3952,7 +3952,7 @@ func _steer_to_cell(exp: Control, cur: Vector2i, nxt: Vector2i, allow_jet: bool)
 		if exp.cave.solid(cur.x, cur.y - 1):
 			# Drill ceiling straight up (W + J, never reels!)
 			_set_key(KEY_S, false)
-			_set_key(KEY_F, false)
+			_set_key(KEY_W, false)
 			_set_key(KEY_A, align_x < 0)
 			_set_key(KEY_D, align_x > 0)
 			_set_key(KEY_W, true)
@@ -3967,22 +3967,22 @@ func _steer_to_cell(exp: Control, cur: Vector2i, nxt: Vector2i, allow_jet: bool)
 			var has_jet: bool = allow_jet and Outfit.level(Game.s, "jet") > 0
 			var jet_cap: float = maxf(0.64, float(exp.JET_CAPACITY))
 			if rope_above:
-				_set_key(KEY_F, false)
+				_set_key(KEY_W, false)
 				_set_key(KEY_W, true)
 			elif has_jet and ((bool(exp.jet_held) and float(exp.jet_fuel) > 0.03) or float(exp.jet_fuel) >= jet_cap * 0.88):
 				_set_key(KEY_W, false)
-				_set_key(KEY_F, true)
+				_set_key(KEY_W, true)
 			elif has_jet:
 				# Stay grounded briefly so jetpack settles (0.38s) and recharges to full tank!
 				_set_key(KEY_W, false)
-				_set_key(KEY_F, false)
+				_set_key(KEY_W, false)
 			elif exp.grounded:
 				_set_key(KEY_W, false)
-				_set_key(KEY_F, false)
+				_set_key(KEY_W, false)
 				_set_key(KEY_SPACE, true)
 				_set_key(KEY_SPACE, false)
 			else:
-				_set_key(KEY_F, false)
+				_set_key(KEY_W, false)
 				_set_key(KEY_W, false)
 	else:
 		# Moving HORIZONTALLY! Check full player vertical hitbox (HALF.y = 9px) for overhanging/foot corners!
@@ -4016,7 +4016,7 @@ func _steer_to_cell(exp: Control, cur: Vector2i, nxt: Vector2i, allow_jet: bool)
 			_set_key(KEY_J, false)
 		# Glide continuously with jetpack across open cavern pits so we NEVER drop into vertical chasms!
 		var need_glide: bool = (over_pit and exp.vel.y > -10.0) or (drop_ahead and exp.vel.y > 4.0)
-		_set_key(KEY_F, allow_jet and Outfit.level(Game.s, "jet") > 0 and need_glide and float(exp.jet_fuel) > 0.04)
+		_set_key(KEY_W, allow_jet and Outfit.level(Game.s, "jet") > 0 and need_glide and float(exp.jet_fuel) > 0.04)
 		if solid_mid and exp.actor.y > exp.center_of(cur).y + 4.0 and exp.grounded:
 			_set_key(KEY_SPACE, true)
 			_set_key(KEY_SPACE, false)

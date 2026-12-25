@@ -43,7 +43,7 @@ func _ready()->void:
 	var crisp:=ShaderMaterial.new()
 	crisp.shader=preload("res://game/art/pixel_crisp.gdshader")
 	material=crisp
-	L.link(self,"Journal",Rect2(131,70,178,58),"journal","深井航记",journal.emit,"回到航记    F",Ink.Fog)
+	L.link(self,"Journal",Rect2(131,70,178,58),"compass","深井航记",journal.emit,"回到航记",Ink.Fog)
 	L.link(self,"Reef",Rect2(336,70,196,58),"carapace","活礁沉城",reef.emit,"活礁沉城    7",Ink.Gold)
 	Ink.key(self,Rect2(1264,69,58,57),closed.emit,"合上    Esc",func(b):
 		Ink.text(b,Vector2(0,38),"×",37,Ink.Gold if b.is_hovered() else Ink.White,50,UI.CENTER))
@@ -167,7 +167,12 @@ func _draw()->void:
 	draw_rect(UI.RECT,Color("160e07d8"))
 	Ink.console_frame(self,Rect2(88,48,1264,694),0.96,Ink.Aqua,Ink.Brass)
 	draw_line(Vector2(124,136),Vector2(1316,136),Color("7d583055"),1.5)
-	Ink.text(self,Vector2(536,111),"逐  潮  纪",34,Ink.Gold,365,UI.CENTER)
+	var title_txt:=L10n.t("逐  潮  纪")
+	var title_sz:=L10n.fit(UI.FONT,title_txt,320.0,34)
+	var title_w:=UI.FONT.get_string_size(title_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,title_sz).x
+	var group_x:=720.0-(title_w+46.0)*0.5
+	Cast.item(self,Vector2(group_x+18.0,99.0),"cap",3.2)
+	Ink.text(self,Vector2(group_x+44.0,111.0),"逐  潮  纪",34,Ink.Gold,320.0)
 	var active:=Wild.slot(Game.s)
 	var sym_txt:String="无共生" if active<0 else str(Wild.NAMES[active])
 	Ink.pill(self,Rect2(1070,78,176,38),sym_txt,Ink.Aqua if active>=0 else Ink.Fog,18)
@@ -197,7 +202,6 @@ func _unhandled_input(e:InputEvent)->void:
 	get_viewport().set_input_as_handled()
 	match e.keycode:
 		KEY_ESCAPE,KEY_8:closed.emit()
-		KEY_F:journal.emit()
 		KEY_7:reef.emit()
 		KEY_UP,KEY_W,KEY_LEFT,KEY_Q:_select(selected-1)
 		KEY_DOWN,KEY_S,KEY_RIGHT,KEY_E:_select(selected+1)

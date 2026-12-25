@@ -73,7 +73,8 @@ var repair_wait:=0.0
 var jet_fuel := JET_CAPACITY
 var jet_held := false
 var _up_jet_held := false
-var _prev_up_held := false
+var _w_event_held := false
+var _jet_rearm := false
 var jet_burst := 0.0
 var suspended := false
 var fall_distance := 0.0
@@ -383,7 +384,8 @@ func _release_controls() -> void:
 	if pad:pad.clear()
 	jet_held = false
 	_up_jet_held = false
-	_prev_up_held = false
+	_w_event_held = false
+	_jet_rearm = false
 	jet_burst = 0.0
 	_left_held = false
 	_right_held = false
@@ -392,11 +394,11 @@ func _release_controls() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and not event.pressed:
-		if event.keycode == KEY_F:
-			jet_held = false
-		elif event.keycode == KEY_W or event.keycode == KEY_UP:
+		if event.keycode == KEY_W or event.keycode == KEY_UP:
+			_w_event_held = false
 			_up_jet_held = false
-			_prev_up_held = false
+			jet_held = false
+			_jet_rearm = false
 	if event is InputEventMouse:
 		# Use the event position for both the click and its reticle. The OS
 		# pointer can already be elsewhere by the next physics tick.
@@ -467,6 +469,12 @@ func _dispatch(event: InputEvent) -> void:
 					return
 				match event.keycode:
 					KEY_SPACE: _jump_buffer = 0.14
+					KEY_W, KEY_UP:
+						_w_event_held = true
+						_jet_rearm = false
+						if not (Input.is_key_pressed(KEY_J) or Input.is_physical_key_pressed(KEY_J) or _left_held or hud.drill_held() or (pad and pad.drill)):
+							_up_jet_held = true
+							jet_held = true
 					KEY_N: fauna.call_hunt()
 					KEY_Z: field_build.use(self)
 					KEY_Y: hearth.light(self)
@@ -482,7 +490,6 @@ func _dispatch(event: InputEvent) -> void:
 						convoy.lamp(self)
 						mechanisms.on_lamp(self)
 					KEY_T: reload_weapon()
-					KEY_F: jet_held=true
 					KEY_1: use_supply("med")
 					KEY_2: use_supply("air")
 					KEY_3: use_supply("bomb")
@@ -686,7 +693,7 @@ func _controls() -> Dictionary:
 	var left := Input.is_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
 	var right := Input.is_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
 	var w_up := Input.is_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_W)
-	var up := w_up or Input.is_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_UP)
+	var up := w_up or Input.is_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_UP) or _w_event_held
 	var down := Input.is_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
 	if pad:
 		left=left or pad.move.x < -.35
@@ -714,16 +721,18 @@ func _controls() -> Dictionary:
 			mine = Vector2(facing, 0)
 	# Down/S alone never digs: excavation is always an explicit player action
 	# (J / drill button / left mouse / pad drill). S only drops through rails.
-	# W / Up Arrow / stick-up never retract the tether rope; they jump on the
-	# ground and engage upward jet thrust when airborne or submerged.
+	# W / Up Arrow / stick-up never retract the tether rope and never jump;
+	# holding W directly ignites the jetpack even when standing grounded.
+	# Space is the dedicated jump key.
 	var up_active := up and mine.is_zero_approx()
-	if up_active and not _prev_up_held and (grounded or _coyote > 0.0):
-		_jump_buffer = 0.14
-	if up_active and (submerged or (not grounded and vel.y > -135.0)):
+	if not up_active or jet_fuel >= minf(JET_CAPACITY, 0.35):
+		_jet_rearm = false
+	if up_active and not _jet_rearm:
 		_up_jet_held = true
-	elif not up_active or (grounded and not submerged):
+		jet_held = true
+	elif _up_jet_held:
 		_up_jet_held = false
-	_prev_up_held = up
+		jet_held = false
 	return {"steer": steer, "down": down, "winch": false,
 		"mine": mine, "shot": shot, "assist": assist}
 
@@ -754,7 +763,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	if hp <= 0.0:
 		_die()
 		return
-	if steer != 0 or down or _jump_buffer > 0.0 or not mine.is_zero_approx():
+	if steer != 0 or down or _jump_buffer > 0.0 or _up_jet_held or jet_held or jet_burst > 0.0 or (pad and pad.jet) or not mine.is_zero_approx():
 		_braked = false
 	express.input(self,steer,down,reel,mine,shot)
 	fauna.gate_drive=steer!=0 or down or reel or jet_held or _up_jet_held or jet_burst>0. or _jump_buffer>0. or (pad and pad.jet)
@@ -1030,7 +1039,10 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 			jet_fuel=0.
 			jet_held=false
 			_up_jet_held=false
+			_jet_rearm=true
 			jet_burst=0.0
+		if grounded and vel.y > 0.0:
+			vel.y = 0.0
 		vel.y=move_toward(vel.y,-140.0,dt*1280.0)
 		if used>0.0:
 			fall_distance=0.0

@@ -12,7 +12,7 @@ const WISHES := {
 }
 const REPLIES := {
 	"moss":["就是这个味！","想起老家的河了。","我到家啦。"],
-	"mole":["帮我留个位！","再给工友带一串。","听，有人回答！"],
+	"mole":["明天还来吃！","再给工友带一串。","听，有人回答！"],
 	"slug":["明天早点出门。","暖到壳里啦。","下一站，星海！"]
 }
 
@@ -30,12 +30,10 @@ static func rank(kind:String)->int:
 
 
 static func pinned()->String:
-	var guest:String=Game.s.get("invited","")
-	return guest if guest in IDS and available() else ""
+	return ""
 
 
 static func focus()->String:
-	if not pinned().is_empty():return pinned()
 	for kind:String in IDS:
 		if rank(kind)<3:return kind
 	return IDS[0]
@@ -54,7 +52,7 @@ static func dish(kind:String)->String:
 
 
 static func hint(kind:String)->String:
-	if rank(kind)>=3:return "重读《"+STORIES[kind]+"》 · 预约时赠一壶茶"
+	if rank(kind)>=3:return "重读《"+STORIES[kind]+"》"
 	var wish:=request(kind)
 	if wish[1]=="":return "招牌 · "+dish(kind)
 	var tip:="今日采回"+Game.item_name(wish[1])+" · "+dish(kind)
@@ -63,38 +61,18 @@ static func hint(kind:String)->String:
 	return tip
 
 
-static func invite(kind:String)->bool:
-	if kind not in IDS or not available():return false
-	if Game.s.phase!="base" and (Game.s.phase!="dinner" or Game.s.dinner.get("stage") not in ["prep","report"]):return false
-	Game.s.invited="" if kind==pinned() else kind
-	Game.save_game()
-	return true
+static func invite(_kind:String)->bool:
+	return false
 
 
-static func seat(d:Dictionary)->void:
-	var kind:=pinned()
-	if kind.is_empty() or d.has("invited"):return
-	# Exchange a local reservation only. The pier still receives exactly
-	# the original passengers and the trader keeps the same booking.
-	var local:=-1
-	for i in d.queue.size():
-		if d.queue[i].kind==kind:
-			local=i
-			break
-		if local==-1 and d.queue[i].kind in IDS:local=i
-	if local==-1:return
-	var guest:Dictionary=d.queue[local]
-	guest.kind=kind
-	d.queue[local]=d.queue[0]
-	d.queue[0]=guest
-	d.invited=kind
-	if rank(kind)==3:d.tea+=1
+static func seat(_d:Dictionary)->void:
+	pass
 
 
 static func greeting(kind:String,fallback:String)->String:
 	if not available() or kind not in IDS:return fallback
-	if rank(kind)==3:return "老位子还在呀。"
-	if memory(kind).is_empty() and kind!=pinned():return fallback
+	if rank(kind)==3:return "又来尝主厨的手艺啦。"
+	if memory(kind).is_empty():return fallback
 	return "还想吃"+dish(kind)+"。"
 
 

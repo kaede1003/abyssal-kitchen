@@ -31,8 +31,20 @@ const SurfaceWorld = preload("res://game/world/surface_world.gd")
 var fleet:Dictionary={"F01":true}
 const PHASE_NAMES := {"intro":"序章","base":"地表营地","dive":"井下探索","dinner":"夜间营业","credits":"制作名单","space":"星际航图","ending":"引擎点火","landing":"降落"}
 const SETTINGS_PATH := "user://settings.cfg"
+const DEFAULT_SETTINGS := {
+	"master": 0.9,
+	"music": 0.8,
+	"fx": 1.0,
+	"fullscreen": false,
+	"window_width": 0,
+	"window_height": 0,
+	"motion": true,
+	"hints": true,
+	"large_text": false,
+	"autopause": true,
+}
 var s: Dictionary
-var settings := {"master":0.9,"music":0.8,"fx":1.0,"fullscreen":false,"window_width":0,"motion":true,"hints":true,"large_text":false,"autopause":true}
+var settings := DEFAULT_SETTINGS.duplicate()
 var slot: int = 0
 var test_mode: bool = false
 var replay_sink = null # DEV_REPLAY
@@ -46,6 +58,7 @@ var dlc := Expansions.new()
 var last_save_ok: bool = true
 var last_slot: int = 0
 var story_cleared: bool = false
+var _display_apply_seq: int = 0
 
 func _sync_cloud_saves() -> void:
 	if test_mode or not Steam or not Steam.cloud_available():
@@ -59,19 +72,43 @@ func _ready() -> void:
 	_sync_cloud_saves()
 	dlc.scan()
 	s = _initial("story",42)
-	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) == OK:
-		for key in settings:
-			var value: Variant = cfg.get_value("options", key, settings[key])
-			if typeof(value) == typeof(settings[key]):
-				settings[key] = clampf(value,0,1) if value is float else value
-		last_slot = clampi(int(cfg.get_value("profile", "last", 0)),0,3)
-		story_cleared = bool(cfg.get_value("profile", "story_cleared", false))
-		var found:Variant=cfg.get_value("profile","fleet",{})
-		if found is Dictionary:
-			for k in ["F02","F03","F04","F05"]:
-				if found.get(k,false)==true:fleet[k]=true
+	load_settings()
 	_import_prior()
+
+func load_settings() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK:
+		return false
+	for key in DEFAULT_SETTINGS:
+		settings[key] = DEFAULT_SETTINGS[key]
+	for key in DEFAULT_SETTINGS:
+		if not cfg.has_section_key("options", key):
+			continue
+		var raw: Variant = cfg.get_value("options", key, DEFAULT_SETTINGS[key])
+		var def: Variant = DEFAULT_SETTINGS[key]
+		match typeof(def):
+			TYPE_FLOAT:
+				if raw is float or raw is int:
+					settings[key] = clampf(float(raw), 0.0, 1.0)
+			TYPE_INT:
+				if raw is int or raw is float:
+					settings[key] = maxi(0, roundi(float(raw)))
+			TYPE_BOOL:
+				if raw is bool:
+					settings[key] = raw
+				elif raw is int:
+					settings[key] = raw != 0
+			_:
+				if typeof(raw) == typeof(def):
+					settings[key] = raw
+	last_slot = clampi(int(cfg.get_value("profile", "last", 0)), 0, 3)
+	story_cleared = bool(cfg.get_value("profile", "story_cleared", false))
+	var found: Variant = cfg.get_value("profile", "fleet", {})
+	if found is Dictionary:
+		for k in ["F02", "F03", "F04", "F05"]:
+			if found.get(k, false) == true:
+				fleet[k] = true
+	return true
 
 func endless_unlocked() -> bool:
 	if story_cleared:
@@ -86,22 +123,30 @@ func endless_unlocked() -> bool:
 			return true
 	return false
 
-func save_settings() -> void:
+func save_settings() -> bool:
 	# DEV_REPLAY_BEGIN
 	if test_mode or replay_playing:
-		return
+		return false
 	# DEV_REPLAY_ELSE
 	# if test_mode:
-	# 	return
+	# 	return false
 	# DEV_REPLAY_END
+	var user_dir := ProjectSettings.globalize_path("user://")
+	if not user_dir.is_empty():
+		DirAccess.make_dir_recursive_absolute(user_dir)
 	var cfg := ConfigFile.new()
 	for k in settings:
-		cfg.set_value("options",k,settings[k])
-	cfg.set_value("profile","last",last_slot)
-	cfg.set_value("profile","fleet",fleet)
-	cfg.set_value("profile","story_cleared",story_cleared)
-	if cfg.save(SETTINGS_PATH) == OK and Steam and Steam.cloud_available():
+		cfg.set_value("options", k, settings[k])
+	cfg.set_value("profile", "last", last_slot)
+	cfg.set_value("profile", "fleet", fleet)
+	cfg.set_value("profile", "story_cleared", story_cleared)
+	var err := cfg.save(SETTINGS_PATH)
+	if err != OK:
+		push_warning("Game.save_settings failed to write %s (err=%d)" % [SETTINGS_PATH, err])
+		return false
+	if Steam and Steam.cloud_available():
 		Steam.cloud_upload_file("settings.cfg", SETTINGS_PATH)
+	return true
 
 func apply_levels() -> void:
 	Sound.set_levels(settings.master,settings.music,settings.fx)
@@ -111,39 +156,109 @@ const RESOLUTIONS := [
 	Vector2i(1920,1080), Vector2i(2560,1440), Vector2i(3840,2160)
 ]
 
-func window_choices() -> Array[Vector2i]:
+static func window_choices_for_screen(screen_size: Vector2i) -> Array[Vector2i]:
 	var options: Array[Vector2i] = []
-	if DisplayServer.get_name()=="headless":
-		return options
-	var area := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	if screen_size.x <= 0 or screen_size.y <= 0:
+		return [Vector2i(960, 540), Vector2i(1280, 720)]
 	for res in RESOLUTIONS:
-		if res.x<=area.size.x and res.y<=area.size.y:
+		if res.x <= screen_size.x and res.y <= screen_size.y:
 			options.append(res)
+	if options.is_empty():
+		options.append(Vector2i(960, 540))
+		if screen_size.x >= 1280 and screen_size.y >= 720:
+			options.append(Vector2i(1280, 720))
 	return options
 
-func apply_display() -> void:
-	if DisplayServer.get_name()=="headless" or OS.has_feature("web"):
-		return
-	# Resize through Window so its stretched canvas and the physical surface
-	# stay in sync even on X11 without a window manager.
-	var window:=get_window()
-	if settings.fullscreen:
-		window.mode=Window.MODE_FULLSCREEN
-		return
-	if window.mode!=Window.MODE_WINDOWED:
-		window.mode=Window.MODE_WINDOWED
-	var area := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
-	var available := window_choices()
-	if available.is_empty():
-		return
-	var size: Vector2i = available.front()
+func window_choices() -> Array[Vector2i]:
+	if DisplayServer.get_name() == "headless":
+		return []
+	var screen := DisplayServer.window_get_current_screen()
+	var screen_size := DisplayServer.screen_get_size(screen)
+	return window_choices_for_screen(screen_size)
+
+func resolve_window_size(screen_size: Vector2i, usable_rect: Rect2i) -> Vector2i:
+	var available := window_choices_for_screen(screen_size)
+	var req_w := int(settings.get("window_width", 0))
+	var req_h := int(settings.get("window_height", 0))
+	if req_w > 0:
+		for val in available:
+			if val.x == req_w and (req_h <= 0 or val.y == req_h):
+				return val
+		for val in available:
+			if val.x == req_w:
+				return val
+		if req_h > 0 and screen_size.x > 0 and screen_size.y > 0 and req_w <= screen_size.x and req_h <= screen_size.y:
+			return Vector2i(maxi(960, req_w), maxi(540, req_h))
+		if screen_size.x > 0 and screen_size.y > 0:
+			return available.back()
+		return Vector2i(maxi(960, req_w), maxi(540, req_h if req_h > 0 else roundi(float(req_w) * 9.0 / 16.0)))
+	var area := usable_rect if (usable_rect.size.x > 0 and usable_rect.size.y > 0) else Rect2i(Vector2i.ZERO, screen_size)
+	var chosen: Vector2i = available.front()
 	for val in available:
-		if settings.window_width==val.x or (settings.window_width==0 and val.x<=1920 and val.x<=area.size.x*0.93 and val.y<=area.size.y-62):
-			size=val
-	if settings.window_width!=0 and settings.window_width!=size.x:
-		size=available[maxi(0,available.size()-2)]
-	window.size=size
-	window.position=area.position+(area.size-size)/2
+		if val.x <= 1920 and val.x <= int(area.size.x * 0.93) and val.y <= area.size.y - 62:
+			chosen = val
+	return chosen
+
+static func _centered_window_pos(area: Rect2i, win_size: Vector2i) -> Vector2i:
+	var pos := area.position + (area.size - win_size) / 2
+	pos.x = maxi(area.position.x, pos.x)
+	pos.y = maxi(area.position.y, pos.y)
+	return pos
+
+func apply_display() -> void:
+	if DisplayServer.get_name() == "headless" or OS.has_feature("web"):
+		return
+	# Resize through both Window and DisplayServer and re-verify on the idle frame
+	# so Windows/X11 never snap back to project.godot's 1280x720 override.
+	_display_apply_seq += 1
+	var seq := _display_apply_seq
+	var window := get_window()
+	if bool(settings.fullscreen):
+		window.mode = Window.MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		call_deferred("_sync_fullscreen_mode", seq)
+		return
+	if window.mode != Window.MODE_WINDOWED:
+		window.mode = Window.MODE_WINDOWED
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	var screen := DisplayServer.window_get_current_screen()
+	var screen_size := DisplayServer.screen_get_size(screen)
+	var area := DisplayServer.screen_get_usable_rect(screen)
+	if area.size.x <= 0 or area.size.y <= 0:
+		area = Rect2i(Vector2i.ZERO, screen_size)
+	var target_size := resolve_window_size(screen_size, area)
+	var target_pos := _centered_window_pos(area, target_size)
+	window.size = target_size
+	DisplayServer.window_set_size(target_size)
+	window.position = target_pos
+	DisplayServer.window_set_position(target_pos)
+	call_deferred("_sync_window_rect", target_size, target_pos, seq)
+
+func _sync_fullscreen_mode(seq: int) -> void:
+	if seq != _display_apply_seq or DisplayServer.get_name() == "headless" or OS.has_feature("web"):
+		return
+	if not bool(settings.fullscreen):
+		return
+	var window := get_window()
+	if window.mode != Window.MODE_FULLSCREEN:
+		window.mode = Window.MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+func _sync_window_rect(target_size: Vector2i, target_pos: Vector2i, seq: int) -> void:
+	if seq != _display_apply_seq or DisplayServer.get_name() == "headless" or OS.has_feature("web"):
+		return
+	if bool(settings.fullscreen):
+		return
+	var window := get_window()
+	if window.mode != Window.MODE_WINDOWED:
+		window.mode = Window.MODE_WINDOWED
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	if window.size != target_size:
+		window.size = target_size
+		DisplayServer.window_set_size(target_size)
+	if window.position != target_pos:
+		window.position = target_pos
+		DisplayServer.window_set_position(target_pos)
 
 func set_fullscreen(flag: bool) -> void:
 	settings.fullscreen = flag

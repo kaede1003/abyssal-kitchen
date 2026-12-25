@@ -18,7 +18,6 @@ const QUIET:=[
 	".........hhh/.......hm...h/...hh.hh...hh/..h..h...hmmm/.....mm.mmd/..mmmmmmmmmmm/.m...........m/.....ddddddd/..ddd.......d",
 	".......h/......hh/.....hmm/.....hmmm...h/...h.hhhhmm.hh/..hmhh....hmmh/..hmh..h..hmmd/.dmhh.hhh.hmd/...mmhhhhmmd/....dddddd"]
 const EDGE:=Color("2b1b0e")
-const RIM:=Color("7d5830")
 var conditions:=""
 var stamp:=""
 var observed:Dictionary={}
@@ -91,25 +90,8 @@ func draw_meter(b:Control)->void:
 		b.draw_rect(Rect2(17,31,18,2),Color("b45828"))
 		b.draw_rect(Rect2(26,35,11,2),Color("9e3d28"))
 	B.text(b,Vector2(49,33),stamp,25,color,83)
-	_windsock(b,hue)
 	_symbol(b,int(observed.id),hue)
 	B.text(b,Vector2(49,72),observed.weather,21,hue,b.size.x-56)
-
-
-func _windsock(b:Control,col:Color)->void:
-	var right:=gust>=0
-	var p:=Vector2(139 if right else 162,17)
-	var sign_x:=1 if right else -1
-	var bright:=col if gust!=0 else RIM
-	b.draw_rect(Rect2(p,Vector2(2,17)),RIM)
-	b.draw_rect(Rect2(p-Vector2(1,2),Vector2(4,3)),B.Fog)
-	b.draw_rect(Rect2(p+Vector2(-3,17),Vector2(8,2)),RIM)
-	var count:=absi(gust)+1
-	for k in count:
-		var x:=p.x+sign_x*(k*5+4)-2
-		var y:=p.y+1+k*(4-count)
-		var h:=maxi(3,9-2*k)
-		b.draw_rect(Rect2(x,y,5,h),bright if k%2==0 else Color("faf1dc"))
 
 
 # Paint a small native-pixel glyph rather than shrinking a whole sky plate.

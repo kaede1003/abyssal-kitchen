@@ -194,12 +194,6 @@ func _refresh()->void:
 	var rank:=Support.rank(Game.s,selected)
 	var active:=Support.slot(Game.s)
 	var tone:Color=COLORS[selected]
-	var word:String="战备槽空闲" if active<0 else "使用中  "+Support.NAMES[active]+" "+RANKS[Support.rank(Game.s,active)]
-	var socket:=L.label(details,word,295,47,420,62,22,Ink.Aqua if active>=0 else Ink.Fog)
-	socket.name="Socket"
-	UI.tip(socket,"任一时刻只装一件。切换免费，保留所有已制作的战备。")
-	UI.icon(details,"coin",Vector2(1100,76),3.3)
-	L.label(details,str(Game.s.credits),1134,48,175,58,26 if Game.s.credits<100000000 else 20,Ink.Gold)
 	for i in 3:
 		var hint:String=Support.NAMES[i]+"    ← →\n"+Support.tip(i,maxi(1,Support.rank(Game.s,i)))
 		UI.tip(buttons[i],hint)
@@ -255,15 +249,11 @@ func _recipe(rank:int,_tone:Color)->void:
 		var amount:int=bill[item]
 		var missing:=maxi(0,amount-Game.count(item))
 		var caption_item:String=str(amount)+" 星币" if item=="credits" else Game.item_name(item)+" ×"+str(amount)
-		var icon:=UI.icon(details,item,Vector2(x+20,484),3.15)
-		var title:=L.label(details,caption_item,x+51,438,147,57,22,Ink.White)
-		var status:=L.label(details,"还缺 "+str(missing) if missing else "已备齐",x+51,486,148,33,19,Ink.Pink if missing else Ink.Aqua)
+		var icon:=UI.icon(details,item,Vector2(x+20,502),3.15)
+		var title:=L.label(details,caption_item,x+51,456,147,57,22,Ink.White)
+		var status:=L.label(details,"还缺 "+str(missing) if missing else "已备齐",x+51,504,148,33,19,Ink.Pink if missing else Ink.Aqua)
 		var tooltip:=caption_item+"  持有 "+str(Game.count(item))
 		if item!="credits":tooltip+="\n"+Game.item_tip(item)
 		for node in [icon,title,status]:UI.tip(node,tooltip)
 		k+=1
-	if not need.is_empty():
-		var req_line := L.para(details, L10n.t("解锁条件") + " · " + L10n.t(need), Rect2(729, 558, 600, 52), 18, Ink.Gold)
-		req_line.name = "UnlockRequirement"
-		UI.tip(req_line, need)
 	build_button=L.action(details,"Build",Rect2(1057,637,277,75),"repair",caption,_build,hint,ready)

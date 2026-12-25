@@ -346,7 +346,7 @@ func _operate(d,far:bool)->void:
 		if int(_fail_counts.get("cargo",0))>=2:
 			d.hint(L10n.t("已稳固冰卵护托 · 再次尝试更不易碎裂"),2.8)
 		else:
-			d.hint(L10n.t("冰卵入舱，回井收绳"),1.6)
+			d.hint(L10n.t("冰卵入舱，回井上浮"),1.6)
 		return
 	if far:task.b=(task.b+1)%4
 	else:
@@ -428,8 +428,8 @@ func tip(d,pointer:Vector2)->String:
 		var control:="点击或按 E"
 		var branch:bool=Game.s.world.get("atlas",{}).get("crosscut",false)
 		if item.id=="lens" and not branch:control+="，按朝向转镜"
-		elif item.id=="rescue" or (item.id=="cargo" and not branch):control+="，按 W 收绳"
-		elif item.id=="jet":control+="，按 F 喷气"
+		elif item.id=="rescue" or (item.id=="cargo" and not branch):control+="，按 W 喷气上升"
+		elif item.id=="jet":control+="，按 W 喷气"
 		return item.title+"   "+control+"\n"+item.hint
 	return ""
 
@@ -459,7 +459,7 @@ func tick(d,dt:float)->void:
 	match task.id:
 		"rescue":
 			if current.variant&1 and d.firing>0:_lose(d,"灯雀受惊")
-			elif d.actor.y<=1 and d.climbing:_finish(d)
+			elif d.actor.y<=1 and (d.climbing or d.suspended or d.grounded):_finish(d)
 		"cargo":
 			var fracture:bool=d.suspended if current.variant&1 else d.firing>0
 			var drop_margin:=100.0 if int(_fail_counts.get("cargo",0))>=2 else 76.0

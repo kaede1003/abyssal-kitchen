@@ -61,10 +61,10 @@ func _reload() -> void:
 	_enter()
 
 
-func _key(code: Key) -> void:
+func _key(code: Key, pressed := true) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
-	event.pressed = true
+	event.pressed = pressed
 	d._unhandled_input(event)
 
 
@@ -201,11 +201,15 @@ func _supplies() -> void:
 func _jet() -> void:
 	_start(42)
 	_down(72)
+	_key(KEY_F)
+	for i in 12:d.advance(DT)
+	check(not d.jet_held and is_equal_approx(d.jet_fuel,d.JET_CAPACITY),"Cancelled F key does not fire jetpack")
+	_key(KEY_F,false)
 	var y:float=d.actor.y
 	var air:float=d.oxygen
-	_key(KEY_F)
+	_key(KEY_W)
 	for i in 38:d.advance(DT)
-	check(d.jet_fuel<d.JET_CAPACITY and d.actor.y<y,"Jet lifts the pilot")
+	check(d.jet_fuel<d.JET_CAPACITY and d.actor.y<y,"Jet lifts the pilot on W")
 	check(d.oxygen<air,"Jet does not pause oxygen use")
 	var fuel:float=d.jet_fuel
 	_reload()
@@ -213,7 +217,7 @@ func _jet() -> void:
 	var pos:float=d.actor.y
 	for i in 80:d.advance(DT)
 	check(d.actor.y>pos and not d.suspended,"An unsupported pilot falls after release")
-	_key(KEY_F)
+	_key(KEY_W)
 	d.advance(DT,0,false,true)
 	check(not d.suspended and d.climbing,"Winch takes priority")
 	d.free()

@@ -371,7 +371,6 @@ func begin(docking_delay: float = 0.0) -> bool:
 	if d.has("duo") and d.duo!=companion():return false
 	var id := style_id()
 	if id != "normal" and not Game.pay({"yeast":Style.COST[id]}):return false
-	Regulars.seat(d)
 	Style.prepare(d,id,REGULARS,level("guard"))
 	Chef.seat(d)
 	Tasting.begin(d)

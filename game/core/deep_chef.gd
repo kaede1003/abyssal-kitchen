@@ -237,7 +237,6 @@ static func seat(d:Dictionary)->void:
 	for i in d.queue.size():
 		var g:Dictionary=d.queue[i]
 		if g.kind not in (PILOTS if j==5 else LOCALS):continue
-		if i==0 and d.has("invited") and wanted!=g.kind:continue
 		g.kind=wanted
 		g.chef_order=tag.duplicate()
 		d.queue.remove_at(i)

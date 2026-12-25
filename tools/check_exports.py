@@ -4,7 +4,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import plistlib
+import shutil
+import subprocess
 from pathlib import Path
 from struct import unpack_from
 from zipfile import ZipFile
@@ -43,6 +46,60 @@ def check_pe64(path: Path, label: str) -> None:
     p, = unpack_from('<I', pe, 60)
     require(pe[:2] == b'MZ' and unpack_from('<4sH', pe, p) == (b'PE\0\0', 0x8664),
             f'Expected Windows x64 PE header for {label}')
+
+
+def check_pe64_authenticode(path: Path, label: str) -> None:
+    """Verify PE DataDirectory[4] Certificate Table and osslsigncode signature integrity."""
+    pe = path.read_bytes()
+    pe_off, = unpack_from('<I', pe, 60)
+    opt_off = pe_off + 24
+    magic, = unpack_from('<H', pe, opt_off)
+    require(magic == 0x020B, f'Expected PE32+ optional header for {label}')
+    num_dirs, = unpack_from('<I', pe, opt_off + 108)
+    require(num_dirs > 4, f'Missing PE DataDirectory[4] Security Table in {label}')
+    cert_off, cert_size = unpack_from('<II', pe, opt_off + 112 + 4 * 8)
+    require(cert_off > 0 and cert_size > 0 and cert_off + cert_size <= len(pe),
+            f'Missing or malformed Authenticode Certificate Table in {label}')
+    dw_len, _w_rev, w_type = unpack_from('<IHH', pe, cert_off)
+    require(w_type == 0x0002 and 0 < dw_len <= cert_size,
+            f'Unexpected WIN_CERTIFICATE header in {label} (type={hex(w_type)}, len={dw_len}/{cert_size})')
+
+    pub_cer = path.parent / 'PrimoraStudio-CodeSign.cer'
+    if pub_cer.is_file():
+        cer_bytes = pub_cer.read_bytes()
+        require(b'PRIVATE KEY' not in cer_bytes,
+                f'Private key material leaked into {pub_cer.name}')
+
+    verify_note = 'PE DataDirectory[4]'
+    ossl = shutil.which('osslsigncode')
+    if ossl:
+        def _run_verify(extra_args: list[str]) -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [ossl, 'verify', '-ignore-cdp', *extra_args, '-in', str(path)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        res = _run_verify([])
+        ok = res.returncode == 0 and 'Signature verification: ok' in res.stdout
+        if ok:
+            verify_note = 'osslsigncode ok (trusted CA)'
+        else:
+            candidates = [pub_cer]
+            sign_dir = Path(os.environ.get('WIN_SIGN_DIR', str(Path.home() / '.config/abyssal-kitchen/signing')))
+            candidates.append(sign_dir / 'primora_codesign.crt')
+            last_err = (res.stdout + '\n' + res.stderr).strip()
+            for ca in candidates:
+                if ca.is_file():
+                    res_ca = _run_verify(['-CAfile', str(ca)])
+                    if res_ca.returncode == 0 and 'Signature verification: ok' in res_ca.stdout:
+                        ok = True
+                        verify_note = f'osslsigncode ok (CAfile={ca.name})'
+                        break
+                    last_err = (res_ca.stdout + '\n' + res_ca.stderr).strip()
+            require(ok, f'Authenticode signature verification failed for {label}:\n{last_err}')
+    print(f"Windows · Authenticode PE signature verified ({cert_size} bytes, {verify_note})")
 
 
 def check_elf64(path: Path, label: str) -> None:
@@ -194,6 +251,8 @@ def check_exports(build, review=False, platforms=PLATFORMS, shipping=False):
     if 'Windows' in platforms:
         win = build / 'Windows'
         check_pe64(win / 'AbyssalKitchen.exe', 'Windows/AbyssalKitchen.exe')
+        if os.environ.get('SKIP_WIN_SIGN', '0') != '1':
+            check_pe64_authenticode(win / 'AbyssalKitchen.exe', 'Windows/AbyssalKitchen.exe')
         check_pe64(win / 'abyssal_steam.windows.x86_64.dll', 'Windows/abyssal_steam.windows.x86_64.dll')
         check_pe64(win / 'steam_api64.dll', 'Windows/steam_api64.dll')
         if shipping:

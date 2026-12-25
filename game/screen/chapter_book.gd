@@ -78,12 +78,12 @@ func _ready()->void:
 		buttons.append(b)
 	Ink.key(self,Rect2(1270,67,58,52),closed.emit,"收起航记    F / Esc",func(b):
 		Ink.text(b,Vector2(10,38),"×",36,Ink.Gold if b.is_hovered() else Ink.Fog,40,UI.CENTER))
-	Ink.link(self,Rect2(298,70,141,57),"cap","逐潮纪",wilds.emit,"野外共生与晚市手艺    0",Ink.Aqua,23)
-	var ticket:=Ink.link(self,Rect2(449,70,183,57),"shuttle","夜航专列",convoy.emit,
+	Ink.link(self,Rect2(316,70,141,57),"cap","逐潮纪",wilds.emit,"野外共生与晚市手艺    0",Ink.Aqua,23)
+	var ticket:=Ink.link(self,Rect2(467,70,183,57),"shuttle","夜航专列",convoy.emit,
 		"连续护送，三站一趟    9\n从双月星盘或余烬列车接通信号。",Ink.Aqua,24)
 	ticket.mark=Game.Convoy.opened(Game.s) and not Game.Convoy.logbook(Game.s).get("paid",false)
 	if InlayBook.Inlays.enabled(Game.s):
-		var gem:=Ink.link(self,Rect2(644,70,195,57),"crystal","遗迹镶片",_inlays,
+		var gem:=Ink.link(self,Rect2(662,70,195,57),"crystal","遗迹镶片",_inlays,
 			"遗迹镶片    I",Ink.Aqua,23)
 		gem.name="Inlays"
 		gem.mark=not Kit.requirement(Game.s,"bit").is_empty()
@@ -153,7 +153,8 @@ func _draw()->void:
 	Ink.console_frame(self,Rect2(86,47,1266,704),0.96,Ink.Aqua,Ink.Brass)
 	if inlays:return
 	var tone:Color=TONES[selected]
-	Ink.text(self,Vector2(128,113),"深井航记",32,Ink.Gold,164)
+	Cast.item(self,Vector2(138,100),"compass",3.3)
+	Ink.text(self,Vector2(168,113),"深井航记",32,Ink.Gold,144)
 
 	Ink.text(self,Vector2(965,108),"随船挂件",19,Ink.Fog,92)
 	var worn:=Parts.slot(Game.s)

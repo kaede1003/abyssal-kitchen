@@ -419,6 +419,7 @@ func _ready() -> void:
 	await _stage_12_progression_balance_audit()
 	await _stage_13_v32_expansion_audit()
 	await _stage_14_v33_acceptance_audit()
+	await _stage_15_v34_acceptance_audit()
 	await _stage_14_rig_visual_audit_sheet()
 
 	_write_report()
@@ -1225,9 +1226,17 @@ func _stage_09_explore_journal_starmap_gating() -> void:
 		await _tap(KEY_ESCAPE)
 		await _frames(6)
 
-	# Open Chapter Book via hotkey F and verify all 8 chapters realigned to 2000m mine depth!
+	# Verify cancelled KEY_F does NOT open any overlay in Camp, then open Chapter Book via ExploreHub
 	await _tap(KEY_F)
-	await _frames(10)
+	await _frames(6)
+	_record("outer", not is_instance_valid(camp.overlay), "Cancelled KEY_F does not open any overlay in Camp")
+	await _tap(KEY_M)
+	await _frames(8)
+	if is_instance_valid(camp.overlay) and camp.modal_id == "explore":
+		var hub_ch := _find_by_name(camp.overlay, "Hub_chapters")
+		if hub_ch != null:
+			await _click_node(hub_ch)
+			await _frames(10)
 	if is_instance_valid(camp.overlay) and camp.modal_id == "chapters":
 		var cb: Control = camp.overlay
 		_audit_ui("09_chapter_book", cb)
@@ -1237,8 +1246,7 @@ func _stage_09_explore_journal_starmap_gating() -> void:
 		_record("logic", ch_ok, "Chapter Book spans full 2000m mine (%d m .. %d m)" % [
 			Game.depth_meters(int(crows[0].y)) if crows.size() > 0 else 0,
 			Game.depth_meters(int(crows[7].y)) if crows.size() > 7 else 0])
-		await _tap(KEY_ESCAPE)
-		await _frames(6)
+	await _clear_camp_overlays()
 
 	# Star Map gating: Day 1 starts with 0 fuel -> cannot launch to another planet
 	var fuel_now := int(Game.s.get("fuel", 0))
@@ -1421,9 +1429,12 @@ func _stage_10_dive_exploration_combat_hud() -> void:
 		await _tap(KEY_2)
 		await _frames(5)
 		_record("gameplay", exp.oxygen > oxy_pre and int(Game.s.consumables.air) == air0 - 1, "Key 2 uses oxygen tank and restores O2")
+	var fuel_pre_f: float = exp.jet_fuel
+	await _hold(KEY_F, 6)
+	_record("gameplay", not exp.jet_held and is_equal_approx(exp.jet_fuel, fuel_pre_f), "Cancelled F key does not fire jetpack in Dive")
 	var fuel_pre: float = exp.jet_fuel
-	await _hold(KEY_F, 8)
-	_record("gameplay", exp.jet_fuel < fuel_pre, "Holding F fires jetpack and consumes fuel")
+	await _hold(KEY_W, 8)
+	_record("gameplay", exp.jet_fuel < fuel_pre, "Holding W fires jetpack and consumes fuel")
 
 	# Return to surface via R + Enter
 	await _tap(KEY_R)
@@ -2744,6 +2755,195 @@ func _stage_14_v33_acceptance_audit() -> void:
 	if Game.s.phase != "base":
 		Game.go("base")
 	await _wait_phase("base", 240)
+
+
+# ==============================================================================
+# STAGE 15: v0.34.0 Acceptance Verification (13 User Items + Primora Splash QA)
+# ==============================================================================
+func _stage_15_v34_acceptance_audit() -> void:
+	_stage = "15_v34_audit"
+	print("\n=== STAGE 15: v0.34.0 Acceptance Audit (Items 1-13 + Primora Splash) ===")
+	const SplashScr := preload("res://game/screen/splash.gd")
+	const ClimateGuard := preload("res://game/art/climate_guard.gd")
+	const ChefRig := preload("res://game/art/chef_live2d.gd")
+	const Regulars := preload("res://game/food/regulars.gd")
+	const HangarScr := preload("res://game/field/hangar.gd")
+	const LifeSupportScr := preload("res://game/screen/life_support.gd")
+	const JourneyLogScr := preload("res://game/screen/journey_log.gd")
+	const VisitorDlgScr := preload("res://game/screen/visitor_dialog.gd")
+	const WorkshopScr := preload("res://game/screen/workshop.gd")
+
+	# Item 12: Primora Studio Splash (太初坊 · PRIMORA STUDIO) — live OpenGL3 capture!
+	var splash_node: Control = SplashScr.new()
+	splash_node.size = Vector2(1440, 810)
+	splash_node.z_index = 220
+	add_child(splash_node)
+	splash_node.set_preview_time(3.20)
+	await _frames(3)
+	await _snap("41_primora_splash_showcase", "outer")
+	splash_node.queue_free()
+	await _frames(2)
+	var splash_assets_ok := (
+		load("res://game/art/v34/splash/primora_bg_parchment.png") != null
+		and load("res://game/art/v34/splash/primora_emblem.png") != null
+		and load("res://game/art/v34/splash/primora_calligraphy.png") != null
+		and load("res://game/art/v34/splash/primora_seal.png") != null
+		and load("res://game/art/v34/splash/primora_spark_mote.png") != null
+	)
+	_record("visual", splash_assets_ok, "v0.34 Item 12: Primora Studio splash loads all 5 formal hand-painted layers cleanly")
+
+	# Item 1 & 2: Hangar grounded pylons on takeoff + 5-stage mechanical deployment + "ship" header icon
+	var pylon_assets_ok := (
+		load("res://game/art/v23/props/pylon_base_housing.png") != null
+		and load("res://game/art/v23/props/pylon_hatch_left.png") != null
+		and load("res://game/art/v23/props/pylon_hatch_right.png") != null
+		and load("res://game/art/v23/props/pylon_mast_lower.png") != null
+		and load("res://game/art/v23/props/pylon_mast_upper.png") != null
+		and load("res://game/art/v23/props/pylon_lantern_head.png") != null
+		and load("res://game/art/v23/props/pylon_fin_left.png") != null
+		and load("res://game/art/v23/props/pylon_fin_right.png") != null
+	)
+	_record("visual", pylon_assets_ok, "v0.34 Item 1: all 8 mechanical pylon deployment RGBA sprites load cleanly")
+
+	# Item 4: Unique S3 toxic crystal banner + zero chapter prefix + unified pct
+	var s3_banner: Texture2D = load("res://game/art/v23/ui/story_banner_s3_crystal.png")
+	_record("visual", s3_banner != null and s3_banner.get_width() == 640 and s3_banner.get_height() == 128,
+		"v0.34 Item 4: S3 toxic crystal banner loaded cleanly (%dx%d)" % [
+			s3_banner.get_width() if s3_banner else 0,
+			s3_banner.get_height() if s3_banner else 0])
+
+	# Item 5: LifeSupport BattleKit clean (no Socket / no top credits / no UnlockRequirement)
+	var ls_ui: Control = LifeSupportScr.new()
+	ls_ui.size = Vector2(1440, 810)
+	add_child(ls_ui)
+	await _frames(3)
+	var ls_has_socket := _find_by_name(ls_ui, "Socket") != null
+	var ls_has_unlock := _find_by_name(ls_ui, "UnlockRequirement") != null
+	_record("ui", not ls_has_socket and not ls_has_unlock,
+		"v0.34 Item 5: BattleKit removed redundant Socket and UnlockRequirement labels")
+	ls_ui.queue_free()
+	await _frames(2)
+
+	# Item 6: JourneyLog masks undiscovered entries across tabs as "???"
+	var old_state: Dictionary = Game.s.duplicate(true)
+	Game.new_game("story")
+	Game.s.world.journey = true
+	var jl: Control = JourneyLogScr.new()
+	jl.size = Vector2(1440, 810)
+	add_child(jl)
+	await _frames(3)
+	var jl_masked := true
+	if jl.has_method("_is_discovered") and jl.get("rows") is Array and (jl.get("rows") as Array).size() > 1:
+		jl_masked = not bool(jl.call("_is_discovered", 0, 1, jl.get("rows")[1]))
+	_record("ui", jl_masked, "v0.34 Item 6: JourneyLog masks undiscovered exploration entries until discovered")
+	jl.queue_free()
+	Game.s = old_state
+	await _frames(2)
+
+	# Item 8: Return Manifest modal has CloseHaul X button & zero 地表整备 button
+	var camp: Control = main.screen
+	if is_instance_valid(camp) and main.phase == "base":
+		await _clear_camp_overlays()
+		Game.s.debrief = {"dead": false, "depth": 42, "haul": {"cap": 2, "ore": 1}}
+		camp._debrief()
+		await _frames(6)
+		var close_haul := _find_by_name(camp.overlay, "CloseHaul") if is_instance_valid(camp.overlay) else null
+		var old_ground_btn := _find_button_text(camp.overlay, "地表整备") if is_instance_valid(camp.overlay) else null
+		_record("ui", close_haul != null and old_ground_btn == null,
+			"v0.34 Item 8: Return Manifest has CloseHaul X button and removed 地表整备")
+		await _snap("42a_debrief_modal_v34", "outer")
+		if close_haul != null:
+			await _click_node(close_haul)
+			await _frames(6)
+		_record("ui", not is_instance_valid(camp.overlay), "v0.34 Item 8: CloseHaul X button closes Return Manifest back to Camp")
+		Game.s.debrief = {}
+
+	# Item 10: Guest seat reservation completely removed (Regulars.invite returns false, VisitorDialog has no Regular_* button)
+	var reg_disabled := (not Regulars.invite("moss")) and Regulars.pinned().is_empty()
+	var vd: Control = VisitorDlgScr.new()
+	vd.size = Vector2(1440, 810)
+	vd.setup({"id": "quest_scholar"})
+	add_child(vd)
+	await _frames(3)
+	var vd_has_reg := _find_by_name(vd, "Regular_moss") != null
+	_record("logic", reg_disabled and not vd_has_reg,
+		"v0.34 Item 10: Guest seat reservation completely removed (Regulars + VisitorDialog)")
+	vd.queue_free()
+	await _frames(2)
+
+	# Item 13: Resolution resolver honors 1920x1080 & 1600x900 even with Windows taskbar usable_rect
+	var prev_ww: int = int(Game.settings.get("window_width", 0))
+	var prev_wh: int = int(Game.settings.get("window_height", 0))
+	Game.settings.window_width = 1920
+	Game.settings.window_height = 1080
+	var r1080: Vector2i = Game.resolve_window_size(Vector2i(1920, 1080), Rect2i(0, 0, 1920, 1032))
+	Game.settings.window_width = 1600
+	Game.settings.window_height = 900
+	var r900: Vector2i = Game.resolve_window_size(Vector2i(1920, 1080), Rect2i(0, 0, 1920, 1032))
+	Game.settings.window_width = prev_ww
+	Game.settings.window_height = prev_wh
+	_record("logic", r1080 == Vector2i(1920, 1080) and r900 == Vector2i(1600, 900),
+		"v0.34 Item 13: resolve_window_size preserves saved 1920x1080 and 1600x900 across Windows taskbar usable_rect")
+
+	# Live composite showcase for v0.34.0 art & animation QA (Pylon 5-stage + Chef Wave + S3 Banner)
+	var cg_cls = ClimateGuard
+	var rig_cls = ChefRig
+	var v34_host := Control.new()
+	v34_host.size = Vector2(1440, 810)
+	v34_host.z_index = 215
+	v34_host.draw.connect(func():
+		var c := v34_host
+		c.draw_rect(Rect2(0, 0, 1440, 810), Color("111827"))
+		c.draw_string(UI.FONT, Vector2(24, 34), "ABYSSAL KITCHEN v0.34.0 — ACCEPTANCE SHOWCASE (PYLON DEPLOY, CHEF WAVE, S3 BANNER)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffd984"))
+		# Top row: 5 mechanical pylon deployment stages
+		var stages := [[0.0, "Stowed"], [0.22, "Stage 1: Hatches"], [0.46, "Stage 2: Lower Mast"], [0.70, "Stage 3-4: Upper+Fins"], [1.0, "Stage 5: Ignited"]]
+		var cg = cg_cls.new()
+		for si in stages.size():
+			var pr := Rect2(20.0 + float(si) * 282.0, 54.0, 270.0, 340.0)
+			c.draw_rect(pr, Color("182236"))
+			c.draw_rect(pr, Color("486284"), false, 1.5)
+			c.draw_string(UI.FONT, pr.position + Vector2(12, 24), str(stages[si][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("a9e5dc"))
+			cg.c = c
+			cg.p = Vector2(pr.position.x + pr.size.x * 0.5, pr.position.y + 308.0)
+			cg.t = 1.8
+			cg.scale = 1.95
+			cg.id = 5
+			cg.ext = float(stages[si][0])
+			cg.dye = Color("c6a3ff")
+			cg.online = float(stages[si][0]) > 0.01
+			cg._shadow(0, 22.0)
+			if float(stages[si][0]) < 0.01:
+				cg._stowed(0, 1.0)
+			else:
+				cg._pillar(0, 1)
+		# Bottom left: Chef Waving Anatomy across 3 hats/coats
+		var wave_box := Rect2(20, 412, 696, 376)
+		c.draw_rect(wave_box, Color("182236"))
+		c.draw_rect(wave_box, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, wave_box.position + Vector2(14, 26), "Item 3: Chef Waving Skeletal Anatomy (Far Shoulder Behind Torso)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("a9e5dc"))
+		var looks := [[3, 5, "Diver+Purple"], [0, 0, "Toque+Amber"], [2, 1, "Captain+Teal"]]
+		for li in looks.size():
+			var lx := 140.0 + float(li) * 224.0
+			rig_cls.draw(c, Vector2(lx, 730.0), 0.35 + float(li) * 0.25, 1, "wave", "none", 3.6, int(looks[li][0]), int(looks[li][1]), 0)
+			c.draw_string(UI.FONT, Vector2(lx - 80.0, 768.0), str(looks[li][2]), HORIZONTAL_ALIGNMENT_CENTER, 160.0, 14, Color("ffe2a4"))
+		# Bottom right: S3 vs S4 Distinct Stratum Banners
+		var ban_box := Rect2(732, 412, 688, 376)
+		c.draw_rect(ban_box, Color("182236"))
+		c.draw_rect(ban_box, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, ban_box.position + Vector2(14, 26), "Item 4: Distinct Hand-Painted Stratum Banners (S3 Crystal vs S4 Lava)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("a9e5dc"))
+		var b_s3: Texture2D = load("res://game/art/v23/ui/story_banner_s3_crystal.png")
+		var b_s4: Texture2D = load("res://game/art/v23/ui/story_banner_ch3.png")
+		if b_s3:
+			c.draw_texture_rect(b_s3, Rect2(756, 464, 640, 128), false)
+			c.draw_string(UI.FONT, Vector2(764, 612), "S3 毒沼晶窟 — story_banner_s3_crystal.png (640x128)", HORIZONTAL_ALIGNMENT_LEFT, 620.0, 14, Color("9ef5e2"))
+		if b_s4:
+			c.draw_texture_rect(b_s4, Rect2(756, 632, 640, 128), false)
+			c.draw_string(UI.FONT, Vector2(764, 778), "S4 熔脊古械 — story_banner_ch3.png (640x128)", HORIZONTAL_ALIGNMENT_LEFT, 620.0, 14, Color("ffd984"))
+	)
+	add_child(v34_host)
+	await _snap("42_v34_acceptance_showcase", "rig")
+	v34_host.queue_free()
+	await _frames(2)
 
 
 func _write_report() -> void:

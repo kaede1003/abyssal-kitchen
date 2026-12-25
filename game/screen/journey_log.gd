@@ -39,6 +39,8 @@ var hunts:Array=[]
 var dishes:Array=[]
 var local:Dictionary={}
 var elapsed:=0.0
+var _seen_bytes:PackedByteArray=PackedByteArray()
+var _cave_dims:=Vector2i.ZERO
 
 
 func _ready()->void:
@@ -46,6 +48,7 @@ func _ready()->void:
 	var crisp:=ShaderMaterial.new()
 	crisp.shader=preload("res://game/art/pixel_crisp.gdshader")
 	material=crisp
+	_load_seen_cache()
 	events=Events.entries(Game.s)
 	hunts=Hunts.routes(Game.s)
 	dishes=Game.Chef.entries(Game.s)
@@ -53,6 +56,107 @@ func _ready()->void:
 	deck=Control.new()
 	UI.place(self,deck,UI.RECT,Control.MOUSE_FILTER_IGNORE)
 	_open(0,0 if local else maxi(0,Book.recommended(Game.s)))
+
+
+func _load_seen_cache()->void:
+	_seen_bytes=PackedByteArray()
+	_cave_dims=Vector2i.ZERO
+	var w:Variant=Game.s.get("world",{})
+	if not w is Dictionary:return
+	var layout:Variant=w.get("continent",{})
+	if layout is Dictionary and int(layout.get("version",0))==1:
+		_cave_dims=Cave.dimensions(Game.cave_seed(),bool(layout.get("story",false)))
+	else:
+		_cave_dims=Vector2i(Cave.WIDTH,Cave.DEPTH)
+	var b64:=str(w.get("seen",""))
+	if not b64.is_empty():
+		_seen_bytes=Marshalls.base64_to_raw(b64)
+
+
+func _tile_surveyed(x:int,y:int)->bool:
+	if _seen_bytes.is_empty() or _cave_dims.x<=0 or _cave_dims.y<=0:return false
+	if _seen_bytes.size()<_cave_dims.x*(_cave_dims.y+1):return false
+	var col:=x+_cave_dims.x/2
+	if col<0 or col>=_cave_dims.x or y<0 or y>_cave_dims.y:return false
+	var idx:=y*_cave_dims.x+col
+	return idx>=0 and idx<_seen_bytes.size() and _seen_bytes[idx]!=0
+
+
+func _room_discovered(room_id:String)->bool:
+	if room_id.is_empty():return false
+	var sites:Variant=Game.s.get("world",{}).get("sites",{})
+	if not sites is Dictionary:return false
+	var prog:Variant=sites.get("progress",{})
+	if not prog is Dictionary or not prog.has(room_id):return false
+	var row:Variant=prog[room_id]
+	return row is Dictionary and (bool(row.get("open",false)) or bool(row.get("looted",false)))
+
+
+func _is_discovered(p:int,idx:int,data:Dictionary)->bool:
+	if data.is_empty():return false
+	var s:Dictionary=Game.s
+	var w:Dictionary=s.get("world",{})
+	var atlas:Dictionary=w.get("atlas",{})
+	match p:
+		0:
+			if local:
+				if idx<2:
+					if bool(data.get("done",false)):return true
+					if data.has("x") and data.has("y") and _tile_surveyed(int(data.x),int(data.y)):return true
+					return false
+				# Row 2: planet orbit current — revealed once at least one local law or district is charted
+				if (atlas.get("law_discoveries",{}) as Dictionary).size()>0:return true
+				if (atlas.get("done",{}) as Dictionary).size()>0:return true
+				if (atlas.get("local_tales",{}) as Dictionary).has(str(6+int(local.get("current",0)))):return true
+				return false
+			return bool(data.get("done",false))
+		1:
+			if bool(data.get("done",false)):return true
+			if data.has("x") and data.has("y") and _tile_surveyed(int(data.x),int(data.y)):return true
+			return false
+		2:
+			if bool(data.get("done",false)):return true
+			if _room_discovered(str(data.get("room",""))):return true
+			if data.has("x") and data.has("y") and _tile_surveyed(int(data.x),int(data.y)):return true
+			return false
+		3:
+			if bool(data.get("done",false)):return true
+			var dish_id:=str(data.get("id",""))
+			if (atlas.get("traces",{}) as Dictionary).has("dish/"+dish_id):return true
+			var dinner:Variant=s.get("dinner",{})
+			if dinner is Dictionary and str(dinner.get("private_order",{}).get("id",""))==dish_id:return true
+			var salvage:Dictionary=w.get("salvage",{})
+			var bed:String=Game.Chef.BEDS[idx] if idx>=0 and idx<Game.Chef.BEDS.size() else ""
+			if idx in [1,2,4] and not bed.is_empty() and salvage.has(bed):return true
+			if idx in [0,3] and not Game.Chef.samples(s,idx).is_empty():return true
+			if idx==5 and salvage.has("pearls") and not Game.Chef.samples(s,5).is_empty():return true
+			return false
+		4:
+			if bool(data.get("ready",false)) or bool(data.get("claimed",false)) or bool(data.get("done",false)):return true
+			var key:=str(data.get("key",""))
+			return not key.is_empty() and (s.get("discoveries",{}) as Dictionary).has(key)
+		5:
+			if bool(data.get("done",false)):return true
+			var cur_port:=int(w.get("district",-1))
+			if int(data.get("port",-2))==cur_port:
+				if data.has("x") and data.has("y") and _tile_surveyed(int(data.x),int(data.y)):return true
+				var lb:Variant=s.get("dive",{}).get("lifeboat",{})
+				if lb is Dictionary and int(lb.get("phase",0))>0:return true
+			return false
+		6:
+			if bool(data.get("done",false)):return true
+			var cur_port:=int(w.get("district",-1))
+			if int(data.get("port",-2))==cur_port:
+				if data.has("x") and data.has("y") and _tile_surveyed(int(data.x),int(data.y)):return true
+				var row_id:=str(data.get("id",""))
+				var dive:Variant=s.get("dive",{})
+				if dive is Dictionary:
+					if str(dive.get("trials",{}).get("id",""))==row_id:return true
+					if str(dive.get("hidden",{}).get("id",""))==row_id:return true
+			return false
+		7:
+			return bool(data.get("done",false)) or int(data.get("step",0))>0
+	return false
 
 
 func _tabs()->Array:
@@ -71,7 +175,7 @@ func _open(index:int,pick:=0)->void:
 		rows=[]
 		if local:
 			for family:int in [local["trait"],local.other]:
-				var info:={"title":Laws.NAMES[family],"icon":Laws.MINERALS[family],"hint":Laws.ACTIONS[family],"color":Laws.TINT[family],"guide":Laws.guide(Game.s,family)}
+				var info:={"family":family,"title":Laws.NAMES[family],"icon":Laws.MINERALS[family],"hint":Laws.ACTIONS[family],"color":Laws.TINT[family],"guide":Laws.guide(Game.s,family)}
 				var mark:Array=Game.s.world.get("law_marks",{}).get(str(family),[])
 				if mark.size()==2:
 					info.x=mark[0]
@@ -93,7 +197,7 @@ func _open(index:int,pick:=0)->void:
 	elif page==7:rows=Game.PlanetStories.entries(Game.s)
 	else:
 		rows=Game.Commissions.offers(Game.s)
-		rows.sort_custom(func(a,b):return int(a.ready)*2-int(a.claimed)>int(b.ready)*2-int(b.claimed))
+		rows.sort_custom(func(a,b):return int(a.ready)*3+int(a.claimed)*2>int(b.ready)*3+int(b.claimed)*2)
 		for row in rows:
 			row.hint=row["from"]+" · 首次完成后任选一份回报"
 			row.done=row.claimed
@@ -120,7 +224,7 @@ func _next_mark()->int:
 
 
 func _enter()->void:
-	if rows.is_empty():return
+	if rows.is_empty() or not _is_discovered(page,selected,rows[selected]):return
 	if page==0:
 		if local:
 			if selected==2:bench.emit()
@@ -136,7 +240,7 @@ func _enter()->void:
 
 
 func _claim(cash:bool)->void:
-	if page!=4:return
+	if page!=4 or rows.is_empty() or not _is_discovered(page,selected,rows[selected]):return
 	var row:Dictionary=rows[selected]
 	if not Game.Commissions.take(Game,row.key,cash):return
 	row.claimed=true
@@ -163,7 +267,9 @@ func _unhandled_input(e:InputEvent)->void:
 		KEY_DOWN,KEY_S:_choose(selected+1)
 		KEY_Z:bench.emit()
 		KEY_X:
-			if page==0 and not local and selected>=5:_open(6,selected-5)
+			if page==0 and not local and selected>=5:
+				if not rows.is_empty() and _is_discovered(page,selected,rows[selected]):
+					_open(6,selected-5)
 			else:_claim(false)
 		KEY_R:_claim(true)
 		KEY_ENTER,KEY_SPACE,KEY_KP_ENTER:_enter()
@@ -182,30 +288,32 @@ func _refresh()->void:
 	first=clampi(selected-3,0,maxi(0,rows.size()-8))
 	for i in range(first,mini(rows.size(),first+8)):
 		var y:=226+(i-first)*mini(74,464/clampi(rows.size(),1,8))
-		var line:=Ink.key(deck,Rect2(375,y,399,52),_choose.bind(i),rows[i].hint,_draw_entry.bind(i))
+		var tip_text:String=rows[i].hint if _is_discovered(page,i,rows[i]) else "???"
+		var line:=Ink.key(deck,Rect2(375,y,399,52),_choose.bind(i),tip_text,_draw_entry.bind(i))
 		line.name="Record"+str(i)
 	if rows.size():
-		var label:=""
-		var hint:=""
 		var r:Dictionary=rows[selected]
-		match page:
-			0:
-				if not local and selected>=5:
-					Ink.main(deck,Rect2(837,578,208,68),"ship","追踪船员",_open.bind(5,selected-5),"救援地点    Enter")
-					Ink.main(deck,Rect2(1062,578,209,68),"drill","实地寻访",_open.bind(6,selected-5),"另一条航路    X")
-					queue_redraw()
-					return
-				label="查看考察" if local or selected!=4 else "追踪巢穴"
-				if local and selected==2:label="遗物工坊"
-				hint=label+"    Enter"
-			3:
-				label="回到地表"
-				hint="前往地表准备营业"
-			4:
-				if r.ready:
-					Ink.main(deck,Rect2(837,578,208,68),"pack","收物资",_claim.bind(false),"只领物资，放弃星币    X")
-					Ink.main(deck,Rect2(1062,578,209,68),"coin","收星币",_claim.bind(true),"只领星币，放弃物资    R")
-		if not label.is_empty():Ink.main(deck,Rect2(911,578,307,68),"compass" if page!=3 else "dinner",label,_enter,hint)
+		if _is_discovered(page,selected,r):
+			var label:=""
+			var hint:=""
+			match page:
+				0:
+					if not local and selected>=5:
+						Ink.main(deck,Rect2(837,578,208,68),"ship","追踪船员",_open.bind(5,selected-5),"救援地点    Enter")
+						Ink.main(deck,Rect2(1062,578,209,68),"drill","实地寻访",_open.bind(6,selected-5),"另一条航路    X")
+						queue_redraw()
+						return
+					label="查看考察" if local or selected!=4 else "追踪巢穴"
+					if local and selected==2:label="遗物工坊"
+					hint=label+"    Enter"
+				3:
+					label="回到地表"
+					hint="前往地表准备营业"
+				4:
+					if r.ready:
+						Ink.main(deck,Rect2(837,578,208,68),"pack","收物资",_claim.bind(false),"只领物资，放弃星币    X")
+						Ink.main(deck,Rect2(1062,578,209,68),"coin","收星币",_claim.bind(true),"只领星币，放弃物资    R")
+			if not label.is_empty():Ink.main(deck,Rect2(911,578,307,68),"compass" if page!=3 else "dinner",label,_enter,hint)
 	queue_redraw()
 
 
@@ -223,10 +331,16 @@ func _draw_tab(c:Button,i:int,title:String)->void:
 func _draw_entry(c:Button,i:int)->void:
 	var data:Dictionary=rows[i]
 	var active:=selected==i
-	var lit:bool=data.get("done",false)
-	var ink:=GOLD if active or c.is_hovered() else WHITE
+	var discovered:=_is_discovered(page,i,data)
+	var lit:bool=discovered and bool(data.get("done",false))
+	var ink:=GOLD if active or c.is_hovered() else (WHITE if discovered else FOG)
 	if active or c.is_hovered():
 		c.draw_colored_polygon(PackedVector2Array([Vector2(6,9),Vector2(378,3),Vector2(390,25),Vector2(376,48),Vector2(10,46),Vector2(0,25)]),Color("f3dfad") if active else Color("f6e9cc"))
+	if not discovered:
+		c.draw_circle(Vector2(26,25),5.5,Color(FOG,0.45),false,1.8)
+		Ink.text(c,Vector2(52,34),"???",22,ink,211)
+		Ink.text(c,Vector2(264,34),"???",20,Color(FOG,0.72),92,UI.RIGHT)
+		return
 	if lit:c.draw_polyline(PackedVector2Array([Vector2(19,25),Vector2(25,31),Vector2(35,18)]),TEAL,3)
 	else:
 		var dot_col:Color=data.get("color",ink)
@@ -267,6 +381,16 @@ func _paragraph(y:int,copy:String,tone:=WHITE)->int:
 	return y+35
 
 
+func _draw_mystery_badge(center:Vector2)->void:
+	for k in 14:
+		var a:=k*PI/7.0
+		draw_line(center+Vector2.from_angle(a)*41.0,center+Vector2.from_angle(a)*46.0,STITCH,3.0)
+	draw_circle(center,35.0,Color("e8d6b2"),true,-1,true)
+	draw_arc(center,35.0,0.0,TAU,40,Color("7d5830",0.85),2.2,true)
+	draw_arc(center,29.0,0.0,TAU,36,Color("9c794e",0.55),1.2,true)
+	Ink.text(self,Vector2(center.x-24.0,center.y+14.0),"?",40,GOLD,48.0,UI.CENTER,false)
+
+
 func _shaft()->void:
 	for band in 5:
 		var y:=166+band*102
@@ -287,6 +411,20 @@ func _shaft()->void:
 		if i%4==0:
 			var tile_mark:int=roundi(float(i)*float(world_tiles)/20.0)
 			_text(132,int(p.y+6),str(Game.depth_meters(tile_mark)),14,Ink.Ivory,46)
+	var discovered:=(not rows.is_empty()) and _is_discovered(page,selected,rows[selected])
+	if not discovered:
+		# Neutral uncalibrated shaft state — never leak secret target depths
+		draw_rect(Rect2(176,166,165,512),Color("1a1109",0.34))
+		draw_line(Vector2(256,166),Vector2(256,204),Color("21150c"),6)
+		draw_line(Vector2(256,166),Vector2(256,204),Color("8d6d48"),2.5)
+		draw_circle(Vector2(256,206),5.0,Color("d6a45c",0.8))
+		var badge_c:=Vector2(256,408)
+		draw_circle(badge_c,42.0,Color("2b1b0e",0.76),true,-1,true)
+		draw_arc(badge_c,42.0,0.0,TAU,40,Color("d6a45c",0.78),2.0,true)
+		draw_arc(badge_c,35.0,0.0,TAU,36,Color("d6a45c",0.34),1.2,true)
+		Ink.text(self,Vector2(badge_c.x-24.0,badge_c.y+12.0),"?",36,Color("f5dfa8"),48.0,UI.CENTER,false)
+		Ink.text(self,Vector2(186,476),"???",18,Color("f5dfa8",0.88),140.0,UI.CENTER,false)
+		return
 	var depth:=0
 	if not rows.is_empty():depth=rows[selected].get("y",rows[selected].get("depth",38+selected*34))
 	if page==4:depth=clampi(9+selected*6,10,145)
@@ -318,6 +456,14 @@ func _draw()->void:
 		else:_paragraph(344,"从这里下井一次，就能收到本区的巢穴方位。",FOG)
 		return
 	var data:Dictionary=rows[selected]
+	if not _is_discovered(page,selected,data):
+		_draw_mystery_badge(Vector2(888,237))
+		_text(960,248,"???",31,FOG,331)
+		draw_line(Vector2(847,308),Vector2(1282,308),STITCH,2)
+		_text(847,355,"???",23,TEAL,429)
+		_paragraph(405,"???",FOG)
+		_text(847,472,"???",21,Color(FOG,0.78),429)
+		return
 	var badge:String=data.get("icon","relic")
 	if page==1:badge=data.get("prize","relic")
 	elif page==2:badge=["armor","core","crystal"][selected]
@@ -334,14 +480,24 @@ func _draw()->void:
 	if page==0:
 		if local:
 			y=_paragraph(y,data.hint)
-			y=_paragraph(y+14,data.get("guide","行星特征  "+local.name),TEAL)
-			_paragraph(y+9,"随船建议  "+local.gear,GOLD)
+			if selected==2:
+				var trait_lbl:String=Laws.NAMES[local["trait"]] if rows.size()>0 and _is_discovered(0,0,rows[0]) else "???"
+				var other_lbl:String=Laws.NAMES[local.other] if rows.size()>1 and _is_discovered(0,1,rows[1]) else "???"
+				y=_paragraph(y+14,"行星特征  "+trait_lbl+" · "+other_lbl,TEAL)
+				var gear_lbl:String=local.gear if rows.size()>1 and _is_discovered(0,1,rows[1]) else Laws.GEAR[local["trait"]]
+				_paragraph(y+9,"随船建议  "+gear_lbl,GOLD)
+			else:
+				var fam:int=int(data.get("family",local["trait"]))
+				y=_paragraph(y+14,data.get("guide",""),TEAL)
+				_paragraph(y+9,"随船建议  "+Laws.GEAR[fam],GOLD)
 		else:
 			y=_paragraph(y,Book.SIGNALS[selected] if data.done else data.hint)
 			if selected>=5:
 				var other:Dictionary=Trials.manifest(Game.s)[selected-5]
 				var crew:Dictionary=Boats.manifest(Game.s)[selected-5]
-				_paragraph(y+14,"%s %d 米  或  %s %d 米"%[D.NAMES[crew.port],Game.depth_meters(crew.y),D.NAMES[other.port],Game.depth_meters(other.y)],TEAL)
+				var crew_lbl:String="%s %d 米"%[D.NAMES[crew.port],Game.depth_meters(crew.y)] if _is_discovered(5,selected-5,crew) else "???"
+				var trial_lbl:String="%s %d 米"%[D.NAMES[other.port],Game.depth_meters(other.y)] if _is_discovered(6,selected-5,other) else "???"
+				_paragraph(y+14,"%s  或  %s"%[crew_lbl,trial_lbl],TEAL)
 			_text(846,540,"记忆已修复" if data.done else "尚未解读",21,GOLD)
 	elif page==7:
 		_text(847,346,data.field,21,TEAL)

@@ -93,7 +93,12 @@ func _draw()->void:
 	if rows.is_empty():return
 	draw_rect(UI.RECT,Color("160e07d9"))
 	Ink.console_frame(self,Rect2(82,42,1276,718),0.96,Ink.Aqua,Ink.Brass)
-	Ink.text(self,Vector2(500,112),"活 礁 沉 城",35,Ink.Gold,440,UI.CENTER)
+	var title_txt:=L10n.t("活 礁 沉 城")
+	var title_sz:=L10n.fit(UI.FONT,title_txt,380.0,35)
+	var title_w:=UI.FONT.get_string_size(title_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,title_sz).x
+	var group_x:=720.0-(title_w+48.0)*0.5
+	Cast.item(self,Vector2(group_x+19.0,100.0),"carapace",3.25)
+	Ink.text(self,Vector2(group_x+46.0,112.0),"活 礁 沉 城",35,Ink.Gold,380.0)
 	Ink.text(self,Vector2(995,105),Game.planet_name(),23,Ink.Fog,233,UI.RIGHT)
 	draw_line(Vector2(114,136),Vector2(1324,136),Color("7d583055"),1.5)
 	Art.bay(self,t)

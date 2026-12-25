@@ -473,22 +473,25 @@ static func _draw_hand_spatula_front(c: CanvasItem, space: Transform2D, grip_pos
 	_draw_part_piv(c, space, sf_tex, grip_pos, fist_rot, FIST_GRIP_PIV, SPAT_HAND_S, tint)
 
 
-static func _draw_wave_arm(c: CanvasItem, space: Transform2D, shoulder: Vector2, wv: float, coat: int, tint: Color) -> void:
-	# Exact bone-length kinematics (L_ARM_UP + L_ARM_FORE_WRIST) so shoulder, elbow, and wrist lock together
-	# with zero overlap or hyperextension. Open right palm (thumb inward toward visor) waves smoothly from elbow!
-	var up_ang := 0.28 + wv * 0.05
+static func _draw_wave_arm(c: CanvasItem, space: Transform2D, shoulder: Vector2, wv: float, coat: int, tint: Color, far_tint: Color) -> void:
+	# Far waving arm anchored cleanly behind the outer right torso contour (step 2, BEFORE torso & head!).
+	# Upper arm angles naturally outward & slightly upward; elbow bends steeply upward with acute flexion (zero hyperextension),
+	# lifting the open mechanical palm cleanly beside the helmet without colliding with the apron or visor.
+	var up_ang := -0.36 + wv * 0.09
 	var elbow := shoulder + Vector2.from_angle(up_ang) * L_ARM_UP
-	var fore_ang := -1.24 + wv * 0.26
+	var fore_ang := -1.26 + wv * 0.24
 	var wrist := elbow + Vector2.from_angle(fore_ang) * L_ARM_FORE_WRIST
 	var up_rot := up_ang - ARM_UP_REST
 	var fore_rot := fore_ang - ARM_FORE_REST
 	var u_tex := coat_tex(TEX_ARM_UP, coat, "arm_up")
 	var fw_tex := coat_tex(TEX_ARM_FORE_WRIST, coat, "arm_fore_wrist")
 	var hw_tex := coat_tex(TEX_HAND_WAVE, coat, "hand_wave")
-	_draw_part_piv(c, space, u_tex, shoulder, up_rot, Vector2(38.0, 26.0), ARM_S, tint)
-	_draw_part_piv(c, space, fw_tex, elbow, fore_rot, Vector2(36.0, 22.0), ARM_S, tint)
+	var up_tint := tint.lerp(far_tint, 0.35)
+	var hand_tint := tint.lerp(far_tint, 0.10)
+	_draw_part_piv(c, space, u_tex, shoulder, up_rot, Vector2(38.0, 26.0), ARM_S, up_tint)
+	_draw_part_piv(c, space, fw_tex, elbow, fore_rot, Vector2(36.0, 22.0), ARM_S, hand_tint)
 	var hand_rot := fore_ang + PI * 0.5 + wv * 0.14
-	_draw_part_piv(c, space, hw_tex, wrist, hand_rot, Vector2(48.0, 96.0), WAVE_HAND_S, tint)
+	_draw_part_piv(c, space, hw_tex, wrist, hand_rot, Vector2(48.0, 96.0), WAVE_HAND_S, hand_tint)
 
 
 static func _walk_foot(u_foot: float) -> Array:
@@ -678,7 +681,7 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 		hand_far = Vector2(16.0, -46.0)
 	elif pose == "wave":
 		expr = "happy"
-		wave_val = sin(t * 8.5)
+		wave_val = sin(clip_phase * TAU) if clip_phase >= 0.0 else sin(t * 8.5)
 		torso_rot = -0.03 + wave_val * 0.018
 		head_rot = 0.055 * wave_val
 		hat_lag = -0.07 * wave_val
@@ -756,7 +759,7 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 	var hip_far := torso_xf * Vector2(5.6, -1.0)
 	var hip_near := torso_xf * Vector2(-5.6, -1.0)
 	var sh_far := torso_xf * Vector2(10.5, -24.5)
-	var sh_wave := torso_xf * Vector2(12.2, -24.2)
+	var sh_wave := torso_xf * Vector2(17.6, -23.8)
 	var sh_near := torso_xf * Vector2(-10.5, -24.5)
 
 	# 1. Jetpack behind torso
@@ -764,7 +767,10 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 	# 2. Far leg + Far arm (flat horizontal soles whenever standing grounded or in stance phase!)
 	var standing_flat := not is_walking and not is_air and pose != "climb"
 	_draw_leg(canvas, space, hip_far, foot_far, pitch_far, coat, far_tint, standing_flat or flat_far)
-	if pose != "wave":
+	if pose == "wave":
+		# Raised waving far arm exits cleanly from BEHIND the outer right torso/apron contour!
+		_draw_wave_arm(canvas, space, sh_wave, wave_val, coat, tint, far_tint)
+	else:
 		_draw_arm(canvas, space, sh_far, hand_far, coat, far_tint, arm_bend_far)
 	# 3. Near leg
 	_draw_leg(canvas, space, hip_near, foot_near, pitch_near, coat, tint, standing_flat or flat_near)
@@ -773,9 +779,6 @@ static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: 
 	_draw_torso_mesh(canvas, space, t_tex, torso_xf, breath * 0.85, apron_sway, tint)
 	# 5. Head + Live animated cyan visor + single swappable Hat
 	draw_head_and_hat(canvas, space, head_xf, coat, hat, eye, t, gaze, expr, hat_lag, tint)
-	# 5b. Raised Waving Arm anchored cleanly at outer right shoulder with natural upward elbow + open palm!
-	if pose == "wave":
-		_draw_wave_arm(canvas, space, sh_wave, wave_val, coat, tint)
 	# 6. Held tool/weapon SANDWICHED inside dual-layer closed mechanical fist (arm_wrist + hand_back -> tool -> hand_front!)
 	if draw_cleaver:
 		# Exact coaxial hammer grip: tool_cleaver.png handle points at -45 deg (-0.7854 rad) with grip center (34, 78).

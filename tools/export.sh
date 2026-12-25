@@ -68,6 +68,9 @@ export_one() {
                 exit 1
             fi
         done
+        if [[ "${SKIP_WIN_SIGN:-0}" != "1" ]]; then
+            "$repo/tools/sign_windows.sh" "$folder/$file"
+        fi
     elif [[ "$target" == Linux ]]; then
         for so in libabyssal_steam.linux.x86_64.so libsteam_api.so; do
             if [[ ! -s "$folder/$so" && -s "$snapshot/game/addons/abyssal_steam/bin/$so" ]]; then

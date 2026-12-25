@@ -54,7 +54,6 @@ func _context()->String:
 		"base":
 			if is_instance_valid(scene.overlay):return "camp-"+scene.modal_id
 		"dinner":
-			if is_instance_valid(scene.guestbook):return "guestbook"
 			return scene.stage
 	return _host.phase
 
@@ -143,7 +142,6 @@ func _key(button:int)->int:
 		if button==JOY_BUTTON_RIGHT_SHOULDER and jet:return KEY_N
 		return FIELD.get(button,KEY_NONE)
 	if _zone=="prep" and button==JOY_BUTTON_RIGHT_STICK:return KEY_B
-	if _zone=="camp-protection" and button==JOY_BUTTON_LEFT_STICK:return KEY_F
 	if _zone=="camp-protection" and button==JOY_BUTTON_Y:return KEY_6
 	if _zone=="camp-life_support" and button==JOY_BUTTON_Y:return KEY_U
 	if _zone=="camp-chapters" and button==JOY_BUTTON_RIGHT_STICK:return KEY_0
@@ -171,9 +169,9 @@ func _key(button:int)->int:
 		JOY_BUTTON_BACK:return KEY_F1
 		JOY_BUTTON_X:
 			return {"base":KEY_B,"prep":KEY_R,"service":KEY_T,"space":KEY_L,
-				"guestbook":KEY_R,"camp-guestbook":KEY_R,"title":KEY_SPACE}.get(_zone,KEY_X)
+				"title":KEY_SPACE}.get(_zone,KEY_X)
 		JOY_BUTTON_Y:
-			return {"base":KEY_C,"prep":KEY_J,"report":KEY_J,"service":KEY_X,
+			return {"base":KEY_C,"service":KEY_X,
 				"space":KEY_SPACE,"camp-workshop":KEY_F}.get(_zone,KEY_R)
 		JOY_BUTTON_LEFT_SHOULDER:return KEY_U if _zone=="base" else KEY_Q
 		JOY_BUTTON_RIGHT_SHOULDER:return KEY_TAB if _zone=="base" else KEY_E

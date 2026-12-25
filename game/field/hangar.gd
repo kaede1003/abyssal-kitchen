@@ -57,7 +57,7 @@ var phase:=1.0
 var preview:=-1
 var _resolved:=false
 var _manual_weather:=false
-var _equipment_age:=2.0
+var _shield_phase:=0.0
 var _clock:=1.0
 # Seconds the apron has been open. The campaign sky is paused under every
 # overlay; this only animates the hangar's own view and is never saved.
@@ -96,6 +96,7 @@ func setup(first_departure:bool,allow_origin:=false) -> void:
 	_skies=Data.db().skies
 	selected=0 if at_title else clampi(int(Game.s.get("hull",0)),0,4)
 	climate=0 if at_title else clampi(int(Game.s.get("climate",0)),0,7)
+	_shield_phase=_shield_target()
 	if not _buttons.is_empty():_refresh()
 
 
@@ -211,6 +212,12 @@ func _fitted(index:int=climate) -> bool:
 
 func _safe() -> bool:
 	return _fitted() if preview<0 else preview==1
+
+
+func _shield_target() -> float:
+	if climate<=0 or not deployed or _ships.is_empty():
+		return 0.0
+	return 1.0 if Game.owned(selected) and _safe() else 0.0
 
 
 func _fuel_blocked() -> bool:
@@ -337,6 +344,7 @@ func _select(which:int) -> void:
 	if at_title and not _manual_weather and Game.owned(selected):
 		climate=int(_ships[selected].guard)
 	preview=-1
+	_shield_phase=_shield_target()
 	_refresh()
 	Sound.fx("select")
 
@@ -354,6 +362,7 @@ func _weather(which:int) -> void:
 	if choose_origin:departure_seed=starting_seed(which)
 	climate=which
 	preview=-1
+	_shield_phase=_shield_target()
 	_clock=1.20
 	_refresh()
 	Sound.fx("select")
@@ -373,7 +382,9 @@ func _fold() -> void:
 		Sound.fx("deny")
 		return
 	deployed=not deployed
-	if not Game.settings.motion:phase=1.0 if deployed else 0.0
+	if not Game.settings.motion:
+		phase=1.0 if deployed else 0.0
+		_shield_phase=_shield_target()
 	_hint("fold",("起飞测试" if deployed else "降落展开")+"    空格")
 	_station.queue_redraw()
 	_hull_layer.queue_redraw()
@@ -384,8 +395,8 @@ func _test_cover() -> void:
 	if climate==0 or not Game.owned(selected):return
 	preview=0 if _safe() else 1
 	if _safe()==_fitted():preview=-1
-	_equipment_age=0.0
 	if not deployed:_fold()
+	if not Game.settings.motion:_shield_phase=_shield_target()
 	_refresh_climate()
 	_station.queue_redraw()
 	_hull_layer.queue_redraw()
@@ -396,8 +407,8 @@ func _install() -> void:
 	if not _assigned() or not _local() or _fitted() or not Game.owned(selected):return
 	if not Game.install_guard():return
 	preview=-1
-	_equipment_age=0.0
 	if not deployed:_fold()
+	if not Game.settings.motion:_shield_phase=_shield_target()
 	_refresh()
 
 
@@ -415,6 +426,7 @@ func _accept() -> void:
 	preview=-1
 	climate=int(Game.s.climate)
 	_manual_weather=false
+	_shield_phase=_shield_target()
 	_refresh()
 
 
@@ -452,17 +464,19 @@ func _input(event:InputEvent) -> void:
 
 
 func _process(dt:float) -> void:
+	var target_shield:=_shield_target()
 	if not Game.settings.motion:
-		if phase!=(1.0 if deployed else 0.0) or _equipment_age<1.0:
+		if phase!=(1.0 if deployed else 0.0) or not is_equal_approx(_shield_phase,target_shield):
 			phase=1.0 if deployed else 0.0
-			_equipment_age=1.0
+			_shield_phase=target_shield
 			_station.queue_redraw()
 			_hull_layer.queue_redraw()
 		return
 	_clock+=dt
 	_sky_age+=dt
-	_equipment_age+=dt
 	phase=move_toward(phase,1.0 if deployed else 0.0,dt/1.26)
+	var shield_rate:=(1.0/1.5) if target_shield>_shield_phase else (1.0/1.0)
+	_shield_phase=move_toward(_shield_phase,target_shield,dt*shield_rate)
 	_station.queue_redraw()
 	_hull_layer.queue_redraw()
 
@@ -542,15 +556,16 @@ func _diorama_hull() -> void:
 	var open:=smoothstep(0,1,phase)
 	var airborne:=1.0-smoothstep(0.45,0.96,open)
 	var foot:=roundf(206*f)
+	var pad_pos:=Vector2(512,foot)
 	var pos:=Vector2(512+roundf(airborne*10),foot-roundf(airborne*(40.0+2.5*sin(t*2.4))))
 	# Render the crisp redesigned Hi-Bit spaceship cleanly on the testing pad (NO broken legacy rooftop overlay!)
 	Hulls.new(c,pos,t,1,SHIP_SCALE,selected).draw(2,1,open if permit else 0.0,.85*airborne,false,Callable(),_crew.amount if permit else 1)
 	if not permit:
 		return
-	if climate>0 and open>.65:
-		var show:=1.0 if not Game.settings.motion else smoothstep(0,.42,_equipment_age)
-		var actual:=minf(open,.65+.35*show)
-		Climate.Guard.new().paint(c,pos,t,SHIP_SCALE,actual,climate,_safe(),Climate._sheets[3],selected)
+	if climate>0:
+		var shield_open:=lerpf(0.65,1.0,_shield_phase)
+		var guard_active:=(_safe() and deployed) or _shield_phase>0.001
+		Climate.Guard.new().paint(c,pad_pos,t,SHIP_SCALE,shield_open,climate,guard_active,Climate._sheets[3],selected)
 
 
 func _draw_floor_bar() -> void:
@@ -579,7 +594,7 @@ func _draw() -> void:
 	# Warm hand-drawn parchment top title plaque & climate strip
 	draw_style_box(_parch_box,Rect2(28,14,322,70))
 	draw_style_box(_parch_box,Rect2(362,14,616,70))
-	Cast.item(self,Vector2(98,49),"hangar",3.7)
+	Cast.item(self,Vector2(98,49),"ship",3.7)
 	Dial.print_at(self,Vector2(130,60),"星港船坞",29,TEXT,196,HORIZONTAL_ALIGNMENT_LEFT,0)
 	# Warm hand-drawn parchment fleet dock cradle
 	draw_style_box(_parch_box,Rect2(24,640,956,142))

@@ -34,6 +34,28 @@ const TEX_STORY_BANNERS := [
 	preload("res://game/art/v23/ui/story_banner_ch3.png"),
 	preload("res://game/art/v23/ui/story_banner_ch4.png"),
 ]
+const S3_CRYSTAL_BANNER_PATH := "res://game/art/v23/ui/story_banner_s3_crystal.png"
+static var _s3_crystal_banner: Texture2D = null
+
+
+static func _story_banner_tex(idx: int) -> Texture2D:
+	if idx == 2:
+		if _s3_crystal_banner == null:
+			if ResourceLoader.exists(S3_CRYSTAL_BANNER_PATH):
+				_s3_crystal_banner = load(S3_CRYSTAL_BANNER_PATH) as Texture2D
+			elif FileAccess.file_exists(S3_CRYSTAL_BANNER_PATH):
+				var img := Image.load_from_file(ProjectSettings.globalize_path(S3_CRYSTAL_BANNER_PATH))
+				if img != null and not img.is_empty():
+					_s3_crystal_banner = ImageTexture.create_from_image(img)
+		if _s3_crystal_banner != null:
+			return _s3_crystal_banner
+		return TEX_STORY_BANNERS[1]
+	match idx:
+		0: return TEX_STORY_BANNERS[0]
+		1: return TEX_STORY_BANNERS[1]
+		3: return TEX_STORY_BANNERS[2]
+		4: return TEX_STORY_BANNERS[3]
+		_: return TEX_STORY_BANNERS[0]
 
 # Warm hand-drawn parchment sketchbook palette (ZERO dark-navy boxes!)
 const PARCH_LIGHT := Color("f8efd9")
@@ -620,56 +642,45 @@ func _story_chapters(s: Dictionary) -> Array:
 	var story_done := bool(s.get("story_complete", false)) or str(s.get("mode", "story")) == "endless"
 
 	var groups := [
-		{"sid": 1, "num": "S1", "title": "第一章 · 表层荧苔", "banner": 0, "tint": Color.WHITE, "open_depth": 0,
+		{"sid": 1, "num": "S1", "title": "表层荧苔", "banner": 0, "tint": Color.WHITE, "open_depth": 0,
 			"qids": ["story_s1_lightroot", "story_s1_survey", "story_rope_lv2"]},
-		{"sid": 2, "num": "S2", "title": "第二章 · 暗河潮窟", "banner": 1, "tint": Color.WHITE, "open_depth": 260,
+		{"sid": 2, "num": "S2", "title": "暗河潮窟", "banner": 1, "tint": Color.WHITE, "open_depth": 260,
 			"qids": ["story_s2_sluice", "story_s2_caverns", "story_rope_lv3"]},
-		{"sid": 3, "num": "S3", "title": "第三章 · 毒沼晶窟", "banner": 2, "tint": Color.WHITE, "open_depth": 650,
+		{"sid": 3, "num": "S3", "title": "毒沼晶窟", "banner": 2, "tint": Color.WHITE, "open_depth": 650,
 			"qids": ["story_s3_prism", "story_s3_moth", "story_rope_lv4"]},
-		{"sid": 4, "num": "S4", "title": "第四章 · 熔脊古械", "banner": 2, "tint": Color("ffd8b0"), "open_depth": 1150,
+		{"sid": 4, "num": "S4", "title": "熔脊古械", "banner": 3, "tint": Color.WHITE, "open_depth": 1150,
 			"qids": ["story_s4_magrail", "story_s4_arachnid", "story_s4_sanctum"]},
-		{"sid": 5, "num": "S5", "title": "第五章 · 圣殿星海", "banner": 3, "tint": Color.WHITE, "open_depth": 1560,
+		{"sid": 5, "num": "S5", "title": "圣殿星海", "banner": 4, "tint": Color.WHITE, "open_depth": 1560,
 			"qids": ["story_s5_altars", "story_s5_guardian", "story_s5_banquet"]},
 	]
 	var out: Array = []
 	var prev_done := true
-	var found_next := false
 	for g in groups:
 		var sid: int = int(g.sid)
-		var pct := Strata.stratum_pct(s, sid)
-		var qrows: Array = []
+		var pct: int = clampi(Strata.stratum_pct(s, sid), 0, 100)
+		var ratio: float = float(pct) / 100.0
+		var qids: Array = g.qids
 		var q_done := 0
-		for qid: String in g.qids:
+		for qid: String in qids:
 			var spec: Dictionary = C.STORY_QUESTS.get(qid, {})
 			var gear_id := str(spec.get("gear", ""))
 			var target_lv := int(spec.get("target_level", 0))
 			var done := story_done or Game.story_quest_done(qid) or (target_lv > 0 and gear_id == "rope" and rope_lv >= target_lv) or (target_lv > 0 and gear_id == "bit" and bit_lv >= target_lv)
 			if done:
 				q_done += 1
-			var is_next := (not done) and (not found_next)
-			if is_next:
-				found_next = true
-			qrows.append({
-				"id": qid,
-				"title": str(spec.get("title", qid)),
-				"done": done,
-				"active": is_next,
-			})
-		var is_done := story_done or q_done >= qrows.size()
-		var is_open := (sid == 1) or prev_done or deepest_m >= int(g.open_depth) or pct > 0 or (sid == 5 and (boss_dead or repaired >= 3))
-		var ratio := clampf(float(pct) * 0.6 / 100.0 + float(q_done) * 0.4 / maxf(1.0, float(qrows.size())), 0.0, 1.0)
-		var sub := "%d%%  ·  %d / %d" % [pct, q_done, qrows.size()]
+		var is_done := pct >= 100
+		var is_open := (sid == 1) or prev_done or story_done or deepest_m >= int(g.open_depth) or pct > 0 or (sid == 5 and (boss_dead or repaired >= 3))
 		out.append({
 			"sid": sid,
 			"num": str(g.num),
 			"title": str(g.title),
-			"sub": sub,
+			"pct": pct,
+			"ratio": ratio,
 			"state": "done" if is_done else ("active" if is_open else "locked"),
-			"ratio": 1.0 if is_done else ratio,
 			"banner": int(g.banner),
 			"tint": g.tint,
-			"quests": qrows,
 			"q_done": q_done,
+			"q_total": qids.size(),
 		})
 		prev_done = is_done
 	return out
@@ -688,11 +699,13 @@ func _character_profile(host: Control) -> void:
 	var chapters := _story_chapters(s)
 	var total_q_done := 0
 	var total_q_all := 0
+	var banner_texs: Array[Texture2D] = []
 	for ch in chapters:
 		total_q_done += int(ch.q_done)
-		total_q_all += (ch.quests as Array).size()
+		total_q_all += int(ch.q_total)
+		banner_texs.append(_story_banner_tex(int(ch.banner)))
 
-	# === Column 1 (Left, 444x666): Compact Identity Header + Scrollable S1-S5 15-Quest Story Banners ===
+	# === Column 1 (Left, 444x666): Compact Identity Header + S1-S5 Stratum Progress Banners ===
 	var left := UI.layer(host, Rect2(40, 120, 444, 666))
 	left.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	left.draw.connect(func():
@@ -705,7 +718,7 @@ func _character_profile(host: Control) -> void:
 		_parch_pill(left, Rect2(240, 40, 152, 28), rank_title, INK_OCHRE, 13, 0.15)
 		left.draw_rect(Rect2(28, 90, 388, 1.5), Color(SEPIA_SOFT, 0.55))
 
-		# Exploration Progress Header + Crisp Sepia Progress Bar + 15-Quest Counter
+		# Exploration Progress Header + Crisp Sepia Progress Bar
 		Ink.text(left, Vector2(34, 118), "探索进度", 17, INK_TEAL, 96, HORIZONTAL_ALIGNMENT_LEFT, false)
 		Ink.text(left, Vector2(130, 118), "主线 %d/%d  ·  %dm  ·  %d%%" % [total_q_done, total_q_all, deepest_m, exp_pct], 13, INK_OCHRE, 280, UI.RIGHT, false)
 		var bar := Rect2(32, 128, 380, 10)
@@ -715,22 +728,22 @@ func _character_profile(host: Control) -> void:
 			left.draw_style_box(_parch_box(INK_TEAL, Color.TRANSPARENT, 3, 0), Rect2(bar.position.x + 2.0, bar.position.y + 2.0, fill_w, bar.size.y - 4.0))
 	)
 
-	# Scrollable S1-S5 Story Banner Stack — each banner lights up left-to-right!
+	# S1-S5 Stratum Banner Stack — all 5 strata fit cleanly with single unified percentage!
 	var ch_scroll := ScrollContainer.new()
 	ch_scroll.name = "StoryChaptersScroll"
 	ch_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	ch_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	ch_scroll.follow_focus = false
-	UI.place(left, ch_scroll, Rect2(24, 146, 400, 476), Control.MOUSE_FILTER_PASS)
+	UI.place(left, ch_scroll, Rect2(26, 146, 392, 488), Control.MOUSE_FILTER_PASS)
 	_style_log_scrollbar(ch_scroll)
 
-	var card_h := 132.0
-	var card_gap := 8.0
+	var card_h := 90.0
+	var card_gap := 7.0
 	var stack := Control.new()
 	stack.name = "StoryChaptersCanvas"
 	stack.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	stack.mouse_filter = Control.MOUSE_FILTER_PASS
-	stack.custom_minimum_size = Vector2(382.0, float(chapters.size()) * (card_h + card_gap) - card_gap + 4.0)
+	stack.custom_minimum_size = Vector2(390.0, float(chapters.size()) * (card_h + card_gap) - card_gap + 4.0)
 	ch_scroll.add_child(stack)
 	stack.draw.connect(func():
 		for ci in chapters.size():
@@ -739,17 +752,17 @@ func _character_profile(host: Control) -> void:
 			var is_done := st_kind == "done"
 			var is_active := st_kind == "active"
 			var is_locked := st_kind == "locked"
-			var ratio := clampf(float(ch.get("ratio", 0.0)), 0.0, 1.0)
-			var pct := clampi(int(ch.get("pct", roundi(ratio * 100.0))), 0, 100)
+			var pct: int = clampi(int(ch.get("pct", 0)), 0, 100)
+			var ratio: float = float(pct) / 100.0
 			var cy := 2.0 + float(ci) * (card_h + card_gap)
-			var card_r := Rect2(2.0, cy, 378.0, card_h)
-			var rim_col := INK_OCHRE if is_active else (INK_TEAL if is_done else SEPIA_SOFT)
+			var card_r := Rect2(2.0, cy, 386.0, card_h)
+			var rim_col := INK_TEAL if is_done else (INK_OCHRE if is_active else SEPIA_SOFT)
 			var card_bg := PARCH_LIGHT if not is_locked else PARCH_MID
-			stack.draw_style_box(_parch_box(card_bg, rim_col, 8, 2 if is_active else 1), card_r)
+			stack.draw_style_box(_parch_box(card_bg, rim_col, 8, 2 if (is_active or is_done) else 1), card_r)
 
-			# Banner Progress Bar: dimmed unlit full artwork + full-brightness lit left region
-			var art_r := Rect2(6.0, cy + 4.0, 370.0, 60.0)
-			var tex: Texture2D = TEX_STORY_BANNERS[clampi(int(ch.banner), 0, TEX_STORY_BANNERS.size() - 1)]
+			# Banner Progress Bar: dimmed unlit full artwork + full-brightness lit left region driven by ratio
+			var art_r := Rect2(6.0, cy + 4.0, 378.0, 56.0)
+			var tex: Texture2D = banner_texs[ci]
 			var tsz := tex.get_size()
 			var base_tint: Color = ch.tint
 			var dim_mod := (Color(0.46, 0.41, 0.35, 0.90) if is_locked else Color(0.54, 0.49, 0.42, 1.0)) * base_tint
@@ -777,42 +790,27 @@ func _character_profile(host: Control) -> void:
 			stack.draw_style_box(_parch_box(Color("2b1b0e", 0.78 if not is_locked else 0.50), Color("d6a45c", 0.85), 5, 1), num_r)
 			Ink.text(stack, Vector2(num_r.position.x, num_r.position.y + 13.0), str(ch.num), 11, CREAM_TEXT, num_r.size.x, UI.CENTER, false)
 
-			# Bold rightmost percentage overlay on banner
+			# Single unified rightmost percentage overlay on banner
 			var pct_txt := "%d%%" % pct
-			var pct_pos := Vector2(art_r.end.x - 92.0, art_r.position.y + 39.0).round()
+			var pct_pos := Vector2(art_r.end.x - 92.0, art_r.position.y + 37.0).round()
 			var pct_col := Color("96f2df") if is_done else (Color("fff7df") if pct > 0 else Color("dfd3bc", 0.88))
 			stack.draw_string_outline(UI.FONT, pct_pos, pct_txt, UI.RIGHT, 84.0, 22, 5, Color("1a0f06f0"))
 			stack.draw_string(UI.FONT, pct_pos, pct_txt, UI.RIGHT, 84.0, 22, pct_col)
 			stack.draw_string(UI.FONT, pct_pos + Vector2(0.8, 0.0), pct_txt, UI.RIGHT, 84.0, 22, pct_col)
 
-			# Middle Header Ribbon beneath artwork
-			var rib_r := Rect2(6.0, cy + 65.0, 370.0, 26.0)
+			# Clean Bottom Header Ribbon: Stratum Name + Unified Progress Bar + Status Badge
+			var rib_r := Rect2(6.0, cy + 61.0, 378.0, 25.0)
 			stack.draw_rect(rib_r, PARCH_LIGHT if not is_locked else PARCH_DARK)
-			Ink.text(stack, Vector2(12.0, cy + 83.0), str(ch.title), 13, INK_DARK if not is_locked else INK_WALNUT, 148.0, HORIZONTAL_ALIGNMENT_LEFT, false)
-			Ink.text(stack, Vector2(162.0, cy + 82.5), str(ch.sub), 12, INK_WALNUT, 144.0, UI.RIGHT, false)
+			Ink.text(stack, Vector2(12.0, cy + 79.0), str(ch.title), 14, INK_DARK if not is_locked else INK_WALNUT, 106.0, HORIZONTAL_ALIGNMENT_LEFT, false)
+			var pbar_r := Rect2(120.0, cy + 70.0, 190.0, 8.0)
+			stack.draw_style_box(_parch_box(PARCH_DARK, Color(SEPIA_RIM, 0.75), 4, 1), pbar_r)
+			if pct > 0:
+				var pfill_w := clampf(maxf(5.0, (pbar_r.size.x - 2.0) * ratio), 0.0, pbar_r.size.x - 2.0)
+				var pfill_col := INK_TEAL if is_done else INK_OCHRE
+				stack.draw_style_box(_parch_box(pfill_col, Color.TRANSPARENT, 3, 0), Rect2(pbar_r.position.x + 1.0, pbar_r.position.y + 1.0, pfill_w, pbar_r.size.y - 2.0))
 			var badge_txt := "已完成" if is_done else ("进行中" if is_active else "未解锁")
 			var badge_col := INK_TEAL if is_done else (INK_OCHRE if is_active else SEPIA_SOFT)
-			_parch_pill(stack, Rect2(312.0, cy + 68.0, 60.0, 20.0), badge_txt, badge_col, 11, 0.16)
-
-			# Bottom 3-Quest Stratum Checklist Strip (3 crisp sub-pills per stratum -> 15 total!)
-			var qrows: Array = ch.quests
-			var qw := 118.0
-			var qgap := 5.0
-			var qx0 := 8.0
-			var qy := cy + 96.0
-			for qi in qrows.size():
-				var qr: Dictionary = qrows[qi]
-				var qdone := bool(qr.done)
-				var qact := bool(qr.active)
-				var pill_r := Rect2(qx0 + float(qi) * (qw + qgap), qy, qw, 28.0)
-				var p_bg := Color("e2f1ea") if qdone else (Color("f8e6bd") if qact else Color("ede0c2"))
-				var p_rim := INK_TEAL if qdone else (INK_OCHRE if qact else Color(SEPIA_SOFT, 0.65))
-				stack.draw_style_box(_parch_box(p_bg, p_rim, 5, 1), pill_r)
-				var sym := "✓" if qdone else ("●" if qact else "○")
-				var scol := INK_TEAL if qdone else (INK_OCHRE if qact else INK_WALNUT)
-				var qtxt := "%s %s" % [sym, L10n.t(str(qr.title))]
-				var qfs := L10n.fit(UI.FONT, qtxt, qw - 8.0, 11, 9)
-				stack.draw_string(UI.FONT, Vector2(pill_r.position.x + 4.0, pill_r.position.y + 18.0), qtxt, HORIZONTAL_ALIGNMENT_LEFT, qw - 8.0, qfs, scol)
+			_parch_pill(stack, Rect2(318.0, cy + 63.5, 62.0, 20.0), badge_txt, badge_col, 11, 0.16)
 	)
 
 	# === Column 2 (Center, 432x666): Live Animated Chef Showcase ===

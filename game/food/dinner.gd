@@ -2,8 +2,6 @@ extends Control
 ## One shift from the printed menu to the final paper receipt. The live
 ## model persists under Game.s.dinner, including orders already in flight.
 const CelestialDial = preload("res://game/ui/celestial_dial.gd")
-const Guestbook=preload("res://game/food/regular_book.gd")
-var guestbook:Control
 const PrivateMenu=preload("res://game/food/chef_menu.gd")
 var chef_menu:Control
 const Artwork = preload("res://game/field/artwork.gd")
@@ -191,7 +189,7 @@ func _toggle_boat()->void:
 
 
 func _private_menu()->void:
-	if is_instance_valid(guestbook) or is_instance_valid(chef_menu) or not Shift.Chef.available(Game.s) or stage=="service":return
+	if is_instance_valid(chef_menu) or not Shift.Chef.available(Game.s) or stage=="service":return
 	chef_menu=PrivateMenu.new()
 	chef_menu.shift=shift
 	chef_menu.closed.connect(_close_private)
@@ -206,27 +204,11 @@ func _close_private()->void:
 	Game.save_game()
 
 
-func _book()->void:
-	if is_instance_valid(guestbook) or not Guestbook.Guests.available() or stage=="service":return
-	guestbook=Guestbook.new()
-	guestbook.closed.connect(_close_book)
-	UI.place(self,guestbook,UI.RECT,Control.MOUSE_FILTER_STOP)
-
-
-func _close_book()->void:
-	remove_child(guestbook)
-	guestbook.queue_free()
-	guestbook=null
-	_build()
-
-
 func handle_back()->bool:
 	if is_instance_valid(chef_menu):
 		_close_private()
 		return true
-	if not is_instance_valid(guestbook):return false
-	if not guestbook.handle_back():_close_book()
-	return true
+	return false
 
 
 func _stat(x: int, icon: String, w: int, color: Color, detail: String, fs := 18) -> Label:
@@ -282,7 +264,7 @@ func _header() -> void:
 	var terms := Shift.Weather.caption(sky, shift.d.weather == Shift.Weather.CLEAR, Game.s.get("world", {}).has("continent"))
 	var night := _stat(28, "moon", 136, Art.PRINT, ship + "    ·    " + Game.s.planet + "\n" + terms, 18)
 	_figure(night, "第 %d 夜" % Game.s.day, 18)
-	count = _stat(182, "dinner", 124, Art.PRINT, "满意食客 / 今晚预约\n" + _brew_note(), 18)
+	count = _stat(182, "dinner", 124, Art.PRINT, "满意食客 / 今晚来客\n" + _brew_note(), 18)
 	if stage == "service":
 		yeast = _stat(324, "yeast", 110, Art.LEAF, "星酵可提炼为燃料。\n" + _brew_note(), 17)
 	else:
@@ -1104,7 +1086,7 @@ func _refresh() -> void:
 	_till(r)
 	var tally := "%d / %d" % [r.served, shift.guest_total()]
 	if stage == "service" and count.text != tally and Game.s.world.has("continent"):
-		UI.tip(count.get_parent(), "满意食客 / 今晚预约\n" + _brew_note())
+		UI.tip(count.get_parent(), "满意食客 / 今晚来客\n" + _brew_note())
 		UI.tip(yeast.get_parent(), "星酵可提炼为燃料。\n" + _brew_note())
 	count.text = tally
 	if stage == "service":
@@ -1155,7 +1137,7 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if closing or is_queued_for_deletion():
 		return
-	if stage == "prep" and event is InputEventMouseButton and event.pressed and not is_instance_valid(guestbook) and not is_instance_valid(chef_menu):
+	if stage == "prep" and event is InputEventMouseButton and event.pressed and not is_instance_valid(chef_menu):
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_set_menu_page(menu_page - 1)
 			get_viewport().set_input_as_handled()
@@ -1167,7 +1149,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var key: int = event.keycode
-	if is_instance_valid(guestbook): return
 	if is_instance_valid(chef_menu):
 		get_viewport().set_input_as_handled()
 		chef_menu.key_pressed(key)

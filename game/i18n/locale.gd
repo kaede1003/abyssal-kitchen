@@ -102,11 +102,20 @@ func _activate(code:String)->void:
 func choose(code:String)->bool:
 	if code not in CODES:return false
 	if current!=code:_activate(code)
+	var user_dir := ProjectSettings.globalize_path("user://")
+	if not user_dir.is_empty():
+		DirAccess.make_dir_recursive_absolute(user_dir)
 	var file:=FileAccess.open(PATH,FileAccess.WRITE)
-	if not file:return false
+	if not file:
+		push_warning("L10n.choose failed to open %s for writing" % PATH)
+		return false
 	file.store_line(code)
 	file.flush()
-	return file.get_error()==OK
+	var err := file.get_error()
+	file.close()
+	if err != OK:
+		push_warning("L10n.choose failed writing %s (err=%d)" % [PATH, err])
+	return err==OK
 
 
 func t(text:String)->String:

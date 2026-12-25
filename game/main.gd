@@ -4,6 +4,7 @@ const UI = preload("res://game/ui/ui.gd")
 const Ink = preload("res://game/ui/breeze.gd")
 const Menu = preload("res://game/ui/menu.gd")
 const SCENES := {
+	"splash":"res://game/screen/splash.gd",
 	"title":"res://game/screen/title.gd",
 	"intro":"res://game/screen/comic.gd",
 	"base":"res://game/screen/camp.gd",
@@ -56,7 +57,7 @@ class DiveLoader extends Control:
 		_title = UI.label(self, "正在下潜 · 深渊勘探", Rect2(CARD.position.x + 28, CARD.position.y + 114, CARD.size.x - 56, 34), 25, UI.GOLD, UI.CENTER)
 		_stage = UI.label(self, "正在校准深渊坐标...", Rect2(BAR.position.x, BAR.position.y - 36, BAR.size.x - 86, 28), 18, UI.MINT, HORIZONTAL_ALIGNMENT_LEFT)
 		_percent = UI.label(self, "0%", Rect2(BAR.position.x + BAR.size.x - 84, BAR.position.y - 36, 84, 28), 20, UI.GOLD, UI.RIGHT)
-		_tip = UI.label(self, "W 键攀绳上升  ·  R 键随时返航  ·  左键或 J 键钻探岩层", Rect2(CARD.position.x + 24, BAR.position.y + 40, CARD.size.x - 48, 24), 14, UI.DIM, UI.CENTER)
+		_tip = UI.label(self, "W 键喷气背包  ·  空格跳跃  ·  R 键返航  ·  左键或 J 键钻探", Rect2(CARD.position.x + 24, BAR.position.y + 40, CARD.size.x - 48, 24), 14, UI.DIM, UI.CENTER)
 		for lbl in [_title, _stage, _percent, _tip]:
 			lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 
@@ -158,6 +159,7 @@ func _ready() -> void:
 	Game.apply_levels()
 	if not Game.test_mode and not "--resolution" in OS.get_cmdline_args():
 		Game.apply_display()
+		Game.call_deferred("apply_display")
 	Game.phase_changed.connect(transition)
 	Game.menu_requested.connect(show_menu)
 	Game.toast.connect(_queue_toast)
@@ -168,7 +170,12 @@ func _ready() -> void:
 	curtain.z_index = 90
 	curtain.visible = false
 	add_child(pad)
-	_mount("title")
+	if _should_skip_splash():
+		_mount("title")
+	else:
+		_mount("splash")
+		if is_instance_valid(screen) and screen.has_signal("finished"):
+			screen.finished.connect(_on_splash_finished, CONNECT_ONE_SHOT)
 	running = true
 	# DEV_REPLAY_BEGIN
 	replay=preload("res://game/replay/deck.gd").new()
@@ -176,13 +183,45 @@ func _ready() -> void:
 	replay.setup(self)
 	# DEV_REPLAY_END
 
+
+func _should_skip_splash() -> bool:
+	if Game.test_mode or DisplayServer.get_name() == "headless":
+		return true
+	var args: PackedStringArray = OS.get_cmdline_args()
+	args.append_array(OS.get_cmdline_user_args())
+	for arg in args:
+		# DEV_REPLAY_BEGIN
+		if arg == "--skip-splash" or arg == "--verify-replay" or arg.begins_with("--replay="):
+		# DEV_REPLAY_ELSE
+		# if arg == "--skip-splash":
+		# DEV_REPLAY_END
+			return true
+	return false
+
+
+func _on_splash_finished() -> void:
+	if phase != "splash" or changing:
+		return
+	_mount("title")
+	curtain.visible = true
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	curtain.modulate.a = 1.0
+	var fade := 0.24 if Game.settings.motion else 0.04
+	var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(curtain, "modulate:a", 0.0, fade)
+	tw.tween_callback(func() -> void:
+		if not changing:
+			curtain.visible = false
+	)
+
+
 func _mount(to: String, prebuilt_cave = null) -> void:
 	if replay:replay.mounting(to) # DEV_REPLAY
 	if is_instance_valid(screen):
 		remove_child(screen)
 		screen.queue_free()
 	phase = to
-	if phase in ["ending", "credits"]:
+	if phase in ["ending", "credits", "splash"]:
 		queue.clear()
 		clear_active_toast()
 	elif is_instance_valid(displayed_toast):
@@ -198,9 +237,10 @@ func _mount(to: String, prebuilt_cave = null) -> void:
 	move_child(screen,0)
 	last_save = 0.0
 	if replay:replay.mounted() # DEV_REPLAY
-	Sound.music("space" if phase in ["ending","landing"] else phase)
+	var music_cue := "silence" if phase == "splash" else ("space" if phase in ["ending","landing"] else phase)
+	Sound.music(music_cue)
 	if Steam:
-		Steam.update_presence(phase, Game.s if Game.playing else {})
+		Steam.update_presence("title" if phase == "splash" else phase, Game.s if Game.playing else {})
 
 func clear_active_toast() -> void:
 	if is_instance_valid(displayed_toast):
@@ -314,10 +354,10 @@ func _done() -> void:
 
 func _queue_toast(message: String) -> void:
 	# DEV_REPLAY_BEGIN
-	if message.is_empty() or Game.replay_playing or phase in ["ending", "credits"]:
+	if message.is_empty() or Game.replay_playing or phase in ["ending", "credits", "splash"]:
 		return
 	# DEV_REPLAY_ELSE
-	# if message.is_empty() or phase in ["ending", "credits"]:
+	# if message.is_empty() or phase in ["ending", "credits", "splash"]:
 	# 	return
 	# DEV_REPLAY_END
 	if queue.size()>3:
@@ -325,7 +365,7 @@ func _queue_toast(message: String) -> void:
 	queue.push_back(message)
 
 func _toast_blocked() -> bool:
-	if phase in ["ending", "credits"]:
+	if phase in ["ending", "credits", "splash"]:
 		return true
 	if phase == "base" and is_instance_valid(screen):
 		if str(screen.get("modal_id")) in ["story_comic", "tutorial_mask"]:
@@ -426,6 +466,8 @@ func _process(delta: float) -> void:
 
 func show_menu(id: String="pause") -> void:
 	if Game.replay_playing:return # DEV_REPLAY
+	if phase == "splash":
+		return
 	_focus_returned()
 	# DEV_REPLAY_BEGIN
 	if id=="replays" and replay:
@@ -550,6 +592,13 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			credits_view.request_exit()
 		elif event.keycode in [KEY_F1,KEY_F5]:
+			get_viewport().set_input_as_handled()
+	elif phase == "splash":
+		if event.keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			if is_instance_valid(screen) and screen.has_method("request_skip"):
+				screen.request_skip()
+		elif event.keycode in [KEY_F1, KEY_F5]:
 			get_viewport().set_input_as_handled()
 	elif event.keycode==KEY_ESCAPE or event.keycode==KEY_F1:
 		get_viewport().set_input_as_handled()

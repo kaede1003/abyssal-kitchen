@@ -127,14 +127,30 @@ func _window_size(p: Control) -> void:
 	var area := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
 	var options := Game.window_choices()
 	var idx := -1
+	var saved_w := int(Game.settings.get("window_width", 0))
+	var saved_h := int(Game.settings.get("window_height", 0))
 	for i in range(options.size()):
-		if Game.settings.window_width==options[i].x:
-			idx=i
+		if saved_w == options[i].x and (saved_h <= 0 or saved_h == options[i].y):
+			idx = i
+			break
+	if idx == -1 and saved_w > 0:
+		for i in range(options.size()):
+			if saved_w == options[i].x:
+				idx = i
+				break
 	var text := "自动适配"
 	if Game.settings.fullscreen:
-		text="原生   %d × %d" % [area.x,area.y]
-	elif idx!=-1:
-		text="%d × %d" % [options[idx].x,options[idx].y]
+		text = "原生   %d × %d" % [area.x, area.y]
+	elif idx != -1:
+		text = "%d × %d" % [options[idx].x, options[idx].y]
+	elif saved_w > 0:
+		var shown_h := saved_h if saved_h > 0 else roundi(float(saved_w) * 9.0 / 16.0)
+		if saved_h <= 0:
+			for res in Game.RESOLUTIONS:
+				if res.x == saved_w:
+					shown_h = res.y
+					break
+		text = "%d × %d" % [saved_w, shown_h]
 	UI.label(p,"输出分辨率" if Game.settings.fullscreen else "窗口分辨率",Rect2(55,621,260,58),21)
 	var left := UI.button(p,"〈",Rect2(375,627,58,44),_cycle_size.bind(idx,-1),"quiet",20)
 	var right := UI.button(p,"〉",Rect2(689,627,58,44),_cycle_size.bind(idx,1),"quiet",20)
@@ -144,8 +160,15 @@ func _window_size(p: Control) -> void:
 
 func _cycle_size(idx: int, dx: int) -> void:
 	var choices := Game.window_choices()
+	if choices.is_empty():
+		return
 	idx = posmod(idx+1+dx,choices.size()+1)-1
-	Game.settings.window_width = choices[idx].x if idx>=0 else 0
+	if idx >= 0:
+		Game.settings.window_width = choices[idx].x
+		Game.settings.window_height = choices[idx].y
+	else:
+		Game.settings.window_width = 0
+		Game.settings.window_height = 0
 	Game.apply_display()
 	Game.save_settings()
 	draw_page("settings")
@@ -157,6 +180,8 @@ func _volume(val: float, id: String, num: Label) -> void:
 	Game.save_settings()
 
 func _store_levels(_changed: bool) -> void:
+	Game.apply_levels()
+	Game.save_settings()
 	Sound.fx("select")
 
 func _toggle(id: String) -> void:
