@@ -105,9 +105,7 @@ class ParchmentFrame extends Panel:
 			draw_style_box(fb, r)
 
 class HintButton extends Button:
-	func _make_custom_tooltip(for_text: String) -> Object:
-		if Game.s.phase=="dinner" and global_position.y>=570:
-			return Hover.new(self,for_text)
+	func _make_custom_tooltip(_for_text: String) -> Object:
 		return null
 
 class PixelIcon extends Control:
@@ -127,17 +125,9 @@ static func make_theme() -> Theme:
 	th.default_font = FONT
 	th.default_font_size = 21
 	th.set_color("font_color","Label",CREAM)
-	var surface := box(Color("faf1dcfa"), Color("6e4e2d"), 8, 2)
-	surface.shadow_size = 6
-	surface.shadow_color = Color("1a100755")
-	surface.shadow_offset = Vector2(0, 2)
-	surface.content_margin_left = 12.0
-	surface.content_margin_right = 12.0
-	surface.content_margin_top = 7.0
-	surface.content_margin_bottom = 7.0
-	th.set_stylebox("panel","TooltipPanel",surface)
+	th.set_stylebox("panel","TooltipPanel",StyleBoxEmpty.new())
 	th.set_font_size("font_size","TooltipLabel",Hover.font_px())
-	th.set_color("font_color","TooltipLabel",CREAM)
+	th.set_color("font_color","TooltipLabel",Color(0,0,0,0))
 	return th
 
 static func box(bg: Color, border: Color, radius: int=8, width: int=1, edge: int=0) -> StyleBoxFlat:
@@ -322,14 +312,12 @@ static func badge(parent: Node, center: Vector2, icon_id: String, width: int=66,
 
 static func tip(node: Control, text: String) -> Control:
 	node.set_meta(&"hover_text",text)
-	node.tooltip_text=text if Game.settings.hints else ""
-	if node.mouse_filter==Control.MOUSE_FILTER_IGNORE:
-		node.mouse_filter=Control.MOUSE_FILTER_PASS
+	node.tooltip_text=""
 	return node
 
 ## Settings can change while the screen underneath the pause menu is alive.
 static func refresh_hints(node: Node) -> void:
-	if node is Control and node.has_meta(&"hover_text"):
-		node.tooltip_text=node.get_meta(&"hover_text") if Game.settings.hints else ""
+	if node is Control:
+		node.tooltip_text=""
 	for child in node.get_children():
 		refresh_hints(child)

@@ -198,6 +198,34 @@ static func _flower(v,d,c:CanvasItem,cam:Vector2,t:float)->void:
 				Ink._dot(c,peak-Vector2(0,3),Vector2(1,2),WARM)
 
 
+static func _root_plinth(c:CanvasItem,ground:Vector2,t:float,span_w:float,hanging:bool)->void:
+	var g:=ground.round()
+	var h:=clampf(span_w*.96,20.,30.)
+	var tex:=Ink._tex(Ink.TEX_PEDESTAL)
+	if tex!=null:
+		var w:=maxf(span_w,h*float(tex.get_width())/maxf(1.,float(tex.get_height())))
+		var top_y:=g.y-2.-h*.45
+		c.draw_texture_rect(tex,Rect2(roundf(g.x-w*.5),roundf(top_y),roundf(w),roundf(h)),false,Color(.84,.98,.85))
+	var half:=maxi(6,roundi(span_w*.46))
+	if hanging:
+		# Thick mossy stone-and-root hanging island cradle so mushrooms never float if mined beneath.
+		for k in range(-half,half+1,2):
+			var u:=absf(float(k))/maxf(1.,float(half))
+			var drop:=roundf(4.+9.*pow(maxf(0.,1.-u*u),1.2)+1.4*cos(float(k)*.38))
+			var col_x:=g.x+float(k)
+			Ink._dot(c,Vector2(col_x,g.y+3.+drop*.5),Vector2(3.,drop+2.),EDGE)
+			Ink._dot(c,Vector2(col_x,g.y+2.+drop*.5),Vector2(2.,drop),BARK if absi(k)%4==0 else Color("315856"))
+			if absi(k)%6==2:Ink._dot(c,Vector2(col_x,g.y+2.+drop),Vector2(1.4,2.),MINT.darkened(.2))
+		_vine(c,g+Vector2(-half*.55,9.),12,t)
+		_vine(c,g+Vector2(half*.45,10.),14,t+1.7)
+	# Mossy bark collar and clinging leaves seamlessly anchoring stems to the stone bed.
+	c.draw_line(g+Vector2(-half,1),g+Vector2(half,1),EDGE,4.2)
+	c.draw_line(g+Vector2(-half,1),g+Vector2(half,1),BARK,2.6)
+	c.draw_line(g+Vector2(-half+2,0),g+Vector2(half-2,0),LEAF,1.6)
+	_leaf(c,g+Vector2(-half+2,0),-1,LEAF)
+	_leaf(c,g+Vector2(half-2,0),1,MINT.darkened(.18))
+
+
 static func _shoots(v,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	var dir:float=v.side()
 	var upper:Vector2=v.top()
@@ -219,6 +247,10 @@ static func _shoots(v,d,c:CanvasItem,cam:Vector2,t:float)->void:
 			_leaf(c,p-Vector2(dir*2.,0),-int(dir),LEAF)
 			_cap(c,p-Vector2(dir*5.,0),t+k,false,9.)
 	if v.visible(d,upper):
+		var u_cell:Vector2i=d.tile_at(upper)
+		var u_hang:bool=not d.cave.solid(u_cell.x,u_cell.y+1)
+		if u_hang and v.crown<1.:
+			_root_plinth(c,upper-cam+Vector2(0,10),t+1.1,20.,true)
 		if v.task.phase==v.CARRY:_bud(c,upper-cam,t,MINT)
 		else:_cap(c,upper-cam+Vector2(0,10),t,false,16.)
 
@@ -227,6 +259,9 @@ static func paint(v,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	var p:Vector2=v.anchor-cam
 	if v.visible(d,v.anchor):
 		var ready:bool=v.task.get("phase",-1)==v.RIPE
+		var base_cell:Vector2i=d.tile_at(v.anchor)
+		var base_hang:bool=not d.cave.solid(base_cell.x,base_cell.y+1)
+		_root_plinth(c,p+Vector2(0,10),t,30. if ready else 26.,base_hang)
 		_cap(c,p+Vector2(6,10),t+.5,true,13.)
 		_cap(c,p+Vector2(-3,10),t,false,29. if ready else 22.)
 		if ready or v.task.is_empty():Ink._spark(c,p+Vector2(-4,-20.+sin(t*4)),MINT)
@@ -236,6 +271,9 @@ static func paint(v,d,c:CanvasItem,cam:Vector2,t:float)->void:
 	_shelf(v,d,c,cam,t,false)
 	var cut:Vector2=v.point(v.span(),false)
 	if v.branch+9.>=v.span() and v.visible(d,cut):
+		var cut_cell:Vector2i=d.tile_at(cut)
+		if not d.cave.solid(cut_cell.x,cut_cell.y+1) and v.branch<v.span()-1.:
+			_root_plinth(c,cut-cam+Vector2(0,10),t+.7,16.,true)
 		if v.task.phase==v.SCION:_bud(c,cut-cam,t,WARM)
 		else:_cap(c,cut-cam+Vector2(0,10),t,true,10.)
 	if v.task.phase>=v.CARRY:_shoots(v,d,c,cam,t)
@@ -244,6 +282,10 @@ static func paint(v,d,c:CanvasItem,cam:Vector2,t:float)->void:
 		_flower(v,d,c,cam,t)
 		var tip:Vector2=v.point(v.span())
 		if v.crown+9.>=v.span() and v.visible(d,tip):
+			var tip_cell:Vector2i=d.tile_at(tip)
+			var tip_hang:bool=not d.cave.solid(tip_cell.x,tip_cell.y+1)
+			if tip_hang or v.task.phase==v.RIPE:
+				_root_plinth(c,tip-cam+Vector2(0,10),t+1.7,30. if v.task.phase==v.RIPE else 18.,tip_hang)
 			_cap(c,tip-cam+Vector2(0,10),t,true,35. if v.task.phase==v.RIPE else 12.)
 			if v.task.phase==v.RIPE:
 				Ink._spark(c,tip-cam+Vector2(1,-29.+sin(t*4)),WARM)

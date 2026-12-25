@@ -234,10 +234,8 @@ func refresh(guest: Dictionary, queued: bool, special: bool, hover: bool, time_s
 		description += "\n特制   ·   " + Game.item_name(ingredient)
 	if special and dish != "bread":
 		description += "\n招牌菜   ·   售价 +25%"
-	if not Game.settings.hints:
-		description = ""
-	if button.tooltip_text != description:
-		button.tooltip_text = description
+	if not button.tooltip_text.is_empty():
+		button.tooltip_text = ""
 
 	var dish_title := Shift.dish_name(dish, ingredient) if not dish.is_empty() else ""
 	if bento:

@@ -254,32 +254,7 @@ func _sector_tip(idx:int)->String:
 	return "\n".join(out)
 
 
-func _get_tooltip(point:Vector2)->String:
-	if not Game.settings.hints:return ""
-	if chapter==0 and Game.play_clock and Rect2(1015,162,226,46).has_point(point):
-		return Game.play_clock.details(Game.s)
-	if chapter==0:
-		var idx:=_sector_at(point)
-		if idx>=0:return _sector_tip(idx)
-	if chapter==1:
-		var idx:=_lost_at(point)
-		if idx>=0:
-			var is_here:bool=idx==int(Game.s.world.district)
-			var count:int=Game.s.world.get("lost",[]).size() if is_here else int(Game.s.world.atlas.pages.get(str(idx),{}).get("lost",0))
-			var tail:="当前矿区 · 下井按 M 查看回收信标" if is_here else ("晚市期间不可换区" if Game.s.evening else "点击前往此矿区找回失物")
-			if idx>D.unlocked(Game.s):tail="矿区尚未解锁"
-			return "%s · 遗失包 %d 处\n%s"%[D.NAMES[idx],count,tail]
-	if chapter==3:
-		var group:=int((point.y-203)/42)
-		var x:=int(point.x)-867
-		if x>=252:
-			group+=8
-			x-=252
-		if group<0 or group>=16 or x<0 or x>=126 or point.y<203 or point.y>=539:return ""
-		var card:=x/21
-		var count:=int(Game.s.world.atlas.get("kitchen",{}).get("layers",{}).get(str(group),0))
-		if count>=(card+1)*8:return Game.item_name(Game.FireArchive.product(group,card))
-		return "？？？ · "+Bio.NAMES[group+1]+"还差 %d 口遗灶"%((card+1)*8-count)
+func _get_tooltip(_point:Vector2)->String:
 	return ""
 
 

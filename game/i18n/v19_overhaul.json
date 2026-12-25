@@ -10184,5 +10184,115 @@
     "Clic en el mapa para el diario, @X@ equipar, @9@ convoy nocturno.",
     "Clique no mapa para o diário, @X@ equipar, @9@ comboio noturno.",
     "Клик по карте — журнал, @X@ — модули, @9@ — ночной конвой."
+  ],
+  "· 材料已自动入库": [
+    "· 材料已自動入庫",
+    "· Materials auto-stored",
+    "・素材は自動で倉庫に収納済",
+    "· 재료는 창고에 자동 보관됨",
+    "· Matériaux rangés auto.",
+    "· Material automatisch eingelagert",
+    "· Materiales guardados auto.",
+    "· Materiais guardados auto.",
+    "· Материалы авто-сданы на склад"
+  ],
+  "背包为空 · 材料已自动入库": [
+    "背包為空 · 材料已自動入庫",
+    "Pack empty · Materials auto-stored",
+    "バッグ空・素材は倉庫へ自動収納済",
+    "가방 비어 있음 · 재료 자동 보관됨",
+    "Sac vide · Matériaux rangés auto.",
+    "Rucksack leer · Material eingelagert",
+    "Mochila vacía · Materiales guardados",
+    "Mochila vazia · Materiais guardados",
+    "Рюкзак пуст · Материалы на складе"
+  ],
+  "背包空空": [
+    "背包空空",
+    "Backpack is empty",
+    "バッグは空です",
+    "가방이 비어 있습니다",
+    "Le sac est vide",
+    "Rucksack ist leer",
+    "La mochila está vacía",
+    "A mochila está vazia",
+    "Рюкзак пуст"
+  ],
+  "丢弃 1 份": [
+    "丟棄 1 份",
+    "Discard 1",
+    "1個捨てる",
+    "1개 버리기",
+    "Jeter 1",
+    "1 wegwerfen",
+    "Descartar 1",
+    "Descartar 1",
+    "Выбросить 1"
+  ],
+  "全部丢弃": [
+    "全部丟棄",
+    "Discard All",
+    "すべて捨てる",
+    "모두 버리기",
+    "Tout jeter",
+    "Alle wegwerfen",
+    "Descartar todo",
+    "Descartar tudo",
+    "Выбросить всё"
+  ],
+  "已丢弃 %s ×%d": [
+    "已丟棄 %s ×%d",
+    "Discarded %s ×%d",
+    "%s ×%d を捨てた",
+    "%s ×%d 버림",
+    "Jeté : %s ×%d",
+    "%s ×%d weggeworfen",
+    "Descartado %s ×%d",
+    "Descartado %s ×%d",
+    "Выброшено: %s ×%d"
+  ],
+  "使用%s": [
+    "使用%s",
+    "Use %s",
+    "%sを使う",
+    "%s 사용",
+    "Utiliser %s",
+    "%s benutzen",
+    "Usar %s",
+    "Usar %s",
+    "Использовать %s"
+  ],
+  "丢弃 1 份%s。": [
+    "丟棄 1 份%s。",
+    "Discard 1 %s.",
+    "%sを1個捨てる。",
+    "%s 1개를 버립니다.",
+    "Jeter 1 %s.",
+    "1 %s wegwerfen.",
+    "Descartar 1 %s.",
+    "Descartar 1 %s.",
+    "Выбросить 1 %s."
+  ],
+  "丢弃 1 份，腾出背包载重与容积。": [
+    "丟棄 1 份，騰出背包載重與容積。",
+    "Discard 1 to free weight and space.",
+    "1個捨てて重量と容量を空ける。",
+    "1개를 버려 무게와 공간을 확보합니다.",
+    "Jeter 1 pour libérer poids et place.",
+    "1 wegwerfen für mehr Gewicht & Platz.",
+    "Descarta 1 para liberar peso y espacio.",
+    "Descarte 1 para liberar peso e espaço.",
+    "Выбросьте 1, чтобы освободить вес и место."
+  ],
+  "丢弃当前堆叠的全部 %d 份，腾出背包空间。": [
+    "丟棄當前堆疊的全部 %d 份，騰出背包空間。",
+    "Discard all %d in stack to free space.",
+    "この束の%d個すべてを捨てて空きを作る。",
+    "이 묶음의 %d개를 모두 버려 공간을 확보합니다.",
+    "Jeter les %d de cette pile pour libérer de la place.",
+    "Alle %d dieses Stapels wegwerfen.",
+    "Descarta los %d de esta pila para liberar espacio.",
+    "Descarte todos os %d desta pilha para liberar espaço.",
+    "Выбросить все %d шт. из стопки для освобождения места."
   ]
 }

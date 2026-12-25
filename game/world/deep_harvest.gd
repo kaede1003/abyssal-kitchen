@@ -3,16 +3,38 @@ extends RefCounted
 ## backpack accepts it. A new local day restores the bed, including after death.
 const Cast=preload("res://game/art/cast.gd")
 const Outfit=preload("res://game/core/outfit.gd")
+const EventArt=preload("res://game/world/depth_event_art.gd")
 const IDS:=["pearls","antitoxin","cinder"]
 const LIGHT:=[Color("8feafa"),Color("e0fa7d"),Color("ff8b58")]
 var beds:Array[Vector2i]=[]
 var picked:Dictionary
+
+static func _ensure_floor(cave,x:int,y:int)->void:
+	if cave==null or absi(x)>cave.half_width or y<1 or y>=cave.depth:return
+	if cave.solid(x,y):return
+	var idx:int=y*cave.width+cave.half_width+x
+	if cave._holes.has(str(idx)):return
+	var cur:String=cave._grid[idx]
+	if cur=="bedrock" or cur=="gate":return
+	if cave.sites!=null and cave.sites.pieces.has(Vector2i(x,y)):return
+	cave._grid[idx]="rock"
+	if cave.volume!=null:cave.volume.place(idx)
+	if cave.physics!=null:
+		cave.physics.liquid.erase(idx)
+		cave.physics.falling.erase(idx)
+		cave.physics._awake.erase(idx)
+		cave.physics.placed.erase(idx)
+		cave.physics.mount[idx]=true
+	cave._changed(idx)
 
 func setup(d)->void:
 	if not Game.s.world.has("continent") or d.cave.mainland == null:return
 	beds=d.cave.mainland.points
 	picked=Game.s.world.get("deep_harvest",{})
 	Game.s.world.deep_harvest=picked
+	for bed in beds:
+		if not d.cave.solid(bed.x,bed.y+1):
+			_ensure_floor(d.cave,bed.x,bed.y+1)
 
 func available(i:int)->bool:
 	return i>=0 and i<beds.size() and picked.get(IDS[i],-1)!=Game.s.day
@@ -76,6 +98,8 @@ func paint(c:CanvasItem,d,cam:Vector2,t:float)->void:
 		var col:Color=LIGHT[i]
 		if not available(i):continue
 		for radius in [24,16,10]:c.draw_circle(pos,radius,Color(col,.11))
+		if not d.cave.solid(beds[i].x,beds[i].y+1):
+			EventArt._stand(c,pos+Vector2(0.0,2.0),0 if i>0 else 1,col)
 		var ptex: Texture2D = CRYSTAL_PROP if i == 0 else MUSHROOM_PROP
 		c.draw_texture_rect(ptex, Rect2(pos - Vector2(14.0, 18.0), Vector2(28.0, 28.0)), false, Color.WHITE.lerp(col, 0.25))
 		for j in 6:

@@ -71,13 +71,20 @@ func tick(dive,_dt:float) -> void:
 		_day.arm_lock-=_dt
 		if _day.arm_lock<=0:_day.erase("arm_lock")
 	var time:float=dive.elapsed
-	if "flora" in dive and dive.flora:
-		# Test rooted specimens before the animal retreat solver. A plant
-		# cannot step sideways when a broken spillway floods its bed.
-		for j in range(actors.size()-1,-1,-1):
-			var herb:=actors[j]
-			if herb.kind!=0:continue
-			var cell:Vector2i=herb.home
+	# Test rooted specimens before the animal retreat solver. A plant
+	# cannot float in mid-air if mined beneath, nor step sideways from spills.
+	for j in range(actors.size()-1,-1,-1):
+		var herb:=actors[j]
+		if herb.kind!=0:continue
+		var cell:Vector2i=herb.home
+		if not dive.cave.solid(cell.x,cell.y+1):
+			var center:=Vector2(cell*20)+Vector2(10,10)
+			if herb.awake or dive.actor.distance_squared_to(center)<=260.0*260.0:
+				destroy(dive,j,true)
+			else:
+				poisoned(j)
+			continue
+		if "flora" in dive and dive.flora:
 			var liquid:String=dive.cave.tile(cell.x,cell.y)
 			if liquid!="lava" and liquid!="swamp":continue
 			var at:=Vector2(cell*20)+Vector2(10,20)
@@ -173,36 +180,37 @@ func use(dive,cell:Vector2i) -> bool:
 	return used
 
 
-func destroy(dive,which:int)->bool:
+func destroy(dive,which:int,uprooted:bool=false)->bool:
 	if which<0 or which>=actors.size():return false
 	var m:=actors[which]
 	if _day.taken.has(m.id):return false
-	if m.kind==0 and "flora" in dive and dive.flora and dive.flora.grove.defend(dive,m):
+	if not uprooted and m.kind==0 and "flora" in dive and dive.flora and dive.flora.grove.defend(dive,m):
 		return true
 	_day.taken[m.id]=true
 	actors.remove_at(which)
 	Game.observe(m.id)
+	var pos:Vector2=m.p if m.p!=Vector2.ZERO else Vector2(m.home*20)+Vector2(10,12)
 	if m.kind==0:
-		dive.view.burst(m.p,Color(m.spec.tag),10,56)
-		dive.view.burst(m.p,Color("ffcd76") if m.no==1 else m.light,8,44)
-	dive.view.burst(m.p,m.light,10,38)
-	dive.view.ring(m.p,m.light,16,.28)
-	Sound.fx("break",clampf((m.p.x-dive.actor.x)/225.0,-1.0,1.0))
+		dive.view.burst(pos,Color(m.spec.tag),10,56)
+		dive.view.burst(pos,Color("ffcd76") if m.no==1 else m.light,8,44)
+	dive.view.burst(pos,m.light,10,38)
+	dive.view.ring(pos,m.light,16,.28)
+	Sound.fx("break",clampf((pos.x-dive.actor.x)/225.0,-1.0,1.0))
 	# Probabilistic physical material drop (guaranteed for active quest item or first-ever discovery!)
 	var quest_need:bool=(not Game.s.quest.is_empty() and str(Game.s.quest.get("item",""))==str(m.raw))
 	var seed_h:=absi(hash(Vector3i(dive.cave.seed_id,dive.cave.day*31+actors.size(),hash(str(m.id)))))
 	var roll:=float(seed_h%100)/100.0
 	var dropped:=false
 	if quest_need or not bool(m.get("known",false)) or roll<0.82:
-		dive.spawn_drop(str(m.raw),1,m.p,m.light)
+		dive.spawn_drop(str(m.raw),1,pos,m.light)
 		dropped=true
 	var bonus_roll:=float((seed_h/100)%100)/100.0
 	if bonus_roll<0.26:
-		var bonus_id:String="cap" if m.kind==0 else ("spice" if m.p.y>760.0 else "meat")
-		dive.spawn_drop(bonus_id,1,m.p+Vector2(4,-3),Color("ffdb80"))
+		var bonus_id:String="cap" if m.kind==0 else ("spice" if pos.y>760.0 else "meat")
+		dive.spawn_drop(bonus_id,1,pos+Vector2(4,-3),Color("ffdb80"))
 		dropped=true
 	if not dropped:
-		dive.hud.float_text(m.p+Vector2.UP*10,"碎裂",Color("8ea8ba"))
+		dive.hud.float_text(pos+Vector2.UP*10,"碎裂",Color("8ea8ba"))
 	return true
 
 

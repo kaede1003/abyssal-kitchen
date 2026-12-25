@@ -18,6 +18,33 @@ var crown:float:
 var flash:=0.
 
 
+static func _ensure_floor(cave,x:int,y:int,kind:String="rock")->void:
+	if cave==null or absi(x)>cave.half_width or y<1 or y>=cave.depth:return
+	if cave.solid(x,y):return
+	var idx:int=y*cave.width+cave.half_width+x
+	if cave._holes.has(str(idx)):return
+	var cur:String=cave._grid[idx]
+	if cur=="bedrock" or cur=="gate":return
+	if cave.sites!=null and cave.sites.pieces.has(Vector2i(x,y)):return
+	cave._grid[idx]=kind
+	if cave.volume!=null:cave.volume.place(idx)
+	if cave.physics!=null:
+		cave.physics.liquid.erase(idx)
+		cave.physics.falling.erase(idx)
+		cave.physics._awake.erase(idx)
+		cave.physics.placed.erase(idx)
+		cave.physics.mount[idx]=true
+	cave._changed(idx)
+
+
+func setup(d)->void:
+	super.setup(d)
+	if d==null or d.cave==null or site.is_empty():return
+	var cell:=Vector2i(int(site.x),int(site.y))
+	for dx in [-1,0,1]:
+		_ensure_floor(d.cave,cell.x+dx,cell.y+1)
+
+
 func valid()->bool:
 	if task.is_empty():return true
 	if not task.get("returning") is bool or task.size()!=8+int(task.returning):return false

@@ -1,14 +1,14 @@
-# Abyssal Kitchen QA Mini-Model Knowledge Base & Merge Guide (v0.35.0)
+# Abyssal Kitchen QA Mini-Model Knowledge Base & Merge Guide (v0.36.0)
 
 This directory contains the trained local QA mini-models and labeled acceptance datasets for **Abyssal Kitchen** (`kaede1003/abyssal-kitchen`, branch `art-redesign-v2`):
 
-| File | Description | v0.35.0 Stats |
+| File | Description | v0.36.0 Stats |
 |---|---|---|
-| `cases.jsonl` | Structured product-defect-to-fix cases (symptom, root cause, files, fix recipe, rule ID) | **112 cases** (`C001–C112`) |
-| `visual_samples.jsonl` | 24-dim visual anomaly feature vectors extracted from before/after acceptance screenshots | **289 samples** (100 defects / 189 clean) |
-| `visual_mlp.npz` | Trained `24 -> 24 -> 1` visual anomaly MLP weights & normalization stats | **86.51%** train accuracy |
-| `fix_recommender.json` | Trained TF-IDF n-gram defect-to-fix recommender model | **14,568** vocab terms |
-| `../rules.json` | Extensible regression rule registry (`R001–R119`, evaluated on every playtest run) | **110 rules** |
+| `cases.jsonl` | Structured product-defect-to-fix cases (symptom, root cause, files, fix recipe, rule ID) | **118 cases** (`C001–C118`) |
+| `visual_samples.jsonl` | 24-dim visual anomaly feature vectors extracted from before/after acceptance screenshots | **299 samples** (105 defects / 194 clean) |
+| `visual_mlp.npz` | Trained `24 -> 24 -> 1` visual anomaly MLP weights & normalization stats | **84.95%** train accuracy |
+| `fix_recommender.json` | Trained TF-IDF n-gram defect-to-fix recommender model | **15,551** vocab terms |
+| `../rules.json` | Extensible regression rule registry (`R001–R125`, evaluated on every playtest run) | **134 rules** (116 code + 18 pixel) |
 
 ## Merging Into Another Session (e.g., `e9a89b80-f5f6-4e7f-8d99-579a457823f7`)
 
@@ -21,9 +21,9 @@ git show origin/art-redesign-v2:tools/playtest_service/defect_kb/visual_samples.
 python3 tools/playtest_service/defect_learner.py merge /tmp/upstream_kb
 ```
 
-### Option B — Merge From Portable Tarball (Google Drive `AbysalKitchen/QA_MiniModel_v0.35.0_for_e9a89b80`)
+### Option B — Merge From Portable Tarball (Google Drive `AbysalKitchen/QA_MiniModel_v0.36.0`)
 ```bash
-python3 tools/playtest_service/defect_learner.py merge abyssal-kitchen-qa-minimodel-v0.35.0.tar.gz
+python3 tools/playtest_service/defect_learner.py merge abyssal-kitchen-qa-minimodel-v0.36.0.tar.gz
 ```
 
 The `merge` subcommand:

@@ -75,10 +75,12 @@ if [[ -n "${WIN_SIGN_PFX:-}" ]]; then
         pass_tmp="$tmp_dir/ext.pass"
         (umask 077 && printf '%s' "$WIN_SIGN_PASS" > "$pass_tmp")
         cred_args+=(-readpass "$pass_tmp")
-        openssl pkcs12 -in "$WIN_SIGN_PFX" -clcerts -nokeys -passin "file:$pass_tmp" -out "$tmp_dir/public.cer" 2>/dev/null || true
+        openssl pkcs12 -in "$WIN_SIGN_PFX" -clcerts -nokeys -passin "file:$pass_tmp" 2>/dev/null \
+            | openssl x509 -outform PEM -out "$tmp_dir/public.cer" 2>/dev/null || true
     else
         cred_args+=(-pass "")
-        openssl pkcs12 -in "$WIN_SIGN_PFX" -clcerts -nokeys -passin pass: -out "$tmp_dir/public.cer" 2>/dev/null || true
+        openssl pkcs12 -in "$WIN_SIGN_PFX" -clcerts -nokeys -passin pass: 2>/dev/null \
+            | openssl x509 -outform PEM -out "$tmp_dir/public.cer" 2>/dev/null || true
     fi
     if [[ -s "$tmp_dir/public.cer" ]]; then
         public_cer_src="$tmp_dir/public.cer"
@@ -299,8 +301,12 @@ if [[ -n "$public_cer_src" && -s "$public_cer_src" ]]; then
         echo "ERROR: Refusing to export certificate containing PRIVATE KEY!" >&2
         exit 1
     fi
+    if ! openssl x509 -in "$public_cer_src" -noout >/dev/null 2>&1; then
+        echo "ERROR: Exported public certificate is not a valid X.509 certificate: $public_cer_src" >&2
+        exit 1
+    fi
     pub_dst="$exe_dir/PrimoraStudio-CodeSign.cer"
-    cp "$public_cer_src" "$pub_dst"
+    openssl x509 -in "$public_cer_src" -outform PEM -out "$pub_dst"
     chmod 644 "$pub_dst"
 fi
 

@@ -164,9 +164,9 @@ static func paint(events,d,c:CanvasItem,cam:Vector2,t:float)->void:
 			continue
 		if active and kind in [0,6]:continue
 		_halo(c,p,tint,19.+2*sin(t*2.7+kind))
-		if d.cave.solid(spot.x,spot.y+1):
+		if kind!=5 or d.cave.solid(spot.x,spot.y+1):
 			_stand(c,p,kind,tint)
-		elif kind in [1,2,4,7]:
+		if not d.cave.solid(spot.x,spot.y+1) and kind in [1,2,4,7]:
 			# Suspended relic hovers inside a soft rotating shockwave aura when cut loose.
 			_draw_centered(c,TEX_SHOCK_RING,p,28.0+sin(t*2.4+float(kind))*2.0,Color(tint.r,tint.g,tint.b,0.58),t*0.95+float(kind))
 		var drift:=sin(t*2.+kind)

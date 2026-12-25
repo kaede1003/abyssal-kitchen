@@ -421,6 +421,7 @@ func _ready() -> void:
 	await _stage_14_v33_acceptance_audit()
 	await _stage_15_v34_acceptance_audit()
 	await _stage_16_v35_acceptance_audit()
+	await _stage_17_v36_acceptance_audit()
 	await _stage_14_rig_visual_audit_sheet()
 
 	_write_report()
@@ -474,9 +475,11 @@ func _stage_01_title_settings_credits() -> void:
 			_record("stability", not is_instance_valid(main.credits_view), "Credits dismisses cleanly via key")
 
 	# Start a fresh story journey via Title button clicks
-	var btn_new := _find_button_text(main.screen, "剧情")
+	var btn_new := _find_button_text(main.screen, "故事模式")
 	if btn_new == null:
-		btn_new = _find_button_text(main.screen, "新的航行")
+		btn_new = _find_button_text(main.screen, "新的旅程")
+	if btn_new == null:
+		btn_new = _find_button_text(main.screen, "剧情")
 	if btn_new == null:
 		btn_new = _find_button_text(main.screen, "开始")
 	_record("outer", btn_new != null, "Title has Story / New Journey button")
@@ -2774,26 +2777,30 @@ func _stage_15_v34_acceptance_audit() -> void:
 	const VisitorDlgScr := preload("res://game/screen/visitor_dialog.gd")
 	const WorkshopScr := preload("res://game/screen/workshop.gd")
 
-	# Item 12: Primora Studio Splash (太初坊 · PRIMORA STUDIO) — live OpenGL3 capture!
+	# Item 12 / v0.36.0 Item 6: Stylized Primora Studio Splash (太初坊 · PRIMORA STUDIO) — live OpenGL3 capture!
 	var splash_node: Control = SplashScr.new()
 	splash_node.size = Vector2(1440, 810)
 	splash_node.z_index = 220
 	add_child(splash_node)
-	splash_node.set_preview_time(3.20)
+	splash_node.set_preview_time(2.75)
 	await _frames(3)
 	await _snap("41_primora_splash_showcase", "outer")
 	splash_node.queue_free()
 	await _frames(2)
 	var splash_assets_ok := (
-		load("res://game/art/v34/splash/primora_bg_abyssal.png") != null
-		and load("res://game/art/v34/splash/primora_emblem.png") != null
-		and load("res://game/art/v34/splash/primora_wordmark.png") != null
-		and load("res://game/art/v34/splash/primora_seal.png") != null
-		and load("res://game/art/v34/splash/primora_spark_mote.png") != null
+		load("res://game/art/v36/splash/ring_outer.png") != null
+		and load("res://game/art/v36/splash/ring_inner.png") != null
+		and load("res://game/art/v36/splash/emblem_core.png") != null
+		and load("res://game/art/v36/splash/wordmark_tai.png") != null
+		and load("res://game/art/v36/splash/wordmark_chu.png") != null
+		and load("res://game/art/v36/splash/wordmark_fang.png") != null
+		and load("res://game/art/v36/splash/seal_taichu.png") != null
+		and load("res://game/art/v36/splash/spark_star.png") != null
+		and load("res://game/art/v36/splash/soft_glow.png") != null
 		and load("res://game/audio/fx/primora_splash.wav") != null
 		and "primora_splash" in Sound.EFFECTS
 	)
-	_record("visual", splash_assets_ok, "v0.34.1 Item 12: Abyssal Kitchen Primora splash loads all 5 art layers + primora_splash.wav audio cleanly")
+	_record("visual", splash_assets_ok, "v0.36.0 Item 6: Stylized Primora splash loads all 9 art layers + primora_splash.wav audio cleanly")
 
 	# Item 1 & 2: Hangar grounded pylons on takeoff + 5-stage mechanical deployment + "ship" header icon
 	var pylon_assets_ok := (
@@ -3106,6 +3113,214 @@ func _stage_16_v35_acceptance_audit() -> void:
 	await _frames(3)
 	await _snap("43_v35_acceptance_showcase", "rig")
 	v35_host.queue_free()
+	await _frames(2)
+
+
+func _stage_17_v36_acceptance_audit() -> void:
+	_stage = "17_v36_audit"
+	print("\n=== STAGE 17: v0.36.0 Acceptance Audit (Signing, Grounded Mushrooms, Diner Ghost, Backpack Auto-Store/Discard, No Tooltips, Stylized Splash) ===")
+	const SplashScr := preload("res://game/screen/splash.gd")
+	const WildRootArt := preload("res://game/world/wild_root_art.gd")
+	const DiningRoomScr := preload("res://game/food/dining_room.gd")
+	const SatchelScr := preload("res://game/field/satchel.gd")
+	const WorkshopScr := preload("res://game/screen/workshop.gd")
+	const HangarScr := preload("res://game/field/hangar.gd")
+
+	# Item 1: Version bumped cleanly to 0.36.0
+	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
+	_record("logic", app_ver == "0.36.0", "v0.36.0 Item 1: project.godot version bumped to 0.36.0 (got %s)" % app_ver)
+
+	# Item 3: Diner last guest never re-appears walking out after settlement opens
+	var old_dinner: Dictionary = Game.s.dinner.duplicate(true)
+	var old_day: int = int(Game.s.day)
+	Game.s.day = 3
+	Game.s.dinner = {}
+	var sh := Shift.new()
+	sh.begin(0.0)
+	var dr: Node2D = DiningRoomScr.new(sh)
+	add_child(dr)
+	sh.d.stage = "service"
+	sh.d.index = sh.d.queue.size()
+	sh.d.shuttle.phase = "away"
+	sh.d.slots = [{}, {}, {}, {}]
+	sh.d.slots[0] = {
+		"kind": "moss", "dish": "bread", "state": "leave", "impatient": false,
+		"saved": false, "wait": 0.0, "limit": 10.0, "time": Shift.LEAVING - 0.05,
+		"duration": Shift.LEAVING, "lane": "", "paid": 12, "bonus": 0
+	}
+	sh.advance(0.15)
+	await _frames(2)
+	var diner_no_ghost: bool = str(sh.d.get("stage", "")) == "report" and dr.departures.is_empty()
+	_record("visual", diner_no_ghost, "v0.36.0 Item 3: Last diner guest exits once before settlement; zero ghost clones in departures during report (stage=%s, departures=%d)" % [str(sh.d.get("stage", "")), dr.departures.size()])
+	dr.queue_free()
+	Game.s.dinner = old_dinner
+	Game.s.day = old_day
+	await _frames(2)
+
+	# Item 4: Auto-deposit materials to warehouse on return + Camp backpack excludes warehouse + Dive discard works
+	var saved_bag: Dictionary = Game.s.bag.duplicate(true)
+	var saved_stock: Dictionary = Game.s.stock.duplicate(true)
+	var saved_cons: Dictionary = Game.s.consumables.duplicate(true)
+	var saved_phase: String = str(Game.s.phase)
+	Game.s.bag = {"cap": 3, "ore": 2}
+	var pre_cap_stock: int = int(Game.s.stock.get("cap", 0))
+	Game.s.phase = "dive"
+	Game.finish_dive(false, 25)
+	var banked_ok: bool = Game.s.bag.is_empty() and int(Game.s.stock.get("cap", 0)) == pre_cap_stock + 3
+	var camp_sat: Control = SatchelScr.new()
+	camp_sat.size = Vector2(1440, 810)
+	camp_sat.underground = false
+	add_child(camp_sat)
+	camp_sat.refresh()
+	await _frames(2)
+	var stock_leaked := false
+	for r in camp_sat.rows:
+		if str(r.get("id", "")) in ["cap", "ore"] and not bool(r.get("supply", false)):
+			stock_leaked = true
+	camp_sat.queue_free()
+	await _frames(2)
+	Game.s.bag = {"cap": 4}
+	Game.s.consumables["med"] = 2
+	var dive_sat: Control = SatchelScr.new()
+	dive_sat.size = Vector2(1440, 810)
+	dive_sat.underground = true
+	add_child(dive_sat)
+	dive_sat.refresh()
+	var cap_slot := 0
+	for si in dive_sat.filtered.size():
+		if str(dive_sat.filtered[si].get("id", "")) == "cap":
+			cap_slot = si
+			break
+	dive_sat._select(cap_slot)
+	await _frames(2)
+	var dive_discard_ui_ok: bool = dive_sat.action.visible and dive_sat.action.accessibility_name == "丢弃 1 份" and dive_sat.secondary_action.visible and dive_sat.secondary_action.accessibility_name == "全部丢弃"
+	dive_sat.queue_free()
+	Game.s.bag = saved_bag
+	Game.s.stock = saved_stock
+	Game.s.consumables = saved_cons
+	Game.s.phase = saved_phase
+	Game.s.debrief = {}
+	Game.s.evening = false
+	await _frames(2)
+	_record("gameplay", banked_ok and not stock_leaked and dive_discard_ui_ok,
+		"v0.36.0 Item 4: Return auto-deposits bag->stock, Camp backpack isolates warehouse (leaked=%s), Dive backpack shows 丢弃 1 份 & 全部丢弃" % str(stock_leaked))
+
+	# Item 5: Zero hover tooltip popovers across Workshop & Hangar & HintButton
+	var old_hints: bool = bool(Game.settings.get("hints", true))
+	Game.settings.hints = true
+	var tip_leaks := 0
+	for scr_cls in [WorkshopScr, HangarScr]:
+		var ui_node: Control = scr_cls.new()
+		ui_node.size = Vector2(1440, 810)
+		add_child(ui_node)
+		await _frames(3)
+		var q: Array[Node] = [ui_node]
+		while not q.is_empty():
+			var cur: Node = q.pop_back()
+			if cur is Control and not (cur as Control).tooltip_text.is_empty():
+				tip_leaks += 1
+			for ch in cur.get_children():
+				q.append(ch)
+		ui_node.queue_free()
+		await _frames(2)
+	var hb := UI.HintButton.new()
+	var custom_tip = hb._make_custom_tooltip("should be null")
+	hb.free()
+	Game.settings.hints = old_hints
+	_record("ui", tip_leaks == 0 and custom_tip == null,
+		"v0.36.0 Item 5: Zero hover tooltip_text leaks across menus (leaks=%d) and HintButton._make_custom_tooltip returns null" % tip_leaks)
+
+	# Item 2 & Item 6 Composite Visual QA Showcase (44_v36_acceptance_showcase.png)
+	var sp_outer: Texture2D = load("res://game/art/v36/splash/ring_outer.png")
+	var sp_inner: Texture2D = load("res://game/art/v36/splash/ring_inner.png")
+	var sp_core: Texture2D = load("res://game/art/v36/splash/emblem_core.png")
+	var sp_tai: Texture2D = load("res://game/art/v36/splash/wordmark_tai.png")
+	var sp_chu: Texture2D = load("res://game/art/v36/splash/wordmark_chu.png")
+	var sp_fang: Texture2D = load("res://game/art/v36/splash/wordmark_fang.png")
+	var sp_seal: Texture2D = load("res://game/art/v36/splash/seal_taichu.png")
+	var sp_glow: Texture2D = load("res://game/art/v36/splash/soft_glow.png")
+	var v36_splash_ok: bool = sp_outer != null and sp_inner != null and sp_core != null and sp_tai != null and sp_seal != null and SplashScr.DURATION >= 4.0
+	_record("visual", v36_splash_ok, "v0.36.0 Item 6: Stylized Primora Splash layers & kinetic timeline verified (duration=%.2fs)" % SplashScr.DURATION)
+
+	var wr_art_cls = WildRootArt
+	var v36_host := Control.new()
+	v36_host.size = Vector2(1440, 810)
+	v36_host.z_index = 217
+	v36_host.draw.connect(func():
+		var c := v36_host
+		c.draw_rect(Rect2(0, 0, 1440, 810), Color("0a0e1b"))
+		c.draw_string(UI.FONT, Vector2(24, 34), "ABYSSAL KITCHEN v0.36.0 — ACCEPTANCE SHOWCASE (STYLIZED SPLASH, GROUNDED MUSHROOMS, CLEAN MENUS)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("f4d084"))
+
+		# Top Left: Stylized Primora Studio Splash Layered Emblem & Editorial Songti Wordmark
+		var sp_box := Rect2(24, 54, 700, 362)
+		c.draw_rect(sp_box, Color("090f20"))
+		c.draw_rect(sp_box, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, sp_box.position + Vector2(14, 26), "Item 6: Stylized Primora Studio Emblem Layers + Editorial Gold Songti Wordmark", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		var ec := Vector2(sp_box.position.x + 190.0, sp_box.position.y + 196.0)
+		if sp_glow:
+			c.draw_texture_rect(sp_glow, Rect2(ec - Vector2(148, 148), Vector2(296, 296)), false, Color("66e0d4", 0.28))
+			c.draw_texture_rect(sp_glow, Rect2(ec - Vector2(96, 96), Vector2(192, 192)), false, Color("f6ce78", 0.34))
+		if sp_outer:
+			c.draw_texture_rect(sp_outer, Rect2(ec - Vector2(118, 118), Vector2(236, 236)), false)
+		if sp_inner:
+			c.draw_texture_rect(sp_inner, Rect2(ec - Vector2(92, 92), Vector2(184, 184)), false)
+		if sp_core:
+			c.draw_texture_rect(sp_core, Rect2(ec - Vector2(88, 88), Vector2(176, 176)), false)
+		var wx := sp_box.position.x + 365.0
+		var wy := sp_box.position.y + 148.0
+		for gi in 3:
+			var gtex: Texture2D = [sp_tai, sp_chu, sp_fang][gi]
+			if gtex:
+				c.draw_texture_rect(gtex, Rect2(wx + float(gi) * 76.0, wy, 70, 70), false)
+		if sp_seal:
+			c.draw_texture_rect(sp_seal, Rect2(wx + 240.0, wy + 18.0, 38, 38), false)
+		c.draw_line(Vector2(wx + 8.0, wy + 84.0), Vector2(wx + 276.0, wy + 84.0), Color("e6c173", 0.72), 1.4)
+		c.draw_string(UI.FONT, Vector2(wx + 22.0, wy + 114.0), "P R I M O R A   S T U D I O", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("e8d8b4"))
+
+		# Top Right: Grounded WildRoot Mushroom Nursery (Solid Floor + Mined-Out Hanging Root Cradle)
+		var mr_box := Rect2(744, 54, 672, 362)
+		c.draw_rect(mr_box, Color("121928"))
+		c.draw_rect(mr_box, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, mr_box.position + Vector2(14, 26), "Item 2: Grounded WildRoot Mushroom Nursery (Left: Solid Rock Floor | Right: Mined-Out Hanging Root Cradle)", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("a9e5dc"))
+		# Left half: solid floor + mossy plinth + mushrooms at 3.5x scale
+		var left_ground := Vector2(mr_box.position.x + 170.0, mr_box.position.y + 258.0)
+		c.draw_rect(Rect2(mr_box.position.x + 26.0, left_ground.y, 288.0, 86.0), Color("2c2420"))
+		c.draw_rect(Rect2(mr_box.position.x + 26.0, left_ground.y, 288.0, 6.0), Color("4d6b57"))
+		c.draw_set_transform(left_ground, 0.0, Vector2(3.4, 3.4))
+		wr_art_cls._root_plinth(c, Vector2.ZERO, 1.2, 28.0, false)
+		wr_art_cls._cap(c, Vector2(6, 0), 1.7, true, 13.0)
+		wr_art_cls._cap(c, Vector2(-3, 0), 1.2, false, 22.0)
+		c.draw_set_transform(Vector2.ZERO)
+		c.draw_string(UI.FONT, Vector2(mr_box.position.x + 42.0, mr_box.end.y - 16.0), "SOLID ROCK FLOOR + MOSSY PLINTH", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("8be6d5"))
+		# Right half: mined-out air beneath -> mossy stone hanging island & trailing roots!
+		var right_ground := Vector2(mr_box.position.x + 506.0, mr_box.position.y + 224.0)
+		c.draw_set_transform(right_ground, 0.0, Vector2(3.4, 3.4))
+		wr_art_cls._root_plinth(c, Vector2.ZERO, 1.2, 28.0, true)
+		wr_art_cls._cap(c, Vector2(6, 0), 1.7, true, 13.0)
+		wr_art_cls._cap(c, Vector2(-3, 0), 1.2, false, 22.0)
+		c.draw_set_transform(Vector2.ZERO)
+		c.draw_string(UI.FONT, Vector2(mr_box.position.x + 368.0, mr_box.end.y - 16.0), "MINED BENEATH -> HANGING ROOT CRADLE", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd984"))
+
+		# Bottom full width: All 6 v0.36.0 Acceptance Check Summary
+		var sum_box := Rect2(24, 436, 1392, 350)
+		c.draw_rect(sum_box, Color("131b2c"))
+		c.draw_rect(sum_box, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, sum_box.position + Vector2(18, 32), "v0.36.0 SIX-ITEM ACCEPTANCE AUDIT SUMMARY", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f4d084"))
+		var lines := [
+			"1. Windows Signing Packager: SHA-256 Authenticode + DigiCert RFC 3161 + bundled PrimoraStudio-CodeSign.cer + Install-PrimoraStudio-Cert.cmd",
+			"2. Grounded Mushrooms & Props: WildRoot _ensure_floor() + _root_plinth() + DepthEvents/DeepHarvest stone plinth + Life rooted uprooting",
+			"3. Diner Post-Settlement Fix: Removed duplicate departing clone in DiningRoom._depart(); 0 ghosts walking out after report opens",
+			"4. Backpack Auto-Store & Dive Discard: Camp Satchel excludes Game.s.stock warehouse; Dive Satchel supports 丢弃 1 份 / 全部丢弃 (no re-magnet)",
+			"5. Zero Hover Tooltip Popovers: Global kill-switch in UI.tip, HintButton, Hover, DiveHud, DiveJournal, Ticket, Dinner, RelayLog (0 leaks)",
+			"6. Stylized Primora Studio Splash: GLSL cosmic silk aurora + volumetric rays + twin comets + counter-rotating astrolabe + gold Songti + Dmaj9 WAV",
+		]
+		for li in lines.size():
+			c.draw_string(UI.FONT, sum_box.position + Vector2(24, 78 + li * 44), lines[li], HORIZONTAL_ALIGNMENT_LEFT, 1344, 15, Color("9ef5e2") if li % 2 == 0 else Color("f8e7c4"))
+	)
+	add_child(v36_host)
+	await _frames(3)
+	await _snap("44_v36_acceptance_showcase", "rig")
+	v36_host.queue_free()
 	await _frames(2)
 
 

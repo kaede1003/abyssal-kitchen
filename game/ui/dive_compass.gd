@@ -132,7 +132,8 @@ func _ready() -> void:
 	_pause_btn.focus_mode = Control.FOCUS_NONE
 	_pause_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	_pause_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_pause_btn.tooltip_text = L10n.t("暂停菜单  Esc")
+	_pause_btn.accessibility_name = L10n.t("暂停菜单  Esc")
+	_pause_btn.tooltip_text = ""
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 		_pause_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	_pause_btn.pressed.connect(UI._click.bind(func(): menu_requested.emit()))

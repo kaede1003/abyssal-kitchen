@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import stat
 from pathlib import Path
@@ -19,6 +20,158 @@ def project_label():
 
 LABEL = project_label()
 SUFFIXES = {'Windows': 'Windows-x64', 'Linux': 'Linux-x64', 'macOS': 'macOS-universal'}
+CERT_FILENAME = 'PrimoraStudio-CodeSign.cer'
+CERT_INSTALLER_FILENAME = 'Install-PrimoraStudio-Cert.cmd'
+CERT_README_FILENAME = 'Windows-CodeSign-README.txt'
+
+
+def find_windows_public_cert(stage: Path) -> Path | None:
+    """Locate the public X.509 PEM certificate (never any private key material)."""
+    sign_dir = Path(os.environ.get('WIN_SIGN_DIR', str(Path.home() / '.config/abyssal-kitchen/signing')))
+    candidates = [
+        stage / 'Windows' / CERT_FILENAME,
+        sign_dir / 'primora_codesign.cer',
+        sign_dir / 'primora_codesign.crt',
+    ]
+    for path in candidates:
+        if path.is_file() and path.stat().st_size > 0:
+            raw = path.read_bytes()
+            require(b'PRIVATE KEY' not in raw, f'Refusing to package private key material from {path}')
+            if b'-----BEGIN CERTIFICATE-----' in raw:
+                return path
+    return None
+
+
+def windows_cert_installer_cmd() -> bytes:
+    """Generate a self-elevating Windows CMD script that trusts the DEV cert and clears SmartScreen MOTW."""
+    lines = [
+        '@echo off',
+        'chcp 65001 >nul',
+        'setlocal',
+        'title Primora Studio - Abyssal Kitchen Code Signing Certificate Installer',
+        '',
+        'set "SELF_PATH=%~f0"',
+        'set "SCRIPT_DIR=%~dp0"',
+        'set "CERT_FILE=%SCRIPT_DIR%PrimoraStudio-CodeSign.cer"',
+        'set "EXE_FILE=%SCRIPT_DIR%AbyssalKitchen.exe"',
+        '',
+        'net session >nul 2>&1',
+        'if %errorlevel% neq 0 (',
+        '    echo [Primora Studio] Requesting Administrator privileges ^(UAC^) / 正在请求管理员权限...',
+        '    powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath $env:SELF_PATH -Verb RunAs"',
+        '    exit /b',
+        ')',
+        '',
+        'echo ========================================================================',
+        'echo   Primora Studio - Abyssal Kitchen DEV Code Signing Setup',
+        'echo   深渊厨房 Windows DEV 签名证书一键信任与 SmartScreen 解除脚本',
+        'echo ========================================================================',
+        'echo.',
+        '',
+        'if not exist "%CERT_FILE%" (',
+        '    echo [ERROR] Public certificate not found: "%CERT_FILE%"',
+        '    echo [错误] 未找到公钥证书文件: "%CERT_FILE%"',
+        '    echo.',
+        '    pause',
+        '    exit /b 1',
+        ')',
+        '',
+        'echo [1/3] Importing PrimoraStudio-CodeSign.cer into LocalMachine\\Root ...',
+        'echo       正在导入至受信任的根证书颁发机构 ^(LocalMachine\\Root^)...',
+        'certutil -addstore -f Root "%CERT_FILE%"',
+        'if %errorlevel% neq 0 (',
+        '    echo [ERROR] certutil failed importing into LocalMachine\\Root.',
+        '    echo [错误] 导入 LocalMachine\\Root 失败，请确认已以管理员身份运行。',
+        '    pause',
+        '    exit /b 1',
+        ')',
+        'echo.',
+        '',
+        'echo [2/3] Importing PrimoraStudio-CodeSign.cer into LocalMachine\\TrustedPublisher ...',
+        'echo       正在导入至受信任的发布者 ^(LocalMachine\\TrustedPublisher^)...',
+        'certutil -addstore -f TrustedPublisher "%CERT_FILE%"',
+        'if %errorlevel% neq 0 (',
+        '    echo [ERROR] certutil failed importing into LocalMachine\\TrustedPublisher.',
+        '    echo [错误] 导入 LocalMachine\\TrustedPublisher 失败。',
+        '    pause',
+        '    exit /b 1',
+        ')',
+        'echo.',
+        '',
+        'echo [3/3] Clearing Windows Mark-of-the-Web ^(Zone.Identifier^) via Unblock-File ...',
+        'echo       正在清除从网络下载文件的 SmartScreen 拦截标记...',
+        'if exist "%EXE_FILE%" (',
+        '    powershell -NoProfile -ExecutionPolicy Bypass -Command "Unblock-File -LiteralPath $env:EXE_FILE -ErrorAction SilentlyContinue"',
+        ')',
+        'powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath $env:SCRIPT_DIR -Filter \'*.dll\' -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue"',
+        'echo.',
+        '',
+        'if exist "%EXE_FILE%" (',
+        '    echo [Verify] Authenticode signature status / 数字签名验证结果:',
+        '    powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Get-AuthenticodeSignature -LiteralPath $env:EXE_FILE; Write-Host (\'  Status : \' + $s.Status); if ($s.SignerCertificate) { Write-Host (\'  Signer : \' + $s.SignerCertificate.Subject) }; if ($s.TimeStamperCertificate) { Write-Host (\'  TSA    : \' + $s.TimeStamperCertificate.Subject) }"',
+        '    echo.',
+        ')',
+        '',
+        'echo ========================================================================',
+        'echo   [OK] Certificate installed ^& AbyssalKitchen.exe unblocked!',
+        'echo   [完成] Primora Studio DEV 证书已信任，后续 DEV 版本可直接双击运行！',
+        'echo ========================================================================',
+        'echo.',
+        'pause',
+        'exit /b 0',
+        '',
+    ]
+    # Windows cmd.exe fails on UTF-8 BOM, so emit UTF-8 without BOM + CRLF.
+    return '\r\n'.join(lines).encode('utf-8')
+
+
+def windows_codesign_readme() -> bytes:
+    """Generate concise bilingual explanation of Authenticode signing & SmartScreen handling."""
+    text = """Abyssal Kitchen — Windows 数字签名与 SmartScreen 说明 / Windows Code Signing Guide
+========================================================================
+
+1. 数字签名校验 / Verifying the Authenticode Signature
+------------------------------------------------------------------------
+- AbyssalKitchen.exe 已使用真实 SHA-256 Authenticode 数字签名，并附带
+  DigiCert RFC 3161 可信时间戳。
+- 可在 Windows 资源管理器中验证：右键点击 AbyssalKitchen.exe -> 属性 ->
+  数字签名（Signer: Primora Studio）。
+
+- AbyssalKitchen.exe carries a real SHA-256 Authenticode signature with a
+  DigiCert RFC 3161 timestamp.
+- Verify in File Explorer: Right-click AbyssalKitchen.exe -> Properties ->
+  Digital Signatures (Signer: Primora Studio).
+
+2. 为什么首次运行会出现 SmartScreen 提示及一键解决方法 / Why SmartScreen Warns on DEV Builds
+------------------------------------------------------------------------
+- 当前测试/开发版（DEV）使用 Primora Studio 内部自签名开发证书进行签名，
+  新电脑上的 Windows Defender SmartScreen 默认不会信任未登记的内部证书，
+  因此首次双击时可能弹出蓝屏拦截警告。
+- 在当前测试电脑上，只需以普通方式双击一次同目录中的：
+      Install-PrimoraStudio-Cert.cmd
+  脚本会自动请求管理员权限（UAC），将公开证书 PrimoraStudio-CodeSign.cer
+  导入本机 LocalMachine\\Root 与 LocalMachine\\TrustedPublisher，并对
+  AbyssalKitchen.exe 执行 Unblock-File 清除下载来源标记（Zone.Identifier）。
+- 信任一次后，本机运行所有 Primora Studio DEV 测试版均不再弹出 SmartScreen 警告。
+
+- DEV builds are signed with Primora Studio's internal self-signed DEV certificate.
+  Windows Defender SmartScreen warns on fresh machines until that public certificate
+  is trusted locally.
+- Run Install-PrimoraStudio-Cert.cmd once on your Windows test PC. It requests UAC
+  elevation, imports PrimoraStudio-CodeSign.cer into LocalMachine\\Root and
+  LocalMachine\\TrustedPublisher, and runs Unblock-File on AbyssalKitchen.exe to
+  clear the Mark-of-the-Web (Zone.Identifier).
+
+3. 公开发布 / 商业分发零警告配置 / Commercial Distribution (Zero SmartScreen)
+------------------------------------------------------------------------
+- 面向公网玩家正式发布、需要在任意全新 Windows 电脑零警告启动时，请使用
+  商业 EV 代码签名证书（EV Code Signing）或 Microsoft Azure Trusted Signing：
+  在执行 `tools/export.sh Windows` 前设置环境变量：
+      export WIN_SIGN_PFX=/path/to/commercial-ev-cert.pfx
+      export WIN_SIGN_PASS="your-pfx-password"
+      tools/export.sh --shipping Windows
+"""
+    return text.replace('\n', '\r\n').encode('utf-8-sig')
 
 
 def put(archive, name, payload, executable=False):
@@ -84,6 +237,7 @@ def build_zip(stage, dest, target, replays=None, shipping=False):
     filename = f"{LABEL}-{target}.zip"
     final = dest / filename
     tmp = final.with_suffix('.zip.tmp')
+    bundled_win_cert = False
     with ZipFile(tmp, 'w') as out:
         if target=='Source':
             add_source(out)
@@ -102,6 +256,12 @@ def build_zip(stage, dest, target, replays=None, shipping=False):
                 for name in ('AbyssalKitchen.exe', 'AbyssalKitchen.pck',
                              'abyssal_steam.windows.x86_64.dll', 'steam_api64.dll'):
                     put(out, folder+name, (stage/'Windows'/name).read_bytes())
+                cer_path = find_windows_public_cert(stage)
+                if cer_path is not None and not (shipping and os.environ.get('WIN_SIGN_PFX')):
+                    put(out, folder+CERT_FILENAME, cer_path.read_bytes())
+                    put(out, folder+CERT_INSTALLER_FILENAME, windows_cert_installer_cmd())
+                    put(out, folder+CERT_README_FILENAME, windows_codesign_readme())
+                    bundled_win_cert = True
             else:
                 raise ValueError(target)
             if not shipping:
@@ -118,10 +278,17 @@ def build_zip(stage, dest, target, replays=None, shipping=False):
                     put(out, folder+name, path.read_bytes())
     with ZipFile(tmp) as archive:
         require(archive.testzip() is None, f"CRC check failed on {filename}")
+        names = archive.namelist()
+        require(not any(n.lower().endswith(('.key', '.pfx', '.p12', '.pass')) for n in names),
+                f'Private signing material leaked into archive: {names}')
         if target=='Linux-x64':
             require(archive.getinfo(LABEL+'/AbyssalKitchen.x86_64').external_attr>>16 & 0o111, 'Not executable')
+        if bundled_win_cert:
+            for req_name in (CERT_FILENAME, CERT_INSTALLER_FILENAME, CERT_README_FILENAME):
+                require(LABEL+'/'+req_name in names, f'Missing Windows signing helper in zip: {req_name}')
+            require(b'PRIVATE KEY' not in archive.read(LABEL+'/'+CERT_FILENAME),
+                    'Private key leaked into packaged PrimoraStudio-CodeSign.cer')
         if shipping:
-            names = archive.namelist()
             require(not any('Replays/' in n or n.endswith('.akrep') or n.endswith('steam_appid.txt') for n in names),
                     f'Shipping archive leaked dev/replay files: {names}')
     tmp.replace(final)

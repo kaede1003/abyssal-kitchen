@@ -73,7 +73,7 @@ func _ready() -> void:
 	check(d.selected==0,"Locked tide vessel cannot be selected")
 	keypress(KEY_RIGHT)
 	check(d.selected==0,"Keyboard cycling skips locked ships")
-	check(d._buttons.ship1.tooltip_text.begins_with("？？？"),"Locked ship hides attributes in tooltip")
+	check(d._buttons.ship1.tooltip_text=="" and d._buttons.ship1.accessibility_name.begins_with("？？？"),"Locked ship hides attributes with no hover popup")
 	check(d._ship_arts[1].material==d._sil_mat,"Locked ship card renders grey silhouette")
 	d.selected=1
 	d._refresh()

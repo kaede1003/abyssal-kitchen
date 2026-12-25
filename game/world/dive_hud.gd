@@ -55,10 +55,8 @@ class RoundTarget extends Button:
 	var belt_slot := false
 	var owner_dive
 
-	func _make_custom_tooltip(for_text:String)->Object:
-		if not belt_slot or not is_instance_valid(owner_dive):return null
-		var focus:Vector2=(owner_dive.actor-owner_dive.view.cam)*3.0
-		return UI.Hover.new(self,L10n.t(for_text),true,focus)
+	func _make_custom_tooltip(_for_text:String)->Object:
+		return null
 
 	func _has_point(at: Vector2) -> bool:
 		var offset := at - Vector2(radius, radius)
@@ -74,146 +72,11 @@ class RoundTarget extends Button:
 class SurveyTip extends Control:
 	var dive
 
-	func _make_custom_tooltip(for_text: String) -> Object:
-		return UI.Hover.new(self,for_text,true,(dive.actor-dive.view.cam)*3.0)
+	func _make_custom_tooltip(_for_text: String) -> Object:
+		return null
 
-	func _get_tooltip(at: Vector2) -> String:
-		if not Game.settings.hints or not dive.card.is_empty() or dive.recovering:
-			return ""
-		if not dive._cursor_valid or dive._left_held or dive._right_held:
-			return ""
-		if dive.firing > 0.0 or dive.drill_cell != dive.NONE:
-			return ""
-		var p: Vector2 = at / 3.0 + dive.view.cam
-		if not dive.surveyed(dive.tile_at(p)):return ""
-		if "relays" in dive and dive.relays != null:
-			var relay_tip: String = str(dive.relays.tip(dive, p))
-			if not relay_tip.is_empty():return relay_tip
-		if "mechanisms" in dive and dive.mechanisms != null:
-			var mech_tip: String = str(dive.mechanisms.tip(dive, p))
-			if not mech_tip.is_empty():return mech_tip
-		if "current" in dive:
-			var wind:=preload("res://game/world/wind_art.gd").tip(dive,p)
-			if not wind.is_empty():return wind
-		if "lifeboat" in dive:
-			var sos:=str(dive.lifeboat.tip(dive,p))
-			if not sos.is_empty():return sos
-		if "reflector" in dive:
-			var gate_hint:=str(dive.reflector.tip(dive,p))
-			if not gate_hint.is_empty():return gate_hint
-		if "convoy" in dive:
-			var signal_tip:=str(dive.convoy.tip(dive,p))
-			if not signal_tip.is_empty():return signal_tip
-		if "reef" in dive:
-			var sea_tip:=str(dive.reef.tip(dive,p))
-			if not sea_tip.is_empty():return sea_tip
-		if "wilds" in dive:
-			var life_tip:=str(dive.wilds.tip(dive,p))
-			if not life_tip.is_empty():return life_tip
-		if "saga" in dive:
-			var chapter_tip:=str(dive.saga.tip(dive,p))
-			if not chapter_tip.is_empty():return chapter_tip
-		if "trek" in dive:
-			var cache_tip:=str(dive.trek.tip(dive,p))
-			if not cache_tip.is_empty():return cache_tip
-		if "trials" in dive:
-			var trial_tip:=str(dive.trials.tip(dive,p))
-			if not trial_tip.is_empty():return trial_tip
-		if "field_build" in dive:
-			var gear_tip:=str(dive.field_build.tip(dive,p))
-			if not gear_tip.is_empty():return gear_tip
-		if "depth_events" in dive:
-			var event_tip:=str(dive.depth_events.tip(dive,p))
-			if not event_tip.is_empty():return event_tip
-		if "dens" in dive.fauna:
-			var den:=str(dive.fauna.dens.tip(dive.fauna,p))
-			if not den.is_empty():return den
-		if "hearth" in dive:
-			var stoke:=str(dive.hearth.tip(dive,p))
-			if not stoke.is_empty():return stoke
-		for cache in dive.caches:
-			if p.distance_squared_to(dive.cache_pos(cache)) < 196.0:
-				var label := "遗失包" if cache.kind == "lost" else ("落果" if cache.kind=="fruit" else "物资箱")
-				return label + "   ·   E 拾取\n" + Game.cost_text(cache.items)
-		if Rect2(dive.actor - Vector2(10, 17), Vector2(20, 27)).has_point(p):
-			return "A / D 移动     空格跳跃\nJ / 左键 钻探     按住 W 喷气上升 · R 返航"
-		for foe in dive.fauna.mobs:
-			var boss: bool = foe.kind == "boss"
-			if foe.has("field_boss"):
-				if foe.field_lost > 0.: continue
-				for part in dive.fauna._targets(foe, false):
-					if p.distance_to(Vector2(part.x,part.y)) <= part.z:
-						return "%s    %d / %d" % [foe.field_title, foe.hp, foe.total]
-				continue
-			if foe.has("familiar") and p.distance_to(foe.p) < 10.:
-				return dive.fauna.Skills.NAMES[foe.familiar]
-			if boss and not dive.fauna.boss_active and not foe.has("gate_pool"): continue
-			if not boss and not foe.has("hunt") and p.distance_squared_to(foe.p)>324: continue
-			var near:=false
-			var section:=-2
-			for hitbox in dive.fauna._targets(foe,false):
-				var point:=Vector2(hitbox.x,hitbox.y)
-				if p.distance_squared_to(point)>hitbox.z*hitbox.z: continue
-				if not dive.fauna._target_visible(foe,point): continue
-				near=true
-				if foe.has("plates"):section=dive.fauna.wyrm.section(point)
-				break
-			if near:
-				if boss and not dive.fauna.boss_active: return dive.fauna.gate_hint()
-				if foe.has("keeper"):return dive.fauna.keepers.hint(foe)
-				if foe.has("hunt"):return foe.hunt_title
-				var name_text: String = dive.fauna.boss_name() if boss else dive.fauna.STATS[foe.kind][0]
-				if foe.get("elite",0)>0:
-					name_text=dive.fauna.Elites.HOMES[foe.elite][2]
-				if section>=0:name_text+=" · 节甲"
-				if section==-1:name_text+=" · 颅甲" if foe.plates.count(0)<6 else " · 头部"
-				return "%s    %d / %d" % [name_text,foe.hp,foe.total]
-		var tile: Vector2i = dive.tile_at(p)
-		if "ambience" in dive:
-			var vent_tip:String=dive.ambience.tip(dive,tile)
-			if not vent_tip.is_empty():return vent_tip
-		if "shops" in dive:
-			var shop_tip:String=dive.shops.tip(dive,tile)
-			if not shop_tip.is_empty():return shop_tip
-		if "harvest" in dive and not dive.harvest.tip(tile).is_empty():return dive.harvest.tip(tile)
-		if "free_guard" in dive.fauna:
-			var rtip: String = dive.fauna.free_guard.rift_tip(dive, tile)
-			if not rtip.is_empty(): return rtip
-		if dive.cave.get("sites") != null:
-			var note: String = dive.cave.sites.tip(tile)
-			if not note.is_empty():
-				return note
-		if dive.life:
-			var hint:String=dive.life.tip(tile)
-			if not hint.is_empty():return hint
-		if "flora" in dive and dive.flora:
-			var plant: String=dive.flora.tip(tile)
-			if not plant.is_empty():return plant
-		var kind: String = dive.cave.tile(tile.x, tile.y)
-		var cutting:=""
-		if "impact" in dive and dive.cave.hardness(tile.x,tile.y)>0:
-			if dive.impact.locked(dive,tile) and kind!="gate":
-				return "岩层受阻  ·  需升级深层抗压罩"
-			cutting="    %.2f 秒"%dive.impact.seconds(dive,tile,dive.actor.direction_to(p))
-		match kind:
-			"air": return ""
-			"lava": return "熔岩  ·  高温灼伤"
-			"swamp": return "沼泽  ·  减速"
-			"water": return "暗河  ·  同深度耗氧 ×%.2f"%(dive.water_rate() if dive.has_method("water_rate") else 2.)
-			"sand": return "松沙  ·  下方失撑会塌落，受埋后可钻开"+cutting
-			"icicle","spire": return "垂晶与冰锥  ·  破裂后尖片会坠落"+cutting
-			"obsidian": return "黑曜石  ·  熔岩遇水凝成的硬质岩壳"+cutting
-			"dense": return "致密岩  ·  坠地后保持完整\n可作踏脚石、挡水。凿断底部会再下落"+cutting
-			"rock":
-				if tile == Vector2i(3, 6) and dive.cave.solid(4, 6):
-					return "承重裂岩  ·  左键凿断\n储水岩槽会坠落，注意避让"
-				return "碎岩  ·  失去支撑会坠落撞碎\n左键凿岩，不占背包"+cutting
-			"bedrock": return "基岩  ·  无法开凿"
-			"gate":
-				return "古门封印   %d / 3" % int(Game.s.clues) if int(Game.s.clues) < 3 else "古门  ·  左键开启"
-		if preload("res://game/world/assay.gd").district_sample(dive,tile,kind)>0:
-			return dive.tile_title(kind)+cutting+"\n"+L10n.t("手钻取样  ·  带回工坊")
-		return dive.tile_title(kind)+cutting + "   ·   左键凿岩\nJ + S 向下钻探     J + 方向键定向开凿"
+	func _get_tooltip(_at: Vector2) -> String:
+		return ""
 
 
 func setup(screen) -> void:
@@ -315,68 +178,9 @@ func _over(id: String) -> void:
 
 
 func _tooltips() -> void:
-	if not Game.settings.hints:
-		for target in _regions.values():
+	for target in _regions.values():
+		if not target.tooltip_text.is_empty():
 			target.tooltip_text = ""
-		return
-	if _regions.has("conch"):
-		_regions.conch.tooltip_text = "4  唤潮螺  ·  在地下 %d 米以深的大型遗迹召唤守卫\n手采晶矿或击败精英可补充唤潮螺" % Game.depth_meters(80)
-		_regions.conch_target.tooltip_text = "5  切换召唤目标"
-	_regions.chef.tooltip_text = "主厨机器人    ·    C 人物装备"
-	_regions.medals.tooltip_text = "星港勋章    ·    H 成就"
-	_regions.drill.tooltip_text = "冲击钻    ·    按住朝前钻\n鼠标左键凿岩，J 加方向键定向开凿。\n钻速 ×%.2f" % Game.attr("drill")
-	if _regions.has("aux"):
-		var unit=dive.support
-		_regions.aux.tooltip_text=unit.NAMES[unit.kit]+"　"+unit.summary()+"\n"+unit.tip(unit.kit,unit.level)
-	_regions.health.tooltip_text = "耐久    %d / %d\nA / D 移动    空格跳跃    J / 左键 钻探" % [ceili(dive.hp), int(dive.hp_max)]
-	_regions.air_stat.tooltip_text = "氧气    %d / %d    ·    消耗 ×%.2f\n2 使用氧气罐   ·   靠近造氧口补给" % [ceili(dive.oxygen), int(dive.air_max),dive.ambience.rate]
-	var sector_prefix:=""
-	if Game.s.world.has("atlas"):
-		sector_prefix=Game.Districts.NAMES[int(Game.s.world.district)]+"  ·  "
-	var stratum_note := ""
-	if dive.depth > 0:
-		var dm: int = dive.Caverns.depth_meters(dive.depth, dive.cave.continental)
-		var sid := Strata.stratum_for_depth(dm)
-		var layer := Strata.layer_info(sid)
-		var spct := Strata.stratum_pct(Game.s, sid)
-		stratum_note = "\nS%d %s  ·  %s %d%% / 100%%" % [sid, L10n.t(str(layer.name)), L10n.t("探索度"), spct]
-	var cell_pos: Vector2i = dive.tile_at(dive.actor)
-	var horiz_m: int = dive.Caverns.horizontal_meters(cell_pos.x)
-	var horiz_label := "中 0m" if horiz_m == 0 else (("%s %dm" % ["西" if cell_pos.x < 0 else "东", horiz_m]))
-	var relay_note := ""
-	if dive.rope != null and dive.rope.has_method("is_reanchored") and dive.rope.is_reanchored() and "relays" in dive and dive.relays != null:
-		relay_note = "\n牵引锚点: " + str(dive.relays.short_label(dive.rope.relay_id))
-	_regions.position.tooltip_text = sector_prefix + ("Tab / M  ·  洞穴图    %s" % horiz_label) + stratum_note + relay_note
-	_regions.minimap.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图" + stratum_note + relay_note
-	var m_scale := float(dive.Caverns.CONTINENT_METERS_PER_TILE if dive.cave.continental else 1)
-	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米%s\nW 喷气 · 空格跳跃 · R 返航 · 落地补充\n喷气 %d 级    剩余 %.2f 秒    满载 %.2f 秒" % [(dive.rope.length / 20.0) * m_scale, ceili((dive.rope.max_length / 20.0) * m_scale), relay_note, dive.jet_grade, dive.jet_fuel, dive.JET_CAPACITY]
-	var gun:Dictionary=dive.weapon_stats()
-	var values:="%d × %d"%[gun.power,gun.count] if gun.id=="scatter" and not gun.has("mode") else str(gun.power)
-	var extras:=PackedStringArray()
-	for part in Game.s.modules:extras.append(Game.item_name(part))
-	_regions.weapon.tooltip_text = "%s    攻击 %s    间隔 %.2f 秒\nQ 换用%s    C 查看配件\n右键攻击    K 自动锁定" % [
-		gun.get("mode",Game.item_name(Game.s.weapon)),values,gun.cooldown,Game.item_name(Game.Arsenal.spare(Game.s))]
-	if not gun.has("mode"):_regions.weapon.tooltip_text+=preload("res://game/world/reef_gun.gd").suffix(Game.s,gun.id)
-	if gun.id=="blade":_regions.weapon.tooltip_text+="\n在敌人出手前点按反击。"
-	_regions.weapon.tooltip_text+="\n连续击破三个敌人可补充喷气燃料。"
-	if dive.has_method("mode_tip") and not dive.mode_tip().is_empty():
-		_regions.weapon.tooltip_text+="\n"+dive.mode_tip()
-	var feed:=Game.Arsenal.Magazines.tip(Game.s,gun.id)
-	_regions.magazine.tooltip_text=feed
-	if not feed.is_empty():_regions.weapon.tooltip_text+="\n"+feed
-	if not extras.is_empty():_regions.weapon.tooltip_text+="\n"+"  ·  ".join(extras)
-	var stones:=PackedStringArray()
-	for gem in gun.get("gems",[]):stones.append(Game.Arsenal.Gems.label(gem))
-	if not stones.is_empty():_regions.weapon.tooltip_text+="\n"+" → ".join(stones)
-	_regions.med.tooltip_text = "1   医疗包    ·    恢复 55% 生命"
-	if dive.cave.continental:
-		_regions.med.tooltip_text += "\n冷却剩余 %.1f 秒"%dive.repair_wait if dive.repair_wait>0 else "\n冷却 %.1f 秒"%dive.REPAIR_WAIT
-	_regions.air.tooltip_text = "2   氧气罐    ·    补充 60% 氧气"
-	_regions.bomb.tooltip_text = "3   爆破弹    ·    炸开附近岩层"
-	_regions.pack.tooltip_text = LoadMeter.tip()
-	_regions.map.tooltip_text = "Tab / M  ·  洞穴图与回收信标"
-	_regions["return"].tooltip_text = "R 收绳返航    ·    结束当天探索"
-	_regions.boss.tooltip_text = _title()
 
 
 func _title()->String:

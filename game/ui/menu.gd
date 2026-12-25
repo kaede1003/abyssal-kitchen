@@ -96,7 +96,7 @@ func _options() -> void:
 		if id=="fullscreen" and OS.has_feature("web"):
 			continue
 		var y := 404+i*55
-		UI.label(p,["全屏显示","环境动态与转场","新手引导与悬停提示","失焦暂停"][i],Rect2(55,y,523,52),21)
+		UI.label(p,["全屏显示","环境动态与转场","新手引导提示","失焦暂停"][i],Rect2(55,y,523,52),21)
 		var switch:=UI.button(p,"开启" if Game.settings[id] else "已关闭",Rect2(600,y+4,145,44),_toggle.bind(id),"selected" if Game.settings[id] else "quiet",19)
 		if id=="fullscreen": UI.tip(switch,"切换全屏    F11")
 	if not OS.has_feature("web"):

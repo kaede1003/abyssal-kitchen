@@ -1743,6 +1743,42 @@ func drop_one(id: String, redraw:bool=true) -> void:
 	if redraw:hud.rebuild_card()
 
 
+func discard_item(id: String, qty: int = 1, redraw: bool = true) -> int:
+	if finished or recovering or hp <= 0.0 or card != "pack" or qty <= 0:
+		return 0
+	var taken := 0
+	if Game.Catalog.SUPPLIES.has(id):
+		var cur := int(Game.s.consumables.get(id, 0))
+		if cur <= 0:
+			return 0
+		taken = mini(cur, qty)
+		Game.s.consumables[id] = cur - taken
+	else:
+		var cur := Game.count(id, true)
+		if cur <= 0:
+			return 0
+		taken = mini(cur, qty)
+		var left := cur - taken
+		if left > 0:
+			Game.s.bag[id] = left
+		else:
+			Game.s.bag.erase(id)
+	sync_save()
+	Sound.fx("back")
+	if hud != null:
+		hud.float_text(actor + Vector2(0.0, -18.0), "已丢弃 %s ×%d" % [Game.item_name(id), taken], Color("ff9e7d"))
+	if redraw and hud != null:
+		hud.rebuild_card()
+	return taken
+
+
+func drop_all(id: String, redraw: bool = true) -> int:
+	var cur := int(Game.s.consumables.get(id, 0)) if Game.Catalog.SUPPLIES.has(id) else Game.count(id, true)
+	if cur <= 0:
+		return 0
+	return discard_item(id, cur, redraw)
+
+
 func collect_cache() -> void:
 	if finished or recovering or hp <= 0.0:
 		return

@@ -5,6 +5,7 @@ extends Control
 
 signal closed
 signal drop_one(id: String)
+signal drop_all(id: String)
 signal use_supply(id: String)
 signal navigate(section: String)
 
@@ -90,6 +91,7 @@ var previous: Button
 var forward: Button
 var organize: Button
 var action: Button
+var secondary_action: Button
 var close_button: Button
 var available := {}
 var focus := -1
@@ -168,6 +170,8 @@ func _ready() -> void:
 		target.mouse_exited.connect(_unhighlight.bind(k))
 		pockets.append(target)
 	action = _button(Rect2(915,598,174,53), _act, "")
+	secondary_action = _button(Rect2(1010,598,124,53), _act_secondary, "")
+	secondary_action.visible = false
 	previous = Instruments.key(self, "left", Rect2(0,0,50,43), _turn.bind(-1), "上一页    PgUp")
 	forward = Instruments.key(self, "right", Rect2(0,0,50,43), _turn.bind(1), "下一页    PgDn")
 	close_button = Instruments.key(self, "close", Rect2(1315,23,72,72), _close, "关闭    Esc", "", "plain", 1.55)
@@ -253,11 +257,11 @@ func _record(id: String, qty: int) -> Dictionary:
 	return {}
 
 
-func _gather(contents: Dictionary, from_field: bool) -> void:
+func _gather(contents: Dictionary, _from_field: bool = false) -> void:
 	for key in contents:
 		var id := str(key)
 		var qty := int(contents[key])
-		if qty <= 0 or (not underground and from_field != _stock_data.has(id)):
+		if qty <= 0:
 			continue
 		var row := _record(id, qty)
 		if row.is_empty():
@@ -300,10 +304,10 @@ func refresh() -> void:
 	rows.clear()
 	available.clear()
 	inventory_types = 0
-	if not underground:
-		_gather(Game.s.get("field_stock", {}), true)
-	_gather(Game.s.bag if underground else Game.s.stock, false)
-	_gather(Game.s.consumables, false)
+	# Backpack only shows carried field bag items, consumables, and weapon gems.
+	# Materials auto-deposit into the ship warehouse (Game.s.stock/field_stock) on return.
+	_gather(Game.s.bag)
+	_gather(Game.s.consumables)
 	_gather_gems()
 	var count := 6 if available.has(5) else 5
 	for i in tabs.size():
@@ -393,14 +397,37 @@ func _select(index: int) -> void:
 		current = filtered[page * PAGE_SIZE + index]
 		selection = current.id
 		var is_gem: bool = bool(current.get("is_gem", false))
-		action.visible = underground and not is_gem
-		action.accessibility_name = "使用" if current.supply else "放下 1 份"
 		if underground and not is_gem:
-			UI.tip(action, "使用%s" % current.name if current.supply else "放回脚边，可再次拾取。")
+			action.visible = true
+			if current.supply:
+				action.position = Vector2(878, 598)
+				action.size = Vector2(126, 53)
+				action.accessibility_name = "使用"
+				UI.tip(action, "使用%s" % current.name)
+				secondary_action.visible = int(current.qty) > 0
+				secondary_action.position = Vector2(1010, 598)
+				secondary_action.size = Vector2(124, 53)
+				secondary_action.accessibility_name = "丢弃 1 份"
+				UI.tip(secondary_action, "丢弃 1 份%s。" % current.name)
+			else:
+				var multi: bool = int(current.qty) > 1
+				action.position = Vector2(878, 598) if multi else Vector2(915, 598)
+				action.size = Vector2(126, 53) if multi else Vector2(174, 53)
+				action.accessibility_name = "丢弃 1 份"
+				UI.tip(action, "丢弃 1 份，腾出背包载重与容积。")
+				secondary_action.visible = multi
+				secondary_action.position = Vector2(1010, 598)
+				secondary_action.size = Vector2(124, 53)
+				secondary_action.accessibility_name = "全部丢弃"
+				UI.tip(secondary_action, "丢弃当前堆叠的全部 %d 份，腾出背包空间。" % int(current.qty))
+		else:
+			action.visible = false
+			secondary_action.visible = false
 	else:
 		selection = ""
 		current = {}
 		action.visible = false
+		secondary_action.visible = false
 	queue_redraw()
 
 
@@ -414,6 +441,13 @@ func _unhighlight(index: int) -> void:
 		_highlight(-1)
 
 
+func _host_dive():
+	var p := get_parent()
+	if p != null and "dive" in p and p.dive != null and p.dive.has_method("discard_item"):
+		return p.dive
+	return null
+
+
 func _act() -> void:
 	if not underground or current.is_empty() or bool(current.get("is_gem", false)):
 		return
@@ -423,7 +457,41 @@ func _act() -> void:
 	if Game.count(selection, true) <= 0:
 		refresh()
 		return
-	drop_one.emit(selection)
+	var dive = _host_dive()
+	if dive != null:
+		dive.discard_item(selection, 1, false)
+	else:
+		drop_one.emit(selection)
+	if is_inside_tree() and not is_queued_for_deletion():
+		refresh()
+
+
+func _act_secondary() -> void:
+	if not underground or current.is_empty() or bool(current.get("is_gem", false)):
+		return
+	var dive = _host_dive()
+	if current.supply:
+		if int(Game.s.consumables.get(selection, 0)) <= 0:
+			refresh()
+			return
+		if dive != null:
+			dive.discard_item(selection, 1, false)
+		else:
+			drop_one.emit(selection)
+	else:
+		var qty := Game.count(selection, true)
+		if qty <= 0:
+			refresh()
+			return
+		if dive != null:
+			dive.drop_all(selection, false)
+		elif drop_all.get_connections().size() > 0:
+			drop_all.emit(selection)
+		else:
+			for _k in qty:
+				drop_one.emit(selection)
+				if Game.count(selection, true) <= 0:
+					break
 	if is_inside_tree() and not is_queued_for_deletion():
 		refresh()
 
@@ -569,9 +637,18 @@ func _bottom() -> void:
 		_meter(249, "载重", Game.weight(), Game.attr("weight"), "kg", Color("ff9c43"))
 		_meter(539, "容积", Game.volume(), Game.attr("volume"), "格", Color("49e0bd"))
 	else:
-		_text("仓库", Rect2(250,596,104,50), 24, PALE, HORIZONTAL_ALIGNMENT_LEFT,3)
-		var st_w:float=UI.FONT.get_string_size(L10n.t("仓库"),HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
-		_text("%d 种" % inventory_types, Rect2(250 + maxi(68, roundi(st_w) + 14), 598, 180, 47), 22, MINT, HORIZONTAL_ALIGNMENT_LEFT,3)
+		if rows.is_empty():
+			_text("背包为空 · 材料已自动入库", Rect2(250, 598, 420, 47), 21, MINT, HORIZONTAL_ALIGNMENT_LEFT, 3)
+		else:
+			_text("背包", Rect2(250, 596, 104, 50), 24, PALE, HORIZONTAL_ALIGNMENT_LEFT, 3)
+			var st_w: float = UI.FONT.get_string_size(L10n.t("背包"), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+			var x_cnt := 250 + maxi(68, roundi(st_w) + 14)
+			var cnt_txt := "%d 种" % inventory_types
+			_text(cnt_txt, Rect2(x_cnt, 598, 110, 47), 22, MINT, HORIZONTAL_ALIGNMENT_LEFT, 3)
+			if Game.s.bag.is_empty():
+				var cnt_w: float = UI.FONT.get_string_size(L10n.t(cnt_txt), HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+				var x_note := x_cnt + roundi(cnt_w) + 10
+				_text("· 材料已自动入库", Rect2(x_note, 600, maxi(120, 578 - x_note), 44), 18, DIM, HORIZONTAL_ALIGNMENT_LEFT, 3)
 	if pages > 1:
 		var top := 642 if underground else 601
 		_text("%d / %d" % [page+1,pages], Rect2(632,top,110,43), 21, PALE, UI.CENTER,3)
@@ -598,6 +675,26 @@ static func _lines(copy: String) -> PackedStringArray:
 	return PackedStringArray([copy.left(split).strip_edges(),copy.substr(split).strip_edges()])
 
 
+func _draw_action_link(btn: Button, caption: String, base_col: Color, hover_col: Color, with_arrow := false) -> void:
+	var r := btn.get_rect()
+	var hot := btn.is_hovered()
+	var tint := hover_col if hot else base_col
+	if hot:
+		draw_rect(Rect2(r.position.x + 2, r.position.y + 4, r.size.x - 4, r.size.y - 8), Color("b86c301c"))
+	var max_px := 22 if with_arrow else 20
+	if with_arrow:
+		var w := minf(r.size.x - 42, _measure(L10n.t(caption), max_px))
+		var start := r.get_center().x - (w + 39.0) * 0.5
+		_picture("arrow", Vector2(start + 13, 624), 27)
+		_text(caption, Rect2(start + 36, 604, w + 4, 39), max_px, tint, UI.CENTER)
+		draw_rect(Rect2(start - 4, 641, w + 48, 2), tint)
+	else:
+		var w := minf(r.size.x - 16, _measure(L10n.t(caption), max_px))
+		var start := r.get_center().x - w * 0.5
+		_text(caption, Rect2(r.position.x + 6, 604, r.size.x - 12, 39), max_px, tint, UI.CENTER)
+		draw_rect(Rect2(start - 6, 641, w + 12, 2), tint)
+
+
 func _purpose() -> void:
 	var y := 575 if (underground and action.visible) else 594
 	if not current.icon.is_empty():
@@ -611,13 +708,17 @@ func _purpose() -> void:
 			var top := y - 13 + 24*i - 12*(parts.size()-1)
 			_text(parts[i], Rect2(PAPER.position.x,top,PAPER.size.x,26), 20, PRINT, UI.CENTER,0,UI.FONT)
 	if underground and action.visible:
-		var tint := Color("ce5328") if action.is_hovered() else RED
-		var caption := "使用" if current.supply else "放下 1 份"
-		var w := _measure(L10n.t(caption),22)
-		var start := 1005 - (w+39) * .5
-		_picture("arrow", Vector2(start + 13,624), 27)
-		_text(caption, Rect2(start+36,604,w+4,39), 22, tint, UI.CENTER)
-		draw_rect(Rect2(start - 4,641,w+48,2), tint)
+		if secondary_action.visible:
+			var left_base := Color("1e6e62") if current.supply else RED
+			var left_hover := Color("289483") if current.supply else Color("ce5328")
+			_draw_action_link(action, "使用" if current.supply else "丢弃 1 份", left_base, left_hover, false)
+			draw_rect(Rect2(1006, 609, 1, 30), RULE)
+			var right_cap := "丢弃 1 份" if current.supply else "全部丢弃"
+			var right_base := RED if current.supply else Color("7e2420")
+			var right_hover := Color("ce5328") if current.supply else Color("d94426")
+			_draw_action_link(secondary_action, right_cap, right_base, right_hover, false)
+		else:
+			_draw_action_link(action, "使用" if current.supply else "丢弃 1 份", RED, Color("ce5328"), true)
 
 
 func _picture_on(c: CanvasItem, id: String, p: Vector2, edge: float) -> void:
@@ -647,7 +748,7 @@ func _draw_hero() -> void:
 
 func _paper() -> void:
 	if current.is_empty():
-		_text("背包空空" if underground else "仓库空空", Rect2(875,421,262,44), 26, COPPER, UI.CENTER)
+		_text("背包空空", Rect2(875,421,262,44), 26, COPPER, UI.CENTER)
 		return
 	_text(current.zone, Rect2(875,195,153,34), 20, COPPER)
 	_text(current.kind, Rect2(1029,195,108,34), 20, COPPER, UI.RIGHT)

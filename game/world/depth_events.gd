@@ -112,12 +112,36 @@ func next_tune_seal()->Vector2i:
 	return seals[0]
 
 
-func setup(_d,save:Dictionary)->void:
+static func _ensure_floor(cave,x:int,y:int)->void:
+	if cave==null or absi(x)>cave.half_width or y<1 or y>=cave.depth:return
+	if cave.solid(x,y):return
+	var idx:int=y*cave.width+cave.half_width+x
+	if cave._holes.has(str(idx)):return
+	var cur:String=cave._grid[idx]
+	if cur=="bedrock" or cur=="gate":return
+	if cave.sites!=null and cave.sites.pieces.has(Vector2i(x,y)):return
+	cave._grid[idx]="rock"
+	if cave.volume!=null:cave.volume.place(idx)
+	if cave.physics!=null:
+		cave.physics.liquid.erase(idx)
+		cave.physics.falling.erase(idx)
+		cave.physics._awake.erase(idx)
+		cave.physics.placed.erase(idx)
+		cave.physics.mount[idx]=true
+	cave._changed(idx)
+
+
+func setup(d,save:Dictionary)->void:
 	nodes=entries(Game.s)
 	task={}
 	current={}
 	_fail_counts={}
 	_last_reach={}
+	if d!=null and d.cave!=null:
+		for item in nodes:
+			if item.done or int(item.kind)==5:continue
+			if not d.cave.solid(int(item.x),int(item.y)+1):
+				_ensure_floor(d.cave,int(item.x),int(item.y)+1)
 	if save.is_empty():return
 	for item in nodes:
 		if not item.done and item.id==save.get("id",""):

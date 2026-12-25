@@ -158,11 +158,10 @@ func docking_delay() -> float:
 	return 0.0
 
 
-func _depart(kind: String) -> void:
-	var at := t
-	if not motion.samples.is_empty():
-		at = motion.start + (shift.d.clock - motion.clock)
-	departures.append({"kind": kind, "start": at})
+func _depart(_kind: String) -> void:
+	# _draw_moving_guest already walks every leaving guest cleanly out through
+	# the arched doorway to alpha=0 during Shift.LEAVING; never spawn a second ghost.
+	departures.clear()
 
 
 func advance_story(duration: float) -> void:
@@ -174,8 +173,8 @@ func animate(dt: float) -> void:
 	t += dt
 	gestures += dt / sqrt(float(shift.d.speed)) if shift.d.stage == "service" else dt
 	elapsed += dt
-	while not departures.is_empty() and t - departures.front().start > 3.2:
-		departures.pop_front()
+	if not departures.is_empty():
+		departures.clear()
 	if _guard_flash_t > 0.0:
 		_guard_flash_t = maxf(0.0, _guard_flash_t - dt)
 		if _guard_flash_t <= 0.0:
@@ -513,22 +512,8 @@ func _draw_plates() -> void:
 
 
 func _draw_departures() -> void:
-	for actor in departures:
-		var age := _draw_time - float(actor.start)
-		if age < 0.0:
-			continue
-		var u := clampf(age / 2.2, 0.0, 1.0)
-		var x1120 := lerpf(420.0, 194.0, u)
-		var alpha := smoothstep(194.0, 218.0, x1120)
-		if alpha <= 0.01:
-			continue
-		var floor_y := lerpf(472.0, 496.0, smoothstep(232.0, 284.0, x1120))
-		var pos := _stage_pt(x1120, floor_y)
-		var vid := _kind_visitor_id(str(actor.kind))
-		var dist_px := absf(420.0 - x1120) * (1440.0 / 1120.0)
-		var w_phase := fposmod(dist_px / VisitorLive2D.stride_px(106.0), 1.0)
-		VisitorLive2D.draw_visitor(self, vid, _inv_xf() * pos, 106.0 / ZOOM, -1, "walk", _draw_time, 0.4, 0.0, 0.0, Color(1.0, 1.0, 1.0, alpha), Game.settings.motion, w_phase)
-		draw_set_transform_matrix(_inv_xf())
+	# Leaving guests already exit cleanly through the doorway in _draw_moving_guest.
+	return
 
 
 func _draw_guard(ginfo: Dictionary) -> void:
@@ -587,12 +572,13 @@ func _draw() -> void:
 	draw_texture_rect(BAR_MASK, STAGE_RECT, false)
 	# 4. Counter dishes & flying sizzling plates
 	_draw_plates()
-	# 5. Moving / entering / leaving / departing guests passing through the arched doorway
-	for i in range(view.slots.size()):
-		var guest: Dictionary = view.slots[i]
-		if guest.get("state") in ["arrive", "leave"]:
-			_draw_moving_guest(i, guest)
-	_draw_departures()
+	# 5. Moving / entering / leaving guests passing through the arched doorway (never drawn during settlement report!)
+	var in_report: bool = str(view.get("stage", "")) == "report" or (shift != null and str(shift.d.get("stage", "")) == "report")
+	if not in_report:
+		for i in range(view.slots.size()):
+			var guest: Dictionary = view.slots[i]
+			if guest.get("state") in ["arrive", "leave"]:
+				_draw_moving_guest(i, guest)
 	# 5b. Foreground Left Bulkhead & Arched Doorway Jamb Mask — guests exit cleanly BEHIND wall & frame!
 	draw_texture_rect(DOOR_MASK, STAGE_RECT, false)
 	# 6. Seated guests sitting squarely on the wooden barstools (with guard impact recoil/flash!)

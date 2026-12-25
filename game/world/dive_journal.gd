@@ -335,33 +335,8 @@ class Scanner extends Control:
 			overview = pitch == _min_pitch()
 			accept_event()
 
-	func _get_tooltip(at: Vector2) -> String:
-		if not inspecting or _dragging or not Game.settings.hints:
-			return ""
-		var cell := _cell(at)
-		var command := ("单击查看已勘察范围" if overview else "单击查看全图") + "  ·  滚轮缩放  ·  右键拖动"
-		if first_row==0 and at.y<top:
-			var ship:=Legend.berth(dive)
-			if _contains(ship) and _hull(ship).distance_to(at)<12.:
-				return Game.s.ship_name+"\n"+command
-			var shaft:=Legend.shaft(dive)
-			if Game.s.mode=="story" and _contains(shaft) and _rig(shaft).distance_to(at)<(16. if pitch>=9 else 9.):
-				return L10n.t("地表井口")+"\n"+command
-		if not _contains(cell):
-			return command
-		if not _tiles.has(cell):
-			return "未探明\n" + command
-		var title: String = dive.tile_title(_tiles[cell])
-		if title.is_empty():
-			title = "巷道"
-		var nearest := 15.0
-		for pin in pins:
-			var range_px := _map(pin.p).distance_to(at)
-			if range_px < nearest:
-				title = pin.text
-				cell = pin.p
-				nearest = range_px
-		return "%s    横坐标 %+d    地下 %d 米\n%s" % [title, cell.x, Game.depth_meters(cell.y), command]
+	func _get_tooltip(_at: Vector2) -> String:
+		return ""
 
 	func _rig(cell:Vector2i)->Vector2:
 		return Vector2(_map(cell).x-10.,top-10.) if pitch>=9 else Vector2(_map(cell).x-5.,top-7.)
@@ -504,10 +479,8 @@ class Strata extends Control:
 			queue_redraw()
 			accept_event()
 
-	func _get_tooltip(at: Vector2) -> String:
-		if not Game.settings.hints or hovered < 0: return ""
-		var z: int = zones[_index(at.x)]
-		return L10n.t(Habitat.NAMES[z])+"  ·  "+L10n.t(Inlays.NAMES[z])+"\n"+L10n.t("悬停查看，点击固定")
+	func _get_tooltip(_at: Vector2) -> String:
+		return ""
 
 	func _draw() -> void:
 		var step := size.x / zones.size()
@@ -541,13 +514,7 @@ class InlayNote extends Control:
 		return Inlays.enhanced(z) if Inlays.tuned(Game.s,z) else Inlays.BONUS[z]
 
 	func _get_tooltip(_at: Vector2) -> String:
-		if not Game.settings.hints: return ""
-		var z := strip.focus_zone()
-		if strip.marks[z]==2:
-			if Inlays.tuned(Game.s,z): return L10n.t("已精调")+"  ·  "+L10n.t(bonus(z))
-			return L10n.t("精调条件")+"  ·  "+L10n.t(Inlays.condition(Game.s,z))+"\n"+L10n.t(Inlays.enhanced(z))
-		var tip := "安全返航" if strip.marks[z]==1 else "深入遗迹，解开机关或击败守兽。\n开箱后安全返航。旧箱可再次靠近。"
-		return L10n.t(tip)+"\n"+L10n.t(Game.cost_text(Inlays.PAY[z]))
+		return ""
 
 	func _draw() -> void:
 		var z := strip.focus_zone()
@@ -789,7 +756,7 @@ class Cargo extends Control:
 			queue_redraw()
 
 	func _get_tooltip(_at: Vector2) -> String:
-		return detail if Game.settings.hints else ""
+		return ""
 
 	func _draw() -> void:
 		for n in range(_count()):

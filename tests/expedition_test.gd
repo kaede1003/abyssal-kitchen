@@ -359,9 +359,9 @@ func _hover_interface() -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = p
 	d._input(motion)
-	check(sensor._get_tooltip(p).contains("A / D"), "Motion controls discoverable over the diver")
-	check(d.hud._regions.pack.tooltip_text.contains("B") and d.hud._regions.pack.text == "" and d.hud._regions.map.tooltip_text.contains("Tab"),
-		"Belt key belongs to hover content only")
+	check(sensor._get_tooltip(p).is_empty(), "Hover tooltip popovers remain disabled over the diver")
+	check(d.hud._regions.pack.tooltip_text == "" and d.hud._regions.pack.text == "" and d.hud._regions.map.tooltip_text == "",
+		"Belt regions expose zero hover tooltip popovers")
 	_key(KEY_M)
 	var scanner = null
 	for node in d.hud.find_children("*", "Control", true, false):
@@ -371,7 +371,7 @@ func _hover_interface() -> void:
 		var center: Vector2 = scanner.size * 0.5
 		check(scanner._get_tooltip(center) == "", "Opening survey with a key does not create a hover")
 		scanner._gui_input(motion)
-		check(scanner._get_tooltip(center).contains("单击"), "Survey command appears on pointer movement")
+		check(scanner._get_tooltip(center) == "", "Survey keeps hover tooltip popovers disabled on pointer movement")
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
 		click.pressed = true
@@ -381,7 +381,7 @@ func _hover_interface() -> void:
 	Game.settings.hints = false
 	d.hud.tick(0.2)
 	check(sensor._get_tooltip(p).is_empty() and d.hud._regions.pack.tooltip_text == "",
-		"Disabling hover hints clears all field commands")
+		"Disabling hover hints keeps all field tooltips empty")
 	Game.settings.hints = original
 	d.free()
 

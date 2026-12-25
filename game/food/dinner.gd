@@ -781,11 +781,7 @@ func _orders() -> void:
 			sb.disabled = not waiting
 			sb.mouse_filter = Control.MOUSE_FILTER_STOP if waiting else Control.MOUSE_FILTER_IGNORE
 			sb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if waiting else Control.CURSOR_ARROW
-			if waiting:
-				var tip := "%02d 桌 %s · %s（点击接单）" % [i + 1, Shift.GUESTS[guest.kind][0], Shift.dish_name(str(guest.dish), str(guest.get("ingredient", "")))]
-				if Game.settings.hints and sb.tooltip_text != tip:
-					sb.tooltip_text = tip
-			elif not sb.tooltip_text.is_empty():
+			if not sb.tooltip_text.is_empty():
 				sb.tooltip_text = ""
 		seat_tags[i].visible = not guest.is_empty()
 		seat_tags[i].modulate = Color("ff6752") if brawling else (Color("ffcf68") if waiting else Color("d8c39b99"))

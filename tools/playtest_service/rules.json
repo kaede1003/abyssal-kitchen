@@ -75,11 +75,11 @@
       "id": "R007",
       "category": "ui",
       "screen": "satchel",
-      "title": "背包底部仓库标签与种数文案保持动态间距",
+      "title": "背包底部背包标签与种数文案保持动态间距（材料返航自动入库后与仓库彻底分离）",
       "source": "round1_visual_qa",
       "check_type": "code_pattern",
       "file": "game/field/satchel.gd",
-      "must_contain": "UI.FONT.get_string_size(L10n.t(\"仓库\")",
+      "must_contain": "UI.FONT.get_string_size(L10n.t(\"背包\")",
       "fix_pattern": "measure_l10n_before_adjacent_label"
     },
     {
@@ -141,13 +141,19 @@
       "id": "R013",
       "category": "logic",
       "screen": "dive_hud",
-      "title": "唤潮螺深度提示动态跟随 2000m 尺度而非硬编码 80 米",
+      "title": "唤潮螺与井下 HUD 严禁硬编码旧 80 米深度（且悬停悬浮窗已全局移除），统一走 Game.depth_meters 动态 2000m 换算",
       "source": "round1_audit",
       "check_type": "code_pattern",
       "file": "game/world/dive_hud.gd",
-      "must_contain": "Game.depth_meters(80)",
-      "must_not_contain": "地下 80 米以深",
-      "fix_pattern": "convert_tile_depth_via_depth_meters"
+      "must_contain": "target.tooltip_text = \"\"",
+      "must_not_contain": "80 米",
+      "fix_pattern": "convert_tile_depth_via_depth_meters",
+      "file_checks": [
+        {
+          "file": "game/core/game.gd",
+          "must_contain": "func depth_meters("
+        }
+      ]
     },
     {
       "id": "R014",
@@ -1567,12 +1573,12 @@
       "id": "R112",
       "category": "art",
       "screen": "splash",
-      "title": "接入深渊厨房原创风格的太初坊（PRIMORA STUDIO）五层星空炉火开场 Splash 并配专属音效 primora_splash.wav",
+      "title": "接入深渊厨房风格化太初坊（PRIMORA STUDIO）星轨流金动画 Splash（ring_outer/ring_inner/emblem_core/wordmark/seal）并配专属音效 primora_splash.wav",
       "source": "round10_user_feedback",
       "check_type": "code_pattern",
       "file": "game/screen/splash.gd",
-      "must_contain": "primora_emblem.png",
-      "regex_must_contain": "(?s)(?=.*primora_bg_abyssal\\.png)(?=.*primora_wordmark\\.png)(?=.*primora_seal\\.png)(?=.*primora_splash\\.wav)(?=.*PRIMORA)",
+      "must_contain": "v36/splash/emblem_core.png",
+      "regex_must_contain": "(?s)(?=.*ring_outer\\.png)(?=.*ring_inner\\.png)(?=.*wordmark_tai\\.png)(?=.*seal_taichu\\.png)(?=.*COSMIC_SILK_SHADER)(?=.*GOLD_LEAF_SHEEN_SHADER)(?=.*primora_splash\\.wav)(?=.*PRIMORA)",
       "file_checks": [
         {
           "file": "game/main.gd",
@@ -1693,6 +1699,129 @@
         }
       ],
       "fix_pattern": "color_cost_labels_green_red_without_redundant_status_text"
+    },
+    {
+      "id": "R120",
+      "category": "packaging",
+      "screen": "windows_signing",
+      "title": "Windows DEV 压缩包内置 Authenticode 签名公钥 PrimoraStudio-CodeSign.cer、一键信任脚本 Install-PrimoraStudio-Cert.cmd 与说明文档，严禁泄露私钥",
+      "source": "round12_user_feedback",
+      "check_type": "code_pattern",
+      "file": "tools/package.py",
+      "must_contain": "Install-PrimoraStudio-Cert.cmd",
+      "regex_must_contain": "(?s)(?=.*find_windows_public_cert)(?=.*PrimoraStudio-CodeSign\\.cer)(?=.*Windows-CodeSign-README\\.txt)(?=.*Unblock-File)(?=.*TrustedPublisher)",
+      "file_checks": [
+        {
+          "file": "tools/sign_windows.sh",
+          "must_contain": "PrimoraStudio-CodeSign.cer"
+        },
+        {
+          "file": "project.godot",
+          "must_contain": "config/version=\"0.36.0\""
+        }
+      ],
+      "fix_pattern": "bundle_windows_public_codesign_cert_and_local_trust_installer"
+    },
+    {
+      "id": "R121",
+      "category": "visual",
+      "screen": "dive",
+      "title": "地下菇伞苗圃（wild_root）、深层事件节点、深层采集点与扎根生态蘑菇强制落地岩台/悬根托座，严禁浮空",
+      "source": "round12_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/wild_root.gd",
+      "must_contain": "func _ensure_floor",
+      "regex_must_contain": "(?s)(?=.*func setup\\()(?=.*_ensure_floor\\()",
+      "file_checks": [
+        {
+          "file": "game/world/wild_root_art.gd",
+          "must_contain": "static func _root_plinth"
+        },
+        {
+          "file": "game/world/depth_event_art.gd",
+          "regex_must_contain": "(?s)if\\s+kind\\s*!=\\s*5"
+        },
+        {
+          "file": "game/world/deep_harvest.gd",
+          "must_contain": "_stand("
+        },
+        {
+          "file": "game/field/life.gd",
+          "regex_must_contain": "(?s)not dive\\.cave\\.solid\\(cell\\.x,\\s*cell\\.y\\s*\\+\\s*1\\)"
+        }
+      ],
+      "fix_pattern": "ground_wild_root_depth_events_harvest_and_rooted_flora_on_solid_plinths"
+    },
+    {
+      "id": "R122",
+      "category": "visual",
+      "screen": "diner",
+      "title": "餐馆最后一位客人离场后不通过 departing 重复克隆幽灵体，结算界面（report）期间严禁再现客人外走",
+      "source": "round12_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/food/dining_room.gd",
+      "must_contain": "departures.clear()",
+      "regex_must_contain": "(?s)func _depart\\([^)]*\\)\\s*->\\s*void:[\\s\\S]*?departures\\.clear\\(\\)",
+      "regex_must_not_contain": "departures\\.append\\(",
+      "fix_pattern": "eliminate_duplicate_diner_departure_clone_after_settlement"
+    },
+    {
+      "id": "R123",
+      "category": "gameplay",
+      "screen": "satchel",
+      "title": "营地背包仅展示随行物品与补给（材料返航自动入库至仓库，不混显 Game.s.stock），地下探索期间背包支持丢弃 1 份 / 全部丢弃且不自动回吸",
+      "source": "round12_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/field/satchel.gd",
+      "must_contain": "丢弃 1 份",
+      "regex_must_contain": "(?s)(?=.*全部丢弃)(?=.*材料已自动入库)(?=.*discard_item)(?=.*drop_all)",
+      "regex_must_not_contain": "_gather\\(Game\\.s\\.stock",
+      "file_checks": [
+        {
+          "file": "game/world/expedition.gd",
+          "must_contain": "func discard_item("
+        }
+      ],
+      "fix_pattern": "separate_camp_backpack_from_warehouse_and_enable_underground_discard"
+    },
+    {
+      "id": "R124",
+      "category": "ui",
+      "screen": "global_ui",
+      "title": "彻底移除全部菜单与 HUD 的悬停悬浮窗（UI.tip / HintButton / Hover / DiveHud / DiveJournal / Ticket / Dinner / RelayLog）",
+      "source": "round12_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/ui/ui.gd",
+      "must_contain": "tooltip_text=\"\"",
+      "regex_must_contain": "(?s)func _make_custom_tooltip\\([^)]*\\)\\s*->\\s*Object:\\s*return null",
+      "file_checks": [
+        {
+          "file": "game/ui/hover.gd",
+          "must_contain": "visible=false"
+        },
+        {
+          "file": "game/world/dive_hud.gd",
+          "regex_must_contain": "(?s)target\\.tooltip_text\\s*=\\s*\"\""
+        },
+        {
+          "file": "game/screen/relay_log.gd",
+          "regex_must_contain": "(?s)func _get_tooltip\\([^)]*\\)\\s*->\\s*String:\\s*return \"\""
+        }
+      ],
+      "fix_pattern": "disable_all_hover_tooltip_popovers_across_menus_and_huds"
+    },
+    {
+      "id": "R125",
+      "category": "art",
+      "screen": "splash",
+      "title": "风格化重制太初坊（PRIMORA STUDIO）开场动画：星云极光流光着色器、双彗星汇合、反向星盘双环、流金扫光宋体字标与朱砂印章",
+      "source": "round12_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/splash.gd",
+      "must_contain": "COSMIC_SILK_SHADER",
+      "regex_must_contain": "(?s)(?=.*GOLD_LEAF_SHEEN_SHADER)(?=.*WORDMARK_SHEEN_SHADER)(?=.*v36/splash/ring_outer\\.png)(?=.*v36/splash/ring_inner\\.png)(?=.*v36/splash/emblem_core\\.png)(?=.*v36/splash/wordmark_tai\\.png)(?=.*v36/splash/seal_taichu\\.png)",
+      "regex_must_not_contain": "v34/splash/primora_emblem\\.png",
+      "fix_pattern": "stylized_celestial_gold_leaf_primora_splash_with_kinetic_shaders"
     }
   ]
 }
