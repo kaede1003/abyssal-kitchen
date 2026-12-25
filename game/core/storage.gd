@@ -192,7 +192,7 @@ func _valid(value: Variant) -> bool:
 	# Early saves had a fixed 1.5 s tank. Only the validated ratchet inlay
 	# can exceed that amount, up to the same limit used when diving.
 	var grade:=Outfit.level(value,"jet") if Outfit.enabled(value) else 3
-	return value.dive.get("jet",0.)<=maxf(1.5,Inlays.jet_capacity(value,Outfit.JET[grade]))
+	return value.dive.get("jet",0.)<=maxf(1.9,Inlays.jet_capacity(value,Outfit.JET[grade]+0.40))
 
 func _read_file(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):

@@ -4439,10 +4439,30 @@ func _run_night_diner_phase() -> void:
 		await _frames(36)
 		await _snap_once("17c_farewell_banquet_diner", "Starport Farewell Banquet Night Service")
 
-	# Wait genuinely until shift completes ("report" stage — allow extra time for caravan_feast / farewell_banquet!)
+	# Wait genuinely until shift completes, actively accepting waiting orders & serving tea!
 	var waited := 0
 	while main.phase == "dinner" and is_instance_valid(dinner) and str(dinner.stage) != "report" and waited < 6400:
 		waited += 1
+		if dinner.shift != null and dinner.shift.d is Dictionary:
+			var d_slots: Array = dinner.shift.d.get("slots", [])
+			var chef_busy := int(dinner.shift.active("chef")) >= 0
+			var queued_idx := int(dinner.shift.d.get("ticket", -1))
+			var urgent_i := -1
+			var urgent_left := 999.0
+			for si in d_slots.size():
+				var g: Dictionary = d_slots[si]
+				if str(g.get("state", "")) == "wait":
+					var left_s := float(Shift.time_left(g))
+					if left_s < urgent_left:
+						urgent_left = left_s
+						urgent_i = si
+			if urgent_i >= 0 and urgent_left < 5.5 and int(dinner.shift.d.get("tea", 0)) > 0:
+				await _tap(KEY_T, 2, 4)
+			elif urgent_i >= 0 and (not chef_busy or queued_idx < 0):
+				if urgent_i < dinner.cards.size() and is_instance_valid(dinner.cards[urgent_i]) and is_instance_valid(dinner.cards[urgent_i].button) and not dinner.cards[urgent_i].button.disabled:
+					await _click_node(dinner.cards[urgent_i].button, 3)
+				else:
+					await _tap(KEY_SPACE, 2, 3)
 		await _frames(2)
 
 	if main.phase == "dinner" and is_instance_valid(dinner) and str(dinner.stage) == "report":

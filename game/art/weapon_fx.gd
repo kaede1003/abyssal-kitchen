@@ -7,6 +7,27 @@ const Arsenal=preload("res://game/world/arsenal.gd")
 const Fire=preload("res://game/world/weapon_fire.gd")
 const LIFE:={"blade":.20,"pulse":.17,"scatter":.22,"lance":.26,"arc":.24}
 const IVORY:=Color("fffae4")
+const ARC_SPARK_PATH:="res://game/art/v23/vfx/lightning_orb_spark.png"
+const ARC_IMPACT_PATH:="res://game/art/v23/vfx/lightning_impact_burst.png"
+static var _tex_cache:Dictionary={}
+
+
+static func _tex(path:String)->Texture2D:
+	if _tex_cache.has(path):
+		return _tex_cache[path]
+	var loaded:Texture2D=null
+	if ResourceLoader.exists(path,"Texture2D") and (OS.has_feature("standalone") or FileAccess.file_exists(path+".import")):
+		var res=load(path)
+		if res is Texture2D:
+			loaded=res
+	if loaded==null:
+		var abs_path:=ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			var img:=Image.load_from_file(abs_path)
+			if img!=null and not img.is_empty():
+				loaded=ImageTexture.create_from_image(img)
+	_tex_cache[path]=loaded
+	return loaded
 
 
 static func fire(view, gun:Dictionary, direction:Vector2, rays:PackedVector2Array) -> void:
@@ -242,6 +263,26 @@ static func _bolt(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,idx:int,f
 	if end>start:
 		c.draw_polyline(path.slice(start,end+1),Color("80faff",color.a),1.45*factor)
 		Stage.dot(c,path[start],1.18*factor,Color(IVORY,color.a))
+	# Multi-layered formal lightning orb sparks & impact bursts at contact/chain nodes
+	var fade:=color.a*(1.0-u*0.55)
+	var spark_tex:=_tex(ARC_SPARK_PATH)
+	var impact_tex:=_tex(ARC_IMPACT_PATH)
+	if spark_tex!=null and fade>0.02:
+		var node_sz:=(9.5+3.0*(1.0-u))*factor
+		var mid_pt:Vector2=path[start]
+		c.draw_set_transform(mid_pt,u*9.0+float(idx),Vector2.ONE)
+		c.draw_texture_rect(spark_tex,Rect2(-node_sz*0.5,-node_sz*0.5,node_sz,node_sz),false,Color(1.0,1.0,1.0,fade*0.88))
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
+		if idx==0:
+			var muzzle_sz:=node_sz*0.85
+			c.draw_set_transform(a,-u*7.0,Vector2.ONE)
+			c.draw_texture_rect(spark_tex,Rect2(-muzzle_sz*0.5,-muzzle_sz*0.5,muzzle_sz,muzzle_sz),false,Color(1.0,1.0,1.0,fade*0.76))
+			c.draw_set_transform_matrix(Transform2D.IDENTITY)
+	if impact_tex!=null and fade>0.02:
+		var imp_sz:=(16.5 if idx==0 else 13.5)*(0.85+0.3*(1.0-u))*factor
+		c.draw_set_transform(b,-u*5.5+float(idx)*1.1,Vector2.ONE)
+		c.draw_texture_rect(impact_tex,Rect2(-imp_sz*0.5,-imp_sz*0.5,imp_sz,imp_sz),false,Color(1.0,1.0,1.0,fade*0.92))
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 static func _wall(c:CanvasItem,p:Vector2,d:Vector2,tone:Color,u:float,small:bool)->void:

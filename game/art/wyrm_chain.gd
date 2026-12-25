@@ -5,9 +5,10 @@ extends RefCounted
 ## history. A restored pose never advances the head or regrows a plate.
 const COUNT := 6
 const BONES := 4
-const GAP := 13.6
+const GAP := 16.5
 const HEAD := 0.211
-const PLATE := 0.291
+const PLATE := 0.32
+const MAX_JOINT_BEND := 0.38
 const SPLIT_TIME := 0.39
 const OFF := -2
 const SKULL := -1
@@ -80,11 +81,29 @@ static func advance(m: Dictionary,dt: float) -> void:
 
 static func _trail(m:Dictionary)->PackedVector2Array:
 	var result:=PackedVector2Array([m.p])
-	for i in range(m.track.size()-1,-1,-1):
-		var pair:Array=m.track[i]
-		var q:=Vector2(pair[0],pair[1])
-		if result[-1].distance_squared_to(q)>0.01:result.append(q)
+	if m.has("track") and m.track is Array:
+		for i in range(m.track.size()-1,-1,-1):
+			var pair:Array=m.track[i]
+			var q:=Vector2(pair[0],pair[1])
+			if result[-1].distance_squared_to(q)>0.01:result.append(q)
 	return result
+
+
+static func _sample_trail(trail:PackedVector2Array,cum_len:PackedFloat32Array,dist:float,fallback_back:Vector2)->Vector2:
+	if trail.is_empty():
+		return fallback_back * dist
+	var total := cum_len[-1]
+	if dist <= total:
+		var idx := clampi(cum_len.bsearch(dist), 1, trail.size() - 1)
+		var span := maxf(0.0001, cum_len[idx] - cum_len[idx - 1])
+		var u := clampf((dist - cum_len[idx - 1]) / span, 0.0, 1.0)
+		return trail[idx - 1].lerp(trail[idx], u)
+	var tail_back := fallback_back
+	if trail.size() >= 2:
+		var seg := trail[-1] - trail[-2]
+		if seg.length_squared() > 0.01:
+			tail_back = seg.normalized()
+	return trail[-1] + tail_back * (dist - total)
 
 
 static func place(w, m: Dictionary, t: float,dt:float) -> void:
@@ -129,13 +148,19 @@ static func place(w, m: Dictionary, t: float,dt:float) -> void:
 	w.hits.clear()
 	w.sections.clear()
 	w.armed=0
-	var behind:=26.0
+	var behind:=28.0
 	var previous: Vector2=world
+	var prev_axis: Vector2=Vector2.from_angle(theta)
 	var displaced:Vector2=world-root*sample(dist)
 	var points:=PackedVector2Array()
 	var trail:=_trail(m) if roaming else PackedVector2Array()
-	var step:=0
-	var length:=0.0
+	var cum_len:=PackedFloat32Array()
+	if roaming:
+		cum_len.append(0.0)
+		for k in range(1, trail.size()):
+			cum_len.append(cum_len[-1] + trail[k - 1].distance_to(trail[k]))
+	var fallback_back := -Vector2.from_angle(theta)
+	var first_joint := true
 	for plate in COUNT:
 		var alive: bool = int(m.plates[plate])>0
 		if not alive:
@@ -150,16 +175,11 @@ static func place(w, m: Dictionary, t: float,dt:float) -> void:
 			var bend := clampf(1.0-(behind-24.0)/99.0,0,1)
 			var q:Vector2=root*sample(s)+displaced*bend
 			if roaming:
-				while step+1<trail.size():
-					var span:=trail[step].distance_to(trail[step+1])
-					q=trail[step].move_toward(trail[step+1],maxf(0.0,behind-length))
-					if length+span>=behind:break
-					length+=span
-					step+=1
-				if step+1>=trail.size():q=trail[-1]
-			var axis: Vector2=(previous-q).normalized()
-			if axis.length_squared()<0.1:
-				axis=(root*sample(s+3)-root*sample(s-3)).normalized()
+				q = _sample_trail(trail, cum_len, behind, fallback_back)
+			var back_dir := q - previous
+			var axis: Vector2 = (-back_dir).normalized() if back_dir.length_squared() >= 0.01 else prev_axis
+			if not roaming and axis.length_squared() < 0.1:
+				axis = (root*sample(s+3)-root*sample(s-3)).normalized()
 			var wave:=sin(3.6*t+behind*0.061)*1.1
 			q+=axis.orthogonal()*wave
 			if not roaming:
@@ -174,6 +194,8 @@ static func place(w, m: Dictionary, t: float,dt:float) -> void:
 				center=joint*Vector2(-7,13)
 				w.vents.append(center)
 			previous=q
+			prev_axis=axis
+			first_joint=false
 			behind+=GAP
 	# Core, jaw, metal barrel and the taper of the actual drill share a
 	# chain of small inscribed circles. Nothing between their tips is hit.

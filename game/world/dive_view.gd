@@ -9,6 +9,19 @@ const Magazines = preload("res://game/world/magazines.gd")
 const Lighting = preload("res://game/world/dive_illumination.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Vista = preload("res://game/art/vista.gd")
+const VFX_LOOT_ORB = preload("res://game/art/v23/vfx/vfx_loot_orb_glow.png")
+const VFX_SHOCKWAVE = preload("res://game/art/v23/vfx/vfx_shockwave_ring.png")
+const VFX_STARBURST = preload("res://game/art/v23/vfx/vfx_impact_starburst.png")
+const VFX_SMOKE := [
+	preload("res://game/art/v23/vfx/vfx_smoke_cloud_0.png"),
+	preload("res://game/art/v23/vfx/vfx_smoke_cloud_1.png"),
+	preload("res://game/art/v23/vfx/vfx_smoke_cloud_2.png"),
+]
+const VFX_ROCK_SHARDS := [
+	preload("res://game/art/v23/vfx/vfx_rock_shard_0.png"),
+	preload("res://game/art/v23/vfx/vfx_rock_shard_1.png"),
+	preload("res://game/art/v23/vfx/vfx_rock_shard_2.png"),
+]
 const INK := Color("101728")
 const AMBER := Color("ffc363")
 const MINT := Color("6ee6c2")
@@ -187,6 +200,11 @@ func tick(dt: float) -> void:
 		else:
 			bit.v.y += dt * bit.g
 			bit.p += bit.v * dt
+			if bit.has("spin"):
+				bit.rot = float(bit.get("rot", 0.0)) + float(bit.spin) * dt
+			if bit.get("smoke", false):
+				bit.v *= exp(-dt * 2.4)
+				bit.size = float(bit.size) + float(bit.get("grow", 16.0)) * dt
 			if bit.has("fluid") and not bubble_fits(bit.p,bit.fluid):_pieces.remove_at(i)
 	for i in range(_effects.size() - 1, -1, -1):
 		var e: Dictionary = _effects[i]
@@ -240,6 +258,83 @@ func burst(p: Vector2, color: Color, count: int, force: float) -> void:
 		var tint := color.lerp(CREAM, _rng.randf() * 0.45).darkened(_rng.randf() * 0.18)
 		_pieces.append({"p": start, "life": _rng.randf_range(0.18, 0.48), "v": v,
 			"size": mini(count, _rng.randi_range(1, 3)), "tint": tint, "g": 151.0})
+
+
+func spawn_rock_debris(origin: Vector2, kind: String = "rock", count: int = 8) -> void:
+	var tint := Color.WHITE
+	var smoke_tint := Color("d6cbbd")
+	match kind:
+		"lava", "magma", "obsidian":
+			tint = Color("ffbe98")
+			smoke_tint = Color("ff925c")
+		"ice", "icicle":
+			tint = Color("bfefff")
+			smoke_tint = Color("d8f4ff")
+		"sand":
+			tint = Color("f0c690")
+			smoke_tint = Color("e8cf9d")
+		"dense":
+			tint = Color("a6c6d9")
+			smoke_tint = Color("b7c9d4")
+		"crystal", "spire":
+			tint = Color("a8f5ff")
+			smoke_tint = Color("c2e8ff")
+	for i in count:
+		var angle := _rng.randf_range(-PI * 0.98, -0.02)
+		var speed := _rng.randf_range(38.0, 128.0)
+		var start := origin + Vector2(_rng.randf_range(-6.0, 6.0), _rng.randf_range(-6.0, 4.0))
+		var life := _rng.randf_range(0.45, 0.92)
+		_pieces.append({
+			"p": start,
+			"v": Vector2.from_angle(angle) * speed,
+			"g": _rng.randf_range(190.0, 290.0),
+			"life": life,
+			"max_life": life,
+			"size": _rng.randf_range(7.0, 13.0),
+			"tint": tint,
+			"tex": _rng.randi_range(0, VFX_ROCK_SHARDS.size() - 1),
+			"rot": _rng.randf_range(0.0, TAU),
+			"spin": _rng.randf_range(-9.0, 9.0),
+		})
+	var puff_count := maxi(3, count / 2)
+	for j in puff_count:
+		var ang := _rng.randf_range(-PI, 0.0)
+		var spd := _rng.randf_range(12.0, 46.0)
+		var s_life := _rng.randf_range(0.48, 0.95)
+		_pieces.append({
+			"p": origin + Vector2(_rng.randf_range(-8.0, 8.0), _rng.randf_range(-6.0, 4.0)),
+			"v": Vector2.from_angle(ang) * spd,
+			"g": -18.0,
+			"life": s_life,
+			"max_life": s_life,
+			"size": _rng.randf_range(14.0, 22.0),
+			"grow": _rng.randf_range(12.0, 22.0),
+			"tint": smoke_tint,
+			"smoke": true,
+			"frame": _rng.randi_range(0, VFX_SMOKE.size() - 1),
+			"rot": _rng.randf_range(0.0, TAU),
+			"spin": _rng.randf_range(-1.4, 1.4),
+		})
+
+
+func spawn_magma_plume(origin: Vector2, count: int = 5) -> void:
+	for j in count:
+		var s_life := _rng.randf_range(0.55, 1.05)
+		_pieces.append({
+			"p": origin + Vector2(_rng.randf_range(-10.0, 10.0), _rng.randf_range(-4.0, 4.0)),
+			"v": Vector2(_rng.randf_range(-26.0, 26.0), _rng.randf_range(-68.0, -28.0)),
+			"g": -22.0,
+			"life": s_life,
+			"max_life": s_life,
+			"size": _rng.randf_range(16.0, 26.0),
+			"grow": _rng.randf_range(16.0, 26.0),
+			"tint": Color("ff8c4a") if j % 2 == 0 else Color("ffe08c"),
+			"smoke": true,
+			"frame": _rng.randi_range(0, VFX_SMOKE.size() - 1),
+			"rot": _rng.randf_range(0.0, TAU),
+			"spin": _rng.randf_range(-1.8, 1.8),
+		})
+	spawn_rock_debris(origin, "magma", maxi(3, count))
 
 
 func bubble_fits(p:Vector2,fluid:String)->bool:
@@ -510,17 +605,59 @@ func _draw_cable(c: CanvasItem) -> void:
 			_cache(c,p,dive.elapsed,cache)
 	if "drops" in dive:
 		for drop in dive.drops:
-			var p: Vector2 = Vector2(drop.p) - cam
-			if not SCREEN.has_point(p):
-				continue
-			var bob := sin(dive.elapsed * 5.2 + float(drop.age) * 2.0) * 1.6
-			var col: Color = drop.get("tint", Color("ffd97d"))
-			c.draw_rect(Rect2(p.x - 4.5, p.y + 4.0, 9.0, 1.8), Color("0a0d1acc"))
-			c.draw_circle(p + Vector2(0, bob), 8.5, Color(col, 0.16))
-			c.draw_circle(p + Vector2(0, bob), 5.4, Color(col, 0.28))
-			Cast.item(c, p + Vector2(0, bob), str(drop.id), 1.05)
+			_draw_loot_item(c, drop, false)
+	if "flying_loot" in dive:
+		for orb in dive.flying_loot:
+			_draw_loot_item(c, orb, true)
 	if "boss_o2" in dive.fauna:
 		dive.fauna.boss_o2.draw(c, cam, dive.elapsed)
+
+
+func _draw_loot_item(c: CanvasItem, entry: Dictionary, is_flying: bool) -> void:
+	var p: Vector2 = Vector2(entry.p) - cam
+	var trail: Array = entry.get("trail", [])
+	var col: Color = entry.get("tint", Color("ffd97d"))
+	if not SCREEN.has_point(p):
+		var any_visible := false
+		for tp in trail:
+			if SCREEN.has_point(Vector2(tp) - cam):
+				any_visible = true
+				break
+		if not any_visible:
+			return
+	var n_t := trail.size()
+	if n_t >= 2:
+		var tip_col := col.lerp(CREAM, 0.55)
+		for ti in range(1, n_t):
+			var u_t := float(ti) / float(n_t - 1)
+			var pa: Vector2 = Vector2(trail[ti - 1]) - cam
+			var pb: Vector2 = Vector2(trail[ti]) - cam
+			if pa.distance_squared_to(pb) < 0.04:
+				continue
+			c.draw_line(pa, pb, Color(col, (0.28 if is_flying else 0.22) * u_t), 1.0 + 3.4 * u_t, true)
+			c.draw_line(pa, pb, Color(tip_col, (0.72 if is_flying else 0.58) * u_t), 0.6 + 1.5 * u_t, true)
+	var age := float(entry.get("age", 0.0))
+	var pop_scale := 1.0
+	var bob := 0.0
+	if is_flying:
+		var pop_dur := maxf(0.01, float(entry.get("pop_dur", 0.22)))
+		if age < pop_dur:
+			pop_scale = lerpf(0.55, 1.28, sin(clampf(age / pop_dur, 0.0, 1.0) * PI * 0.72))
+		else:
+			var fly_u := clampf((age - pop_dur) / maxf(0.01, float(entry.get("fly_dur", 0.36))), 0.0, 1.0)
+			pop_scale = lerpf(1.18, 0.85, fly_u)
+	else:
+		bob = sin(dive.elapsed * 5.2 + age * 2.0) * 1.6
+		pop_scale = lerpf(0.68, 1.0, clampf(age / 0.16, 0.0, 1.0))
+		c.draw_rect(Rect2(p.x - 4.5, p.y + 4.0, 9.0, 1.8), Color("0a0d1acc"))
+	var draw_pos := p + Vector2(0, bob)
+	var outer_sz := 24.0 * pop_scale
+	var inner_sz := 14.5 * pop_scale
+	var outer_tint := Color(col.lerp(Color.WHITE, 0.22), 0.62 if is_flying else 0.52)
+	var inner_tint := Color(col.lerp(Color.WHITE, 0.62), 0.88 if is_flying else 0.76)
+	c.draw_texture_rect(VFX_LOOT_ORB, Rect2(draw_pos - Vector2.ONE * (outer_sz * 0.5), Vector2.ONE * outer_sz), false, outer_tint)
+	c.draw_texture_rect(VFX_LOOT_ORB, Rect2(draw_pos - Vector2.ONE * (inner_sz * 0.5), Vector2.ONE * inner_sz), false, inner_tint)
+	Cast.item(c, draw_pos, str(entry.id), 1.05 * pop_scale)
 
 
 func _draw_weapons(c: CanvasItem) -> void:
@@ -538,6 +675,25 @@ func _draw_weapons(c: CanvasItem) -> void:
 	for bit in _pieces:
 		if bit.has("fluid"):continue
 		var p:Vector2=(bit.p-cam).round()
+		if bit.get("smoke", false):
+			var max_l := maxf(0.01, float(bit.get("max_life", 0.7)))
+			var u := clampf(1.0 - float(bit.life) / max_l, 0.0, 1.0)
+			var a := (1.0 - smoothstep(0.25, 1.0, u)) * 0.78
+			var tex: Texture2D = VFX_SMOKE[clampi(int(bit.get("frame", 0)), 0, VFX_SMOKE.size() - 1)]
+			var sz := float(bit.size)
+			c.draw_set_transform(p, float(bit.get("rot", 0.0)), Vector2.ONE)
+			c.draw_texture_rect(tex, Rect2(-sz * 0.5, -sz * 0.5, sz, sz), false, Color(bit.tint, a))
+			c.draw_set_transform(Vector2.ZERO)
+			continue
+		if bit.has("tex"):
+			var max_l := maxf(0.01, float(bit.get("max_life", 0.6)))
+			var a := clampf(float(bit.life) / maxf(0.18, max_l * 0.35), 0.0, 1.0)
+			var tex: Texture2D = VFX_ROCK_SHARDS[clampi(int(bit.tex), 0, VFX_ROCK_SHARDS.size() - 1)]
+			var sz := float(bit.size)
+			c.draw_set_transform(p, float(bit.get("rot", 0.0)), Vector2.ONE)
+			c.draw_texture_rect(tex, Rect2(-sz * 0.5, -sz * 0.5, sz, sz), false, Color(bit.tint, a))
+			c.draw_set_transform(Vector2.ZERO)
+			continue
 		var side:=maxi(1,ceili(bit.size*minf(1.0,bit.life*7.0)))
 		if bit.tint.v > 0.80:
 			var a := minf(1.0, bit.life * 4.5)
@@ -989,19 +1145,32 @@ func _combat_fx(c: CanvasItem) -> void:
 				c.draw_line(from, tip, Color(tint, tint.a * 0.56), weight + 4.0, true)
 				c.draw_line(from, tip, tint, weight + 1.8, true)
 				c.draw_line(from, tip, Color("fff8e0", tint.a), maxf(0.8, weight * 0.85), true)
-				stage.halo(c, tip, weight * 4.5 + 8.0, e.color, tint.a * 0.65)
+				stage.halo(c, tip, weight * 4.5 + 8.0, e.color, tint.a * 0.55)
+				var bsz := (weight * 5.2 + 12.0) * (0.75 + 0.55 * u)
+				var btint := Color(e.color.lerp(Color.WHITE, 0.45), tint.a * 0.90)
+				c.draw_set_transform(tip, u * 0.8, Vector2.ONE)
+				c.draw_texture_rect(VFX_STARBURST, Rect2(-bsz * 0.5, -bsz * 0.5, bsz, bsz), false, btint)
+				c.draw_set_transform(Vector2.ZERO)
 			"ring":
 				var rad := maxf(0.5, e.size * sqrt(u))
-				c.draw_arc(from, rad + 1.2, 0.0, TAU, 40, Color(tint, tint.a * 0.35), 3.2, true)
-				c.draw_arc(from, rad, 0.0, TAU, 40, tint, 1.6, true)
-				c.draw_arc(from, maxf(0.3, rad * 0.86), 0.0, TAU, 32, Color("fff9e4", tint.a * 0.65), 0.8, true)
+				var sw_sz := maxf(10.0, rad * 3.25)
+				var sw_tint := Color(e.color.lerp(Color.WHITE, 0.42), tint.a * 0.88)
+				c.draw_set_transform(from, u * 0.35, Vector2.ONE)
+				c.draw_texture_rect(VFX_SHOCKWAVE, Rect2(-sw_sz * 0.5, -sw_sz * 0.5, sw_sz, sw_sz), false, sw_tint)
+				c.draw_set_transform(Vector2.ZERO)
+				c.draw_arc(from, rad, 0.0, TAU, 40, Color(tint, tint.a * 0.65), 1.4, true)
+				c.draw_arc(from, maxf(0.3, rad * 0.88), 0.0, TAU, 32, Color("fff9e4", tint.a * 0.55), 0.8, true)
 			"slash":
 				var middle: float = e.phi - 1.10 + 2.2 * u
-				c.draw_arc(from, e.size - 4.5, middle - 0.92, middle + 0.82, 22, Color(tint, tint.a * 0.30), 6.0, true)
-				c.draw_arc(from, e.size - 1.5, middle - 0.78, middle + 0.78, 22, tint, 2.4, true)
-				c.draw_arc(from, e.size - 0.5, middle - 0.58, middle + 0.62, 18, Color("fffbe6", tint.a), 1.1, true)
+				c.draw_arc(from, e.size - 4.5, middle - 0.92, middle + 0.82, 22, Color(tint, tint.a * 0.32), 6.5, true)
+				c.draw_arc(from, e.size - 1.5, middle - 0.78, middle + 0.78, 22, tint, 2.6, true)
+				c.draw_arc(from, e.size - 0.5, middle - 0.58, middle + 0.62, 18, Color("fffbe6", tint.a), 1.2, true)
 				var lead: Vector2 = from + Vector2.from_angle(middle + 0.65) * (float(e.size) - 1.0)
-				stage.halo(c, lead, 8.0, e.color, tint.a * 0.65)
+				stage.halo(c, lead, 8.5, e.color, tint.a * 0.55)
+				var ssz := 16.0 * (1.0 - 0.3 * u)
+				c.draw_set_transform(lead, middle, Vector2.ONE)
+				c.draw_texture_rect(VFX_STARBURST, Rect2(-ssz * 0.5, -ssz * 0.5, ssz, ssz), false, Color(e.color.lerp(Color.WHITE, 0.45), tint.a * 0.92))
+				c.draw_set_transform(Vector2.ZERO)
 	for bit in _pieces:
 		if not bit.has("fluid"):continue
 		var p: Vector2 = (bit.p - cam).round()

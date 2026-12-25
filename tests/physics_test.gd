@@ -267,7 +267,9 @@ func _tether() -> void:
 	c.physics.install(c,3*Cave.WIDTH+Cave.HALF_WIDTH+5,"dense")
 	check(rope.protect() and rope.fits(rope.center),"A block on the diver releases to nearby space")
 	c.physics.install(c,Cave.HALF_WIDTH+2,"dense")
-	check(rope.protect() and rope.fits(rope.center),"Closing the only shaft cannot trap or crush the diver into a tile")
+	rope.protect()
+	check(rope.fits(rope.center) and rope.center.y > 40.0,"Closing the only shaft keeps diver free of solid rock without yank-back")
+	c._put(2,0,"air")
 	var clear := true
 	for i in 120:
 		rope.reel(4)

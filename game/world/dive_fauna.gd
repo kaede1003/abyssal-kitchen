@@ -24,11 +24,11 @@ const Ecology = preload("res://game/world/dive_ecology.gd")
 const MidBosses = preload("res://game/world/stratum_midbosses.gd")
 const STATS := {
 	# Name, health, damage, move speed, strike range, reach to aggro, charge.
-	"crab":  ["岩蟹", 24, 10, 29.0, 25.0, 62.0, 0.55],
-	"mole":  ["掘金鼹", 38, 12, 34.0, 27.0, 60.0, 0.56],
-	"bat":   ["晶翼蝠", 18, 9, 49.0, 34.0, 104.0, 0.44],
-	"slime": ["沼团", 36, 13, 27.0, 30.0, 74.0, 0.65],
-	"golem": ["熔岩傀儡", 58, 16, 15.0, 126.0, 132.0, 0.98],
+	"crab":  ["岩蟹", 24, 13, 48.0, 30.0, 124.0, 0.40],
+	"mole":  ["掘金鼹", 38, 15, 54.0, 32.0, 128.0, 0.42],
+	"bat":   ["晶翼蝠", 18, 12, 70.0, 38.0, 156.0, 0.35],
+	"slime": ["沼团", 36, 16, 44.0, 34.0, 132.0, 0.46],
+	"golem": ["熔岩傀儡", 58, 21, 36.0, 138.0, 170.0, 0.72],
 	"sun_tail":["日轮蝎",35,11,0.0,120.0,137.0,.88],
 	"fruit_ape":["投果猿",36,11,0.0,110.0,124.0,.74],
 	"skater":["刀靴企鹅",34,8,0.0,106.0,109.0,.74],
@@ -405,8 +405,6 @@ func assist(fallback: Vector2) -> Vector2:
 	var reach: float = stats.reach
 	var best := reach + BOSS_RADIUS
 	for m in mobs:
-		if boss_active and m.kind != "boss" and not m.has("familiar"):
-			continue
 		var broad:float=reach+(34.0 if MidBosses.is_midboss(m) else (32.0 if m.has("hunt") else 16.0 if m.get("elite",0) else 8.0))
 		if m.kind != "boss" and dive.actor.distance_squared_to(m.p) > broad*broad:
 			continue
@@ -451,6 +449,7 @@ func _inside() -> bool:
 	if Game.s.boss_dead or int(Game.s.clues)<3:return false
 	var cell: Vector2i = dive.tile_at(dive.actor)
 	var gate: Vector2i = dive.cave.gate
+	if dive.cave.tile(gate.x, gate.y) == "gate":return false
 	# Check the latch before the chase exception. The original compact
 	# basin and combat lab have no deep gate.
 	if _continental and dive.combat_tuning.is_empty() and not Awakening.opened(dive,cell.y):return false
@@ -637,9 +636,12 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		Elites.hit(m)
 		if m.elite and not m.wake and m.hp>0:aftermath.gates.arrive(m)
 		m.wake = true
+		m.alert = maxf(float(m.get("alert", 0.0)), 4.5)
+		m.track_x = dive.actor.x
+		m.track_y = dive.actor.y
 		if not impact:
 			var kb_mult := 0.25 if is_midboss else 1.0
-			m.vel += (m.p - dive.actor).normalized() * (24.0 if pulse else 82.0) * kb_mult
+			m.vel += (m.p - dive.actor).normalized() * (8.0 if pulse else 82.0) * kb_mult
 			if m.state == "dig":
 				m.stun = 0.68
 				m.echo = 0.0
@@ -791,7 +793,7 @@ func tick(dt: float) -> void:
 			m.state="idle"
 			if _free(m.p+Vector2.DOWN): _move(m,Vector2.ZERO,dt)
 			continue
-		var visible: bool = (not in_vault and distance < notice * (1.60 if m.wake else 1.0)
+		var visible: bool = (distance < notice * (1.60 if m.wake else 1.0)
 			and _visible(m.p, dive.actor))
 		if boss:
 			boss_active = in_vault
@@ -853,8 +855,6 @@ func tick(dt: float) -> void:
 					combat=true
 					Borer.tick(self,m,dt)
 					continue
-		elif in_vault:
-			m.state = "idle"
 		elif Ecology.react(self, m, dt, visible):
 			if m.state not in ["dig", "burrow", "flee"]:
 				_move(m, to_player, dt)
@@ -882,7 +882,7 @@ func tick(dt: float) -> void:
 					_strike(m)
 				else:
 					m.state = "idle"
-					m.cool = 1.36 if boss else maxf(0.42, 0.85 - 0.085 * float(m.tier))
+					m.cool = 1.36 if boss else maxf(0.30, 0.58 - 0.06 * float(m.tier))
 					if boss and wyrm is Wardens:
 						wyrm.finish(self, m)
 		elif visible:
@@ -892,7 +892,7 @@ func tick(dt: float) -> void:
 				_prepare(m)
 			else:
 				m.state = "walk" if not boss and distance > float(stats[4]) * 0.65 else "idle"
-		elif not in_vault and m.alert>0.0 and not boss:
+		elif m.alert>0.0 and not boss:
 			to_player=Vector2(m.track_x,m.track_y)-m.p
 			m.state="walk" if to_player.length()>14 else "idle"
 		else:
@@ -1068,3 +1068,22 @@ func _move(m: Dictionary, to_player: Vector2, dt: float) -> void:
 	else:
 		m.ground = m.vel.y > 0
 		m.vel.y = 0.0
+	if not flying and m.state == "walk" and speed > 0.0:
+		if not m.has("_stuck_x"):
+			m["_stuck_x"] = m.p.x
+			m["_stuck_t"] = 0.0
+		if absf(m.p.x - float(m["_stuck_x"])) < 2.5:
+			m["_stuck_t"] = float(m["_stuck_t"]) + dt
+			if float(m["_stuck_t"]) >= 0.40:
+				var dir_x := signf(thrust.x) if absf(thrust.x) > 0.1 else (signf(to_player.x) if absf(to_player.x) > 0.1 else float(m.facing))
+				if _free(m.p + Vector2(dir_x * 8.0, -20.0)):
+					m.vel.y = -148.0
+					m.vel.x = dir_x * maxf(52.0, speed * 1.4)
+				m["_stuck_t"] = 0.0
+				m["_stuck_x"] = m.p.x
+		else:
+			m["_stuck_t"] = 0.0
+			m["_stuck_x"] = m.p.x
+	elif m.has("_stuck_t"):
+		m["_stuck_t"] = 0.0
+		m["_stuck_x"] = m.p.x

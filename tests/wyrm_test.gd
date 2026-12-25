@@ -220,13 +220,14 @@ func _melee(seed_id: int) -> void:
 func _pulse() -> void:
 	if not _enter(44):
 		return
+	Game.s.gear.pulse = 2
 	d.swap_weapon()
 	# A full pack cannot destroy the story-critical drop when the head is
 	# high above the player. The core must come to rest near the floor.
 	Game.carry("cap", 999)
 	var dodged := false
 	var late:=false
-	for frame in 1650:
+	for frame in 2600:
 		if Game.s.boss_dead or d.hp <= 0.0:
 			break
 		var m: Dictionary = d.fauna.guardian

@@ -17,8 +17,16 @@ const PRINT := Color("382536")
 const BROWN := Color("79504b")
 const OXIDE := Color("b83d48")
 const LEAF := Color("12675f")
-const SPACING := [246, 238, 232, 208, 177]
-const CENTER_X := 561
+const DOCK_RECT := Rect2(16, 636, 1408, 160)
+const RAIL_X := 28
+const RAIL_Y := 646
+const RAIL_W := 1084
+const RAIL_H := 140
+const CONSOLE_RECT := Rect2(1124, 646, 288, 140)
+const TICKET_Y := 650
+const TICKET_H := 132
+const SPACING := [232, 228, 224, 218, 182]
+const CENTER_X := 570
 static var _glow: GradientTexture2D
 var stage: String
 var seats: int
@@ -32,12 +40,43 @@ func _init(phase: String, count := 3) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
+static func ticket_width(n: int) -> int:
+	return 171 if clampi(n, 2, 6) >= 6 else 204
+
+
+static func ticket_gap(n: int) -> int:
+	match clampi(n, 2, 6):
+		2: return 28
+		3: return 24
+		4: return 20
+		5: return 14
+		_: return 11
+
+
+static func ticket_rect(i: int, n: int) -> Rect2:
+	var cnt := clampi(n, 2, 6)
+	var w := ticket_width(cnt)
+	var g := ticket_gap(cnt)
+	var total := cnt * w + (cnt - 1) * g
+	var x0 := RAIL_X + roundi((RAIL_W - total) * 0.5)
+	return Rect2(x0 + i * (w + g), TICKET_Y, w, TICKET_H)
+
+
+static func prep_card_rect(index: int, page_size := 6) -> Rect2:
+	var w := 171
+	var g := 11
+	var total := page_size * w + (page_size - 1) * g
+	var x0 := RAIL_X + roundi((RAIL_W - total) * 0.5)
+	return Rect2(x0 + index * (w + g), TICKET_Y, w, TICKET_H)
+
+
 static func spacing(n: int) -> int:
-	return SPACING[clampi(n, 2, 6) - 2]
+	return ticket_width(n) + ticket_gap(n)
 
 
 static func center(i: int, n: int) -> int:
-	return roundi(CENTER_X + (i - (n - 1) * .5) * spacing(n))
+	var r := ticket_rect(i, n)
+	return roundi(r.position.x + r.size.x * 0.5)
 
 
 static func soft(label: Label, opacity := .68) -> Label:
@@ -112,41 +151,50 @@ static func dashed(c: CanvasItem, x: int, y: int, length: int, vertical := false
 		tile(c,x if vertical else x+k,y+k if vertical else y,1 if vertical else 5,5 if vertical else 1,Color("bd855765"))
 
 
+func _divider() -> void:
+	tile(self, 1117, 654, 1, 126, Color("8a664266"))
+	tile(self, 1118, 654, 1, 126, Color("fff8e4aa"))
+
+
 func _plank() -> void:
-	# Caramel light catches just the front edge of the board beneath the plates.
-	glow(self,Vector2(563,674),Vector2(715,46),Color("e39b5046"))
-	rounded(self,Rect2(40,668,1042,14),Color("512939da"),5)
-	rounded(self,Rect2(40,667,1042,9),Color("9a553e"),4)
-	rounded(self,Rect2(42,667,1038,3),Color("efb16e"),2)
-	for j in 6:
-		var x := 126 + j * 174
-		tile(self,x-45,667,90,1,Color("ffe5a8"))
-		tile(self,x-50,674,27,1,Color("e09753"))
-		tile(self,x+32,672,37,1,Color("d17945"))
+	_divider()
+	# Subtle recessed brass shelf trim under the 6 parchment dish cards
+	rounded(self, Rect2(34, 783, 1072, 3), Color("8a66423d"), 2)
+	tile(self, 36, 783, 1068, 1, Color("fff6e090"))
 
 
 func _rail() -> void:
-	var x := center(0,seats) - mini(112,spacing(seats)/2)
-	var end := center(seats-1,seats) + mini(112,spacing(seats)/2)
+	_divider()
+	var left_r := ticket_rect(0, seats)
+	var right_r := ticket_rect(seats - 1, seats)
+	var x := int(left_r.position.x) - 8
+	var end := int(right_r.end.x) + 8
 	var span := end - x
-	glow(self, Vector2(CENTER_X,612),Vector2(span*.7,37),Color("fa944a3a"))
-	rounded(self,Rect2(x,609,span,12),Color("180e20ac"),5)
-	rounded(self,Rect2(x,604,span,11),Color("9a4e39"),5)
-	rounded(self,Rect2(x,604,span,7),HONEY,4)
-	tile(self,x+3,605,span-6,2,Color("ffe9ab"))
-	for edge in [x,end]:
-		rounded(self,Rect2(edge-5,600,11,18),Color("a15437"),3)
-		rounded(self,Rect2(edge-4,600,9,13),HONEY,3)
-		tile(self,edge-3,602,7,2,MILK)
+	# Clean antique brass ticket rail tucked neatly along the top edge of the order rail
+	rounded(self, Rect2(x, 646, span, 5), Color("8a623488"), 3)
+	tile(self, x + 4, 647, span - 8, 1, Color("ffe5a8c8"))
+	for edge in [x, end]:
+		draw_circle(Vector2(edge, 648.5), 3.2, Color("7d562d"), true, -1, true)
+		draw_circle(Vector2(edge, 648.0), 1.6, Color("f6d58b"), true, -1, true)
 
 
 func _bill() -> void:
-	paper(self,Rect2(51,599,1046,186),1243)
-	for y in range(614,778,19):
-		draw_circle(Vector2(66,y),3.2,Color("6637479c"),true,-1,true)
-	dashed(self,401,616,150,true)
-	dashed(self,592,616,150,true)
-	dashed(self,617,708,451)
+	_divider()
+	var box := Rect2(RAIL_X, RAIL_Y, RAIL_W, RAIL_H)
+	rounded(self, box, Color("faf1dc88"), 9)
+	# Subtle brass hairline rim for the checkout receipt area
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color.TRANSPARENT
+	style.border_color = Color("8a664258")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(9)
+	style.anti_aliasing = true
+	draw_style_box(style, box)
+	for y in range(660, 778, 18):
+		draw_circle(Vector2(42, y), 2.5, Color("8a66424a"), true, -1, true)
+	dashed(self, 376, 658, 116, true)
+	dashed(self, 558, 658, 116, true)
+	dashed(self, 576, 720, 518)
 
 
 func _draw() -> void:

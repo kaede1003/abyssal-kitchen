@@ -226,73 +226,122 @@ func reel(distance: float) -> void:
 	length = _fixed + center.distance_to(bends[-1])
 
 
-# Install a legal return path when a newly landed keystone crosses a bend.
-# Keep the diver in place whenever another body-width passage reaches them.
-# If sealed in a pocket, the emergency winch catches at the nearest reachable
-# open tile instead of clipping the cable or leaving the player in solid rock.
+# Reroute the tether around newly fallen rock without ever pulling the diver
+# backwards along the cable. Only if the diver's own body hitbox is physically
+# inside solid rock do we nudge center to the nearest open tile around center.
 func protect() -> bool:
-	_in_sand=true
-	var moved:=_restore_path()
-	_in_sand=false
+	return reroute_in_place()
+
+
+func reroute_in_place() -> bool:
+	_in_sand = true
+	var moved := _reroute_in_place_inner()
+	_in_sand = false
 	return moved
 
 
-func _restore_path()->bool:
+func _nearest_open_around(origin_point: Vector2) -> Vector2:
+	var origin := Vector2i((origin_point / TILE).floor())
+	var max_r := 12
+	if cave != null and "depth" in cave:
+		max_r = maxi(max_r, int(cave.depth) + 3)
+	for radius in range(1, max_r):
+		for x in range(-radius, radius + 1):
+			var extent := radius - absi(x)
+			var offsets: Array[int] = [0]
+			if extent != 0:
+				offsets = [-extent, extent]
+			for delta in offsets:
+				var cell := origin + Vector2i(x, delta)
+				if cell.y < -1:
+					continue
+				if cave != null and "half_width" in cave and absi(cell.x) > int(cave.half_width):
+					continue
+				if cave != null and "depth" in cave and cell.y > int(cave.depth):
+					continue
+				if _wall(cell.x, cell.y, true):
+					continue
+				var p := (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
+				if fits(p):
+					return p
+	return origin_point
+
+
+func _reroute_in_place_inner() -> bool:
 	var previous := center
-	var valid := fits(center)
+	var moved := false
+	if not fits(center):
+		center = _nearest_open_around(previous)
+		moved = previous.distance_squared_to(center) > 0.01
+	var valid := true
+	for j in range(bends.size()):
+		var b: Vector2 = bends[j + 1] if j + 1 < bends.size() else center
+		if not fits(b) or not clear(bends[j], b):
+			valid = false
+			break
 	if valid:
-		for j in range(bends.size()):
-			var b: Vector2 = bends[j + 1] if j + 1 < bends.size() else center
-			if not fits(b) or not clear(bends[j], b):
-				valid = false
-				break
-	if valid:
-		return false
+		polish()
+		return moved
+	# Keep center strictly where it is; rebuild the shortest clear bend chain
+	# from anchor to keep whenever a passage exists.
+	var keep := center
 	var start := Vector2i((anchor / TILE).floor())
-	var target := Vector2i((center / TILE).floor())
+	var target := Vector2i((keep / TILE).floor())
 	var queue: Array[Vector2i] = [start]
 	var from := {start: start}
 	var cost := {start: 0.0}
-	var best := start
-	var closest := anchor.distance_squared_to(previous)
+	var max_cost := self.reach + reserve + EPS
+	var found := false
 	var read := 0
-	while read < queue.size():
+	while read < queue.size() and queue.size() < 4096:
 		var cell := queue[read]
 		read += 1
 		if cell == target:
-			best = cell
+			found = true
 			break
 		for offset in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
 			var next: Vector2i = cell + offset
-			if next.y < -1 or from.has(next) or _wall(next.x,next.y,true):
+			if next.y < -1 or from.has(next) or _wall(next.x, next.y, true):
 				continue
-			var reach := float(cost[cell]) + TILE
-			if reach > self.reach + reserve + EPS:
+			var next_cost := float(cost[cell]) + TILE
+			if next_cost > max_cost:
 				continue
-			var p := (Vector2(next) + Vector2(0.5, 0.5)) * TILE
-			var distance := p.distance_squared_to(previous)
-			if distance < closest:
-				closest = distance
-				best = next
 			from[next] = cell
-			cost[next] = reach
+			cost[next] = next_cost
 			queue.append(next)
-	var path: Array[Vector2] = []
-	while best != start:
-		path.push_back((Vector2(best) + Vector2(0.5, 0.5)) * TILE)
-		best = from[best]
-	bends = [anchor]
-	center = anchor
-	_fixed = 0.0
 	_reeled = 0.0
-	length = 0.0
 	taut = false
-	for j in range(path.size() - 1, -1, -1):
-		_move_to(path[j])
-	if fits(previous) and clear(center, previous):
-		_move_to(previous)
+	if found:
+		var path: Array[Vector2] = []
+		var cur := target
+		while cur != start:
+			path.push_back((Vector2(cur) + Vector2(0.5, 0.5)) * TILE)
+			cur = from[cur]
+		var waypoints: Array[Vector2] = []
+		for j in range(path.size() - 1, -1, -1):
+			waypoints.append(path[j])
+		waypoints.append(keep)
+		bends = [anchor]
+		var prev := anchor
+		for pt in waypoints:
+			if not fits(pt):
+				continue
+			while bends.size() > 1 and clear(bends[-2], pt):
+				bends.pop_back()
+			if not clear(bends[-1], pt) and prev != bends[-1]:
+				bends.append(prev)
+			prev = pt
+	else:
+		# No clear path within rope length (e.g. sealed shaft): keep center
+		# untouched and drop only bends that sit inside solid rock.
+		var kept: Array[Vector2] = [anchor]
+		for j in range(1, bends.size()):
+			if fits(bends[j]):
+				kept.append(bends[j])
+		bends = kept
+	center = keep
 	polish()
-	return previous.distance_squared_to(center) > 0.01
+	return moved
 
 
 # Only outward motion can do work against a cable at full extension.

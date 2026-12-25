@@ -1,8 +1,8 @@
 extends Control
-## The main control sits on a low, warm pool of light. Secondary controls
-## share a backplate and retain independent mouse and tooltip regions.
+## Unified parchment-and-brass controls for the Night Diner top bar and dock consoles.
 const UI = preload("res://game/ui/ui.gd")
 const Art = preload("res://game/food/counter.gd")
+
 var kind: String
 var button: Button
 var caption: Label
@@ -12,26 +12,26 @@ var on := false
 
 func make(parent: Control, id: String, title: String, area: Rect2, callback: Callable, description: String = "") -> Control:
 	kind = id
-	UI.place(parent,self,area)
-	button = UI.button(self,"",Rect2(Vector2.ZERO,size),callback,"bare")
+	UI.place(parent, self, area)
+	button = UI.button(self, "", Rect2(Vector2.ZERO, size), callback, "bare")
 	if not description.is_empty():
-		UI.tip(button,description)
+		UI.tip(button, description)
 	button.mouse_entered.connect(queue_redraw)
 	button.mouse_exited.connect(queue_redraw)
 	button.button_down.connect(queue_redraw)
 	button.button_up.connect(queue_redraw)
-	button.accessibility_name = title if not title.is_empty() else description.get_slice(" ",0)
+	button.accessibility_name = title if not title.is_empty() else description.get_slice(" ", 0)
 	match kind:
-		"open","serve","close":
-			caption = UI.label(self,title,Rect2(104,11,112,64),31,Color("2b1b0e"),UI.CENTER)
-			var symbol: String = {"open":"bell", "serve":"dinner", "close":"sun"}[id]
-			figure = UI.icon(self,symbol,Vector2(65,43),5.05)
+		"open", "serve", "close":
+			var symbol: String = {"open": "bell", "serve": "dinner", "close": "sun"}[id]
+			figure = UI.icon(self, symbol, Vector2(54, area.size.y * 0.5), 3.1)
+			caption = UI.label(self, title, Rect2(78, 0, area.size.x - 94, area.size.y), 22, Color("241307"), UI.CENTER)
 		"policy":
-			caption = UI.label(self,title,Rect2(87,0,145,55),23,Color("2b1b0e"),UI.CENTER)
-		"tea","speed":
-			caption = UI.label(self,title,Rect2(52,0,65,55),25,Color("2b1b0e"),UI.CENTER)
-		"help":
-			figure = UI.icon(self,"journal",Vector2(24,24),2.95)
+			caption = UI.label(self, title, Rect2(68, 0, area.size.x - 80, area.size.y), 16, Color("2b1b0e"), UI.CENTER)
+		"tea", "speed":
+			caption = UI.label(self, title, Rect2(40, 0, area.size.x - 46, area.size.y), 15, Color("2b1b0e"), UI.CENTER)
+		"help", "pause":
+			pass
 	return self
 
 
@@ -42,71 +42,88 @@ func update(title: String, inactive: bool, lit: bool = false) -> void:
 	on = lit
 	if caption:
 		caption.text = title
-		caption.modulate = Color(1, 1, 1, 0.5) if inactive else Color.WHITE
+		caption.modulate = Color(1, 1, 1, 0.55) if inactive else Color.WHITE
 	if figure:
-		figure.modulate = Color(0.75, 0.72, 0.68, 0.62) if inactive else Color.WHITE
+		figure.modulate = Color(0.75, 0.72, 0.68, 0.6) if inactive else Color.WHITE
 	if changed:
 		queue_redraw()
 
 
-func _tea(hover: bool) -> void:
-	var y := -2 if hover else 1
-	var glaze := Color("9c8668") if button.disabled else Art.LEAF
-	Art.rounded(self,Rect2(36,y+20,15,15),glaze,6)
-	Art.rounded(self,Rect2(36,y+23,11,9),Color("f4e6c7"),5)
-	Art.rounded(self,Rect2(9,y+15,33,26),glaze,7)
-	Art.rounded(self,Rect2(12,y+17,27,6),Art.COPPER,3)
-	Art.tile(self,16,y+17,18,2,Art.HONEY)
-	Art.tile(self,14,y+24,3,8,Art.MILK)
-	Art.rounded(self,Rect2(6,y+41,40,3),Color("7d5830"),2)
-	if not button.disabled:
-		for x in [20,30]:
-			Art.tile(self,x,y+8,3,4,Color("9a520d"))
-			Art.tile(self,x+2,y+3,3,5,Color("9a520d"))
+func _draw_book_icon(col: Color) -> void:
+	var c := size * 0.5
+	draw_rect(Rect2(c.x - 9.0, c.y - 7.0, 8.0, 14.0), Color(col, 0.16))
+	draw_rect(Rect2(c.x + 1.0, c.y - 7.0, 8.0, 14.0), Color(col, 0.16))
+	draw_rect(Rect2(c.x - 9.0, c.y - 7.0, 8.0, 14.0), col, false, 1.7)
+	draw_rect(Rect2(c.x + 1.0, c.y - 7.0, 8.0, 14.0), col, false, 1.7)
+	draw_line(Vector2(c.x - 6.5, c.y - 3.0), Vector2(c.x - 3.0, c.y - 3.0), col, 1.2)
+	draw_line(Vector2(c.x - 6.5, c.y + 1.0), Vector2(c.x - 3.0, c.y + 1.0), col, 1.2)
+	draw_line(Vector2(c.x + 3.0, c.y - 3.0), Vector2(c.x + 6.5, c.y - 3.0), col, 1.2)
+	draw_line(Vector2(c.x + 3.0, c.y + 1.0), Vector2(c.x + 6.5, c.y + 1.0), col, 1.2)
+
+
+func _draw_gear_icon(col: Color, hole_bg: Color) -> void:
+	var c := size * 0.5
+	var r_out := 9.6
+	var r_in := 7.0
+	for i in 8:
+		var a := float(i) * TAU / 8.0
+		draw_line(c + Vector2(cos(a), sin(a)) * (r_in - 0.5), c + Vector2(cos(a), sin(a)) * r_out, col, 2.8, true)
+	draw_arc(c, r_in, 0.0, TAU, 24, col, 2.4, true)
+	draw_circle(c, 3.0, hole_bg)
+	draw_arc(c, 3.0, 0.0, TAU, 16, col, 1.3, true)
 
 
 func _draw() -> void:
 	var hover := button.is_hovered() and not button.disabled
+	var pressed := button.button_pressed and not button.disabled
 	var bright := Color("9a520d") if hover else Color("2b1b0e")
-	if hover:
-		Art.glow(self,size*.5,size*.74,Color("d4923836"))
+	var r := Rect2(Vector2.ZERO, size)
 	match kind:
-		"open","serve","close":
-			var active := not button.disabled
-			var lift := 3 if button.button_pressed else -3 if hover else 0
-			if active:
-				var tint := Color("d4923850") if hover else Color("d4923828")
-				Art.glow(self,Vector2(119,45),Vector2(152,72),tint)
-				Art.dot(self,Vector2(40,18+lift),Color("b06012"),3)
-			var half := 92 if hover else 78
-			var stripe := Color("b06012") if active else Color("9c8668")
-			Art.rounded(self,Rect2(123-half,81+lift,half*2,4),stripe,2)
-			figure.position.y = 43 + lift - figure.size.y * .5
-			caption.position.y = 11 + lift
-			caption.add_theme_color_override("font_color", bright)
+		"open", "serve", "close":
+			var inactive := button.disabled
+			var bg := Color("d9cbb1") if inactive else (Color("cf9234") if pressed else (Color("f7c76d") if hover else Color("e8ae4f")))
+			var rim := Color("9a8668") if inactive else (Color("5c350c") if hover else Color("7d4d15"))
+			var st := UI.box(bg, rim, 10, 2, 1 if pressed else 3)
+			st.anti_aliasing = true
+			draw_style_box(st, r)
+			if not inactive and not pressed:
+				draw_line(Vector2(10, 2.5), Vector2(size.x - 10, 2.5), Color("fff7dca8"), 1.2)
+			var y_off := 1.5 if pressed else 0.0
+			if figure:
+				figure.position.y = size.y * 0.5 + y_off - figure.size.y * 0.5
+			if caption:
+				caption.position.y = y_off
+				caption.add_theme_color_override("font_color", Color("7a654b") if inactive else Color("241307"))
 		"policy":
+			var bg := Color("efe0ba") if hover else Color("f8efd9")
+			var rim := Color("9a520d") if hover else Color("8a6642b8")
+			var st := UI.box(bg, rim, 8, 2 if hover else 1, 1 if pressed else 2)
+			st.anti_aliasing = true
+			draw_style_box(st, r)
 			var tone := Art.LEAF if on else Color("8f7356")
-			Art.rounded(self,Rect2(21,14,58,27),Color(tone,.28),14)
-			Art.rounded(self,Rect2(54 if on else 23,16,23,23),tone,12)
-			caption.add_theme_color_override("font_color", bright)
-		"tea":
-			_tea(hover)
-			caption.add_theme_color_override("font_color", bright)
-		"speed":
-			for x in [11,29]:
-				var points := PackedVector2Array([Vector2(x,16),Vector2(x+13,28),Vector2(x,40)])
-				draw_polyline(points,Art.LEAF if on else Color("9a520d"),5,true)
-			caption.add_theme_color_override("font_color", Art.LEAF if on else bright)
-		"help":
-			figure.modulate = Color.WHITE
-			figure.position.y = 4 if hover else 6
-		"pause":
-			var c := size * 0.5
-			var r_out := 11.5
-			var r_in := 8.2
-			for i in 8:
-				var a := float(i) * TAU / 8.0
-				draw_line(c + Vector2(cos(a), sin(a)) * (r_in - 0.5), c + Vector2(cos(a), sin(a)) * r_out, bright, 3.2, true)
-			draw_arc(c, r_in, 0.0, TAU, 24, bright, 2.8, true)
-			draw_circle(c, 3.4, Color("f4e6c7"))
-			draw_arc(c, 3.4, 0.0, TAU, 16, bright, 1.4, true)
+			var track_y := roundf((size.y - 22.0) * 0.5)
+			Art.rounded(self, Rect2(12, track_y, 44, 22), Color(tone, 0.28), 11)
+			Art.rounded(self, Rect2(36 if on else 14, track_y + 2, 18, 18), tone, 9)
+			if caption:
+				caption.add_theme_color_override("font_color", bright)
+		"help", "pause":
+			var bg := Color("d8be92") if pressed else (Color("faf0d6") if hover else Color("e9d7b3"))
+			var rim := Color("b06b1cf0") if hover else Color("8a6642c8")
+			var st := UI.box(bg, rim, 8, 2 if hover else 1, 1 if pressed else 2)
+			st.anti_aliasing = true
+			draw_style_box(st, r)
+			if not pressed:
+				draw_line(Vector2(6, 2), Vector2(size.x - 6, 2), Color("fffaf07a"), 1.0)
+			var col := Color("9a520d") if hover else Color("3b2514")
+			if kind == "help":
+				_draw_book_icon(col)
+			else:
+				_draw_gear_icon(col, bg)
+		"tea", "speed":
+			var bg := Color("d8be92") if pressed else (Color("fbf1dc") if hover else Color("f1e2c2"))
+			var rim := Color("9a520d") if hover else Color("8a6642b8")
+			var st := UI.box(bg, rim, 8, 2 if hover else 1, 1 if pressed else 2)
+			st.anti_aliasing = true
+			draw_style_box(st, r)
+			if caption:
+				caption.add_theme_color_override("font_color", Art.LEAF if on else bright)

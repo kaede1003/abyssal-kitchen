@@ -26,7 +26,6 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 	var lines:=PackedVector2Array()
 	var extent:float=gun.reach+(gun.chain_distance if id=="arc" else 0.0)*(gun.count-1)
 	for m in f.mobs:
-		if f.boss_active and m.kind!="boss" and not m.has("familiar"):continue
 		if m.kind!="boss" and not m.has("hunt") and origin.distance_squared_to(m.p)>pow(extent+16.0,2):continue
 		for part in f._targets(m,ranged):
 			var center:=Vector2(part.x,part.y)
@@ -143,6 +142,8 @@ static func _apply(f,gun:Dictionary,hits:Array,origin:Vector2,spent:bool)->bool:
 		# spend only one button edge and never scales the socket's base power.
 		var perfect:bool=not ranged and f.rhythm.claim(m)
 		var damage:int=hit.power
+		if ranged and m.kind!="boss" and id in ["pulse","arc","lance"] and origin.distance_to(hit.at)>96.0:
+			damage=maxi(1,roundi(float(damage)*0.78))
 		if plume:damage+=maxi(1,roundi(damage*.25))
 		if perfect and m.exposed<=0.0 and not m.get("cracked",false):
 			damage+=maxi(1,roundi(damage*.40))

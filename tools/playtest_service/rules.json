@@ -894,13 +894,14 @@
       "id": "R072",
       "category": "ui",
       "screen": "dinner",
-      "title": "夜间餐厅营业状态面板使用正式复古手绘卡片（diner_service_card.png）",
+      "title": "夜间餐厅采用统一羊皮纸黄铜底栏（ServiceProgress）与唯一顶部 CelestialDial 调速",
       "source": "round6_user_feedback",
       "check_type": "code_pattern",
       "file": "game/food/dinner.gd",
-      "must_contain": "diner_service_card.png",
-      "regex_must_contain": "(?s)(?=.*ServiceProgress)(?=.*SERVICE_CARD_TEX)",
-      "fix_pattern": "stylize_diner_service_progress_card"
+      "must_contain": "ServiceProgress",
+      "regex_must_contain": "(?s)(?=.*ServiceProgress)(?=.*CelestialDial)",
+      "fix_pattern": "unify_diner_parchment_dock_and_sole_celestial_dial",
+      "regex_must_not_contain": "Speed_1x|Speed_2x"
     },
     {
       "id": "R073",
@@ -921,14 +922,13 @@
       "id": "R074",
       "category": "ui",
       "screen": "protection_shop",
-      "title": "井下防护移除左上页签与左下绳长，将战备按钮置于右上星币与关闭键之间",
+      "title": "长途战备入口整合至工坊顶栏统一标签 Tab_6（战备）",
       "source": "round6_user_feedback",
       "check_type": "code_pattern",
-      "file": "game/screen/outfit_shop.gd",
-      "must_contain": "BattleKit",
-      "regex_must_contain": "Rect2\\(1152,\\s*48,\\s*168,\\s*54\\)",
-      "regex_must_not_contain": "\"绳长\"|\"井下防护\"|L\\.label\\([^)]*绳长",
-      "fix_pattern": "relocate_battle_kit_button_top_right_in_outfit_shop"
+      "file": "game/screen/workshop.gd",
+      "must_contain": "Tab_6",
+      "regex_must_contain": "(?s)(?=.*Tab_6)(?=.*战备)",
+      "fix_pattern": "integrate_battle_kit_into_workshop_tab_6"
     },
     {
       "id": "R075",
@@ -1083,7 +1083,7 @@
       "source": "round7_user_feedback",
       "check_type": "code_pattern",
       "file": "game/screen/research_board.gd",
-      "must_contain": "已达标",
+      "must_contain": "研究并装配",
       "regex_must_not_contain": "研究进度  %d 点|UI\\.icon\\([^)]*\"yeast\"|UI\\.icon\\([^)]*\"coin\"",
       "fix_pattern": "embed_research_progress_inside_cards_and_clean_header"
     },
@@ -1329,6 +1329,69 @@
         "game/core/crosscut.gd"
       ],
       "fix_pattern": "plug_early_s1_s2_chip_and_relic_progression_leaks"
+    },
+    {
+      "id": "v33_item1_grounded_mechanisms_beam",
+      "category": "visual",
+      "severity": "high",
+      "title": "All S1-S5 mechanisms & relays sit on protected pedestals and S5 energy beams never truncate in mid-air",
+      "match": "Item 1:"
+    },
+    {
+      "id": "v33_item2_lightning_vfx",
+      "category": "visual",
+      "severity": "high",
+      "title": "Storm/hazard lightning uses multi-layer formal RGBA VFX sprites instead of procedural arcs/lines",
+      "match": "v0.33.0 formal RGBA VFX"
+    },
+    {
+      "id": "v33_item3_rope_no_pullback",
+      "category": "gameplay",
+      "severity": "critical",
+      "title": "Pressing W never triggers winch pullback and rope.protect() never yanks diver backwards",
+      "match": "Item 3:"
+    },
+    {
+      "id": "v33_item4_combat_mob_ai",
+      "category": "gameplay",
+      "severity": "high",
+      "title": "Ranged pulse rebalanced, mobs faster with immediate hit-aggro and anti-stuck vault-jump",
+      "match": "Item 4:"
+    },
+    {
+      "id": "v33_item5_loot_flight",
+      "category": "visual",
+      "severity": "medium",
+      "title": "Collected loot spawns luminous flying_loot orbs that visibly arc and home into actor",
+      "match": "Item 5:"
+    },
+    {
+      "id": "v33_item6_event_dials",
+      "category": "visual",
+      "severity": "high",
+      "title": "Event/lens star dials and directional compass badge use formal antique brass RGBA sprites",
+      "match": "Event Dial sprites"
+    },
+    {
+      "id": "v33_item7_worm_boss_terraria",
+      "category": "visual",
+      "severity": "critical",
+      "title": "B014 worm boss keeps Terraria arc-length spacing, actively destroys rock blocks, and uses formal magma/reactor/smoke VFX",
+      "match": "Item 7:"
+    },
+    {
+      "id": "v33_item8_mobs_hittable_during_boss",
+      "category": "gameplay",
+      "severity": "critical",
+      "title": "Non-boss mobs remain active and take weapon damage even when boss_active=true",
+      "match": "Item 8:"
+    },
+    {
+      "id": "v33_item9_diner_click_riot_ui",
+      "category": "logic",
+      "severity": "high",
+      "title": "Night Diner uses unified parchment dock, sole CelestialDial speed control, click-to-accept orders, and timeout riots",
+      "match": "Item 9:"
     }
   ]
 }

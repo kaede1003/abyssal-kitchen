@@ -83,7 +83,7 @@ class Kit extends RefCounted:
 		c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 	func draw_tiled_strip(c: CanvasItem, path: String, a: Vector2, b: Vector2, thickness: float,
-			tint := Color.WHITE, scroll := 0.0) -> void:
+			tint := Color.WHITE, scroll := 0.0, fade_end := false) -> void:
 		if c == null or thickness <= 0.1:
 			return
 		var delta := b - a
@@ -104,8 +104,9 @@ class Kit extends RefCounted:
 		c.draw_set_transform(a, angle, Vector2.ONE)
 		var pos := 0.0
 		var local_off := fposmod(scroll, seg_len)
+		var max_segs := clampi(ceili(dist / seg_len) + 8, 128, 512)
 		var guard := 0
-		while pos < dist - 0.05 and guard < 128:
+		while pos < dist - 0.05 and guard < max_segs:
 			guard += 1
 			var remain := dist - pos
 			var step := minf(remain, seg_len - local_off)
@@ -113,12 +114,22 @@ class Kit extends RefCounted:
 				local_off = 0.0
 				step = minf(remain, seg_len)
 			var src_x := (local_off / seg_len) * tw
-			var src_w := clampf((step / seg_len) * tw, 0.5, maxf(0.5, tw - src_x))
+			var overlap := 1.5 if pos + step < dist - 0.05 else 0.0
+			var draw_step := step + overlap
+			var src_w := clampf((draw_step / seg_len) * tw, 0.5, maxf(0.5, tw - src_x))
+			var seg_tint := tint
+			var seg_h := thickness
+			if fade_end:
+				var u := (pos + step * 0.5) / maxf(1.0, dist)
+				if u > 0.70:
+					var f := clampf(1.0 - (u - 0.70) / 0.30, 0.0, 1.0)
+					seg_tint.a *= f * f
+					seg_h *= lerpf(0.28, 1.0, f)
 			c.draw_texture_rect_region(
 				t,
-				Rect2(pos, -thickness * 0.5, step, thickness),
+				Rect2(pos, -seg_h * 0.5, draw_step, seg_h),
 				Rect2(src_x, 0.0, src_w, th),
-				tint
+				seg_tint
 			)
 			pos += step
 			local_off = 0.0
@@ -222,7 +233,7 @@ class Kit extends RefCounted:
 			mx = clampi(int(cave.gate.x) + side * 14, -hw + 6, hw - 6)
 		return Vector2i(mx, my)
 
-	func snap_floor(dive, tx: int, ty: int, search_dy := 4) -> Vector2i:
+	func snap_floor(dive, tx: int, ty: int, search_dy := 8) -> Vector2i:
 		var cave = dive.cave
 		var best := Vector2i(tx, ty)
 		var offsets: Array[int] = [0]
@@ -237,6 +248,25 @@ class Kit extends RefCounted:
 			if k in ["air", "water"] and cave.solid(tx, y + 1) and cave.tile(tx, y + 1) != "lava":
 				return Vector2i(tx, y)
 		return best
+
+	func ensure_pedestal(dive, cx: int, cy: int, half_w := 1, depth_rows := 2) -> void:
+		if dive == null or dive.cave == null:
+			return
+		var cave = dive.cave
+		if not cave.protected_pedestals.has(Vector2i(cx, cy)):
+			dig_safe(dive, cx, cy)
+		for dx in range(-half_w, half_w + 1):
+			for dy in range(1, depth_rows + 1):
+				cave.set_pedestal(cx + dx, cy + dy)
+
+	func ensure_ceiling(dive, cx: int, cy: int, half_w := 1) -> void:
+		if dive == null or dive.cave == null:
+			return
+		var cave = dive.cave
+		if not cave.protected_pedestals.has(Vector2i(cx, cy)):
+			dig_safe(dive, cx, cy)
+		for dx in range(-half_w, half_w + 1):
+			cave.set_pedestal(cx + dx, cy - 1)
 
 	func dig_safe(dive, cx: int, cy: int) -> bool:
 		if dive == null or dive.cave == null:

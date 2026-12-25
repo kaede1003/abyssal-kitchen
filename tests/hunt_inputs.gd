@@ -117,7 +117,7 @@ static func run(d, dt: float, supplies := true) -> void:
 				d.jet_held=false
 				sink=true
 			if melee and absf(to.x)>21:steer=signi(roundi(to.x))
-		elif (bank-offset)*signf(bank)>0 and height>15:
+		elif (bank-offset)*signf(bank)>0 and height>15 and not (m.state=="charge" and m.pattern=="quake"):
 			steer=signi(roundi(bank))
 			sink=height>103
 			wind=false

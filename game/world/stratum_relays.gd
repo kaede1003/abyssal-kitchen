@@ -198,6 +198,8 @@ func prepare(dive) -> void:
 			# Ensure immediate 3x2 breathing headroom around the pylon is unobstructed.
 			if cave.solid(chosen.x, chosen.y - 2) or cave.tile(chosen.x, chosen.y - 1) != "air":
 				_ensure_sanctuary_pocket(cave, chosen)
+		for dx in [-1, 0, 1]:
+			cave.set_pedestal(chosen.x + dx, chosen.y + 1)
 		var floor_y := float(chosen.y + 1) * float(dive.TILE)
 		var anchor_pos := Vector2((float(chosen.x) + 0.5) * float(dive.TILE), floor_y - float(dive.FOOT.y))
 		var entry := {

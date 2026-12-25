@@ -57,6 +57,8 @@ var _guard_goal := 0.0
 var _guard_walk_phase := 0.0
 var _guard_facing := 1
 var _guard_moving := false
+var _guard_flash_t := 0.0
+var _guard_target_seat := -1
 var _draw_time: float:
 	get: return t + _fraction
 var _draw_gestures: float:
@@ -71,6 +73,19 @@ var departures: Array[Dictionary] = []
 
 static func _stage_pt(x1120: float, y630: float) -> Vector2:
 	return Vector2(x1120 * (1440.0 / 1120.0), y630 * (810.0 / 630.0) - 86.0)
+
+
+func guest_hit_rect(i: int) -> Rect2:
+	var sx1120 := _seat_x1120(i)
+	var anchor := _stage_pt(sx1120, 456.0) + Vector2(0.0, 14.0)
+	var gh := 108.0
+	var w := 76.0 if decor.amount <= 5 else 64.0
+	return Rect2(roundf(anchor.x - w * 0.5), roundf(anchor.y - gh - 48.0), w, gh + 62.0)
+
+
+func trigger_guard(seat_idx: int) -> void:
+	_guard_flash_t = 1.45
+	_guard_target_seat = seat_idx
 
 
 func _seat_x1120(i: int) -> float:
@@ -161,8 +176,12 @@ func animate(dt: float) -> void:
 	elapsed += dt
 	while not departures.is_empty() and t - departures.front().start > 3.2:
 		departures.pop_front()
+	if _guard_flash_t > 0.0:
+		_guard_flash_t = maxf(0.0, _guard_flash_t - dt)
+		if _guard_flash_t <= 0.0:
+			_guard_target_seat = -1
 	if shift.level("guard") > 0:
-		var target := 0.0
+		var target := 1.0 if _guard_flash_t > 0.0 else 0.0
 		for guest in shift.d.slots:
 			var st := str(guest.get("state", ""))
 			if st == "brawl" or (guest.get("saved", false) and st == "wait"):
@@ -584,6 +603,6 @@ func _draw() -> void:
 			_draw_seated_guest(i, guest, ginfo)
 	# 7. Articulated Live2D Security Guard patrolling, striking with plasma slash VFX & triggering target hit burst
 	_draw_guard(ginfo)
-	# Clean warm walnut bottom border edge seamlessly blending into ticket rail at y=570
-	draw_rect(Rect2(0, 566, 1440, 244), Color("24170e"))
+	# Extend warm starport diner framing cleanly down to y=636 (dock top); warm walnut base sits solely behind/below the dock.
+	draw_rect(Rect2(0, 636, 1440, 174), Color("1e140d"))
 	draw_set_transform_matrix(Transform2D.IDENTITY)

@@ -10,7 +10,73 @@ const SEA := Color("3ccdf6")
 const EMBER := Color("ff6940")
 const TONES := ["ffffff","e2ff72","ff9866","ffc675","fc8871","77eaff","64ffdf","ec9aff",
 	"9adfff","4ebdff","cd9aff","f086d8","7af6b7","70d8ff","ffb056","ff772d","ffba61"]
+const VFX_DIR := "res://game/art/v23/vfx/"
+const MECH_DIR := "res://game/art/v23/mechanisms/"
 static var _glare: GradientTexture2D
+static var _tex_cache: Dictionary = {}
+
+
+static func tex(path: String) -> Texture2D:
+	if _tex_cache.has(path):
+		return _tex_cache[path]
+	var t: Texture2D = null
+	if ResourceLoader.exists(path):
+		var res := ResourceLoader.load(path)
+		if res is Texture2D:
+			t = res
+	if t == null:
+		var img := Image.new()
+		var abs_path := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path) and img.load(abs_path) == OK and not img.is_empty():
+			t = ImageTexture.create_from_image(img)
+	_tex_cache[path] = t
+	return t
+
+
+static func draw_sprite(c: CanvasItem, path: String, p: Vector2, size: Vector2,
+		angle := 0.0, tint := Color.WHITE, pivot_ratio := Vector2(0.5, 0.5)) -> void:
+	var t := tex(path)
+	if t == null or tint.a <= 0.005 or size.x <= 0.1 or size.y <= 0.1:
+		return
+	var off := -size * pivot_ratio
+	if absf(angle) <= 0.001:
+		c.draw_texture_rect(t, Rect2(p + off, size), false, tint)
+	else:
+		c.draw_set_transform_matrix(Transform2D(angle, Vector2.ONE, 0.0, p))
+		c.draw_texture_rect(t, Rect2(off, size), false, tint)
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+static func draw_seg(c: CanvasItem, a: Vector2, b: Vector2, path: String,
+		thickness: float, tint := Color.WHITE) -> void:
+	var t := tex(path)
+	if t == null or tint.a <= 0.005 or thickness <= 0.1:
+		return
+	var delta := b - a
+	var dist := delta.length()
+	var sz := t.get_size()
+	if dist < 1.0 or sz.x <= 0.0 or sz.y <= 0.0:
+		return
+	var mid := (a + b) * 0.5
+	c.draw_set_transform_matrix(Transform2D(delta.angle(), Vector2(dist / sz.x, thickness / sz.y), 0.0, mid))
+	c.draw_texture_rect(t, Rect2(-sz * 0.5, sz), false, tint)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+static func draw_bolt(c: CanvasItem, a: Vector2, b: Vector2, frame: int,
+		width: float, tint := Color.WHITE) -> void:
+	var t := tex(VFX_DIR + "lightning_strike_bolt_%d.png" % posmod(frame, 3))
+	if t == null or tint.a <= 0.005 or width <= 0.1:
+		return
+	var delta := b - a
+	var dist := delta.length()
+	var sz := t.get_size()
+	if dist < 1.0 or sz.x <= 0.0 or sz.y <= 0.0:
+		return
+	var mid := (a + b) * 0.5
+	c.draw_set_transform_matrix(Transform2D(delta.angle() - PI * 0.5, Vector2(width / sz.x, dist / sz.y), 0.0, mid))
+	c.draw_texture_rect(t, Rect2(-sz * 0.5, sz), false, tint)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 static func tint(no: int) -> Color:
@@ -18,6 +84,13 @@ static func tint(no: int) -> Color:
 
 
 static func halo(c: CanvasItem, p: Vector2, radius: float, color: Color, amount: float) -> void:
+	if amount <= 0.005 or radius <= 0.5:
+		return
+	var glow := tex(VFX_DIR + "vfx_loot_orb_glow.png")
+	if glow != null:
+		var sz := Vector2.ONE * radius * 2.0
+		c.draw_texture_rect(glow, Rect2(p - sz * 0.5, sz), false, Color(color.r, color.g, color.b, clampf(amount, 0.0, 1.0)))
+		return
 	if _glare == null:
 		_glare = GradientTexture2D.new()
 		var ramp := Gradient.new()
@@ -33,41 +106,35 @@ static func halo(c: CanvasItem, p: Vector2, radius: float, color: Color, amount:
 
 
 static func dot(c: CanvasItem, p: Vector2, radius: float, color: Color) -> void:
+	if color.a <= 0.005 or radius <= 0.05:
+		return
+	var glow := tex(VFX_DIR + "vfx_loot_orb_glow.png")
+	if glow != null:
+		var d := maxf(2.0, radius * 2.8)
+		c.draw_texture_rect(glow, Rect2(p - Vector2.ONE * d * 0.5, Vector2.ONE * d), false, color)
+		return
 	p = (p*2).round()*0.5
 	c.draw_rect(Rect2(p - Vector2.ONE*radius, Vector2.ONE*radius*2), color)
 
 
 static func glint(c: CanvasItem, p: Vector2, r: float, color: Color) -> void:
-	p = p.round()
-	c.draw_line(p + Vector2.UP*r, p + Vector2.DOWN*r, color, 1.0)
-	c.draw_line(p + Vector2.LEFT*r*0.7, p + Vector2.RIGHT*r*0.7, color, 1.0)
-	dot(c,p,minf(1.6,r*0.33),LIGHT)
+	if r <= 0.2 or color.a <= 0.005:
+		return
+	draw_sprite(c, VFX_DIR + "vfx_impact_starburst.png", p, Vector2.ONE * (r * 3.0), 0.0, color)
+	halo(c, p, r * 1.1, LIGHT, color.a * 0.55)
 
 
 static func gem(c: CanvasItem, p: Vector2, r: float, color: Color, angle := 0.0) -> void:
-	var axis := Vector2.from_angle(angle)*r
-	var up := axis.orthogonal()*1.55
-	var a := p-axis
-	var b := p+axis
-	var d := p-up
-	var e := p+up
-	c.draw_colored_polygon(PackedVector2Array([a,d,b,e]),color.darkened(0.4))
-	c.draw_colored_polygon(PackedVector2Array([a,d,p,e]),color)
-	c.draw_line(a,d,LIGHT,0.9)
-	c.draw_line(p,d,Color("fff2cebd"),0.65)
-	dot(c,p,0.75,LIGHT)
+	if r <= 0.1 or color.a <= 0.005:
+		return
+	halo(c, p, r * 2.6, color, color.a * 0.45)
+	draw_sprite(c, VFX_DIR + "boss_reactor_node_lit.png", p, Vector2.ONE * maxf(4.0, r * 2.8), angle, color.lerp(Color.WHITE, 0.35))
 
 
 static func spark(c: CanvasItem, a: Vector2, b: Vector2, t: float, shade: Color) -> void:
-	var points := PackedVector2Array([a])
-	var v := (b-a).normalized().orthogonal()
-	for i in range(1,6):
-		var amp := sin(floor(t*16.0)+i*2.3)*3.8
-		points.append((a.lerp(b,i/6.0)+v*amp).round())
-	points.append(b)
-	c.draw_polyline(points,Color(shade,0.34),3.5)
-	c.draw_polyline(points,shade,1.35)
-	c.draw_polyline(points,LIGHT,0.52)
+	var frame := posmod(floori(t * 16.0), 3)
+	draw_bolt(c, a, b, frame, clampf(a.distance_to(b) * 0.35, 10.0, 28.0), Color(shade.lerp(Color.WHITE, 0.35), shade.a))
+	draw_seg(c, a, b, MECH_DIR + "s4_arc_seg.png", 8.0, Color(LIGHT, shade.a * 0.55))
 
 
 func _haze(c: CanvasItem, body: Vector2, floor_y: float, _t: float, color: Color, heat: float, no: int, s := {}) -> void:
@@ -181,18 +248,17 @@ func _lashing(c: CanvasItem, b, cam: Vector2, m: Dictionary, time: float) -> voi
 	# Render the exact same articulated chain used by weapon intersection.
 	var ink := tint(b.no)
 	if b.lash.size()<2:return
-	var body:=PackedVector2Array()
-	for joint in b.lash:body.append(joint-cam)
-	var skin:=Color("ff8669") if b.no==1 else Color("83cc58")
-	c.draw_polyline(body,INK,7.)
-	c.draw_polyline(body,skin,4.4)
-	c.draw_polyline(body,skin.lightened(.47),1.25)
+	var seg_path := MECH_DIR + ("s3_beam_seg.png" if b.no == 1 else "s4_arc_seg.png")
+	for i in range(b.lash.size() - 1):
+		var a: Vector2 = b.lash[i] - cam
+		var ep: Vector2 = b.lash[i + 1] - cam
+		draw_seg(c, a, ep, seg_path, 9.0, Color(ink, 0.88))
+		draw_seg(c, a, ep, MECH_DIR + "s3_beam_seg.png", 4.5, Color(LIGHT, 0.72))
 	for i in range(b.lash.size()-1,-1,-1):
 		var joint:Vector2=b.lash[i]-cam
 		if i==5:
-			halo(c,joint,12,ink,0.37)
-			gem(c,joint,4.8,ICE if m.brace else ink,time*2)
+			halo(c,joint,14,ink,0.48)
+			draw_sprite(c, VFX_DIR + "vfx_impact_starburst.png", joint, Vector2.ONE * 18.0, time * 2.0, Color(ICE if m.brace else ink, 0.92))
+			draw_sprite(c, VFX_DIR + "boss_reactor_node_lit.png", joint, Vector2.ONE * 11.0, time * 2.0, ICE if m.brace else ink.lerp(Color.WHITE, 0.3))
 		else:
-			dot(c,joint,2.9,INK)
-			dot(c,joint,2,ink.darkened(0.26))
-			dot(c,joint-Vector2.ONE,0.65,LIGHT)
+			draw_sprite(c, VFX_DIR + "boss_reactor_node_lit.png", joint, Vector2.ONE * 6.5, time + i, ink.lerp(Color.WHITE, 0.2))

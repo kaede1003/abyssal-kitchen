@@ -46,7 +46,33 @@ static func populate(f)->void:
 		# Keep its arena, move to the nearest breathable opening.
 		if f.dive.cave.solid(at.x,at.y):
 			at=f.dive.tile_at(f.dive._nearest_gap(at,Vector2(8,8)))
+		if not _is_clear(f,at):
+			at=_relocate(f,at)
 		spawn(f,depth,at)
+
+
+static func _is_clear(f,cell:Vector2i)->bool:
+	if Vector2(cell).distance_to(Vector2(f.dive.cave.vault))<14.0:
+		return false
+	for m in f.mobs:
+		if int(m.get("elite",0))>0 or bool(m.get("midboss",false)) or str(m.get("kind","")) in ["tortoise","jelly","chronomoth","arachnid"]:
+			var mc:Vector2i=f.dive.tile_at(m.p)
+			if Vector2(cell).distance_to(Vector2(mc))<14.0:
+				return false
+	return true
+
+
+static func _relocate(f,origin:Vector2i)->Vector2i:
+	var cave=f.dive.cave
+	for r in range(14,34,2):
+		for k in range(16):
+			var ang:=float(k)*TAU/16.0
+			var cx:=clampi(origin.x+roundi(cos(ang)*r),-cave.half_width+6,cave.half_width-6)
+			var cy:=clampi(origin.y+roundi(sin(ang)*r),6,cave.depth-8)
+			var c:=Vector2i(cx,cy)
+			if not cave.solid(c.x,c.y) and _is_clear(f,c):
+				return c
+	return origin
 
 
 static func spawn(f,depth:int,at:Vector2i)->Dictionary:
@@ -188,16 +214,13 @@ static func warning(f,c:CanvasItem,m:Dictionary,t:float)->void:
 	for line in lanes(f,m):
 		var a:Vector2=line[0]-cam
 		var b:Vector2=line[1]-cam
-		var dir:=a.direction_to(b)
-		var side:=dir.orthogonal()
 		var width:float=line[2]
 		if a.distance_to(b)<0.5:continue
 		var fade:=1.0-u
-		c.draw_line(a,b,Color(tint,0.34*fade),width*2)
-		c.draw_line(a,b,Color(WHITE,fade),3.5)
-		for i in 9:
-			var p:=a.lerp(b,i/8.0)
-			Art.gem(c,p+side*(sin(i*2.3)*width*u),3.2*fade+0.1,tint,dir.angle())
+		Art.draw_seg(c,a,b,Art.MECH_DIR+"s3_beam_seg.png",width*2.2,Color(tint,0.52*fade))
+		Art.draw_seg(c,a,b,Art.MECH_DIR+"s3_beam_seg.png",maxf(6.0,width*0.75),Color(WHITE,0.88*fade))
+		Art.draw_sprite(c,Art.VFX_DIR+"vfx_impact_starburst.png",a,Vector2.ONE*(width*2.2*fade+8.0),t*6.0,Color(tint,fade))
+		Art.draw_sprite(c,Art.VFX_DIR+"vfx_impact_starburst.png",b,Vector2.ONE*(width*2.4*fade+10.0),-t*6.0,Color(WHITE,fade))
 
 
 static func crest(c:CanvasItem, p:Vector2, t:float, m:Dictionary)->void:
@@ -206,10 +229,6 @@ static func crest(c:CanvasItem, p:Vector2, t:float, m:Dictionary)->void:
 	var head_lift := 56.0 if m.kind == "crab" else (62.0 if m.kind == "mole" else 64.0)
 	var at:=p-Vector2(0,head_lift)
 	var tone:=Color(HOMES[m.elite][3])
-	var top:=at+Vector2(0,-8+1.1*sin(t*3))
-	var crown:=PackedVector2Array([top+Vector2(-5,2),top+Vector2(-7,-4),top+Vector2(-3,-2),top+Vector2(0,-7),top+Vector2(3,-2),top+Vector2(7,-4),top+Vector2(5,2)])
-	Art.halo(c,top,13,tone,0.37)
-	c.draw_polyline(crown,INK,2.5)
-	c.draw_colored_polygon(crown,HONEY)
-	c.draw_line(top+Vector2(-5,2),top+Vector2(5,2),WHITE,1.1)
-	Art.gem(c,top,1.5,tone)
+	var top:=at+Vector2(0,-9+1.1*sin(t*3))
+	Art.halo(c,top,14,tone,0.42)
+	Art.draw_sprite(c,Art.VFX_DIR+"vfx_elite_crown.png",top,Vector2(21.0,14.0),0.0,Color.WHITE.lerp(tone,0.18))

@@ -59,6 +59,7 @@ var _grid := PackedStringArray()
 var _holes: Dictionary
 var _gardens: Dictionary
 var _nurseries: Array[Vector2i] = []
+var protected_pedestals: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 var _art: RefCounted
 
@@ -131,6 +132,7 @@ func _setup_prepare(planet_seed: int, planet_biome: int, local_day: int, state: 
 	_world = state
 	_holes = state.get("tunnels", {})
 	_gardens = {}
+	protected_pedestals.clear()
 	_art = null
 	var layout: Dictionary = state.get("continent", {})
 	continental = int(layout.get("version", 0)) == 1
@@ -281,7 +283,33 @@ func solid(x: int, y: int) -> bool:
 	return tile(x, y) not in PASSABLE
 
 
+func set_pedestal(x: int, y: int, kind: String = "dense") -> void:
+	if absi(x) > half_width or y < 1 or y >= depth:
+		return
+	var idx := y * width + half_width + x
+	var cell := Vector2i(x, y)
+	protected_pedestals[cell] = true
+	var cur := _grid[idx]
+	if cur == "bedrock" or cur == "gate":
+		return
+	# cavern_art.gd skips standalone site_* tiles, so default site_wall requests to dense plinth stone.
+	var solid_kind := "dense" if (kind.is_empty() or kind.begins_with("site_") or kind in PASSABLE) else kind
+	_grid[idx] = solid_kind
+	_holes.erase(str(idx))
+	if volume != null:
+		volume.place(idx)
+	if physics != null:
+		physics.liquid.erase(idx)
+		physics.falling.erase(idx)
+		physics._awake.erase(idx)
+		physics.placed.erase(idx)
+		physics.mount[idx] = true
+	_changed(idx)
+
+
 func hardness(x: int, y: int) -> float:
+	if protected_pedestals.has(Vector2i(x, y)):
+		return -1.0
 	var kind:=tile(x,y)
 	var base:float=DRILL_TIME.get(kind,-1.0)
 	if not continental or kind not in ["rock","stone","obsidian","dense","ore","crystal","chip","relic"]:
@@ -300,7 +328,7 @@ func hardness(x: int, y: int) -> float:
 
 
 func dig(x: int, y: int) -> void:
-	if hardness(x, y) < 0:
+	if protected_pedestals.has(Vector2i(x, y)) or hardness(x, y) < 0:
 		return
 	var index := y * width + half_width + x
 	if continental and (_grid[index] in ["icicle","spire"] or (_grid[index]=="crystal" and y>35)):
@@ -323,6 +351,8 @@ func _changed(index: int) -> void:
 
 
 func can_break_support(x: int, y: int) -> bool:
+	if protected_pedestals.has(Vector2i(x, y)):
+		return false
 	return y > 0 and y < depth and absi(x) < half_width and tile(x, y) in ["rock", "dense"]
 
 

@@ -61,6 +61,18 @@ static func fire(f,m:Dictionary)->void:
 		d.view.ring(base,GOLD,27,.24)
 	m.faults=live
 	if live.is_empty():return
+	var world=d.cave
+	for cell in live:
+		var cx:=int(cell[0])
+		var cy:=int(cell[1])
+		var base:=Vector2(cx*20+10,cy*20)
+		var in_vault_floor:bool=cy>=world.vault.y and absi(cx-world.vault.x)<=10
+		if not in_vault_floor and cx>-world.half_width and cx<world.half_width and cy>1 and cy<world.depth:
+			var kind:String=world.tile(cx,cy)
+			if kind in ["rock","stone","sand"] and world.hardness(cx,cy)>=0.0:
+				world.dig(cx,cy)
+				if d.view!=null and d.view.has_method("spawn_rock_debris"):
+					d.view.spawn_rock_debris(base,kind,5)
 	d.view.quake(4.7)
 	Voice.play(14,"attack",m.target,d.actor)
 	if hit and not m.brace:d.hurt(roundf(24*f._difficulty*m.damage_scale),m.target,"断层地刺")

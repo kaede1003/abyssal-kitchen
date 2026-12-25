@@ -40,9 +40,8 @@ static func _sweep(c:CanvasItem,b,m:Dictionary,r:Dictionary,cam:Vector2,t:float,
 		past.clock=r.clock-j*.014
 		var p:=_edge(b,m,past,t-j*.014,far)-cam
 		if last.distance_squared_to(p)>.35:
-			c.draw_line(last,p,Color(tone,.29*w),8.*w)
-			c.draw_line(last,p,Color(tone,.91*w),3.7*w)
-			c.draw_line(last,p,Color(Stage.LIGHT,w),1.43*w)
+			Stage.draw_seg(c,last,p,Stage.MECH_DIR+"s3_beam_seg.png",maxf(4.0,14.0*w),Color(tone,0.72*w))
+			Stage.draw_seg(c,last,p,Stage.MECH_DIR+"s3_beam_seg.png",maxf(2.0,6.0*w),Color(Stage.LIGHT,0.85*w))
 		last=p
 
 
@@ -61,34 +60,31 @@ static func _discharge(c:CanvasItem,n:int,a:Vector2,end:Vector2,t:float,age:floa
 			Stage.spark(c,start,stop,t,Color(tone,fade))
 			Stage.spark(c,start+side*3.,stop,t+.21,Color("a296ff",fade))
 		1,6,9:
+			Stage.draw_seg(c,start,stop,Stage.MECH_DIR+"s3_beam_seg.png",18.0*fade+4.0,Color(tone,fade*0.85))
+			Stage.draw_seg(c,start,stop,Stage.MECH_DIR+"s3_beam_seg.png",8.0*fade+2.0,Color(Stage.LIGHT,fade*0.8))
 			for j in 3:
-				var last:=start
-				for k in range(1,11):
-					var v:=k*.1
-					var p:=start.lerp(stop,v)+side*float(j-1)*sin(9.*v+t*24.)*4.*sin(v*PI)
-					c.draw_line(last,p,Color(tone,fade*.55),4.7)
-					c.draw_line(last,p,Color(Stage.LIGHT,fade*.76),1.35)
-					last=p
+				var p:=start.lerp(stop,0.25+j*0.25)+side*sin(j*2.4+t*14.0)*5.0
+				Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_smoke_cloud_%d.png"%(j%3),p,Vector2.ONE*(16.0+6.0*fade),t*2.0+j,Color(tone,fade*0.5))
 		5,10:
-			for j in range(5):
-				var point:=start.lerp(stop,1.-j*.19)+side*sin(j*2.+t*13.)*3.
-				Stage.gem(c,point,3.6-j*.32,tone,t*5.+j)
-				c.draw_line(point-dir*11.,point,Color(tone,.75*fade),1.56)
+			Stage.draw_seg(c,start,stop,Stage.MECH_DIR+"s3_beam_seg.png",12.0*fade+3.0,Color(tone,fade*0.72))
+			for j in range(4):
+				var point:=start.lerp(stop,1.-j*.24)+side*sin(j*2.+t*13.)*3.
+				Stage.gem(c,point,maxf(2.4,4.2-j*.4),Color(tone,fade),t*5.+j)
 		15:
-			for j in range(7):
-				var u0:=float(j)/7.
+			Stage.draw_seg(c,start,stop,Stage.MECH_DIR+"s3_beam_seg.png",16.0*fade+4.0,Color(tone,fade*0.82))
+			for j in range(5):
+				var u0:=float(j)/5.
 				var chip:=start.lerp(stop,u0)+side*5.*sin(11.*u0+t*19.)*sin(u0*PI)
-				c.draw_line(chip,chip+dir*7.,Color(tone,.74*fade),6.*fade)
-				c.draw_line(chip,chip+dir*7.,Color("ffdf6d",fade),2.*fade)
+				Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_rock_shard_%d.png"%(j%3),chip,Vector2.ONE*(10.0*fade+3.0),dir.angle()+t*6.0+j,Color(Color("ffdf6d"),fade))
 		16:
 			for j in 3:
 				var p:=start.lerp(stop,1.-j*.28)
-				c.draw_arc(p,6.+j*3.,dir.angle()-1.,dir.angle()+1.,14,Color(tone,fade),1.45)
+				Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_shockwave_ring.png",p,Vector2.ONE*(16.+j*8.),dir.angle(),Color(tone,fade))
 		_:
 			if age>=0.:
-				c.draw_line(start,stop,Color(tone,.46*fade),5.8)
-				c.draw_line(start,stop,Color(Stage.LIGHT,fade),1.24)
-	Stage.halo(c,stop,11.,tone,.54*fade)
+				Stage.draw_seg(c,start,stop,Stage.MECH_DIR+"s3_beam_seg.png",14.0*fade+4.0,Color(tone,fade*0.78))
+				Stage.draw_seg(c,start,stop,Stage.MECH_DIR+"s3_beam_seg.png",5.0*fade+2.0,Color(Stage.LIGHT,fade))
+	Stage.halo(c,stop,13.,tone,.54*fade)
 
 
 static func _chips(c:CanvasItem,r:Dictionary,cam:Vector2,tone:Color)->void:
@@ -103,18 +99,9 @@ static func _chips(c:CanvasItem,r:Dictionary,cam:Vector2,tone:Color)->void:
 		var tint:=Color("a6744f") if piece[2] not in ["crystal","ore","stone","icicle"] else Color("6796af")
 		var dir:Vector2=outward.rotated(sin(seed)*1.25)
 		var at:=p+dir*(14.+sin(seed*3.)*11.)*u+Vector2(0.,-28.*u+36.*u*u)
-		var arm:=Vector2.from_angle(seed+u*signf(dir.x)*5.)*(4.4+sin(seed))*(1.-u*u)
-		# At expiry the rotating chip contracts to a point. Use a fading
-		# pixel below raster size, before the four vertices coincide.
-		if arm.length_squared()<.36:
-			Stage.dot(c,at,.53,Color(tint,arm.length()/.6))
-			continue
-		var h:=arm.orthogonal()
-		var rock:=PackedVector2Array([at-arm,at+h*.88-arm*.43,at+arm,at-h*.6])
-		c.draw_colored_polygon(rock,tint.darkened(.35))
-		c.draw_colored_polygon(PackedVector2Array([rock[0],rock[1],rock[2]]),tint.lerp(tone,.24))
-		c.draw_line(rock[1],rock[2],Color(Stage.LIGHT,1.-u),.84)
-		if age<.088:Stage.halo(c,p,15.,tone,.41*(1.-age/.088))
+		var sz:=maxf(4.0,(12.0+2.5*sin(seed))*(1.-u*0.65))
+		Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_rock_shard_%d.png"%posmod(int(piece[0])+int(piece[1]),3),at,Vector2.ONE*sz,seed+u*signf(dir.x)*6.,Color(tint.lerp(tone,.24),1.-u))
+		if age<.088:Stage.halo(c,p,15.,tone,.45*(1.-age/.088))
 
 
 static func _flash(c:CanvasItem,p:Vector2,tone:Color,age:float,angle:float)->void:
@@ -122,15 +109,9 @@ static func _flash(c:CanvasItem,p:Vector2,tone:Color,age:float,angle:float)->voi
 	if fade<.012:return
 	Stage.halo(c,p,35.,tone,.88*fade)
 	if not Game.settings.get("motion",true):return
-	for j in 11:
-		var dir:=Vector2.from_angle(j*TAU/11.+.16*sin(j*7.)+angle)
-		var length:float=(17.+8.*cos(j*2.3))*(1.+age*3.)
-		var tip:=p+dir*length
-		var edge:=dir.orthogonal()*(1.+j%3*.5)*fade
-		var origin:=p+dir*(length*.85*(1.-fade))
-		c.draw_colored_polygon(PackedVector2Array([origin,origin+edge+dir*2.,tip,origin-edge+dir*2.]),Color(tone,fade))
-		c.draw_line(origin,origin.lerp(tip,.63),Color(Stage.LIGHT,fade),1.18)
-	Stage.glint(c,p,8.*fade,Stage.LIGHT)
+	Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_shockwave_ring.png",p,Vector2.ONE*(28.0+52.0*(1.0-fade)),angle,Color(tone,fade*0.86))
+	Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_impact_starburst.png",p,Vector2.ONE*(36.0+24.0*(1.0-fade)),angle+age*5.0,Color(tone.lerp(Stage.LIGHT,0.4),fade))
+	Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_impact_starburst.png",p,Vector2.ONE*(22.0*fade),angle-age*4.0,Color(Stage.LIGHT,fade))
 
 
 static func draw(f,c:CanvasItem,cam:Vector2,t:float)->void:

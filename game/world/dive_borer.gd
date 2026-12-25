@@ -10,28 +10,31 @@ const FIRE := Color("fe652b")
 const CORE := Color("ffe9ab")
 const ICE := Color("69fff7")
 const SHALE := Color("986f66")
-const PITCH := 5.0
-const HISTORY := 88
+const PITCH := 4.0
+const HISTORY := 240
 
 
 static func awake(f) -> bool:
 	var m:Dictionary = f.guardian
 	if m.is_empty() or not m.get("roving",false):return false
-	# Once awake the chamber ceases to be a combat boundary. A full retreat
-	# above the deep biome leaves the guardian dormant and keeps its injuries.
-	return f.dive.actor.y >= (f.dive.cave.ceiling-15)*20.0
+	if m.p.distance_to(f.dive.actor) <= 420.0:
+		return true
+	var cell:Vector2i = f.dive.tile_at(f.dive.actor)
+	var gate:Vector2i = f.dive.cave.gate
+	var vault:Vector2i = f.dive.cave.vault
+	return absi(cell.x - gate.x) <= 18 and cell.y >= gate.y - 6 and cell.y <= vault.y + 6
 
 
 # A turn is a forward lead followed by a semicircle. Its centre, radius
 # and signed heading survive saves. Only after the whole head has passed
 # the tangent do we lock on for the next pass. The pilot can cross either
 # door while turning without flipping the worm over its own trail.
-const CUT := ["dense","rock","stone","sand","spire","icicle","obsidian"]
+const CUT := ["dense","rock","stone","sand","spire","icicle","obsidian","ore","crystal","cap","spice"]
 
 
 static func _free(d,p:Vector2)->bool:
 	var cell:Vector2i=d.tile_at(p)
-	return not d.cave.solid(cell.x,cell.y) or d.cave.tile(cell.x,cell.y) in CUT
+	return not d.cave.solid(cell.x,cell.y) or (d.cave.tile(cell.x,cell.y) in CUT and d.cave.hardness(cell.x,cell.y)>=0.0)
 
 
 static func _turn_point(m:Dictionary,u:float)->Vector2:
@@ -62,28 +65,30 @@ static func _turn(f,m:Dictionary)->void:
 	var low:=floor_y-14.0
 	var high:=roof+14.0
 	if entry.y<roof or entry.y>floor_y:
-		low=minf(d.cave.depth*d.TILE-22,entry.y+116.0)
-		high=maxf(28,entry.y-116.0)
+		low=minf(d.cave.depth*d.TILE-22,entry.y+192.0)
+		high=maxf(28,entry.y-192.0)
 	var offset:float=low-entry.y if entry.y<(low+high)*.5 else high-entry.y
-	var radius:=clampf(absf(offset)*.5,30,57)
+	var radius:=clampf(absf(offset)*.5,30.0,96.0)
 	m.pattern="bore"
 	m.state="turn"
 	m.loop_phase=0.0
 	m.brace=false
 	m.turn_x=entry.x
 	m.turn_y=entry.y
-	# Prefer the broadest loop. Shorten the forward lead before reaching a
-	# seam of permanent rock. The return trip is on the other bank.
+	# Prefer sweeping majestic arcs like Terraria's worm bosses. Shorten the forward lead before
+	# reaching permanent rock. The return trip is on the opposite bank.
 	var lead:=clampf((d.actor.x-entry.x)*sign_x+_reach(m)+14.,10,420)
 	var viable:=false
 	var best_length:=-1.0
 	var best_x:=entry.x
 	var best_y:=signf(offset)*radius
-	# A clear arc alone is not enough. A deposit at its exit can leave a
-	# short pocket where the head would immediately meet its trailing body.
-	# Reserve a complete return leg, including the drill nose.
-	for r in [radius,40.0,34.0,27.0]:
-		m.bend_y=signf(offset)*minf(r,radius)
+	var radii:Array[float]=[]
+	for cand in [radius,84.0,68.0,52.0,40.0,34.0,27.0]:
+		var cr:=minf(cand,radius)
+		if radii.is_empty() or absf(cr-radii[-1])>1.0:
+			radii.append(cr)
+	for r in radii:
+		m.bend_y=signf(offset)*r
 		var length:=lead
 		while length>=0:
 			m.bend_x=entry.x+sign_x*length
@@ -111,7 +116,7 @@ static func _turn(f,m:Dictionary)->void:
 	m.target=_turn_point(m,1.0)
 	m.anchor_x=m.bend_x
 	m.anchor_y=m.target.y
-	m.duration=clampf((absf(m.turn_x-m.bend_x)+PI*absf(m.bend_y))/286.0,.55,1.72)
+	m.duration=clampf((absf(m.turn_x-m.bend_x)+PI*absf(m.bend_y))/286.0,.68,1.95)
 	m.timer=m.duration
 
 
@@ -216,16 +221,20 @@ static func start(f,m:Dictionary)->void:
 
 
 static func _feed(m:Dictionary,q:Vector2)->void:
+	if not m.has("track") or not (m.track is Array) or m.track.is_empty():
+		m.track=[[q.x,q.y]]
+		return
 	var xy:Array=m.track.back()
 	var p:=Vector2(xy[0],xy[1])
+	if p.distance_squared_to(q)<PITCH*PITCH:return
 	while p.distance_squared_to(q)>=PITCH*PITCH:
 		p=p.move_toward(q,PITCH)
 		m.track.append([p.x,p.y])
 		if m.track.size()>HISTORY:m.track.pop_front()
 
 
-# Away from the vault the drill swims in existing tunnels. The head and
-# beam both stop at intact terrain. Neither can open doors or mine ore.
+# Away from the vault the drill can burrow cleanly through CUT terrain tiles
+# during its committed bore pass while preserving protected structures.
 static func field_lock(f,m:Dictionary)->void:
 	var d=f.dive
 	m.round+=1
@@ -244,7 +253,7 @@ static func field_lock(f,m:Dictionary)->void:
 		m.target=m.p
 		for i in range(3,176,3):
 			var q:Vector2=m.p+dir*i
-			if not f._free(q) or not d.rope.clear(m.target,q,Vector2(6,7)):break
+			if not _free(d,q):break
 			m.target=q
 			if i>=m.p.distance_to(goal)+52.:break
 		Counter.begin(m,14)
@@ -255,6 +264,8 @@ static func field_lock(f,m:Dictionary)->void:
 static func field_step(f,m:Dictionary,dt:float)->void:
 	var d=f.dive
 	Cascade.update(f,m,dt)
+	m.bore_impact=maxf(0.,float(m.get("bore_impact",0.))-dt)
+	m.bore_sparks=maxf(0.,float(m.get("bore_sparks",0.))-dt)
 	m.timer=maxf(0.,m.timer-dt)
 	if m.state=="charge":
 		if m.timer>0.:return
@@ -275,7 +286,7 @@ static func field_step(f,m:Dictionary,dt:float)->void:
 	if m.pattern=="bore":
 		var before:Vector2=m.p
 		var q:=route(m,1.-m.timer/m.duration)
-		if not f._free(q) or not d.rope.clear(before,q,Vector2(6,7)):
+		if not _quarry(f,m,q):
 			m.timer=0.
 		else:
 			m.p=q
@@ -293,19 +304,22 @@ static func _quarry(f,m:Dictionary,position:Vector2)->bool:
 	var d=f.dive
 	var world=d.cave
 	var cell:Vector2i=d.tile_at(position)
-	# Keep the seal, permanent stone, special sites, and treasure intact.
+	# Keep the seal, permanent stone, protected pedestals, special sites, and treasure intact.
 	# The cut goes through the exact same volume and support solver as a drill.
-	for y in range(cell.y-1,cell.y+2):
-		for x in range(cell.x-1,cell.x+2):
+	for y in range(cell.y-2,cell.y+3):
+		for x in range(cell.x-2,cell.x+3):
 			var p:=Vector2(x*20+10,y*20+10)
-			if p.distance_squared_to(position)>24.0*24.0:continue
+			if p.distance_squared_to(position)>28.0*28.0:continue
 			if x<=-world.half_width or x>=world.half_width or y<=1 or y>=world.depth:continue
-			if world.tile(x,y) not in CUT:continue
+			var kind:String=world.tile(x,y)
+			if kind not in CUT or world.hardness(x,y)<0.0:continue
 			world.dig(x,y)
 			if absf(d.actor.x-p.x)<280 and absf(d.actor.y-p.y)<186:
+				if d.view!=null and d.view.has_method("spawn_rock_debris"):
+					d.view.spawn_rock_debris(p,kind,5)
 				d.view.burst(p,SHALE,7,86.0)
 				d.view.burst(p,CORE,3,66.0)
-				if m.bore_sparks<=0:
+				if float(m.get("bore_sparks",0.0))<=0:
 					m.bore_sparks=0.11
 					Voice.rock(14,p,d.actor)
 					d.view.quake(1.6)
@@ -439,26 +453,32 @@ static func tick(f,m:Dictionary,dt:float)->void:
 
 static func draw(c:CanvasItem,w,m:Dictionary,cam:Vector2,t:float)->void:
 	if m.pattern!="bore":return
+	const Stage=preload("res://game/world/warden_stage.gd")
 	Cascade.paint(c,m,cam,t)
 	var head:Vector2=m.p-cam
 	var axis:=Vector2.from_angle(m.tilt)
 	var tip:Vector2=w.tip-cam
 	var normal:=axis.orthogonal()
 	if m.state=="strike":
-		var impact:=clampf(float(m.bore_impact)/.13,0.0,1.0)
-		for j in 19:
-			var side:int=1 if j%2 else -1
-			var u:=fposmod(t*4.0+0.1471*j,1.0)
-			var p:=tip-axis*(11+u*93)+normal*side*(5+u*(8+j*.9))
-			var skew:=axis*(6+21*(1.0-u))
-			c.draw_line(p-skew,p,Color(FIRE,.65*(1.0-u)),2.5)
-			c.draw_line(p-skew*.68,p,Color(CORE,.93*(1.0-u)),1.0)
+		var impact:=clampf(float(m.get("bore_impact",0.0))/.13,0.0,1.0)
+		var pulse:=0.92+0.12*sin(t*28.0)
+		# Rotating/pulsing formal shockcone aligned along drill tip axis (+X).
+		var cone_sz:=Vector2(86.0+impact*22.0,68.0+impact*16.0)*pulse
+		Stage.draw_sprite(c,Stage.VFX_DIR+"boss_drill_shockcone.png",tip-axis*28.0,cone_sz,axis.angle(),Color(1.0,0.92,0.82,0.88))
+		# Expanding shockwave rings drifting behind the drill head.
 		for k in 3:
-			var p:=head+axis*(28-k*19)
-			var radius:=24.0+fposmod(t*82.0+k*7,19)
-			var left:=axis.angle()-.95
-			c.draw_arc(p,radius,left,left+1.9,23,Color(FIRE,.53),2.1)
-			c.draw_arc(p,radius,left+.3,left+1.6,23,Color(CORE,.92),1.0)
-		c.draw_circle(tip,16+impact*9,Color(FIRE,.09+impact*.11))
-		c.draw_circle(tip,8+impact*5,Color(CORE,.32))
-		c.draw_circle(tip,2.5+impact*3,CORE)
+			var u:=fposmod(t*2.6+float(k)*0.33,1.0)
+			var rp:=head-axis*(u*44.0-12.0)
+			var rs:=26.0+u*56.0
+			Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_shockwave_ring.png",rp,Vector2(rs*0.58,rs),axis.angle(),Color(FIRE.lerp(CORE,1.0-u),0.72*(1.0-u)))
+		# Billowing smoke clouds & flying rock shard sparks along slipstream.
+		for j in 6:
+			var u:=fposmod(t*3.1+float(j)*0.17,1.0)
+			var side:float=1.0 if j%2==0 else -1.0
+			var sp:=tip-axis*(18.0+u*82.0)+normal*side*(10.0+u*(12.0+float(j)*2.2))
+			var s_sz:=Vector2.ONE*(18.0+u*26.0)
+			Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_smoke_cloud_%d.png"%(j%3),sp,s_sz,t*2.0+j,Color(SHALE.lerp(FIRE,0.35*(1.0-u)),0.52*(1.0-u)))
+			if j%2==0:
+				Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_rock_shard_%d.png"%(j%3),sp,Vector2.ONE*(11.0-u*4.0),t*11.0+j,Color(CORE.lerp(SHALE,u),0.9*(1.0-u)))
+		Stage.halo(c,tip,22.0+impact*14.0,FIRE,0.48+impact*0.24)
+		Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_impact_starburst.png",tip,Vector2.ONE*(28.0+impact*20.0),t*9.0,Color(CORE,0.92))

@@ -51,8 +51,9 @@ func setup(dive, kit) -> void:
 	for i in VALVE_COORDS.size():
 		var raw: Vector2i = VALVE_COORDS[i]
 		var mapped: Vector2i = kit.map_cell(dive.cave, raw.x, raw.y)
-		var cell: Vector2i = kit.snap_floor(dive, mapped.x, mapped.y, 4)
+		var cell: Vector2i = kit.snap_floor(dive, mapped.x, mapped.y, 8)
 		kit.carve_pocket(dive, cell.x, cell.y, 2, 2, 0)
+		kit.ensure_pedestal(dive, cell.x, cell.y, 1, 2)
 		var center: Vector2 = dive.center_of(cell)
 		valves.append({
 			"id": i,
@@ -85,9 +86,10 @@ func setup(dive, kit) -> void:
 		var raw_v: Vector2i = spec[0]
 		var dir: int = int(spec[1])
 		var mapped_v: Vector2i = kit.map_cell(dive.cave, raw_v.x, raw_v.y)
-		var v_cell: Vector2i = kit.snap_floor(dive, mapped_v.x, mapped_v.y, 4)
+		var v_cell: Vector2i = kit.snap_floor(dive, mapped_v.x, mapped_v.y, 8)
 		# Carve open tunnel along jet nozzle so the water current flows cleanly.
 		kit.carve_pocket(dive, v_cell.x + dir * 2, v_cell.y, 3, 1, 0)
+		kit.ensure_pedestal(dive, v_cell.x, v_cell.y, 1, 2)
 		var vc: Vector2 = dive.center_of(v_cell)
 		vents.append({
 			"id": i,

@@ -10,42 +10,31 @@ const WHITE:=Color("fff8dc")
 const DARK:=Color("150e29")
 
 
+const Stage=preload("res://game/world/warden_stage.gd")
+
+
 static func _spark(c:CanvasItem,p:Vector2,r:float,tint:Color)->void:
-	c.draw_rect(Rect2((p-Vector2(r,.65)).round(),Vector2(2*r,1.3)),tint)
-	c.draw_rect(Rect2((p-Vector2(.65,r)).round(),Vector2(1.3,2*r)),tint)
-	c.draw_rect(Rect2(p-Vector2.ONE,Vector2(1.75,1.75)),WHITE)
+	Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_impact_starburst.png",p,Vector2.ONE*maxf(6.0,r*4.2),0.0,tint)
 
 
-static func _diamond(c:CanvasItem,p:Vector2,tint:Color,r:float)->void:
-	for i in 2:
-		var v:=(r-i*1.45)*Vector2(.82,1.)
-		c.draw_colored_polygon(PackedVector2Array([p-Vector2(v.x,0),p-Vector2(0,v.y),p+Vector2(v.x,0),p+Vector2(0,v.y)]),DARK if not i else tint)
-	c.draw_colored_polygon(PackedVector2Array([p-Vector2((r-2)*.82,0),p-Vector2(0,r-2),p+Vector2(0,r*.44)]),WHITE)
-	c.draw_line(p+Vector2(0,r*.58),p+Vector2(r*.47,0),tint.darkened(.44),.9)
+static func _diamond(c:CanvasItem,p:Vector2,tint:Color,r:float,dim:=false)->void:
+	var path:=Stage.VFX_DIR+("boss_reactor_node_dim.png" if dim else "boss_reactor_node_lit.png")
+	Stage.halo(c,p,r*2.4,tint,0.46)
+	Stage.draw_sprite(c,path,p,Vector2.ONE*maxf(8.0,r*2.8),0.0,tint.lerp(Color.WHITE,0.35))
 
 
 static func seal(c:CanvasItem,p:Vector2,t:float,i:int)->void:
 	var tint:Color=COL[i]
 	p.y+=sin(t*2.5)
-	Art.glow(c,p,18,tint,.56)
-	c.draw_circle(p,9,DARK)
-	c.draw_arc(p,8.,0,TAU,12,GOLD,1.2)
-	for side in [-1,1]:
-		var cut:=Vector2(2.6*side,-3.7)
-		c.draw_line(p+cut,p+Vector2(4*side,1.7),tint,1.6)
-		c.draw_line(p+cut,p+Vector2(.3*side,-1),tint,1.6)
-		c.draw_line(p+Vector2(3*side,2),p+Vector2(0,4),tint,1.4)
-		c.draw_line(p+Vector2(9*side,1),p+Vector2(12*side,-2),GOLD,1.2)
-	_diamond(c,p,tint,3.7)
+	Art.glow(c,p,20,tint,.56)
+	Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_shockwave_ring.png",p,Vector2.ONE*(24.0+3.0*sin(t*3.2)),t*0.8,Color(GOLD,0.68))
+	_diamond(c,p,tint,6.2,false)
+	Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_impact_starburst.png",p,Vector2.ONE*(14.0+3.0*sin(t*6.0)),t*1.2,Color(WHITE,0.52))
 
 
 static func _ring(c:CanvasItem,p:Vector2,r:float,t:float,k:float,base:Color)->void:
-	c.draw_arc(p,r,0,TAU,96,Color(base,.18),4.3)
-	c.draw_arc(p,r,0,TAU,96,Color(base,.56),1.)
-	c.draw_arc(p,r,-PI*.5,TAU*maxf(.001,k)-PI*.5,96,base,1.55)
-	for j in 24:
-		var ray:=Vector2.from_angle(j*TAU/24.+t*.32)
-		c.draw_line(p+ray*(r-1.8),p+ray*(r+1.8),WHITE if j%6==0 else base,.91)
+	Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_shockwave_ring.png",p,Vector2.ONE*r*2.2,t*0.65,Color(base,0.38+0.42*k))
+	Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_shockwave_ring.png",p,Vector2.ONE*r*(1.6+0.4*k),-t*1.1,Color(WHITE,0.28*k))
 
 
 static func _ram(c:CanvasItem,m:Dictionary,p:Vector2,t:float,k:float)->void:
@@ -56,12 +45,13 @@ static func _ram(c:CanvasItem,m:Dictionary,p:Vector2,t:float,k:float)->void:
 			var tip:=crown+Vector2(m.facing*(3.+i),5.-fposmod(13.*t+i*4.,11.))
 			_spark(c,tip,1.7*k,GOLD)
 	elif m.phase=="rush":
-		for i in 8:
-			var q:=p+Vector2((-5-i%3)*m.facing,(i-3.5)*2.5)
-			c.draw_line(q,q+Vector2(-m.facing*(23+8*sin(t*30+i)),0),Color(COL[0],.69),1.15)
-		for i in 9:
+		for i in 3:
+			var y_off:float=(float(i)-1.0)*7.0
+			var tail:=p+Vector2(-m.facing*(32.0+8.0*sin(t*24.0+i)),y_off)
+			Stage.draw_seg(c,tail,p+Vector2(-m.facing*4.0,y_off),Stage.MECH_DIR+"s3_beam_seg.png",9.0,Color(COL[0],0.68))
+		for i in 5:
 			var age:=fposmod(i*.39+t*4,1.)
-			c.draw_rect(Rect2(p+Vector2(-29*m.facing*age,8-age*8),Vector2.ONE*(2.2-age)),Color(GOLD,1.-age))
+			Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_smoke_cloud_%d.png"%(i%3),p+Vector2(-32*m.facing*age,8-age*10),Vector2.ONE*(10.0+age*10.0),t*2.0+i,Color(GOLD.lerp(Color("45312d"),age),0.65*(1.-age)))
 	elif m.phase=="dazed":
 		for j in 3:
 			var angle:=j*TAU/3.+t*5
@@ -81,12 +71,13 @@ static func _moth(d,c:CanvasItem,m:Dictionary,p:Vector2,cam:Vector2)->void:
 	for i in 2:
 		if m.plates_den[i]<=0:continue
 		var q:=Fight.crystal(m,i)-cam
-		var shade:=MINT if Fight.can_hurt(d,m,i) else GOLD
-		c.draw_line(q,p,Color(COL[2],.65),1.2)
-		Art.glow(c,q,15,shade,.58)
-		_diamond(c,q,shade,7)
-		if i==1 and shade==GOLD:
-			c.draw_polyline(PackedVector2Array([q+Vector2(-3,-9),q+Vector2(0,-12),q+Vector2(3,-9)]),WHITE,1.15)
+		var open:bool=Fight.can_hurt(d,m,i)
+		var shade:=MINT if open else GOLD
+		Stage.draw_seg(c,q,p,Stage.MECH_DIR+"s3_beam_seg.png",7.0,Color(COL[2],0.65))
+		Art.glow(c,q,16,shade,.58)
+		_diamond(c,q,shade,7.0,not open)
+		if i==1 and not open:
+			Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_impact_starburst.png",q+Vector2(0,-10),Vector2.ONE*11.0,0.0,WHITE)
 
 
 static func paint(d,m:Dictionary,c:CanvasItem,p:Vector2,t:float)->void:
@@ -103,7 +94,7 @@ static func paint(d,m:Dictionary,c:CanvasItem,p:Vector2,t:float)->void:
 	for j in 5:
 		var age:=fposmod(t*.63+.234*j,1.)
 		var q:=p+Vector2(sin(4.7*j+t)*25.,9.-age*34.)
-		c.draw_rect(Rect2(q,Vector2(1.4,1.4)),Color(tone,1.-age))
+		Stage.halo(c,q,3.2*(1.0-age*0.5),tone,0.72*(1.-age))
 	# Physical anticipation coil/tremble during windup phases (`recoil`, `cast`, `ebb`)
 	var draw_p:=p
 	var windup_phase:bool=m.phase in ["recoil","cast","ebb"]
@@ -138,11 +129,12 @@ static func scatter(c:CanvasItem,event:Dictionary,cam:Vector2)->void:
 	Frames.draw(c,m,Vector2.ZERO,ink,age/.69 if moving else -1.)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	if not moving:return
-	for j in 19:
+	Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_shockwave_ring.png",pos,Vector2.ONE*(24.0+58.0*age),age*1.5,Color(tone,0.65*(1.-age)))
+	for j in 10:
 		var unit:=Vector2.from_angle(j*2.4)
 		var v:=smoothstep(.02*j,.84,age)
-		var at:=pos+unit*v*(13+j%7*4)
+		var at:=pos+unit*v*(14+j%5*6)
 		at.y+=v*(v*37-34) if i==0 else -v*25
 		if v>0 and v<1:
-			c.draw_rect(Rect2(at,Vector2.ONE*(2.4-v*1.6)),Color(tone,1-v))
-			if j%4==0:_spark(c,at,1.73,tone)
+			Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_rock_shard_%d.png"%(j%3),at,Vector2.ONE*(10.0-v*5.0),j+v*6.0,Color(tone.lerp(Color.WHITE,0.3),1-v))
+			if j%3==0:_spark(c,at,2.2*(1.-v),tone)

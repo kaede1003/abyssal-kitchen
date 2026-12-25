@@ -85,23 +85,18 @@ static func _water(c: CanvasItem, feet: Vector2, t: float, fleeing: bool, scale 
 
 
 static func _heat(c: CanvasItem, feet: Vector2, t: float, m: Dictionary, scale := 1.0) -> void:
+	const Stage = preload("res://game/world/warden_stage.gd")
 	if m.cracked:
-		for side in [-1.0, 1.0]:
-			var path := PackedVector2Array([
-				feet + Vector2(side * 6.5, -20.0) * scale,
-				feet + Vector2(side * 4.0, -14.5) * scale,
-				feet + Vector2(side * 7.5, -12.5) * scale,
-				feet + Vector2(side * 5.0, -6.0) * scale,
-			])
-			c.draw_polyline(path, INK, 2.0)
-			c.draw_polyline(path, COLD, 0.9)
-		_pixel(c, feet + Vector2(-1, -14.0 * scale), COLD, 2, 3)
-		_pixel(c, feet + Vector2(0, -14.0 * scale), Color.WHITE)
+		var pulse := 0.72 + 0.24 * sin(t * 7.5)
+		var sz := Vector2(28.0, 28.0) * scale
+		Stage.draw_sprite(c, Stage.VFX_DIR + "vfx_crack_glow_overlay.png", feet + Vector2(0.0, -14.0 * scale), sz, 0.0, Color(0.68, 0.96, 1.0, pulse))
+		Stage.draw_sprite(c, Stage.VFX_DIR + "vfx_loot_orb_glow.png", feet + Vector2(0.0, -14.0 * scale), sz * 0.72, 0.0, Color(COLD, 0.30 * pulse))
 	elif m.heat > 0.18:
 		for i in 3:
-			var f := fposmod(t * 1.4 + i * 0.33, 1.0)
-			_pixel(c, feet + Vector2((-10.0 + i * 9.0 + 2.5 * sin(t * 4.0 + i)) * scale, (-13.0 - f * 15.0) * scale),
-				Color(HOT, m.heat * (1.0 - f)), 1, 2)
+			var f := fposmod(t * 1.15 + i * 0.33, 1.0)
+			var puff_p := feet + Vector2((-8.0 + i * 8.0 + 2.5 * sin(t * 4.0 + i)) * scale, (-13.0 - f * 16.0) * scale)
+			var puff_sz := Vector2.ONE * (7.0 + f * 7.0) * scale
+			Stage.draw_sprite(c, Stage.VFX_DIR + "vfx_smoke_cloud_%d.png" % (i % 3), puff_p, puff_sz, t * 0.6 + i, Color(HOT.lerp(Color("ffebd2"), 0.35), m.heat * 0.45 * (1.0 - f)))
 
 
 static func paint(squad, c: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: String) -> void:

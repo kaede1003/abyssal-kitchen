@@ -9,7 +9,7 @@ var beds:Array[Vector2i]=[]
 var picked:Dictionary
 
 func setup(d)->void:
-	if not Game.s.world.has("continent"):return
+	if not Game.s.world.has("continent") or d.cave.mainland == null:return
 	beds=d.cave.mainland.points
 	picked=Game.s.world.get("deep_harvest",{})
 	Game.s.world.deep_harvest=picked

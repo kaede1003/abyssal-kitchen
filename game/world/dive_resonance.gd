@@ -126,9 +126,8 @@ static func _armor(c:CanvasItem,p:Vector2,t:float,heat:float)->void:
 		var angle:=t*1.65+TAU*i/7.
 		var at:=p+Vector2(cos(angle)*35.,sin(angle*2.)*12.+sin(angle)*18.)
 		var depth:=.5+.5*cos(angle-.7)
-		Art.halo(c,at,10.+6.*depth,AMBER,.24+.53*heat)
-		Art.gem(c,at,2.4+depth*1.6,AMBER,angle+.47)
-		c.draw_line(at,at+Vector2(-3.*sin(angle),-4.),Color(IVORY,.35+depth*.46),.95)
+		Art.halo(c,at,12.+6.*depth,AMBER,.28+.48*heat)
+		Art.draw_sprite(c,Art.VFX_DIR+"boss_reactor_node_lit.png",at,Vector2.ONE*(9.+5.*depth),angle+.47,Color.WHITE.lerp(AMBER,.35))
 
 
 static func paint(f, c: CanvasItem, m: Dictionary, t: float) -> void:
@@ -137,23 +136,27 @@ static func paint(f, c: CanvasItem, m: Dictionary, t: float) -> void:
 	if m.state=="rebound":
 		var u := 1.0-clampf(m.timer/HOLD,0,1)
 		var old := Vector2(m.before_x,m.before_y)-cam
-		for i in 18:
-			var ray := Vector2.from_angle(TAU*i/18+0.14*sin(i*3.1))
-			var at := old+ray*(34.0 + (45+i%5*12)*u)+Vector2.DOWN*(58*u*u)
-			c.draw_line(at,at-ray*8,Color(OPEN,(1-u)*0.7),1)
-			Art.gem(c,at,(1.0-u)*3.5+0.12,AMBER,t+i)
+		Art.draw_sprite(c,Art.VFX_DIR+"vfx_shockwave_ring.png",old,Vector2.ONE*(42.0+96.0*u),t*2.0,Color(OPEN,(1.0-u)*0.82))
+		Art.draw_sprite(c,Art.VFX_DIR+"vfx_impact_starburst.png",old,Vector2.ONE*(52.0+36.0*(1.0-u)),t*3.0,Color(IVORY,(1.0-u)*0.75))
+		for i in 10:
+			var ray := Vector2.from_angle(TAU*i/10+0.14*sin(i*3.1))
+			var at := old+ray*(28.0 + (48+i%5*12)*u)+Vector2.DOWN*(52*u*u)
+			Art.halo(c,at,8.0*(1.0-u)+2.0,OPEN,(1.0-u)*0.55)
+			Art.draw_sprite(c,Art.VFX_DIR+"vfx_rock_shard_%d.png"%(i%3),at,Vector2.ONE*((1.0-u)*14.0+3.0),t*6.0+i,Color(AMBER.lerp(OPEN,0.35),1.0-u))
 		return
 	if m.ward != 1:
 		return
 	var flash := clampf(m.ward_flash/0.15,0,1)
-	Art.halo(c,p,65, AMBER, 0.12+0.25*flash)
+	Art.halo(c,p,65, AMBER, 0.14+0.25*flash)
+	Art.draw_sprite(c,Art.VFX_DIR+"vfx_shockwave_ring.png",p,Vector2.ONE*(76.0+10.0*sin(t*4.0)),t*0.5,Color(AMBER,0.28+0.28*flash))
 	_armor(c,p,t,flash)
 	if m.state != "resonance": return
 	var u := clampf(1-m.timer/m.duration,0.,1.)
-	for j in 26:
+	Art.draw_sprite(c,Art.VFX_DIR+"vfx_shockwave_ring.png",p,Vector2.ONE*(94.0-52.0*u),t*2.4,Color(AMBER,0.55+0.35*u))
+	for j in 10:
 		var phase:=fposmod(t*(.92+u)+j*.38197,1.)
 		var radius:=(48.-21.*u)*(1.-phase)
 		var dir:=Vector2.from_angle(j*2.4+t*3.+phase*1.9)
 		var at:=p+dir*radius
-		c.draw_line(at,at+(dir-dir.orthogonal())*(2.+u*3.),Color(AMBER,sin(phase*PI)),1.55)
-	Art.halo(c,p,26+8*u,IVORY,u*u*.72)
+		Art.draw_sprite(c,Art.VFX_DIR+"vfx_impact_starburst.png",at,Vector2.ONE*(8.0+6.0*u),t*5.0+j,Color(AMBER,sin(phase*PI)*0.85))
+	Art.halo(c,p,28+10*u,IVORY,u*u*.72)

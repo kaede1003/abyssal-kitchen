@@ -65,13 +65,15 @@ var grounded := false
 var climbing := false
 # The old suspended flag is animation state only. No free-space brake.
 # Other field effects fill a fraction of the equipped tank.
-var JET_CAPACITY:=1.5
+var JET_CAPACITY:=1.9
 var jet_grade:=3
 var jet_delay:=0.0
 const REPAIR_WAIT:=4.5
 var repair_wait:=0.0
 var jet_fuel := JET_CAPACITY
 var jet_held := false
+var _up_jet_held := false
+var _prev_up_held := false
 var jet_burst := 0.0
 var suspended := false
 var fall_distance := 0.0
@@ -104,6 +106,7 @@ var _take_up := 0.0
 var elapsed := 0.0
 var caches: Array = []
 var drops: Array[Dictionary] = []
+var flying_loot: Array[Dictionary] = []
 var seen := PackedByteArray()
 var sight := Sight.new()
 var keepsake:=-1
@@ -244,7 +247,7 @@ func _ready() -> void:
 	_take_up = clampf(saved.get("take_up", 0.), 0., .067)
 	repair_wait=clampf(saved.get("repair_wait",0.0),0.0,REPAIR_WAIT)
 	if field_kit:jet_grade=Outfit.level(s,"jet")
-	JET_CAPACITY=Inlays.jet_capacity(s,Outfit.JET[jet_grade])
+	JET_CAPACITY=Inlays.jet_capacity(s,Outfit.JET[jet_grade]+0.40)
 	jet_delay=clampf(saved.get("jet_delay",0.),0.,Outfit.SETTLE[jet_grade])
 	jet_fuel = clampf(saved.get("jet", JET_CAPACITY),0.0,JET_CAPACITY)
 	fall_distance = maxf(0.0,saved.get("fall",0.0))
@@ -379,6 +382,8 @@ func _notification(what: int) -> void:
 func _release_controls() -> void:
 	if pad:pad.clear()
 	jet_held = false
+	_up_jet_held = false
+	_prev_up_held = false
 	jet_burst = 0.0
 	_left_held = false
 	_right_held = false
@@ -386,8 +391,12 @@ func _release_controls() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and not event.pressed and event.keycode==KEY_F:
-		jet_held=false
+	if event is InputEventKey and not event.pressed:
+		if event.keycode == KEY_F:
+			jet_held = false
+		elif event.keycode == KEY_W or event.keycode == KEY_UP:
+			_up_jet_held = false
+			_prev_up_held = false
 	if event is InputEventMouse:
 		# Use the event position for both the click and its reticle. The OS
 		# pointer can already be elsewhere by the next physics tick.
@@ -678,13 +687,11 @@ func _controls() -> Dictionary:
 	var right := Input.is_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
 	var w_up := Input.is_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_W)
 	var up := w_up or Input.is_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_UP)
-	var winch_up := w_up
 	var down := Input.is_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
 	if pad:
 		left=left or pad.move.x < -.35
 		right=right or pad.move.x > .35
 		up=up or pad.move.y < -.65
-		winch_up=winch_up or pad.move.y < -.65
 		down=down or pad.move.y > .65
 	var steer := int(right) - int(left)
 	var use_pointer := (pointer() - actor).normalized()
@@ -707,8 +714,17 @@ func _controls() -> Dictionary:
 			mine = Vector2(facing, 0)
 	# Down/S alone never digs: excavation is always an explicit player action
 	# (J / drill button / left mouse / pad drill). S only drops through rails.
-	# Up Arrow (KEY_UP) never retracts the tether rope; only W / stick-up reels.
-	return {"steer": steer, "down": down, "winch": winch_up and mine.is_zero_approx(),
+	# W / Up Arrow / stick-up never retract the tether rope; they jump on the
+	# ground and engage upward jet thrust when airborne or submerged.
+	var up_active := up and mine.is_zero_approx()
+	if up_active and not _prev_up_held and (grounded or _coyote > 0.0):
+		_jump_buffer = 0.14
+	if up_active and (submerged or (not grounded and vel.y > -135.0)):
+		_up_jet_held = true
+	elif not up_active or (grounded and not submerged):
+		_up_jet_held = false
+	_prev_up_held = up
+	return {"steer": steer, "down": down, "winch": false,
 		"mine": mine, "shot": shot, "assist": assist}
 
 
@@ -741,7 +757,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	if steer != 0 or down or _jump_buffer > 0.0 or not mine.is_zero_approx():
 		_braked = false
 	express.input(self,steer,down,reel,mine,shot)
-	fauna.gate_drive=steer!=0 or down or reel or jet_held or jet_burst>0. or _jump_buffer>0. or (pad and pad.jet)
+	fauna.gate_drive=steer!=0 or down or reel or jet_held or _up_jet_held or jet_burst>0. or _jump_buffer>0. or (pad and pad.jet)
 	var gliding:=current.step(self,dt,steer,down,reel,mine,shot) or mechanisms.is_riding_cart()
 	if not gliding:_step_body(dt, steer, down, reel)
 	if hp<=0:
@@ -915,7 +931,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		suspended=false
 		return
 	rope.taut = false
-	var thrust:= not launched and (jet_held or jet_burst>0.0 or (pad and pad.jet)) and not (down or reel or _braked) and jet_fuel>0.0001
+	var thrust:= not launched and (jet_held or _up_jet_held or jet_burst>0.0 or (pad and pad.jet)) and not (down or reel or _braked) and jet_fuel>0.0001
 	jet_burst=maxf(0.0,jet_burst-dt)
 	if thrust and not suspended:
 		Sound.fx("hiss")
@@ -1013,6 +1029,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		if jet_fuel<0.0001:
 			jet_fuel=0.
 			jet_held=false
+			_up_jet_held=false
 			jet_burst=0.0
 		vel.y=move_toward(vel.y,-140.0,dt*1280.0)
 		if used>0.0:
@@ -1067,8 +1084,8 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		if not thrust and jet_delay>0.:
 			jet_delay=maxf(0.,jet_delay-dt)
 		elif not thrust:
-			var boost:=1.0
-			if keepsake==1:boost=1.75 if tuned else 1.4
+			var boost:=1.30
+			if keepsake==1:boost*=1.75 if tuned else 1.4
 			if Inlays.has(Game.s,7):boost*=1.35 if Inlays.tuned(Game.s,7) else 1.15
 			jet_fuel=minf(JET_CAPACITY,jet_fuel+dt*Outfit.CHARGE[jet_grade]*boost)
 	elif hit or rope.taut:
@@ -1648,15 +1665,43 @@ func _closest_cache() -> int:
 	return best
 
 
-func _carry(id: String, count: int, p: Vector2) -> int:
+func _carry(id: String, count: int, p: Vector2, from_flight := false) -> int:
 	var taken := Game.carry(id, count)
 	if taken > 0:
 		if id == "relic":
 			Game.achieve("relic")
 		var label := "%s +%d" % [Game.item_name(id), taken]
-		hud.float_text(p, label, Color(ORE_COLORS.get(id, "ffffff")), true)
-		Sound.fx("pickup")
+		var col := Color(ORE_COLORS.get(id, "ffffff"))
+		if view != null and Game.settings.motion and not from_flight:
+			_spawn_loot_flight(id, p, label, col, taken)
+		else:
+			hud.float_text(p, label, col, true)
+			Sound.fx("pickup")
 	return taken
+
+
+func _spawn_loot_flight(id: String, p: Vector2, label: String, col: Color, taken: int) -> void:
+	var count := mini(taken, 4)
+	var base_h := absi(hash(Vector3i(roundi(p.x * 10.0), roundi(p.y * 10.0), flying_loot.size() * 37 + hash(id))))
+	for k in count:
+		var h := absi(hash(Vector2i(base_h, k * 97 + 13)))
+		var side := -1.0 if ((h + k) % 2 == 0) else 1.0
+		var vx := side * lerpf(24.0, 48.0, float(h % 100) / 99.0)
+		var vy := -lerpf(76.0, 114.0, float((h / 100) % 100) / 99.0)
+		var trail: Array[Vector2] = [p]
+		flying_loot.append({
+			"id": id,
+			"p": p,
+			"vel": Vector2(vx, vy),
+			"age": 0.0,
+			"pop_dur": 0.22,
+			"fly_dur": 0.36,
+			"tint": col,
+			"trail": trail,
+			"curve_side": side,
+			"label": label if k == 0 else "",
+			"sound": k == 0,
+		})
 
 
 func award(id: String, count: int, p: Vector2) -> void:
@@ -1775,19 +1820,86 @@ func spawn_drop(id: String, qty: int, origin: Vector2, tint: Color = Color("ffd9
 	var side := -1.0 if (h % 2 == 0) else 1.0
 	var vx := side * (22.0 + float(h % 28))
 	var vy := -86.0 - float((h / 7) % 30)
+	var start_p := origin + Vector2(0.0, -3.0)
+	var trail: Array[Vector2] = [start_p]
 	drops.append({
-		"p": origin + Vector2(0.0, -3.0),
+		"p": start_p,
 		"vel": Vector2(vx, vy),
 		"id": id,
 		"qty": qty,
 		"age": 0.0,
-		"tint": tint
+		"tint": tint,
+		"trail": trail
 	})
 	if view:
 		view.burst(origin, tint, 5, 28.0)
 
 
 func _step_drops(dt: float) -> void:
+	var fi := flying_loot.size() - 1
+	while fi >= 0:
+		var orb: Dictionary = flying_loot[fi]
+		var age := float(orb.age) + dt
+		orb.age = age
+		var op: Vector2 = orb.p
+		var pop_dur := float(orb.pop_dur)
+		var fly_dur := float(orb.fly_dur)
+		var otrail: Array = orb.trail
+		var target := actor + Vector2(0.0, -3.0)
+		var arrived := false
+		if age < pop_dur:
+			var ov: Vector2 = orb.vel
+			ov.y = minf(240.0, ov.y + 310.0 * dt)
+			var onx := op.x + ov.x * dt
+			var ocx := tile_at(Vector2(onx, op.y))
+			if cave.solid(ocx.x, ocx.y):
+				ov.x = -ov.x * 0.45
+			else:
+				op.x = onx
+			var ony := op.y + ov.y * dt
+			var ocy := tile_at(Vector2(op.x, ony + (3.0 if ov.y >= 0.0 else -3.0)))
+			if cave.solid(ocy.x, ocy.y):
+				if ov.y > 0.0:
+					op.y = float(ocy.y) * TILE - 3.0
+					ov.y = -ov.y * 0.35
+				else:
+					ov.y = 0.0
+			else:
+				op.y = ony
+			orb.vel = ov
+		else:
+			var fly_u := clampf((age - pop_dur) / maxf(0.01, fly_dur), 0.0, 1.0)
+			var to_target := target - op
+			var odist := to_target.length()
+			if odist <= 7.0 or age >= 0.80:
+				arrived = true
+			else:
+				var dir := to_target / odist
+				var perp := Vector2(-dir.y, dir.x) * float(orb.curve_side)
+				var speed := lerpf(145.0, 410.0, fly_u)
+				var step_vec := dir * speed * dt + perp * (1.0 - fly_u) * 52.0 * dt
+				if step_vec.length() >= odist - 2.0:
+					op = target
+					arrived = true
+				else:
+					op += step_vec
+		if otrail.is_empty() or Vector2(otrail[-1]).distance_squared_to(op) > 0.25:
+			otrail.append(op)
+			if otrail.size() > 9:
+				otrail.pop_front()
+		orb.p = op
+		if arrived or age >= 0.80:
+			var tint: Color = orb.tint
+			if view != null:
+				view.ring(actor, tint, 14.0, 0.22)
+				view.burst(actor, tint, 4, 28.0)
+			if bool(orb.sound):
+				Sound.fx("pickup")
+			var lbl := str(orb.label)
+			if not lbl.is_empty() and hud != null:
+				hud.float_text(actor + Vector2(0.0, -14.0), lbl, tint, true)
+			flying_loot.remove_at(fi)
+		fi -= 1
 	if drops.is_empty():
 		return
 	var i := drops.size() - 1
@@ -1822,14 +1934,20 @@ func _step_drops(dt: float) -> void:
 				p.y = next_y
 		# Walk-near magnetic pull & automatic pickup once briefly popped out
 		if float(drop.age) >= 0.22 and hp > 0.0 and not recovering:
-			var dist := p.distance_to(actor)
-			if dist <= 30.0:
-				p = p.move_toward(actor, 175.0 * dt)
-				dist = p.distance_to(actor)
-			if dist <= 16.0:
+			var magnet_target := actor + Vector2(0.0, -3.0)
+			var dist := p.distance_to(magnet_target)
+			if dist <= 86.0:
+				var pull_u := clampf(1.0 - dist / 86.0, 0.0, 1.0)
+				var pull_speed := lerpf(135.0, 360.0, pull_u)
+				p = p.move_toward(magnet_target, pull_speed * dt)
+				v *= exp(-dt * 10.0)
+				dist = p.distance_to(magnet_target)
+			if dist <= 7.0:
 				var need := int(drop.qty)
-				var taken := _carry(str(drop.id), need, p)
+				var taken := _carry(str(drop.id), need, p, true)
 				if taken >= need:
+					if view != null:
+						view.ring(actor, drop.tint, 13.0, 0.20)
 					drops.remove_at(i)
 					i -= 1
 					continue
@@ -1839,6 +1957,14 @@ func _step_drops(dt: float) -> void:
 					_full_time = 2.6
 					hint("背包已满   %s留在原地" % Game.item_name(str(drop.id)), 2.0)
 					Sound.fx("deny")
+		var dtrail: Array = drop.get("trail", [])
+		if not drop.has("trail"):
+			dtrail = []
+			drop["trail"] = dtrail
+		if dtrail.is_empty() or Vector2(dtrail[-1]).distance_squared_to(p) > 0.25:
+			dtrail.append(p)
+			if dtrail.size() > 9:
+				dtrail.pop_front()
 		drop.p = p
 		drop.vel = v
 		i -= 1
@@ -1946,12 +2072,16 @@ func _nearest_gap(origin: Vector2i, body := Vector2(6, 7)) -> Vector2:
 
 func _secure_occupants() -> void:
 	debris.settle(self)
-	if rope.protect():
+	var nudged := rope.reroute_in_place()
+	if not rope.fits(actor):
+		rope.center = _nearest_gap(tile_at(actor), Tether.HALF)
+		rope.polish()
+		nudged = true
+	if nudged:
 		vel = Vector2.ZERO
 		suspended = false
 		climbing = false
-		_braked = rope.length < 0.01
-		hint("落岩压住绳路，绞盘已回拉", 2.4)
+		_braked = rope.length < 0.01 and not rope.is_reanchored()
 	for entry in caches:
 		var cell := Vector2i(int(entry.x), int(entry.y))
 		if cave.solid(cell.x, cell.y):

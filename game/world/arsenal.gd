@@ -29,15 +29,15 @@ const TINT := {
 }
 const POWER := {
 	"blade": Catalog.ATTRS.blade, "pulse": Catalog.ATTRS.pulse,
-	"scatter":[5,8,11,15,20], "lance":[27,43,61,81,106], "arc":[11,17,25,34,46]
+	"scatter":[5,8,11,15,20], "lance":[22,35,49,66,86], "arc":[9,14,20,28,38]
 }
 const MODES := {"scatter":"爆星榴弹","pulse":"激光球","arc":"流光鞭"}
 const BASE := {
-	"blade":{"cooldown":.36,"reach":36.0,"ranged":false},
-	"pulse":{"cooldown":.24,"reach":197.0,"ranged":true},
-	"scatter":{"cooldown":.57,"reach":92.0,"ranged":true,"count":5,"spread":.34},
-	"lance":{"cooldown":.8,"reach":292.0,"ranged":true,"pierce":2},
-	"arc":{"cooldown":.42,"reach":134.0,"ranged":true,"count":3}
+	"blade":{"cooldown":.33,"reach":40.0,"ranged":false},
+	"pulse":{"cooldown":.36,"reach":148.0,"ranged":true},
+	"scatter":{"cooldown":.68,"reach":82.0,"ranged":true,"count":5,"spread":.34},
+	"lance":{"cooldown":.96,"reach":218.0,"ranged":true,"pierce":2},
+	"arc":{"cooldown":.54,"reach":116.0,"ranged":true,"count":3}
 }
 const BONUSES := {
 	"overdrive":[.16,.20,.24,.28], "focus":[.20,.28,.36,.44],

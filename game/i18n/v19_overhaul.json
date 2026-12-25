@@ -9711,5 +9711,137 @@
     "Acércate y pulsa E / clic izq. para activar relé, reanclar cable y llenar O2",
     "Aproxime-se e aperte E / clique esq. para ativar âncora, reancorar e encher O2",
     "Подойдите и нажмите E / ЛКМ для активации якоря, перецепки троса и пополнения O2"
+  ],
+  "点击接单": [
+    "点击接单",
+    "Tap Order",
+    "クリック受注",
+    "주문 수락",
+    "Prendre",
+    "Annehmen",
+    "Aceptar",
+    "Aceitar",
+    "Принять"
+  ],
+  "主厨待命 · 点击接单": [
+    "主厨待命 · 点击接单",
+    "Chef Ready · Click Order",
+    "シェフ待機・受注してください",
+    "셰프 대기 · 주문 클릭",
+    "Chef prêt · Cliquez",
+    "Koch bereit · Klick",
+    "Chef listo · Clic",
+    "Chef pronto · Clique",
+    "Шеф готов · Кликните"
+  ],
+  "奉茶": [
+    "奉茶",
+    "Tea",
+    "お茶",
+    "차",
+    "Thé",
+    "Tee",
+    "Té",
+    "Chá",
+    "Чай"
+  ],
+  "急单": [
+    "急单",
+    "Rush",
+    "急ぎ",
+    "급주문",
+    "Urgent",
+    "Eilig",
+    "Urgente",
+    "Urgente",
+    "Срочно"
+  ],
+  "闹事!": [
+    "闹事!",
+    "Riot!",
+    "騒動!",
+    "난동!",
+    "Émeute !",
+    "Krawall!",
+    "¡Alboroto!",
+    "Tumulto!",
+    "Бунт!"
+  ],
+  "下一单": [
+    "下一单",
+    "Next",
+    "次へ",
+    "다음",
+    "Suivant",
+    "Nächste",
+    "Siguiente",
+    "Próxima",
+    "Далее"
+  ],
+  "烹制中...": [
+    "烹制中...",
+    "Cooking...",
+    "調理中...",
+    "조리 중...",
+    "En cuisson...",
+    "Kocht...",
+    "Cocinando...",
+    "Cozinhando...",
+    "Готовится..."
+  ],
+  "等待食客入座": [
+    "等待食客入座",
+    "Awaiting Guests",
+    "来店待ち",
+    "손님 대기 중",
+    "Attente clients",
+    "Warte auf Gäste",
+    "Esperando clientes",
+    "Aguardando clientes",
+    "Ждём гостей"
+  ],
+  "W / F 喷气上升 · Space 跳跃 · R 返航": [
+    "W / F 喷气上升 · Space 跳跃 · R 返航",
+    "W / F Jet Up · Space Jump · R Return",
+    "W / F 噴射上昇・Space 跳躍・R 帰還",
+    "W / F 분사 상승 · Space 점프 · R 귀환",
+    "W / F Propulseur · Espace Saut · R Retour",
+    "W / F Schub · Leertaste Sprung · R Rückkehr",
+    "W / F Propulsor · Espacio Saltar · R Volver",
+    "W / F Jato · Espaço Pular · R Voltar",
+    "W / F Джет · Пробел Прыжок · R Возврат"
+  ],
+  "点击餐单或食客接单，及时奉茶安抚": [
+    "点击餐单或食客接单，及时奉茶安抚",
+    "Click tickets or guests to cook; serve tea to calm",
+    "伝票か客をクリックで調理・お茶で待機緩和",
+    "주문표/손님을 클릭해 조리 · 차로 달래기",
+    "Cliquez bons/clients pour cuisiner ; thé pour calmer",
+    "Tickets/Gäste klicken; Tee beruhigt",
+    "Haz clic en tickets o clientes; té para calmar",
+    "Clique em comandas/clientes; chá acalma",
+    "Кликните заказ или гостя; чай успокаивает"
+  ],
+  "流失 %d": [
+    "流失 %d",
+    "Lost %d",
+    "離席 %d",
+    "이탈 %d",
+    "Partis %d",
+    "Verloren %d",
+    "Perdidos %d",
+    "Perdidos %d",
+    "Ушли %d"
+  ],
+  "空座": [
+    "空座",
+    "Open",
+    "空席",
+    "빈자리",
+    "Libre",
+    "Frei",
+    "Libre",
+    "Livre",
+    "Пусто"
   ]
 }

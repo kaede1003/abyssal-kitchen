@@ -13,6 +13,8 @@ const TEX_VENT_SURGE := "res://game/art/v23/mechanisms/s4_thermal_vent_surge.png
 const TEX_ROD_DIM := "res://game/art/v23/mechanisms/s4_lightning_rod_dim.png"
 const TEX_ROD_CHARGED := "res://game/art/v23/mechanisms/s4_lightning_rod_charged.png"
 const TEX_ARC_SEG := "res://game/art/v23/mechanisms/s4_arc_seg.png"
+const TEX_ARC_IMPACT := "res://game/art/v23/vfx/lightning_impact_burst.png"
+const TEX_ARC_SPARK := "res://game/art/v23/vfx/lightning_orb_spark.png"
 const TEX_SMOKE := [
 	"res://game/art/v23/vfx/smoke_0.png",
 	"res://game/art/v23/vfx/smoke_1.png",
@@ -81,8 +83,9 @@ func setup(dive, kit) -> void:
 	for i in VENT_COORDS.size():
 		var raw: Vector2i = VENT_COORDS[i]
 		var mapped: Vector2i = kit.map_cell(dive.cave, raw.x, raw.y)
-		var cell: Vector2i = kit.snap_floor(dive, mapped.x, mapped.y, 4)
+		var cell: Vector2i = kit.snap_floor(dive, mapped.x, mapped.y, 8)
 		kit.carve_pocket(dive, cell.x, cell.y, 2, 2, 0)
+		kit.ensure_pedestal(dive, cell.x, cell.y, 1, 2)
 		var cpos: Vector2 = dive.center_of(cell)
 		vents.append({
 			"id": i,
@@ -100,6 +103,7 @@ func setup(dive, kit) -> void:
 		var p_cell: Vector2i = kit.map_cell(dive.cave, PYLON_XS[i], RAIL_ROW)
 		p_cell.y = rail_y
 		kit.carve_pocket(dive, p_cell.x, p_cell.y, 3, 2, 0)
+		kit.ensure_pedestal(dive, p_cell.x, p_cell.y, 1, 2)
 		var ppos: Vector2 = dive.center_of(p_cell)
 		pylons.append({
 			"id": i,
@@ -117,8 +121,9 @@ func setup(dive, kit) -> void:
 	for i in ROD_COORDS.size():
 		var raw_r: Vector2i = ROD_COORDS[i]
 		var mapped_r: Vector2i = kit.map_cell(dive.cave, raw_r.x, raw_r.y)
-		var r_cell: Vector2i = kit.snap_floor(dive, mapped_r.x, mapped_r.y, 4)
+		var r_cell: Vector2i = kit.snap_floor(dive, mapped_r.x, mapped_r.y, 8)
 		kit.carve_pocket(dive, r_cell.x, r_cell.y, 2, 2, 0)
+		kit.ensure_pedestal(dive, r_cell.x, r_cell.y, 1, 2)
 		var rpos: Vector2 = dive.center_of(r_cell)
 		var init_charge := clampf(0.76 + float(i) * 0.08, 0.0, 1.0)
 		rods.append({
@@ -525,14 +530,33 @@ func paint_front(dive, c: CanvasItem, cam: Vector2, t: float, kit) -> void:
 		var pulse := 0.5 + 0.5 * sin(t * 11.0)
 		kit.draw_glow(c, ap, 22.0 + 4.0 * pulse, GLOW_EMBER, 0.28 + 0.12 * pulse)
 
-	# 3. Crackling Chain-Lightning Arcs (commercial s4_arc_seg.png!)
+	# 3. Crackling Chain-Lightning Arcs (multi-layered commercial lightning VFX!)
 	for a in arcs:
 		var pa: Vector2 = Vector2(a.a) - cam
 		var pb: Vector2 = Vector2(a.b) - cam
 		var prog := clampf(float(a.age) / maxf(0.05, float(a.life)), 0.0, 1.0)
 		var alpha := clampf((1.0 - prog) * 1.6, 0.0, 1.0)
-		kit.draw_tiled_strip(c, TEX_ARC_SEG, pa, pb, 16.0 * (1.0 - prog * 0.3), Color(1.0, 1.0, 1.0, alpha), t * 140.0)
-		kit.draw_glow(c, pb, 22.0, GLOW_ARC, 0.55 * alpha)
+		var fade_scale := 1.0 - prog * 0.3
+		# Outer violet corona strip
+		kit.draw_tiled_strip(c, TEX_ARC_SEG, pa, pb, 25.0 * fade_scale, Color(0.68, 0.42, 1.0, 0.42 * alpha), t * 92.0)
+		# Crisp bright core arc strip
+		kit.draw_tiled_strip(c, TEX_ARC_SEG, pa, pb, 16.0 * fade_scale, Color(1.0, 1.0, 1.0, alpha), t * 140.0)
+		# Traveling crackling orb spark motes along the span
+		var dist := pa.distance_to(pb)
+		var mote_count := clampi(roundi(dist / 58.0), 2, 5)
+		var perp := (pb - pa).normalized().orthogonal() if dist > 1.0 else Vector2.UP
+		for k in mote_count:
+			var frac := fposmod((float(k) / float(mote_count)) + t * 2.2, 1.0)
+			var jitter := sin(t * 36.0 + float(k) * 2.7) * 3.5 * sin(frac * PI)
+			var mp := pa.lerp(pb, frac) + perp * jitter
+			var m_sz := (10.5 + 3.0 * sin(t * 28.0 + float(k))) * (0.75 + 0.25 * (1.0 - prog))
+			kit.draw_sprite_centered(c, TEX_ARC_SPARK, mp, m_sz, Color(1.0, 1.0, 1.0, alpha * 0.90), false, Vector2.ONE, t * 5.0 + float(k))
+		# Impact bursts at both endpoints
+		var burst_sz := (22.0 + 6.0 * sin(prog * PI)) * (0.85 + 0.2 * (1.0 - prog))
+		kit.draw_glow(c, pa, 16.0, Color("b880ff"), 0.42 * alpha)
+		kit.draw_sprite_centered(c, TEX_ARC_IMPACT, pa, burst_sz * 0.82, Color(1.0, 1.0, 1.0, alpha * 0.85), false, Vector2.ONE, t * 3.5)
+		kit.draw_glow(c, pb, 24.0, GLOW_ARC, 0.56 * alpha)
+		kit.draw_sprite_centered(c, TEX_ARC_IMPACT, pb, burst_sz, Color(1.0, 1.0, 1.0, alpha), true, Vector2.ONE, -t * 4.2)
 
 	# 4. Steam Reset Puffs (commercial smoke_0..3.png!)
 	for sp in steam_puffs:

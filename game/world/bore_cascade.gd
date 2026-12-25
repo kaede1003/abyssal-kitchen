@@ -66,14 +66,16 @@ static func update(f,m:Dictionary,dt:float) -> void:
 
 static func paint(c:CanvasItem,m:Dictionary,cam:Vector2,t:float)->void:
 	if not m.has("seam") or m.state not in ["charge","strike"]:return
+	const Stage=preload("res://game/world/warden_stage.gd")
 	var link:Dictionary=m.seam
 	var head:=Vector2(link.u,link.top)-cam
 	var end:=Vector2(link.u,link.bottom)-cam
 	var hue:=SAFE if m.brace else RED
 	if link.age<0. or m.state!="strike":return
-	var shift:=head.lerp(end,clampf(link.age/.22,0.,1.))
-	var chip:=PackedVector2Array([shift+Vector2(-7,-3),shift+Vector2(-3,-8),
-		shift+Vector2(6,-6),shift+Vector2(5,1),shift+Vector2(0,8)])
-	c.draw_colored_polygon(chip,Color("853723"))
-	c.draw_polyline(chip,hue,1.5)
-	c.draw_line(shift+Vector2(-2,-4),shift+Vector2.DOWN*5.,GOLD,1.)
+	var u:=clampf(link.age/.22,0.,1.)
+	var shift:=head.lerp(end,u)
+	var frame:=posmod(int(link.x)+int(link.y),3)
+	Stage.halo(c,shift,15.,hue,.58*(1.-u*.35))
+	Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_smoke_cloud_%d.png"%(frame),shift-Vector2(0,6),Vector2.ONE*(16.+10.*u),t*2.,Color(hue.lerp(Color("45312d"),.5),.42*(1.-u*.5)))
+	Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_rock_shard_%d.png"%frame,shift,Vector2(18.,18.),t*9.+u*5.,Color.WHITE.lerp(hue,.28))
+	Stage.draw_sprite(c,Stage.VFX_DIR+"vfx_impact_starburst.png",shift,Vector2.ONE*(13.+5.*sin(t*18.)),t*4.,Color(GOLD,.65))

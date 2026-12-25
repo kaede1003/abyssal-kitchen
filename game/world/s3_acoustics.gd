@@ -61,6 +61,7 @@ func setup(dive, kit) -> void:
 		# Keep exact mapped circuit coordinates so horizontal/vertical beams align cleanly!
 		var cell: Vector2i = kit.map_cell(dive.cave, raw.x, raw.y)
 		kit.carve_pocket(dive, cell.x, cell.y, 2, 2, 0)
+		kit.ensure_pedestal(dive, cell.x, cell.y, 1, 2)
 		var center: Vector2 = dive.center_of(cell)
 		prisms.append({
 			"id": i,
@@ -74,6 +75,7 @@ func setup(dive, kit) -> void:
 		var raw_t: Vector2i = TOWER_COORDS[i]
 		var t_cell: Vector2i = kit.map_cell(dive.cave, raw_t.x, raw_t.y)
 		kit.carve_pocket(dive, t_cell.x, t_cell.y, 2, 2, 0)
+		kit.ensure_pedestal(dive, t_cell.x, t_cell.y, 1, 2)
 		var tc: Vector2 = dive.center_of(t_cell)
 		towers.append({
 			"id": i,
@@ -86,9 +88,10 @@ func setup(dive, kit) -> void:
 	for i in SHROOM_COORDS.size():
 		var raw_s: Vector2i = SHROOM_COORDS[i]
 		var mapped_s: Vector2i = kit.map_cell(dive.cave, raw_s.x, raw_s.y)
-		var s_cell: Vector2i = kit.snap_floor(dive, mapped_s.x, mapped_s.y, 4)
+		var s_cell: Vector2i = kit.snap_floor(dive, mapped_s.x, mapped_s.y, 8)
 		# Give generous upward headroom so bounce caps spring cleanly across acid chasms.
 		kit.carve_pocket(dive, s_cell.x, s_cell.y, 2, 4, 0)
+		kit.ensure_pedestal(dive, s_cell.x, s_cell.y, 1, 2)
 		var sc: Vector2 = dive.center_of(s_cell)
 		shrooms.append({
 			"id": i,

@@ -3,6 +3,37 @@ extends RefCounted
 ## a ruin for the player. The chosen dimensions stay with the active attempt.
 const MAX_RUN:=32
 const TILE:=20.
+const TEX_COMPASS_BADGE:="res://game/art/v23/mechanisms/event_compass_badge.png"
+const TEX_COMPASS_ARROW:="res://game/art/v23/mechanisms/event_compass_arrow.png"
+const TEX_GLOW_ORB:="res://game/art/v23/vfx/vfx_loot_orb_glow.png"
+static var _tex_cache:Dictionary={}
+
+
+static func _tex(path:String)->Texture2D:
+	if _tex_cache.has(path):
+		return _tex_cache[path]
+	var loaded:Texture2D=null
+	if ResourceLoader.exists(path,"Texture2D") and (OS.has_feature("standalone") or FileAccess.file_exists(path+".import")):
+		var res=load(path)
+		if res is Texture2D:
+			loaded=res
+	if loaded==null:
+		var abs_path:=ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			var img:=Image.load_from_file(abs_path)
+			if img!=null and not img.is_empty():
+				loaded=ImageTexture.create_from_image(img)
+	_tex_cache[path]=loaded
+	return loaded
+
+
+static func _draw_centered(c:CanvasItem,path:String,center:Vector2,height:float,tint:=Color.WHITE,rot:=0.0)->void:
+	var tex:=_tex(path)
+	if tex==null or height<=0.1 or tint.a<=0.005:return
+	var w:=height*float(tex.get_width())/maxf(1.0,float(tex.get_height()))
+	c.draw_set_transform(center,rot,Vector2.ONE)
+	c.draw_texture_rect(tex,Rect2(-w*0.5,-height*0.5,w,height),false,tint)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 static func span(c,p:Vector2i,direction:int,limit:int)->int:
@@ -81,28 +112,24 @@ static func bearing(actor:Vector2,at:Vector2,tolerance:=5.)->Vector2i:
 
 
 static func display(c:CanvasItem,here:Vector2,panel:Dictionary,t:float,tint:Color)->void:
-	# Cool enamel pointer = track or mast. Amber stud = active hand.
-	# A white glint over the spindle is the operable state, not a proximity
-	# marker through the cave. Keep this just clear of the hose and dials.
+	# Formal brass compass badge + rotating crystal arrow + warm active glint (zero raw shapes).
 	if panel.is_empty() or panel.get("done",false):return
 	var at:=(here+Vector2(19,-7)).round()
 	var direction:=Vector2(panel.compass).normalized()
 	var stud:=Vector2(panel.get("aim",Vector2i.ZERO))
-	var dark:=Color("151726")
 	var warm:=Color("fdb963")
 	var live:bool=panel.get("use",false)
-	c.draw_circle(at,6.6,dark)
-	c.draw_arc(at,5.7,PI*.7,TAU+PI*.38,20,Color("ad7552"),.9)
+	var pulse:=0.5+0.5*sin(t*5.0)
+	_draw_centered(c,TEX_COMPASS_BADGE,at,18.0,Color.WHITE,0.0)
 	if not direction.is_zero_approx():
-		var end:=at+direction*5.
-		c.draw_line(at-direction*2.,end,tint,1.4)
-		for sign_x:int in [-1,1]:
-			c.draw_line(end,end-direction.rotated(.7*sign_x)*3.7,tint,1.4)
+		_draw_centered(c,TEX_COMPASS_ARROW,at,9.2,tint.lerp(Color.WHITE,0.38),direction.angle())
 	elif panel.phase in ["dial","dispatch"]:
-		for sign_x:int in [-1,1]:c.draw_circle(at+Vector2(4*sign_x,0),1.35,tint)
-	if not stud.is_zero_approx():c.draw_circle(at+stud*6.,1.6,warm)
+		for sign_x:int in [-1,1]:
+			_draw_centered(c,TEX_GLOW_ORB,at+Vector2(5.0*float(sign_x),0.0),5.5,tint.lerp(Color.WHITE,0.35),t*1.8)
+	if not stud.is_zero_approx():
+		_draw_centered(c,TEX_GLOW_ORB,at+stud*7.5,6.8,warm,t*2.4)
 	if live:
-		c.draw_circle(at,2.7+sin(t*5)*.6,warm)
-		c.draw_rect(Rect2(at-Vector2(3,.5),Vector2(6,1)),Color.WHITE)
-		c.draw_rect(Rect2(at-Vector2(.5,3),Vector2(1,6)),Color.WHITE)
-	else:c.draw_circle(at,1.3,warm)
+		_draw_centered(c,TEX_GLOW_ORB,at,10.5+2.6*pulse,Color(1.0,0.94,0.72,0.92),t*3.2)
+	else:
+		_draw_centered(c,TEX_GLOW_ORB,at,4.6,Color(warm.r,warm.g,warm.b,0.72),0.0)
+

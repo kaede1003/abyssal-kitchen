@@ -9,6 +9,7 @@ extends RefCounted
 const TEX_GRAV_CORE := "res://game/art/v23/mechanisms/s5_gravity_core.png"
 const TEX_MIRROR := "res://game/art/v23/mechanisms/s5_mirror_shield.png"
 const TEX_BEAM_SEG := "res://game/art/v23/mechanisms/s3_beam_seg.png"
+const TEX_STAR_ORB := "res://game/art/v23/vfx/vfx_loot_orb_glow.png"
 
 const ALTAR_SPECS := [
 	{
@@ -108,8 +109,9 @@ func setup(dive, kit) -> void:
 		var spec: Dictionary = ALTAR_SPECS[i]
 		var raw_a: Vector2i = spec.coord
 		var mapped_a: Vector2i = kit.map_cell(dive.cave, raw_a.x, raw_a.y, true)
-		var cell_a: Vector2i = kit.snap_floor(dive, mapped_a.x, mapped_a.y, 4)
+		var cell_a: Vector2i = kit.snap_floor(dive, mapped_a.x, mapped_a.y, 8)
 		kit.carve_pocket(dive, cell_a.x, cell_a.y, 2, 2, 0)
+		kit.ensure_pedestal(dive, cell_a.x, cell_a.y, 1, 2)
 		var center_a: Vector2 = dive.center_of(cell_a)
 		var key: String = str(spec.key)
 		var is_lit: bool = bool(saved_altars.get(key, false))
@@ -134,8 +136,9 @@ func setup(dive, kit) -> void:
 	for side_idx in 2:
 		var side: int = -1 if side_idx == 0 else 1
 		var mx: int = clampi(gx + side * 12, -dive.cave.half_width + 6, dive.cave.half_width - 6)
-		var m_cell: Vector2i = kit.snap_floor(dive, mx, gy, 4)
+		var m_cell: Vector2i = kit.snap_floor(dive, mx, gy, 8)
 		kit.carve_pocket(dive, m_cell.x, m_cell.y, 2, 2, 0)
+		kit.ensure_pedestal(dive, m_cell.x, m_cell.y, 1, 2)
 		var mp: Vector2 = dive.center_of(m_cell)
 		mirrors.append({
 			"id": side_idx,
@@ -330,14 +333,61 @@ func _pulse_mirror(dive, mirror: Dictionary, kit) -> void:
 			best_d2 = d2
 			target = Vector2(a.pos)
 			unlit_title = str(a.title)
-	var dir := (target - mp).normalized()
-	_resonance_pulses.append({"a": mp + Vector2(0.0, -20.0), "b": mp + dir * minf(180.0, mp.distance_to(target)), "color": GLOW_SANCTUM, "age": 0.0, "life": 2.0})
+	var dist := mp.distance_to(target)
+	var dir := (target - mp) / maxf(0.001, dist)
+	var start_pt := mp + Vector2(0.0, -20.0)
+	var end_pt := target
+	var fade_end := false
+	if dist > 680.0:
+		end_pt = start_pt + dir * 680.0
+		fade_end = true
+	_resonance_pulses.append({"a": start_pt, "b": end_pt, "color": GLOW_SANCTUM, "age": 0.0, "life": 2.2, "fade_end": fade_end})
 	if dive.has_method("hint"):
 		if unlit_title.is_empty():
 			dive.hint("星镜共鸣指向古门圣殿 · 四象星锁已全开 (4/4)", 2.6)
 		else:
 			var side_txt := "东侧" if target.x > mp.x else "西侧"
 			dive.hint("星镜折射指引 · 未点亮的「%s」位于%s (%d/4)" % [unlit_title, side_txt, altars_lit_count()], 2.8)
+
+
+func _draw_starlight_conduit(c: CanvasItem, start_pt: Vector2, target_pt: Vector2, col: Color, t: float, pulse: float, kit, alpha_mult := 1.0, fade_end := false) -> void:
+	var delta := target_pt - start_pt
+	var full_dist := delta.length()
+	if full_dist < 1.0 or alpha_mult <= 0.01:
+		return
+	var dir := delta / full_dist
+	# Extend past the 480x270 viewport edge when offscreen so the conduit never cuts off in view.
+	var draw_dist := minf(full_dist, 680.0)
+	var end_pt := start_pt + dir * draw_dist
+	var reached_target := full_dist <= 680.0 and not fade_end
+	# Layer 1: wide soft starlight aura strip (thickness 20, alpha 0.32)
+	kit.draw_tiled_strip(c, TEX_BEAM_SEG, start_pt, end_pt, 20.0, Color(col.r, col.g, col.b, 0.32 * alpha_mult), t * 42.0, fade_end)
+	# Layer 2: continuous seamless starlight core conduit (thickness 11, scroll t * 72)
+	kit.draw_tiled_strip(c, TEX_BEAM_SEG, start_pt, end_pt, 11.0, Color(col.r, col.g, col.b, clampf((0.82 + 0.14 * pulse) * alpha_mult, 0.0, 1.0)), t * 72.0, fade_end)
+	# Layer 3: traveling starlight energy orbs moving toward the gate
+	var spacing := 88.0
+	var offset := fposmod(t * 72.0, spacing)
+	var orb_tint := col.lerp(Color.WHITE, 0.45)
+	var d := offset
+	var orb_guard := 0
+	while d < draw_dist and orb_guard < 16:
+		orb_guard += 1
+		var op := start_pt + dir * d
+		var oa := 0.88 * alpha_mult
+		if fade_end and d > draw_dist * 0.70:
+			var ef := clampf(1.0 - (d / draw_dist - 0.70) / 0.30, 0.0, 1.0)
+			oa *= ef * ef
+		if kit.is_on_screen(op, 28.0):
+			kit.draw_sprite_centered(c, TEX_STAR_ORB, op, 14.0 + 3.0 * pulse, Color(orb_tint.r, orb_tint.g, orb_tint.b, oa), false, Vector2.ONE, t * 2.4 + float(orb_guard))
+		d += spacing
+	# Bright emitter glow flare at start_pt
+	if kit.is_on_screen(start_pt, 32.0):
+		kit.draw_glow(c, start_pt, 18.0 + 4.0 * pulse, col, 0.56 * alpha_mult)
+		kit.draw_sprite_centered(c, TEX_STAR_ORB, start_pt, 16.0 + 3.0 * pulse, Color(orb_tint.r, orb_tint.g, orb_tint.b, 0.86 * alpha_mult), false, Vector2.ONE, -t * 1.8)
+	# Smooth impact flare when terminating at the gate / altar target
+	if reached_target and kit.is_on_screen(end_pt, 36.0):
+		kit.draw_glow(c, end_pt, 20.0 + 4.0 * pulse, col, 0.48 * alpha_mult)
+		kit.draw_sprite_centered(c, TEX_STAR_ORB, end_pt, 18.0 + 3.0 * pulse, Color(orb_tint.r, orb_tint.g, orb_tint.b, 0.78 * alpha_mult), false, Vector2.ONE, t * 2.0)
 
 
 func paint_back(dive, c: CanvasItem, cam: Vector2, t: float, kit) -> void:
@@ -370,11 +420,10 @@ func paint_back(dive, c: CanvasItem, cam: Vector2, t: float, kit) -> void:
 		var pulse := 0.5 + 0.5 * sin(t * 3.6 + float(a.id) * 1.2)
 		kit.draw_glow(c, base + Vector2(0.0, -20.0), (30.0 if lit else 14.0) + 4.0 * pulse, col, 0.42 if lit else 0.16)
 		kit.draw_sprite_grounded(c, str(a.lit_tex) if lit else str(a.sealed_tex), base + Vector2(0.0, 2.0), 38.0)
-		# Permanent skyward starlight shimmer when lit!
+		# Continuous unbroken multi-layered starlight conduit toward the Sanctum Gate!
 		if lit:
 			var beam_top := base + Vector2(0.0, -28.0)
-			var dir_to_gate := (gate_screen - beam_top).normalized()
-			kit.draw_tiled_strip(c, TEX_BEAM_SEG, beam_top, beam_top + dir_to_gate * 96.0, 10.0, Color(col.r, col.g, col.b, 0.42 + 0.14 * pulse), t * 55.0)
+			_draw_starlight_conduit(c, beam_top, gate_screen, col, t, pulse, kit, 1.0, false)
 
 	# 3. 2 Sanctum Resonance Mirror Shields
 	for m in mirrors:
@@ -387,20 +436,21 @@ func paint_back(dive, c: CanvasItem, cam: Vector2, t: float, kit) -> void:
 		kit.draw_glow(c, base + Vector2(0.0, -20.0), 22.0 + float(lit_count) * 4.0 + 3.0 * pulse, GLOW_SANCTUM, 0.22 + float(lit_count) * 0.08)
 		kit.draw_sprite_grounded(c, TEX_MIRROR, base + Vector2(0.0, 2.0), 36.0, Color.WHITE, int(m.side) > 0)
 		if lit_count >= 4:
-			kit.draw_tiled_strip(c, TEX_BEAM_SEG, base + Vector2(0.0, -22.0), gate_screen, 11.0, Color(GLOW_SANCTUM.r, GLOW_SANCTUM.g, GLOW_SANCTUM.b, 0.50 + 0.15 * pulse), t * 72.0)
+			_draw_starlight_conduit(c, base + Vector2(0.0, -22.0), gate_screen, GLOW_SANCTUM, t, pulse, kit, 0.92, false)
 
 
 func paint_front(dive, c: CanvasItem, cam: Vector2, t: float, kit) -> void:
 	if dive == null or dive.cave == null:
 		return
-	# 1. Active Star-Lock resonance pulses
+	# 1. Active Star-Lock & mirror resonance pulses
 	for rp in _resonance_pulses:
 		var a: Vector2 = Vector2(rp.a) - cam
 		var b: Vector2 = Vector2(rp.b) - cam
 		var prog := clampf(float(rp.age) / maxf(0.1, float(rp.life)), 0.0, 1.0)
 		var alpha := clampf((1.0 - prog) * 1.8, 0.0, 1.0)
 		var col: Color = rp.color
-		kit.draw_tiled_strip(c, TEX_BEAM_SEG, a, b, 13.0, Color(col.r, col.g, col.b, alpha), t * 90.0)
+		var pulse := 0.5 + 0.5 * sin(t * 8.0)
+		_draw_starlight_conduit(c, a, b, col, t * 1.25, pulse, kit, alpha, bool(rp.get("fade_end", false)))
 
 	# 2. Subtle Low-G aura around diver inside Gravity Rift!
 	if gravity_scale(dive.actor) < 0.90:

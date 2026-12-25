@@ -10,6 +10,50 @@ const CORAL := Color("ff7662")
 const LIME := Color("bcf579")
 const INK := Color("0e1931")
 
+const TEX_WARN_RING := "res://game/art/v23/vfx/lightning_warning_ring.png"
+const TEX_BOLTS := [
+	"res://game/art/v23/vfx/lightning_strike_bolt_0.png",
+	"res://game/art/v23/vfx/lightning_strike_bolt_1.png",
+	"res://game/art/v23/vfx/lightning_strike_bolt_2.png",
+]
+const TEX_IMPACT_BURST := "res://game/art/v23/vfx/lightning_impact_burst.png"
+const TEX_ORB_SPARK := "res://game/art/v23/vfx/lightning_orb_spark.png"
+const TEX_HEAT_PLUME := "res://game/art/v23/vfx/heat_shimmer_plume.png"
+const TEX_POLLEN_SPORE := "res://game/art/v23/vfx/pollen_spore_glow.png"
+const TEX_SMOKE_0 := "res://game/art/v23/vfx/vfx_smoke_cloud_0.png"
+const TEX_SHOCK_RING := "res://game/art/v23/vfx/vfx_shockwave_ring.png"
+const TEX_SOFT_GLOW := "res://game/art/v23/vfx/soft_glow.png"
+static var _tex_cache: Dictionary = {}
+
+
+static func _tex(path: String) -> Texture2D:
+	if _tex_cache.has(path):
+		return _tex_cache[path]
+	var loaded: Texture2D = null
+	if ResourceLoader.exists(path, "Texture2D") and (OS.has_feature("standalone") or FileAccess.file_exists(path + ".import")):
+		var res = load(path)
+		if res is Texture2D:
+			loaded = res
+	if loaded == null:
+		var abs_path := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			var img := Image.load_from_file(abs_path)
+			if img != null and not img.is_empty():
+				loaded = ImageTexture.create_from_image(img)
+	_tex_cache[path] = loaded
+	return loaded
+
+
+static func _draw_tex(c: CanvasItem, path: String, center: Vector2, height: float, tint := Color.WHITE, rot := 0.0, scale_xy := Vector2.ONE, base_anchor := false) -> void:
+	var tex := _tex(path)
+	if tex == null or height <= 0.1 or tint.a <= 0.005:
+		return
+	var w := height * float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+	var top_y := -height if base_anchor else -height * 0.5
+	c.draw_set_transform(center, rot, scale_xy)
+	c.draw_texture_rect(tex, Rect2(-w * 0.5, top_y, w, height), false, tint)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
 
 static func draw(canvas: CanvasItem, dive, cam: Vector2) -> void:
 	if not "field_kit" in dive or not dive.field_kit or dive.recovering or not dive.combat_tuning.is_empty():
@@ -85,45 +129,87 @@ static func _barrier(c:CanvasItem,dive,cam:Vector2,row:int,t:float)->void:
 
 
 static func _pollen(c: CanvasItem,at: Vector2,t: float) -> void:
-	for i in 12:
-		var u := fposmod(.24*t+i*.33,1.0)
-		var x := (i*37%84)-42+3*sin(i+t*2.0)
-		if absf(x)<12:x+=signf(x)*10
-		var p := (at+Vector2(x,19-46*u)).round()
-		var opacity := sin(u*PI)
-		c.draw_circle(p,4,Color(LIME,.08*opacity))
-		c.draw_rect(Rect2(p,Vector2(2,2)),Color(LIME,.7*opacity))
-		c.draw_rect(Rect2(p+Vector2(0,1),Vector2.ONE),Color(CREAM,opacity))
+	# Layered glowing toxic pollen spores + soft breathing hazard ring (zero draw_rect/draw_circle).
+	var ring_pulse := 0.5 + 0.5 * sin(t * 2.4)
+	_draw_tex(c, TEX_SHOCK_RING, at, 36.0 + 4.0 * ring_pulse, Color(LIME.r, LIME.g, LIME.b, 0.16 + 0.08 * ring_pulse), t * 0.6)
+	for i in 8:
+		var u := fposmod(0.24 * t + float(i) * 0.27, 1.0)
+		var x := float((i * 37) % 84) - 42.0 + 4.0 * sin(float(i) * 1.4 + t * 2.0)
+		if absf(x) < 12.0:
+			x += (1.0 if x >= 0.0 else -1.0) * 10.0
+		var p := at + Vector2(x, 20.0 - 46.0 * u)
+		var opacity := sin(u * PI)
+		var sz := 9.0 + 5.5 * sin(u * PI) + float(i % 2) * 2.5
+		_draw_tex(c, TEX_POLLEN_SPORE, p, sz, Color(1.0, 1.0, 1.0, 0.85 * opacity), t * 0.8 + float(i))
 
 
 static func _storm(c: CanvasItem,rig: Outfit,at: Vector2,cam: Vector2,t: float) -> void:
-	var target := rig.target-cam
-	if rig.flash>0.0:
-		var arc := PackedVector2Array([target+Vector2(4,-67),target+Vector2(-7,-38),
-			target+Vector2(4,-41),target+Vector2(-4,-19),target+Vector2(3,-21),target])
-		c.draw_polyline(arc,Color(LILAC,.36),5.0)
-		c.draw_polyline(arc,Color.WHITE,1.55)
+	var target := rig.target - cam
+	if rig.flash > 0.0:
+		# 4-layer vertical forked lightning strike anchored cleanly onto target.
+		var fade := clampf(rig.flash / 0.26, 0.18, 1.0)
+		var frame := posmod(int(floor(t * 24.0)) + int(floor((0.26 - rig.flash) * 24.0)), TEX_BOLTS.size())
+		var bolt_path: String = TEX_BOLTS[frame]
+		var alt_bolt_path: String = TEX_BOLTS[(frame + 1) % TEX_BOLTS.size()]
+		var bolt_base := target + Vector2(0.0, 7.0)
+		# Layer 1: wide violet corona bolt layer (1.35x, alpha 0.45)
+		_draw_tex(c, bolt_path, bolt_base, 88.0, Color(0.76, 0.50, 1.0, 0.45 * fade), 0.0, Vector2(1.35, 1.04), true)
+		# Layer 2: animated core bolt (24fps)
+		_draw_tex(c, bolt_path, bolt_base, 86.0, Color(1.0, 1.0, 1.0, fade), 0.0, Vector2.ONE, true)
+		# Layer 3: offset horizontally-flipped secondary branch bolt (0.72x)
+		_draw_tex(c, alt_bolt_path, bolt_base + Vector2(6.0, -5.0), 80.0, Color(0.90, 0.96, 1.0, 0.82 * fade), 0.05, Vector2(-0.72, 0.94), true)
+		# Layer 4: ground impact burst + expanding shockwave ring + scorch smoke cloud
+		var expand := clampf(1.0 - rig.flash / 0.26, 0.0, 1.0)
+		_draw_tex(c, TEX_SMOKE_0, target + Vector2(0.0, -2.0), 28.0 + expand * 18.0, Color(0.28, 0.22, 0.38, 0.62 * fade), t * 1.1)
+		_draw_tex(c, TEX_SHOCK_RING, target, 24.0 + expand * 36.0, Color(0.74, 0.94, 1.0, 0.82 * fade), -t * 3.0)
+		_draw_tex(c, TEX_IMPACT_BURST, target, 38.0 + 10.0 * (1.0 - expand), Color(1.0, 1.0, 1.0, fade), t * 5.2)
 		return
 	if not rig.charging():
-		var p := at+Vector2(15,-9)
-		c.draw_polyline(PackedVector2Array([p+Vector2(2,-3),p,p+Vector2(2,0),p+Vector2(-1,4)]),LILAC,1.25)
+		# Idle: 2 orbiting crackling orb sparks + subtle violet glow around the rod tip.
+		var hub := at + Vector2(12.0, -10.0)
+		var pulse := 0.5 + 0.5 * sin(t * 4.5)
+		_draw_tex(c, TEX_SOFT_GLOW, hub, 18.0 + 4.0 * pulse, Color(LILAC.r, LILAC.g, LILAC.b, 0.30 + 0.12 * pulse))
+		for k in 2:
+			var ang := t * 3.2 + float(k) * PI
+			var orb_pos := hub + Vector2(cos(ang) * 5.8, sin(ang) * 4.2)
+			_draw_tex(c, TEX_ORB_SPARK, orb_pos, 9.5 + 1.5 * sin(t * 9.0 + float(k)), Color(1.0, 1.0, 1.0, 0.92), t * 4.8 + float(k))
 		return
+	# Warning / Charging: 4-layer storm telegraph (ZERO draw_arc/draw_line/draw_circle!)
 	var r := Outfit.STRIKE_RADIUS
-	c.draw_circle(target,r,Color(LILAC,.10))
-	c.draw_arc(target,r,0,TAU,32,Color(LILAC,.85),1.15)
-	var f := clampf((Outfit.PERIOD-rig.elapsed)/Outfit.WARNING,0,1)
-	c.draw_arc(target,r+2,-PI*.5,-PI*.5+TAU*f,36,CORAL,1.15)
-	for k in 4:
-		var axis := Vector2.from_angle(k*PI*.5 + sin(4*t)*.1)
-		c.draw_line(target+axis*(r-3),target+axis*(r+4),CREAM,1.25)
+	var remaining := maxf(0.0, Outfit.PERIOD - rig.elapsed)
+	var progress := clampf(1.0 - remaining / Outfit.WARNING, 0.0, 1.0)
+	var pulse := 0.5 + 0.5 * sin(t * 10.0)
+	# Layer 1: pulsing dark-violet ionized smoke halo
+	_draw_tex(c, TEX_SMOKE_0, target, r * (2.6 + 0.25 * pulse), Color(0.32, 0.16, 0.58, 0.32 + 0.22 * progress), t * 0.9)
+	# Layer 2: rotating lightning warning rune ring (r * 2.4)
+	_draw_tex(c, TEX_WARN_RING, target, r * 2.4, Color(1.0, 1.0, 1.0, 0.72 + 0.26 * progress), t * (1.8 + 2.6 * progress))
+	# Layer 3: contracting shockwave ring shifting lavender -> cyan -> amber-white in final 0.3s
+	var ring_col := LILAC.lerp(Color("6ef2ff"), clampf(progress / 0.78, 0.0, 1.0))
+	if remaining <= 0.3:
+		ring_col = ring_col.lerp(Color("fff0ba"), clampf((0.3 - remaining) / 0.3, 0.0, 1.0))
+	var contract_sz := lerpf(r * 2.85, r * 0.68, progress)
+	_draw_tex(c, TEX_SHOCK_RING, target, contract_sz, Color(ring_col.r, ring_col.g, ring_col.b, 0.65 + 0.35 * progress), -t * (2.8 + 4.0 * progress))
+	# Layer 4: 5 orbiting crackling orb spark motes spiraling inward
+	var orbit_r := lerpf(r * 1.38, r * 0.28, progress)
+	for k in 5:
+		var ang := t * (3.6 + 4.4 * progress) + float(k) * (TAU / 5.0)
+		var mote_pos := target + Vector2(cos(ang), sin(ang)) * orbit_r
+		_draw_tex(c, TEX_ORB_SPARK, mote_pos, 9.0 + 3.5 * progress, Color(1.0, 1.0, 1.0, 0.85 + 0.15 * pulse), t * 6.0 + float(k))
 
 
 static func _heat(c: CanvasItem,rig: Outfit,at: Vector2,t: float) -> void:
-	for side in [-1,1]:
+	# Rising layered heat shimmer plumes on both sides + contracting thermal ring when charging.
+	for side in [-1, 1]:
 		for i in 3:
-			var u := fposmod(t*.8+float(i)/3.0,1.0)
-			var p := at+Vector2(side*(14+i*3+sin(t*9+i)),14-u*22)
-			c.draw_rect(Rect2(p.round(),Vector2(1,3)),Color(CORAL,1.0-u*.8))
+			var u := fposmod(t * 0.78 + float(i) / 3.0 + (0.17 if side > 0 else 0.0), 1.0)
+			var p := at + Vector2(float(side) * (13.0 + float(i) * 3.2 + sin(t * 6.0 + float(i)) * 2.0), 14.0 - u * 26.0)
+			var alpha := sin(u * PI) * 0.88
+			var sz := 11.0 + 7.0 * u
+			_draw_tex(c, TEX_HEAT_PLUME, p, sz, Color(1.0, 0.90, 0.72, alpha), sin(t * 4.0 + float(i)) * 0.12)
 	if rig.charging():
-		var f := clampf((Outfit.PERIOD-rig.elapsed)/Outfit.WARNING,0,1)
-		c.draw_arc(at,18,-PI*.5,-PI*.5+TAU*f,36,CORAL,1.2)
+		var remaining := maxf(0.0, Outfit.PERIOD - rig.elapsed)
+		var progress := clampf(1.0 - remaining / Outfit.WARNING, 0.0, 1.0)
+		var heat_col := CORAL.lerp(Color("ffe69c"), progress * progress)
+		var sz := lerpf(48.0, 26.0, progress)
+		_draw_tex(c, TEX_SHOCK_RING, at, sz, Color(heat_col.r, heat_col.g, heat_col.b, 0.62 + 0.34 * progress), t * (2.6 + 3.2 * progress))
+

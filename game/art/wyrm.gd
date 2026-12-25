@@ -105,12 +105,12 @@ func targets(m: Dictionary, _attacker: Vector2, _ranged: bool) -> Array[Vector3]
 
 
 static func _flare(c: CanvasItem, p: Vector2, radius: float, color: Color) -> void:
-	c.draw_circle(p, radius, Color(color, 0.09))
-	c.draw_circle(p, radius * 0.62, Color(color, 0.17))
-	c.draw_circle(p, radius * 0.27, Color(color, 0.26))
+	const Stage = preload("res://game/world/warden_stage.gd")
+	Stage.halo(c, p, radius * 1.15, color, 0.56)
+	Stage.halo(c, p, radius * 0.48, LIGHT, 0.36)
 
 
-func _plates(c: CanvasItem, camera: Transform2D, t: float) -> void:
+func _plates(c: CanvasItem, camera:Transform2D, t: float) -> void:
 	Motion.paint(self,c,camera,t)
 
 
@@ -133,41 +133,43 @@ static func cranium_bones(at: Transform2D, gap: float, pressure: float, turn: fl
 
 static func draw_cranium(c: CanvasItem, at: Transform2D, t: float, gap: float,
 		pressure: float, turn: float, ink: Color) -> void:
+	const Stage = preload("res://game/world/warden_stage.gd")
 	var r := Rig.rig(14)
 	var rotor := turn * TAU / 16.
 	var bones := cranium_bones(at, gap, pressure, turn)
 	c.draw_set_transform(Vector2.ZERO)
 	Rig.paint_layers(c,14,r,bones,{"turn":turn},t,ink)
-	_flare(c, at * Vector2(86,-53), 5. + 3.*pressure, ICE)
-	_flare(c, at * Vector2(101,-3), 8. + 8.*pressure, FLAME)
-	# Speculars follow each helix. Only the front half-turn is visible.
+	_flare(c, at * Vector2(86,-53), 6. + 3.*pressure, ICE)
+	_flare(c, at * Vector2(101,-3), 9. + 8.*pressure, FLAME)
+	# Specular glints follow each helix using formal starburst sprites.
 	for k in 5:
 		var phi := rotor + 1.32*k
 		if cos(phi) <= 0.: continue
 		var x := 163. + 29.*k
 		var y := -19. + (32. - 6.*k)*sin(phi)
 		var p := at * Vector2(x,y)
-		c.draw_line(p, at * Vector2(x+9.,y+4.), Color(LIGHT,cos(phi)),1.)
+		Stage.draw_sprite(c, Stage.VFX_DIR + "vfx_impact_starburst.png", p, Vector2.ONE * (6.0 + 4.0 * cos(phi)), t * 3.0 + k, Color(LIGHT, cos(phi) * 0.78))
 	if pressure > .14:
 		for k in 5:
 			var u := fposmod(t*2.8 + k*.2,1.)
 			var off := Vector2(-26.-10.*k, -59.-u*76.)
 			var p := at * (off + Vector2(sin(k+t*6.)*9.,0))
-			c.draw_rect(Rect2(p,Vector2(1.2,1.7)),Color(TEMPER,pressure*(1.-u)))
+			Stage.halo(c, p, 3.2 * (1.0 - u * 0.4), TEMPER, pressure * (1.0 - u))
 
 
 func _rev(c: CanvasItem, cam: Vector2, t: float) -> void:
+	const Stage = preload("res://game/world/warden_stage.gd")
 	var axis:=head.x.normalized()
 	var q:=smoothstep(.06,.94,fraction)
-	_flare(c,tip-cam,7.+q*11.,FLAME)
-	for j in 16:
-		var age:=fposmod(t*3.7+.618*j,1.)
+	_flare(c,tip-cam,8.+q*12.,FLAME)
+	Stage.draw_sprite(c, Stage.VFX_DIR + "boss_drill_shockcone.png", tip - cam - axis * 20.0, Vector2(56.0, 44.0) * (0.65 + 0.35 * q), axis.angle(), Color(TEMPER.lerp(LIGHT, 0.3), 0.55 * q))
+	for j in 6:
+		var age:=fposmod(t*2.9+.37*j,1.)
 		var side:=1. if j%2==0 else -1.
-		var p:=tip-cam-axis*(21.+age*26.)+axis.orthogonal()*side*(8.+age*(j%4+1.)*4.)
-		var fume:=axis*age*9.-axis.orthogonal()*side*3.
-		c.draw_line(p,p+fume,Color(FLAME,(1.-age)*q),2.)
+		var p:=tip-cam-axis*(18.+age*34.)+axis.orthogonal()*side*(8.+age*(j%3+1.)*6.)
+		Stage.draw_sprite(c, Stage.VFX_DIR + "vfx_smoke_cloud_%d.png" % (j % 3), p, Vector2.ONE * (14.0 + age * 18.0), t + j, Color(FLAME.lerp(Color("452822"), age), 0.48 * (1.0 - age) * q))
 	for vent in vents:
-		if section(vent)>=0:_flare(c,vent-cam,4.5+q*(2.+sin(t*19.)),ICE)
+		if section(vent)>=0:_flare(c,vent-cam,5.0+q*(2.5+sin(t*19.)),ICE)
 
 
 func draw(squad, c: CanvasItem, t: float, m: Dictionary) -> void:
@@ -199,19 +201,12 @@ func draw(squad, c: CanvasItem, t: float, m: Dictionary) -> void:
 		_flare(c, tip - cam, 19 * blow, FLAME)
 
 
-static func _lance(c: CanvasItem, a: Vector2, b: Vector2, width: float, color: Color, mid := 0.25) -> void:
-	if a.distance_squared_to(b) < 1 or width <= 0.01:
-		return
-	var center := a.lerp(b, mid)
-	var normal := (b - a).normalized().orthogonal() * width
-	c.draw_colored_polygon(PackedVector2Array([a, center + normal, b, center - normal]), color)
-
-
 static func _salt(i: int) -> float:
 	return float(absi(hash(Vector2i(1987, i))) % 1024) / 1024.0
 
 
 func _joints(squad, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> void:
+	const Stage = preload("res://game/world/warden_stage.gd")
 	for j in range(1,spine.size(),Chain.BONES):
 		var key := owners[j]
 		if _disabled[j] or m.plates[key]<=0: continue
@@ -220,64 +215,48 @@ func _joints(squad, c: CanvasItem, m: Dictionary, cam: Vector2, t: float) -> voi
 		if section(point)!=key: continue
 		var available: bool = squad._target_visible(m,point)
 		var condition:=float(m.plates[key])/maxf(1.0,m.plate_hp)
-		var lit := ICE if available else Color("827072")
 		var flash := clampf(m.flares[key]*5.5,0.0,1.0)
-		var color := TEMPER.lerp(lit,0.45+0.55*heat) if available else lit
-		var radius:=4.8-.18*key+.3*sin(t*4.0+key)
-		var sides:=4+key%3
-		var ring:=PackedVector2Array()
-		for s in sides+1:ring.append(p+Vector2.from_angle(-PI/2+TAU*s/sides)*radius)
-		c.draw_colored_polygon(ring.slice(0,sides),color.darkened(.57))
-		c.draw_polyline(ring,INK,2.2)
-		c.draw_polyline(ring,color,1.14)
-		c.draw_rect(Rect2(p.round()-Vector2(1,2),Vector2(2,4)),LIGHT if available else INK)
-		if flash>0.0:
-			_flare(c,p,9+12*flash,FLAME)
-			c.draw_arc(p,8+7*(1-flash),0,TAU,20,Color(LIGHT,flash),1.4)
-		if condition<0.65:
-			for k in 3:
-				var angle := 2.1*k+0.36*sin(t*12+key)
-				var q := p+Vector2.from_angle(angle)*10
-				c.draw_line(p.lerp(q,0.42),q,INK,1.8)
-				c.draw_line(q,q+Vector2.UP*2.1,FLAME,1.1)
+		var node_name := "boss_reactor_node_cracked.png" if condition < 0.65 else ("boss_reactor_node_lit.png" if available else "boss_reactor_node_dim.png")
+		var pulse := 1.0 + 0.08 * sin(t * 4.5 + key)
+		var sz := Vector2.ONE * (15.5 - 0.35 * key) * pulse
+		var rot := spine[j].x.angle()
+		if available:
+			Stage.halo(c, p, sz.x * 0.92, ICE.lerp(TEMPER, 0.45 * heat), 0.38 + 0.25 * heat)
+		Stage.draw_sprite(c, Stage.VFX_DIR + node_name, p, sz, rot, Color(1.0, 1.0, 1.0, 0.98 if available else 0.78))
+		if flash > 0.0:
+			_flare(c, p, 10.0 + 14.0 * flash, FLAME)
+			Stage.draw_sprite(c, Stage.VFX_DIR + "vfx_impact_starburst.png", p, Vector2.ONE * (18.0 + 16.0 * flash), t * 5.0 + key, Color(LIGHT, flash))
+			Stage.draw_sprite(c, Stage.VFX_DIR + "vfx_shockwave_ring.png", p, Vector2.ONE * (16.0 + 18.0 * (1.0 - flash)), rot, Color(LIGHT, flash * 0.85))
 
 
 func _spike(c: CanvasItem, base: Vector2, u: float, seed_id: int) -> void:
-	var strength := (1.0 - _smooth(0.39, 1, u)) * _smooth(-0.085, 0.14, u)
+	const Stage = preload("res://game/world/warden_stage.gd")
+	var strength := (1.0 - _smooth(0.45, 1.0, u)) * _smooth(-0.085, 0.14, u)
 	if strength < 0.01:
 		return
-	var width := 12.0 * strength
-	_flare(c, base, 23.0 * strength, FLAME)
-	for i in [-1, 1, 0]:
-		var n := int(i) + 1 + seed_id * 5
-		var rise := (56.0 if i == 0 else 24.0 + 13.0 * _salt(n)) * strength
-		var foot := base + Vector2(i * width * 0.52, 0)
-		var peak := foot + Vector2(i * 7, -rise)
-		var right := foot + Vector2(width * 0.61, 0)
-		var left := foot - Vector2(width * 0.63, 0)
-		var shoulder := peak.lerp(right, 0.66)
-		shoulder.x += 2 * strength
-		var ridge := peak.lerp(foot, 0.83)
-		ridge.x -= 1.7
-		c.draw_colored_polygon(PackedVector2Array([left, peak, shoulder, right]), Color("401332"))
-		c.draw_colored_polygon(PackedVector2Array([left, peak, ridge]), Color("cd342d"))
-		c.draw_colored_polygon(PackedVector2Array([ridge, peak, shoulder, right]), Color("79203a"))
-		c.draw_line(peak, left, TEMPER, 1.3)
-		c.draw_line(peak, shoulder, FLAME, 1.5)
-		_lance(c, peak, foot, 2.35 * strength, Color("ffd46c"), 0.74)
-		_lance(c, peak.lerp(foot, 0.2), foot, 0.85 * strength, Color("fffcdc"), 0.71)
-	for i in 13:
-		var angle := -0.16 - _salt(i + seed_id * 23) * 2.8
-		var end := Vector2.from_angle(angle) * (12 + _salt(i + 111) * 41)
-		var scale := _smooth(-0.08, 0.35, u)
-		_lance(c, base + end * scale * u, base + end * scale, (2.7 - 2.6 * u) * strength,
-			Color(TEMPER if i % 3 == 0 else FLAME, strength))
-		_lance(c, base + end * scale * u, base + end * scale * 0.83, 0.75 * strength, Color(LIGHT, strength))
-	_lance(c, base - Vector2(47, 0), base + Vector2(43, 0), 2.3 * strength, Color(TEMPER, strength), 0.5)
-	_lance(c, base - Vector2(29, 0), base + Vector2(28, 0), 1.1 * strength, Color(LIGHT, strength), 0.5)
+	var col_idx := posmod(floori(u * 9.0) + seed_id, 3)
+	_flare(c, base + Vector2(0.0, -4.0), 26.0 * strength, FLAME)
+	# Layered ground fissure crater anchored at base.
+	Stage.draw_sprite(c, Stage.VFX_DIR + "boss_fissure_vent.png", base + Vector2(0.0, 4.0), Vector2(68.0, 26.0) * (0.7 + 0.3 * strength), 0.0, Color(1.0, 0.95, 0.88, clampf(strength * 1.15, 0.0, 1.0)))
+	# Rising billowing smoke clouds behind magma plume.
+	for i in 3:
+		var su := clampf(u * 1.25 - float(i) * 0.12, 0.0, 1.0)
+		var sp := base + Vector2((float(i) - 1.0) * (12.0 + su * 10.0), -10.0 - su * (36.0 + float(i) * 8.0))
+		Stage.draw_sprite(c, Stage.VFX_DIR + "vfx_smoke_cloud_%d.png" % ((i + seed_id) % 3), sp, Vector2.ONE * (22.0 + su * 24.0), su * 2.0 + i, Color(Color("5d352d").lerp(FLAME, 0.45 * (1.0 - su)), 0.56 * strength * (1.0 - su * 0.45)))
+	# Animated magma eruption column anchored bottom-center at base.
+	var col_h := (62.0 + 18.0 * _salt(seed_id + 7)) * strength
+	var col_w := (46.0 + 10.0 * _salt(seed_id + 13)) * (0.8 + 0.25 * strength)
+	Stage.draw_sprite(c, Stage.VFX_DIR + "boss_magma_eruption_%d.png" % col_idx, base + Vector2(0.0, 4.0), Vector2(col_w, col_h), 0.0, Color(1.0, 0.96, 0.90, clampf(strength * 1.1, 0.0, 1.0)), Vector2(0.5, 0.96))
+	# Flying rock shards and sparks.
+	for i in 6:
+		var angle := -0.22 - _salt(i + seed_id * 23) * 2.7
+		var dist := (14.0 + _salt(i + 111) * 44.0) * _smooth(-0.04, 0.72, u)
+		var sp := base + Vector2.from_angle(angle) * dist + Vector2(0.0, u * u * 24.0)
+		Stage.draw_sprite(c, Stage.VFX_DIR + "vfx_rock_shard_%d.png" % ((i + seed_id) % 3), sp, Vector2.ONE * (11.0 * strength + 3.0), angle + u * 6.0, Color(TEMPER.lerp(Color.WHITE, 0.35), strength))
 
 
 func _impact(squad, c: CanvasItem, m: Dictionary, cam: Vector2) -> void:
+	const Stage = preload("res://game/world/warden_stage.gd")
 	if m.pattern == "quake":
 		var u := 1.0 - float(m.after) / 0.56
 		for i in squad.QUAKES.size():
@@ -288,17 +267,13 @@ func _impact(squad, c: CanvasItem, m: Dictionary, cam: Vector2) -> void:
 		var start := Vector2(m.anchor_x, m.anchor_y) - cam
 		var finish: Vector2 = m.target - cam
 		var dir := (finish - start).normalized()
-		var edge := dir.orthogonal()
 		var k := clampf(m.after / 0.29, 0.0, 1.0)
 		var muzzle := start.lerp(finish, minf(0.52, 30.0 / maxf(1, start.distance_to(finish))))
-		_lance(c, muzzle, finish + dir * 5, 5.8 * k, Color(FLAME, k), 0.58)
-		_lance(c, muzzle, finish + dir * 3, 3.6 * k, Color(TEMPER, k), 0.62)
-		_lance(c, muzzle, finish, 1.5 * k, Color(LIGHT, k), 0.61)
-		for side in [-1, 1]:
-			var at: Vector2 = muzzle + edge * (side * 10 * k)
-			_lance(c, at, finish, k, Color(LIGHT, k), 0.4)
-			_lance(c, at - dir * (19 + 32 * k), at, 1.3 * k, Color(TEMPER, k), 0.88)
-		for i in 12:
-			var v := Vector2.from_angle(i * TAU / 12 + 0.18) * (12 + 17 * _salt(i))
-			_lance(c, finish + v * (1 - k), finish + v, 1.85 * k, Color(LIGHT if i % 3 == 1 else TEMPER, k))
+		# Layered beam using existing formal beam segment sprite (s3_beam_seg.png, tinted magma-gold).
+		Stage.draw_seg(c, muzzle, finish + dir * 6.0, Stage.MECH_DIR + "s3_beam_seg.png", 34.0 * k, Color(FLAME, 0.45 * k))
+		Stage.draw_seg(c, muzzle, finish + dir * 4.0, Stage.MECH_DIR + "s3_beam_seg.png", 20.0 * k, Color(TEMPER, 0.90 * k))
+		Stage.draw_seg(c, muzzle, finish, Stage.MECH_DIR + "s3_beam_seg.png", 9.0 * k, Color(LIGHT, 0.96 * k))
+		Stage.draw_sprite(c, Stage.VFX_DIR + "vfx_impact_starburst.png", muzzle, Vector2.ONE * (30.0 * k), m.after * 9.0, Color(LIGHT, k))
+		Stage.draw_sprite(c, Stage.VFX_DIR + "vfx_impact_starburst.png", finish, Vector2.ONE * (44.0 * k), -m.after * 11.0, Color(TEMPER.lerp(LIGHT, 0.45), k))
+		Stage.draw_sprite(c, Stage.VFX_DIR + "vfx_shockwave_ring.png", finish, Vector2.ONE * (28.0 + 36.0 * (1.0 - k)), dir.angle(), Color(TEMPER, k * 0.8))
 		_flare(c, finish, 26 * k, TEMPER)

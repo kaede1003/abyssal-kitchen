@@ -45,8 +45,9 @@ func setup(dive, kit) -> void:
 	for i in ROOT_COORDS.size():
 		var raw: Vector2i = ROOT_COORDS[i]
 		var mapped: Vector2i = kit.map_cell(dive.cave, raw.x, raw.y)
-		var cell: Vector2i = kit.snap_floor(dive, mapped.x, mapped.y, 4)
+		var cell: Vector2i = kit.snap_floor(dive, mapped.x, mapped.y, 8)
 		kit.carve_pocket(dive, cell.x, cell.y, 2, 2, 0)
+		kit.ensure_pedestal(dive, cell.x, cell.y, 1, 2)
 		var center: Vector2 = dive.center_of(cell)
 		roots.append({
 			"id": i,

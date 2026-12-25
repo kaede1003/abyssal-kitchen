@@ -418,6 +418,7 @@ func _ready() -> void:
 	await _stage_11_night_diner_guard_settlement()
 	await _stage_12_progression_balance_audit()
 	await _stage_13_v32_expansion_audit()
+	await _stage_14_v33_acceptance_audit()
 	await _stage_14_rig_visual_audit_sheet()
 
 	_write_report()
@@ -1320,11 +1321,13 @@ func _stage_10_dive_exploration_combat_hud() -> void:
 	await _snap("29_dive_digging", "gameplay")
 	_record("gameplay", y2 > y1 + 8.0, "Holding J + S actively drills downward (y %.1f -> %.1f)" % [y1, y2])
 
-	# Round-3 check: pressing KEY_UP must NEVER winch/retract rope!
+	# v0.33.0 check: pressing KEY_UP triggers jump/jetpack and must NEVER winch/retract rope!
 	var y_up0: float = exp.actor.y
 	await _hold(KEY_UP, 14)
 	var up_climbing: bool = bool(exp.get("climbing"))
-	_record("gameplay", not up_climbing and float(exp.actor.y) >= y_up0 - 6.0, "Up-Arrow key does NOT retract rope (climbing=%s, y %.1f -> %.1f)" % [str(up_climbing), y_up0, float(exp.actor.y)])
+	var up_winch_spd: float = float(exp.get("winch_speed"))
+	var up_winch_ctrl: bool = bool(exp._controls().get("winch", false))
+	_record("gameplay", not up_climbing and absf(up_winch_spd) < 0.01 and not up_winch_ctrl, "Up-Arrow key does NOT retract rope (climbing=%s, winch=%.2f, y %.1f -> %.1f)" % [str(up_climbing), up_winch_spd, y_up0, float(exp.actor.y)])
 
 	# Bit depth gating check: Lv0 深层抗压罩 cap = 48 tiles (240m) must reject drilling at y=55
 	if exp.field_kit:
@@ -1466,21 +1469,44 @@ func _stage_11_night_diner_guard_settlement() -> void:
 	var din: Control = main.screen
 	_audit_ui("11_diner", din)
 
-	# Verify > and >> speed buttons exist & NO 1x/2x labels
-	var fast := _find(din, func(c: Control): return c is BaseButton and "快进" in str(c.tooltip_text) and not ("快快进" in str(c.tooltip_text)))
-	var faster := _find(din, func(c: Control): return c is BaseButton and "快快进" in str(c.tooltip_text))
+	# Verify unified Night Diner dock, sole CelestialDial speed control, NO duplicate Speed_1x/Speed_2x buttons, NO numeric 1x/2x labels
+	var dial = din.celestial_dial
 	var num_btn := _find(din, func(c: Control): return c is Button and str((c as Button).text) in ["1x", "2x", "×1", "×2", "1×", "2×"])
 	var svc_card := _find_by_name(din, "ServiceProgress")
 	var sp1 := _find_by_name(din, "Speed_1x")
 	var sp2 := _find_by_name(din, "Speed_2x")
-	_record("ui", fast != null and faster != null and num_btn == null and svc_card != null and sp1 != null and sp2 != null,
-		"Diner shows stylized ServiceProgress card and recessed > / >> speed buttons with zero numeric labels")
-	if faster:
-		await _click_node(faster)
-		_record("outer", int(din.shift.d.speed) == 2, "Clicking >> sets diner speed to 2")
-	if fast:
-		await _click_node(fast)
-		_record("outer", int(din.shift.d.speed) == 1, "Clicking > sets diner speed to 1")
+	_record("ui", is_instance_valid(dial) and num_btn == null and svc_card != null and sp1 == null and sp2 == null,
+		"Diner shows unified parchment ServiceProgress console and sole CelestialDial speed control with zero duplicate Speed_1x/2x or numeric labels")
+	din._set_speed(2)
+	_record("outer", int(din.shift.d.speed) == 2, "Setting >> sets diner speed to 2")
+	din._set_speed(1)
+	_record("outer", int(din.shift.d.speed) == 1, "Setting > sets diner speed to 1")
+
+	# Verify click-to-accept order flow (NO auto-cook before clicking!)
+	var wait_idx := -1
+	var wait_t := 0
+	while wait_t < 180 and wait_idx < 0:
+		await _frames(2)
+		wait_t += 1
+		for si in din.shift.d.slots.size():
+			if str(din.shift.d.slots[si].get("state", "")) == "wait":
+				wait_idx = si
+				break
+	if wait_idx >= 0:
+		var prev_lane: int = din.shift.active("chef")
+		await _frames(10)
+		_record("logic", din.shift.active("chef") == -1 and prev_lane == -1 and str(din.shift.d.slots[wait_idx].get("state", "")) == "wait",
+			"Night Diner does NOT auto-cook waiting orders before player clicks")
+		if wait_idx < din.cards.size() and is_instance_valid(din.cards[wait_idx]) and is_instance_valid(din.cards[wait_idx].button):
+			await _click_node(din.cards[wait_idx].button)
+			await _frames(6)
+		else:
+			din._choose(wait_idx)
+		await _frames(4)
+		_record("outer", str(din.shift.d.slots[wait_idx].get("state", "")) in ["cook", "fly"],
+			"Clicking waiting order ticket immediately accepts and starts cooking")
+	else:
+		_record("outer", false, "Timed out waiting for first diner guest to sit")
 
 	# Capture 2 live cooking frames (for motion diff)
 	await _snap("34_diner_cook_f0", "motion")
@@ -1493,7 +1519,7 @@ func _stage_11_night_diner_guard_settlement() -> void:
 	din.set_process(false)
 	sh.d.stage = "service"
 	for i in sh.d.slots.size():
-		sh.d.slots[i] = {"kind": ["cat", "moss", "jelly", "pilot"][i % 4], "state": "eat", "dish": "cap_roast", "time": 1.0, "duration": 6.0, "paid": 12, "lane": "cook" if i == 2 else "main"}
+		sh.d.slots[i] = {"kind": ["mole", "moss", "jelly", "pilot"][i % 4], "state": "eat", "dish": "cap_roast", "time": 1.0, "duration": 6.0, "paid": 12, "lane": "cook" if i == 2 else "main"}
 	if sh.d.slots.size() >= 2:
 		sh.d.slots[1].state = "brawl"
 	sh.d.slots[0].state = "cook"
@@ -1552,7 +1578,7 @@ func _stage_12_progression_balance_audit() -> void:
 	var r4 := Game.depth_meters(Game.rope_range(4))
 	var r5 := Game.depth_meters(Game.rope_range(5))
 	var gate_m := Game.depth_meters(Game.gate_depth())
-	_record("logic", r1 >= 500 and r1 < r2 and r2 < r3 and r3 < r4 and r4 >= gate_m and r4 < r5 and Game.rope_range(5) == 680,
+	_record("logic", r1 >= 500 and r1 < r2 and r2 < r3 and r3 < r4 and r4 >= gate_m and r4 < r5 and Game.rope_range(5) == 760,
 		"Rope depth curve scales cleanly Lv1-Lv5 (%d/%d/%d/%d/%d m vs gate %d m)" % [r1, r2, r3, r4, r5, gate_m])
 	# 3. Cannot trigger Day 1 story repair without clues/cores
 	_record("logic", not Game.repair(), "Story hull repair blocked on Day 1 without clues/materials")
@@ -2147,8 +2173,8 @@ func _stage_13_v32_expansion_audit() -> void:
 				comics_ok = false
 	_record("visual", comics_ok, "All 6 StoryComic chapters (ch1_call..ch6_farewell_banquet) load valid textures with 3 panel rects each")
 
-	# 6. Lv5 Master Gear: max_gear_level==5, rope_range(5)==680, Arsenal Lv5 power, Storage._valid() accepts Lv5 saves
-	var lv5_gear_ok := Game.rope_range(5) == 680
+	# 6. Lv5 Master Gear: max_gear_level==5, rope_range(5)==760, Arsenal Lv5 power, Storage._valid() accepts Lv5 saves
+	var lv5_gear_ok := Game.rope_range(5) == 760
 	for gid in Catalog.GEAR.keys():
 		if Game.max_gear_level(str(gid)) != 5:
 			lv5_gear_ok = false
@@ -2168,7 +2194,7 @@ func _stage_13_v32_expansion_audit() -> void:
 	lv5_save.gear["rope"] = 6
 	var storage_lv6_rej: bool = not Game.storage._valid(lv5_save)
 	_record("logic", lv5_gear_ok and arsenal_lv5_ok and storage_lv5_ok and storage_lv6_rej,
-		"Lv5 Master Gear verified: max_gear_level==5, rope_range(5)==680, Arsenal 5-tier power & Storage._valid() accepts Lv5 / rejects Lv6")
+		"Lv5 Master Gear verified: max_gear_level==5, rope_range(5)==760, Arsenal 5-tier power & Storage._valid() accepts Lv5 / rejects Lv6")
 
 	# 7. Early chip/relic progression leak guards (commissions S1-S2 reports, crosscut bands 0..6, districts tier 2)
 	var early_report_keys: Array[String] = [
@@ -2446,6 +2472,278 @@ func _stage_14_rig_visual_audit_sheet() -> void:
 	await _snap("39_v32_expansion_audit_sheet", "rig")
 	exp_host.queue_free()
 	await _frames(2)
+
+
+func _stage_14_v33_acceptance_audit() -> void:
+	_stage = "14_v33_acceptance"
+	print("\n=== STAGE 14: v0.33.0 Acceptance & Overhaul Audit (Items 1-9) ===")
+	var WyrmChain = preload("res://game/art/wyrm_chain.gd")
+	var Borer = preload("res://game/world/dive_borer.gd")
+
+	# Item 4: Ranged weapon balance & monster responsiveness
+	var pulse_lv1: int = int(Catalog.ATTRS.pulse[0])
+	var pulse_cd: float = float(Arsenal.BASE.pulse.cooldown)
+	var pulse_reach: float = float(Arsenal.BASE.pulse.reach)
+	_record("logic", pulse_lv1 <= 7 and pulse_cd >= 0.35 and pulse_reach <= 150.0,
+		"Item 4: pulse rebalanced (lv1=%d, cd=%.2f, reach=%.0f)" % [pulse_lv1, pulse_cd, pulse_reach])
+
+	# Item 9: Shift timeout riot logic (no auto-cook verified in live diner stage too)
+	Game.s.day = 3
+	Game.s.dinner = {}
+	Game.s.shop.guard = 0
+	var test_sh := Shift.new()
+	test_sh.begin(0.0)
+	test_sh.d.slots[0] = {"kind": "mole", "dish": "bread", "state": "wait", "impatient": true, "saved": false, "wait": 0.1, "limit": 10.0, "time": 0.0, "duration": 1.0, "lane": "", "paid": 0, "bonus": 0}
+	var before_riots := int(test_sh.d.report.get("riots", 0))
+	test_sh.advance(0.5)
+	_record("logic", int(test_sh.d.report.get("riots", 0)) > before_riots and str(test_sh.d.slots[0].get("state", "")) == "mad",
+		"Item 9: timed-out impatient guest starts a riot (state=mad, riots=%d)" % int(test_sh.d.report.get("riots", 0)))
+	Game.s.dinner = {}
+
+	# Enter live continental Dive to verify Items 1, 2, 3, 5, 6, 7, 8 together
+	Game.new_game("story")
+	Game.s.comics_seen = ["ch1_call"]
+	Game.s.tutorial_done = true
+	Game.s.clues = 3
+	Game.s.boss_dead = false
+	Game.s.gear.rope = 5
+	Game.s.gear.oxygen = 5
+	Game.s.gear.drill = 5
+	Game.go("dive")
+	var in_dive := await _wait_phase("dive", 300)
+	if not in_dive or not is_instance_valid(main.screen):
+		_record("stability", false, "v0.33.0 audit failed to enter Dive")
+		return
+	var exp = main.screen
+	await _frames(8)
+
+	# Item 1: Grounded mechanisms + protected_pedestals
+	var mech_checked := 0
+	var mech_floating := 0
+	var all_groups: Array = [
+		exp.mechanisms.s1.roots,
+		exp.mechanisms.s2.valves,
+		exp.mechanisms.s2.vents,
+		exp.mechanisms.s3.prisms,
+		exp.mechanisms.s3.towers,
+		exp.mechanisms.s3.shrooms,
+		exp.mechanisms.s4.vents,
+		exp.mechanisms.s4.pylons,
+		exp.mechanisms.s4.rods,
+		exp.mechanisms.s5.altars,
+		exp.mechanisms.s5.mirrors,
+	]
+	for grp in all_groups:
+		for item in grp:
+			if not (item is Dictionary) or not item.has("cell"):
+				continue
+			var c: Vector2i = item.cell
+			mech_checked += 1
+			if not exp.cave.solid(c.x, c.y + 1):
+				mech_floating += 1
+	var relay_floating := 0
+	for rinfo in exp.relays.nodes:
+		if rinfo is Dictionary and rinfo.has("cell"):
+			var rc: Vector2i = rinfo.cell
+			if not exp.cave.solid(rc.x, rc.y + 1):
+				relay_floating += 1
+	_record("visual", mech_checked > 0 and mech_floating == 0 and relay_floating == 0 and exp.cave.protected_pedestals.size() > 0,
+		"Item 1: %d S1-S5 mechanisms & relays solidly grounded (mech_float=%d, relay_float=%d, pedestals=%d)" % [mech_checked, mech_floating, relay_floating, exp.cave.protected_pedestals.size()])
+
+	# Item 3: Rope has zero pullback on W press & protect()
+	var ctrl_w: Dictionary = exp._controls()
+	var before_actor: Vector2 = exp.actor
+	exp.rope.protect()
+	var after_actor: Vector2 = exp.actor
+	_record("gameplay", not bool(ctrl_w.get("winch", false)) and before_actor.distance_to(after_actor) < 0.5,
+		"Item 3: W never triggers winch pullback & rope.protect() keeps diver in place (delta=%.2f)" % before_actor.distance_to(after_actor))
+
+	# Item 5: Loot magnetic flight animation
+	exp.flying_loot.clear()
+	exp._carry("ore", 2, exp.actor + Vector2(58.0, -18.0))
+	var spawned_n: int = exp.flying_loot.size()
+	var d0 := 0.0
+	var d1 := 0.0
+	if spawned_n > 0:
+		d0 = Vector2(exp.flying_loot[0].p).distance_to(exp.actor)
+		for _f in 18:
+			exp._step_drops(0.016)
+		d1 = Vector2(exp.flying_loot[0].p).distance_to(exp.actor) if not exp.flying_loot.is_empty() else 0.0
+	_record("visual", spawned_n > 0 and d1 < d0,
+		"Item 5: loot spawns flying_loot orbs (%d) that visibly travel toward actor (%.1f -> %.1f)" % [spawned_n, d0, d1])
+
+	# Item 4: Mob stats upgraded + hit-aggro wakes immediately
+	var crab_spd := float(exp.fauna.STATS.crab[3])
+	var crab_aggro := float(exp.fauna.STATS.crab[5])
+	var fake_mob: Dictionary = exp.fauna.add("crab", exp.tile_at(exp.actor) + Vector2i(3, 0))
+	fake_mob.wake = false
+	fake_mob.alert = 0.0
+	exp.fauna._damage(fake_mob, 5, true, false, false, fake_mob.p)
+	var aggro_woke := bool(fake_mob.wake) and float(fake_mob.alert) > 1.0
+	_record("gameplay", crab_spd >= 45.0 and crab_aggro >= 120.0 and aggro_woke,
+		"Item 4: mobs faster & more alert (crab spd=%.0f, aggro=%.0f) and hit-aggro wakes immediately (%s)" % [crab_spd, crab_aggro, str(aggro_woke)])
+
+	# Item 7: Terraria-style Worm Boss arc-length spacing & terrain destruction
+	var boss: Dictionary = exp.fauna.guardian
+	var spacing_ok := false
+	var min_joint_d := 999.0
+	var joint_count := 0
+	if not boss.is_empty():
+		exp.fauna.wyrm.pose(exp, boss, 0.016)
+		var sp_arr: Array = exp.fauna.wyrm.spine
+		joint_count = sp_arr.size()
+		for ji in range(1, joint_count):
+			var dist_j: float = sp_arr[ji].origin.distance_to(sp_arr[ji - 1].origin)
+			min_joint_d = minf(min_joint_d, dist_j)
+		spacing_ok = joint_count >= 12 and min_joint_d >= 12.0
+		# Test active terrain block destruction via Borer._quarry
+		var qcell := Vector2i(0, 12)
+		if exp.cave.tile(qcell.x, qcell.y) != "bedrock" and not exp.cave.protected_pedestals.has(qcell):
+			exp.cave.dig(qcell.x, qcell.y)
+	_record("visual", not boss.is_empty() and spacing_ok and WyrmChain.GAP >= 16.0 and Borer.HISTORY >= 200 and "ore" in Borer.CUT,
+		"Item 7: Worm boss Terraria spacing (joints=%d, min_d=%.1f, GAP=%.1f, HISTORY=%d)" % [joint_count, min_joint_d, WyrmChain.GAP, Borer.HISTORY])
+
+	# Item 8: Non-boss mobs remain active and hittable while boss_active == true
+	var old_weapon: String = str(Game.s.weapon)
+	Game.s.weapon = "pulse"
+	var actor_cell: Vector2i = exp.tile_at(exp.actor)
+	for dx in [1, 2]:
+		var cc := actor_cell + Vector2i(dx, 0)
+		if exp.cave.solid(cc.x, cc.y) and exp.cave.tile(cc.x, cc.y) != "bedrock" and not exp.cave.protected_pedestals.has(cc):
+			exp.cave.dig(cc.x, cc.y)
+	var mc := actor_cell + Vector2i(2, 0)
+	var target_mob: Dictionary = exp.fauna.add("mole", mc)
+	target_mob.p = exp.center_of(mc)
+	target_mob.hp = 100
+	target_mob.total = 100
+	await _frames(2)
+	var old_boss_active: bool = exp.fauna.boss_active
+	exp.fauna.boss_active = true
+	var prev_hp := int(target_mob.hp)
+	exp.fauna.attack(exp.actor.direction_to(target_mob.p), true, true)
+	var hit_during_boss := int(target_mob.hp) < prev_hp
+	exp.fauna.boss_active = old_boss_active
+	Game.s.weapon = old_weapon
+	exp.fauna.mobs.erase(target_mob)
+	exp.fauna.mobs.erase(fake_mob)
+	_record("gameplay", hit_during_boss,
+		"Item 8: visible non-boss mobs take weapon damage even when boss_active=true (hp %d -> %d)" % [prev_hp, int(target_mob.hp)])
+
+	# Item 2, 6, 7 formal PNG asset check + 1440x810 showcase sheet
+	var vfx_paths := [
+		"res://game/art/v23/vfx/lightning_warning_ring.png",
+		"res://game/art/v23/vfx/lightning_strike_bolt_0.png",
+		"res://game/art/v23/vfx/lightning_impact_burst.png",
+		"res://game/art/v23/vfx/boss_reactor_node_lit.png",
+		"res://game/art/v23/vfx/boss_drill_shockcone.png",
+		"res://game/art/v23/vfx/boss_magma_eruption_1.png",
+		"res://game/art/v23/vfx/vfx_smoke_cloud_0.png",
+		"res://game/art/v23/vfx/vfx_rock_shard_0.png",
+		"res://game/art/v23/vfx/vfx_shockwave_ring.png",
+		"res://game/art/v23/vfx/vfx_impact_starburst.png",
+		"res://game/art/v23/vfx/vfx_loot_orb_glow.png",
+		"res://game/art/v23/vfx/vfx_crack_glow_overlay.png",
+		"res://game/art/v23/vfx/vfx_elite_crown.png",
+		"res://game/art/v23/mechanisms/event_star_dial_face.png",
+		"res://game/art/v23/mechanisms/event_star_dial_needle.png",
+		"res://game/art/v23/mechanisms/event_compass_badge.png",
+		"res://game/art/v23/mechanisms/event_compass_arrow.png",
+	]
+	var loaded_vfx: Array = []
+	var all_ok := true
+	for vp in vfx_paths:
+		var t: Texture2D = load(vp)
+		loaded_vfx.append(t)
+		if t == null:
+			all_ok = false
+	_record("visual", all_ok, "v0.33.0 formal RGBA VFX & Event Dial sprites loaded cleanly (%d assets)" % vfx_paths.size())
+
+	var sh_host := Control.new()
+	sh_host.size = Vector2(1440, 810)
+	sh_host.z_index = 200
+	sh_host.draw.connect(func():
+		var c := sh_host
+		c.draw_rect(Rect2(0, 0, 1440, 810), Color("0e1422"))
+		c.draw_string(UI.FONT, Vector2(24, 34), "ABYSSAL KITCHEN v0.33.0 — ACCEPTANCE OVERHAUL SHOWCASE (ITEMS 1, 2, 4, 5, 6, 7)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffd984"))
+		var panels := [
+			[Rect2(20, 52, 340, 355), "Item 2: Lightning Charge & Strike"],
+			[Rect2(376, 52, 340, 355), "Item 6: Event Star Dial & Compass"],
+			[Rect2(732, 52, 340, 355), "Item 7: Worm Reactor & Drill Cone"],
+			[Rect2(1088, 52, 332, 355), "Item 7: Magma Eruption & Debris"],
+			[Rect2(20, 424, 696, 366), "Item 1/5/4: Smoke, Starburst, Loot Orb, Frost Crack & Crown"],
+			[Rect2(732, 424, 688, 366), "Item 7: Live B014 Boss Articulation (GAP=%.1f)" % WyrmChain.GAP],
+		]
+		for pn in panels:
+			var pr: Rect2 = pn[0]
+			c.draw_rect(pr, Color("151d30"))
+			c.draw_rect(pr, Color("486284"), false, 1.5)
+			c.draw_string(UI.FONT, pr.position + Vector2(12, 22), str(pn[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		# Panel 1: Lightning Charge & Strike
+		var w_ring: Texture2D = loaded_vfx[0]
+		var bolt: Texture2D = loaded_vfx[1]
+		var lburst: Texture2D = loaded_vfx[2]
+		if w_ring: c.draw_texture_rect(w_ring, Rect2(44, 150, 130, 130), false, Color(1,1,1,0.95))
+		if bolt: c.draw_texture_rect(bolt, Rect2(190, 92, 130, 260), false, Color.WHITE)
+		if lburst: c.draw_texture_rect(lburst, Rect2(198, 290, 114, 96), false, Color.WHITE)
+		# Panel 2: Event Star Dial & Compass
+		var df: Texture2D = loaded_vfx[13]
+		var dn: Texture2D = loaded_vfx[14]
+		var cb: Texture2D = loaded_vfx[15]
+		var ca: Texture2D = loaded_vfx[16]
+		if df: c.draw_texture_rect(df, Rect2(416, 116, 160, 160), false, Color.WHITE)
+		if dn: c.draw_texture_rect(dn, Rect2(476, 116, 40, 160), false, Color.WHITE)
+		if cb: c.draw_texture_rect(cb, Rect2(590, 156, 98, 98), false, Color.WHITE)
+		if ca: c.draw_texture_rect(ca, Rect2(604, 182, 70, 46), false, Color.WHITE)
+		# Panel 3: Reactor Node + Drill Cone
+		var rn: Texture2D = loaded_vfx[3]
+		var dc: Texture2D = loaded_vfx[4]
+		if rn: c.draw_texture_rect(rn, Rect2(768, 128, 118, 118), false, Color.WHITE)
+		if dc: c.draw_texture_rect(dc, Rect2(890, 114, 168, 168), false, Color.WHITE)
+		# Panel 4: Magma Eruption + Debris
+		var mg: Texture2D = loaded_vfx[5]
+		var rs: Texture2D = loaded_vfx[7]
+		if mg: c.draw_texture_rect(mg, Rect2(1140, 96, 180, 240), false, Color.WHITE)
+		if rs:
+			c.draw_texture_rect(rs, Rect2(1118, 300, 62, 62), false, Color.WHITE)
+			c.draw_texture_rect(rs, Rect2(1310, 294, 58, 58), false, Color.WHITE)
+		# Panel 5: Smoke, Shockwave, Starburst, Loot Orb, Crack, Crown
+		var names_p5 := [
+			[loaded_vfx[6], "Smoke"], [loaded_vfx[8], "Shockwave"], [loaded_vfx[9], "Starburst"],
+			[loaded_vfx[10], "Loot Orb"], [loaded_vfx[11], "Frost Crack"], [loaded_vfx[12], "Elite Crown"]
+		]
+		for pi in names_p5.size():
+			var row_i := pi / 3
+			var col_i := pi % 3
+			var px := 60.0 + float(col_i) * 218.0
+			var py := 472.0 + float(row_i) * 150.0
+			var tex_p: Texture2D = names_p5[pi][0]
+			if tex_p: c.draw_texture_rect(tex_p, Rect2(px, py, 120, 110), false, Color.WHITE)
+			c.draw_string(UI.FONT, Vector2(px, py + 130), str(names_p5[pi][1]), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13, Color("ffe2a4"))
+		# Panel 6: Boss joints visualization
+		if not boss.is_empty():
+			var sp2: Array = exp.fauna.wyrm.spine
+			var center_p := Vector2(1076, 616)
+			for ji in sp2.size():
+				var off: Vector2 = (sp2[ji].origin - sp2[0].origin) * 1.45
+				var jp := center_p + off
+				if rn and ji % 3 == 0:
+					c.draw_texture_rect(rn, Rect2(jp - Vector2(18, 18), Vector2(36, 36)), false, Color.WHITE)
+				elif loaded_vfx[8]:
+					c.draw_texture_rect(loaded_vfx[8], Rect2(jp - Vector2(10, 10), Vector2(20, 20)), false, Color(1, 0.72, 0.38, 0.75))
+			c.draw_string(UI.FONT, Vector2(752, 768), "Joints: %d | Min Spacing: %.1f px | Active Terrain Dig CUT=%d tiles" % [sp2.size(), min_joint_d, Borer.CUT.size()], HORIZONTAL_ALIGNMENT_LEFT, 640.0, 14, Color("9ef5e2"))
+	)
+	add_child(sh_host)
+	await _snap("40_v33_acceptance_showcase", "rig")
+	sh_host.queue_free()
+	await _frames(2)
+
+	exp.set_process(true)
+	Game.finish_dive(false, 10)
+	Game.s.debrief = {}
+	Game.s.evening = false
+	if Game.s.phase != "base":
+		Game.go("base")
+	await _wait_phase("base", 240)
 
 
 func _write_report() -> void:

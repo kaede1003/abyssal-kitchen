@@ -89,7 +89,7 @@ static func _targets(d,p:Vector2,reach:float)->Array:
 	var targets:=[]
 	var f=d.fauna
 	for m in f.mobs:
-		if m.hp<=0 or (f.boss_active and m.kind!="boss" and not m.has("familiar")):continue
+		if m.hp<=0:continue
 		# Wing crystals may be further than the ordinary body radius.
 		if m.kind!="boss" and not m.has("hunt"):
 			if p.distance_squared_to(m.p)>pow(reach+18,2):continue

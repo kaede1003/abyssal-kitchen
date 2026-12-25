@@ -80,10 +80,9 @@ static func _claw(c:CanvasItem,base:Transform2D,plate:int,index:int,t:float,near
 	_hinge(c,"femur",base,socket,knee,Vector2(-12,34),w,coating)
 	_hinge(c,"fang",base,knee,toe,Vector2(39,34),w,coating)
 	c.draw_set_transform_matrix(base)
-	c.draw_circle(knee,1.9,INK)
-	c.draw_circle(knee,1.3,COPPER*coating)
-	c.draw_rect(Rect2(knee-Vector2(.6,.6),Vector2.ONE),SPARK*coating)
-	c.draw_line(knee.lerp(toe,.45),toe,SPARK*coating,.62)
+	const Stage = preload("res://game/world/warden_stage.gd")
+	Stage.draw_sprite(c, Stage.VFX_DIR + "boss_reactor_node_dim.png", knee, Vector2.ONE * 4.4, 0.0, COPPER * coating)
+	Stage.halo(c, knee, 3.0, SPARK * coating, 0.45)
 
 
 static func _bone(w,j:int,camera:Transform2D)->Transform2D:
@@ -93,7 +92,7 @@ static func _bone(w,j:int,camera:Transform2D)->Transform2D:
 	# temporary physical gap left by a broken group.
 	if j+1<w.spine.size():
 		var step:Vector2=here-w.spine[j+1].origin
-		if step.length_squared()<324 and step.dot(axis)>0.0:
+		if step.length_squared()<784.0 and step.dot(axis)>0.0:
 			axis=axis.slerp(step.normalized(),.5)
 	return camera*Transform2D(axis,Vector2(-axis.y,axis.x),here)
 
@@ -169,13 +168,21 @@ static func paint(w,c:CanvasItem,camera:Transform2D,t:float)->void:
 			_claw(c,axis,owner,j%4,t,false,.27*strokes[owner].x+strokes[owner].y,shades[j],cycle)
 		if j==count-1:_tail(c,axis,t,shades[j],cycle)
 		c.draw_set_transform_matrix(camera)
-		# The soft inner wall bends continuously through the sample points.
+		# Armored riveted collar overlap + faint molten core vent glow between consecutive segments.
 		if j>0 and _viable(w,j-1):
 			var a:Vector2=w.spine[j].origin
 			var b:Vector2=w.spine[j-1].origin
-			if a.distance_squared_to(b)<324.0:
-				c.draw_line(a,b,INK,18)
-				c.draw_line(a,b,METAL,14)
+			if a.distance_squared_to(b)<784.0:
+				const Stage = preload("res://game/world/warden_stage.gd")
+				var mid := (a + b) * 0.5
+				var link_ang := (b - a).angle()
+				var link_sz := maxf(18.0, a.distance_to(b) * 1.18)
+				var glow_pulse: float = 0.28 + 0.16 * sin(t * 6.0 - j * 0.8) + 0.32 * float(w.heat)
+				Stage.halo(c, mid, link_sz * 0.58, COPPER, clampf(glow_pulse, 0.12, 0.85))
+				var collar_xf := camera * Transform2D(link_ang, Vector2(-1.0, 1.0), 0.0, mid)
+				c.draw_set_transform_matrix(collar_xf)
+				c.draw_texture_rect(COLLAR, Rect2(-link_sz * 0.5, -13.0, link_sz, 26.0), false, shades[j].darkened(0.28))
+				c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	for j in range(count-1,-1,-1):
 		if not _viable(w,j):continue
 		var k:int=w.owners[j]

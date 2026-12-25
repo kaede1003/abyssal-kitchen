@@ -7,8 +7,9 @@ extends RefCounted
 const MonsterLive2D = preload("res://game/art/monster_live2d.gd")
 const Chain = preload("res://game/art/wyrm_chain.gd")
 const Shell = preload("res://game/world/dive_resonance.gd")
+const Stage = preload("res://game/world/warden_stage.gd")
 
-const TEX_SOFT_GLOW := "res://game/art/v23/vfx/soft_glow.png"
+const TEX_SOFT_GLOW := "res://game/art/v23/vfx/vfx_loot_orb_glow.png"
 const TEX_BEAM_SEG := "res://game/art/v23/mechanisms/s3_beam_seg.png"
 const TEX_ARC_SEG := "res://game/art/v23/mechanisms/s4_arc_seg.png"
 const TEX_MIRROR_SHIELD := "res://game/art/v23/mechanisms/s5_mirror_shield.png"
@@ -87,6 +88,8 @@ static var _tex_cache: Dictionary = {}
 var corpses: Array[Dictionary] = []
 var _beams: Array[Dictionary] = []
 var _pulses: Array[Dictionary] = []
+var _bolts: Array[Dictionary] = []
+var _fx_sprites: Array[Dictionary] = []
 
 # Transient 3-Phase Final Sanctum Boss state
 var sanctum_phase: int = 0
@@ -101,20 +104,7 @@ var _reflect_beams: Array[Dictionary] = []
 
 
 static func _tex(path: String) -> Texture2D:
-	if _tex_cache.has(path):
-		return _tex_cache[path]
-	var t: Texture2D = null
-	if ResourceLoader.exists(path):
-		var res := ResourceLoader.load(path)
-		if res is Texture2D:
-			t = res
-	if t == null:
-		var img := Image.new()
-		var abs_path := ProjectSettings.globalize_path(path)
-		if img.load(abs_path) == OK and not img.is_empty():
-			t = ImageTexture.create_from_image(img)
-	_tex_cache[path] = t
-	return t
+	return Stage.tex(path)
 
 
 static func is_midboss(m: Dictionary) -> bool:
@@ -132,6 +122,8 @@ func reset() -> void:
 	corpses.clear()
 	_beams.clear()
 	_pulses.clear()
+	_bolts.clear()
+	_fx_sprites.clear()
 	sanctum_phase_idle()
 
 
@@ -139,6 +131,8 @@ func clear_transient() -> void:
 	corpses.clear()
 	_beams.clear()
 	_pulses.clear()
+	_bolts.clear()
+	_fx_sprites.clear()
 	_pillars.clear()
 	_wave.clear()
 	_reflect_beams.clear()
@@ -225,7 +219,34 @@ func populate(fauna) -> void:
 			at.y = max_y
 		if dive.cave.solid(at.x, at.y):
 			at = dive.tile_at(dive._nearest_gap(at, Vector2(10.0, 10.0)))
+		if not _is_spawn_clear(fauna, at):
+			at = _relocate_spawn(fauna, at)
 		spawn(fauna, id, at)
+
+
+static func _is_spawn_clear(fauna, cell: Vector2i) -> bool:
+	var dive = fauna.dive
+	if Vector2(cell).distance_to(Vector2(dive.cave.vault)) < 14.0:
+		return false
+	for m in fauna.mobs:
+		if int(m.get("elite", 0)) > 0 or is_midboss(m):
+			var mc: Vector2i = dive.tile_at(m.p)
+			if Vector2(cell).distance_to(Vector2(mc)) < 14.0:
+				return false
+	return true
+
+
+static func _relocate_spawn(fauna, origin: Vector2i) -> Vector2i:
+	var cave = fauna.dive.cave
+	for r in range(14, 36, 2):
+		for k in range(16):
+			var ang := float(k) * TAU / 16.0
+			var cx := clampi(origin.x + roundi(cos(ang) * r), -cave.half_width + 8, cave.half_width - 8)
+			var cy := clampi(origin.y + roundi(sin(ang) * r), 8, cave.depth - 10)
+			var c := Vector2i(cx, cy)
+			if not cave.solid(c.x, c.y) and _is_spawn_clear(fauna, c):
+				return c
+	return origin
 
 
 func spawn(fauna, id: String, at: Vector2i) -> Dictionary:
@@ -729,7 +750,7 @@ func tick_midboss(fauna, m: Dictionary, dt: float, in_vault: bool) -> void:
 		_move_midboss(fauna, m, Vector2.ZERO, dt, bool(spec.flying), 0.0)
 		return
 
-	var visible: bool = (not in_vault and distance < aggro * (1.65 if bool(m.wake) else 1.0)
+	var visible: bool = (distance < aggro * (1.65 if bool(m.wake) else 1.0)
 		and fauna._visible(m.p, d.actor))
 
 	if float(m.stun) > 0.0:
@@ -830,9 +851,16 @@ func _strike_midboss(fauna, m: Dictionary, spec: Dictionary) -> void:
 
 	match str(m.pattern):
 		"stomp":
-			_spawn_pulse(m.p + Vector2(0.0, 4.0), Color("86f8cf"), 78.0, 0.42)
+			var ground_p: Vector2 = m.p + Vector2(0.0, 4.0)
+			_spawn_pulse(ground_p, Color("86f8cf"), 78.0, 0.42)
+			_spawn_fx_sprite("vfx_shockwave_ring.png", ground_p, Vector2(148.0, 52.0), Color("86f8cf"), 0.44, 0.0, 1.55)
+			for i in 5:
+				var ox := (float(i) - 2.0) * 24.0
+				_spawn_fx_sprite("vfx_smoke_cloud_%d.png" % (i % 3), ground_p + Vector2(ox, -10.0), Vector2.ONE * 34.0, Color("9ab09e"), 0.56, float(i), 1.4, Vector2(ox * 0.45, -24.0))
+				_spawn_fx_sprite("vfx_rock_shard_%d.png" % (i % 3), ground_p + Vector2(ox * 0.85, -8.0), Vector2.ONE * 15.0, Color("a8f6c4"), 0.48, float(i) * 1.3, 1.0, Vector2(ox * 0.9, -46.0))
+			_shatter_soft_tiles(fauna, ground_p, 48.0)
 			d.view.quake(2.3)
-			d.view.burst(m.p + Vector2(0.0, 4.0), Color("a8f6c4"), 14, 68)
+			d.view.burst(ground_p, Color("a8f6c4"), 14, 68)
 			Sound.fx("blast")
 			hit = absf(d.actor.x - m.p.x) <= 78.0 and absf(d.actor.y - m.p.y) <= 34.0
 		"lunge":
@@ -873,15 +901,28 @@ func _strike_midboss(fauna, m: Dictionary, spec: Dictionary) -> void:
 		"tesla_arc":
 			var origin: Vector2 = m.p + Vector2(0.0, -24.0)
 			var end_p: Vector2 = fauna._trace(origin, m.target - origin, origin.distance_to(m.target))
-			_spawn_beam(origin, end_p, TEX_ARC_SEG, 28.0, Color("86f8ff"), 0.36)
+			_spawn_bolt(origin, end_p, 38.0, Color("9efaff"), 0.34)
+			_spawn_beam(origin, end_p, TEX_ARC_SEG, 20.0, Color("86f8ff"), 0.32)
+			_spawn_fx_sprite("lightning_impact_burst.png", end_p, Vector2.ONE * 54.0, Color("aafcff"), 0.36, 0.0, 1.35)
+			_spawn_fx_sprite("vfx_shockwave_ring.png", end_p, Vector2.ONE * 46.0, Color("7ef6ff"), 0.38, 0.0, 1.55)
 			d.view.burst(end_p, Color("86f8ff"), 14, 62)
 			Sound.fx("blast")
 			var nearest := Geometry2D.get_closest_point_to_segment(d.actor, origin, end_p)
 			hit = nearest.distance_to(d.actor) <= 14.0
 		"volt_slam":
+			var ground_p: Vector2 = m.p + Vector2(0.0, 2.0)
 			var left_p: Vector2 = m.p + Vector2(-72.0, 2.0)
 			var right_p: Vector2 = m.p + Vector2(72.0, 2.0)
-			_spawn_beam(left_p, right_p, TEX_ARC_SEG, 24.0, Color("ffd45c"), 0.36)
+			_spawn_bolt(m.p + Vector2(-36.0, -96.0), left_p, 36.0, Color("8ef8ff"), 0.38)
+			_spawn_bolt(m.p + Vector2(36.0, -96.0), right_p, 36.0, Color("ffd970"), 0.38)
+			_spawn_beam(left_p, right_p, TEX_ARC_SEG, 26.0, Color("ffd45c"), 0.36)
+			_spawn_fx_sprite("lightning_impact_burst.png", ground_p, Vector2.ONE * 76.0, Color("b4fcff"), 0.42, 0.0, 1.3)
+			_spawn_fx_sprite("vfx_shockwave_ring.png", ground_p, Vector2(152.0, 56.0), Color("80f4ff"), 0.45, 0.0, 1.55)
+			for i in 5:
+				var ox := (float(i) - 2.0) * 26.0
+				_spawn_fx_sprite("vfx_smoke_cloud_%d.png" % (i % 3), ground_p + Vector2(ox, -10.0), Vector2.ONE * 32.0, Color("7f97b0"), 0.52, float(i), 1.35, Vector2(ox * 0.4, -22.0))
+				_spawn_fx_sprite("vfx_rock_shard_%d.png" % (i % 3), ground_p + Vector2(ox * 0.9, -8.0), Vector2.ONE * 15.0, Color("ffd45c"), 0.46, float(i) * 1.1, 1.0, Vector2(ox * 0.85, -44.0))
+			_shatter_soft_tiles(fauna, ground_p, 52.0)
 			_spawn_pulse(m.p + Vector2(0.0, -8.0), Color("80f4ff"), 74.0, 0.40)
 			d.view.quake(2.4)
 			Sound.fx("blast")
@@ -889,6 +930,27 @@ func _strike_midboss(fauna, m: Dictionary, spec: Dictionary) -> void:
 
 	if hit and clear:
 		d.hurt(dmg, m.p, "遭遇" + str(spec.name))
+
+
+func _shatter_soft_tiles(fauna, center: Vector2, radius_px: float) -> void:
+	var d = fauna.dive
+	var world = d.cave
+	var cell: Vector2i = d.tile_at(center)
+	var span := ceili(radius_px / 20.0)
+	for y in range(cell.y, mini(cell.y + 2, world.depth)):
+		for x in range(cell.x - span, cell.x + span + 1):
+			if x <= -world.half_width or x >= world.half_width or y <= 1 or y >= world.depth:
+				continue
+			if y <= world.vault.y and absi(x - world.vault.x) <= 10:
+				continue
+			var p := Vector2(x * 20.0 + 10.0, y * 20.0 + 10.0)
+			if p.distance_squared_to(center) > radius_px * radius_px:
+				continue
+			var kind: String = world.tile(x, y)
+			if kind in ["rock", "stone", "sand"] and world.hardness(x, y) >= 0.0:
+				world.dig(x, y)
+				if d.view != null and d.view.has_method("spawn_rock_debris"):
+					d.view.spawn_rock_debris(p, kind, 5)
 
 
 func _move_midboss(fauna, m: Dictionary, to_goal: Vector2, dt: float, flying: bool, speed: float) -> void:
@@ -917,6 +979,25 @@ func _move_midboss(fauna, m: Dictionary, to_goal: Vector2, dt: float, flying: bo
 	else:
 		m.ground = float(m.vel.y) > 0.0
 		m.vel.y = 0.0
+	if not flying and m.state == "walk" and speed > 0.0:
+		if not m.has("_stuck_x"):
+			m["_stuck_x"] = m.p.x
+			m["_stuck_t"] = 0.0
+		if absf(m.p.x - float(m["_stuck_x"])) < 2.5:
+			m["_stuck_t"] = float(m["_stuck_t"]) + dt
+			if float(m["_stuck_t"]) >= 0.40:
+				var dir_x := signf(thrust.x) if absf(thrust.x) > 0.1 else (signf(to_goal.x) if absf(to_goal.x) > 0.1 else float(m.facing))
+				if fauna._free(m.p + Vector2(dir_x * 8.0, -20.0)):
+					m.vel.y = -148.0
+					m.vel.x = dir_x * maxf(52.0, speed * 1.4)
+				m["_stuck_t"] = 0.0
+				m["_stuck_x"] = m.p.x
+		else:
+			m["_stuck_t"] = 0.0
+			m["_stuck_x"] = m.p.x
+	elif m.has("_stuck_t"):
+		m["_stuck_t"] = 0.0
+		m["_stuck_x"] = m.p.x
 
 
 # ── VFX Helpers (Formal PNG Sprites ONLY) ────────────────────────────────────
@@ -925,6 +1006,20 @@ func _spawn_beam(a: Vector2, b: Vector2, path: String, thickness: float, tint: C
 	_beams.append({
 		"a": a, "b": b, "path": path, "thickness": thickness,
 		"tint": tint, "age": 0.0, "life": life,
+	})
+
+
+func _spawn_bolt(a: Vector2, b: Vector2, width: float, tint: Color, life: float) -> void:
+	_bolts.append({
+		"a": a, "b": b, "width": width, "tint": tint, "age": 0.0, "life": life,
+	})
+
+
+func _spawn_fx_sprite(name: String, p: Vector2, size: Vector2, tint: Color, life: float,
+		rot := 0.0, grow := 1.0, drift := Vector2.ZERO) -> void:
+	_fx_sprites.append({
+		"path": Stage.VFX_DIR + name, "p": p, "size": size, "tint": tint,
+		"age": 0.0, "life": life, "rot": rot, "grow": grow, "drift": drift,
 	})
 
 
@@ -945,19 +1040,7 @@ static func _draw_sprite_glow(c: CanvasItem, screen_p: Vector2, radius: float, c
 
 
 static func _draw_sprite_seg(c: CanvasItem, a: Vector2, b: Vector2, path: String, thickness: float, tint: Color) -> void:
-	var tex := _tex(path)
-	if tex == null:
-		return
-	var delta := b - a
-	var dist := delta.length()
-	var sz := tex.get_size()
-	if dist < 1.0 or sz.x <= 0.0 or sz.y <= 0.0:
-		return
-	var mid := (a + b) * 0.5
-	var m := Transform2D(delta.angle(), Vector2(dist / sz.x, thickness / sz.y), 0.0, mid)
-	c.draw_set_transform_matrix(m)
-	c.draw_texture_rect(tex, Rect2(-sz * 0.5, sz), false, tint)
-	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+	Stage.draw_seg(c, a, b, path, thickness, tint)
 
 
 func tick_fx(_fauna, dt: float) -> void:
@@ -971,6 +1054,16 @@ func tick_fx(_fauna, dt: float) -> void:
 		b.age = float(b.age) + dt
 		if float(b.age) >= float(b.life):
 			_beams.remove_at(i)
+	for i in range(_bolts.size() - 1, -1, -1):
+		var bt: Dictionary = _bolts[i]
+		bt.age = float(bt.age) + dt
+		if float(bt.age) >= float(bt.life):
+			_bolts.remove_at(i)
+	for i in range(_fx_sprites.size() - 1, -1, -1):
+		var fx: Dictionary = _fx_sprites[i]
+		fx.age = float(fx.age) + dt
+		if float(fx.age) >= float(fx.life):
+			_fx_sprites.remove_at(i)
 	for i in range(_pulses.size() - 1, -1, -1):
 		var p: Dictionary = _pulses[i]
 		p.age = float(p.age) + dt
@@ -1008,7 +1101,7 @@ func paint_world(fauna, c: CanvasItem, cam: Vector2, t: float) -> void:
 			var clone_tint := Color(0.74, 0.90, 1.18, 0.48 + 0.08 * sin(t * 9.0 + sx))
 			MonsterLive2D.draw_monster(c, "chronomoth", clone_feet, h, int(m.facing), act, t + sx * 0.4, seed_v, w_u, 0.0, clone_tint, false, {"clone_active": false})
 
-	# 3. Formal VFX beams & pulse glows
+	# 3. Formal VFX beams, animated lightning bolts, layered sprites & pulse glows
 	for b in _beams:
 		var a: Vector2 = Vector2(b.a) - cam
 		var bp: Vector2 = Vector2(b.b) - cam
@@ -1018,6 +1111,25 @@ func paint_world(fauna, c: CanvasItem, cam: Vector2, t: float) -> void:
 		var fade := 1.0 - smoothstep(0.25, 1.0, u)
 		var col: Color = b.tint
 		_draw_sprite_seg(c, a, bp, str(b.path), float(b.thickness) * (1.15 - 0.35 * u), Color(col.r, col.g, col.b, col.a * fade))
+	for bt in _bolts:
+		var a: Vector2 = Vector2(bt.a) - cam
+		var bp: Vector2 = Vector2(bt.b) - cam
+		if not VIEW_RECT.has_point(a) and not VIEW_RECT.has_point(bp):
+			continue
+		var u := clampf(float(bt.age) / maxf(0.01, float(bt.life)), 0.0, 1.0)
+		var fade := 1.0 - smoothstep(0.2, 1.0, u)
+		var col: Color = bt.tint
+		var frame := posmod(floori(t * 20.0 + u * 8.0), 3)
+		Stage.draw_bolt(c, a, bp, frame, float(bt.width) * (1.0 - 0.25 * u), Color(col.r, col.g, col.b, col.a * fade))
+	for fx in _fx_sprites:
+		var u := clampf(float(fx.age) / maxf(0.01, float(fx.life)), 0.0, 1.0)
+		var sp: Vector2 = Vector2(fx.p) + Vector2(fx.drift) * u - cam
+		if not VIEW_RECT.has_point(sp):
+			continue
+		var fade := 1.0 - smoothstep(0.22, 1.0, u)
+		var col: Color = fx.tint
+		var scale_f := lerpf(0.75, float(fx.grow), sqrt(u))
+		Stage.draw_sprite(c, str(fx.path), sp, Vector2(fx.size) * scale_f, float(fx.rot) + u * 1.4, Color(col.r, col.g, col.b, col.a * fade))
 	for p in _pulses:
 		var sp: Vector2 = Vector2(p.p) - cam
 		if not VIEW_RECT.has_point(sp):

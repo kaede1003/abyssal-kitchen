@@ -445,6 +445,8 @@ func urgent(exclude_ticket := false) -> int:
 func choose(index := -1) -> bool:
 	if d.stage != "service":
 		return false
+	if d.ticket >= 0 and (d.ticket >= d.slots.size() or d.slots[int(d.ticket)].get("state") != "wait"):
+		d.ticket = -1
 	if index < 0:
 		if d.ticket >= 0:
 			return false
@@ -564,7 +566,7 @@ func _resolve_brawl(i: int) -> void:
 	var base_loss := maxi(12, roundi(maxi(40, int(d.report.earned)) * 0.22))
 	var actual_loss := mini(mini(int(Game.s.credits), int(d.report.earned)), base_loss)
 	Game.s.credits = maxi(0, int(Game.s.credits) - actual_loss)
-	Game.s.stats.earned = maxi(0, int(Game.s.stats.earned) - actual_loss)
+	Game.s.stats["earned"] = maxi(0, int(Game.s.stats.get("earned", 0)) - actual_loss)
 	d.report.earned = maxi(0, int(d.report.earned) - actual_loss)
 	d.report.brawl_loss = int(d.report.get("brawl_loss", 0)) + actual_loss
 	Game.s.rep = maxi(0, int(Game.s.rep) - 2)
@@ -593,32 +595,69 @@ func _resolve_brawl(i: int) -> void:
 
 func _lose_patience(i: int) -> void:
 	var guest: Dictionary = d.slots[i]
-	if guest.impatient and not guest.saved and level("guard") > 0:
-		guest.saved = true
-		guest.wait = 5.0 * level("guard")
-		Game.inc("interventions")
-		d.report.interventions = int(d.report.get("interventions", 0)) + 1
-		Game.achieve("security")
-		cue.emit("guard", i, "好吧，再等等。")
-		return
 	if d.ticket == i:
 		d.ticket = -1
-	# A diner calmed by security may still leave but no longer starts a riot.
-	if guest.impatient and not guest.saved:
-		for other in d.slots:
-			if other.get("state") == "wait" and other != guest:
-				other.wait = maxf(0.0, other.wait - 2.0)
-		Game.s.rep = maxi(0, int(Game.s.rep) - 3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(Game.s.seed_id) * 6131 + int(Game.s.day) * 193 + int(Game.s.total_days) * 37 + i * 29 + int(d.report.get("lost", 0)) * 13 + int(d.report.get("riots", 0)) * 7
+	var was_saved := bool(guest.get("saved", false))
+	var is_impatient := bool(guest.get("impatient", false))
+	var is_rowdy := bool(guest.get("rowdy", false))
+	var triggers_riot := is_impatient or is_rowdy or (int(Game.s.day) >= 2 and rng.randf() < 0.35)
+	var guard_lv := level("guard")
+	var guard_lost := false
+	if triggers_riot and not was_saved and guard_lv > 0:
+		guest.saved = true
+		var threat := clampi(int(guest.get("brawl_power", 1)), 1, 3)
+		var guard_wins := true
+		if is_rowdy or threat >= 2:
+			if guard_lv >= 2:
+				guard_wins = true if threat <= 2 else (rng.randf() < 0.82)
+			else:
+				guard_wins = true if threat <= 1 else (rng.randf() < (0.72 if threat == 2 else 0.35))
+		if guard_wins:
+			d.report.interventions = int(d.report.get("interventions", 0)) + 1
+			Game.inc("interventions")
+			Game.achieve("security")
+			if is_rowdy:
+				Shuttle.leave(d, guest)
+				cue.emit("guard", i, "保安拦下并劝离闹事者！")
+				Game.inc("lost_guests")
+				d.report.lost += 1
+			else:
+				guest.wait = 5.0 * guard_lv
+				cue.emit("guard", i, "保安安抚了食客，再等等。")
+			return
+		guard_lost = true
+	if triggers_riot and (not was_saved or guard_lost):
+		for j in range(d.slots.size()):
+			if j == i:
+				continue
+			var other: Dictionary = d.slots[j]
+			if other.get("state") == "wait" and absi(j - i) == 1:
+				other.wait = maxf(0.0, float(other.wait) - 2.5)
+		var rep_loss := 3 if (is_impatient or is_rowdy) else 2
+		Game.s.rep = maxi(0, int(Game.s.rep) - rep_loss)
+		var base_loss := maxi(6, roundi(maxi(24, int(d.report.earned)) * 0.14))
+		var actual_loss := mini(mini(int(Game.s.credits), int(d.report.earned)), base_loss)
+		if actual_loss > 0:
+			Game.s.credits = maxi(0, int(Game.s.credits) - actual_loss)
+			Game.s.stats["earned"] = maxi(0, int(Game.s.stats.get("earned", 0)) - actual_loss)
+			d.report.earned = maxi(0, int(d.report.earned) - actual_loss)
+			d.report.brawl_loss = int(d.report.get("brawl_loss", 0)) + actual_loss
 		guest.state = "mad"
 		guest.time = 0.0
 		Game.inc("riots")
 		d.report.riots = int(d.report.get("riots", 0)) + 1
-		var complaint := "饼都凉了！" if wants_hot(guest) else "等太久了！"
-		cue.emit("angry", i, Letter.finish(Game.s,guest,false,complaint))
+		var complaint := "饼都凉了，闹事啦！" if wants_hot(guest) else "等太久闹事了！"
+		if guard_lost:
+			complaint = "保安不敌闹事者！" + complaint
+		if actual_loss > 0:
+			complaint += " -%d星币" % actual_loss
+		cue.emit("angry", i, Letter.finish(Game.s, guest, false, complaint))
 	else:
 		Game.s.rep = maxi(0, int(Game.s.rep) - 1)
 		Shuttle.leave(d, guest)
-		cue.emit("late", i, Letter.finish(Game.s,guest,false,"先走了。"))
+		cue.emit("late", i, Letter.finish(Game.s, guest, false, "先走了。"))
 	Game.inc("lost_guests")
 	d.report.lost += 1
 
@@ -843,18 +882,12 @@ func advance(seconds: float, before_step := Callable()) -> void:
 		_arrival()
 		for i in range(d.slots.size()):
 			_tick(i, dt)
-		# Fully automated chef service & automatic tea when a diner gets impatient
-		if active("chef") == -1:
-			if d.ticket >= 0 and d.slots[int(d.ticket)].get("state") == "wait":
-				_cook(int(d.ticket), "chef")
-			else:
-				var next_pick := urgent()
-				if next_pick != -1:
-					_cook(next_pick, "chef")
-		if d.tea > 0:
-			var rush := urgent()
-			if rush != -1 and time_left(d.slots[rush]) <= 6.5:
-				tea()
+		# Chef only cooks when the player explicitly accepts/queues a waiting order.
+		if d.ticket >= 0 and (d.ticket >= d.slots.size() or d.slots[int(d.ticket)].get("state") != "wait"):
+			d.ticket = -1
+		if active("chef") == -1 and d.ticket >= 0:
+			_cook(int(d.ticket), "chef")
+		# Hired Sous-Chef automatically assists on secondary waiting orders as an upgrade reward.
 		if level("cook") > 0 and d.assistant <= 0 and active("cook") == -1:
 			var index := urgent(true)
 			if index != -1:
@@ -881,6 +914,8 @@ func fast_finish() -> void:
 		begin(0.0)
 	var guard_steps := 0
 	while d.stage == "service" and guard_steps < 12000:
+		if active("chef") == -1 and urgent() != -1:
+			choose(urgent())
 		advance(0.15)
 		guard_steps += 1
 

@@ -97,7 +97,7 @@ static func body(w,c:CanvasItem,camera:Transform2D,shot:Dictionary,t:float)->voi
 		if not Motion._viable(w,j) or not Motion._viable(w,j-1):continue
 		var a:Vector2=camera*w.spine[j].origin
 		var b:Vector2=camera*w.spine[j-1].origin
-		if a.distance_squared_to(b)<324.:
+		if a.distance_squared_to(b)<784.:
 			c.draw_line(a,b,Motion.INK,18.)
 			c.draw_line(a,b,Motion.METAL,14.)
 	for j in range(w.spine.size()-1,-1,-1):

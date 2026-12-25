@@ -60,14 +60,13 @@ static func mark(f,m: Dictionary) -> bool:
 	var limit := 48.0
 	match m.kind:
 		"crab":
-			if m.tier == 0 or (m.tier < 2 and m.round%2==1 and start.distance_to(aim)<26): return false
+			if m.tier < 2 and m.round%2==1 and start.distance_to(aim)<26: return false
 			pattern = "scuttle"
 			aim.y = start.y
 			aim.x += 10.0*m.facing
 			period = 0.62
 			limit = 58+6*m.tier
 		"mole":
-			if m.echo<=0.0 and m.tier==0: return false
 			pattern = "rush"
 			period = 0.60
 			aim.y = clampf(aim.y,start.y-14.0,start.y+12.0)
@@ -144,12 +143,25 @@ static func speed(f, m: Dictionary, delta: Vector2, pace: float) -> Vector2:
 		if not f._free(m.p+Vector2(0,signf(thrust.y)*4)): thrust.y=-thrust.y*0.6
 	elif m.kind=="golem" and not m.cracked and delta.length()<49 and m.cool>0.25:
 		thrust.x = -signf(delta.x)*19.0
-	# Do not drive off a ledge or into an exposed lava channel.
+	# Do not drive off a deep lethal pit (>= 5 tiles drop) or into an exposed lava channel.
 	if m.ground and absf(thrust.x)>0.01 and m.kind in ["crab","mole","golem"]:
 		var test: Vector2 = m.p+Vector2(signf(thrust.x)*10,11)
-		if (m.kind!="golem" and f.dive.cave.fluid_at(test)=="lava") or (f._free(test) and delta.y<10):
+		if (m.kind!="golem" and f.dive.cave.fluid_at(test)=="lava") or (_deep_pit_or_lava(f,test,m.kind=="golem") and delta.y<10):
 			thrust.x = 0.0
 	return thrust*float(m.speed_scale)
+
+
+static func _deep_pit_or_lava(f, test: Vector2, is_golem: bool) -> bool:
+	var cell: Vector2i = f.dive.tile_at(test)
+	var drop := 0
+	for dy in range(0, 6):
+		var p_check := Vector2(test.x, float((cell.y + dy) * 20 + 10))
+		if not is_golem and f.dive.cave.fluid_at(p_check) == "lava":
+			return true
+		if f.dive.cave.solid(cell.x, cell.y + dy):
+			return false
+		drop += 1
+	return drop >= 5
 
 
 static func start(f, m: Dictionary) -> void:
@@ -192,7 +204,7 @@ static func step(f,m: Dictionary,dt: float) -> void:
 			d.view.ring(m.p,Color("a0ef7a"),22+2*m.tier,0.32)
 			d.view.burst(m.p,Color("a0ef7a"),9,55)
 		m.state="idle"
-		m.cool=maxf(0.50,(1.10 if m.struck else 0.91)/m.attack_speed)
+		m.cool=maxf(0.34,(0.68 if m.struck else 0.54)/m.attack_speed)
 		m.pullback=0.35 if m.kind=="bat" else 0.22
 		m.flank=-int(m.flank)
 		m.vel=Vector2.ZERO
