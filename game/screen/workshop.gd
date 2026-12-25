@@ -28,6 +28,8 @@ const Strata = preload("res://game/core/strata.gd")
 const TEX_PARCH_PANEL: Texture2D = preload("res://game/art/v23/ui/parchment_panel.png")
 const TEX_PARCH_CARD: Texture2D = preload("res://game/art/v23/ui/parchment_card.png")
 const TEX_SHIP_CUTAWAY: Texture2D = preload("res://game/art/v23/diner/ship_interior_cutaway.png")
+const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+const SPARK_MOTE: Texture2D = preload("res://game/art/v34/splash/primora_spark_mote.png")
 const TEX_STORY_BANNERS := [
 	preload("res://game/art/v23/ui/story_banner_ch1.png"),
 	preload("res://game/art/v23/ui/story_banner_ch2.png"),
@@ -36,6 +38,18 @@ const TEX_STORY_BANNERS := [
 ]
 const S3_CRYSTAL_BANNER_PATH := "res://game/art/v23/ui/story_banner_s3_crystal.png"
 static var _s3_crystal_banner: Texture2D = null
+
+
+static func _draw_tex_clipped(c: CanvasItem, tex: Texture2D, dest: Rect2, clip: Rect2, mod: Color) -> void:
+	var vis := dest.intersection(clip)
+	if vis.size.x <= 0.1 or vis.size.y <= 0.1 or dest.size.x <= 0.1 or dest.size.y <= 0.1:
+		return
+	var tsz := tex.get_size()
+	var u0 := (vis.position.x - dest.position.x) / dest.size.x
+	var v0 := (vis.position.y - dest.position.y) / dest.size.y
+	var uw := vis.size.x / dest.size.x
+	var vh := vis.size.y / dest.size.y
+	c.draw_texture_rect_region(tex, vis, Rect2(u0 * tsz.x, v0 * tsz.y, uw * tsz.x, vh * tsz.y), mod)
 
 
 static func _story_banner_tex(idx: int) -> Texture2D:
@@ -376,6 +390,8 @@ var _log_scroll: ScrollContainer
 var _log_scroll_tween: Tween
 var award := ""
 var _camp_hud: Control
+var _fx_clock := 1.35
+var _story_stack: Control = null
 
 
 func _ready() -> void:
@@ -386,6 +402,13 @@ func _ready() -> void:
 	if camp and "hud" in camp and camp.hud is Control and camp.hud.visible:
 		_camp_hud = camp.hud
 		_camp_hud.hide()
+
+
+func _process(dt: float) -> void:
+	if page == 0 and is_instance_valid(_story_stack):
+		if Game.settings.motion:
+			_fx_clock += dt
+			_story_stack.queue_redraw()
 
 
 func _exit_tree() -> void:
@@ -513,6 +536,7 @@ func _submit(ok: bool) -> void:
 func _refresh(offset := Vector2.ZERO) -> void:
 	_close_fuel_modal()
 	_log_scroll = null
+	_story_stack = null
 	if is_instance_valid(_log_scroll_tween):
 		_log_scroll_tween.kill()
 		_log_scroll_tween = null
@@ -745,7 +769,9 @@ func _character_profile(host: Control) -> void:
 	stack.mouse_filter = Control.MOUSE_FILTER_PASS
 	stack.custom_minimum_size = Vector2(390.0, float(chapters.size()) * (card_h + card_gap) - card_gap + 4.0)
 	ch_scroll.add_child(stack)
+	_story_stack = stack
 	stack.draw.connect(func():
+		var fx_t: float = _fx_clock if Game.settings.motion else 1.35
 		for ci in chapters.size():
 			var ch: Dictionary = chapters[ci]
 			var st_kind: String = ch.state
@@ -775,8 +801,39 @@ func _character_profile(host: Control) -> void:
 				stack.draw_rect(Rect2(art_r.position.x, art_r.position.y, lit_w, 2.5), Color("fff5d6", 0.24))
 				if ratio < 0.995:
 					var fx := art_r.position.x + lit_w
-					stack.draw_rect(Rect2(maxf(art_r.position.x, fx - 8.0), art_r.position.y, minf(8.0, lit_w), art_r.size.y), Color("ffdc7d", 0.24))
-					stack.draw_line(Vector2(fx, art_r.position.y), Vector2(fx, art_r.end.y), Color("ffe492", 0.95) if not is_done else Color("7ce8d6", 0.95), 2.0, true)
+					var pulse := 0.5 + 0.5 * sin(fx_t * 3.1 + float(ci) * 1.15)
+					# Warm luminous vertical glow strip hugging the progress frontier (strictly clipped to art_r)
+					_draw_tex_clipped(stack, SOFT_GLOW, Rect2(fx - 17.0, art_r.position.y - 10.0, 40.0, art_r.size.y + 20.0), art_r, Color("ffc85c", 0.38 + 0.10 * pulse))
+					_draw_tex_clipped(stack, SOFT_GLOW, Rect2(fx - 6.5, art_r.position.y - 4.0, 15.0, art_r.size.y + 8.0), art_r, Color("fff3c6", 0.66 + 0.14 * pulse))
+					stack.draw_rect(Rect2(maxf(art_r.position.x, fx - 5.5), art_r.position.y, minf(5.5, lit_w), art_r.size.y), Color("ffe084", 0.16 + 0.06 * pulse))
+					stack.draw_line(Vector2(fx, art_r.position.y + 1.0), Vector2(fx, art_r.end.y - 1.0), Color("fff4c4", 0.88 + 0.12 * pulse), 1.8, true)
+					# 14 deterministic animated sparkle motes scattering rightward into the unlit banner
+					var max_scatter := maxf(4.0, art_r.end.x - 6.0 - fx)
+					for mi in 14:
+						var fmi := float(mi)
+						var spd := 0.34 + float((mi * 7 + ci * 3) % 5) * 0.11
+						var u := fposmod(fx_t * spd + fmi / 14.0 + float(ci) * 0.21, 1.0)
+						var env := sin(u * PI)
+						var reach := 12.0 + float((mi * 13 + ci * 5) % 33)
+						var drift_x := minf(max_scatter, 1.5 + reach * pow(u, 0.78))
+						var mx := clampf(fx + drift_x, art_r.position.x + 5.0, art_r.end.x - 6.0)
+						var base_y := art_r.position.y + 6.0 + fposmod(fmi * 17.3 + float(ci) * 11.7, art_r.size.y - 12.0)
+						var wave_y := sin(u * TAU * (0.75 + float(mi % 3) * 0.25) + fmi * 2.1 + float(ci)) * (3.0 + u * 4.2)
+						var my := clampf(base_y + wave_y, art_r.position.y + 6.0, art_r.end.y - 6.0)
+						var mote_sz := (5.0 + float((mi * 5 + ci) % 6) * 1.25) * (0.48 + 0.72 * env)
+						var alpha := pow(env, 0.70) * (1.0 - 0.26 * u) * (0.98 if mi % 3 == 0 else 0.86)
+						var mcol := Color("ffe38a")
+						if mi % 5 == 4 and ratio >= 0.35:
+							mcol = Color("8ff2e4")
+						elif mi % 3 == 0:
+							mcol = Color("fff7d6")
+						if mi % 2 == 0:
+							var hr := mote_sz * 1.12
+							_draw_tex_clipped(stack, SOFT_GLOW, Rect2(mx - hr, my - hr, hr * 2.0, hr * 2.0), art_r, Color(mcol, alpha * 0.56))
+						var rot := fx_t * (1.35 if mi % 2 == 0 else -1.15) + fmi * 0.85
+						stack.draw_set_transform(Vector2(mx, my), rot, Vector2.ONE)
+						stack.draw_texture_rect(SPARK_MOTE, Rect2(-mote_sz * 0.5, -mote_sz * 0.5, mote_sz, mote_sz), false, Color(mcol, alpha))
+						stack.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 			for vi in 4:
 				var vx := art_r.end.x - 92.0 + float(vi) * 23.0
@@ -808,6 +865,24 @@ func _character_profile(host: Control) -> void:
 				var pfill_w := clampf(maxf(5.0, (pbar_r.size.x - 2.0) * ratio), 0.0, pbar_r.size.x - 2.0)
 				var pfill_col := INK_TEAL if is_done else INK_OCHRE
 				stack.draw_style_box(_parch_box(pfill_col, Color.TRANSPARENT, 3, 0), Rect2(pbar_r.position.x + 1.0, pbar_r.position.y + 1.0, pfill_w, pbar_r.size.y - 2.0))
+				if pct < 100:
+					var ptip_x := pbar_r.position.x + 1.0 + pfill_w
+					var ptip_y := pbar_r.position.y + pbar_r.size.y * 0.5
+					var p_pulse := 0.5 + 0.5 * sin(fx_t * 3.6 + float(ci) * 1.3)
+					stack.draw_texture_rect(SOFT_GLOW, Rect2(ptip_x - 8.5, ptip_y - 8.5, 17.0, 17.0), false, Color("ffd46e", 0.56 + 0.16 * p_pulse))
+					stack.draw_texture_rect(SOFT_GLOW, Rect2(ptip_x - 3.5, ptip_y - 3.5, 7.0, 7.0), false, Color("fff8dc", 0.88))
+					var p_max_dx := maxf(2.0, pbar_r.end.x - 2.0 - ptip_x)
+					for pi in 4:
+						var fpi := float(pi)
+						var pu := fposmod(fx_t * (0.58 + fpi * 0.13) + fpi * 0.25 + float(ci) * 0.31, 1.0)
+						var penv := sin(pu * PI)
+						var px := ptip_x + minf(p_max_dx, 2.0 + (8.0 + float((pi * 5) % 10)) * pow(pu, 0.82))
+						var py := clampf(ptip_y + sin(pu * PI * 1.4 + fpi * 2.2) * (2.6 + pu * 3.2), rib_r.position.y + 3.0, rib_r.end.y - 3.0)
+						var psz := (3.6 + float(pi % 2) * 1.2) * (0.5 + 0.65 * penv)
+						var pcol := Color("fff7d6") if pi % 2 == 0 else (Color("8ff2e4") if (pi == 3 and ratio >= 0.45) else Color("ffe38a"))
+						stack.draw_set_transform(Vector2(px, py), fx_t * 1.6 + fpi, Vector2.ONE)
+						stack.draw_texture_rect(SPARK_MOTE, Rect2(-psz * 0.5, -psz * 0.5, psz, psz), false, Color(pcol, penv * 0.92))
+						stack.draw_set_transform_matrix(Transform2D.IDENTITY)
 			var badge_txt := "已完成" if is_done else ("进行中" if is_active else "未解锁")
 			var badge_col := INK_TEAL if is_done else (INK_OCHRE if is_active else SEPIA_SOFT)
 			_parch_pill(stack, Rect2(318.0, cy + 63.5, 62.0, 20.0), badge_txt, badge_col, 11, 0.16)

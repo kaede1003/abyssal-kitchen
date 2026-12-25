@@ -49,9 +49,10 @@ func _ready() -> void:
 	_step_badge.name = "TutorialStepLabel"
 	_title_lbl = UI.label(_card_layer, "", Rect2(20, 42, CARD_SIZE.x - 40, 34), 22, Ink.Gold)
 	_title_lbl.name = "TutorialTitle"
-	_body_lbl = UI.paragraph(_card_layer, "", Rect2(20, 80, CARD_SIZE.x - 40, 72), 17, Ink.White)
+	_body_lbl = UI.paragraph(_card_layer, "", Rect2(20, 78, CARD_SIZE.x - 40, 76), 16, Ink.White)
 	_body_lbl.name = "TutorialBody"
 	_body_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_body_lbl.add_theme_constant_override("line_spacing", 3)
 
 	_skip_btn = UI.button(_card_layer, "跳过教学", Rect2(20, 156, 156, 44), skip, "quiet", 18)
 	_skip_btn.name = "TutorialSkipBtn"

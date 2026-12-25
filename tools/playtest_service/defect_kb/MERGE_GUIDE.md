@@ -1,0 +1,41 @@
+# Abyssal Kitchen QA Mini-Model Knowledge Base & Merge Guide (v0.35.0)
+
+This directory contains the trained local QA mini-models and labeled acceptance datasets for **Abyssal Kitchen** (`kaede1003/abyssal-kitchen`, branch `art-redesign-v2`):
+
+| File | Description | v0.35.0 Stats |
+|---|---|---|
+| `cases.jsonl` | Structured product-defect-to-fix cases (symptom, root cause, files, fix recipe, rule ID) | **112 cases** (`C001–C112`) |
+| `visual_samples.jsonl` | 24-dim visual anomaly feature vectors extracted from before/after acceptance screenshots | **289 samples** (100 defects / 189 clean) |
+| `visual_mlp.npz` | Trained `24 -> 24 -> 1` visual anomaly MLP weights & normalization stats | **86.51%** train accuracy |
+| `fix_recommender.json` | Trained TF-IDF n-gram defect-to-fix recommender model | **14,568** vocab terms |
+| `../rules.json` | Extensible regression rule registry (`R001–R119`, evaluated on every playtest run) | **110 rules** |
+
+## Merging Into Another Session (e.g., `e9a89b80-f5f6-4e7f-8d99-579a457823f7`)
+
+### Option A — Merge Directly From Git (`art-redesign-v2`)
+```bash
+git fetch origin art-redesign-v2
+mkdir -p /tmp/upstream_kb
+git show origin/art-redesign-v2:tools/playtest_service/defect_kb/cases.jsonl > /tmp/upstream_kb/cases.jsonl
+git show origin/art-redesign-v2:tools/playtest_service/defect_kb/visual_samples.jsonl > /tmp/upstream_kb/visual_samples.jsonl
+python3 tools/playtest_service/defect_learner.py merge /tmp/upstream_kb
+```
+
+### Option B — Merge From Portable Tarball (Google Drive `AbysalKitchen/QA_MiniModel_v0.35.0_for_e9a89b80`)
+```bash
+python3 tools/playtest_service/defect_learner.py merge abyssal-kitchen-qa-minimodel-v0.35.0.tar.gz
+```
+
+The `merge` subcommand:
+1. Deduplicates `cases.jsonl` by `(rule_id, symptom)` and `visual_samples.jsonl` by `(shot, roi, label, rounded feature vector)`.
+2. Re-indexes case IDs cleanly without clobbering local session cases.
+3. Automatically retrains BOTH `visual_mlp.npz` and `fix_recommender.json` on the merged dataset.
+
+## Querying & Scoring
+```bash
+# Recommend root causes & fix recipes for a new bug report
+python3 tools/playtest_service/defect_learner.py recommend "<症状描述>"
+
+# Retrain after adding new cases or visual samples
+python3 tools/playtest_service/defect_learner.py train
+```

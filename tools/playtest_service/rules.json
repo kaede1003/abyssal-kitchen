@@ -1567,19 +1567,23 @@
       "id": "R112",
       "category": "art",
       "screen": "splash",
-      "title": "接入适配《深渊厨房》的太初坊（PRIMORA STUDIO）五层手绘开场 Splash 并在 main.gd 正常启动播放",
+      "title": "接入深渊厨房原创风格的太初坊（PRIMORA STUDIO）五层星空炉火开场 Splash 并配专属音效 primora_splash.wav",
       "source": "round10_user_feedback",
       "check_type": "code_pattern",
       "file": "game/screen/splash.gd",
       "must_contain": "primora_emblem.png",
-      "regex_must_contain": "(?s)(?=.*primora_bg_parchment\\.png)(?=.*primora_calligraphy\\.png)(?=.*primora_seal\\.png)(?=.*PRIMORA)",
+      "regex_must_contain": "(?s)(?=.*primora_bg_abyssal\\.png)(?=.*primora_wordmark\\.png)(?=.*primora_seal\\.png)(?=.*primora_splash\\.wav)(?=.*PRIMORA)",
       "file_checks": [
         {
           "file": "game/main.gd",
           "must_contain": "\"splash\":\"res://game/screen/splash.gd\""
+        },
+        {
+          "file": "game/audio/sound.gd",
+          "must_contain": "\"primora_splash\""
         }
       ],
-      "fix_pattern": "integrate_primora_studio_abyssal_splash_into_boot_flow"
+      "fix_pattern": "integrate_abyssal_kitchen_primora_splash_and_custom_audio"
     },
     {
       "id": "R113",
@@ -1598,6 +1602,97 @@
         }
       ],
       "fix_pattern": "fix_settings_and_resolution_persistence_across_windows_restarts"
+    },
+    {
+      "id": "R114",
+      "category": "ui",
+      "screen": "tutorial_mask",
+      "title": "新手引导聚光蒙版高度适配营地全船与角色、井下紧凑框选绞盘与角色并更新W喷气/空格跳跃文案",
+      "source": "round11_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/ui/story_flow.gd",
+      "must_contain": "Rect2(350, 286, 740, 380)",
+      "regex_must_contain": "(?s)(?=.*Rect2\\(520, 204, 400, 238\\))(?=.*空格跳跃，W 启动喷气背包)",
+      "regex_must_not_contain": "W / S 控制绳索升降",
+      "fix_pattern": "calibrate_camp_and_dive_tutorial_spotlight_heights"
+    },
+    {
+      "id": "R115",
+      "category": "art",
+      "screen": "dive_view",
+      "title": "地面缆绳绞盘与控制台使用商业手绘 2D 正交正式资产（tether_winch_rig/drum/console.png）替代程序像素块",
+      "source": "round11_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/dive_view.gd",
+      "must_contain": "tether_winch_rig.png",
+      "regex_must_contain": "(?s)(?=.*tether_winch_drum\\.png)(?=.*tether_console\\.png)",
+      "regex_must_not_contain": "_box\\(p, -44, -5, 34, 5",
+      "fix_pattern": "replace_procedural_surface_winch_with_commercial_art"
+    },
+    {
+      "id": "R116",
+      "category": "gameplay",
+      "screen": "dive",
+      "title": "彻底移除按 A/D 触发顺风道自动起跳、自动登上一格地块以及黄色 [A]/[D] 像素按键提示",
+      "source": "round11_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/wind_current.gd",
+      "must_contain": "return false",
+      "regex_must_contain": "(?s)func near\\([^)]*\\)->Array:\\s*return \\[\\]",
+      "file_checks": [
+        {
+          "file": "game/world/wind_art.gd",
+          "regex_must_contain": "(?s)static func prompt\\([^)]*\\)->Dictionary:\\s*return \\{\\}"
+        }
+      ],
+      "fix_pattern": "disable_wind_current_auto_hop_auto_climb_and_keycap_prompts"
+    },
+    {
+      "id": "R117",
+      "category": "art",
+      "screen": "shops",
+      "title": "地下商店重绘为严格 0 度平面正交洞窟石拱视角并去洋红溢色，顶部用正式金币图标替换程序黑圆块",
+      "source": "round11_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/shops.gd",
+      "must_contain": "_CAST.item(c,coin,\"coin\"",
+      "regex_must_not_contain": "draw_circle\\(coin,6,Color\\(\"202236\"\\)\\)",
+      "file_checks": [
+        {
+          "file": "game/art/shop_art.gd",
+          "must_contain": "SOFT_GLOW"
+        }
+      ],
+      "fix_pattern": "redesign_orthographic_cavern_shop_and_formal_coin_badge"
+    },
+    {
+      "id": "R118",
+      "category": "ui",
+      "screen": "workshop",
+      "title": "工坊地层探索进度条前沿边缘加入散射粒子与柔光流光特效（soft_glow + primora_spark_mote）",
+      "source": "round11_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/workshop.gd",
+      "must_contain": "primora_spark_mote.png",
+      "regex_must_contain": "(?s)(?=.*SOFT_GLOW)(?=.*_fx_clock)(?=.*_draw_tex_clipped)",
+      "fix_pattern": "add_progress_bar_frontier_scattering_particle_vfx"
+    },
+    {
+      "id": "R119",
+      "category": "ui",
+      "screen": "life_support",
+      "title": "战备与防护耗材栏去掉冗余「已备齐 / 还缺 X」说明，直接将耗材文本按绿/红着色",
+      "source": "round11_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/life_support.gd",
+      "regex_must_not_contain": "\"已备齐\"|\"还缺 \"\\+str\\(missing\\)",
+      "file_checks": [
+        {
+          "file": "game/screen/outfit_shop.gd",
+          "regex_must_not_contain": "\"已备齐\""
+        }
+      ],
+      "fix_pattern": "color_cost_labels_green_red_without_redundant_status_text"
     }
   ]
 }

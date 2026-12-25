@@ -22,6 +22,10 @@ const VFX_ROCK_SHARDS := [
 	preload("res://game/art/v23/vfx/vfx_rock_shard_1.png"),
 	preload("res://game/art/v23/vfx/vfx_rock_shard_2.png"),
 ]
+const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+const TETHER_WINCH_RIG: Texture2D = preload("res://game/art/v35/props/tether_winch_rig.png")
+const TETHER_WINCH_DRUM: Texture2D = preload("res://game/art/v35/props/tether_winch_drum.png")
+const TETHER_CONSOLE: Texture2D = preload("res://game/art/v35/props/tether_console.png")
 const INK := Color("101728")
 const AMBER := Color("ffc363")
 const MINT := Color("6ee6c2")
@@ -847,77 +851,35 @@ func _surface(p: Vector2, t: float) -> void:
 		if ship.x>=-220. and ship.x<=700.:
 			Vista.lander(self,ship.round(),t,1,Game.s.shop.hangar,Game.s.shop.stove,
 				0.75,0.0,false,Game.s.biome,int(Game.s.get("base_seats",3))+int(Game.s.shop.seats))
-	# A riveted portable gantry, bolted just outside the vertical shaft.
-	var iron := Color("364260")
-	var steel := Color("7287a5")
-	var glint := Color("c2e2e9")
-	var rust := Color("ba4d39")
-	_box(p, -44, -5, 34, 5, INK)
-	_box(p, -43, -4, 32, 2, steel)
-	_box(p, -42, -4, 29, 1, glint)
-	_box(p, -38, -11, 22, 6, INK)
-	_box(p, -37, -10, 20, 4, rust)
-	_box(p, -36, -10, 11, 1, AMBER)
-	for i in 4:
-		var x := i * 5 - 34
-		draw_line(p + Vector2(x, -10), p + Vector2(x - 2, -6), INK, 2)
-		draw_line(p + Vector2(x + 2, -10), p + Vector2(x, -6), AMBER, 1.5)
-	_box(p, -33, -47, 10, 38, INK)
-	_box(p, -32, -46, 8, 36, iron)
-	_box(p, -31, -46, 2, 36, steel)
-	_box(p, -31, -46, 1, 35, glint)
-	for i in 4:
-		_box(p, -32, -17 - i * 7, 8, 2, steel)
-		_box(p, -29, -16 - i * 7, 4, 1, iron)
-		draw_line(p + Vector2(-30, -18 - i * 7), p + Vector2(-25, -22 - i * 7), steel, 1.0)
-	draw_line(p + Vector2(-26, -25), p + Vector2(-6, -44), INK, 6)
-	draw_line(p + Vector2(-26, -25), p + Vector2(-6, -44), steel, 3)
-	draw_line(p + Vector2(-24, -25), p + Vector2(-4, -44), iron, 1)
-	_box(p, -35, -49, 41, 8, INK)
-	_box(p, -34, -48, 39, 6, rust)
-	_box(p, -34, -48, 39, 2, AMBER)
-	draw_line(p + Vector2(-33, -48), p + Vector2(5, -48), CREAM, 0.75)
-	for i in 6:
-		_box(p, -31 + i * 5, -45, 2, 2, iron)
-		_box(p, -31 + i * 5, -45, 1, 1, glint)
-	_box(p, -4, -44, 9, 8, INK)
-	_box(p, -3, -44, 7, 7, steel)
-	_box(p, -2, -43, 5, 5, iron)
-	_box(p, -1, -42, 3, 3, AMBER)
-	var lead := PackedVector2Array([p + Vector2(-25, -23), p + Vector2(-6, -46),
-		p + Vector2(1, -46), p + Vector2(4, -43), p + Vector2(4, -39)])
-	draw_polyline(lead, INK, 2.5)
-	draw_polyline(lead, AMBER, 1.0)
-	_box(p, -32, -52, 6, 3, INK)
-	_box(p, -31, -54, 4, 4, RED if sin(t * 4.2) < 0.0 else AMBER)
-	_box(p, -30, -53, 2, 2, CREAM)
-	draw_circle(p + Vector2(-29, -52), 5, Color(AMBER, 0.14 + 0.09 * sin(t * 4.2)))
-	_box(p, -37, -28, 18, 16, INK)
-	_box(p, -36, -27, 16, 14, steel)
-	_box(p, -34, -28, 12, 16, iron)
-	_box(p, -34, -26, 12, 12, INK)
-	_box(p, -32, -24, 8, 8, rust)
+	# Commercial hand-painted surface tether winch gantry, rotating drum & telemetry console.
+	# Measured landmarks in tether_winch_rig.png (512x512):
+	# sheave_exit=(0.9256, 0.2909) -> p + Vector2(4, -39) (exact live cable outlet),
+	# drum_center=(0.2128, 0.6568), beacon_dome=(0.1897, 0.038), base_bottom_y=0.9731 -> p.y.
+	const RIG_SIZE := 56.6
+	const RIG_OFFSET := Vector2(-47.2, -55.08)
+	var rig_pos := p + RIG_OFFSET
+	draw_texture_rect(TETHER_WINCH_RIG, Rect2(rig_pos, Vector2(RIG_SIZE, RIG_SIZE)), false)
+	# Rotating riveted bronze cable winch drum centered cleanly inside lower-left mast mount.
 	var phase: float = dive.rope.length * 0.083
-	var axle := p + Vector2(-28, -20)
-	draw_circle(axle, 6.6, INK)
-	draw_circle(axle, 5.6, rust)
-	draw_arc(axle, 5.5, -PI, -0.3, 10, Color("ffad69"), 0.75)
-	for i in 6:
-		var arm := Vector2.from_angle(i * PI / 3.0 + phase)
-		draw_line(axle + arm, axle + arm * 4.1, iron, 1.5)
-	for i in 4:
-		var bolt := axle + Vector2(-6.8 if i < 2 else 6.8, -6.2 if i % 2 else 6.2)
-		draw_rect(Rect2(bolt, Vector2.ONE), glint)
-	draw_circle(axle, 2.9, INK)
-	draw_circle(axle, 2.1, steel)
-	draw_circle(axle + Vector2(-0.5, -0.5), 1.1, glint)
-	_box(p, 14, -10, 11, 10, INK)
-	_box(p, 15, -9, 9, 8, iron)
-	_box(p, 15, -9, 9, 1, glint)
-	_box(p, 17, -7, 5, 3, MINT)
-	_box(p, 17, -3, 2, 1, AMBER)
-	_box(p, 20, -3, 1, 1, RED)
-	draw_line(p + Vector2(18, -5.5), p + Vector2(21, -5.5), Color("227b82"), 0.6)
+	var axle := rig_pos + Vector2(0.2128, 0.6568) * RIG_SIZE
+	const DRUM_SIZE := 10.5
+	draw_set_transform(axle, phase)
+	draw_texture_rect(TETHER_WINCH_DRUM, Rect2(-DRUM_SIZE * 0.5, -DRUM_SIZE * 0.5, DRUM_SIZE, DRUM_SIZE), false)
+	draw_set_transform(Vector2.ZERO)
+	# Pulsing amber-red warning beacon glow via formal soft_glow.png atop the glass dome.
+	var beacon := rig_pos + Vector2(0.1897, 0.038) * RIG_SIZE
+	var blink := 0.5 + 0.5 * sin(t * 4.2)
+	var beacon_col := RED.lerp(AMBER, blink)
+	var glow_r := 7.5 + 2.0 * blink
+	draw_texture_rect(SOFT_GLOW, Rect2(beacon - Vector2(glow_r, glow_r), Vector2(glow_r * 2.0, glow_r * 2.0)), false, Color(beacon_col, 0.30 + 0.24 * blink))
+	draw_texture_rect(SOFT_GLOW, Rect2(beacon - Vector2(3.0, 3.0), Vector2(6.0, 6.0)), false, Color(CREAM, 0.22 + 0.20 * blink))
+	# Right-bank borehole depth telemetry pedestal console resting flush on ground (base_y=0.9654).
+	const CONSOLE_SIZE := 17.5
+	var console_pos := p + Vector2(13.0, -CONSOLE_SIZE * 0.9654)
+	draw_texture_rect(TETHER_CONSOLE, Rect2(console_pos, Vector2(CONSOLE_SIZE, CONSOLE_SIZE)), false)
+	var crt := console_pos + Vector2(0.497, 0.355) * CONSOLE_SIZE
+	var crt_r := 4.4 + 0.5 * sin(t * 3.1)
+	draw_texture_rect(SOFT_GLOW, Rect2(crt - Vector2(crt_r, crt_r), Vector2(crt_r * 2.0, crt_r * 2.0)), false, Color(MINT, 0.20 + 0.08 * sin(t * 3.1)))
 
 
 func _coupler(c: CanvasItem, at: Vector2, axis: Vector2, lamp: Color, heavy: bool) -> void:

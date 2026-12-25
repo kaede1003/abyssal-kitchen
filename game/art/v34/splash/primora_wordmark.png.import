@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dw4sbodpm5etu"
-path="res://.godot/imported/primora_bg_parchment.png-41010d3a638bcffb7a77f9d399b5c052.ctex"
+uid="uid://dih01ieitp75j"
+path="res://.godot/imported/primora_wordmark.png-9a3cf38239fe6130e84856e8388d688a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://game/art/v34/splash/primora_bg_parchment.png"
-dest_files=["res://.godot/imported/primora_bg_parchment.png-41010d3a638bcffb7a77f9d399b5c052.ctex"]
+source_file="res://game/art/v34/splash/primora_wordmark.png"
+dest_files=["res://.godot/imported/primora_wordmark.png-9a3cf38239fe6130e84856e8388d688a.ctex"]
 
 [params]
 

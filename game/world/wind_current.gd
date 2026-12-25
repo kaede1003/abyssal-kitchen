@@ -35,25 +35,13 @@ static func local_side(entry:Array)->int:
 	return int(route.side)
 
 
-func setup(d,saved:Dictionary)->void:
+func setup(_d, _saved:Dictionary)->void:
 	_tiles.clear()
 	prepared=Game.s.dive.get("prepared",false)
 	_on={}
+	_next=0
 	_steer=0
-	for arc in d.cave.hollows:
-		for i in range(arc.cells.size()-1):
-			var cell:Vector2i=arc.cells[i]
-			# Don't steal steering on a straight descent past the outlet.
-			if i>arc.cells.size()/2 and absi(cell.x-arc.well)<2:continue
-			_tiles[cell]=[arc,i]
-		if saved.is_empty() or arc.mouth!=Vector2i(saved.x,saved.y):continue
-		if saved.next>=arc.cells.size():continue
-		var target:Vector2=d.center_of(arc.cells[saved.next])
-		if d.actor.distance_to(target)<=MAX_GAP:
-			_on=arc
-			_next=saved.next
-			_brace=saved.get("brace",0.)
-			_steer=int(saved.get("steer",local_side([arc,maxi(0,saved.next-1)])))
+	_brace=0.
 
 
 # A section of rock from the flank can calibrate the current installation.
@@ -87,11 +75,11 @@ func sample(d,p:Vector2i,kind:String,aim:Vector2)->void:
 
 
 func riding()->bool:
-	return not _on.is_empty()
+	return false
 
 
 func packed()->Dictionary:
-	return {"x":_on.mouth.x,"y":_on.mouth.y,"next":_next,"brace":_brace,"steer":_steer} if riding() else {}
+	return {}
 
 
 # Active machinery has its own vertical cable guide. A rope threaded
@@ -121,107 +109,16 @@ func lift(d,distance:float)->bool:
 	return true
 
 
-func near(d)->Array:
-	if _tiles.is_empty() or d.exposure=="lava" or mast(d).is_finite():return []
-	var cell:Vector2i=d.tile_at(d.actor)
-	for offset:Vector2i in [Vector2i.ZERO,Vector2i.DOWN,Vector2i.UP]:
-		var p:=cell+offset
-		if not _tiles.has(p):continue
-		var entry:Array=_tiles[p]
-		var route:Dictionary=entry[0]
-		# The operator and automated controls share precisely the same cue.
-		var next:Vector2i=route.cells[entry[1]+1]
-		var k:int=next.y*d.cave.width+next.x+d.cave.half_width
-		if k>=d.sight.visible.size() or not d.sight.visible[k] or d.cave.tile(next.x,next.y) not in PASSABLE or d.cave.tile(p.x,p.y) not in PASSABLE:continue
-		var dir:=local_side(entry)
-		var next_pt:Vector2=d.center_of(next)
-		if (next_pt.x-d.actor.x)*dir<-4.0:continue
-		var point:Vector2=d.center_of(p)
-		if d.actor.distance_to(point)<27. and d.rope.clear(d.actor,point):return entry
+func near(_d)->Array:
 	return []
 
 
-func flow(d)->int:
-	if riding():return _steer if _steer!=0 else int(_on.side)
-	var entry:=near(d)
-	return 0 if entry.is_empty() else local_side(entry)
+func flow(_d)->int:
+	return 0
 
 
-func step(d,dt:float,steer:int,down:bool,reel:bool,mine:Vector2,shot:Vector2)->bool:
-	if not steer or down or reel or not shot.is_zero_approx() or \
-			d.impact_lock>0. or d.debris.buried>0. or d._jump_buffer>0. or d.jet_held or \
-			d.jet_burst>0. or (d.pad and d.pad.jet) or d.exposure=="lava":
-		_on={}
-		_steer=0
-		return false
-	if not riding():
-		if not mine.is_zero_approx():return false
-		var offer:=near(d)
-		if offer.is_empty():return false
-		var dir:=local_side(offer)
-		if dir!=steer:return false
-		_brace=0.
-		_on=offer[0]
-		_steer=steer
-		var start_idx:int=int(offer[1])
-		# Never yank backward to an earlier cell center behind the player's steer direction.
-		if start_idx+1<_on.cells.size():
-			var c0:Vector2=d.center_of(_on.cells[start_idx])
-			var c1:Vector2=d.center_of(_on.cells[start_idx+1])
-			if (c0.x-d.actor.x)*steer<-2.0 and d.rope.clear(d.actor,c1):
-				start_idx+=1
-		_next=start_idx
-	if steer!=_steer:
-		_on={}
-		_steer=0
-		return false
-	# Brace briefly against a real face. The ordinary drill must still
-	# break it, with the same range, pressure lock, inventory and hazards.
-	if not mine.is_zero_approx():
-		if absf(mine.x)>.7 and _brace<.48 and d.find_tile(mine)!=d.NONE:
-			_brace+=dt
-			d.vel=Vector2.ZERO
-			return true
-		_on={}
-		_steer=0
-		return false
+func step(_d,_dt:float,_steer_in:int,_down:bool,_reel:bool,_mine:Vector2,_shot:Vector2)->bool:
+	_on={}
+	_steer=0
 	_brace=0.
-	d.rope.taut=false
-	var drag:float=1.-.36*d.immersion
-	var budget:float=SPEED*Game.Rig.wind_speed(Game.s)*drag*dt
-	var before:Vector2=d.actor
-	while budget>.001:
-		var target:Vector2=d.center_of(_on.cells[_next])
-		var gap:float=d.actor.distance_to(target)
-		if gap>MAX_GAP or d.cave.tile(_on.cells[_next].x,_on.cells[_next].y) not in PASSABLE:
-			_on={}
-			_steer=0
-			break
-		# Smooth a stair-step only if the full body can clear the corner.
-		if gap<10. and _next+1<_on.cells.size() and d.rope.clear(d.actor,d.center_of(_on.cells[_next+1])):
-			_next+=1
-			continue
-		var dest:Vector2=d.actor.move_toward(target,budget)
-		var dy:float=dest.y-d.actor.y
-		if (d.field_kit and d.field_kit.descent(d,dy)<dy) or not d.rope.glide(dest):
-			_on={}
-			_steer=0
-			break
-		budget-=gap
-		if gap>0. and not dest.is_equal_approx(target):break
-		_next+=1
-		if _next>=_on.cells.size():
-			_on={}
-			_steer=0
-			break
-	if before==d.actor:return false
-	d.vel=((d.actor-before)/dt).limit_length(99.) if riding() else Vector2.ZERO
-	if absf(d.vel.x)>3.:d.facing=signi(roundi(d.vel.x))
-	d._take_up=0.
-	d._coyote=0.
-	d.climbing=false
-	d.suspended=false
-	d.grounded=false
-	d.winch_speed=0.
-	d.fall_distance=0.
-	return true
+	return false

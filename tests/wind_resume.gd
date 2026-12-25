@@ -12,36 +12,35 @@ func _ready()->void:
 	Game.go("base")
 	check(Game.start_dive(),"Launch")
 	mount()
-	var side:=0
-	for i in 1100:
-		side=d.current.flow(d)
-		if side:break
-		d.advance(DT,0,true,false,Vector2.DOWN)
-	check(side!=0,"Find a real, illuminated current")
-	if side:
-		for i in 46:
-			var old:Vector2=d.actor
-			d.advance(DT,side)
-			check(d.rope.clear(old,d.actor) and old.distance_to(d.actor)<7.,"Body sweep without teleport")
-			check(d.rope.length<=d.rope.max_length+.01 and d.rope.anchor.distance_to(d.actor)<=d.rope.reach+.01,"Tether")
+	check(not d.cave.hollows.is_empty(),"Story hollows exist for compatibility")
+	if not d.cave.hollows.is_empty():
+		var arc:Dictionary=d.cave.hollows[0]
+		for cand in d.cave.hollows:
+			if int(cand.well)==int(Game.s.site_x) and int(cand.mouth.y)<int(arc.mouth.y) or int(arc.well)!=int(Game.s.site_x):
+				arc=cand
+		var mouth:Vector2i=arc.mouth
+		Game.s.site_x=mouth.x
+		for ry in range(0,mouth.y+1):
+			if d.cave.solid(mouth.x,ry):d.cave.dig(mouth.x,ry)
+		var surface:=Vector2((mouth.x+0.5)*d.TILE,-d.FOOT.y)
+		d.rope.setup(d.cave,surface,Game.attr("rope"),[[d.center_of(mouth).x,d.center_of(mouth).y]])
+		d.current.setup(d,{})
+		check(d.current.flow(d)==0 and not d.current.riding(),"No wind current active on hollow mouth")
+		for i in 20:
+			d.advance(DT,int(arc.side))
+		check(not d.current.riding() and d.current.packed().is_empty(),"Steering never enters wind ride")
 		d.sync_save()
-		check(d.current.riding() and Game.s.dive.has("wind"),"A current is active at save time")
+		check(not Game.s.dive.has("wind"),"sync_save never writes wind state")
 		var position:Vector2=d.actor
-		var motion:Dictionary=d.current.packed()
+		Game.s.dive.wind={"x":mouth.x,"y":mouth.y,"next":1,"brace":0.0,"steer":int(arc.side)}
 		var disk:=Game.storage.write(1,Game.s,true)
-		d.advance(DT,side)
-		var expected:Vector2=d.actor
-		if check(disk and Game.read_slot(1),"Slot round trip"):
+		if check(disk and Game.read_slot(1),"Legacy wind save slot round trip"):
 			d.free()
 			mount()
-			check(d.actor.is_equal_approx(position),"Same position at bend")
-			check(d.current.packed()==motion,"Same heading and cursor")
-			d.advance(DT,side)
-			check(d.actor.is_equal_approx(expected),"Same next tick")
-			d.advance(DT)
-			check(not d.current.riding(),"Release control to drop out")
+			check(d.actor.is_equal_approx(position),"Same position after reload")
+			check(not d.current.riding() and d.current.packed().is_empty(),"Legacy wind save never restores a wind ride")
 			d.sync_save()
-			check(not Game.s.dive.has("wind"),"No stale cursor")
+			check(not Game.s.dive.has("wind"),"Resave clears legacy wind key")
 			for row in [{},{"x":0,"y":1,"next":-1},{"x":[],"y":1,"next":1},{"x":1,"y":2,"next":3,"brace":INF}]:
 				Game.s.dive.wind=row
 				check(not Game.storage._valid(Game.s),"Reject malformed current state")

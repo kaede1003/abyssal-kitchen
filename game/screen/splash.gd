@@ -1,69 +1,78 @@
 extends Control
-## Primora Studio (太初坊 · PRIMORA STUDIO) boot splash for Abyssal Kitchen.
-## Five-stage ink-wash & seal choreography (~4.5s), skippable cleanly after 0.45s,
-## with deterministic preview support via `set_preview_time(sec)` for visual QA.
+## Primora Studio (太初坊 · PRIMORA STUDIO) boot splash redesigned natively in
+## Abyssal Kitchen's cozy retro sci-fi subterranean-culinary art style, paired
+## with a custom multi-layered stereo soundscape (`game/audio/fx/primora_splash.wav`).
+## Skippable cleanly after 0.45s; supports deterministic `set_preview_time(sec)` for QA.
 
 signal finished
 
 const UI = preload("res://game/ui/ui.gd")
 const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+const SMOKE_0: Texture2D = preload("res://game/art/v23/vfx/vfx_smoke_cloud_0.png")
+const SMOKE_1: Texture2D = preload("res://game/art/v23/vfx/vfx_smoke_cloud_1.png")
+const STARBURST: Texture2D = preload("res://game/art/v23/vfx/vfx_impact_starburst.png")
 
-const PATH_BG := "res://game/art/v34/splash/primora_bg_parchment.png"
+const PATH_BG := "res://game/art/v34/splash/primora_bg_abyssal.png"
 const PATH_EMBLEM := "res://game/art/v34/splash/primora_emblem.png"
-const PATH_CALLIGRAPHY := "res://game/art/v34/splash/primora_calligraphy.png"
+const PATH_WORDMARK := "res://game/art/v34/splash/primora_wordmark.png"
 const PATH_SEAL := "res://game/art/v34/splash/primora_seal.png"
 const PATH_MOTE := "res://game/art/v34/splash/primora_spark_mote.png"
+const PATH_AUDIO := "res://game/audio/fx/primora_splash.wav"
 
-const DURATION := 4.50
+const DURATION := 4.60
 const SKIP_UNLOCK := 0.45
 const SKIP_FADE := 0.25
 
-const EMBLEM_CENTER := Vector2(720.0, 278.0)
+const EMBLEM_CENTER := Vector2(720.0, 266.0)
 const EMBLEM_SIZE := Vector2(540.0, 360.0)
-const CRYSTAL_CENTER := Vector2(708.0, 282.0)
-const CALLIGRAPHY_CENTER := Vector2(720.0, 504.0)
-const CALLIGRAPHY_SIZE := Vector2(276.0, 86.0)
-const DIVIDER_Y := 562.0
-const DIVIDER_HALF_W := 180.0
-const WORDMARK_RECT := Rect2(360.0, 578.0, 720.0, 36.0)
-const SEAL_CENTER := Vector2(932.0, 524.0)
-const SEAL_SIZE := Vector2(54.0, 54.0)
-const MOTE_COUNT := 24
+const HEARTH_CENTER := Vector2(720.0, 286.0)
+const CRYSTAL_CENTER := Vector2(720.0, 390.0)
+const LANTERN_L := Vector2(582.0, 344.0)
+const LANTERN_R := Vector2(858.0, 344.0)
+const WORDMARK_CENTER := Vector2(710.0, 512.0)
+const WORDMARK_SIZE := Vector2(360.0, 96.0)
+const SEAL_CENTER := Vector2(898.0, 514.0)
+const SEAL_SIZE := Vector2(58.0, 58.0)
+const DIVIDER_Y := 574.0
+const DIVIDER_HALF_W := 196.0
+const SUBTITLE_RECT := Rect2(360.0, 592.0, 720.0, 36.0)
+const MOTE_COUNT := 28
 
-const EMBLEM_SWEEP_SHADER := """
+const EMBLEM_IGNITE_SHADER := """
 shader_type canvas_item;
 uniform float u_progress : hint_range(0.0, 1.0) = 0.0;
 uniform float u_alpha : hint_range(0.0, 1.0) = 1.0;
 
 void fragment() {
 	vec4 tex = texture(TEXTURE, UV);
-	float sweep = UV.x * 0.80 + (1.0 - UV.y) * 0.20;
-	float organic = 0.032 * sin(UV.y * 17.0 + UV.x * 6.5) + 0.016 * cos(UV.y * 34.0 - UV.x * 11.0);
-	float feather = 0.22;
-	float head = mix(-feather - 0.06, 1.0 + feather + 0.06, clamp(u_progress, 0.0, 1.0));
-	float pos = sweep + organic;
-	float mask = 1.0 - smoothstep(head - feather, head + 0.02, pos);
-	float edge_band = smoothstep(head - feather * 1.10, head - feather * 0.28, pos)
-		* (1.0 - smoothstep(head - feather * 0.28, head + 0.04, pos));
-	float edge_strength = edge_band * (1.0 - smoothstep(0.86, 1.0, u_progress)) * 0.42;
-	vec3 gilded = mix(tex.rgb, vec3(0.84, 0.64, 0.34), edge_strength);
-	COLOR = vec4(gilded, tex.a * mask * u_alpha);
+	vec2 d = (UV - vec2(0.50, 0.54)) * vec2(1.18, 1.0);
+	float dist = length(d);
+	float radius = mix(-0.14, 0.92, clamp(u_progress, 0.0, 1.0));
+	float feather = 0.20;
+	float mask = 1.0 - smoothstep(radius - feather, radius + 0.04, dist);
+	float rim = smoothstep(radius - feather * 1.15, radius - feather * 0.22, dist)
+		* (1.0 - smoothstep(radius - feather * 0.22, radius + 0.05, dist));
+	float glow = rim * (1.0 - smoothstep(0.84, 1.0, u_progress)) * 0.62;
+	vec3 warm = mix(tex.rgb, vec3(1.0, 0.84, 0.44), glow);
+	COLOR = vec4(warm, tex.a * mask * u_alpha);
 }
 """
 
-const CALLIGRAPHY_SWEEP_SHADER := """
+const WORDMARK_SWEEP_SHADER := """
 shader_type canvas_item;
 uniform float u_progress : hint_range(0.0, 1.0) = 0.0;
 uniform float u_alpha : hint_range(0.0, 1.0) = 1.0;
 
 void fragment() {
 	vec4 tex = texture(TEXTURE, UV);
-	float sweep = UV.x * 0.90 + UV.y * 0.10;
-	float organic = 0.016 * sin(UV.y * 26.0 + UV.x * 8.0);
-	float feather = 0.15;
+	float feather = 0.18;
 	float head = mix(-feather - 0.04, 1.0 + feather + 0.04, clamp(u_progress, 0.0, 1.0));
-	float mask = 1.0 - smoothstep(head - feather, head + 0.015, sweep + organic);
-	COLOR = vec4(tex.rgb, tex.a * mask * u_alpha);
+	float mask = 1.0 - smoothstep(head - feather, head + 0.02, UV.x);
+	float glint = smoothstep(head - feather * 1.1, head - feather * 0.25, UV.x)
+		* (1.0 - smoothstep(head - feather * 0.25, head + 0.03, UV.x))
+		* (1.0 - smoothstep(0.88, 1.0, u_progress)) * 0.50;
+	vec3 lit = mix(tex.rgb, vec3(1.0, 0.95, 0.72), glint);
+	COLOR = vec4(lit, tex.a * mask * u_alpha);
 }
 """
 
@@ -88,37 +97,36 @@ var _skipping := false
 var _skip_elapsed := 0.0
 var _skip_base_curtain := 0.0
 var _done := false
-var _chime_played := false
+var _audio_started := false
 var _built := false
 
 var _tex_bg: Texture2D
 var _tex_emblem: Texture2D
-var _tex_calligraphy: Texture2D
+var _tex_wordmark: Texture2D
 var _tex_seal: Texture2D
 var _tex_mote: Texture2D
+var _audio_player: AudioStreamPlayer
 
 var _bg_rect: TextureRect
 var _back_fx: CanvasBackdrop
 var _emblem_rect: TextureRect
 var _emblem_mat: ShaderMaterial
-var _calligraphy_rect: TextureRect
-var _calligraphy_mat: ShaderMaterial
-var _calligraphy_clip: Control
-var _calligraphy_fallback: Label
+var _wordmark_rect: TextureRect
+var _wordmark_mat: ShaderMaterial
+var _wordmark_fallback: Label
 var _mid_fx: CanvasForeground
 var _seal_rect: TextureRect
 var _seal_fallback: Control
-var _wordmark: Label
+var _subtitle: Label
 var _curtain: ColorRect
 
-# Cached animation state for custom canvas draws.
-var _parchment_alpha := 0.0
+var _bg_alpha := 0.0
 var _emblem_progress := 0.0
-var _crystal_alpha := 0.0
-var _calligraphy_progress := 0.0
+var _hearth_alpha := 0.0
+var _wordmark_progress := 0.0
 var _divider_progress := 0.0
 var _seal_progress := 0.0
-var _seal_ripple_t := 0.0
+var _seal_burst_t := 0.0
 var _content_alpha := 1.0
 var _curtain_alpha := 1.0
 
@@ -141,6 +149,13 @@ static func _ease_out_cubic(x: float) -> float:
 	return 1.0 - pow(1.0 - t, 3.0)
 
 
+static func _ease_out_back(x: float) -> float:
+	var t := clampf(x, 0.0, 1.0)
+	var c1 := 1.55
+	var c3 := c1 + 1.0
+	return 1.0 + c3 * pow(t - 1.0, 3.0) + c1 * pow(t - 1.0, 2.0)
+
+
 static func _ease_in_out_cubic(x: float) -> float:
 	var t := clampf(x, 0.0, 1.0)
 	return 4.0 * t * t * t if t < 0.5 else 1.0 - pow(-2.0 * t + 2.0, 3.0) * 0.5
@@ -157,19 +172,44 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_tex_bg = _load_tex(PATH_BG)
 	_tex_emblem = _load_tex(PATH_EMBLEM)
-	_tex_calligraphy = _load_tex(PATH_CALLIGRAPHY)
+	_tex_wordmark = _load_tex(PATH_WORDMARK)
 	_tex_seal = _load_tex(PATH_SEAL)
 	_tex_mote = _load_tex(PATH_MOTE)
 	_build_layers()
+	_setup_audio()
 	_built = true
 	_apply_stage()
 
 
-func _build_layers() -> void:
-	# Base lantern-umber canvas behind parchment.
-	UI.swatch(self, UI.RECT, Color("140d07"))
+func _setup_audio() -> void:
+	if _preview_mode or Game.test_mode or DisplayServer.get_name() == "headless":
+		return
+	if not ResourceLoader.exists(PATH_AUDIO):
+		return
+	var stream := load(PATH_AUDIO) as AudioStream
+	if stream == null:
+		return
+	_audio_player = AudioStreamPlayer.new()
+	_audio_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	_audio_player.bus = Sound.FX_BUS if Sound != null else &"Master"
+	_audio_player.stream = stream
+	_audio_player.volume_db = -1.0
+	add_child(_audio_player)
 
-	# Layer 0: Archival warm cream parchment texture (if available).
+
+func _start_audio() -> void:
+	if _audio_started or _preview_mode or Game.test_mode:
+		return
+	_audio_started = true
+	if is_instance_valid(_audio_player) and Game.settings.master > 0.0 and Game.settings.fx > 0.0:
+		_audio_player.play()
+
+
+func _build_layers() -> void:
+	# Deep starlit indigo base matching Title Screen (01_title.png) seamlessly.
+	UI.swatch(self, UI.RECT, Color("0a0f1e"))
+
+	# Layer 0: Abyssal Kitchen starry cavern archway backdrop.
 	if _tex_bg != null:
 		_bg_rect = TextureRect.new()
 		_bg_rect.texture = _tex_bg
@@ -178,16 +218,16 @@ func _build_layers() -> void:
 		_bg_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		UI.place(self, _bg_rect, UI.RECT)
 
-	# Layer 1: Procedural parchment fallback, gentle vignette, crystal aura, dust motes.
+	# Layer 1: Hearth aura, rotating astrolabe halo, rising formal steam puffs, starlight motes.
 	_back_fx = CanvasBackdrop.new()
 	_back_fx.owner_splash = self
 	_back_fx.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	UI.place(self, _back_fx, UI.RECT)
 
-	# Layer 2: Primora x Abyssal Kitchen emblem with directional ink-wash brush sweep.
+	# Layer 2: Riveted brass porthole + steaming copper hearth + crimson rockets + cyan crystals.
 	if _tex_emblem != null:
 		var emblem_shader := Shader.new()
-		emblem_shader.code = EMBLEM_SWEEP_SHADER
+		emblem_shader.code = EMBLEM_IGNITE_SHADER
 		_emblem_mat = ShaderMaterial.new()
 		_emblem_mat.shader = emblem_shader
 		_emblem_rect = TextureRect.new()
@@ -199,41 +239,31 @@ func _build_layers() -> void:
 		_emblem_rect.pivot_offset = EMBLEM_SIZE * 0.5
 		UI.place(self, _emblem_rect, Rect2(EMBLEM_CENTER - EMBLEM_SIZE * 0.5, EMBLEM_SIZE))
 
-	# Layer 3: Calligraphic 太初坊 left-to-right brush reveal (or crisp fallback).
-	var cal_rect := Rect2(CALLIGRAPHY_CENTER - CALLIGRAPHY_SIZE * 0.5, CALLIGRAPHY_SIZE)
-	if _tex_calligraphy != null:
-		var cal_shader := Shader.new()
-		cal_shader.code = CALLIGRAPHY_SWEEP_SHADER
-		_calligraphy_mat = ShaderMaterial.new()
-		_calligraphy_mat.shader = cal_shader
-		_calligraphy_rect = TextureRect.new()
-		_calligraphy_rect.texture = _tex_calligraphy
-		_calligraphy_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_calligraphy_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		_calligraphy_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		_calligraphy_rect.material = _calligraphy_mat
-		UI.place(self, _calligraphy_rect, cal_rect)
+	# Layer 3: Warm gilded storybook wordmark 太初坊 with left-to-right hearth-gold light sweep.
+	var wm_rect := Rect2(WORDMARK_CENTER - WORDMARK_SIZE * 0.5, WORDMARK_SIZE)
+	if _tex_wordmark != null:
+		var wm_shader := Shader.new()
+		wm_shader.code = WORDMARK_SWEEP_SHADER
+		_wordmark_mat = ShaderMaterial.new()
+		_wordmark_mat.shader = wm_shader
+		_wordmark_rect = TextureRect.new()
+		_wordmark_rect.texture = _tex_wordmark
+		_wordmark_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_wordmark_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_wordmark_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		_wordmark_rect.material = _wordmark_mat
+		UI.place(self, _wordmark_rect, wm_rect)
 	else:
-		_calligraphy_clip = Control.new()
-		_calligraphy_clip.clip_contents = true
-		UI.place(self, _calligraphy_clip, cal_rect)
-		_calligraphy_fallback = UI.label(
-			_calligraphy_clip,
-			"太初坊",
-			Rect2(Vector2.ZERO, CALLIGRAPHY_SIZE),
-			60,
-			Color("1f2228"),
-			UI.CENTER
-		)
-		_calligraphy_fallback.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		_wordmark_fallback = UI.label(self, "太初坊", wm_rect, 56, Color("ffe29c"), UI.CENTER)
+		_wordmark_fallback.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 
-	# Layer 4: Burnished-gold hairline divider, seal ripple rings, fallback emblem art.
+	# Layer 4: Foreground lantern glints, brass star-compass divider, seal starburst ripple.
 	_mid_fx = CanvasForeground.new()
 	_mid_fx.owner_splash = self
 	_mid_fx.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	UI.place(self, _mid_fx, UI.RECT)
 
-	# Layer 5: Crimson square seal 太初 (stamp punch 1.28 -> 1.00).
+	# Layer 5: Riveted crimson-and-brass enamel studio badge 太初.
 	var seal_rect := Rect2(SEAL_CENTER - SEAL_SIZE * 0.5, SEAL_SIZE)
 	if _tex_seal != null:
 		_seal_rect = TextureRect.new()
@@ -247,29 +277,28 @@ func _build_layers() -> void:
 		_seal_fallback = Control.new()
 		_seal_fallback.pivot_offset = SEAL_SIZE * 0.5
 		UI.place(self, _seal_fallback, seal_rect)
-		var seal_box := UI.panel(_seal_fallback, Rect2(Vector2.ZERO, SEAL_SIZE), Color("f7efe0", 0.72), Color("b83a2d"), 4)
-		var st := UI.box(Color("f7efe0", 0.55), Color("b83a2d"), 3, 2)
+		var seal_box := UI.panel(_seal_fallback, Rect2(Vector2.ZERO, SEAL_SIZE), Color("9a2620"), Color("d9a34c"), 5)
+		var st := UI.box(Color("9a2620"), Color("d9a34c"), 5, 2)
 		seal_box.add_theme_stylebox_override("panel", st)
-		var seal_lbl := UI.label(_seal_fallback, "太\n初", Rect2(Vector2.ZERO, SEAL_SIZE), 17, Color("b83a2d"), UI.CENTER)
+		var seal_lbl := UI.label(_seal_fallback, "太\n初", Rect2(Vector2.ZERO, SEAL_SIZE), 17, Color("ffe6a8"), UI.CENTER)
 		seal_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		seal_lbl.add_theme_constant_override("line_spacing", -3)
 
-	# Layer 6: Tracked studio wordmark (brand string locked across all 10 locales).
-	_wordmark = UI.label(
+	# Layer 6: Tracked warm-ivory studio subtitle (brand string locked across all 10 locales).
+	_subtitle = UI.label(
 		self,
 		"P R I M O R A   S T U D I O",
-		WORDMARK_RECT,
+		SUBTITLE_RECT,
 		18,
-		Color("2b211a"),
+		Color("f5e5c2"),
 		UI.CENTER
 	)
-	_wordmark.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_wordmark.add_theme_color_override("font_shadow_color", Color("fffaf0", 0.55))
-	_wordmark.add_theme_constant_override("shadow_offset_x", 0)
-	_wordmark.add_theme_constant_override("shadow_offset_y", 1)
+	_subtitle.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_subtitle.add_theme_color_override("font_shadow_color", Color("120b1c", 0.92))
+	_subtitle.add_theme_constant_override("shadow_offset_x", 0)
+	_subtitle.add_theme_constant_override("shadow_offset_y", 2)
 
-	# Layer 7: Soft velvet umber transition curtain (opening & closing).
-	_curtain = UI.swatch(self, UI.RECT, Color("140d07"))
+	# Layer 7: Deep starlit velvet transition curtain (seamless into Title screen #0a0f1e).
+	_curtain = UI.swatch(self, UI.RECT, Color("0a0f1e"))
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -278,6 +307,8 @@ func set_preview_time(sec: float) -> void:
 	_skipping = false
 	_done = false
 	_clock = clampf(sec, 0.0, DURATION)
+	if is_instance_valid(_audio_player) and _audio_player.playing:
+		_audio_player.stop()
 	if _built:
 		_apply_stage()
 
@@ -288,7 +319,6 @@ func request_skip() -> bool:
 	if _skipping:
 		return true
 	if _clock < SKIP_UNLOCK:
-		# Swallow early ESC so main.gd never opens a menu over the opening fade.
 		return true
 	_skipping = true
 	_skip_elapsed = 0.0
@@ -327,16 +357,16 @@ func _process(delta: float) -> void:
 		_curtain_alpha = lerpf(_skip_base_curtain, 1.0, _ease_out_cubic(p))
 		_curtain.modulate.a = _curtain_alpha
 		_curtain.visible = _curtain_alpha > 0.004
+		if is_instance_valid(_audio_player) and _audio_player.playing:
+			_audio_player.volume_db = lerpf(-1.0, -40.0, p)
 		if p >= 1.0:
 			_emit_finished()
 		return
 
-	_clock += delta
-	if not _chime_played and _clock >= 0.45:
-		_chime_played = true
-		if not Game.test_mode:
-			Sound.fx("select")
+	if not _audio_started:
+		_start_audio()
 
+	_clock += delta
 	_apply_stage()
 
 	if _clock >= DURATION:
@@ -347,63 +377,65 @@ func _emit_finished() -> void:
 	if _done:
 		return
 	_done = true
+	if is_instance_valid(_audio_player) and _audio_player.playing:
+		_audio_player.stop()
 	finished.emit()
 
 
 func _apply_stage() -> void:
 	var t := _clock
 
-	# Stage 1 (0.00s - 0.35s): Warm parchment settles cleanly from deep umber.
-	var open_p := _ease_out_cubic(_stage(t, 0.0, 0.35))
-	_parchment_alpha = open_p
+	# Stage 1 (0.00s - 0.45s): Starry subterranean cavern illuminates from twilight velvet.
+	var open_p := _ease_out_cubic(_stage(t, 0.0, 0.45))
+	_bg_alpha = open_p
 
-	# Stage 7 (3.95s - 4.50s): Gentle dissolve & velvet curtain close.
-	var exit_p := _ease_in_out_cubic(_stage(t, 3.95, DURATION))
-	_content_alpha = lerpf(1.0, 0.45, _ease_out_cubic(_stage(t, 3.95, 4.30)))
+	# Stage 6 (4.00s - 4.60s): Cozy fade directly into Title Screen's starry indigo night sky.
+	var exit_p := _ease_in_out_cubic(_stage(t, 4.00, DURATION))
+	_content_alpha = lerpf(1.0, 0.35, _ease_out_cubic(_stage(t, 4.00, 4.42)))
 	if not _skipping:
 		_curtain_alpha = clampf((1.0 - open_p) + exit_p, 0.0, 1.0)
 
 	if is_instance_valid(_bg_rect):
-		_bg_rect.modulate.a = _parchment_alpha
+		_bg_rect.modulate.a = _bg_alpha
 
-	# Stage 2 (0.35s - 1.55s): Directional ink-wash brush-sweep unfolding emblem.
-	var emb_raw := _stage(t, 0.35, 1.55)
-	_emblem_progress = lerpf(emb_raw, _ease_out_cubic(emb_raw), 0.42)
-	_crystal_alpha = _ease_out_cubic(_stage(t, 0.72, 1.55)) * _content_alpha
+	# Stage 2 (0.38s - 1.55s): Brass hearth crest ignites radially outward from the copper pot.
+	var emb_raw := _stage(t, 0.38, 1.55)
+	_emblem_progress = lerpf(emb_raw, _ease_out_cubic(emb_raw), 0.45)
+	_hearth_alpha = _ease_out_cubic(_stage(t, 0.45, 1.35)) * _content_alpha
 	if is_instance_valid(_emblem_rect) and _emblem_mat != null:
 		_emblem_mat.set_shader_parameter("u_progress", _emblem_progress)
 		_emblem_mat.set_shader_parameter("u_alpha", _content_alpha)
-		var lift := lerpf(10.0, 0.0, _ease_out_cubic(emb_raw))
-		var sc := lerpf(0.96, 1.0, _ease_out_cubic(emb_raw))
+		var hover := sin(t * 2.1) * 2.5 if (_preview_mode or Game.settings.motion) else 0.0
+		var lift := lerpf(14.0, 0.0, _ease_out_cubic(emb_raw)) + hover * _hearth_alpha
+		var sc := lerpf(0.93, 1.0, _ease_out_cubic(emb_raw))
 		_emblem_rect.position = EMBLEM_CENTER - EMBLEM_SIZE * 0.5 + Vector2(0.0, lift)
 		_emblem_rect.scale = Vector2(sc, sc)
 
-	# Stage 3 (1.65s - 2.30s): Calligraphic 太初坊 left-to-right brush reveal.
-	_calligraphy_progress = _ease_in_out_cubic(_stage(t, 1.65, 2.30))
-	var cal_lift := lerpf(4.0, 0.0, _calligraphy_progress)
-	var cal_pos := CALLIGRAPHY_CENTER - CALLIGRAPHY_SIZE * 0.5 + Vector2(0.0, cal_lift)
-	if is_instance_valid(_calligraphy_rect) and _calligraphy_mat != null:
-		_calligraphy_mat.set_shader_parameter("u_progress", _calligraphy_progress)
-		_calligraphy_mat.set_shader_parameter("u_alpha", _content_alpha)
-		_calligraphy_rect.position = cal_pos
-	elif is_instance_valid(_calligraphy_clip):
-		_calligraphy_clip.position = cal_pos
-		_calligraphy_clip.size = Vector2(CALLIGRAPHY_SIZE.x * _calligraphy_progress, CALLIGRAPHY_SIZE.y)
-		_calligraphy_clip.modulate.a = _calligraphy_progress * _content_alpha
+	# Stage 3 (1.50s - 2.25s): Warm cream-gold 太初坊 wordmark illuminates left-to-right.
+	_wordmark_progress = _ease_in_out_cubic(_stage(t, 1.50, 2.25))
+	var wm_lift := lerpf(6.0, 0.0, _wordmark_progress)
+	var wm_pos := WORDMARK_CENTER - WORDMARK_SIZE * 0.5 + Vector2(0.0, wm_lift)
+	if is_instance_valid(_wordmark_rect) and _wordmark_mat != null:
+		_wordmark_mat.set_shader_parameter("u_progress", _wordmark_progress)
+		_wordmark_mat.set_shader_parameter("u_alpha", _content_alpha)
+		_wordmark_rect.position = wm_pos
+	elif is_instance_valid(_wordmark_fallback):
+		_wordmark_fallback.position = wm_pos
+		_wordmark_fallback.modulate.a = _wordmark_progress * _content_alpha
 
-	# Stage 4 (2.25s - 2.75s): Burnished-gold hairline divider & PRIMORA STUDIO.
-	_divider_progress = _ease_out_cubic(_stage(t, 2.25, 2.75))
-	var wm_p := _ease_out_cubic(_stage(t, 2.30, 2.78))
-	if is_instance_valid(_wordmark):
-		_wordmark.position = WORDMARK_RECT.position + Vector2(0.0, lerpf(5.0, 0.0, wm_p))
-		_wordmark.modulate.a = wm_p * _content_alpha
+	# Stage 4 (2.05s - 2.60s): Antique-brass star divider & PRIMORA STUDIO subtitle.
+	_divider_progress = _ease_out_cubic(_stage(t, 2.05, 2.60))
+	var sub_p := _ease_out_cubic(_stage(t, 2.12, 2.65))
+	if is_instance_valid(_subtitle):
+		_subtitle.position = SUBTITLE_RECT.position + Vector2(0.0, lerpf(6.0, 0.0, sub_p))
+		_subtitle.modulate.a = sub_p * _content_alpha
 
-	# Stage 5 (2.60s - 3.00s): Vermilion square seal 太初 stamp punch & ripple ring.
-	var seal_raw := _stage(t, 2.60, 3.00)
+	# Stage 5 (2.42s - 2.85s): Riveted brass-crimson enamel badge 太初 stamps with golden spark burst.
+	var seal_raw := _stage(t, 2.42, 2.85)
 	_seal_progress = _ease_out_cubic(seal_raw)
-	_seal_ripple_t = _stage(t, 2.62, 3.30)
-	var seal_alpha := _ease_out_cubic(_stage(t, 2.60, 2.76)) * _content_alpha
-	var seal_scale := lerpf(1.28, 1.0, _seal_progress)
+	_seal_burst_t = _stage(t, 2.44, 3.15)
+	var seal_alpha := _ease_out_cubic(_stage(t, 2.42, 2.58)) * _content_alpha
+	var seal_scale := lerpf(1.32, 1.0, _ease_out_back(seal_raw)) if seal_raw > 0.0 else 1.32
 	if is_instance_valid(_seal_rect):
 		_seal_rect.scale = Vector2(seal_scale, seal_scale)
 		_seal_rect.modulate.a = seal_alpha
@@ -422,104 +454,102 @@ func _apply_stage() -> void:
 
 
 func _draw_back_fx(c: Control) -> void:
-	# Procedural archival cream parchment fallback when primora_bg_parchment.png is absent.
+	# Fallback night gradient when texture is absent.
 	if _tex_bg == null:
 		var pts := PackedVector2Array([Vector2(0, 0), Vector2(1440, 0), Vector2(1440, 810), Vector2(0, 810)])
 		var cols := PackedColorArray([
-			Color("ece3d1", _parchment_alpha),
-			Color("efe7d6", _parchment_alpha),
-			Color("e6dbc6", _parchment_alpha),
-			Color("e8dec9", _parchment_alpha),
+			Color("0c1224", _bg_alpha),
+			Color("11152c", _bg_alpha),
+			Color("281a24", _bg_alpha),
+			Color("221722", _bg_alpha),
 		])
 		c.draw_polygon(pts, cols)
+
+	var pulse := 0.5 + 0.5 * sin(_clock * 3.1)
+	var flicker := 0.5 + 0.5 * sin(_clock * 6.8 + 0.7)
+
+	# Warm cozy hearth aura blooming behind the brass porthole crest.
+	if _hearth_alpha > 0.005:
+		var hearth_r := 320.0 + 22.0 * pulse
 		c.draw_texture_rect(
 			SOFT_GLOW,
-			Rect2(Vector2(720.0 - 620.0, 405.0 - 440.0), Vector2(1240.0, 880.0)),
+			Rect2(HEARTH_CENTER - Vector2(hearth_r, hearth_r), Vector2(hearth_r * 2.0, hearth_r * 2.0)),
 			false,
-			Color("fffbf0", 0.55 * _parchment_alpha)
+			Color("ff9f38", (0.28 + 0.08 * flicker) * _hearth_alpha)
 		)
-
-	# Subtle warm center radiance bloom on parchment.
-	var pulse := 0.5 + 0.5 * sin(_clock * 2.35)
-	var bloom_r := 410.0 + 18.0 * pulse
-	c.draw_texture_rect(
-		SOFT_GLOW,
-		Rect2(EMBLEM_CENTER - Vector2(bloom_r, bloom_r), Vector2(bloom_r * 2.0, bloom_r * 2.0)),
-		false,
-		Color("f4d48e", (0.10 + 0.03 * pulse) * _parchment_alpha * _content_alpha)
-	)
-
-	# Living abyssal crystal aura inside the crescent (warm amber hearth + abyssal teal shimmer).
-	if _crystal_alpha > 0.005:
-		var amber_r := 112.0 + 10.0 * pulse
+		# Bioluminescent cyan-teal shimmer radiating from the lower abyssal crystal cluster.
+		var crys_r := 132.0 + 12.0 * sin(_clock * 2.6 + 1.2)
 		c.draw_texture_rect(
 			SOFT_GLOW,
-			Rect2(CRYSTAL_CENTER - Vector2(amber_r, amber_r), Vector2(amber_r * 2.0, amber_r * 2.0)),
+			Rect2(CRYSTAL_CENTER - Vector2(crys_r, crys_r), Vector2(crys_r * 2.0, crys_r * 2.0)),
 			false,
-			Color("f0b752", (0.20 + 0.06 * pulse) * _crystal_alpha)
-		)
-		var teal_pulse := 0.5 + 0.5 * sin(_clock * 3.1 + 1.1)
-		var teal_r := 64.0 + 8.0 * teal_pulse
-		c.draw_texture_rect(
-			SOFT_GLOW,
-			Rect2(CRYSTAL_CENTER - Vector2(teal_r, teal_r), Vector2(teal_r * 2.0, teal_r * 2.0)),
-			false,
-			Color("42c9b8", (0.13 + 0.05 * teal_pulse) * _crystal_alpha)
+			Color("3de0cc", (0.26 + 0.07 * pulse) * _hearth_alpha)
 		)
 
-	# 24 gentle rising hearth-gold & abyssal-teal dust motes (deterministic seed for QA).
-	var mote_vis := _ease_out_cubic(_stage(_clock, 0.25, 1.05)) * _content_alpha
+		# Rising cozy aromatic steam puffs (formal hand-painted smoke sprites, zero procedural circles).
+		var motion_on: bool = _preview_mode or bool(Game.settings.motion)
+		for s_i in 5:
+			var f := fposmod(_clock * (0.28 if motion_on else 0.0) + float(s_i) * 0.20, 1.0)
+			var sx := EMBLEM_CENTER.x + sin(f * 5.2 + float(s_i) * 1.9) * 28.0 + (float(s_i % 3) - 1.0) * 26.0
+			var sy := 196.0 - f * 124.0
+			var sz := lerpf(38.0, 96.0, f)
+			var sa := sin(f * PI) * 0.22 * _hearth_alpha
+			var tex_s: Texture2D = SMOKE_0 if (s_i % 2 == 0) else SMOKE_1
+			c.draw_texture_rect(
+				tex_s,
+				Rect2(Vector2(sx - sz * 0.5, sy - sz * 0.5), Vector2(sz, sz)),
+				false,
+				Color("ffefd0", sa)
+			)
+
+	# 28 drifting warm hearth embers & bioluminescent teal starlight sparkles.
+	var mote_vis := _ease_out_cubic(_stage(_clock, 0.20, 0.95)) * _content_alpha
 	if mote_vis > 0.005:
-		var motion_scale := 1.0 if (_preview_mode or Game.settings.motion) else 0.25
+		var mscale := 1.0 if (_preview_mode or Game.settings.motion) else 0.20
 		for i in MOTE_COUNT:
 			var fi := float(i + 1)
-			var base_x := fposmod(fi * 0.7548776662 + 0.13, 1.0) * 1280.0 + 80.0
-			var base_y := fposmod(fi * 0.5698402910 + 0.29, 1.0) * 720.0 + 45.0
-			var speed := 10.0 + float(i % 5) * 3.4
-			var sway := sin(_clock * (0.75 + float(i % 4) * 0.22) * motion_scale + fi * 1.37) * (14.0 + float(i % 3) * 6.0)
+			var base_x := fposmod(fi * 0.7548776662 + 0.11, 1.0) * 1320.0 + 60.0
+			var base_y := fposmod(fi * 0.5698402910 + 0.23, 1.0) * 730.0 + 40.0
+			var speed := 14.0 + float(i % 5) * 4.5
+			var sway := sin(_clock * (0.85 + float(i % 4) * 0.24) * mscale + fi * 1.41) * (16.0 + float(i % 3) * 6.0)
 			var mx := base_x + sway
-			var my := fposmod(base_y - _clock * speed * motion_scale - 45.0, 720.0) + 45.0
-			var twinkle := 0.5 + 0.5 * sin(_clock * (1.8 + float(i % 3) * 0.55) + fi * 2.13)
-			var alpha := (0.14 + 0.24 * twinkle) * mote_vis
-			var col := Color("d69d42", alpha) if (i % 3 != 0) else Color("3da89c", alpha * 0.88)
-			var radius := 3.2 + float(i % 4) * 1.45
+			var my := fposmod(base_y - _clock * speed * mscale - 40.0, 730.0) + 40.0
+			var twinkle := 0.5 + 0.5 * sin(_clock * (2.2 + float(i % 4) * 0.65) + fi * 2.17)
+			var alpha := (0.22 + 0.55 * twinkle) * mote_vis
+			var col := Color("ffd678", alpha) if (i % 3 != 0) else Color("66f2dc", alpha * 0.92)
+			var sz := (10.0 + float(i % 4) * 4.5) * (0.75 + 0.35 * twinkle)
 			if _tex_mote != null:
-				var sz := radius * 3.2
-				c.draw_texture_rect(
-					_tex_mote,
-					Rect2(Vector2(mx - sz * 0.5, my - sz * 0.5), Vector2(sz, sz)),
-					false,
-					col
-				)
-			else:
-				c.draw_circle(Vector2(mx, my), radius * 0.52, col)
+				c.draw_texture_rect(_tex_mote, Rect2(Vector2(mx - sz * 0.5, my - sz * 0.5), Vector2(sz, sz)), false, col)
 
 
 func _draw_mid_fx(c: Control) -> void:
-	# Fallback minimalist ink-wash emblem when primora_emblem.png has not been generated yet.
-	if _tex_emblem == null and _emblem_progress > 0.005:
-		var a := _emblem_progress * _content_alpha
-		var center := EMBLEM_CENTER + Vector2(0.0, lerpf(10.0, 0.0, _emblem_progress))
-		var arc_span := TAU * 0.72 * _emblem_progress
-		c.draw_arc(center + Vector2(-28.0, -4.0), 108.0, 0.72, 0.72 + arc_span, 48, Color("252b33", 0.82 * a), 8.0, true)
-		c.draw_arc(center + Vector2(-18.0, 62.0), 76.0, PI * 0.9, PI * 0.9 + PI * 1.15 * _emblem_progress, 32, Color("3b444f", 0.65 * a), 4.0, true)
-		# Central faceted abyssal crystal diamond.
-		if _crystal_alpha > 0.01:
-			var cp := CRYSTAL_CENTER + Vector2(0.0, lerpf(10.0, 0.0, _emblem_progress))
-			var gem := PackedVector2Array([
-				cp + Vector2(0.0, -28.0),
-				cp + Vector2(14.0, 0.0),
-				cp + Vector2(0.0, 28.0),
-				cp + Vector2(-14.0, 0.0),
-			])
-			c.draw_colored_polygon(gem, Color("d8a048", 0.85 * _crystal_alpha))
-			c.draw_polyline(PackedVector2Array([gem[0], gem[1], gem[2], gem[3], gem[0]]), Color("1f262e", 0.75 * _crystal_alpha), 1.6, true)
+	var pulse := 0.5 + 0.5 * sin(_clock * 3.6)
 
-	# Stage 4: Tapered burnished-gold hairline divider with central diamond pip at y = 562.
+	# Warm lantern glow overlays on the crest's two hanging brass lanterns + top compass star.
+	if _hearth_alpha > 0.01:
+		for lp: Vector2 in [LANTERN_L, LANTERN_R]:
+			var lr := 34.0 + 5.0 * pulse
+			c.draw_texture_rect(
+				SOFT_GLOW,
+				Rect2(lp - Vector2(lr, lr), Vector2(lr * 2.0, lr * 2.0)),
+				false,
+				Color("ffbe4f", (0.34 + 0.10 * pulse) * _hearth_alpha)
+			)
+		if _tex_mote != null:
+			var star_pos := Vector2(720.0, 126.0)
+			var ssz := 42.0 + 8.0 * pulse
+			c.draw_texture_rect(
+				_tex_mote,
+				Rect2(star_pos - Vector2(ssz * 0.5, ssz * 0.5), Vector2(ssz, ssz)),
+				false,
+				Color("fff4c2", (0.50 + 0.25 * pulse) * _hearth_alpha)
+			)
+
+	# Stage 4: Antique-brass star-compass hairline divider with turquoise-gold gem pip.
 	if _divider_progress > 0.005:
 		var half_w := DIVIDER_HALF_W * _divider_progress
 		var alpha := _divider_progress * _content_alpha
-		if half_w > 17.0:
+		if half_w > 18.0:
 			var segments := 20
 			for side: float in [-1.0, 1.0]:
 				for s in segments:
@@ -527,46 +557,48 @@ func _draw_mid_fx(c: Control) -> void:
 					var f1 := float(s + 1) / float(segments)
 					var x0: float = 720.0 + side * (16.0 + (half_w - 16.0) * f0)
 					var x1: float = 720.0 + side * (16.0 + (half_w - 16.0) * f1)
-					var fade := pow(1.0 - (f0 + f1) * 0.5, 1.35)
+					var fade := pow(1.0 - (f0 + f1) * 0.5, 1.25)
 					c.draw_line(
 						Vector2(x0, DIVIDER_Y),
 						Vector2(x1, DIVIDER_Y),
-						Color("ae884b", 0.82 * fade * alpha),
-						1.4,
+						Color("e8b962", 0.90 * fade * alpha),
+						1.6,
 						true
 					)
-		# Crisp central burnished-gold diamond pip + miniature flanking accents.
-		var r := 5.0 * _divider_progress
+		var r := 5.5 * _divider_progress
 		var pip := PackedVector2Array([
 			Vector2(720.0, DIVIDER_Y - r),
 			Vector2(720.0 + r, DIVIDER_Y),
 			Vector2(720.0, DIVIDER_Y + r),
 			Vector2(720.0 - r, DIVIDER_Y),
 		])
-		c.draw_colored_polygon(pip, Color("a67e3e", 0.92 * alpha))
+		c.draw_colored_polygon(pip, Color("e8b962", 0.95 * alpha))
 		if r > 2.0:
-			var inner_r := r * 0.42
+			var ir := r * 0.52
 			var inner := PackedVector2Array([
-				Vector2(720.0, DIVIDER_Y - inner_r),
-				Vector2(720.0 + inner_r, DIVIDER_Y),
-				Vector2(720.0, DIVIDER_Y + inner_r),
-				Vector2(720.0 - inner_r, DIVIDER_Y),
+				Vector2(720.0, DIVIDER_Y - ir),
+				Vector2(720.0 + ir, DIVIDER_Y),
+				Vector2(720.0, DIVIDER_Y + ir),
+				Vector2(720.0 - ir, DIVIDER_Y),
 			])
-			c.draw_colored_polygon(inner, Color("f6e7c2", 0.78 * alpha))
-		for side: float in [-1.0, 1.0]:
-			c.draw_circle(Vector2(720.0 + side * 11.5, DIVIDER_Y), 1.4 * _divider_progress, Color("b59054", 0.72 * alpha))
+			c.draw_colored_polygon(inner, Color("72f2de", 0.92 * alpha))
 
-	# Stage 5: Crimson seal resting circular aura + expanding red-gold ink ripple ring.
+	# Stage 5: Warm golden starburst & subtle brass ring on enamel badge stamp.
 	if _seal_progress > 0.005:
-		# Delicate resting circular vermilion halo around the square 太初 chop (matching reference).
-		var halo_a := _seal_progress * 0.22 * _content_alpha
-		c.draw_arc(SEAL_CENTER, 44.0, 0.0, TAU, 56, Color("b84434", halo_a), 1.2, true)
-		c.draw_arc(SEAL_CENTER, 46.0, 0.0, TAU, 56, Color("c8964e", halo_a * 0.45), 0.9, true)
-
-	if _seal_ripple_t > 0.005 and _seal_ripple_t < 0.999:
-		var rp := _ease_out_cubic(_seal_ripple_t)
-		var ring_r := lerpf(24.0, 68.0, rp)
-		var ring_a := (1.0 - rp) * 0.48 * _content_alpha
-		c.draw_arc(SEAL_CENTER, ring_r, 0.0, TAU, 56, Color("c44232", ring_a), lerpf(2.4, 0.8, rp), true)
-		var inner_ring_r := lerpf(20.0, 56.0, rp)
-		c.draw_arc(SEAL_CENTER, inner_ring_r, 0.0, TAU, 48, Color("d49c48", ring_a * 0.55), 1.0, true)
+		var a := _seal_progress * _content_alpha
+		c.draw_texture_rect(
+			SOFT_GLOW,
+			Rect2(SEAL_CENTER - Vector2(54.0, 54.0), Vector2(108.0, 108.0)),
+			false,
+			Color("ff9d42", 0.26 * a)
+		)
+		if _seal_burst_t > 0.001 and _seal_burst_t < 1.0:
+			var rt := _ease_out_cubic(_seal_burst_t)
+			var bsz := lerpf(56.0, 148.0, rt)
+			var ba := (1.0 - _seal_burst_t) * 0.72 * _content_alpha
+			c.draw_texture_rect(
+				STARBURST,
+				Rect2(SEAL_CENTER - Vector2(bsz * 0.5, bsz * 0.5), Vector2(bsz, bsz)),
+				false,
+				Color("ffdc88", ba)
+			)

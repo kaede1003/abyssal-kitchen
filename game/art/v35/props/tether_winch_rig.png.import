@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cvow408msnoxc"
-path="res://.godot/imported/primora_calligraphy.png-ded8504a53397024138a02766dc97903.ctex"
+uid="uid://bq8sh0fql8ysf"
+path="res://.godot/imported/tether_winch_rig.png-dd106179210878cc62e6072151a93ea0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://game/art/v34/splash/primora_calligraphy.png"
-dest_files=["res://.godot/imported/primora_calligraphy.png-ded8504a53397024138a02766dc97903.ctex"]
+source_file="res://game/art/v35/props/tether_winch_rig.png"
+dest_files=["res://.godot/imported/tether_winch_rig.png-dd106179210878cc62e6072151a93ea0.ctex"]
 
 [params]
 

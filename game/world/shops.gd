@@ -199,6 +199,8 @@ func near(d,site:Dictionary)->bool:
 
 
 var _art:=preload("res://game/art/shop_art.gd").new()
+const _CAST:=preload("res://game/art/cast.gd")
+const _SOFT_GLOW:Texture2D=preload("res://game/art/v23/vfx/soft_glow.png")
 
 func paint(c:CanvasItem,d,cam:Vector2,t:float)->void:
 	for site in sites:
@@ -213,11 +215,12 @@ func paint(c:CanvasItem,d,cam:Vector2,t:float)->void:
 			foot.x+=roundf(sin(t*45.0)*1.2)
 		if not broken:
 			var hue:Color=_art.PAINT[site.kind]
-			for k in 6:c.draw_circle(foot-Vector2(0,20),35-k*4,Color(hue,.04))
+			var aura_r:=34.0
+			c.draw_texture_rect(_SOFT_GLOW,Rect2(foot-Vector2(aura_r,22.0+aura_r),Vector2(aura_r*2.0,aura_r*2.0)),false,Color(hue,0.18))
 		_art.draw(c,foot,site.kind,t if Game.settings.motion else 0.0,scale,broken_t)
 		if not broken and not site.get("falling",false):
-			var coin:=foot-Vector2(0,roundf(137*scale)+5+(roundf(sin(t*2)) if Game.settings.motion else 0))
-			c.draw_circle(coin,6,Color("202236"))
-			for k in 3:
-				c.draw_rect(Rect2(coin+Vector2(-3+k,1+k),Vector2(7-k*2,1)),Color("ffe087"))
-			c.draw_rect(Rect2(coin-Vector2(3,3),Vector2(7,2)),Color("f2985d"))
+			var bob:=sin(t*2.4)*1.6 if Game.settings.motion else 0.0
+			var coin:=foot-Vector2(0.0,roundf(154.0*scale)+9.0+bob)
+			var glow_r:=10.5+(1.0*sin(t*2.4) if Game.settings.motion else 0.0)
+			c.draw_texture_rect(_SOFT_GLOW,Rect2(coin-Vector2(glow_r,glow_r),Vector2(glow_r*2.0,glow_r*2.0)),false,Color("ffd86b",0.32))
+			_CAST.item(c,coin,"coin",1.04)

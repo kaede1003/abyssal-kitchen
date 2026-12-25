@@ -98,14 +98,13 @@ func _ride()->void:
 	d.exposure="air"
 	d.submerged=false
 	var base:=Dive.air_rate(d.depth,Game.s.gear.oxygen)
-	var wind_mult:=Rig.wind_speed(Game.s)
-	var air_mult:=Rig.wind_air(Game.s)
 	var start:=d.actor
 	var dt:=1./60.
-	check(d.current.step(d,dt,1,false,false,Vector2.ZERO,Vector2.ZERO),"Steer into wind")
-	check(is_equal_approx(d.actor.x-start.x,d.current.SPEED*wind_mult*dt),"Core rope affects actual wind travel")
+	check(d.current.near(d).is_empty() and d.current.flow(d)==0,"Wind current cues are disabled")
+	check(not d.current.step(d,dt,1,false,false,Vector2.ZERO,Vector2.ZERO),"Steering into hollow does not auto-glide")
+	check(not d.current.riding() and d.actor.is_equal_approx(start),"Actor does not move via wind current")
 	d._breathe(1.)
-	check(is_equal_approx(d.ambience.rate,base*air_mult),"Core oxygen reduces dry glide drain")
+	check(is_equal_approx(d.ambience.rate,base),"Normal dry breathing drain applies")
 	d.debris.buried=1.
 	d._breathe(.1)
 	check(is_equal_approx(d.ambience.rate,base+d.debris.SAND_DRAIN),"Burial still incurs full cost")
@@ -120,11 +119,11 @@ func _ride()->void:
 	for liquid in rates:
 		d.intake=liquid
 		d._breathe(.1)
-		check(is_equal_approx(d.ambience.rate,rates[liquid]),"No submerged discount "+liquid)
+		check(is_equal_approx(d.ambience.rate,rates[liquid]),"Submerged drain stays consistent for "+liquid)
 	d.submerged=false
 	d.intake="air"
 	d._breathe(1.)
-	check(not d.current.riding() and is_equal_approx(d.ambience.rate,base),"Release immediately restores normal drain")
+	check(not d.current.riding() and is_equal_approx(d.ambience.rate,base),"Normal drain stays active")
 	d.free()
 	Game.finish_dive(false,40)
 

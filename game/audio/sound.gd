@@ -11,7 +11,7 @@ const EFFECTS := [
 	"death","alarm","rope","jump","roar","win","bell","cook","serve","angry",
 	"cash","clue","achievement","whoosh","tea","bomb","hiss","charge","blast",
 	"bubble","seal","landing","servo","thruster",
-	"riposte","trinity","ion_snap","fuse_pop","lash_crack"
+	"riposte","trinity","ion_snap","fuse_pop","lash_crack","primora_splash"
 ]
 const VARIANTS := {"step":3, "dig":3, "break":2, "hit":3, "hurt":2, "shoot":2}
 const COOLDOWN_MS := {
@@ -27,7 +27,7 @@ const PITCH_JITTER := {
 	"rope":.043, "swing":.071, "jump":.056, "type":.124, "splash":.094, "cook":.107,
 	"servo":.038, "thruster":.061, "bubble":.149, "angry":.071, "hiss":.08, "bomb":.041
 }
-const FOCUS := ["win","death","launch","seal","roar","achievement","upgrade","clue"]
+const FOCUS := ["win","death","launch","seal","roar","achievement","upgrade","clue","primora_splash"]
 const MAX_VOICES := 16
 const OUT_BUS := &"Kitchen Out"
 const SCORE_BUS := &"Kitchen Score"

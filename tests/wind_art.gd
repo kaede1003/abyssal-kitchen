@@ -52,56 +52,41 @@ func _ready()->void:
 		await _inlet(d)
 	d.queue_free()
 	await Sound.shutdown()
-	check(checks>=16,"All phases of the wind test ran")
+	check(checks>=12,"All phases of the wind test ran")
 	print("Wind art: ",checks," checks, ",failures," failures")
 	get_tree().quit(int(failures>0))
 
 
 func _inlet(d)->void:
-	var dir:=0
-	for tick in 680:
-		dir=d.current.flow(d)
-		if dir!=0:break
-		d.advance(1./60.,0,true,false,Vector2.DOWN)
-	check(dir!=0,"Reach a wind passage")
-	if dir==0:return
-	var cue:=Art.prompt(d)
-	check(not cue.is_empty() and cue.side==dir,"Cue matches control")
-	if cue.is_empty():return
-	var cell:Vector2i=cue.cell
-	var p:=Dive.center_of(cell)
-	var key:="A" if dir<0 else "D"
-	check(key in Art.tip(d,p),"Local wind key on hover")
+	var branch:Dictionary=d.cave.hollows[0]
+	var cells:Array=branch.cells
+	check(cells.size()>=2,"Generated wind hollow has at least two cells")
+	var mouth:Vector2i=cells[0]
+	var next_cell:Vector2i=cells[1]
+	d.cave._put(mouth.x,mouth.y,"air")
+	d.cave._put(next_cell.x,next_cell.y,"air")
+	for c:Vector2i in [mouth,next_cell]:
+		var idx:int=c.y*d.cave.width+c.x+d.cave.half_width
+		if idx>=0 and idx<d.sight.visible.size():d.sight.visible[idx]=1
+	d.rope.setup(d.cave,Dive.center_of(mouth),Game.attr("rope"),[])
+	d.current.setup(d,{})
+	var p:=Dive.center_of(next_cell)
+	check(d.current.near(d).is_empty(),"Wind current near() is disabled")
+	check(d.current.flow(d)==0,"Wind current flow() is disabled")
+	check(Art.prompt(d).is_empty(),"No [A]/[D] key prompt rendered on hollow")
+	check(Art.tip(d,p).is_empty(),"No wind hover tooltip on air hollow")
 	await _capture("01-entry")
-	Game.settings.hints=false
-	check(Art.tip(d,p).is_empty(),"Respect hint preferences")
-	Game.settings.hints=true
-	var k:int=cell.y*d.cave.width+cell.x+d.cave.half_width
-	d.sight.visible[k]=0
-	check(Art.tip(d,p).is_empty(),"No hover for remembered passages")
-	d.sight.visible[k]=1
-	var before:String=d.cave.tile(cell.x,cell.y)
-	d.cave._put(cell.x,cell.y,"rock")
-	check(Art.tip(d,p).is_empty(),"No hover through rock")
-	d.cave._put(cell.x,cell.y,"lava")
-	check(Art.tip(d,p).is_empty(),"No ride into lava")
-	d.cave._put(cell.x,cell.y,"water")
-	check("水下暗流" in Art.tip(d,p),"Water current cue")
-	d.cave._put(cell.x,cell.y,"swamp")
-	check("注意防毒" in Art.tip(d,p),"Toxic current warning")
-	d.cave._put(cell.x,cell.y,before)
+	var before:String=d.cave.tile(next_cell.x,next_cell.y)
+	for medium in ["water","swamp"]:
+		d.cave._put(next_cell.x,next_cell.y,medium)
+		check(Art.tip(d,p).is_empty(),"No wind hover tooltip on "+medium)
+	d.cave._put(next_cell.x,next_cell.y,before)
 	L10n._activate("en")
-	check("Hold "+key in Art.tip(d,p) and "drill" in Art.tip(d,p),"Localized control and mining tip")
+	check(Art.tip(d,p).is_empty(),"No localized wind tooltip")
 	L10n._activate("zh_CN")
-	for tick in 40:d.advance(1./60.,dir)
-	check(d.current.riding(),"Board the displayed wind")
-	check(Art.prompt(d).is_empty(),"No controls while riding")
-	await _capture("02-ride")
-	d.advance(1./60.,0)
-	check(not d.current.riding(),"Release to exit")
-	var resume:=Art.prompt(d)
-	check(not resume.is_empty() and resume.side==d.current.flow(d),"Re-entry shows correct key")
-	await _capture("03-stop")
-	if not resume.is_empty():
-		d.advance(1./60.,resume.side)
-		check(d.current.riding(),"Re-board after release")
+	var dir:int=int(branch.side)
+	for tick in 20:d.advance(1./60.,dir)
+	check(not d.current.riding(),"Steering toward hollow never starts wind glide")
+	check(Art.prompt(d).is_empty(),"Still no prompt after steering")
+	for tick in 20:d.advance(1./60.,-dir)
+	check(not d.current.riding(),"Steering away never starts wind glide")

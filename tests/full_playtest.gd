@@ -420,6 +420,7 @@ func _ready() -> void:
 	await _stage_13_v32_expansion_audit()
 	await _stage_14_v33_acceptance_audit()
 	await _stage_15_v34_acceptance_audit()
+	await _stage_16_v35_acceptance_audit()
 	await _stage_14_rig_visual_audit_sheet()
 
 	_write_report()
@@ -2784,13 +2785,15 @@ func _stage_15_v34_acceptance_audit() -> void:
 	splash_node.queue_free()
 	await _frames(2)
 	var splash_assets_ok := (
-		load("res://game/art/v34/splash/primora_bg_parchment.png") != null
+		load("res://game/art/v34/splash/primora_bg_abyssal.png") != null
 		and load("res://game/art/v34/splash/primora_emblem.png") != null
-		and load("res://game/art/v34/splash/primora_calligraphy.png") != null
+		and load("res://game/art/v34/splash/primora_wordmark.png") != null
 		and load("res://game/art/v34/splash/primora_seal.png") != null
 		and load("res://game/art/v34/splash/primora_spark_mote.png") != null
+		and load("res://game/audio/fx/primora_splash.wav") != null
+		and "primora_splash" in Sound.EFFECTS
 	)
-	_record("visual", splash_assets_ok, "v0.34 Item 12: Primora Studio splash loads all 5 formal hand-painted layers cleanly")
+	_record("visual", splash_assets_ok, "v0.34.1 Item 12: Abyssal Kitchen Primora splash loads all 5 art layers + primora_splash.wav audio cleanly")
 
 	# Item 1 & 2: Hangar grounded pylons on takeoff + 5-stage mechanical deployment + "ship" header icon
 	var pylon_assets_ok := (
@@ -2943,6 +2946,166 @@ func _stage_15_v34_acceptance_audit() -> void:
 	add_child(v34_host)
 	await _snap("42_v34_acceptance_showcase", "rig")
 	v34_host.queue_free()
+	await _frames(2)
+
+
+func _stage_16_v35_acceptance_audit() -> void:
+	_stage = "16_v35_audit"
+	print("\n=== STAGE 16: v0.35.0 Acceptance Audit (Tutorials, Winch, No Auto-Step, Ortho Shop, Progress FX, Cost Colors) ===")
+	const StoryFlow := preload("res://game/ui/story_flow.gd")
+	const WindCurrent := preload("res://game/world/wind_current.gd")
+	const WindArt := preload("res://game/world/wind_art.gd")
+	const ShopArt := preload("res://game/art/shop_art.gd")
+	const LifeSupportScr := preload("res://game/screen/life_support.gd")
+	const Cast := preload("res://game/art/cast.gd")
+
+	# Item 1 & 2: Tutorial spotlight mask heights & updated W-jetpack / Space-jump dive copy
+	var camp_steps: Array = StoryFlow.camp_tutorial_steps()
+	var dive_steps: Array = StoryFlow.dive_tutorial_steps()
+	var camp_r0: Rect2 = camp_steps[0].get("target_rect", Rect2())
+	var dive_r0: Rect2 = dive_steps[0].get("target_rect", Rect2())
+	var dive_body0: String = str(dive_steps[0].get("body", ""))
+	_record("ui", camp_r0.size.y >= 360.0 and camp_r0.end.y >= 650.0,
+		"v0.35 Item 1: Camp tutorial step 1 spotlight frames full ship + chef + NPC (h=%.0f, end_y=%.0f)" % [camp_r0.size.y, camp_r0.end.y])
+	_record("ui", dive_r0.size.y <= 260.0 and dive_body0.find("空格跳跃") != -1 and dive_body0.find("W / S 控制绳索升降") == -1,
+		"v0.35 Item 2: Dive tutorial step 1 spotlight tight around surface winch/diver (h=%.0f) with updated W/Space copy" % dive_r0.size.y)
+
+	# Item 3: Commercial hand-painted surface tether winch gantry + rotating drum + console
+	var winch_rig: Texture2D = load("res://game/art/v35/props/tether_winch_rig.png")
+	var winch_drum: Texture2D = load("res://game/art/v35/props/tether_winch_drum.png")
+	var winch_console: Texture2D = load("res://game/art/v35/props/tether_console.png")
+	_record("visual", winch_rig != null and winch_drum != null and winch_console != null
+		and winch_rig.get_width() >= 256 and winch_drum.get_width() >= 128 and winch_console.get_width() >= 128,
+		"v0.35 Item 3: Commercial hand-painted surface winch rig, rotating drum, and console RGBA assets load cleanly")
+
+	# Item 4 & 5: WindCurrent auto-hop & auto-1-tile-climb + yellow [A]/[D] keycap prompt disabled
+	var wc := WindCurrent.new()
+	var wc_disabled: bool = (not wc.riding()) and wc.packed().is_empty() and (not wc.step(null, 0.016, -1, false, false, Vector2.ZERO, Vector2.ZERO))
+	var wa_disabled: bool = WindArt.prompt(null).is_empty() and WindArt.tip(null, Vector2.ZERO).is_empty()
+	_record("logic", wc_disabled and wa_disabled,
+		"v0.35 Item 4/5: WindCurrent auto-hop/auto-climb and yellow [A]/[D] keycap prompts completely disabled")
+
+	# Item 6: Strict 0-deg orthographic cavern shop PNGs with ZERO magenta chroma halo leak
+	var vend_ok: Texture2D = load("res://game/art/v23/props/vending_ok.png")
+	var vend_brk: Texture2D = load("res://game/art/v23/props/vending_broken.png")
+	var magenta_leaks := 0
+	for tex in [vend_ok, vend_brk]:
+		if tex == null:
+			magenta_leaks += 999
+			continue
+		var img: Image = tex.get_image()
+		if img == null:
+			continue
+		for py in range(0, img.get_height(), 2):
+			for px in range(0, img.get_width(), 2):
+				var col: Color = img.get_pixel(px, py)
+				if col.a > 0.25 and col.r > 0.72 and col.b > 0.72 and col.g < 0.35:
+					magenta_leaks += 1
+	_record("visual", vend_ok != null and vend_brk != null and magenta_leaks == 0,
+		"v0.35 Item 6: Orthographic cavern shop ok/broken sprites load with zero magenta chroma leaks (leaks=%d)" % magenta_leaks)
+
+	# Item 8: LifeSupport removes redundant 已备齐 / 还缺 X sub-labels (colors cost text directly)
+	var ls_ui: Control = LifeSupportScr.new()
+	ls_ui.size = Vector2(1440, 810)
+	add_child(ls_ui)
+	await _frames(3)
+	var redundant_cost_labels := 0
+	var stack_nodes: Array[Node] = [ls_ui]
+	while not stack_nodes.is_empty():
+		var cur: Node = stack_nodes.pop_back()
+		if cur is Label:
+			var t := (cur as Label).text
+			if t == "已备齐" or t.begins_with("还缺 "):
+				redundant_cost_labels += 1
+		for ch in cur.get_children():
+			stack_nodes.append(ch)
+	_record("ui", redundant_cost_labels == 0,
+		"v0.35 Item 8: LifeSupport removed redundant 已备齐/还缺 sub-labels (found=%d)" % redundant_cost_labels)
+	ls_ui.queue_free()
+	await _frames(2)
+
+	# Composite visual QA showcase for v0.35.0 assets (Winch + Ortho Shop + Splash)
+	var v35_host := Control.new()
+	v35_host.size = Vector2(1440, 810)
+	v35_host.z_index = 216
+	var soft_glow: Texture2D = load("res://game/art/v23/vfx/soft_glow.png")
+	var spark_mote: Texture2D = load("res://game/art/v34/splash/primora_spark_mote.png")
+	var sp_bg: Texture2D = load("res://game/art/v34/splash/primora_bg_abyssal.png")
+	var sp_em: Texture2D = load("res://game/art/v34/splash/primora_emblem.png")
+	var sp_wm: Texture2D = load("res://game/art/v34/splash/primora_wordmark.png")
+	var sp_sl: Texture2D = load("res://game/art/v34/splash/primora_seal.png")
+	var b_s1: Texture2D = load("res://game/art/v23/ui/story_banner_ch1.png")
+	var shop_art_cls = ShopArt
+	var cast_cls = Cast
+	v35_host.draw.connect(func():
+		var c := v35_host
+		c.draw_rect(Rect2(0, 0, 1440, 810), Color("111827"))
+		c.draw_string(UI.FONT, Vector2(24, 34), "ABYSSAL KITCHEN v0.35.0 — ACCEPTANCE SHOWCASE (COMMERCIAL WINCH, 0-DEG ORTHO SHOP, FRONTIER FX)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffd984"))
+		# Left: Commercial Surface Winch Gantry + Rotated Drum + Console
+		var wr := Rect2(24, 56, 684, 360)
+		c.draw_rect(wr, Color("20283b"))
+		c.draw_rect(wr, Color("567194"), false, 1.5)
+		c.draw_string(UI.FONT, wr.position + Vector2(14, 26), "Item 3: Commercial Surface Tether Winch Gantry + Spoked Drum + Telemetry Console", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		c.draw_rect(Rect2(wr.position.x + 16, wr.end.y - 34, wr.size.x - 32, 18), Color("3b3124"))
+		if winch_rig:
+			c.draw_texture_rect(winch_rig, Rect2(wr.position.x + 48, wr.end.y - 318, 286, 286), false)
+		if winch_drum:
+			var axle := Vector2(wr.position.x + 48 + 0.2128 * 286.0, wr.end.y - 318 + 0.6568 * 286.0)
+			c.draw_set_transform(axle, 0.42)
+			c.draw_texture_rect(winch_drum, Rect2(-31, -31, 62, 62), false)
+			c.draw_set_transform(Vector2.ZERO)
+		if winch_console:
+			c.draw_texture_rect(winch_console, Rect2(wr.position.x + 372, wr.end.y - 134, 102, 102), false)
+		if winch_drum:
+			c.draw_texture_rect(winch_drum, Rect2(wr.position.x + 516, wr.end.y - 220, 132, 132), false)
+		# Right: Strict 0-deg Orthographic Cavern Shop OK + Gold Coin + Broken
+		var sr := Rect2(732, 56, 684, 360)
+		c.draw_rect(sr, Color("14232d"))
+		c.draw_rect(sr, Color("567194"), false, 1.5)
+		c.draw_string(UI.FONT, sr.position + Vector2(14, 26), "Item 6: Strict 0-Deg Flat 2D Orthographic Cavern Shop (Intact + Coin & Broken)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		c.draw_rect(Rect2(sr.position.x + 16, sr.end.y - 34, sr.size.x - 32, 18), Color("2b433b"))
+		var sa = shop_art_cls.new()
+		sa.draw(c, Vector2(sr.position.x + 190, sr.end.y - 34), 0, 1.4, 1.42, -1.0)
+		if soft_glow:
+			c.draw_texture_rect(soft_glow, Rect2(sr.position.x + 166, sr.end.y - 326, 48, 48), false, Color("ffdc78", 0.48))
+		cast_cls.item(c, Vector2(sr.position.x + 190, sr.end.y - 302), "coin", 2.9)
+		sa.draw(c, Vector2(sr.position.x + 506, sr.end.y - 34), 0, 1.4, 1.42, 1.2)
+		# Bottom: Frontier Particle Strip Preview + Verification Badges
+		var br := Rect2(24, 434, 1392, 352)
+		c.draw_rect(br, Color("1a2232"))
+		c.draw_rect(br, Color("567194"), false, 1.5)
+		c.draw_string(UI.FONT, br.position + Vector2(14, 26), "Item 7 & Splash: Banner Frontier Scattering Particle Assets + Abyssal Kitchen Primora Assets", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		if sp_bg:
+			c.draw_texture_rect(sp_bg, Rect2(44, 476, 512, 288), false)
+		if sp_em:
+			c.draw_texture_rect(sp_em, Rect2(210, 488, 180, 120), false)
+		if sp_wm:
+			c.draw_texture_rect(sp_wm, Rect2(210, 626, 150, 40), false)
+		if sp_sl:
+			c.draw_texture_rect(sp_sl, Rect2(368, 630, 32, 32), false)
+		if b_s1:
+			var art_r := Rect2(600, 504, 760, 112)
+			c.draw_texture_rect(b_s1, art_r, false, Color(0.52, 0.47, 0.40, 1.0))
+			c.draw_texture_rect_region(b_s1, Rect2(art_r.position.x, art_r.position.y, 266, 112), Rect2(0, 0, b_s1.get_width() * 0.35, b_s1.get_height()))
+			var fx := art_r.position.x + 266.0
+			if soft_glow:
+				c.draw_texture_rect(soft_glow, Rect2(fx - 26, art_r.position.y, 52, 112), false, Color("ffdc7d", 0.55))
+			c.draw_line(Vector2(fx, art_r.position.y), Vector2(fx, art_r.end.y), Color("fff3c4", 0.96), 2.5, true)
+			if spark_mote:
+				for pi in 14:
+					var u := fposmod(float(pi) * 0.13 + 0.35, 1.0)
+					var px := fx + 6.0 + u * 86.0
+					var py := art_r.position.y + 12.0 + fposmod(float(pi) * 29.0, 88.0)
+					var sz := lerpf(16.0, 7.0, u)
+					c.draw_texture_rect(spark_mote, Rect2(px - sz * 0.5, py - sz * 0.5, sz, sz), false, Color("ffe89a", sin(u * PI)))
+		c.draw_string(UI.FONT, Vector2(600, 666), "Camp Tutorial 1/5: y=286..666 (h=380)  |  Dive Tutorial 1/3: y=204..442 (h=238)", HORIZONTAL_ALIGNMENT_LEFT, 760, 16, Color("9ef5e2"))
+		c.draw_string(UI.FONT, Vector2(600, 704), "WindCurrent Auto-Hop & Auto-1-Tile-Climb: DISABLED  |  Yellow [A]/[D] Prompts: REMOVED", HORIZONTAL_ALIGNMENT_LEFT, 760, 16, Color("ffd984"))
+		c.draw_string(UI.FONT, Vector2(600, 742), "LifeSupport & OutfitShop Costs: Redundant 已备齐/还缺 REMOVED -> Direct Green / Red Coloring", HORIZONTAL_ALIGNMENT_LEFT, 760, 16, Color("9ef5e2"))
+	)
+	add_child(v35_host)
+	await _frames(3)
+	await _snap("43_v35_acceptance_showcase", "rig")
+	v35_host.queue_free()
 	await _frames(2)
 
 

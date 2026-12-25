@@ -31,7 +31,7 @@ static func camp_tutorial_steps() -> Array:
 			"title": "营地移动与来访专员",
 			"body": "按 A / D 在飞船停机坪左右移动，空格跳跃。靠近来访商队或委托专员按 E 即可交易或交付主线委托！",
 			"target_node": "",
-			"target_rect": Rect2(360, 286, 720, 290),
+			"target_rect": Rect2(350, 286, 740, 380),
 		},
 		{
 			"title": "在此下井探索",
@@ -43,13 +43,13 @@ static func camp_tutorial_steps() -> Array:
 			"title": "工坊装备与主线蓝图",
 			"body": "按 Tab 打开工坊：强化牵引绳、武器并镶嵌元素宝石；完成老友机械师主线委托即可逐级解锁更深抗压罩与牵引绳。",
 			"target_node": "Workshop",
-			"target_rect": Rect2(26, 684, 168, 106),
+			"target_rect": Rect2(26, 683, 167, 108),
 		},
 		{
 			"title": "井下抗压与环境防护",
 			"body": "按 U 打开井下防护：打造深层抗压罩抵御深层岩压解锁更深地层，并装配面具、避雷针与隔热甲应对险恶环境。",
 			"target_node": "Protection",
-			"target_rect": Rect2(194, 684, 168, 106),
+			"target_rect": Rect2(187, 683, 167, 108),
 		},
 		{
 			"title": "夜间餐厅营业与菜品熟练度",
@@ -64,21 +64,21 @@ static func dive_tutorial_steps() -> Array:
 	return [
 		{
 			"title": "井下移动与手动钻挖",
-			"body": "按 A / D 左右移动，W / S 控制绳索升降；按住 J（或左键）朝方向手动钻挖岩层与闪光矿脉。",
+			"body": "按 A / D 左右移动，空格跳跃，W 启动喷气背包；按住 J（或左键）朝方向手动钻挖岩层与闪光矿脉。",
 			"target_node": "",
-			"target_rect": Rect2(470, 210, 500, 340),
+			"target_rect": Rect2(520, 204, 400, 238),
 		},
 		{
 			"title": "战斗、切换与宝石连携",
 			"body": "按 K（或右键）使用热能刃或脉冲枪击退洞穴生物，按 Q 切换主副武器，善用宝石连携攻克深层强敌。",
 			"target_node": "",
-			"target_rect": Rect2(16, 684, 420, 110),
+			"target_rect": Rect2(526, 708, 388, 92),
 		},
 		{
 			"title": "氧气警戒与绞盘返航",
 			"body": "时刻留意左上角氧气与耐久！背包满载或氧气告急时，随时按住 R 启动绞盘自动返航回船。",
 			"target_node": "",
-			"target_rect": Rect2(16, 16, 368, 118),
+			"target_rect": Rect2(8, 8, 400, 96),
 		},
 	]
 

@@ -324,6 +324,7 @@ func _broken_stall(age:float)->void:
 
 const VENDING_OK: Texture2D = preload("res://game/art/v23/props/vending_ok.png")
 const VENDING_BROKEN: Texture2D = preload("res://game/art/v23/props/vending_broken.png")
+const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
 
 func draw(canvas:CanvasItem,foot:Vector2,code:int,t:float,factor:float,broken_t:float=-1.0)->void:
 	c=canvas
@@ -333,7 +334,7 @@ func draw(canvas:CanvasItem,foot:Vector2,code:int,t:float,factor:float,broken_t:
 	var sz := 172.0 * factor
 	if broken_t >= 0.0:
 		var settle := clampf(broken_t / 0.35, 0.0, 1.0)
-		var tilt := (0.10 if code % 2 == 0 else -0.10) * settle + sin(broken_t * 32.0) * 0.04 * maxf(0.0, 1.0 - broken_t / 0.45)
+		var tilt := (0.035 if code % 2 == 0 else -0.035) * settle + sin(broken_t * 32.0) * 0.03 * maxf(0.0, 1.0 - broken_t / 0.45)
 		base = Transform2D(tilt, Vector2.ONE, 0.0, foot)
 		c.draw_set_transform_matrix(base)
 		c.draw_texture_rect(VENDING_BROKEN, Rect2(-sz * 0.5, -sz * 0.955, sz, sz), false)
@@ -345,10 +346,15 @@ func draw(canvas:CanvasItem,foot:Vector2,code:int,t:float,factor:float,broken_t:
 		c = null
 		return
 	var pulse := 0.88 + 0.12 * sin(t * 2.6 + float(code))
-	# Cohesive cavern crystal lantern halo (cyan) + warm supply bay glow (amber)
-	var cyan_r := sz * 0.34 * pulse
-	c.draw_texture_rect(_halo(), Rect2(foot + Vector2(-cyan_r, -sz * 0.72 - cyan_r), Vector2(cyan_r * 2.0, cyan_r * 2.0)), false, Color("6cf2ff", 0.30 * pulse))
-	var warm_r := sz * 0.44
-	c.draw_texture_rect(_halo(), Rect2(foot + Vector2(-warm_r - sz * 0.04, -sz * 0.38 - warm_r), Vector2(warm_r * 2.0, warm_r * 2.0)), false, Color("ffb35c", 0.22 * pulse))
+	# Landmarks in 0-deg orthographic vending_ok.png (512x512, base_y=0.9549):
+	# hanging turquoise lantern at (0.0579, 0.4667), warm supply cabinet at (0.5000, 0.6137).
+	var lantern_at := foot + Vector2(-0.442, -0.488) * sz
+	var cabinet_at := foot + Vector2(0.0, -0.341) * sz
+	var cyan_r := sz * 0.30 * pulse
+	c.draw_texture_rect(SOFT_GLOW, Rect2(lantern_at - Vector2(cyan_r, cyan_r), Vector2(cyan_r * 2.0, cyan_r * 2.0)), false, Color("6cf2ff", 0.36 * pulse))
+	var warm_r := sz * 0.42
+	c.draw_texture_rect(SOFT_GLOW, Rect2(cabinet_at - Vector2(warm_r, warm_r), Vector2(warm_r * 2.0, warm_r * 2.0)), false, Color("ffb35c", 0.24 * pulse))
 	c.draw_texture_rect(VENDING_OK, Rect2(foot.x - sz * 0.5, foot.y - sz * 0.955, sz, sz), false)
+	var lan_inner := sz * 0.16 * pulse
+	c.draw_texture_rect(SOFT_GLOW, Rect2(lantern_at - Vector2(lan_inner, lan_inner), Vector2(lan_inner * 2.0, lan_inner * 2.0)), false, Color("8ef8ff", 0.26 * pulse))
 	c = null

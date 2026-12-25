@@ -250,10 +250,9 @@ func _recipe(rank:int,_tone:Color)->void:
 		var missing:=maxi(0,amount-Game.count(item))
 		var caption_item:String=str(amount)+" 星币" if item=="credits" else Game.item_name(item)+" ×"+str(amount)
 		var icon:=UI.icon(details,item,Vector2(x+20,502),3.15)
-		var title:=L.label(details,caption_item,x+51,456,147,57,22,Ink.White)
-		var status:=L.label(details,"还缺 "+str(missing) if missing else "已备齐",x+51,504,148,33,19,Ink.Pink if missing else Ink.Aqua)
+		var title:=L.label(details,caption_item,x+51,474,147,56,22,Ink.Pink if missing else Ink.Aqua)
 		var tooltip:=caption_item+"  持有 "+str(Game.count(item))
 		if item!="credits":tooltip+="\n"+Game.item_tip(item)
-		for node in [icon,title,status]:UI.tip(node,tooltip)
+		for node in [icon,title]:UI.tip(node,tooltip)
 		k+=1
 	build_button=L.action(details,"Build",Rect2(1057,637,277,75),"repair",caption,_build,hint,ready)

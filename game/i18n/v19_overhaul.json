@@ -3981,16 +3981,16 @@
     "Movimento e perfuração manual",
     "Движение и ручное бурение"
   ],
-  "按 A / D 左右移动，W / S 控制绳索升降；按住 J（或左键）朝方向手动钻挖岩层与闪光矿脉。": [
-    "按 A / D 左右移動，W / S 控制繩索升降；按住 J（或左鍵）朝方向手動鑽挖岩層與閃光礦脈。",
-    "Use A / D to move and W / S to climb/descend the rope; hold J (or Left Click) to manually drill rock and glowing ore veins.",
-    "A / Dで左右移動、W / Sでロープ昇降。J（または左クリック）長押しで岩盤や光る鉱脈を手動掘削できます。",
-    "A / D로 좌우 이동, W / S로 로프 승강하며 J(또는 좌클릭)를 길게 눌러 암석과 반짝이는 광맥을 수동 채굴하세요.",
-    "Utilisez A / D pour bouger, W / S sur le câble, et maintenez J (ou clic gauche) pour forer roches et filons.",
-    "Nutze A / D zum Bewegen, W / S am Seil und halte J (oder Linksklick), um Gestein und glänzende Erzadern manuell zu bohren.",
-    "Usa A / D para moverte, W / S en la cuerda y mantén J (o clic izquierdo) para taladrar rocas y vetas brillantes.",
-    "Use A / D para mover, W / S na corda e segure J (ou botão esquerdo) para perfurar rochas e veios brilhantes.",
-    "A / D — движение, W / S — подъём и спуск по тросу; удерживайте J (или ЛКМ), чтобы вручную бурить породу и жилы."
+  "按 A / D 左右移动，空格跳跃，W 启动喷气背包；按住 J（或左键）朝方向手动钻挖岩层与闪光矿脉。": [
+    "按 A / D 左右移動，空白鍵跳躍，W 啟動噴射背包；按住 J（或左鍵）朝方向手動鑽挖岩層與閃光礦脈。",
+    "Use A / D to move, Space to jump, and W to fire your jetpack; hold J (or Left Click) to manually drill rock and glowing ore veins.",
+    "A / Dで左右移動、スペースでジャンプ、Wでジェットパック噴射。J（または左クリック）長押しで岩盤や光る鉱脈を手動掘削できます。",
+    "A / D로 좌우 이동, 스페이스로 점프, W로 제트팩을 가동하며 J(또는 좌클릭)를 길게 눌러 암석과 반짝이는 광맥을 수동 채굴하세요.",
+    "Utilisez A / D pour bouger, Espace pour sauter et W pour le jetpack ; maintenez J (ou clic gauche) pour forer roches et filons.",
+    "Nutze A / D zum Bewegen, Leertaste zum Springen, W für das Jetpack und halte J (oder Linksklick), um Gestein und glänzende Erzadern zu bohren.",
+    "Usa A / D para moverte, Espacio para saltar, W para activar el propulsor y mantén J (o clic izquierdo) para taladrar rocas y vetas brillantes.",
+    "Use A / D para mover, Espaço para pular, W para ativar o propulsor e segure J (ou botão esquerdo) para perfurar rochas e veios brilhantes.",
+    "A / D — движение, Пробел — прыжок, W — реактивный ранец; удерживайте J (или ЛКМ), чтобы вручную бурить породу и жилы."
   ],
   "战斗、切换与宝石连携": [
     "戰鬥、切換與寶石連攜",

@@ -392,11 +392,121 @@ def recommend_fix(query: str, top_k: int = 3) -> list:
     return [{"score": round(s, 4), **c} for s, c in scored[:top_k]]
 
 
+def _dedup_case_key(c: dict) -> tuple:
+    return (
+        str(c.get("category", "")).strip().lower(),
+        str(c.get("screen", "")).strip().lower(),
+        re.sub(r"\s+", " ", str(c.get("symptom", "")).strip().lower()),
+    )
+
+
+def _dedup_sample_key(s: dict) -> tuple:
+    feats = tuple(round(float(v), 4) for v in s.get("features", []))
+    return (
+        str(s.get("shot", "")).strip(),
+        str(s.get("roi", "")).strip(),
+        int(s.get("label", 0)),
+        str(s.get("defect_type", "")).strip(),
+        feats,
+    )
+
+
+def merge_external_kb(source_path: Path, source_tag: str = "external") -> dict:
+    """Merge cases.jsonl and visual_samples.jsonl from another session/project and retrain both models."""
+    import tarfile
+    import tempfile
+
+    src_dir = source_path
+    tmp_ctx = None
+    if source_path.is_file() and (source_path.name.endswith(".tar.gz") or source_path.name.endswith(".tgz")):
+        tmp_ctx = tempfile.TemporaryDirectory(prefix="defect_merge_")
+        with tarfile.open(source_path, "r:gz") as tf:
+            tf.extractall(tmp_ctx.name)
+        root = Path(tmp_ctx.name)
+        candidates = list(root.rglob("cases.jsonl")) + list(root.rglob("visual_samples.jsonl"))
+        src_dir = candidates[0].parent if candidates else root
+    elif (source_path / "defect_kb").is_dir():
+        src_dir = source_path / "defect_kb"
+
+    KB_DIR.mkdir(parents=True, exist_ok=True)
+    existing_cases = (
+        [json.loads(ln) for ln in CASES_FILE.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        if CASES_FILE.exists() else []
+    )
+    seen_cases = {_dedup_case_key(c) for c in existing_cases}
+    cases_added = 0
+    ext_cases_file = src_dir / "cases.jsonl"
+    if ext_cases_file.exists():
+        for ln in ext_cases_file.read_text(encoding="utf-8").splitlines():
+            if not ln.strip():
+                continue
+            rec = json.loads(ln)
+            key = _dedup_case_key(rec)
+            if key in seen_cases:
+                continue
+            seen_cases.add(key)
+            rec = dict(rec)
+            rec["id"] = f"C{len(existing_cases) + 1:03d}"
+            if not rec.get("source"):
+                rec["source"] = source_tag
+            existing_cases.append(rec)
+            cases_added += 1
+        with CASES_FILE.open("w", encoding="utf-8") as fh:
+            for c in existing_cases:
+                fh.write(json.dumps(c, ensure_ascii=False) + "\n")
+
+    existing_samples = (
+        [json.loads(ln) for ln in SAMPLES_FILE.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        if SAMPLES_FILE.exists() else []
+    )
+    seen_samples = {_dedup_sample_key(s) for s in existing_samples}
+    samples_added = 0
+    ext_samples_file = src_dir / "visual_samples.jsonl"
+    if ext_samples_file.exists():
+        for ln in ext_samples_file.read_text(encoding="utf-8").splitlines():
+            if not ln.strip():
+                continue
+            rec = json.loads(ln)
+            if len(rec.get("features", [])) != 24:
+                continue
+            key = _dedup_sample_key(rec)
+            if key in seen_samples:
+                continue
+            seen_samples.add(key)
+            rec = dict(rec)
+            if not rec.get("source"):
+                rec["source"] = source_tag
+            existing_samples.append(rec)
+            samples_added += 1
+        with SAMPLES_FILE.open("w", encoding="utf-8") as fh:
+            for s in existing_samples:
+                fh.write(json.dumps(s, ensure_ascii=False) + "\n")
+
+    if tmp_ctx is not None:
+        tmp_ctx.cleanup()
+
+    v = train_visual_mlp()
+    t = train_fix_recommender()
+    return {
+        "source": str(source_path),
+        "source_tag": source_tag,
+        "cases_added": cases_added,
+        "cases_total": len(existing_cases),
+        "visual_samples_added": samples_added,
+        "visual_samples_total": len(existing_samples),
+        "visual_mlp": v,
+        "fix_recommender": t,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Abyssal Kitchen QA Defect Mini-Model CLI")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("bootstrap-samples")
     sub.add_parser("train")
+    mg = sub.add_parser("merge")
+    mg.add_argument("source", type=Path, help="External defect_kb dir or .tar.gz bundle")
+    mg.add_argument("--source-tag", default="abyssal-kitchen-v0.34.0")
     sc = sub.add_parser("score")
     sc.add_argument("shots_dir", type=Path)
     sc.add_argument("--threshold", type=float, default=0.80)
@@ -428,6 +538,10 @@ def main() -> int:
         v = train_visual_mlp()
         t = train_fix_recommender()
         print(json.dumps({"visual_mlp": v, "fix_recommender": t}, ensure_ascii=False, indent=2))
+        return 0
+    if args.cmd == "merge":
+        res = merge_external_kb(args.source, args.source_tag)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
     if args.cmd == "score":
         res = score_shots(args.shots_dir, args.threshold)

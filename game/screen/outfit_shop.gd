@@ -396,13 +396,13 @@ func _material(id: String, need: int, x: int, y: int) -> void:
 	var icon:=UI.icon(frame,id,Vector2(x+17,y+24),2.91)
 	if Game.Catalog.ITEMS.has(id):
 		UI.tip(icon,Salvage.hint(id) if id in Game.Catalog.SALVAGE else Game.item_tip(id))
-	L.label(frame,title,x+45,y,90,46,21,Ink.White)
+	var mat_col: Color = Ink.Aqua if not missing else Ink.Pink
+	L.label(frame,title,x+45,y,90,46,21,mat_col)
 	var count:="%d / %d"%[available,need]
 	if available>999:
 		count="999+ / %d"%need
-	L.label(frame,count,x+132,y,104,46,21,Ink.Aqua if not missing else Ink.Pink,UI.RIGHT)
+	L.label(frame,count,x+132,y,104,46,21,mat_col,UI.RIGHT)
 	if not missing:
-		L.label(frame,"已备齐",x+273,y,125,46,20,Ink.Aqua,UI.RIGHT)
 		return
 	if id in Game.Catalog.SALVAGE:
 		Salvage.draw(frame,id,Rect2(x+246,y,155,47),report_requested)

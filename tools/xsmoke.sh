@@ -16,7 +16,7 @@ GPID=
 cleanup() { [ -n "$GPID" ] && kill "$GPID" 2>/dev/null || true; sleep 0.5; kill "$XPID" 2>/dev/null || true; }
 trap cleanup EXIT
 sleep 1
-"$GODOT" --path "$REPO" --rendering-driver opengl3 --windowed --resolution 1440x810 --position 0,0 --audio-driver Dummy >"$OUT/game.log" 2>&1 &
+"$GODOT" --path "$REPO" --rendering-driver opengl3 --windowed --resolution 1440x810 --position 0,0 --audio-driver Dummy -- --skip-splash >"$OUT/game.log" 2>&1 &
 GPID=$!
 sleep 8
 WID=$(xdotool search --pid $GPID 2>/dev/null | tail -1)
