@@ -95,9 +95,7 @@ func _process(dt: float) -> void:
 
 
 func key_pressed(code: Key) -> void:
-	if code==KEY_6 and Game.s.world.get("journey",false):
-		combat_requested.emit()
-	elif code==KEY_F and not lead.is_empty():
+	if code==KEY_F and not lead.is_empty():
 		source_requested.emit(lead.index,lead.choice)
 	elif code==KEY_X and _can_switch():
 		_switch_recipe()
@@ -144,9 +142,8 @@ func _refresh() -> void:
 	stock.clear()
 	lead={}
 	L.shade(frame,742,887,.26)
-	var has_journey := bool(Game.s.world.get("journey",false))
 	Ink.backplate(frame,Rect2(34,39,364,732),.90)
-	Ink.backplate(frame,Rect2(1138,39,267,73) if has_journey else Rect2(1325,39,80,73),.90,false)
+	Ink.backplate(frame,Rect2(1325,39,80,73),.90,false)
 	Ink.backplate(frame,Rect2(939,128,466,643),.90)
 	for i in Outfit.IDS.size():
 		var id:String=Outfit.IDS[i]
@@ -160,26 +157,8 @@ func _refresh() -> void:
 	plate.draw.connect(_instrument)
 	UI.tip(plate,DETAIL[selected]+("\n按住 F 喷气。" if selected=="jet" else ""))
 	_ruler()
-	if has_journey:
-		var kit_btn:=Ink.key(frame,Rect2(1152,48,168,54),combat_requested.emit,
-			"长战整备    6  手柄 Y\n探索图纸、制作与切换战备。",_battle_kit_button)
-		kit_btn.name="BattleKit"
 	Dial.key(frame,"close",Rect2(1337,45,56,58),handle_back,"返回    Esc","","plain",1.22)
 	_order()
-
-
-func _battle_kit_button(b: Button) -> void:
-	var hot := b.is_hovered()
-	var pressed := b.button_pressed
-	var bg := Color("e6d09c") if pressed else (Color("fff3d4") if hot else Color("f4e4bf"))
-	var rim := Color("7d4d15") if hot else Color("9a6f3dcc")
-	var st := UI.box(bg, rim, 9, 2 if hot else 1, 1 if pressed else 2)
-	st.anti_aliasing = true
-	b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
-	b.draw_line(Vector2(10, 3), Vector2(b.size.x - 10, 3), Color("fff9e8aa"), 1.0)
-	var y_off := 1.0 if pressed else 0.0
-	UI.Cast.item(b, Vector2(46, b.size.y * 0.5 + y_off), "blade", 3.15 if hot else 2.95)
-	Ink.text(b, Vector2(68, b.size.y * 0.5 + 8.0 + y_off), "战备", 22, Ink.Gold if hot else Ink.White, b.size.x - 80.0, UI.CENTER, false)
 
 
 func _row(b: Button, id: String) -> void:

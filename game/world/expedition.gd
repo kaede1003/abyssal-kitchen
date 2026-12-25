@@ -1098,7 +1098,8 @@ func _dry_landing()->bool:
 static func air_rate(metres:int,tank:int)->float:
 	var depth_below_rim:=maxf(0,metres-8) * 0.42
 	var pressure:=.006*depth_below_rim+.000052*depth_below_rim*depth_below_rim
-	return 1.0+pressure*(1.0-.095*clampi(tank-1,0,4))
+	var relief:float=[0.0, 0.18, 0.34, 0.50, 0.62][clampi(tank-1,0,4)]
+	return 1.0+pressure*(1.0-relief)
 
 
 func water_rate()->float:
@@ -1116,7 +1117,6 @@ func _breathe(dt: float) -> void:
 		var drain := 1.0 + maxf(0.0, depth - 25.0) * 0.006
 		if cave.continental:
 			drain = air_rate(depth,Game.s.gear.oxygen)
-			if depth>100:drain=lerpf(air_rate(100,Game.s.gear.oxygen),drain,Game.Rig.regulator(Game.s,depth))
 		if submerged:
 			# Only the fluid at the intake governs breathing. Boots can be
 			# immersed in a different liquid, and molten contact still burns.

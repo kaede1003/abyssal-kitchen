@@ -1394,7 +1394,7 @@ func gate_depth()->int:
 
 func rope_range(level:int)->int:
 	var idx := clampi(level - 1, 0, 4)
-	return [120,220,340,520,680][idx]+Rig.extra_rope(s) if s.world.has("continent") else Catalog.ATTRS.rope[idx]
+	return [130,240,370,560,760][idx] if s.world.has("continent") else Catalog.ATTRS.rope[idx]
 
 const PARTS:={26:"servo",58:"gyro",92:"igniter"}
 const BOUNTIES:={26:"镜钳岩蟹  ·  西 36，深 320 m",58:"逐金鼹王  ·  东 52，深 760 m",92:"焚脉傀儡  ·  西 72，深 1240 m"}

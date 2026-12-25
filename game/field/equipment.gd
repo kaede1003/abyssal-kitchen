@@ -20,6 +20,7 @@ const Robot = preload("res://game/art/robot.gd")
 const ChefLive2D = preload("res://game/art/chef_live2d.gd")
 const Outfit = preload("res://game/core/outfit.gd")
 const Assay = preload("res://game/world/assay.gd")
+const Rig = preload("res://game/core/rig.gd")
 
 const IDS := ["drill", "armor", "rope", "oxygen", "pack"]
 const ATTRS := ["drill", "hp", "rope", "oxygen", "weight"]
@@ -946,6 +947,13 @@ func _draw_right_panel() -> void:
 	_txt(Vector2(912, 258), stat_cur, 19, PAPER, 250)
 	if not stat_next.is_empty():
 		_txt(Vector2(1156, 258), stat_next, 19, MINT, 140, UI.RIGHT)
+	if mode == 0 and id in ["drill", "oxygen"]:
+		var r_arr: Array = Rig.LATERAL_DRILL if id == "drill" else Rig.OXYGEN_RELIEF
+		var sec_cur := ("横向钻速  +%d%%" % int(r_arr[clampi(lv - 1, 0, r_arr.size() - 1)])) if id == "drill" else ("深层减耗  -%d%%" % int(r_arr[clampi(lv - 1, 0, r_arr.size() - 1)]))
+		_txt(Vector2(912, 282), sec_cur, 16, FOG, 250)
+		if not cost.is_empty() and lv < r_arr.size():
+			var sec_next := ("→ +%d%%" % int(r_arr[lv])) if id == "drill" else ("→ -%d%%" % int(r_arr[lv]))
+			_txt(Vector2(1156, 282), sec_next, 16, MINT, 140, UI.RIGHT)
 
 	# Circular Weapon Gem Sockets right inside the Weapon Detail Card (Mode 1 unlocked weapon ONLY!)
 	if show_sock:
@@ -975,7 +983,7 @@ func _draw_right_panel() -> void:
 		_txt(Vector2(912, 376), Gems.combo_summary(fitted), 15, MINT if not fitted.is_empty() else FOG, 384, UI.CENTER)
 
 	# Material costs row (cleanly below sockets in Mode 1 or below stats in Mode 0)
-	var cost_y := 418.0 if show_sock else 310.0
+	var cost_y := 418.0 if show_sock else 318.0
 	if not underground and not cost.is_empty():
 		var keys := cost.keys()
 		var cw := 384.0 / float(maxi(1, keys.size()))

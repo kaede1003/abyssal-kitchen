@@ -755,7 +755,7 @@ func _stage_03_wardrobe_character() -> void:
 	var eq0_panel: Control = camp.overlay.get("panel") if camp.overlay.get("panel") != null else camp.overlay
 	if eq0_panel and eq0_panel.has_method("_value"):
 		_record("ui", eq0_panel.IDS.size() == 5 and not ("weapon" in eq0_panel.IDS), "Equipment Mode 0 holds strictly 5 core items (no weapon row)")
-		_record("logic", str(eq0_panel._value(2)) == "600 m", "Equipment Mode 0 displays 2000m-scaled rope length (%s)" % str(eq0_panel._value(2)))
+		_record("logic", str(eq0_panel._value(2)) == "650 m", "Equipment Mode 0 displays 2000m-scaled rope length (%s)" % str(eq0_panel._value(2)))
 	var eq_hdr_cred := _find(camp.overlay, func(c: Control): return c is Label and str((c as Label).text).strip_edges() == str(Game.s.credits) and c.position.x >= 1100.0 and c.position.y <= 110.0)
 	var eq_fluff := _find(camp.overlay, func(c: Control): return c is Label and "凿岩提速" in str((c as Label).text))
 	_record("ui", eq_hdr_cred == null and eq_fluff == null, "Equipment Mode 0 hides top-right credits and removes extra explanation card")
@@ -853,10 +853,27 @@ func _stage_05_workshop_warehouse_logic() -> void:
 	var ws_wep_main := _find_by_name(ws, "WeaponBar_main")
 	var ws_wep_spare := _find_by_name(ws, "WeaponBar_spare")
 	var ws_prot_link := _find_by_name(ws, "ProtectionLink")
+	var ws_rig_btn := _find_by_name(ws, "RigBench")
+	var ws_res_tab0 := _find_by_name(ws, "Research")
 	var hdr_cred_0 := _find(ws.frame, func(c: Control): return c is Label and str((c as Label).text) == str(Game.s.credits) and c.position.x >= 1100.0 and c.position.y <= 100.0)
-	_record("ui", ws_outfit_btn != null and ws_dup_upgrade == null and ws_wep_main != null and ws_wep_spare != null and ws_prot_link == null and hdr_cred_0 == null,
-		"Workshop Tab 0 is clean Character Profile with 2 horizontal weapon+gem bars and hides top-bar credits")
+	_record("ui", ws_outfit_btn != null and ws_dup_upgrade == null and ws_wep_main != null and ws_wep_spare != null and ws_prot_link == null and ws_rig_btn == null and ws_res_tab0 == null and hdr_cred_0 == null,
+		"Workshop Tab 0 is clean Character Profile with no RigBench/Research/top-bar credits")
 	await _snap("15_workshop_gear", "outer")
+	# Round-8: verify Tab_6 (战备) is mounted on Workshop top bar when journey is enabled
+	var ws_tab6 := _find_by_name(ws.frame, "Tab_6")
+	var has_j_ws := bool(Game.s.world.get("journey", false))
+	_record("ui", (not has_j_ws) or (ws_tab6 != null and not ws_tab6.disabled),
+		"Workshop top bar exposes Tab_6 (战备) when journey enabled (journey=%s)" % str(has_j_ws))
+	if ws_tab6 != null and has_j_ws:
+		await _click_node(ws_tab6)
+		await _frames(8)
+		_record("outer", is_instance_valid(camp.overlay) and camp.modal_id == "life_support",
+			"Clicking Workshop Tab_6 opens life_support")
+		await _tap(KEY_ESCAPE)
+		await _frames(8)
+		ws = camp.overlay
+		_record("outer", is_instance_valid(ws) and camp.modal_id == "workshop",
+			"Esc from life_support returns cleanly to workshop")
 
 	# Tab 1: Diner Ship Interior Cutaway Blueprint & Leader-Line Upgrade Callouts
 	await _tap(KEY_2)
@@ -893,14 +910,16 @@ func _stage_05_workshop_warehouse_logic() -> void:
 	_record("logic", not Game.trade("stone", false, 999), "Exploit guard: over-stock sell rejected")
 	_record("logic", int(Game.s.credits) == c_snap, "Exploit guard: failed trades leave credits unchanged")
 
-	# Tab 3: Dock (2-column ship repair + fuel cells with + button & shortage modal)
+	# Tab 3: Dock (2-column ship repair + fuel cells with + button & shortage modal + Research button)
 	await _tap(KEY_4)
 	await _frames(8)
 	_audit_ui("05_workshop_dock", ws)
 	var hdr_cred_3 := _find(ws.frame, func(c: Control): return c is Label and str((c as Label).text) == str(Game.s.credits) and c.position.x >= 1100.0 and c.position.y <= 100.0)
 	var fuel_plus := _find_by_name(ws, "BuyFuelPlus")
-	_record("ui", fuel_plus != null and _find_by_name(ws, "Refine_yeast") == null and _find_by_name(ws, "Restock") == null and hdr_cred_3 == null,
-		"Workshop Dock uses streamlined 2-column layout with BuyFuelPlus and hides top-bar credits")
+	var ws_res_dock := _find_by_name(ws, "Research")
+	var res_avail := preload("res://game/core/research.gd").available(Game.s)
+	_record("ui", fuel_plus != null and _find_by_name(ws, "Refine_yeast") == null and _find_by_name(ws, "Restock") == null and hdr_cred_3 == null and ((not res_avail) or ws_res_dock != null),
+		"Workshop Dock uses streamlined 2-column layout with BuyFuelPlus, Research button (avail=%s), and hides top-bar credits" % str(res_avail))
 	await _snap("18_workshop_dock", "outer")
 	if fuel_plus:
 		var old_yeast := Game.count("yeast")
@@ -914,6 +933,7 @@ func _stage_05_workshop_warehouse_logic() -> void:
 		var fmodal := _find_by_name(ws, "FuelShortageModal")
 		_record("ui", fmodal != null, "Clicking + fuel without materials pops FuelShortageModal listing needed materials")
 		if fmodal:
+			await _snap("18b_fuel_shortage_modal", "outer")
 			var fclose := _find_by_name(fmodal, "FuelModalClose")
 			if fclose:
 				await _click_node(fclose)
@@ -1022,10 +1042,9 @@ func _stage_07_protection_shop() -> void:
 		var bk_btn := _find_by_name(shop, "BattleKit")
 		var rope_lbl := _find(shop, func(c: Control): return c is Label and "绳长" in str((c as Label).text))
 		var left_prot_tab := _find(shop, func(c: Control): return c is BaseButton and c.position.x < 300.0 and c.position.y < 100.0 and "井下防护" in str(c.tooltip_text))
-		var has_j := bool(Game.s.world.get("journey", false))
 		var prot_hdr_cred := _find(shop, func(c: Control): return c is Label and str((c as Label).text).strip_edges() == str(Game.s.credits) and c.position.x >= 950.0 and c.position.y <= 115.0)
-		_record("ui", rope_lbl == null and left_prot_tab == null and prot_hdr_cred == null and ((not has_j) or (bk_btn != null and bk_btn.position.x >= 1100.0 and bk_btn.position.y <= 100.0)),
-			"Protection shop removes top-left tabs, bottom-left 绳长, and top-right credits, placing BattleKit top-right (journey=%s)" % str(has_j))
+		_record("ui", rope_lbl == null and left_prot_tab == null and prot_hdr_cred == null and bk_btn == null,
+			"Protection shop removes top-left tabs, bottom-left 绳长, top-right credits, and BattleKit")
 		await _snap("22_protection_shop", "outer")
 		# Step through equipment rows using Down arrow key while shop is valid
 		var saw_2000m_scale := false
@@ -1042,13 +1061,6 @@ func _stage_07_protection_shop() -> void:
 		await _tap(KEY_ENTER)
 		await _frames(5)
 		_record("logic", Outfit.level(Game.s, "bit") == bit0 and int(Game.s.credits) == c0, "Unaffordable protection upgrade blocked cleanly")
-		# Now test top-right BattleKit button -> opens Battle Prep -> Escape cleanly
-		if is_instance_valid(bk_btn):
-			await _click_node(bk_btn)
-			await _frames(8)
-			_record("outer", is_instance_valid(camp.overlay) and camp.modal_id != "protection", "Top-right BattleKit button opens Battle Prep")
-			await _tap(KEY_ESCAPE)
-			await _frames(8)
 		for _cl in 3:
 			if not is_instance_valid(camp.overlay):
 				break
@@ -1085,15 +1097,17 @@ func _stage_08_ship_hangar_gating_birds() -> void:
 		var locked_switched := Game.switch_ship(1)
 		_record("logic", not locked_switched and int(Game.s.get("hull", 0)) == before_hull,
 			"Locked ship #2 (F02) cannot be equipped before unlock")
-		# Round-7: Hangar hides top-right coins & all 5 retracted-gear fly sprites load at 1024x512
+		# Round-7/8: Hangar hides top-right coins & all 5 fly/gear/bay layers load at 1024x512
 		var coins_lbl: Variant = h.get("_labels").get("coins", null) if h.get("_labels") is Dictionary else null
 		var coins_hidden: bool = (coins_lbl == null) or (not (coins_lbl as Control).visible)
-		var fly_ok := Hulls.V23_SHIPS_FLY.size() == 5
-		for fi in Hulls.V23_SHIPS_FLY.size():
-			var ftex: Texture2D = Hulls.V23_SHIPS_FLY[fi]
-			if ftex == null or ftex.get_width() != 1024 or ftex.get_height() != 512:
-				fly_ok = false
-		_record("ui", coins_hidden and fly_ok, "Hangar hides top-right coins and loads all 5 1024x512 retracted-gear fly ships")
+		var fly_ok := Hulls.V23_SHIPS_FLY.size() == 5 and Hulls.V23_SHIPS_GEAR.size() == 5 and Hulls.V23_SHIPS_BAY.size() == 5
+		for fi in 5:
+			if not fly_ok: break
+			for arr in [Hulls.V23_SHIPS_FLY, Hulls.V23_SHIPS_GEAR, Hulls.V23_SHIPS_BAY]:
+				var ftex: Texture2D = arr[fi]
+				if ftex == null or ftex.get_width() != 1024 or ftex.get_height() != 512:
+					fly_ok = false
+		_record("ui", coins_hidden and fly_ok, "Hangar hides top-right coins and loads all 5 1024x512 fly/gear/bay ship layers")
 		# Try pressing Space to test 起飞 (takeoff animation) on unlocked ship #1
 		await _tap(KEY_SPACE)
 		await _frames(24)
@@ -1153,9 +1167,30 @@ func _stage_09_explore_journal_starmap_gating() -> void:
 				var ship_n := str(Game.s.get("ship_name", "胡椒号"))
 				var stray_ship := _find(fbb, func(c: Control): return c is Label and ship_n in str((c as Label).text))
 				var stray_cred := _find(fbb, func(c: Control): return c is Label and str(Game.s.credits) == str((c as Label).text).strip_edges() and c.position.y <= 120.0)
-				_record("ui", stray_ship == null and stray_cred == null, "Field Build Bench hides ship_name and top-right credits")
+				var stray_footer := _find(fbb, func(c: Control): return c is Label and "待装主件" in str((c as Label).text))
+				var q_lbl := _find(fbb, func(c: Control): return c is Label and str((c as Label).text).strip_edges() == "???")
+				var rev_btn := _find_by_name(fbb, "RevealClue")
+				_record("ui", stray_ship == null and stray_cred == null and stray_footer == null and q_lbl != null and rev_btn != null,
+					"Field Build Bench hides ship_name/credits/footer and gates locked clue behind ??? + RevealClue")
 				_audit_ui("09_field_build", fbb)
 				await _snap("26b_field_build_bench", "outer")
+				if rev_btn != null:
+					var old_c := int(Game.s.credits)
+					var fb_parts := preload("res://game/core/field_builds.gd")
+					var c_price := int(fb_parts.clue_cost("drum").get("credits", 30))
+					Game.s.credits = maxi(old_c, c_price + 20)
+					var c_before := int(Game.s.credits)
+					fbb._refresh()
+					await _frames(4)
+					var rev_btn2 := _find_by_name(fbb, "RevealClue")
+					if rev_btn2 != null:
+						await _click_node(rev_btn2)
+						await _frames(6)
+					_record("logic", fb_parts.clue_revealed(Game.s, "drum") and int(Game.s.credits) == c_before - c_price,
+						"Clicking RevealClue deducts exact credits (%d -> %d) and reveals clue" % [c_before, int(Game.s.credits)])
+					Game.s.credits = old_c
+					if Game.s.has("field_builds") and Game.s.field_builds is Dictionary:
+						Game.s.field_builds.erase("clues")
 				await _tap(KEY_ESCAPE)
 				await _frames(6)
 		if is_instance_valid(camp.overlay):
@@ -1163,15 +1198,15 @@ func _stage_09_explore_journal_starmap_gating() -> void:
 			await _frames(6)
 	Game.s.repaired = old_rep
 
-	# Round-7: Open Research Board via hotkey T and verify clean header + card-embedded progress
+	# Round-8: Open Research Board via hotkey T and verify zero 研究进度 bars & clean header
 	await _tap(KEY_T)
 	await _frames(10)
 	if is_instance_valid(camp.overlay) and camp.modal_id == "research":
 		var rb: Control = camp.overlay
 		_audit_ui("09_research_board", rb)
 		var rb_hdr_cred := _find(rb, func(c: Control): return c is Label and str((c as Label).text).strip_edges() == str(Game.s.credits) and c.position.y <= 120.0)
-		var rb_hdr_pts := _find(rb, func(c: Control): return c is Label and "研究进度" in str((c as Label).text) and "点" in str((c as Label).text))
-		_record("ui", rb_hdr_cred == null and rb_hdr_pts == null, "Research Board removes header progress/yeast/credits")
+		var rb_any_pts := _find(rb, func(c: Control): return c is Label and "研究进度" in str((c as Label).text))
+		_record("ui", rb_hdr_cred == null and rb_any_pts == null, "Research Board removes header credits and all 研究进度 labels")
 		await _snap("26c_research_board", "outer")
 		await _tap(KEY_ESCAPE)
 		await _frames(6)

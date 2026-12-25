@@ -436,7 +436,7 @@ func _draw()->void:
 			else:cell=D.Route.FIXED_BEDS[j-4] if map.is_empty() else map.beds[j-4]
 			title+=" %s%d·%dm"%["西" if cell.x<0 else "东",absi(cell.x),Game.depth_meters(cell.y)]
 		line(p.x+21,p.y,title,19,TEAL if scan.proof[j] else INK,216)
-	line(202,608,["点亮后获得研究进度","信标亮起","工坊复苏","全境修复"][scan.tier],22,RED)
+	line(202,608,["尚未点亮","信标亮起","工坊复苏","全境修复"][scan.tier],22,RED)
 	line(202,640,"平安返航，打烊时结算。本区可分多日完成。",20,FADE)
 	if chapter==0:
 		line(772,144,"航道上的灯",35,RED)

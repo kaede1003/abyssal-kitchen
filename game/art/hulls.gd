@@ -20,6 +20,19 @@ const V23_SHIPS_FLY := [
 	preload("res://game/art/v23/ships/ship_2_fly.png"), preload("res://game/art/v23/ships/ship_3_fly.png"),
 	preload("res://game/art/v23/ships/ship_4_fly.png")
 ]
+const V23_SHIPS_GEAR := [
+	preload("res://game/art/v23/ships/ship_0_gear.png"), preload("res://game/art/v23/ships/ship_1_gear.png"),
+	preload("res://game/art/v23/ships/ship_2_gear.png"), preload("res://game/art/v23/ships/ship_3_gear.png"),
+	preload("res://game/art/v23/ships/ship_4_gear.png")
+]
+const V23_SHIPS_BAY := [
+	preload("res://game/art/v23/ships/ship_0_bay.png"), preload("res://game/art/v23/ships/ship_1_bay.png"),
+	preload("res://game/art/v23/ships/ship_2_bay.png"), preload("res://game/art/v23/ships/ship_3_bay.png"),
+	preload("res://game/art/v23/ships/ship_4_bay.png")
+]
+# Pixel-measured belly bay pivot V and upward retraction travel (fraction of ship_h)
+const V23_GEAR_BAY_V := [0.7305, 0.8047, 0.7051, 0.7773, 0.832]
+const V23_GEAR_TRAVEL := [0.0568, 0.0391, 0.072, 0.0391, 0.0391]
 const CELL := Vector2(576, 256)
 const ANCHOR := Vector2(340, 238)
 const LAST := 23
@@ -630,14 +643,25 @@ func draw(hangar: int, stove: int, deployment: float, thrust: float, damaged: bo
 		_engines(power, smoothstep(.0,.21,d), damaged, not orbital, ship_x, ship_y, ship_w, ship_h)
 	if grounded:
 		_chimney_smoke(ship_x, ship_y, ship_w, ship_h)
-	if orbital or d < 0.35:
+	if orbital or d <= 0.01:
 		_part(v23_fly, Rect2(Vector2.ZERO, v23_fly.get_size()), ship_x, ship_y, ship_w, ship_h)
-	elif d <= 0.65:
-		var blend := smoothstep(0.35, 0.65, d)
-		_part(v23_fly, Rect2(Vector2.ZERO, v23_fly.get_size()), ship_x, ship_y, ship_w, ship_h)
-		_part(v23_land, Rect2(Vector2.ZERO, v23_land.get_size()), ship_x, ship_y, ship_w, ship_h, Color(1.0, 1.0, 1.0, blend))
 	else:
-		_part(v23_land, Rect2(Vector2.ZERO, v23_land.get_size()), ship_x, ship_y, ship_w, ship_h)
+		var door_open := smoothstep(0.02, 0.24, d)
+		var leg_ext := smoothstep(0.14, 0.96, d)
+		if leg_ext > 0.005:
+			var v23_gear: Texture2D = V23_SHIPS_GEAR[hull]
+			var bay_v: float = float(V23_GEAR_BAY_V[hull])
+			var travel_v: float = float(V23_GEAR_TRAVEL[hull])
+			var sy := lerpf(0.32, 1.0, leg_ext)
+			var lift := (1.0 - leg_ext) * (ship_h * travel_v)
+			var bay_y := ship_y + ship_h * bay_v
+			var gear_h := ship_h * sy
+			var gear_y := bay_y - (bay_y - ship_y) * sy - lift
+			_part(v23_gear, Rect2(Vector2.ZERO, v23_gear.get_size()), ship_x, gear_y, ship_w, gear_h)
+		_part(v23_fly, Rect2(Vector2.ZERO, v23_fly.get_size()), ship_x, ship_y, ship_w, ship_h)
+		if door_open > 0.01:
+			var v23_bay: Texture2D = V23_SHIPS_BAY[hull]
+			_part(v23_bay, Rect2(Vector2.ZERO, v23_bay.get_size()), ship_x, ship_y, ship_w, ship_h, Color(1.0, 1.0, 1.0, door_open))
 	if grounded:
 		_parked_idle_fx(ship_x, ship_y, ship_w, ship_h)
 	else:

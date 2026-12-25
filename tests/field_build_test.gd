@@ -43,6 +43,18 @@ func bank()->void:
 	check(Parts.available(s),"New world")
 	var cash:int=s.credits
 	check(not Parts.make(Game,"drum") and Game.s.credits==cash,"Cannot buy a hidden diagram")
+	check(not Parts.clue_revealed(Game.s,"drum"),"Clue starts hidden")
+	var clue_price:int=int(Parts.clue_cost("drum").get("credits",0))
+	Game.give("credits",clue_price)
+	var clue_cash:int=Game.s.credits
+	check(Parts.reveal_clue(Game,"drum") and Parts.clue_revealed(Game.s,"drum"),"Reveal clue deducts credits")
+	check(Game.s.credits==clue_cash-clue_price,"Exact clue credit charge")
+	check(not Parts.reveal_clue(Game,"drum") and Game.s.credits==clue_cash-clue_price,"No double clue charge")
+	check(Parts.valid(Game.s) and Game.storage._valid(Game.s),"Clues ledger passes save validation")
+	var s_bad:=Game.s.duplicate(true)
+	s_bad.field_builds.clues={"unknown":true}
+	check(not Parts.valid(s_bad),"Reject unknown clue id")
+	Game.s.credits=cash
 	Game.start_dive()
 	Game.s.world.expeditions={"rescue":1}
 	Game.finish_dive(false,12)

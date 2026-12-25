@@ -191,8 +191,8 @@ func _refresh()->void:
 		match page:
 			0:
 				if not local and selected>=5:
-					Ink.main(deck,Rect2(837,604,208,74),"ship","追踪船员",_open.bind(5,selected-5),"救援地点    Enter")
-					Ink.main(deck,Rect2(1062,604,209,74),"drill","实地寻访",_open.bind(6,selected-5),"另一条航路    X")
+					Ink.main(deck,Rect2(837,578,208,68),"ship","追踪船员",_open.bind(5,selected-5),"救援地点    Enter")
+					Ink.main(deck,Rect2(1062,578,209,68),"drill","实地寻访",_open.bind(6,selected-5),"另一条航路    X")
 					queue_redraw()
 					return
 				label="查看考察" if local or selected!=4 else "追踪巢穴"
@@ -203,9 +203,9 @@ func _refresh()->void:
 				hint="前往地表准备营业"
 			4:
 				if r.ready:
-					Ink.main(deck,Rect2(837,604,208,74),"pack","收物资",_claim.bind(false),"只领物资，放弃星币    X")
-					Ink.main(deck,Rect2(1062,604,209,74),"coin","收星币",_claim.bind(true),"只领星币，放弃物资    R")
-		if not label.is_empty():Ink.main(deck,Rect2(911,612,307,76),"compass" if page!=3 else "dinner",label,_enter,hint)
+					Ink.main(deck,Rect2(837,578,208,68),"pack","收物资",_claim.bind(false),"只领物资，放弃星币    X")
+					Ink.main(deck,Rect2(1062,578,209,68),"coin","收星币",_claim.bind(true),"只领星币，放弃物资    R")
+		if not label.is_empty():Ink.main(deck,Rect2(911,578,307,68),"compass" if page!=3 else "dinner",label,_enter,hint)
 	queue_redraw()
 
 
@@ -298,13 +298,12 @@ func _shaft()->void:
 	for i in 3:draw_circle(end,48-10*i,Color("f5d28016"))
 	draw_arc(end,39+sin(elapsed*2)*3,0,TAU,36,Color("f7dba09a"),1.5)
 	Cast.chef(self,end+Vector2(0,23),elapsed,1,"idle","drill",2.2)
-	_text(114,715,"深度（米）",18,FOG,220,UI.CENTER)
 
 
 func _draw()->void:
 	draw_rect(UI.RECT,Color("160e07d6"))
 	Ink.console_frame(self,Rect2(75,65,1288,683),0.96,Ink.Aqua,Ink.Brass)
-	for yy in [154,688]:draw_line(Vector2(105,yy),Vector2(1330,yy),STITCH,1.5)
+	draw_line(Vector2(105,154),Vector2(1330,154),STITCH,1.5)
 	_text(120,132,D.NAMES[Game.s.world.district],31,GOLD,250)
 	_shaft()
 	draw_line(Vector2(799,184),Vector2(799,670),STITCH,2)
@@ -313,7 +312,6 @@ func _draw()->void:
 	if rows.size()>8:
 		draw_rect(Rect2(777,232,3,448),STITCH)
 		draw_rect(Rect2(776,232+int(448.0*first/rows.size()),5,int(448.0*8/rows.size())),TEAL)
-	_text(395,716,Game.planet_name()+"  "+("暮色" if Game.s.evening else "白昼"),19,FOG,627)
 	if rows.is_empty():
 		if page==2 and Game.s.world.get("sites",{}).has("layout"):
 			_paragraph(344,L10n.t("本区没有深层巢穴。可到其他矿区追猎。"),FOG)
@@ -340,14 +338,11 @@ func _draw()->void:
 			_paragraph(y+9,"随船建议  "+local.gear,GOLD)
 		else:
 			y=_paragraph(y,Book.SIGNALS[selected] if data.done else data.hint)
-			if selected in [0,1,2]:_paragraph(y+28,"获得图纸后，%d 级深层抗压罩可改用模组替代甲核。"%[2,4,6][selected],TEAL)
-			elif selected>=5:
+			if selected>=5:
 				var other:Dictionary=Trials.manifest(Game.s)[selected-5]
 				var crew:Dictionary=Boats.manifest(Game.s)[selected-5]
 				_paragraph(y+14,"%s %d 米  或  %s %d 米"%[D.NAMES[crew.port],Game.depth_meters(crew.y),D.NAMES[other.port],Game.depth_meters(other.y)],TEAL)
-			elif selected==4:_paragraph(y+24,L10n.t("在 %d 米以下的大型遗迹开箱，再按 N 或点封印。")%Game.depth_meters(80),TEAL)
-			else:_paragraph(y+24,"深层观测能找出穿越碎石带的时机。",TEAL)
-			_text(846,571,"记忆已修复" if data.done else "尚未解读",21,GOLD)
+			_text(846,540,"记忆已修复" if data.done else "尚未解读",21,GOLD)
 	elif page==7:
 		_text(847,346,data.field,21,TEAL)
 		y=_paragraph(389,data.note,FOG)
@@ -394,4 +389,4 @@ func _draw()->void:
 		if Rig.depth_limit(Game.s)<data.y or Game.attr("rope")<data.y+1:_text(846,572,"出发前检查绳长和深层抗压罩",20,GOLD)
 		elif data.done:_text(846,572,"本区已完成",20,GOLD)
 		elif page==2:_text(846,572,data.reward,20,GOLD)
-		if Game.s.evening:_text(846,650,"清晨可出发",21,FOG)
+		if Game.s.evening:_text(846,632,"清晨可出发",21,FOG)

@@ -28,6 +28,14 @@ const ACTIONS:=[
 	"启动主件时，展开一秒护壁。能抵挡受击，不能补充氧气。",
 	"启动主件时，喷气回满，武器可立即再击。仍需弹药和装填。"]
 
+const CLUE_COSTS:=[
+	{"credits":30},
+	{"credits":50},
+	{"credits":80},
+	{"credits":50},
+	{"credits":60},
+	{"credits":90}]
+
 static func available(s:Dictionary)->bool:
 	return s.get("world",{}).get("journey",false)
 
@@ -43,6 +51,26 @@ static func known(s:Dictionary,id:String)->bool:
 static func selected(s:Dictionary,key:String)->String:
 	var id:String=s.get("field_builds",{}).get(key,"")
 	return id if known(s,id) and slot(id)==key else ""
+
+
+static func clue_cost(id:String)->Dictionary:
+	var index:=IDS.find(id)
+	return CLUE_COSTS[index].duplicate() if index>=0 else {}
+
+
+static func clue_revealed(s:Dictionary,id:String)->bool:
+	if unlocked(s,id):return true
+	return available(s) and id in IDS and s.get("field_builds",{}).get("clues",{}).has(id)
+
+
+static func reveal_clue(game,id:String)->bool:
+	var s:Dictionary=game.s
+	if s.phase!="base" or not available(s) or id not in IDS or clue_revealed(s,id):return false
+	var bill:=clue_cost(id)
+	if bill.is_empty() or not game.pay(bill):return false
+	var rig:Dictionary=s.get_or_add("field_builds",{})
+	rig.get_or_add("clues",{})[id]=true
+	return game._done(NAMES[IDS.find(id)]+"  ·  线索已破译","click")
 
 
 static func unlocked(s:Dictionary,id:String)->bool:
@@ -88,6 +116,10 @@ static func valid(s:Dictionary)->bool:
 	if not made is Dictionary:return false
 	for id in made:
 		if id not in IDS or not made[id] is bool or not made[id]:return false
+	var clues:Variant=rig.get("clues",{})
+	if not clues is Dictionary:return false
+	for cid in clues:
+		if cid not in IDS or not clues[cid] is bool or not clues[cid]:return false
 	for key in ["primary","aux"]:
 		var name:Variant=rig.get(key,"")
 		if not name is String:return false

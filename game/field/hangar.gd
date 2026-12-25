@@ -540,7 +540,7 @@ func _diorama_hull() -> void:
 	var t:=_clock if Game.settings.motion else 0.0
 	var f:=STAGE.size.x/480.0
 	var open:=smoothstep(0,1,phase)
-	var airborne:=1.0-smoothstep(.02,.43,open)
+	var airborne:=1.0-smoothstep(0.45,0.96,open)
 	var foot:=roundf(206*f)
 	var pos:=Vector2(512+roundf(airborne*10),foot-roundf(airborne*(40.0+2.5*sin(t*2.4))))
 	# Render the crisp redesigned Hi-Bit spaceship cleanly on the testing pad (NO broken legacy rooftop overlay!)
@@ -677,7 +677,7 @@ func _draw_stat_bar(b:Button,j:int,spec:Dictionary) -> void:
 	var fill_col:=Color("1f8476") if score>0 else (Color("c44736") if score<0 else Color("c97b24"))
 	if j<2:fill_col=Color("1f8476") if j==0 else Color("c97b24")
 	Cast.item(b,Vector2(11,10),STAT_ICONS[j],1.45)
-	Dial.print_at(b,Vector2(26,16),TITLES[j],16,BROWN,58,HORIZONTAL_ALIGNMENT_LEFT,0)
+	Dial.print_at(b,Vector2(26,16.5),TITLES[j],16,INK,60,HORIZONTAL_ALIGNMENT_LEFT,0)
 	var track:=Rect2(88,5,196,11)
 	b.draw_style_box(UI.box(Color("decba5"),Color("8d6a43aa"),5,1),track)
 	var frac:=clampf(float(ratios[j]),0.08,1.0)
@@ -688,7 +688,7 @@ func _draw_stat_bar(b:Button,j:int,spec:Dictionary) -> void:
 	if j>=2:
 		var tick_x:=roundf(track.position.x+track.size.x*(1.0/1.30))
 		b.draw_rect(Rect2(tick_x,track.position.y-1,2,track.size.y+2),Color("5e4024"))
-	Dial.print_at(b,Vector2(290,16),value_txt,17,FOREST if score>0 else (RUST if score<0 else TEXT),64,UI.RIGHT,0)
+	Dial.print_at(b,Vector2(288,16.5),value_txt,17,FOREST if score>0 else (RUST if score<0 else INK),68,UI.RIGHT,0)
 
 
 func _button_art(b:Button,key:String) -> void:

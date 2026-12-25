@@ -27,13 +27,12 @@ var buttons:Array[Button]=[]
 var _wait:=0.0
 
 
+const RELIC_INK:=[Color("1b6a64"),Color("9a520d"),Color("68428c"),Color("2a5682"),Color("2b6b3e"),Color("a43c24")]
+
 static func _ink(c:Color)->Color:
-	var out := c
-	if out.get_luminance() > 0.34:
-		out = out.darkened(0.54)
-	if out.get_luminance() > 0.34:
-		out = out.darkened(0.32)
-	return out
+	var idx:=Parts.COLORS.find(c)
+	if idx>=0 and idx<RELIC_INK.size():return RELIC_INK[idx]
+	return c.darkened(0.45) if c.get_luminance()>0.32 else c
 
 
 func _ready()->void:
@@ -63,6 +62,13 @@ func _select(i:int)->void:
 	_refresh()
 
 
+func _reveal_clue()->void:
+	if not Parts.reveal_clue(Game,Parts.IDS[selected]):
+		Sound.fx("deny")
+		return
+	_refresh()
+
+
 func _commit()->void:
 	if _wait>0:return
 	var id:String=Parts.IDS[selected]
@@ -83,13 +89,19 @@ func _refresh()->void:
 	var have:=Parts.known(Game.s,id)
 	var ready:=Parts.unlocked(Game.s,id)
 	var on:=Parts.selected(Game.s,Parts.slot(id))==id
-	var tone:Color=_ink(Parts.COLORS[selected])
-	var kind:="主件" if selected<3 else "辅件"
+	var is_main:=selected<3
+	var kind:="主件" if is_main else "辅件"
 	var status:="已装配" if on else ("已入库" if have else ("图纸齐备" if ready else "未解锁"))
-	L.label(panel,Parts.NAMES[selected],998,168,314,54,34,Ink.White)
-	L.label(panel,kind+"  "+status,1001,217,315,41,21,tone)
+	var st_col:=Color("16695e") if on else (Color("8a5318") if (have or ready) else Color("785e42"))
+	L.label(panel,Parts.NAMES[selected],998,166,314,52,34,Ink.White)
+	var role_badge:=Panel.new()
+	role_badge.add_theme_stylebox_override("panel",UI.box(Color("f3e2be") if is_main else Color("e0ede5"),Color("b48342") if is_main else Color("568d83"),6,1))
+	UI.place(panel,role_badge,Rect2(1000,224,64,28))
+	L.label(panel,kind,1000,224,64,28,16,Color("8c4d14") if is_main else Color("1c5d54"),UI.CENTER)
+	L.label(panel,status,1076,220,236,36,19,st_col)
 	L.para(panel,Parts.ACTIONS[selected],Rect2(902,284,443,86),23,Ink.White)
 	L.rule(panel,902,373,440)
+	var revealed:=Parts.clue_revealed(Game.s,id)
 	if have:
 		var other:=Parts.selected(Game.s,"aux" if selected<3 else "primary")
 		L.label(panel,"搭配效果",901,394,425,47,23,BRASS)
@@ -104,7 +116,13 @@ func _refresh()->void:
 	else:
 		L.label(panel,"制作材料" if ready else "图纸线索",902,384,410,44,23,BRASS)
 		if not ready:
-			L.para(panel,Parts.NEEDS[selected],Rect2(902,431,437,79),22,Ink.White)
+			if revealed:
+				L.para(panel,Parts.NEEDS[selected],Rect2(902,431,437,79),22,Ink.White)
+			else:
+				L.label(panel,"???",902,434,124,48,28,DIM)
+				var c_bill:=Parts.clue_cost(id)
+				var c_can:=Game.has(c_bill)
+				L.link(panel,"RevealClue",Rect2(1036,432,298,50),"coin","解锁线索  ×%d"%int(c_bill.get("credits",0)),_reveal_clue,"消耗星币查看图纸线索",BRASS,20,c_can)
 		var charge:Dictionary=Parts.COSTS[selected]
 		var k:=0
 		for item in charge:
@@ -119,7 +137,7 @@ func _refresh()->void:
 	var can:=bool(have or (ready and Game.has(Parts.COSTS[selected])))
 	var action:="卸下" if on else ("装配" if have else ("制作并装配" if can else ("材料不足" if ready else "等待图纸")))
 	var help:=action+"    Enter\n同一位置的旧件会回到仓库。"
-	if not can:help="还缺 "+Game.cost_text(Parts.COSTS[selected],true) if ready else Parts.NEEDS[selected]
+	if not can:help="还缺 "+Game.cost_text(Parts.COSTS[selected],true) if ready else (Parts.NEEDS[selected] if revealed else "???")
 	L.action(panel,"Forge",Rect2(1020,644,302,75),BADGE[selected],action,_commit,help,can)
 	for b in buttons:b.queue_redraw()
 	figure.queue_redraw()
@@ -240,10 +258,3 @@ func _draw()->void:
 	Ink.text(self,Vector2(164,178),"主件",24,Ink.Aqua,132,UI.CENTER)
 	Ink.text(self,Vector2(600,178),"辅件",24,BRASS,132,UI.CENTER)
 	_dial()
-	var main:=Parts.selected(Game.s,"primary")
-	var aux:=Parts.selected(Game.s,"aux")
-	var a:String=Parts.NAMES[Parts.IDS.find(main)] if main else "待装主件"
-	var b:String=Parts.NAMES[Parts.IDS.find(aux)] if aux else "待装辅件"
-	Ink.text(self,Vector2(130,658),a+"     +     "+b,23,Ink.White,636,UI.CENTER)
-	var charge:="每次下潜可用三次" if main else "先装入主件，才能启动遗物。"
-	Ink.text(self,Vector2(130,703),charge,20,DIM,636,UI.CENTER)
