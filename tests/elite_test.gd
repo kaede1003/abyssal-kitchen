@@ -26,9 +26,9 @@ func _ready()->void:
 		Game.new_scenario("story",43)
 	else:
 		Game.new_game("story",43)
-	Game.s.gear.rope=4
+	Game.s.gear.rope=5
 	Game.s.weapon="pulse"
-	Game.s.gear.pulse=2
+	Game.s.gear.pulse=4
 	Game.go("base")
 	check(Game.start_dive(),"Enter the new story")
 	_mount()
@@ -39,7 +39,7 @@ func _ready()->void:
 				d.cave._put(x,y,"bedrock" if y==7 else "air")
 		Game.s.world.continent={"story":true,"version":1}
 	else:
-		check(d.cave.depth==400 and d.cave.width==353,"Continuous story map")
+		check(d.cave.depth==400 and d.cave.width==401,"Continuous story map")
 		check(d.cave.gate.y==d.cave.depth-24,"Gate belongs to the deep map")
 	Game.carry("cap",999)
 	var attempts:=0
@@ -136,7 +136,7 @@ func _duel(depth:int,rematch:bool)->bool:
 		d._reveal(d.tile_at(d.actor))
 		d.view.cam=(d.actor-Vector2(240,133)).round()
 		check(m.get("released",false),"Leaving the marked point breaks the shield")
-	for i in 48:
+	for i in 96:
 		if m.hp<=0:break
 		var ray:Vector2=(m.p-Vector2(0,4)-d.actor).normalized()
 		d.fauna.attack(ray,true,false)

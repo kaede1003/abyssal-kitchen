@@ -21,6 +21,7 @@ const Voice = preload("res://game/world/warden_sound.gd")
 const FreeGuard = preload("res://game/world/free_guard.gd")
 const BeastArt = preload("res://game/world/dive_beast_art.gd")
 const Ecology = preload("res://game/world/dive_ecology.gd")
+const MidBosses = preload("res://game/world/stratum_midbosses.gd")
 const STATS := {
 	# Name, health, damage, move speed, strike range, reach to aggro, charge.
 	"crab":  ["岩蟹", 24, 10, 29.0, 25.0, 62.0, 0.55],
@@ -33,9 +34,13 @@ const STATS := {
 	"skater":["刀靴企鹅",34,8,0.0,106.0,109.0,.74],
 	"hound": ["咬影犬", 181, 18, 38.0, 78.0, 129.0, .94],
 	"hunt":  ["遗迹巢兽", 164, 24, 0.0, 0.0, 0.0, 0.0],
+	"tortoise": ["巨型苔背龟", 210, 14, 18.0, 92.0, 156.0, 0.95],
+	"jelly": ["月潮伞母", 320, 18, 28.0, 128.0, 172.0, 0.90],
+	"chronomoth": ["双秒蝶后", 440, 23, 42.0, 138.0, 184.0, 0.85],
+	"arachnid": ["雷霆机枢蜘蛛", 580, 28, 24.0, 146.0, 180.0, 0.95],
 	"boss":  ["断层吞掘者", 410, 24, 0.0, 318.0, 318.0, 1.30],
 }
-const LOOT := {"sun_tail":"D025","fruit_ape":"D039","skater":"D078","hound":"D108", "mole": "chip", "crab": "meat", "bat": "meat", "slime": "spice", "golem": "crystal", "boss": "core"}
+const LOOT := {"sun_tail":"D025","fruit_ape":"D039","skater":"D078","hound":"D108", "mole": "chip", "crab": "meat", "bat": "meat", "slime": "spice", "golem": "crystal", "tortoise": "crystal", "jelly": "pearls", "chronomoth": "chip", "arachnid": "carapace", "boss": "core"}
 const BLADE_REACH := 36.0
 const PULSE_REACH := 197.0
 const QUAKES := [-52.0, 0.0, 52.0]
@@ -62,6 +67,7 @@ var keepers:=preload("res://game/world/ruin_keepers.gd").new()
 var free_guard := FreeGuard.new()
 var boss_o2 = preload("res://game/world/boss_oxygen.gd").new()
 var rhythm = preload("res://game/world/combat_rhythm.gd").new()
+var midbosses := MidBosses.new()
 
 
 func call_hunt(point:=Vector2.INF)->bool:
@@ -76,6 +82,7 @@ func hunting()->bool:
 func paint_hunts(c:CanvasItem,cam:Vector2,t:float)->void:
 	dens.paint(self,c,cam,t)
 	keepers.paint_dust(c,cam)
+	midbosses.paint_world(self,c,cam,t)
 
 
 func clear_aftermath() -> void:
@@ -84,6 +91,7 @@ func clear_aftermath() -> void:
 	aftermath.gates.cues.clear()
 	aftermath.remains.bodies.clear()
 	aftermath.focus=0.0
+	midbosses.clear_transient()
 
 
 func boss_name() -> String:
@@ -103,6 +111,10 @@ func boss_hint() -> String:
 		return "地压将至，离开红环。命中后主动换位可补氧、修复机体。"
 	if not guardian.is_empty() and guardian.get("ward",0)==1:
 		return "共鸣护甲 · 震爆前横移或收绳，离开红圈。光圈变青时反震会击碎护甲。"
+	if midbosses.sanctum_phase == 2:
+		return "二阶段 · 低重力星镜共鸣：射击或贴近两侧星镜反射首领光波，造成重度架势崩解。"
+	if midbosses.sanctum_phase == 3:
+		return "三阶段 · 地心焰过载：攻速加快，两侧氧泉全开供氧，抓住破绽终结守卫！"
 	if guardian.has("gate_pool"):
 		var note:="打断发光节甲后击头。横冲前上喷或收绳。"
 		if guardian.get("pattern","")=="fault" and guardian.state=="charge":
@@ -134,6 +146,8 @@ func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: S
 	if m.kind == "boss":
 		wyrm.draw(self, canvas, t, m)
 		Shell.paint(self,canvas,m,t)
+		if not m.has("field_boss"):
+			midbosses.sanctum_phase_draw(self, canvas, dive.view.cam, t, m)
 		return
 	if m.kind=="hound":
 		Hound.draw(self,canvas,m,feet,t)
@@ -147,6 +161,7 @@ func paint(canvas: CanvasItem, feet: Vector2, t: float, m: Dictionary, action: S
 func setup(screen, saved: Array, restoring: bool) -> void:
 	dive = screen
 	boss_o2.reset(hash(Vector3i(dive.cave.seed_id, int(Game.s.day), 77321)))
+	midbosses.reset()
 	keepers.setup(dive)
 	free_guard.setup(self)
 	rhythm.restore(Game.s.get("dive",{}).get("rhythm",{}))
@@ -165,6 +180,9 @@ func setup(screen, saved: Array, restoring: bool) -> void:
 			Ecology.initialize(m)
 			Hunt.initialize(m,_map_depth,_edge)
 			if Elites.cleared(Game.s.world,m.elite): continue
+			if MidBosses.is_midboss(m):
+				midbosses.initialize(m)
+				if MidBosses.cleared(Game.s.world, str(m.kind)): continue
 			if m.has("field_boss"):
 				if free_guard.restore(self,m):mobs.append(m)
 				continue
@@ -183,12 +201,14 @@ func setup(screen, saved: Array, restoring: bool) -> void:
 				guardian = m
 				boss_active = _engaged()
 		Elites.populate(self)
+		midbosses.populate(self)
 		dens.setup(self)
 		return
 	for spawn in dive.cave.spawns:
 		add(spawn.kind, Vector2i(spawn.x, spawn.y))
 	Ecology.populate(self)
 	Elites.populate(self)
+	midbosses.populate(self)
 	dens.setup(self)
 	if not Game.s.boss_dead:
 		guardian = add("boss", dive.cave.vault)
@@ -322,6 +342,8 @@ func _targets(m: Dictionary, ranged: bool, direct:=true) -> Array[Vector3]:
 	var valid: Array[Vector3]=[]
 	if m.has("hunt"):return dens.target_parts(m)
 	if m.kind=="hound" and m.state=="tunnel":return valid
+	if MidBosses.is_midboss(m):
+		return midbosses.targets(self, m)
 	if m.kind != "boss":
 		valid.append(Vector3(m.p.x,m.p.y-4.0,12.0) if m.get("elite",0) else Vector3(m.p.x,m.p.y,8.0))
 		return valid
@@ -362,7 +384,7 @@ func _preferred_targets(m: Dictionary, ranged: bool) -> Array[Vector3]:
 
 
 func _closest_body(m:Dictionary,p:Vector2,radius:float) -> Vector2:
-	if not m.has("hunt") and (m.kind!="boss" or not m.has("plates")):
+	if not m.has("hunt") and not MidBosses.is_midboss(m) and (m.kind!="boss" or not m.has("plates")):
 		if p.distance_squared_to(m.p)<=radius*radius and _visible(p,m.p):return m.p
 		return Vector2.INF
 	var nearest:=Vector2.INF
@@ -385,7 +407,7 @@ func assist(fallback: Vector2) -> Vector2:
 	for m in mobs:
 		if boss_active and m.kind != "boss" and not m.has("familiar"):
 			continue
-		var broad:float=reach+(32.0 if m.has("hunt") else 16.0 if m.get("elite",0) else 8.0)
+		var broad:float=reach+(34.0 if MidBosses.is_midboss(m) else (32.0 if m.has("hunt") else 16.0 if m.get("elite",0) else 8.0))
 		if m.kind != "boss" and dive.actor.distance_squared_to(m.p) > broad*broad:
 			continue
 		for point in _preferred_targets(m,ranged):
@@ -411,6 +433,7 @@ func _trace(p: Vector2, direction: Vector2, distance: float) -> Vector2:
 
 
 func attack(direction: Vector2, ranged: bool, assisted: bool) -> void:
+	midbosses.on_player_attack(self, direction, ranged)
 	preload("res://game/world/weapon_fire.gd").attack(self,direction,ranged,assisted)
 
 
@@ -494,6 +517,10 @@ func _pierce(m:Dictionary,amount:int,gate:bool)->int:
 func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := false,
 		contact: Vector2 = Vector2.INF, contact_origin := Vector2.INF) -> void:
 	if int(m.hp)<=0 or amount<=0:return
+	if not impact and "mechanisms" in dive and dive.mechanisms != null:
+		var mult := float(dive.mechanisms.overcharge_mult()) * float(dive.mechanisms.sanctum_damage_mult(dive))
+		if mult > 1.001:
+			amount = maxi(1, roundi(float(amount) * mult))
 	if m.has("hunt"):
 		if blade and not impact and m.hunt == "forge" and dens.parry_echo(self, m, contact):
 			return
@@ -543,10 +570,18 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		dive.hud.float_text(dive.actor - Vector2(0, 12), "格挡", Color("83ffef"))
 		dive.trigger_hitstop(0.062)
 	var value := amount * (3 if weak else (2 if exposed or parry or riposte else 1))
-	if pulse and not boss and not impact:
+	var is_midboss := not boss and MidBosses.is_midboss(m)
+	var mb_crit := false
+	var mb_prefix := ""
+	if is_midboss:
+		var mb_res := midbosses.on_hit(self, m, amount, pulse, impact, blade, at)
+		value = int(mb_res.get("damage", amount))
+		mb_crit = bool(mb_res.get("crit", false))
+		mb_prefix = str(mb_res.get("prefix", ""))
+	if pulse and not boss and not impact and not is_midboss:
 		value=Elites.Hunt.guard(self,m,value,at,contact_origin)
 		if m.elite:value=Elites.Forms.guard(self,m,value,at,contact_origin)
-	if not boss and m.elite and not impact:
+	if not boss and m.elite and not impact and not is_midboss:
 		value=Elites.Anchor.guard(dive,m,value)
 		if value<=0:return
 		if _continental and dive.combat_tuning.is_empty():
@@ -603,7 +638,8 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 		if m.elite and not m.wake and m.hp>0:aftermath.gates.arrive(m)
 		m.wake = true
 		if not impact:
-			m.vel += (m.p - dive.actor).normalized() * (24.0 if pulse else 82.0)
+			var kb_mult := 0.25 if is_midboss else 1.0
+			m.vel += (m.p - dive.actor).normalized() * (24.0 if pulse else 82.0) * kb_mult
 			if m.state == "dig":
 				m.stun = 0.68
 				m.echo = 0.0
@@ -612,18 +648,18 @@ func _damage(m: Dictionary, amount: int, pulse: bool, impact := false, blade := 
 	if impact or (not pulse and not blade):
 		dive.view.burst(at, Color("ffd098"), 7, 44)
 	elif Game.settings.motion:
-		var critical := weak or exposed or riposte or parry
-		var spark_col := Color("8effec") if (weak or riposte) else Color("ffd66b")
+		var critical := weak or exposed or riposte or parry or mb_crit
+		var spark_col := Color("8effec") if (weak or riposte or mb_crit) else Color("ffd66b")
 		dive.view.burst(at, spark_col, 16 if (critical or blade) else 10, 62 if critical else 46)
 		if critical or blade:
 			dive.view.ring(at, spark_col, 18.0, 0.22)
 			dive.trigger_hitstop(0.042)
-	dive.view.quake(1.5 if weak else 0.65)
+	dive.view.quake(1.5 if (weak or mb_crit) else 0.65)
 	var label_offset:=Vector2.UP*8
-	if m.elite:
-		label_offset=Vector2(26.0*signf(m.p.x-dive.actor.x),-6)
-	var prefix:="岩击 " if impact else ("击穿 " if weak or exposed or riposte else "")
-	var text_ink:=Color("8effec") if weak or exposed or riposte else Color("fff1d5")
+	if m.elite or is_midboss:
+		label_offset=Vector2(26.0*signf(m.p.x-dive.actor.x),-16 if is_midboss else -6)
+	var prefix: String = mb_prefix if is_midboss else ("岩击 " if impact else ("击穿 " if weak or exposed or riposte else ""))
+	var text_ink:=Color("8effec") if weak or exposed or riposte or mb_crit else Color("fff1d5")
 	if boss and dive.hud.has_method("guardian_hit"):
 		dive.hud.guardian_hit(at,value,prefix,text_ink)
 	else:
@@ -650,6 +686,9 @@ func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 		return
 	if m.has("hunt"):
 		dens.defeat(self,m)
+		return
+	if MidBosses.is_midboss(m):
+		midbosses.on_defeat(self, m, source, crush)
 		return
 	Elites.disperse(self,m)
 	if m.kind!="boss":
@@ -681,6 +720,7 @@ func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 		Game.s.boss_dead = true
 		guardian = {}
 		boss_active = false
+		midbosses.sanctum_phase_idle()
 		Voice.play(Voice.number(m),"death",m.p,dive.actor)
 		Game.achieve("boss")
 		Steam.mark_timeline_event(L10n.t("古门守卫击破"), str(m.get("title", "")), "steam_combat", 85)
@@ -707,6 +747,7 @@ func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 
 func tick(dt: float) -> void:
 	aftermath.advance(self,dt)
+	midbosses.tick_fx(self,dt)
 	combat = false
 	boss_active = false
 	var in_vault := _engaged()
@@ -722,6 +763,9 @@ func tick(dt: float) -> void:
 		var boss: bool = m.kind == "boss"
 		var to_player: Vector2 = dive.actor - m.p
 		if not boss and (absf(to_player.x) >= 289.0 or absf(to_player.y) >= 186.0):
+			continue
+		if MidBosses.is_midboss(m):
+			midbosses.tick_midboss(self, m, dt, in_vault)
 			continue
 		if m.elite and m.has("snare"):
 			Elites.Anchor.tick(self,m,dt)
@@ -752,6 +796,7 @@ func tick(dt: float) -> void:
 		if boss:
 			boss_active = in_vault
 			if not boss_active:
+				midbosses.sanctum_phase_idle()
 				if m.wake:Skills.retire(self,m)
 				if m.get("roving",false):
 					m.roving=false
@@ -772,6 +817,8 @@ func tick(dt: float) -> void:
 					m.brace = false
 				continue
 			Endurance.tick(dive,m,dt)
+			if dive.hp<=0.:return
+			midbosses.sanctum_phase_tick(self, m, dt)
 			if dive.hp<=0.:return
 			if m.get("opening", 0.) > 0.:
 				m.opening = maxf(0., m.opening - dt)

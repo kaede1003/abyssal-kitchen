@@ -267,18 +267,22 @@ func read_slot(save_slot: int) -> bool:
 		s.comics_seen = []
 	var cur_rope := int(s.gear.get("rope", 1))
 	var cur_bit := preload("res://game/core/outfit.gd").level(s, "bit")
-	if (cur_bit >= 1 or cur_rope >= 2) and not s.story_quests.has("story_s1_survey"):
-		s.story_quests["story_s1_survey"] = 1
-	if cur_rope >= 2 and not s.story_quests.has("story_rope_lv2"):
-		s.story_quests["story_rope_lv2"] = 1
-	if (cur_bit >= 3 or cur_rope >= 3) and not s.story_quests.has("story_s2_caverns"):
-		s.story_quests["story_s2_caverns"] = 1
-	if cur_rope >= 3 and not s.story_quests.has("story_rope_lv3"):
-		s.story_quests["story_rope_lv3"] = 1
-	if cur_rope >= 4 and not s.story_quests.has("story_rope_lv4"):
-		s.story_quests["story_rope_lv4"] = 1
-	if cur_bit >= 7 and not s.story_quests.has("story_s4_sanctum"):
-		s.story_quests["story_s4_sanctum"] = 1
+	var backfill: Array[String] = []
+	if cur_bit >= 1 or cur_rope >= 2 or s.story_quests.has("story_s1_survey"):
+		backfill.append_array(["story_s1_lightroot", "story_s1_survey"])
+	if cur_rope >= 2 or s.story_quests.has("story_rope_lv2"):
+		backfill.append_array(["story_s1_lightroot", "story_s1_survey", "story_rope_lv2"])
+	if cur_bit >= 3 or cur_rope >= 3 or s.story_quests.has("story_s2_caverns"):
+		backfill.append_array(["story_s1_lightroot", "story_s1_survey", "story_rope_lv2", "story_s2_sluice", "story_s2_caverns"])
+	if cur_rope >= 3 or s.story_quests.has("story_rope_lv3"):
+		backfill.append_array(["story_s1_lightroot", "story_s1_survey", "story_rope_lv2", "story_s2_sluice", "story_s2_caverns", "story_rope_lv3"])
+	if cur_rope >= 4 or s.story_quests.has("story_rope_lv4"):
+		backfill.append_array(["story_s1_lightroot", "story_s1_survey", "story_rope_lv2", "story_s2_sluice", "story_s2_caverns", "story_rope_lv3", "story_s3_prism", "story_s3_moth", "story_rope_lv4"])
+	if cur_bit >= 7 or cur_rope >= 5 or s.story_quests.has("story_s4_sanctum"):
+		backfill.append_array(["story_s1_lightroot", "story_s1_survey", "story_rope_lv2", "story_s2_sluice", "story_s2_caverns", "story_rope_lv3", "story_s3_prism", "story_s3_moth", "story_rope_lv4", "story_s4_magrail", "story_s4_arachnid", "story_s4_sanctum"])
+	for qid in backfill:
+		if not s.story_quests.has(qid):
+			s.story_quests[qid] = 1
 	if not loaded.has("tutorial_done") and (int(s.day) > 1 or int(s.stats.get("dives", 0)) > 0):
 		s.tutorial_done = true
 		s.dive_tutorial_done = true
@@ -448,7 +452,8 @@ func attr(key: String) -> float:
 
 # The comparison screen and the actual dive share the same multipliers.
 func gear_value(key:String,level:int)->float:
-	var base:float=Catalog.ATTRS[key][level-1]
+	var table: Array = Catalog.ATTRS[key]
+	var base:float=float(table[clampi(level-1, 0, table.size()-1)])
 	if key=="oxygen" and earned_repairs()>=1:base+=35
 	if key=="drill" and earned_repairs()>=2:base*=1.15
 	if key in ["weight","drill"] and s.get("hull",0)>0:
@@ -627,6 +632,13 @@ func finish_dinner(report: Dictionary) -> void:
 	PlanetStories.collect(self,true)
 	s.world.erase("landing_catch")
 	log_line("打烊。招待 %d 位食客，收入 %d 星币。" % [report.get("served",0),report.get("earned",0)])
+	if bool(report.get("farewell_banquet_done", false)) or str(report.get("special_night", "")) == "farewell_banquet":
+		s["farewell_banquet_done"] = true
+		if str(s.get("mode", "")) == "story":
+			if not story_quest_done("story_s5_banquet"):
+				complete_story_quest("story_s5_banquet")
+			if "ch6_farewell_banquet" not in s.get("comics_seen", []):
+				s["pending_comic"] = "ch6_farewell_banquet"
 	PlanetSky.settle(s,true)
 	s.day += 1
 	s.total_days += 1
@@ -764,7 +776,7 @@ func quest_text() -> String:
 	return "交付 %d 份%s · 赏金 %d 星币" % [s.quest.qty,item_name(s.quest.item),s.quest.reward]
 
 func deliver() -> bool:
-	if s.quest.is_empty() or not pay({s.quest.item:s.quest.qty}):
+	if s.quest.is_empty() or not s.quest.get("qty") is int or int(s.quest.qty) <= 0 or not pay({s.quest.item:s.quest.qty}):
 		return false
 	var fee: int = s.quest.reward
 	s.credits+=fee
@@ -803,8 +815,17 @@ func upgrade_cost(id: String) -> Dictionary:
 			for k in costs[0]:full[k]=int(full.get(k,0))+int(costs[0][k])
 			return full
 	if index>=costs.size():return {}
-	if id in Catalog.GEAR:return preload("res://game/world/assay.gd").price(s,costs[index],index)
+	if id in Catalog.GEAR:return preload("res://game/world/assay.gd").price(s,costs[index],mini(index,2))
 	return costs[index]
+
+func max_gear_level(id: String) -> int:
+	if id in Catalog.GEAR:
+		return (Catalog.GEAR[id][2] as Array).size() + 1
+	if id in Arsenal.COSTS:
+		return (Arsenal.COSTS[id] as Array).size()
+	if id in Catalog.SHOP:
+		return (Catalog.SHOP[id][2] as Array).size()
+	return 4
 
 func dish_cooked_count(dish_id: String) -> int:
 	return int(s.get("dish_cooked", {}).get(dish_id, 0))
@@ -866,11 +887,24 @@ func complete_story_quest(qid: String) -> bool:
 
 
 func deliver_story_quest(qid: String) -> bool:
-	if not Catalog.STORY_QUESTS.has(qid):
+	if s.phase != "base" or not Catalog.STORY_QUESTS.has(qid):
 		return false
 	if story_quest_done(qid):
 		return false
 	var spec: Dictionary = Catalog.STORY_QUESTS[qid]
+	var order_idx := Commissions.STORY_ORDER.find(qid)
+	if order_idx > 0:
+		var prev_id: String = Commissions.STORY_ORDER[order_idx - 1]
+		var prev_spec: Dictionary = Catalog.STORY_QUESTS.get(prev_id, {})
+		var prev_gear := str(prev_spec.get("gear", ""))
+		var prev_lv := int(prev_spec.get("target_level", 0))
+		var cur_rope := int(s.get("gear", {}).get("rope", 1))
+		var cur_bit := preload("res://game/core/outfit.gd").level(s, "bit")
+		var prev_ok := story_quest_done(prev_id) or (prev_lv > 0 and prev_gear == "rope" and cur_rope >= prev_lv) or (prev_lv > 0 and prev_gear == "bit" and cur_bit >= prev_lv)
+		if not prev_ok:
+			notice(L10n.t("需先完成前置主线委托"))
+			Sound.fx("deny")
+			return false
 	var deepest_m := depth_meters(int(s.get("stats", {}).get("deepest", 0)))
 	if deepest_m < int(spec.get("min_depth_m", 0)):
 		notice(L10n.t("探索深度尚未达到要求"))
@@ -883,16 +917,34 @@ func deliver_story_quest(qid: String) -> bool:
 		Sound.fx("deny")
 		return false
 	var req_disc := str(spec.get("requires_discovery", ""))
-	if not req_disc.is_empty() and not s.get("discoveries", {}).has(req_disc):
-		notice(L10n.t("需先采集毒沼琥珀") if req_disc == "harvest/antitoxin" else L10n.t("前置探索尚未完成"))
+	if not req_disc.is_empty():
+		var disc_ok: bool = bool(s.get("boss_dead", false)) if req_disc == "boss" else s.get("discoveries", {}).has(req_disc)
+		if not disc_ok:
+			if req_disc == "harvest/antitoxin":
+				notice(L10n.t("需先采集毒沼琥珀"))
+			elif req_disc == "boss":
+				notice(L10n.t("需先击败古门守卫"))
+			else:
+				notice(L10n.t("前置探索尚未完成"))
+			Sound.fx("deny")
+			return false
+	var req_repaired := int(spec.get("requires_repaired", 0))
+	if req_repaired > 0 and int(s.get("repaired", 0)) < req_repaired and not bool(s.get("boss_dead", false)):
+		notice(L10n.t("需先击败古门守卫或完成飞船修复"))
 		Sound.fx("deny")
 		return false
 	var bill: Dictionary = spec.get("cost", {})
-	if not pay(bill):
+	if not bill.is_empty() and not pay(bill):
 		notice(L10n.t("委托样本不足"))
 		Sound.fx("deny")
 		return false
-	return complete_story_quest(qid)
+	var ok := complete_story_quest(qid)
+	if ok:
+		var cid := str(spec.get("comic", ""))
+		if not cid.is_empty() and cid not in s.get("comics_seen", []):
+			s["pending_comic"] = cid
+			save_game()
+	return ok
 
 
 func upgrade_lock_reason(id: String) -> String:
@@ -900,11 +952,13 @@ func upgrade_lock_reason(id: String) -> String:
 		return ""
 	var lv := int(s.get("gear", {}).get("rope", 1))
 	if lv == 1 and not story_quest_done("story_rope_lv2"):
-		return L10n.t("需先完成主线委托「老友的信号样本」（S1 探索度 ≥ 42% · 深 220m+）解锁牵引绳 2 级")
+		return L10n.t("需先完成主线委托「老友的信号样本」（S1 探索度 ≥ 45% · 深 220m+）解锁牵引绳 2 级")
 	if lv == 2 and not story_quest_done("story_rope_lv3"):
-		return L10n.t("需先完成主线委托「中层中继校准」（S2 探索度 ≥ 45% · 深 560m+）解锁牵引绳 3 级")
+		return L10n.t("需先完成主线委托「中层中继校准」（S2 探索度 ≥ 48% · 深 560m+）解锁牵引绳 3 级")
 	if lv == 3 and not story_quest_done("story_rope_lv4"):
-		return L10n.t("需先完成主线委托「深渊核心信标」（S3 探索度 ≥ 42% · 深 940m+）解锁牵引绳 4 级")
+		return L10n.t("需先完成主线委托「深渊核心信标」（S3 探索度 ≥ 46% · 深 960m+）解锁牵引绳 4 级")
+	if lv == 4 and not story_quest_done("story_s4_sanctum"):
+		return L10n.t("需先完成主线委托「古械圣殿密匙」（S4 探索度 ≥ 46% · 深 1480m+）解锁牵引绳 5 级")
 	return ""
 
 
@@ -928,12 +982,15 @@ func upgrade(id: String) -> bool:
 	if cost.is_empty() or not pay(cost):
 		return false
 	if id in Catalog.GEAR or id in Arsenal.COSTS:
+		var max_lv := max_gear_level(id)
+		if Arsenal.level(s, id) >= max_lv:
+			return false
 		s.gear[id]=Arsenal.level(s,id)+1
 		if s.gear[id]==1:
 			inc("upgrades")
 			log_line("武装制成 · "+item_name(id))
 			return _done(item_name(id)+"已制成","upgrade")
-		if s.gear[id]==4:
+		if s.gear[id]>=max_lv:
 			achieve("artisan")
 	else:
 		s.shop[id]+=1
@@ -950,13 +1007,13 @@ func buy_ammo(id: String) -> bool:
 	return _done("%s   +%d"%[Arsenal.Magazines.FEEDS[id].name,qty])
 
 func buy_supply(id: String) -> bool:
-	if not id in Catalog.SUPPLIES or s.consumables[id]>=9 or not pay({"credits":Catalog.SUPPLIES[id][1]}):
+	if s.phase!="base" or not id in Catalog.SUPPLIES or s.consumables[id]>=9 or not pay({"credits":Catalog.SUPPLIES[id][1]}):
 		return false
 	s.consumables[id]+=1
 	return _done("%s   ×%d" % [item_name(id),s.consumables[id]])
 
 func trade(id: String, buying: bool, amount: int=1) -> bool:
-	if buying:
+	if s.phase!="base" or buying:
 		return false
 	if not id in Catalog.ITEMS or amount<1 or amount>999:
 		return false
@@ -967,7 +1024,7 @@ func trade(id: String, buying: bool, amount: int=1) -> bool:
 	return _done("售出 %s ×%d" % [item_name(id),amount],"cash")
 
 func repair() -> bool:
-	if s.repaired>=3 or s.mode!="story":
+	if s.phase!="base" or s.repaired>=3 or s.mode!="story":
 		return false
 	var work: Array = repair_job(s.repaired)
 	if not pay(work[2]):
@@ -978,7 +1035,7 @@ func repair() -> bool:
 	return _done(work[0]+"完成","upgrade")
 
 func make_fuel(source: String="yeast") -> bool:
-	if s.fuel>=s.max_fuel:
+	if s.phase!="base" or s.fuel>=s.max_fuel:
 		return false
 	var add := 0
 	match source:
@@ -1336,7 +1393,8 @@ func gate_depth()->int:
 	return preload("res://game/world/caverns.gd").dimensions(cave_seed(),s.world.continent.story).y-24
 
 func rope_range(level:int)->int:
-	return [120,220,340,520][level-1]+Rig.extra_rope(s) if s.world.has("continent") else Catalog.ATTRS.rope[level-1]
+	var idx := clampi(level - 1, 0, 4)
+	return [120,220,340,520,680][idx]+Rig.extra_rope(s) if s.world.has("continent") else Catalog.ATTRS.rope[idx]
 
 const PARTS:={26:"servo",58:"gyro",92:"igniter"}
 const BOUNTIES:={26:"镜钳岩蟹  ·  西 36，深 320 m",58:"逐金鼹王  ·  东 52，深 760 m",92:"焚脉傀儡  ·  西 72，深 1240 m"}

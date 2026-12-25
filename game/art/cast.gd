@@ -11,6 +11,18 @@ const Beasts = preload("res://game/art/cast_beasts.gd")
 const IconAtlas = preload("res://game/art/cast/icons_layout.gd")
 const ICONS_HD: Texture2D = preload("res://game/art/cast/icons_hd.png")
 static var _icons_sheet: Texture2D
+const V23_DISHES := {
+	"moss_salad": preload("res://game/art/v23/dishes/moss_salad.png"),
+	"spore_chowder": preload("res://game/art/v23/dishes/spore_chowder.png"),
+	"tide_sashimi": preload("res://game/art/v23/dishes/tide_sashimi.png"),
+	"pearl_stew": preload("res://game/art/v23/dishes/pearl_stew.png"),
+	"crystal_skewers": preload("res://game/art/v23/dishes/crystal_skewers.png"),
+	"amber_broth": preload("res://game/art/v23/dishes/amber_broth.png"),
+	"magma_steak": preload("res://game/art/v23/dishes/magma_steak.png"),
+	"volt_noodles": preload("res://game/art/v23/dishes/volt_noodles.png"),
+	"starlight_souffle": preload("res://game/art/v23/dishes/starlight_souffle.png"),
+	"abyssal_banquet": preload("res://game/art/v23/dishes/abyssal_banquet.png"),
+}
 const ICON_ALIASES := {
 	"credits": "coin", "bag": "pack", "sword": "blade", "health": "heart",
 	"cup": "achievement", "settings": "options", "wrench": "repair",
@@ -33,6 +45,11 @@ static func _icon_sheet() -> Texture2D:
 
 
 static func item(c: CanvasItem, p: Vector2, id: String, size: float = 1.0, tint: Color = Color.WHITE) -> void:
+	if V23_DISHES.has(id):
+		var span := Vector2.ONE * (14.5 * size)
+		var origin := (p - span * 0.5).round()
+		c.draw_texture_rect(V23_DISHES[id], Rect2(origin, span), false, tint)
+		return
 	if id in Weapons.TOOLS or id in Weapons.MODULES:
 		Weapons.icon(c,p,id,size*12.0)
 		return

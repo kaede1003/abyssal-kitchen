@@ -51,10 +51,10 @@ func test_flight() -> void:
 			var n := 0
 			while Game.upgrade(id):
 				n+=1
-				if n>3:
+				if n>4:
 					break
-			check(n==(3 if group=="gear" else 2), "Upgrade all "+id)
-	check(Game.attr("drill")==3 and Game.attr("hp")==210 and Game.attr("rope")==84,"Equipment stats")
+			check(n==(4 if group=="gear" else 2), "Upgrade all "+id)
+	check(is_equal_approx(Game.attr("drill"),4.1) and Game.attr("hp")==260 and Game.attr("rope")==112,"Equipment stats")
 	check(Game.offer_quest() and Game.deliver() and not Game.deliver(),"Quest cannot be redeemed twice")
 	check(Game.trade("stone",false) and not Game.trade("ore",true) and not Game.trade("core",true),"Trading")
 	check(not Game.make_fuel("core") and not Game.make_fuel("market"),"Do not spend first core before repairs")
@@ -86,7 +86,7 @@ func test_flight() -> void:
 	var expected: int = Game.s.credits+Game.sale_value()
 	Game.s.world.lost = [{"day":1,"x":0,"y":3}]
 	check(Game.land(0) and Game.s.mode=="endless" and Game.s.visited==2,"Story continues")
-	check(Game.s.credits==expected and Game.s.shop.hangar==0 and Game.s.gear.rope==4,"Sale and permanent progression")
+	check(Game.s.credits==expected and Game.s.shop.hangar==0 and Game.s.gear.rope==5,"Sale and permanent progression")
 	check(Game.s.day==1 and Game.s.world.is_empty() and Game.s.routes.size()==5,"New ground, same system")
 	for i in range(24):
 		Game.go("base")

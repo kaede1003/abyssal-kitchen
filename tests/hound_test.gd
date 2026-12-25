@@ -69,7 +69,7 @@ func _exercise()->void:
 	if dog.is_empty():return
 	var den:Vector2i=d.tile_at(dog.p)
 	print("Den ",den," HP ",dog.hp)
-	check(den.y>30 and d.cave.width==353,"Deep continuous geography")
+	check(den.y>30 and d.cave.width==401,"Deep continuous geography")
 	check(not Notes.encountered("C108"),"No preview through unexplored rock")
 	for delta in [2,-2,1,-1]:
 		var point:Vector2i=den+Vector2i.RIGHT*delta

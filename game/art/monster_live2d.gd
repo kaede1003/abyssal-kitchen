@@ -7,11 +7,12 @@ extends RefCounted
 
 const RIG_DIR := "res://game/art/v23/monster_rigs/"
 
-# 5-tier monster size taxonomy (logical px; player chef is ~34-36 px):
+# 6-tier monster size taxonomy (logical px; player chef is ~34-36 px):
 # Small: bat 24, gecko 24, moth 26, crab 27
 # Medium: slime 32, mole 34, hound 36
 # Large: golem 46
 # Elite (巨型首领): crab 66, mole 74, golem 84 (fallback clampf(base * 1.95, 64, 84))
+# Mid-Boss (层中首领): tortoise 72, chronomoth 76, jelly 78, arachnid 84
 # Boss (超巨型): 132
 const SIZE_CLASS := {
 	"bat": "small",
@@ -22,6 +23,10 @@ const SIZE_CLASS := {
 	"mole": "medium",
 	"hound": "medium",
 	"golem": "large",
+	"tortoise": "midboss",
+	"jelly": "midboss",
+	"chronomoth": "midboss",
+	"arachnid": "midboss",
 	"boss": "boss",
 }
 const SPECIES_HEIGHT := {
@@ -33,6 +38,10 @@ const SPECIES_HEIGHT := {
 	"hound": 36.0,
 	"mole": 34.0,
 	"gecko": 24.0,
+	"tortoise": 72.0,
+	"jelly": 78.0,
+	"chronomoth": 76.0,
+	"arachnid": 84.0,
 	"boss": 132.0,
 }
 const TIER_SCALE := [1.0, 1.04, 1.12, 1.24]
@@ -41,6 +50,10 @@ const ELITE_HEIGHT := {
 	"crab": 66.0,
 	"mole": 74.0,
 	"golem": 84.0,
+	"tortoise": 76.0,
+	"jelly": 82.0,
+	"chronomoth": 80.0,
+	"arachnid": 88.0,
 }
 const ELITE_SCALE := 1.95
 
@@ -53,8 +66,17 @@ const RIG_HEIGHT := {
 	"hound": 225.0,
 	"mole": 285.0,
 	"gecko": 220.0,
+	"tortoise": 310.0,
+	"jelly": 380.0,
+	"chronomoth": 340.0,
+	"arachnid": 340.0,
 	"boss": 470.0,
 }
+
+const MIDBOSS_KINDS := ["tortoise", "jelly", "chronomoth", "arachnid"]
+const TEX_SOFT_GLOW := "res://game/art/v23/vfx/soft_glow.png"
+const TEX_BEAM_SEG := "res://game/art/v23/mechanisms/s3_beam_seg.png"
+const TEX_ARC_SEG := "res://game/art/v23/mechanisms/s4_arc_seg.png"
 
 const FAR_TINT := Color(0.76, 0.74, 0.84, 1.0)
 const MID_FAR_TINT := Color(0.86, 0.85, 0.92, 1.0)
@@ -64,11 +86,9 @@ const ELITE_EMBER := Color(1.10, 0.99, 0.91, 1.0)
 static var _tex_cache: Dictionary = {}
 
 
-static func _tex(sp: String, part: String) -> Texture2D:
-	var key := sp + "/" + part
-	if _tex_cache.has(key):
-		return _tex_cache[key]
-	var path := RIG_DIR + key + ".png"
+static func _load_tex_path(path: String) -> Texture2D:
+	if _tex_cache.has(path):
+		return _tex_cache[path]
 	var t: Texture2D = null
 	if ResourceLoader.exists(path):
 		var res := ResourceLoader.load(path)
@@ -79,6 +99,15 @@ static func _tex(sp: String, part: String) -> Texture2D:
 		var abs_path := ProjectSettings.globalize_path(path)
 		if img.load(abs_path) == OK and not img.is_empty():
 			t = ImageTexture.create_from_image(img)
+	_tex_cache[path] = t
+	return t
+
+
+static func _tex(sp: String, part: String) -> Texture2D:
+	var key := sp + "/" + part
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var t := _load_tex_path(RIG_DIR + key + ".png")
 	_tex_cache[key] = t
 	return t
 
@@ -99,7 +128,7 @@ static func world_height(kind: String, elite: bool = false, scale_mult: float = 
 	var base: float = float(SPECIES_HEIGHT.get(kind, 32.0))
 	if elite:
 		return float(ELITE_HEIGHT.get(kind, clampf(base * ELITE_SCALE, 64.0, 84.0))) * scale_mult
-	if kind == "boss":
+	if kind == "boss" or kind in MIDBOSS_KINDS:
 		return base * scale_mult
 	var tier_mult := float(TIER_SCALE[clampi(tier, 0, TIER_SCALE.size() - 1)])
 	var rare_mult := RARE_SCALE if rare else 1.0
@@ -169,10 +198,60 @@ static func _draw_elite_aura(c: CanvasItem, root_xf: Transform2D, rig_h: float, 
 		c.draw_circle(sp, r * 0.45, Color(1.0, 0.98, 0.88, 0.95))
 
 
+static func _draw_vfx_glow(
+		c: CanvasItem, root_xf: Transform2D, bone_xf: Transform2D,
+		local_pos: Vector2, radius: float, col: Color, alpha: float) -> void:
+	if alpha <= 0.01 or radius <= 0.5:
+		return
+	var tex := _load_tex_path(TEX_SOFT_GLOW)
+	if tex == null:
+		return
+	var sz := tex.get_size()
+	if sz.x <= 0.0 or sz.y <= 0.0:
+		return
+	var scl := Vector2((radius * 2.0) / sz.x, (radius * 2.0) / sz.y)
+	var m := root_xf * bone_xf * Transform2D(0.0, scl, 0.0, local_pos)
+	c.draw_set_transform_matrix(m)
+	c.draw_texture_rect(tex, Rect2(-sz * 0.5, sz), false, Color(col.r, col.g, col.b, clampf(alpha, 0.0, 1.0)))
+
+
+static func _draw_vfx_seg(
+		c: CanvasItem, root_xf: Transform2D, a: Vector2, b: Vector2,
+		path: String, thickness: float, tint: Color = Color.WHITE) -> void:
+	var tex := _load_tex_path(path)
+	if tex == null:
+		return
+	var delta := b - a
+	var dist := delta.length()
+	var sz := tex.get_size()
+	if dist < 1.0 or sz.x <= 0.0 or sz.y <= 0.0:
+		return
+	var mid := (a + b) * 0.5
+	var ang := delta.angle()
+	var scl := Vector2(dist / sz.x, thickness / sz.y)
+	var m := root_xf * Transform2D(ang, scl, 0.0, mid)
+	c.draw_set_transform_matrix(m)
+	c.draw_texture_rect(tex, Rect2(-sz * 0.5, sz), false, tint)
+
+
+static func arachnid_pylon_rig_pos(anim_t: float, slot_idx: int, body_origin: Vector2 = Vector2(0.0, -162.0)) -> Vector2:
+	var ang := anim_t * 1.85 + float(slot_idx) * TAU / 3.0
+	return Vector2(body_origin.x + cos(ang) * 158.0, body_origin.y - 96.0 + sin(ang) * 48.0)
+
+
+static func arachnid_pylon_world_pos(foot_pos: Vector2, height: float, facing: int, anim_t: float, slot_idx: int) -> Vector2:
+	var rig_h: float = float(RIG_HEIGHT["arachnid"])
+	var sc := maxf(0.01, height) / rig_h
+	var face_sign := -1.0 if facing < 0 else 1.0
+	var root_xf := Transform2D(0.0, Vector2(face_sign * sc, sc), 0.0, foot_pos)
+	return root_xf * arachnid_pylon_rig_pos(anim_t, slot_idx)
+
+
 static func draw_monster(
 		c: CanvasItem, kind: String, foot_pos: Vector2, height: float, facing: int,
 		act: String, t: float, seed: float = 0.0, windup: float = 0.0,
-		hit_u: float = 0.0, tint: Color = Color.WHITE, elite: bool = false) -> void:
+		hit_u: float = 0.0, tint: Color = Color.WHITE, elite: bool = false,
+		meta: Dictionary = {}) -> void:
 	var sp := normalize_kind(kind)
 	var state := _norm_act(act)
 	var anim_t := t + seed
@@ -203,7 +282,7 @@ static func draw_monster(
 	var face_sign := (-1.0 if facing < 0 else 1.0) * (-1.0 if natural_left else 1.0)
 	var root_xf := Transform2D(0.0, Vector2(face_sign * sc, sc), 0.0, foot_pos)
 
-	if elite and not is_dead:
+	if elite and not is_dead and not (sp in MIDBOSS_KINDS):
 		_draw_elite_aura(c, root_xf, rig_h, anim_t, w_amt)
 
 	match sp:
@@ -221,6 +300,14 @@ static func draw_monster(
 			_draw_mole(c, root_xf, anim_t, is_move, is_wind, is_atk, is_hit, is_dead, w_amt, tremble, h_amt, col, elite)
 		"gecko":
 			_draw_gecko(c, root_xf, anim_t, is_move, is_wind, is_atk, is_hit, is_dead, w_amt, tremble, h_amt, col, elite)
+		"tortoise":
+			_draw_tortoise(c, root_xf, anim_t, is_move, is_wind, is_atk, is_hit, is_dead, w_amt, tremble, h_amt, col, elite, meta)
+		"jelly":
+			_draw_jelly(c, root_xf, anim_t, is_move, is_wind, is_atk, is_hit, is_dead, w_amt, tremble, h_amt, col, elite, meta)
+		"chronomoth":
+			_draw_chronomoth(c, root_xf, anim_t, is_move, is_wind, is_atk, is_hit, is_dead, w_amt, tremble, h_amt, col, elite, meta)
+		"arachnid":
+			_draw_arachnid(c, root_xf, anim_t, is_move, is_wind, is_atk, is_hit, is_dead, w_amt, tremble, h_amt, col, elite, meta)
 		"boss":
 			_draw_boss(c, root_xf, anim_t, is_move, is_wind, is_atk, is_hit, is_dead, w_amt, tremble, h_amt, col, elite)
 
@@ -734,3 +821,342 @@ static func _draw_boss(
 		_draw_soft_glow(c, root_xf, body_xf, Vector2(6.0, -120.0), 34.0 + 26.0 * w_amt, Color("ff8228"), ga)
 		_draw_soft_glow(c, root_xf, body_xf, Vector2(58.0, -124.0), 28.0 + 22.0 * w_amt, Color("ffa632"), ga * 0.9)
 		_draw_soft_glow(c, root_xf, head_xf, Vector2(80.0, -82.0), 20.0 + 18.0 * w_amt, Color("ffdc50"), ga * 1.1)
+
+
+static func _draw_tortoise(
+		c: CanvasItem, root_xf: Transform2D, t: float,
+		is_move: bool, is_wind: bool, is_atk: bool, is_hit: bool, is_dead: bool,
+		w_amt: float, tremble: float, h_amt: float, tint: Color, elite: bool,
+		meta: Dictionary) -> void:
+	var shell_broken := bool(meta.get("shell_broken", false))
+	var cyc := t * (7.2 if is_move else 2.2)
+	var sw := sin(cyc)
+	var breath := sin(t * 2.4)
+	var body_x := 0.0
+	var body_y := -112.0 + (-absf(sw) * 5.5 if is_move else breath * 2.5)
+	var body_rot := sw * 0.03 if is_move else 0.0
+	var body_scl := Vector2(1.0 + breath * 0.018, 1.0 - breath * 0.018)
+	var shell_shift := Vector2(0.0, breath * 2.0)
+	var shell_rot := 0.0
+	var head_shift := Vector2(breath * 3.0, 0.0)
+	var head_rot := breath * 0.04
+	var lf_rot := sw * (0.30 if is_move else 0.03)
+	var lb_rot := -lf_rot
+
+	if is_dead:
+		# Strict 1:1 full-size slumped carapace resting cleanly on cavern floor (y = 0)
+		body_y = -96.0
+		body_rot = 0.05
+		body_scl = Vector2(1.03, 0.97)
+		shell_shift = Vector2(-4.0, -3.0)
+		shell_rot = -0.08
+		head_shift = Vector2(16.0, 10.0)
+		head_rot = 0.30
+		lf_rot = -0.62
+		lb_rot = 0.62
+	elif is_wind:
+		body_x = -20.0 * w_amt + tremble * 0.55
+		body_y = -112.0 - 8.0 * w_amt
+		body_rot = -0.15 * w_amt
+		body_scl = Vector2(1.0 - 0.04 * w_amt, 1.0 + 0.05 * w_amt)
+		head_shift = Vector2(-28.0 * w_amt, -6.0 * w_amt)
+		head_rot = -0.18 * w_amt
+		lf_rot = -0.34 * w_amt + tremble * 0.02
+		lb_rot = 0.16 * w_amt
+	elif is_atk:
+		body_x = 24.0
+		body_y = -108.0
+		body_rot = 0.08
+		body_scl = Vector2(1.05, 0.95)
+		head_shift = Vector2(44.0, 4.0)
+		head_rot = 0.10
+		lf_rot = 0.28
+		lb_rot = -0.24
+
+	if shell_broken and not is_dead:
+		var pulse := 0.5 + 0.5 * sin(t * 7.5)
+		shell_shift += Vector2(-6.0, -21.0 - 4.0 * pulse)
+		shell_rot += -0.13 + sin(t * 6.0) * 0.025
+
+	if is_hit and not is_dead:
+		body_x -= 14.0 * h_amt
+		body_rot -= 0.12 * h_amt
+		head_shift.x -= 14.0 * h_amt
+		shell_shift.y -= 6.0 * h_amt
+
+	var body_xf := _xf(Vector2(body_x, body_y), body_rot, body_scl)
+	var lb_far := body_xf * _xf(Vector2(-50.0, -26.0), -lb_rot * 0.85)
+	var lf_far := body_xf * _xf(Vector2(92.0, -24.0), -lf_rot * 0.85)
+	var head_xf := body_xf * _xf(Vector2(74.0, 6.0) + head_shift, head_rot)
+	var lb_near := body_xf * _xf(Vector2(-82.0, -25.0), lb_rot)
+	var lf_near := body_xf * _xf(Vector2(68.0, -22.0), lf_rot)
+	var shell_xf := body_xf * _xf(Vector2(-6.0, -28.0) + shell_shift, shell_rot)
+
+	_draw_part(c, root_xf, lb_far, "tortoise", "leg_b", Vector2(62.0, 54.0), Vector2(0.59, 0.60), tint * FAR_TINT)
+	_draw_part(c, root_xf, lf_far, "tortoise", "leg_f", Vector2(94.0, 48.0), Vector2(0.58, 0.59), tint * FAR_TINT)
+	_draw_part(c, root_xf, body_xf, "tortoise", "body", Vector2(190.0, 100.0), Vector2(0.88, 0.88), tint)
+	if shell_broken and not is_dead:
+		var glow_pulse := 0.64 + 0.22 * sin(t * 8.0)
+		_draw_vfx_glow(c, root_xf, body_xf, Vector2(-6.0, -48.0), 112.0, Color("6cf7ff"), glow_pulse)
+	_draw_part(c, root_xf, head_xf, "tortoise", "head", Vector2(52.0, 162.0), Vector2(0.76, 0.76), tint)
+	_draw_part(c, root_xf, lb_near, "tortoise", "leg_b", Vector2(62.0, 54.0), Vector2(0.64, 0.64), tint)
+	_draw_part(c, root_xf, lf_near, "tortoise", "leg_f", Vector2(94.0, 48.0), Vector2(0.62, 0.62), tint)
+	var shell_tint := Color(tint.r * 1.15, tint.g * 1.24, tint.b * 1.28, tint.a) if (shell_broken and not is_dead) else tint
+	_draw_part(c, root_xf, shell_xf, "tortoise", "shell", Vector2(192.0, 178.0), Vector2(0.96, 0.96), shell_tint)
+
+	if not is_dead:
+		if shell_broken:
+			var crack_a := 0.68 + 0.24 * sin(t * 9.0)
+			_draw_vfx_glow(c, root_xf, shell_xf, Vector2(-16.0, -24.0), 84.0, Color("72faff"), crack_a)
+			_draw_vfx_glow(c, root_xf, shell_xf, Vector2(36.0, -132.0), 54.0, Color("a8ffff"), crack_a * 0.75)
+		elif is_wind or elite:
+			var ga := (0.45 + 0.50 * w_amt) if is_wind else 0.34
+			_draw_vfx_glow(c, root_xf, head_xf, Vector2(102.0, -44.0), 26.0 + 12.0 * w_amt, Color("ffb842"), ga)
+
+
+static func _draw_jelly(
+		c: CanvasItem, root_xf: Transform2D, t: float,
+		is_move: bool, is_wind: bool, is_atk: bool, is_hit: bool, is_dead: bool,
+		w_amt: float, tremble: float, h_amt: float, tint: Color, elite: bool,
+		meta: Dictionary) -> void:
+	var weakened := bool(meta.get("weakened", false))
+	var spd := 4.4 if is_move else 3.2
+	var pulse := sin(t * spd)
+	var sway := sin(t * 2.3)
+	var bell_x := 0.0
+	var bell_y := -252.0 + pulse * 11.0
+	var bell_rot := (0.08 * sway) if is_move else (0.04 * cos(t * 2.1))
+	var bell_scl := Vector2(1.0 + pulse * 0.065, 1.0 - pulse * 0.065)
+	var core_y := 82.0 + sin(t * spd - 0.55) * 7.0
+	var tb_rot := 0.06 + sin(t * 3.0) * 0.15
+	var tf_rot := -0.06 - sin(t * 3.0 - 0.65) * 0.15
+	var tent_sy := 0.74
+
+	if is_dead:
+		# Strict 1:1 full-size settled bell & limp crumpled tendrils resting cleanly on floor
+		bell_y = -148.0
+		bell_rot = 0.06
+		bell_scl = Vector2(1.12, 0.80)
+		core_y = 52.0
+		tb_rot = 0.76
+		tf_rot = -0.76
+		tent_sy = 0.44
+	elif is_wind:
+		bell_x = tremble * 0.55
+		bell_y = -252.0 - 22.0 * w_amt
+		bell_scl = Vector2(1.0 - 0.15 * w_amt, 1.0 + 0.19 * w_amt)
+		core_y = 82.0 - 12.0 * w_amt
+		tb_rot = -0.22 * w_amt + tremble * 0.02
+		tf_rot = 0.24 * w_amt - tremble * 0.02
+	elif is_atk:
+		bell_y = -236.0
+		bell_scl = Vector2(1.15, 0.85)
+		core_y = 94.0
+		tb_rot = 0.28
+		tf_rot = -0.28
+
+	if weakened and not is_dead:
+		bell_y = lerpf(bell_y, -200.0, 0.72) + sin(t * 5.0) * 3.0
+		bell_scl = Vector2(1.11, 0.83)
+		core_y = 104.0 + sin(t * 6.5) * 4.0
+		tb_rot += 0.18
+		tf_rot -= 0.18
+		tent_sy = 0.66
+
+	if is_hit and not is_dead:
+		bell_x -= 14.0 * h_amt
+		bell_rot -= 0.14 * h_amt
+		bell_scl *= Vector2(1.0 + 0.08 * h_amt, 1.0 - 0.08 * h_amt)
+
+	var bell_xf := _xf(Vector2(bell_x, bell_y), bell_rot, bell_scl)
+	var tb_xf := bell_xf * _xf(Vector2(-36.0, 26.0), tb_rot)
+	var core_xf := bell_xf * _xf(Vector2(4.0, core_y), -bell_rot * 0.5)
+	var tf_xf := bell_xf * _xf(Vector2(44.0, 24.0), tf_rot)
+
+	_draw_part(c, root_xf, tb_xf, "jelly", "tentacle_b", Vector2(42.0, 24.0), Vector2(0.74, tent_sy), tint * MID_FAR_TINT)
+	if not is_dead:
+		var glow_r := 118.0 if weakened else (96.0 if is_wind else 76.0)
+		var glow_a := (0.78 + 0.18 * sin(t * 8.0)) if weakened else (0.50 + 0.40 * w_amt if is_wind else 0.42)
+		var glow_c := Color("88ffff") if weakened else Color("a2c8ff")
+		_draw_vfx_glow(c, root_xf, core_xf, Vector2.ZERO, glow_r, glow_c, glow_a)
+	var core_tint := Color(tint.r * 1.24, tint.g * 1.28, tint.b * 1.32, tint.a) if (weakened and not is_dead) else tint
+	_draw_part(c, root_xf, core_xf, "jelly", "core", Vector2(130.0, 120.0), Vector2(0.68, 0.68), core_tint)
+	_draw_part(c, root_xf, tf_xf, "jelly", "tentacle_f", Vector2(268.0, 22.0), Vector2(0.74, tent_sy), tint)
+	_draw_part(c, root_xf, bell_xf, "jelly", "bell", Vector2(184.0, 156.0), Vector2(0.90, 0.90), tint)
+
+	if (is_wind or elite) and not is_dead:
+		_draw_vfx_glow(c, root_xf, bell_xf, Vector2(0.0, -48.0), 88.0 + 36.0 * w_amt, Color("c4e6ff"), 0.34 + 0.42 * w_amt)
+
+
+static func _draw_chronomoth(
+		c: CanvasItem, root_xf: Transform2D, t: float,
+		is_move: bool, is_wind: bool, is_atk: bool, is_hit: bool, is_dead: bool,
+		w_amt: float, tremble: float, h_amt: float, tint: Color, elite: bool,
+		meta: Dictionary) -> void:
+	var weakened := bool(meta.get("weakened", false))
+	var clone_active := bool(meta.get("clone_active", false))
+	var flap_spd := 12.5 if (is_move or is_wind) else 8.2
+	var beat := sin(t * flap_spd)
+	var body_x := 0.0
+	var body_y := -182.0 + beat * 8.0
+	var body_rot := 0.04 * beat + (0.08 if is_move else 0.0)
+	var head_rot := -0.05 * beat
+	var wf_rot := 0.10 + beat * 0.38
+	var wb_rot := 0.10 + sin(t * flap_spd - 0.42) * 0.28
+	var wf_sy := 0.88 + 0.14 * cos(t * flap_spd)
+
+	if is_dead:
+		# Strict 1:1 full-size fallen moth with spread crystal wings on cavern floor
+		body_y = -76.0
+		body_rot = 0.24
+		head_rot = 0.30
+		wf_rot = -0.34
+		wb_rot = 0.44
+		wf_sy = 0.72
+	elif is_wind:
+		body_x = -20.0 * w_amt + tremble * 0.6
+		body_y = -182.0 - 12.0 * w_amt
+		body_rot = -0.18 * w_amt
+		head_rot = -0.14 * w_amt
+		wf_rot = 0.46 * w_amt + sin(t * 28.0) * 0.08
+		wb_rot = 0.36 * w_amt - sin(t * 28.0) * 0.06
+		wf_sy = 1.02
+	elif is_atk:
+		body_x = 28.0
+		body_y = -170.0
+		body_rot = 0.20
+		head_rot = -0.10
+		wf_rot = -0.36
+		wb_rot = -0.22
+		wf_sy = 0.84
+	elif weakened:
+		body_y = -126.0 + sin(t * 4.5) * 4.0
+		body_rot = 0.15
+		head_rot = 0.18
+		wf_rot = -0.22 + sin(t * 5.0) * 0.08
+		wb_rot = 0.28
+		wf_sy = 0.76
+
+	if is_hit and not is_dead:
+		body_x -= 16.0 * h_amt
+		body_rot -= 0.18 * h_amt
+		wf_rot += 0.26 * h_amt
+
+	var body_xf := _xf(Vector2(body_x, body_y), body_rot)
+	var wf_far := body_xf * _xf(Vector2(36.0, -34.0), wf_rot - 0.14, Vector2(0.94, wf_sy * 0.92))
+	var wb_far := body_xf * _xf(Vector2(26.0, -22.0), wb_rot - 0.10, Vector2(0.90, wf_sy * 0.90))
+	var wb_near := body_xf * _xf(Vector2(6.0, -14.0), wb_rot, Vector2(1.0, wf_sy))
+	var head_xf := body_xf * _xf(Vector2(56.0, -28.0), head_rot)
+	var wf_near := body_xf * _xf(Vector2(16.0, -24.0), wf_rot, Vector2(1.0, wf_sy))
+
+	if not is_dead and (is_wind or clone_active or weakened or elite):
+		var aura_c := Color("6ef8ff") if weakened else Color("d892ff")
+		var aura_a := 0.62 if (is_wind or weakened) else 0.42
+		_draw_vfx_glow(c, root_xf, body_xf, Vector2(-10.0, -14.0), 148.0, aura_c, aura_a)
+
+	# Wing PNGs have hinges on left-bottom (wing_f) and left-top (wing_b); negative X scale
+	# cleanly anchors hinges to thorax while sweeping stained-glass wings majestically backward.
+	_draw_part(c, root_xf, wb_far, "chronomoth", "wing_b", Vector2(22.0, 42.0), Vector2(-0.68, 0.68), tint * FAR_TINT)
+	_draw_part(c, root_xf, wf_far, "chronomoth", "wing_f", Vector2(20.0, 234.0), Vector2(-0.76, 0.76), tint * MID_FAR_TINT)
+	_draw_part(c, root_xf, body_xf, "chronomoth", "body", Vector2(185.0, 118.0), Vector2(0.76, 0.76), tint)
+	_draw_part(c, root_xf, head_xf, "chronomoth", "head", Vector2(82.0, 226.0), Vector2(0.62, 0.62), tint)
+	_draw_part(c, root_xf, wb_near, "chronomoth", "wing_b", Vector2(22.0, 42.0), Vector2(-0.74, 0.74), tint)
+	_draw_part(c, root_xf, wf_near, "chronomoth", "wing_f", Vector2(20.0, 234.0), Vector2(-0.82, 0.82), tint)
+
+	if not is_dead and (is_wind or clone_active):
+		var shimmer := 0.5 + 0.5 * sin(t * 14.0)
+		var ga := (0.50 + 0.42 * w_amt) if is_wind else (0.32 + 0.20 * shimmer)
+		_draw_vfx_glow(c, root_xf, head_xf, Vector2(42.0, -34.0), 48.0 + 18.0 * w_amt, Color("ffd86e"), ga)
+		_draw_vfx_glow(c, root_xf, wf_near, Vector2(-132.0, -96.0), 64.0, Color("c482ff"), ga * 0.72)
+
+
+static func _draw_arachnid(
+		c: CanvasItem, root_xf: Transform2D, t: float,
+		is_move: bool, is_wind: bool, is_atk: bool, is_hit: bool, is_dead: bool,
+		w_amt: float, tremble: float, h_amt: float, tint: Color, elite: bool,
+		meta: Dictionary) -> void:
+	var weakened := bool(meta.get("weakened", false))
+	var pylons_alive := 0 if is_dead else int(meta.get("pylons_alive", 3))
+	var pylon_hp_var: Variant = meta.get("pylon_hp", null)
+	var cyc := t * (10.5 if is_move else 2.8)
+	var sw := sin(cyc)
+	var body_x := 0.0
+	var body_y := -162.0 + (-absf(sw) * 5.0 if is_move else sw * 2.5)
+	var body_rot := sw * 0.03
+	var head_rot := -sw * 0.04
+	var leg_sw := sw * (0.20 if is_move else 0.03)
+	var buckle := 0.0
+
+	if is_dead:
+		# Strict 1:1 full-size powered-down slumped chassis on cavern floor (y = 0)
+		body_y = -110.0
+		body_rot = 0.07
+		head_rot = 0.14
+		leg_sw = 0.0
+		buckle = 0.44
+	elif is_wind:
+		body_x = -18.0 * w_amt + tremble * 0.6
+		body_y = -162.0 - 24.0 * w_amt
+		body_rot = -0.18 * w_amt
+		head_rot = -0.18 * w_amt
+		leg_sw = -0.16 * w_amt + tremble * 0.015
+		buckle = -0.14 * w_amt
+	elif is_atk:
+		body_x = 24.0
+		body_y = -152.0
+		body_rot = 0.14
+		head_rot = 0.16
+		leg_sw = 0.18
+		buckle = 0.10
+	elif weakened:
+		body_y = -132.0 + sin(t * 4.2) * 3.0
+		body_rot = 0.06
+		head_rot = 0.14
+		leg_sw = 0.0
+		buckle = 0.24
+
+	if is_hit and not is_dead:
+		body_x -= 14.0 * h_amt
+		body_rot -= 0.12 * h_amt
+		head_rot -= 0.16 * h_amt
+
+	var body_xf := _xf(Vector2(body_x, body_y), body_rot)
+	var l_rf := body_xf * _xf(Vector2(-44.0, 12.0), -leg_sw * 0.8 + buckle * 0.90)
+	var l_ff := body_xf * _xf(Vector2(48.0, 14.0), leg_sw * 0.8 - buckle * 0.90)
+	var l_rm := body_xf * _xf(Vector2(-14.0, 16.0), leg_sw * 0.6 + buckle * 0.80)
+	var l_fm := body_xf * _xf(Vector2(18.0, 16.0), -leg_sw * 0.6 - buckle * 0.80)
+	var l_rn := body_xf * _xf(Vector2(-30.0, 18.0), -leg_sw + buckle)
+	var l_fn := body_xf * _xf(Vector2(34.0, 18.0), leg_sw - buckle)
+	var head_xf := body_xf * _xf(Vector2(74.0, 8.0), head_rot)
+
+	_draw_part(c, root_xf, l_rf, "arachnid", "leg_b", Vector2(32.0, 48.0), Vector2(-0.76, 0.78), tint * FAR_TINT)
+	_draw_part(c, root_xf, l_ff, "arachnid", "leg_b", Vector2(32.0, 48.0), Vector2(0.76, 0.78), tint * FAR_TINT)
+	_draw_part(c, root_xf, l_rm, "arachnid", "leg_b", Vector2(32.0, 48.0), Vector2(-0.72, 0.76), tint * MID_FAR_TINT)
+	_draw_part(c, root_xf, l_fm, "arachnid", "leg_b", Vector2(32.0, 48.0), Vector2(0.72, 0.76), tint * MID_FAR_TINT)
+	_draw_part(c, root_xf, body_xf, "arachnid", "body", Vector2(204.0, 128.0), Vector2(0.74, 0.74), tint)
+	_draw_part(c, root_xf, head_xf, "arachnid", "head", Vector2(38.0, 92.0), Vector2(0.66, 0.66), tint)
+	_draw_part(c, root_xf, l_rn, "arachnid", "leg_f", Vector2(36.0, 94.0), Vector2(-0.84, 0.86), tint)
+	_draw_part(c, root_xf, l_fn, "arachnid", "leg_f", Vector2(36.0, 94.0), Vector2(0.84, 0.86), tint)
+
+	if not is_dead:
+		var core_a := 0.74 if weakened else (0.55 + 0.35 * w_amt if is_wind else 0.44 + 0.14 * sin(t * 7.0))
+		var core_c := Color("ffcf5c") if weakened else Color("68ecff")
+		_draw_vfx_glow(c, root_xf, body_xf, Vector2(-54.0, 12.0), 74.0 if weakened else 56.0, core_c, core_a)
+		if pylons_alive > 0:
+			var core_rig: Vector2 = body_xf * Vector2(-42.0, 4.0)
+			var arc_tint := Color(1.0, 1.0, 1.0, 0.84 + 0.14 * sin(t * 18.0))
+			for slot_idx in 3:
+				var slot_alive := false
+				if pylon_hp_var is Array and slot_idx < pylon_hp_var.size():
+					slot_alive = int(pylon_hp_var[slot_idx]) > 0
+				else:
+					slot_alive = slot_idx < pylons_alive
+				if not slot_alive:
+					continue
+				var ppos := arachnid_pylon_rig_pos(t, slot_idx, Vector2(body_x, body_y))
+				_draw_vfx_seg(c, root_xf, core_rig, ppos, TEX_ARC_SEG, 30.0 + 8.0 * w_amt, arc_tint)
+				_draw_vfx_glow(c, root_xf, Transform2D.IDENTITY, ppos, 58.0, Color("72f2ff"), 0.52)
+				_draw_part(c, root_xf, _xf(ppos, t * 1.1 + float(slot_idx) * 2.1), "arachnid", "pylon", Vector2(132.0, 124.0), Vector2(0.32, 0.32), tint)
+		if is_wind or elite:
+			_draw_vfx_glow(c, root_xf, head_xf, Vector2(96.0, -8.0), 42.0 + 18.0 * w_amt, Color("7ef6ff"), 0.48 + 0.46 * w_amt)
+

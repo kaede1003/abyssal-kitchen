@@ -5,8 +5,8 @@ const IDS:=["rescue","tune","fossil","pollinate","forge","jet","cargo","lens"]
 const TITLES:=["迷路的灯雀","听潮古钟","琥珀鱼龙","月翼传粉","熔心铸印","浮空籽","易碎的冰卵","星镜残片"]
 const DEPTHS:=[28,56,92,134,184,238,294,344]
 const WINCHES:=[10,-40,60,-60,0,100,-100,120]
-const PRIZE:=["cap","crystal","relic","spice","chip","eel","relic","chip"]
-const AMOUNT:=[2,2,1,3,1,3,1,2]
+const PRIZE:=["cap","crystal","crystal","spice","chip","eel","relic","chip"]
+const AMOUNT:=[2,2,2,3,1,3,1,2]
 const CLUES:=[
 	"护送灯雀回井口，途中别直接返航。",
 	"激活周边三座潮音机关印，点亮古钟共鸣。",

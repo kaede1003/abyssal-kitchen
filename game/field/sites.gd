@@ -7,6 +7,7 @@ const District=preload("res://game/field/district_sites.gd")
 const Layout=preload("res://game/field/site_map.gd")
 const Art=preload("res://game/field/ruin_art.gd")
 const Planet=preload("res://game/field/planet_sites.gd")
+const Strata=preload("res://game/core/strata.gd")
 const TILE:=20
 const MID:=Vector2(10,10)
 const RANGE:=42.0
@@ -239,7 +240,20 @@ func mined(dive,cell:Vector2i,_blast:bool) -> void:
 		return
 	if room.state.broken.has(part.key):return
 	room.state.broken[part.key]=true
-	var cargo:Array=["spice","cap","cap","eel"] if part.kind=="pot" else ["ore","chip","spice","crystal"]
+	var cargo:Array
+	if dive.cave.continental:
+		var dm:=Game.depth_meters(room.chest.y)
+		var sid:=Strata.stratum_for_depth(dm)
+		if part.kind=="pot":
+			if sid==1:cargo=["cap","cap","cap","spice" if dm>=120 else "cap"]
+			else:cargo=["spice","cap","cap","eel"]
+		else:
+			if sid==1:cargo=["stone","ore","stone","ore"]
+			elif sid==2:cargo=["ore","crystal","spice","ore"]
+			elif sid==3:cargo=["ore","chip","crystal","crystal"]
+			else:cargo=["chip","chip","crystal","crystal"]
+	else:
+		cargo=["spice","cap","cap","eel"] if part.kind=="pot" else ["ore","chip","spice","crystal"]
 	dive.award(cargo[room.culture],1,dive.center_of(cell))
 	_pulse(dive,cell,GOLD,"pickup")
 	if room.micro:
@@ -252,10 +266,29 @@ func _loot(dive,room:Dictionary) -> void:
 	var p:Vector2=dive.center_of(room.chest)
 	if dive.has_method("issue_ammo"):dive.issue_ammo("chest",p)
 	if dive.has_method("issue_gem"):dive.issue_gem(room.chest,room.culture)
-	var cargo:String=["chip","relic","crystal","ore"][room.culture]
+	var cargo:String
+	var bonus:String=""
+	if dive.cave.continental:
+		var dm:=Game.depth_meters(room.chest.y)
+		var sid:=Strata.stratum_for_depth(dm)
+		if sid==1:
+			cargo="ore"
+			if not room.micro:bonus="crystal" if dm>=220 else "stone"
+		elif sid==2:
+			cargo="crystal"
+			if not room.micro:bonus="ore"
+		elif sid==3:
+			cargo="chip"
+			if not room.micro:bonus="crystal"
+		else:
+			cargo=["chip","relic","crystal","chip"][room.culture]
+			if not room.micro:bonus="relic" if cargo!="relic" else "chip"
+	else:
+		cargo=["chip","relic","crystal","ore"][room.culture]
+		if not room.micro:bonus="relic" if cargo!="relic" else "crystal"
 	dive.award(cargo,1,p)
-	if not room.micro:
-		dive.award("relic" if cargo!="relic" else "crystal",1,p)
+	if not bonus.is_empty():
+		dive.award(bonus,1,p)
 	var game=dive.get_node_or_null("/root/Game")
 	if game and game.has_method("record_ruin"):
 		game.call("record_ruin",room.id)

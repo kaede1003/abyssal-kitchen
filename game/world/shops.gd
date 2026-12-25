@@ -2,7 +2,7 @@ extends RefCounted
 ## Permanent ledges host supply lockers and returning local merchants.
 ## Stock and the once-per-day ledger follow each planet's world snapshot.
 const NAMES := ["井道补给机","露芽药铺","冰泉冷柜","钳匠工坊","星铃商队","旧舰密库","神秘商人"]
-const NESTS := [Vector2i(12,11),Vector2i(-34,24),Vector2i(43,41),Vector2i(-63,59),Vector2i(62,86),Vector2i(-71,119),Vector2i(24,32)]
+const NESTS := [Vector2i(24,28), Vector2i(-42,44), Vector2i(48,86), Vector2i(-64,116), Vector2i(66,176), Vector2i(-74,216), Vector2i(58,264)]
 const VEND := [0,2,5]
 var sites:Array=[]
 var current:Dictionary={}

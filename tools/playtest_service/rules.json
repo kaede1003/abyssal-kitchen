@@ -1098,6 +1098,237 @@
       "must_contain": "Hub_life_support",
       "regex_must_not_contain": "点击进入|点击前往工坊整备|\"Hub_district\"",
       "fix_pattern": "redesign_explore_hub_zero_duplicates_no_web_copy"
+    },
+    {
+      "id": "R087",
+      "category": "exploit",
+      "screen": "expedition",
+      "title": "死亡遗失包防双创、丢弃/拾取防死后触发且立即同步存档（防物品复制）",
+      "source": "round8_full_audit",
+      "check_type": "code_pattern",
+      "file": "game/world/expedition.gd",
+      "must_contain": "items.duplicate()",
+      "regex_must_contain": "(?s)func _die\\(\\) -> void:\\s*if finished or card == \"death\":",
+      "related_files": [
+        "game/core/game.gd"
+      ],
+      "fix_pattern": "guard_die_drop_cache_and_sync_save_atomically"
+    },
+    {
+      "id": "R088",
+      "category": "exploit",
+      "screen": "gems",
+      "title": "Gems.sold_today 联合检查地表商队与地下商店，防止跨店绕过每日限购 1 颗宝石",
+      "source": "round8_full_audit",
+      "check_type": "code_pattern",
+      "file": "game/world/gems.gd",
+      "must_contain": "state.get(\"surface\"",
+      "regex_must_contain": "(?s)(?=.*shops)(?=.*surface)",
+      "fix_pattern": "cross_check_surface_and_underground_daily_gem_limit"
+    },
+    {
+      "id": "R089",
+      "category": "exploit",
+      "screen": "gem_strike",
+      "title": "blast_dynamite 爆破宝石遵守 field_kit.allows 深度抗压上限",
+      "source": "round8_full_audit",
+      "check_type": "code_pattern",
+      "file": "game/world/gem_strike.gd",
+      "regex_must_contain": "field_kit\\.allows\\(d,\\s*cell,\\s*true\\)",
+      "fix_pattern": "enforce_field_kit_depth_cap_in_blast_dynamite"
+    },
+    {
+      "id": "R090",
+      "category": "balance",
+      "screen": "bazaar",
+      "title": "商店材料分层解锁、地表 1.50x 溢价与收紧配额，遗物禁售且神秘商人位于 S4(>=1200m)",
+      "source": "round8_full_audit",
+      "check_type": "code_pattern",
+      "file": "game/world/bazaar.gd",
+      "must_contain": "SURFACE_QUOTAS",
+      "regex_must_contain": "(?s)(?=.*material_unlocked)(?=.*1\\.50)",
+      "related_files": [
+        "game/world/shops.gd",
+        "game/world/surface_world.gd"
+      ],
+      "fix_pattern": "stratum_gate_shop_materials_markup_and_quiet_merchant_days"
+    },
+    {
+      "id": "R091",
+      "category": "balance",
+      "screen": "sites",
+      "title": "浅层遗迹按深度封堵 chip/relic 泄漏，S2 化石事件产出蓝晶，背包/护甲 Lv3 需蓝晶",
+      "source": "round8_full_audit",
+      "check_type": "code_pattern",
+      "file": "game/field/sites.gd",
+      "must_contain": "Strata.stratum_for_depth",
+      "related_files": [
+        "game/world/depth_events.gd",
+        "game/core/catalog.gd"
+      ],
+      "fix_pattern": "depth_gate_ruin_loot_and_align_lv3_gear_crystal"
+    },
+    {
+      "id": "R092",
+      "category": "ux",
+      "screen": "outfit",
+      "title": "垂直下挖触及抗压罩/绳长门槛时明确提示东西横探本层百分比解锁",
+      "source": "round8_full_audit",
+      "check_type": "code_pattern",
+      "file": "game/core/outfit.gd",
+      "must_contain": "请东西横探 S%d 至 %d%%",
+      "related_files": [
+        "game/world/expedition.gd"
+      ],
+      "fix_pattern": "explain_vertical_pressure_and_rope_thresholds_with_live_pct"
+    },
+    {
+      "id": "R093",
+      "category": "world",
+      "screen": "caverns",
+      "title": "故事模式大陆洞穴尺寸扩展为 Vector2i(401, 400)（1,000m 水平宽幅 × 2,000m 深）",
+      "source": "v032_expansion",
+      "check_type": "code_pattern",
+      "file": "game/world/caverns.gd",
+      "must_contain": "return Vector2i(401, 400)",
+      "regex_must_contain": "(?s)(?=.*func width_meters)(?=.*HORIZONTAL_METERS_PER_TILE\\s*:=\\s*2\\.5)",
+      "must_not_contain": "Vector2i(353, 400)",
+      "fix_pattern": "expand_continental_story_map_to_401x400_1000m_width"
+    },
+    {
+      "id": "R094",
+      "category": "gameplay",
+      "screen": "stratum_relays",
+      "title": "15 处地层锚点中继接入 dive.rope.reanchor() 且零程序几何绘制（draw_rect/draw_circle）",
+      "source": "v032_expansion",
+      "check_type": "code_pattern",
+      "file": "game/world/stratum_relays.gd",
+      "must_contain": "dive.rope.reanchor(",
+      "regex_must_contain": "(?s)(?=.*relay_dormant\\.png)(?=.*relay_active\\.png)(?=.*\"s5_e\")",
+      "regex_must_not_contain": "\\bdraw_(rect|circle|polygon|colored_polygon|arc|line)\\s*\\(",
+      "related_files": [
+        "game/world/dive_tether.gd",
+        "game/screen/camp.gd"
+      ],
+      "fix_pattern": "wire_15_stratum_relays_with_local_reanchor_and_formal_png"
+    },
+    {
+      "id": "R095",
+      "category": "art",
+      "screen": "stratum_mechanics",
+      "title": "S1–S5 地层机关与外观调度（stratum_mechanics 及 s1..s5）零程序几何绘制调用",
+      "source": "v032_expansion",
+      "check_type": "code_pattern",
+      "file": "game/world/stratum_mechanics.gd",
+      "files": [
+        "game/world/stratum_mechanics.gd",
+        "game/world/s1_biolum.gd",
+        "game/world/s2_tides.gd",
+        "game/world/s3_acoustics.gd",
+        "game/world/s4_magrail.gd",
+        "game/world/s5_sanctum.gd"
+      ],
+      "regex_must_not_contain": "\\bdraw_(rect|circle|polygon|colored_polygon|arc|line)\\s*\\(",
+      "file_checks": [
+        {
+          "file": "game/world/stratum_mechanics.gd",
+          "regex_must_contain": "(?s)(?=.*s1_biolum\\.gd)(?=.*s2_tides\\.gd)(?=.*s3_acoustics\\.gd)(?=.*s4_magrail\\.gd)(?=.*s5_sanctum\\.gd)"
+        }
+      ],
+      "fix_pattern": "enforce_zero_procedural_draw_across_all_stratum_mechanics"
+    },
+    {
+      "id": "R096",
+      "category": "animation",
+      "screen": "monster_live2d",
+      "title": "MonsterLive2D 注册全部 4 种新增地层区域首领骨骼（tortoise/jelly/chronomoth/arachnid）",
+      "source": "v032_expansion",
+      "check_type": "code_pattern",
+      "file": "game/art/monster_live2d.gd",
+      "must_contain": "MIDBOSS_KINDS := [\"tortoise\", \"jelly\", \"chronomoth\", \"arachnid\"]",
+      "regex_must_contain": "(?s)(?=.*\"tortoise\":\\s*72\\.0)(?=.*\"jelly\":\\s*78\\.0)(?=.*\"chronomoth\":\\s*76\\.0)(?=.*\"arachnid\":\\s*84\\.0)",
+      "related_files": [
+        "game/world/stratum_midbosses.gd"
+      ],
+      "fix_pattern": "register_4_new_stratum_midboss_live2d_rigs"
+    },
+    {
+      "id": "R097",
+      "category": "logic",
+      "screen": "progression_catalog",
+      "title": "catalog.gd 与 commissions.gd 完整定义 15 条主线委托、15 道地层料理与 5 级大师装备",
+      "source": "v032_expansion",
+      "check_type": "code_pattern",
+      "file": "game/core/catalog.gd",
+      "regex_must_contain": "(?s)(?=.*\"moss_salad\")(?=.*\"spore_chowder\")(?=.*\"tide_sashimi\")(?=.*\"pearl_stew\")(?=.*\"crystal_skewers\")(?=.*\"amber_broth\")(?=.*\"magma_steak\")(?=.*\"volt_noodles\")(?=.*\"starlight_souffle\")(?=.*\"abyssal_banquet\")(?=.*\"rope\":\\[24,42,62,84,112\\])(?=.*\"story_s5_banquet\")",
+      "file_checks": [
+        {
+          "file": "game/core/commissions.gd",
+          "regex_must_contain": "(?s)(?=.*\"story_s1_lightroot\")(?=.*\"story_s1_survey\")(?=.*\"story_rope_lv2\")(?=.*\"story_s2_sluice\")(?=.*\"story_s2_caverns\")(?=.*\"story_rope_lv3\")(?=.*\"story_s3_prism\")(?=.*\"story_s3_moth\")(?=.*\"story_rope_lv4\")(?=.*\"story_s4_magrail\")(?=.*\"story_s4_arachnid\")(?=.*\"story_s4_sanctum\")(?=.*\"story_s5_altars\")(?=.*\"story_s5_guardian\")(?=.*\"story_s5_banquet\")"
+        }
+      ],
+      "related_files": [
+        "game/core/commissions.gd",
+        "game/core/game.gd",
+        "game/core/storage.gd",
+        "game/food/dinner.gd"
+      ],
+      "fix_pattern": "expand_to_15_story_quests_15_stratum_dishes_and_lv5_master_gear"
+    },
+    {
+      "id": "R098",
+      "category": "ui",
+      "screen": "story_comic",
+      "title": "StoryComic 注册第 5 章（圣殿星锁）与第 6 章（星港告别盛宴）漫画画板与三格坐标",
+      "source": "v032_expansion",
+      "check_type": "code_pattern",
+      "file": "game/ui/story_comic.gd",
+      "must_contain": "ch5_sanctum_seals",
+      "regex_must_contain": "(?s)(?=.*ch5_sanctum_seals\\.png)(?=.*ch6_farewell_banquet\\.png)",
+      "related_files": [
+        "game/art/v23/comics/ch5_sanctum_seals.png",
+        "game/art/v23/comics/ch6_farewell_banquet.png"
+      ],
+      "fix_pattern": "register_ch5_and_ch6_story_comic_chapters"
+    },
+    {
+      "id": "R099",
+      "category": "stability",
+      "screen": "drill_impact",
+      "title": "drill_impact.gd 采用正式手绘 V23_SPARKS/V23_SMOKES 且彻底消除 draw_colored_polygon 三角剖分崩溃",
+      "source": "v032_expansion",
+      "check_type": "code_pattern",
+      "file": "game/world/drill_impact.gd",
+      "must_contain": "V23_SPARKS",
+      "regex_must_contain": "(?s)(?=.*V23_SPARKS)(?=.*V23_SMOKES)(?=.*drill_spark_0\\.png)(?=.*smoke_0\\.png)",
+      "must_not_contain": "draw_colored_polygon",
+      "fix_pattern": "replace_drill_impact_polygon_flakes_with_v23_spark_smoke_sprites"
+    },
+    {
+      "id": "R100",
+      "category": "balance",
+      "screen": "progression_leaks",
+      "title": "commissions.gd、districts.gd、crosscut.gd 严禁在 S1–S2 阶段过早流出模组(chip)或遗物(relic)",
+      "source": "v032_expansion",
+      "check_type": "code_pattern",
+      "file": "game/core/commissions.gd",
+      "regex_must_not_contain": "\"event/(rescue|tune|fossil|pollinate)\"[^\\n]*\"(chip|relic)\"|\"hunt/ram\"[^\\n]*\"(chip|relic)\"|\"dish/(dawn|shell)\"[^\\n]*\"(chip|relic)\"",
+      "file_checks": [
+        {
+          "file": "game/core/crosscut.gd",
+          "must_contain": "if band<7:return {\"crystal\":2,\"ore\":2 if band<3 else 3}"
+        },
+        {
+          "file": "game/core/districts.gd",
+          "must_contain": "if old<2 and scan.tier>=2:rewards[\"crystal\"]=2",
+          "must_not_contain": "if old<2 and scan.tier>=2:rewards[\"chip\"]=2"
+        }
+      ],
+      "related_files": [
+        "game/core/districts.gd",
+        "game/core/crosscut.gd"
+      ],
+      "fix_pattern": "plug_early_s1_s2_chip_and_relic_progression_leaks"
     }
   ]
 }

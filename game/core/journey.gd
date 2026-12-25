@@ -171,6 +171,9 @@ static func known_key(key:String)->bool:
 		"law":return id in ["0","1","2","3","4","5"]
 		"dish":return id in preload("res://game/core/deep_chef.gd").IDS
 		"elite":return key in ELITES
+		"midboss":return id in ["tortoise","jelly","chronomoth","arachnid"]
+		"relay":return id in ["s1_w","s1_c","s1_e","s2_w","s2_c","s2_e","s3_w","s3_c","s3_e","s4_w","s4_c","s4_e","s5_w","s5_c","s5_e"]
+		"mech":return id in ["s1_lightroot","s2_sluice","s3_prism","s4_magrail","s5_altars"]
 		"harvest":return id in ["pearls","antitoxin","cinder"]
 		"guardian","ruin":
 			var n:=int(id.substr(1))

@@ -4,7 +4,9 @@ extends RefCounted
 const Karst = preload("res://game/world/karst.gd")
 const Laws=preload("res://game/world/planet_laws.gd")
 const Habitats = preload("res://game/world/habitats.gd")
+const StratumRelays = preload("res://game/world/stratum_relays.gd")
 var elites: Array[Vector2i]
+var relay_cells: Array[Vector2i] = []
 const FLUIDS := ["water", "swamp", "lava"]
 const MARKER := "natural_shelf"
 const SAMPLE := ["", "cap", "ore", "stone", "spice", "eel", "eel", "cap", "crystal",
@@ -51,6 +53,11 @@ func _init(field, sites: Array[Vector2i]) -> void:
 	_reserved.append(Rect2i(-8,1,18,14))
 	for p in points + elites:
 		_reserved.append(Rect2i(p-Vector2i(10,5),Vector2i(21,9)))
+	relay_cells.clear()
+	for spec in StratumRelays.SITES:
+		var rp: Vector2i = StratumRelays.resolved_cell(spec, half, depth)
+		relay_cells.append(rp)
+		_reserved.append(Rect2i(rp - Vector2i(3, 4), Vector2i(7, 7)))
 	_reserved.append(layout.chart.bog.grow(2))
 	_plan_halls()
 
@@ -584,6 +591,37 @@ func _drain_edges(cave) -> void:
 			grid[i] = "rock"
 
 
+func _relay_alcoves(cave) -> void:
+	# Carve dry, flat 5x4 sanctuary pockets with solid rock floors at all 15
+	# underground anchor relay coordinates so relays are never buried or over lava.
+	for p: Vector2i in relay_cells:
+		if absi(p.x) >= half - 3 or p.y < 5 or p.y >= depth - 3 or _vault(p):
+			continue
+		for x in range(p.x - 3, p.x + 4):
+			if absi(x) >= half:
+				continue
+			for y in range(p.y - 4, p.y + 3):
+				if y >= 2 and y < depth and cave.tile(x, y) in FLUIDS:
+					cave._put(x, y, "rock")
+		for x in range(p.x - 2, p.x + 3):
+			for y in range(p.y - 3, p.y + 1):
+				_bypass(cave, x, y)
+		for x in range(p.x - 3, p.x + 4):
+			if absi(x) >= half:
+				continue
+			var f1: String = cave.tile(x, p.y + 1)
+			if f1 != "bedrock" and f1 != "gate" and not f1.begins_with("site_"):
+				cave._put(x, p.y + 1, "rock")
+			if p.y + 2 < depth and not cave.solid(x, p.y + 2):
+				cave._put(x, p.y + 2, "rock")
+		for side: int in [-1, 1]:
+			var sx := p.x + side * 3
+			var outer := p.x + side * 4
+			if absi(sx) < half - 1 and cave.tile(outer, p.y) not in FLUIDS and cave.tile(outer, p.y - 1) not in FLUIDS:
+				_bypass(cave, sx, p.y)
+				_bypass(cave, sx, p.y - 1)
+
+
 func connect_routes(cave) -> void:
 	_open_halls(cave)
 	_gallery(cave)
@@ -594,6 +632,7 @@ func connect_routes(cave) -> void:
 	for i in points.size():
 		_alcove(cave,points[i],false,["eel","chip","spice"][i])
 	_bog(cave)
+	_relay_alcoves(cave)
 
 
 func stock(cave) -> void:
@@ -623,6 +662,9 @@ func _safe_spawn(cave, p: Vector2i, occupied: Array[Vector2i]) -> bool:
 			return false
 	for target in points:
 		if p.distance_squared_to(target)<9:
+			return false
+	for rp: Vector2i in relay_cells:
+		if absi(rp.x - p.x) <= 3 and absi(rp.y - p.y) <= 3:
 			return false
 	var min_sep := 4 if p.y >= 95 else (5 if p.y >= 55 else 8)
 	for other in occupied:

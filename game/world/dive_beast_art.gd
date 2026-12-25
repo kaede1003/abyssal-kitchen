@@ -116,6 +116,21 @@ static func paint(squad, c: CanvasItem, feet: Vector2, t: float, m: Dictionary, 
 	var vfx_scale := h / 34.0
 	if m.kind == "mole":
 		_mole(c, feet, t, m, action)
+	elif m.kind in MonsterLive2D.MIDBOSS_KINDS:
+		var seed := fposmod(float(m.home.x) * 0.13 + float(m.home.y) * 0.07, TAU)
+		var windup := _windup_u(m, action)
+		var hit_u := clampf(float(m.get("hurt", 0.0)) / 0.15, 0.0, 1.0)
+		var act := _act_for(m, action, hit_u)
+		MonsterLive2D.draw_monster(c, m.kind, feet, h, int(m.facing), act, t, seed, windup, hit_u, Color.WHITE, is_elite, m)
+		if float(m.get("stun", 0.0)) > 0.0:
+			var sc := h / float(MonsterLive2D.RIG_HEIGHT[m.kind])
+			var xf := Transform2D(0.0, Vector2(sc, sc), 0.0, feet)
+			for i in 3:
+				var phi := t * 5.2 + float(i) * TAU / 3.0
+				var sp := Vector2(cos(phi) * 76.0, -float(MonsterLive2D.RIG_HEIGHT[m.kind]) * 0.94 + sin(phi) * 18.0)
+				MonsterLive2D._draw_vfx_glow(c, xf, Transform2D.IDENTITY, sp, 26.0, HOT, 0.78)
+			c.draw_set_transform_matrix(Transform2D.IDENTITY)
+		return
 	else:
 		var seed := fposmod(float(m.home.x) * 0.13 + float(m.home.y) * 0.07, TAU)
 		var windup := _windup_u(m, action)
@@ -128,7 +143,7 @@ static func paint(squad, c: CanvasItem, feet: Vector2, t: float, m: Dictionary, 
 			draw_feet.y += 4.0 - roundf(sin(t * 7.0 + m.home.x) * 2.0)
 			draw_t = sin(t * 7.0) * 0.02
 			act = "idle"
-		MonsterLive2D.draw_monster(c, m.kind, draw_feet, h, int(m.facing), act, draw_t, seed, windup, hit_u, Color.WHITE, is_elite)
+		MonsterLive2D.draw_monster(c, m.kind, draw_feet, h, int(m.facing), act, draw_t, seed, windup, hit_u, Color.WHITE, is_elite, m)
 		if m.kind == "golem":
 			_heat(c, feet, t, m, vfx_scale)
 		if m.exposed > 0.0 and m.kind in ["crab", "bat"]:

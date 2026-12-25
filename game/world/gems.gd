@@ -278,12 +278,26 @@ static func unlocked(state: Dictionary, id: String) -> bool:
 
 static func sold_today(state: Dictionary) -> bool:
 	_ensure()
-	for shop in state.world.get("shops", {}).get("sites", []):
-		if shop.day != state.day:
+	var today := int(state.get("day", 0))
+	var world: Variant = state.get("world", {})
+	var shops_node: Variant = world.get("shops", {}) if world is Dictionary else {}
+	var surface: Variant = state.get("surface", {})
+	var groups := [
+		shops_node.get("sites", []) if shops_node is Dictionary else [],
+		surface.get("shops", []) if surface is Dictionary else [],
+	]
+	for group in groups:
+		if not group is Array:
 			continue
-		for gem in shop.sold:
-			if gem in IDS and shop.sold[gem] > 0:
-				return true
+		for shop in group:
+			if not shop is Dictionary or int(shop.get("day", -1)) != today:
+				continue
+			var sold: Variant = shop.get("sold", {})
+			if not sold is Dictionary:
+				continue
+			for gem in sold:
+				if gem in IDS and int(sold[gem]) > 0:
+					return true
 	return false
 
 

@@ -210,8 +210,10 @@ static func supper_preview(s:Dictionary,r:Dictionary,local_haul:bool)->Dictionar
 	var key:=str(w.district)
 	var old:=int(w.atlas.stars.get(key,0))
 	var rewards:={}
-	if old<2 and scan.tier>=2:rewards["chip"]=2
-	if old<3 and scan.tier>=3:rewards["carapace"]=1
+	if old<2 and scan.tier>=2:rewards["crystal"]=2
+	if old<3 and scan.tier>=3:
+		rewards["carapace"]=1
+		if int(s.get("stats",{}).get("deepest",0))>=140:rewards["chip"]=1
 	return {"scan":scan,"fresh":fresh,"key":key,"previous":old,"upgraded":scan.tier>old,"rewards":rewards}
 
 

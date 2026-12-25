@@ -247,7 +247,7 @@ func _lock_reason(id: String) -> String:
 
 
 func _raw_at(index: int, level: int) -> float:
-	var lv := clampi(level, 1, 4)
+	var lv := clampi(level, 1, 5)
 	if index == 2:
 		return float(Game.depth_meters(Game.rope_range(lv)))
 	return Game.gear_value(_attribute(index), lv)
@@ -1058,16 +1058,17 @@ func _draw_right_panel() -> void:
 func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason: String, can_up: bool, sep_y: float) -> void:
 	var maxed := cost.is_empty()
 	var is_locked := not lock_reason.is_empty() and not maxed
+	var max_lv: int = Game.max_gear_level(id) if Game.has_method("max_gear_level") else 5
 	_txt(Vector2(912, sep_y + 28), "升级成长预览与解锁条件", 18, MINT, 286)
-	_txt(Vector2(1204, sep_y + 28), "LV %d / 4" % lv, 16, GOLD, 92, UI.RIGHT)
+	_txt(Vector2(1204, sep_y + 28), "LV %d / %d" % [lv, max_lv], 16, GOLD, 92, UI.RIGHT)
 
-	# 1. Stat Growth Progress Bar & 4-Tier Ladder (y=464..586)
+	# 1. Stat Growth Progress Bar & 5-Tier Ladder (y=464..586)
 	var growth_rect := Rect2(912, sep_y + 42.0, 384, 124)
 	draw_style_box(UI.box(Color("faf1dc"), Color("8b694099"), 9, 1), growth_rect)
 	var cur_raw := _raw_at(selected, lv)
-	var next_lv := mini(4, lv + 1)
+	var next_lv := mini(max_lv, lv + 1)
 	var next_raw := _raw_at(selected, next_lv)
-	var max_raw := maxf(0.01, _raw_at(selected, 4))
+	var max_raw := maxf(0.01, _raw_at(selected, max_lv))
 	var cur_ratio := clampf(cur_raw / max_raw, 0.0, 1.0)
 	var next_ratio := clampf(next_raw / max_raw, 0.0, 1.0)
 	_txt(Vector2(926, growth_rect.position.y + 26.0), TITLES[selected] + "成长", 15, FOG, 92)
@@ -1089,20 +1090,22 @@ func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason:
 	if next_ratio > cur_ratio:
 		draw_rect(Rect2(bar.position.x + 2.0, bar.position.y + 2.0, maxf(2.0, (bar.size.x - 4.0) * next_ratio), bar.size.y - 4.0), Color(MINT, 0.35))
 	draw_rect(Rect2(bar.position.x + 2.0, bar.position.y + 2.0, maxf(4.0, (bar.size.x - 4.0) * cur_ratio), bar.size.y - 4.0), Color("c47d1e") if maxed else Color("d88f2b"))
-	for tier in range(1, 4):
+	for tier in range(1, max_lv):
 		var tx := bar.position.x + 2.0 + (bar.size.x - 4.0) * clampf(_raw_at(selected, tier) / max_raw, 0.0, 1.0)
 		draw_line(Vector2(tx, bar.position.y + 1.0), Vector2(tx, bar.end.y - 1.0), Color("7d5830"), 1.5)
 
-	# 4-tier numeric comparison strip
-	for k in 4:
-		var cell := Rect2(924.0 + float(k) * 90.5, growth_rect.position.y + 64.0, 84.5, 48.0)
+	# Dynamic 4- or 5-tier numeric comparison strip
+	var strip_gap := 5.0
+	var cell_w := (360.0 - strip_gap * float(max_lv - 1)) / float(max_lv)
+	for k in max_lv:
+		var cell := Rect2(924.0 + float(k) * (cell_w + strip_gap), growth_rect.position.y + 64.0, cell_w, 48.0)
 		var is_cur := (k + 1) == lv
 		var is_nxt := (not maxed) and (k + 1) == next_lv
 		var cbg := Color("f3dfad") if is_cur else (Color("dff0ea") if is_nxt else Color("eee0be"))
 		var crim := GOLD if is_cur else (MINT if is_nxt else Color("9e805899"))
 		draw_style_box(UI.box(cbg, crim, 6, 1), cell)
-		_txt(Vector2(cell.position.x, cell.position.y + 19.0), "%d 级" % (k + 1), 13, GOLD if is_cur else (MINT if is_nxt else FOG), cell.size.x, UI.CENTER, self, false)
-		_txt(Vector2(cell.position.x, cell.position.y + 39.0), _value_at(selected, k + 1), 14, PAPER if (is_cur or is_nxt) else FOG, cell.size.x, UI.CENTER, self, false)
+		_txt(Vector2(cell.position.x, cell.position.y + 19.0), "%d 级" % (k + 1), 12 if max_lv >= 5 else 13, GOLD if is_cur else (MINT if is_nxt else FOG), cell.size.x, UI.CENTER, self, false)
+		_txt(Vector2(cell.position.x, cell.position.y + 39.0), _value_at(selected, k + 1), 13 if max_lv >= 5 else 14, PAPER if (is_cur or is_nxt) else FOG, cell.size.x, UI.CENTER, self, false)
 
 	# 2. Quest Unlock Gate / Local Craft Status Card (directly beneath growth_rect)
 	var gate_rect := Rect2(912, growth_rect.end.y + 12.0, 384, 96)
@@ -1115,7 +1118,7 @@ func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason:
 		draw_style_box(UI.box(Color("e2f1ea"), MINT, 9, 1), gate_rect)
 		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 74, 24), "已满级", MINT, 14)
 		_txt(Vector2(1008, gate_rect.position.y + 28.0), "工艺强化完成", 14, GOLD, 276, UI.RIGHT)
-		_draw_wrapped(Vector2(924, gate_rect.position.y + 56.0), "该核心装备已完成全部 4 级强化，各项参数达到巅峰。", 14, FOG, 360, 2, 20.0)
+		_draw_wrapped(Vector2(924, gate_rect.position.y + 56.0), "该核心装备已完成全部 %d 级强化，各项参数达到巅峰。" % max_lv, 14, FOG, 360, 2, 20.0)
 	else:
 		draw_style_box(UI.box(Color("faf1dc"), Color("16695e88"), 9, 1), gate_rect)
 		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 74, 24), "已解锁", MINT, 14)

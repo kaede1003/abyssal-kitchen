@@ -29,7 +29,7 @@ const TINT := {
 }
 const POWER := {
 	"blade": Catalog.ATTRS.blade, "pulse": Catalog.ATTRS.pulse,
-	"scatter":[5,8,11,15], "lance":[27,43,61,81], "arc":[11,17,25,34]
+	"scatter":[5,8,11,15,20], "lance":[27,43,61,81,106], "arc":[11,17,25,34,46]
 }
 const MODES := {"scatter":"爆星榴弹","pulse":"激光球","arc":"流光鞭"}
 const BASE := {
@@ -176,7 +176,7 @@ static func _alternate(gun:Dictionary)->void:
 static func profile(state: Dictionary, id: String="", tweaks: Dictionary={}, alternate:=false) -> Dictionary:
 	if id.is_empty():id=state.get("weapon","blade")
 	if id not in WEAPONS:id="blade"
-	var rank:=clampi(level(state,id),1,4)
+	var rank:=clampi(level(state,id),1,POWER[id].size())
 	var data:Dictionary=BASE[id].duplicate()
 	data.merge({"id":id,"level":rank,"power":POWER[id][rank-1],"count":1,"spread":0.0,
 		"pierce":0,"guard":0.0,"heal":0.0,"chain_distance":CHAIN_DISTANCE,"chain_scale":.70})

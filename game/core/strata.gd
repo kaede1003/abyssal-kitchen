@@ -9,14 +9,14 @@ const Caverns = preload("res://game/world/caverns.gd")
 const Districts = preload("res://game/core/districts.gd")
 
 const LAYERS := [
-	{"id": 1, "name": "表层荧苔层", "min_m": 0,    "max_m": 300,  "min_row": 1,   "max_row": 60,  "target_pct": 35, "band_tiles": 2200, "landmarks": ["event/rescue", "event/tune", "ruin/R001", "ruin/R002", "elite/26"], "story_quests": ["story_s1_survey", "story_rope_lv2"]},
-	{"id": 2, "name": "暗河潮窟层", "min_m": 300,  "max_m": 700,  "min_row": 60,  "max_row": 140, "target_pct": 40, "band_tiles": 3200, "landmarks": ["event/fossil", "event/pollinate", "ruin/R003", "ruin/R004", "ruin/R005", "elite/58"], "story_quests": ["story_s2_caverns", "story_rope_lv3"]},
-	{"id": 3, "name": "毒沼晶窟层", "min_m": 700,  "max_m": 1200, "min_row": 140, "max_row": 240, "target_pct": 42, "band_tiles": 3800, "landmarks": ["event/forge", "harvest/antitoxin", "ruin/R006", "ruin/R007", "ruin/R008", "ruin/R009", "elite/92"], "story_quests": ["story_rope_lv4"]},
-	{"id": 4, "name": "熔脊古械层", "min_m": 1200, "max_m": 1600, "min_row": 240, "max_row": 320, "target_pct": 42, "band_tiles": 3200, "landmarks": ["event/cargo", "event/lens", "ruin/R010", "ruin/R011", "ruin/R012"], "story_quests": ["story_s4_sanctum"]},
-	{"id": 5, "name": "圣殿裂隙层", "min_m": 1600, "max_m": 2000, "min_row": 320, "max_row": 400, "target_pct": 30, "band_tiles": 2000, "landmarks": ["boss"], "story_quests": []},
+	{"id": 1, "name": "表层荧苔层", "min_m": 0,    "max_m": 300,  "min_row": 1,   "max_row": 60,  "target_pct": 35, "band_tiles": 3400, "landmarks": ["event/rescue", "event/tune", "ruin/R001", "ruin/R002", "elite/26", "midboss/tortoise"], "story_quests": ["story_s1_lightroot", "story_s1_survey", "story_rope_lv2"]},
+	{"id": 2, "name": "暗河潮窟层", "min_m": 300,  "max_m": 700,  "min_row": 60,  "max_row": 140, "target_pct": 40, "band_tiles": 5000, "landmarks": ["event/fossil", "event/pollinate", "ruin/R003", "ruin/R004", "ruin/R005", "elite/58", "midboss/jelly"], "story_quests": ["story_s2_sluice", "story_s2_caverns", "story_rope_lv3"]},
+	{"id": 3, "name": "毒沼晶窟层", "min_m": 700,  "max_m": 1200, "min_row": 140, "max_row": 240, "target_pct": 42, "band_tiles": 6000, "landmarks": ["event/forge", "harvest/antitoxin", "ruin/R006", "ruin/R007", "ruin/R008", "ruin/R009", "elite/92", "midboss/chronomoth"], "story_quests": ["story_s3_prism", "story_s3_moth", "story_rope_lv4"]},
+	{"id": 4, "name": "熔脊古械层", "min_m": 1200, "max_m": 1600, "min_row": 240, "max_row": 320, "target_pct": 42, "band_tiles": 5000, "landmarks": ["event/cargo", "event/lens", "ruin/R010", "ruin/R011", "ruin/R012", "midboss/arachnid"], "story_quests": ["story_s4_magrail", "story_s4_arachnid", "story_s4_sanctum"]},
+	{"id": 5, "name": "圣殿裂隙层", "min_m": 1600, "max_m": 2000, "min_row": 320, "max_row": 400, "target_pct": 30, "band_tiles": 3200, "landmarks": ["boss"], "story_quests": ["story_s5_altars", "story_s5_guardian", "story_s5_banquet"]},
 ]
 
-const ACTIVE_HALF_SPAN := 115
+const ACTIVE_HALF_SPAN := 192
 const SHAFT_HALF_SPAN := 14
 const SHAFT_FOG_WEIGHT := 0.35
 const FOG_WEIGHT := 55.0
@@ -67,6 +67,12 @@ static func _has_landmark(s: Dictionary, key: String) -> bool:
 		"elite":
 			var el: Variant = world.get("elites", {})
 			return el is Dictionary and bool(el.get(id, false))
+		"midboss":
+			var mb: Variant = world.get("midbosses", {})
+			if mb is Dictionary and bool(mb.get(id, false)):
+				return true
+			var def: Variant = world.get("midboss_defeated", {})
+			return def is Dictionary and bool(def.get(id, false))
 		"harvest":
 			var sv: Variant = world.get("salvage", {})
 			return sv is Dictionary and sv.has(id)
@@ -141,7 +147,7 @@ static func _fog_ratio(layer: Dictionary, width: int, depth: int, half_width: in
 		var scale_r := float(depth) / 400.0
 		row_lo = clampi(roundi(float(layer.min_row) * scale_r), 1, depth)
 		row_hi = clampi(roundi(float(layer.max_row) * scale_r), row_lo, depth + 1)
-		band_tiles = maxf(1.0, float(layer.band_tiles) * (float(span_w) / 231.0) * scale_r)
+		band_tiles = maxf(1.0, float(layer.band_tiles) * (float(span_w) / float(ACTIVE_HALF_SPAN * 2 + 1)) * scale_r)
 
 	var shaft_lo := maxi(col_lo, -SHAFT_HALF_SPAN + half_width)
 	var shaft_hi_excl := mini(col_hi_excl, SHAFT_HALF_SPAN + half_width + 1)

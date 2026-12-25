@@ -64,16 +64,25 @@ var _art: RefCounted
 
 
 const CONTINENT_METERS_PER_TILE := 5
+const HORIZONTAL_METERS_PER_TILE := 2.5
 
 
 static func depth_meters(tile_y: int, is_continental: bool = true) -> int:
 	return tile_y * (CONTINENT_METERS_PER_TILE if is_continental else 1)
 
 
+static func horizontal_meters(tile_x: int) -> int:
+	return roundi(absf(float(tile_x)) * HORIZONTAL_METERS_PER_TILE)
+
+
+static func width_meters(tile_width: int) -> int:
+	return roundi(float(tile_width - 1) * HORIZONTAL_METERS_PER_TILE)
+
+
 static func dimensions(planet_seed: int, story: bool) -> Vector2i:
 	if story:
-		return Vector2i(353, 400)
-	return Vector2i(289 + 32 * posmod(hash(Vector2i(planet_seed, 2909)), 5),
+		return Vector2i(401, 400)
+	return Vector2i(321 + 20 * posmod(hash(Vector2i(planet_seed, 2909)), 5),
 		320 + 20 * posmod(hash(Vector2i(planet_seed, 4099)), 7))
 
 
@@ -81,7 +90,7 @@ static func docks(radius: int) -> Array[int]:
 	var list: Array[int] = [-20, -10, 0, 10, 20]
 	if radius <= HALF_WIDTH:
 		return list
-	for x in range(40, radius - 3, 20):
+	for x in range(40, radius - 7, 20):
 		list.push_front(-x)
 		list.append(x)
 	return list

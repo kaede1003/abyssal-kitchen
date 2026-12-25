@@ -13,7 +13,7 @@ replay playable directly inside 录像舱, and verifies bit-for-bit deterministi
 from Chapter 1 to `REPLAY COMPLETE` via Godot's `--verify-replay`.
 
 Outputs:
-  - artifacts/playtest/story_clear_<timestamp>/StoryClear-v<ver>.akrep
+  - artifacts/playtest/story_clear_<timestamp>/StoryClear-v0.32.0.akrep (matched to project.godot version)
   - artifacts/playtest/story_clear_<timestamp>/story_clear_milestones.png
   - artifacts/playtest/story_clear_<timestamp>/story_clear_report.md & .json
 """
@@ -37,13 +37,16 @@ import defect_learner
 
 GODOT = os.environ.get("GODOT", "/tmp/godot/Godot_v4.7.2-stable_linux.x86_64")
 BASE_OUT = REPO / "artifacts" / "playtest"
+DEFAULT_VERSION = "0.32.0"
 
 FORBIDDEN_CHEAT_PATTERNS = [
     (r"\bGame\.give\s*\(", "Game.give()"),
+    (r"\bGame\.pay\s*\(", "Game.pay()"),
     (r"\bGame\.upgrade\s*\(", "Game.upgrade()"),
     (r"\bGame\.repair\s*\(", "Game.repair()"),
     (r"\bGame\.make_fuel\s*\(", "Game.make_fuel()"),
     (r"\bGame\.deliver_story_quest\s*\(", "Game.deliver_story_quest()"),
+    (r"\bGame\.complete_story_quest\s*\(", "Game.complete_story_quest()"),
     (r"\bGame\.finish_dive\s*\(", "Game.finish_dive()"),
     (r"\bGame\.finish_dinner\s*\(", "Game.finish_dinner()"),
     (r"\bGame\.launch\s*\(", "Game.launch()"),
@@ -55,12 +58,16 @@ FORBIDDEN_CHEAT_PATTERNS = [
     (r"\bGame\.trade\s*\(", "Game.trade()"),
     (r"\bOutfit\.purchase\s*\(", "Outfit.purchase()"),
     (r"\bCommissions\.take\s*\(", "Commissions.take()"),
+    (r"\bCommissions\.take_story\s*\(", "Commissions.take_story()"),
     (r"\bmain\._mount\s*\(", "main._mount()"),
+    (r"\brope\.center\s*(?:\+|-|\*|/)?=(?!=)", "direct rope.center mutation"),
+    (r"\bm\.hp\s*(?:\+|-|\*|/)?=(?!=)", "direct mob hp mutation"),
     (r"\bGame\.s\.[A-Za-z0-9_\.\[\]\"']+\s*(?:\+|-|\*|/)?=(?!=)", "direct Game.s mutation"),
 ]
 
 STORY_VISUAL_ROIS = [
     ("01_title", "title_full", (40, 40, 1400, 770)),
+    ("01b_settings", "title_settings_overlay", (40, 40, 1400, 770)),
     ("02_comic_ch1_p1", "comic_ch1_p1", (40, 40, 1400, 770)),
     ("02_comic_ch1_p3", "comic_ch1_p3", (40, 40, 1400, 770)),
     ("03_camp_tutorial", "camp_tutorial_mask", (40, 40, 1400, 770)),
@@ -70,11 +77,18 @@ STORY_VISUAL_ROIS = [
     ("05_workshop_profile", "workshop_weapon_row", (42, 465, 435, 550)),
     ("05b_warehouse_grid", "warehouse_grid_full", (40, 110, 1400, 770)),
     ("05c_workshop_cutaway", "workshop_cutaway_stage", (40, 110, 1400, 770)),
+    ("05d_workshop_log", "workshop_voyage_log", (40, 110, 1400, 770)),
+    ("05e_hangar_takeoff", "hangar_takeoff_gear", (40, 40, 1400, 770)),
+    ("05f_wardrobe", "character_wardrobe", (40, 40, 1400, 770)),
+    ("05g_backpack", "camp_backpack_overlay", (40, 40, 1400, 770)),
     ("06_explore_hub_4pillars", "explore_hub_4pillars", (135, 70, 1305, 740)),
+    ("06b_research_board", "research_board_panel", (40, 40, 1400, 770)),
     ("07_dive_loader", "dive_loader_bar", (360, 220, 1080, 590)),
     ("08_dive_tutorial", "dive_tutorial_mask", (40, 40, 1400, 770)),
     ("09_dive_cracks_drill", "dive_cracks_stage", (260, 120, 1180, 660)),
     ("10_dive_combat_weapon", "dive_combat_stage", (220, 100, 1220, 680)),
+    ("10b_relay_activated", "relay_activated", (220, 100, 1220, 680)),
+    ("10c_stratum_mechanism", "stratum_mechanism", (220, 100, 1220, 680)),
     ("11_night_diner", "diner_sous_and_chef", (460, 220, 960, 520)),
     ("11b_camp_npc_e_prompt", "camp_npc_e_prompt", (420, 480, 1020, 710)),
     ("12_story_quest_turnin", "story_quest_modal", (320, 170, 1120, 640)),
@@ -83,9 +97,13 @@ STORY_VISUAL_ROIS = [
     ("14_equipment_rope_lv2", "equipment_bottom_stats", (40, 540, 445, 755)),
     ("15_protection_shield", "protection_depth_ruler", (480, 600, 960, 760)),
     ("15b_elite_fight", "elite_combat_stage", (120, 80, 1320, 720)),
+    ("15c_field_build_bench", "field_build_bench_panel", (40, 40, 1400, 770)),
     ("16_comic_ch3_p3", "comic_ch3_p3", (40, 40, 1400, 770)),
+    ("16c_comic_ch5_p3", "ch5_comic", (40, 40, 1400, 770)),
     ("16b_sanctum_boss_fight", "boss_combat_stage", (120, 80, 1320, 720)),
     ("17_comic_ch4_finale_p3", "comic_ch4_p3", (40, 40, 1400, 770)),
+    ("17c_farewell_banquet_diner", "farewell_banquet_diner", (40, 40, 1400, 770)),
+    ("17b_comic_ch6_banquet_p3", "ch6_comic", (40, 40, 1400, 770)),
     ("18_dock_launch_ready", "dock_launch_panel", (60, 110, 1380, 760)),
     ("20_story_ending_liftoff", "ending_liftoff", (40, 40, 1400, 770)),
     ("21_story_clear_credits", "credits_chef_meadow", (40, 40, 1400, 770)),
@@ -93,19 +111,23 @@ STORY_VISUAL_ROIS = [
 ]
 
 
-def audit_zero_cheat_source(script_path: Path) -> dict:
-    """Statically verify tests/story_full_clear.gd contains zero forbidden cheat/state-mutation calls."""
-    violations = []
-    if not script_path.is_file():
-        return {"passed": False, "violations": [{"line": 0, "rule": "missing script", "code": str(script_path)}]}
-    for lineno, raw in enumerate(script_path.read_text(encoding="utf-8").splitlines(), start=1):
+def audit_zero_cheat_source(script_path: Path | None = None) -> list[dict]:
+    """Statically verify tests/story_full_clear.gd contains zero forbidden cheat/state-mutation calls.
+
+    Returns a list of violation dicts (empty list `[]` when 100% zero-cheat clean).
+    """
+    target = Path(script_path) if script_path is not None else (REPO / "tests" / "story_full_clear.gd")
+    violations: list[dict] = []
+    if not target.is_file():
+        return [{"line": 0, "rule": "missing script", "code": str(target)}]
+    for lineno, raw in enumerate(target.read_text(encoding="utf-8").splitlines(), start=1):
         code = raw.split("#", 1)[0]
         if not code.strip():
             continue
         for pat, label in FORBIDDEN_CHEAT_PATTERNS:
             if re.search(pat, code):
                 violations.append({"line": lineno, "rule": label, "code": code.strip()})
-    return {"passed": len(violations) == 0, "violations": violations}
+    return violations
 
 
 def _check_parchment_contrast(tag: str, arr: np.ndarray) -> dict | None:
@@ -200,7 +222,7 @@ def audit_story_visuals(shots_dir: Path, milestones: list, threshold: float = 0.
 def game_version() -> str:
     txt = (REPO / "project.godot").read_text(encoding="utf-8")
     m = re.search(r'^config/version="([^"]+)"', txt, re.MULTILINE)
-    return m.group(1) if m else "dev"
+    return m.group(1) if m else DEFAULT_VERSION
 
 
 def build_milestone_sheet(milestones: list, out_path: Path) -> None:
@@ -239,7 +261,7 @@ def verify_akrep_playback(akrep_path: Path, verify_log: Path) -> tuple[bool, str
     env.pop("ABYSSAL_SKIP_INTRO", None)
 
     cmd = [
-        "timeout", "2400",
+        "timeout", "3600",
         GODOT,
         "--headless",
         "--fixed-fps", "60",
@@ -275,14 +297,15 @@ def main() -> int:
     save_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Static zero-cheat audit BEFORE running
-    zero_cheat_audit = audit_zero_cheat_source(REPO / "tests" / "story_full_clear.gd")
+    violations = audit_zero_cheat_source(REPO / "tests" / "story_full_clear.gd")
+    zero_cheat_audit = {"passed": len(violations) == 0, "violations": violations}
     if not zero_cheat_audit["passed"]:
-        print(f"[story-clear] FAIL: Zero-cheat static audit detected {len(zero_cheat_audit['violations'])} violation(s)!", flush=True)
-        for v in zero_cheat_audit["violations"]:
+        print(f"[story-clear] FAIL: Zero-cheat static audit detected {len(violations)} violation(s)!", flush=True)
+        for v in violations:
             print(f"  L{v['line']} [{v['rule']}]: {v['code']}", flush=True)
         return 1
 
-    akrep_path = run_dir / f"StoryClear-v{ver}.akrep"
+    expected_akrep = run_dir / f"StoryClear-v{ver}.akrep"
     godot_log = run_dir / "godot_story_clear.log"
     verify_log = run_dir / "godot_verify_replay.log"
 
@@ -295,7 +318,7 @@ def main() -> int:
     env.pop("ABYSSAL_SKIP_INTRO", None)
 
     godot_cmd = [
-        "timeout", "5400",
+        "timeout", "9000",
         "xvfb-run", "-a", "-s", "-screen 0 1440x810x24",
         GODOT,
         "--path", str(REPO),
@@ -323,6 +346,15 @@ def main() -> int:
     build_milestone_sheet(milestones, sheet_path)
     visual_audit = audit_story_visuals(run_dir / "shots", milestones)
 
+    akrep_path = expected_akrep
+    if not akrep_path.is_file():
+        reported_akrep = Path(str(events.get("akrep_path", "")))
+        if reported_akrep.is_file():
+            akrep_path = reported_akrep
+        else:
+            matches = sorted(run_dir.glob("StoryClear-v*.akrep"))
+            if matches:
+                akrep_path = matches[0]
     akrep_ok = akrep_path.is_file() and akrep_path.stat().st_size > 200
     akrep_kb = round(akrep_path.stat().st_size / 1024.0, 1) if akrep_path.is_file() else 0.0
 
@@ -385,9 +417,10 @@ def main() -> int:
         f"- **通关状态**: `story_cleared = {summary['story_cleared']}`（耗时 {elapsed}s）",
         f"- **检查项**: {summary['passed_checks']} / {summary['total_checks']} 通过（失败 {summary['failed_checks']}）",
         f"- **Godot 日志异常**: {script_errors} SCRIPT ERROR / {other_errors} ERROR",
-        f"- **触发剧情漫画**: `{', '.join(summary['comics_seen'])}`",
+        f"- **触发剧情漫画 ({len(summary['comics_seen'])}/6)**: `{', '.join(summary['comics_seen'])}`",
+        f"- **主线委托与地层探索**: 主线 **{telemetry.get('story_quests_done', 0)}/{telemetry.get('story_quests_total', 15)}** · 地层锚点 **{telemetry.get('relays_unlocked', 0)}/15**（激活/重锚 {telemetry.get('relays_activated', 0)} 次）· 地层机关 **{telemetry.get('mechanisms_discovered', 0)}/5**（互动 {telemetry.get('mechanisms_interacted', 0)} 次）· 告别盛宴={telemetry.get('farewell_banquet_done', False)}",
         f"- **最终核心装备**: 牵引绳 Lv{summary['rope_level']} · 深层抗压罩 Lv{summary['bit_level']} · 脉冲枪 Lv{summary['pulse_level']}",
-        f"- **真实通关游玩遥测**: 历经 **{telemetry.get('days_played', 0)} 天** · 下井 **{telemetry.get('dives_completed', 0)} 次** · 晚市营业 **{telemetry.get('nights_served', 0)} 场**（招待 {telemetry.get('guests_served', 0)} 位食客） · 采掘 **{telemetry.get('tiles_mined', 0)} 格** · 击败 **{telemetry.get('enemies_defeated', 0)} 怪物 / {telemetry.get('elites_defeated', 0)} 地层首领 / Boss={telemetry.get('boss_defeated', False)}** · 最深 **{telemetry.get('deepest_m', 0)} m** · 自动纠偏(脱困 {telemetry.get('unstuck_events', 0)} / 无效点击 {telemetry.get('dead_clicks', 0)})",
+        f"- **真实通关游玩遥测**: 历经 **{telemetry.get('days_played', 0)} 天** · 下井 **{telemetry.get('dives_completed', 0)} 次** · 晚市营业 **{telemetry.get('nights_served', 0)} 场**（招待 {telemetry.get('guests_served', 0)} 位食客） · 采掘 **{telemetry.get('tiles_mined', 0)} 格** · 击败 **{telemetry.get('enemies_defeated', 0)} 怪物 / {telemetry.get('elites_defeated', 0)} 地层首领 / {telemetry.get('midbosses_defeated', 0)} 翼区中Boss / Boss={telemetry.get('boss_defeated', False)}** · 最深 **{telemetry.get('deepest_m', 0)} m** · 自动纠偏(脱困 {telemetry.get('unstuck_events', 0)} / 无效点击 {telemetry.get('dead_clicks', 0)})",
         f"- **视觉模型全流程审计**: 已审查 {visual_audit['frames_checked']} 帧里程碑截图（羊皮纸对比度检查 {visual_audit['parchment_frames_checked']} 帧）· 像素异常 {len(visual_audit['pixel_findings'])} 条 · 视觉小模型 (acc=`{visual_audit['mlp_train_accuracy']}`) 评分 {visual_audit['mlp_scored']} 个 ROI，预警 **{len(visual_audit['mlp_flagged'])}** 个",
         f"- **游戏内录像文件 (`.akrep`)**: `{akrep_path}`（**{akrep_kb} KB**，{telemetry.get('total_ticks', 0)} ticks，放入 `Replays/` 后可直接在游戏标题页「录像舱」内播放与跳章）",
         f"- **游戏内录像确定性回放校验 (`--verify-replay`)**: **{'PASS' if playback_ok else 'FAIL'}** (`{playback_detail}`)",

@@ -188,16 +188,20 @@ static func visitor_spec(vid: String) -> Dictionary:
 
 
 static func create_visitor_manager(seed_id: int, day: int) -> Dictionary:
-	# Deduplicated, role-distinct daily queue (max 2-3 unique-role visitors per day):
-	# - 1 Supply Caravan (alternating shop_kind: 10 traders by day parity)
-	# - 1 Quest Delegate (rotating across the 3 quest NPCs)
-	# - Optional Black-Market Curio Caravan (shop_kind: 11) on even days starting Day 2
-	var caravan := "caravan_trader" if posmod(day, 2) == 1 else "caravan_jelly"
+	# Calm, non-spammy daily queue:
+	# - Days 3, 6, 9, 12...: Black-Market Curio Caravan (caravan_mystic) + 1 Quest Delegate
+	# - Odd non-multiple-of-3 days (1, 5, 7, 11...): Supply Caravan (Day 1 guaranteed caravan_trader) + 1 Quest Delegate
+	# - Remaining even days (2, 4, 8, 10...): Quiet exploration days with only 1 Quest Delegate
 	var quests := ["quest_courier", "quest_scholar", "quest_critic"]
 	var quest: String = quests[posmod(day - 1, quests.size())]
-	var queue: Array = [caravan, quest]
-	if day >= 2 and day % 2 == 0:
-		queue.append("caravan_mystic")
+	var queue: Array
+	if day >= 3 and day % 3 == 0:
+		queue = ["caravan_mystic", quest]
+	elif day % 2 == 1:
+		var caravan := "caravan_trader" if posmod((day - 1) / 2, 2) == 0 else "caravan_jelly"
+		queue = [caravan, quest]
+	else:
+		queue = [quest]
 	return {
 		"seed": seed_id,
 		"day": day,

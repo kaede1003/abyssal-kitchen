@@ -13,6 +13,7 @@ const SurfaceWorld = preload("res://game/world/surface_world.gd")
 const Market = preload("res://game/screen/market.gd")
 const VisitorDialog = preload("res://game/screen/visitor_dialog.gd")
 const StoryFlow = preload("res://game/ui/story_flow.gd")
+const StratumRelays = preload("res://game/world/stratum_relays.gd")
 
 var view: Node2D
 var hud: Control
@@ -76,7 +77,9 @@ func _hud_signature() -> String:
 	var q_item := str(Game.s.quest.get("item", ""))
 	var q_sig := q_item + ":" + str(Game.count(q_item) if not q_item.is_empty() else 0)
 	var sq_ready := Game.Commissions.next_ready_story_quest(Game.s)
-	return "%d|%d|%s|%s" % [open_flag, Game.s.credits, q_sig, sq_ready]
+	var relay_cnt := StratumRelays.count_unlocked(Game.s)
+	var drop_id := str(Game.s.get("world", {}).get("drop_relay", ""))
+	return "%d|%d|%s|%s|%d|%s" % [open_flag, Game.s.credits, q_sig, sq_ready, relay_cnt, drop_id]
 
 func jump_surface() -> bool:
 	if is_instance_valid(overlay) or Game.s.phase != "base" or not is_instance_valid(view):
@@ -220,6 +223,57 @@ func rebuild() -> void:
 	_hud_sig = _hud_signature()
 	Ground.render(self)
 	StoryFlow.attach_camp_story_chip(self)
+	_attach_relay_drop_pill()
+
+func _cycle_drop_relay() -> void:
+	var unlocked: Array = StratumRelays.unlocked_list(Game.s)
+	if unlocked.is_empty():
+		return
+	var options: Array = [""]
+	options.append_array(unlocked)
+	var world: Dictionary = Game.s.get_or_add("world", {})
+	var cur := str(world.get("drop_relay", ""))
+	var idx := options.find(cur)
+	var next_id := str(options[(idx + 1) % options.size()])
+	world["drop_relay"] = next_id
+	Sound.fx("select")
+	Game.save_game()
+	rebuild()
+
+func _attach_relay_drop_pill() -> void:
+	if Game.s.evening or not is_instance_valid(hud):
+		return
+	var unlocked: Array = StratumRelays.unlocked_list(Game.s)
+	if unlocked.is_empty():
+		return
+	var world: Dictionary = Game.s.get_or_add("world", {})
+	var drop_id := str(world.get("drop_relay", ""))
+	if not drop_id.is_empty() and drop_id not in unlocked:
+		drop_id = ""
+		world["drop_relay"] = ""
+	var label_txt := "速降: 地表井口" if drop_id.is_empty() else ("速降: " + StratumRelays.short_label(drop_id))
+	var tip_txt := "点击切换下井速降点（已激活 %d / 15 处地层锚点）" % unlocked.size()
+	var pill := Ink.key(hud, Rect2(1114, 634, 288, 38), _cycle_drop_relay, tip_txt, func(b: Button):
+		var pressed := b.button_pressed
+		var hot := b.is_hovered()
+		var active_drop := not drop_id.is_empty()
+		var bg := Color("e2cfab") if pressed else (Color("fff6e0f8") if hot else Color("f6ead0f0"))
+		var rim := Color("16695ef0") if active_drop else (Color("c98b32f0") if hot else Color("8a6642c8"))
+		var st := UI.box(bg, rim, 9, 2 if hot or active_drop else 1, 1 if pressed else 2)
+		st.anti_aliasing = true
+		st.corner_detail = 6
+		b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
+		if not pressed:
+			b.draw_line(Vector2(10, 2), Vector2(b.size.x - 10, 2), Color("fffaf084"), 1.0)
+		var dy := 1.0 if pressed else 0.0
+		var dot_col := Color("16695e") if active_drop else Color("9a520d")
+		b.draw_circle(Vector2(18.0, 19.0 + dy), 4.5, dot_col)
+		if active_drop:
+			b.draw_circle(Vector2(18.0, 19.0 + dy), 2.1, Color("84f7e4"))
+		Ink.text(b, Vector2(28.0, 25.0 + dy), label_txt, 16, Color("165a52") if active_drop else Color("3b2514"), 234.0, UI.CENTER, false)
+		Ink.text(b, Vector2(262.0, 25.0 + dy), "▸", 15, Color("8a6642") if not hot else Color("b06012"), 18.0, UI.CENTER, false)
+	)
+	pill.name = "RelayDropPill"
 
 func _teardown_overlay(clear_visitor := true) -> void:
 	_held_left = false

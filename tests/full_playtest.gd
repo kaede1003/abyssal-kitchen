@@ -38,6 +38,17 @@ const SurfaceWorld = preload("res://game/world/surface_world.gd")
 const StoryFlow = preload("res://game/ui/story_flow.gd")
 const Hulls = preload("res://game/art/hulls.gd")
 const Sales = preload("res://game/world/bazaar.gd")
+const Shops = preload("res://game/world/shops.gd")
+const Caverns = preload("res://game/world/caverns.gd")
+const StratumRelays = preload("res://game/world/stratum_relays.gd")
+const StratumMechanics = preload("res://game/world/stratum_mechanics.gd")
+const StratumMidBosses = preload("res://game/world/stratum_midbosses.gd")
+const StoryComic = preload("res://game/ui/story_comic.gd")
+const Shift = preload("res://game/food/shift.gd")
+const Dinner = preload("res://game/food/dinner.gd")
+const Journey = preload("res://game/core/journey.gd")
+const Crosscut = preload("res://game/core/crosscut.gd")
+const Districts = preload("res://game/core/districts.gd")
 const UI = preload("res://game/ui/ui.gd")
 
 const VIEW_W := 1440.0
@@ -66,9 +77,9 @@ class RigCanvas extends Control:
 
 
 class MockStrataCave extends RefCounted:
-	var width := 353
+	var width := 401
 	var depth := 400
-	var half_width := 176
+	var half_width := 200
 	var continental := true
 
 
@@ -406,7 +417,8 @@ func _ready() -> void:
 	await _stage_10_dive_exploration_combat_hud()
 	await _stage_11_night_diner_guard_settlement()
 	await _stage_12_progression_balance_audit()
-	await _stage_13_rig_visual_audit_sheet()
+	await _stage_13_v32_expansion_audit()
+	await _stage_14_rig_visual_audit_sheet()
 
 	_write_report()
 	print("FULL_PLAYTEST %d checks, %d failed, %d ui_findings, max_dt=%.3fs" % [checks.size(), failures, ui_findings.size(), max_dt])
@@ -1498,20 +1510,21 @@ func _stage_12_progression_balance_audit() -> void:
 	_record("logic", int(Game.s.credits) <= 60, "Day 1 starting credits reasonable (%d)" % int(Game.s.credits))
 	_record("logic", int(Game.s.gear.rope) == 1 and int(Game.s.gear.drill) == 1 and Outfit.level(Game.s, "bit") == 0,
 		"Day 1 starts with tier-1 basic gear")
-	# 2. Rope progression matches 2000m continent scale monotonically
+	# 2. Rope progression matches 2000m continent scale monotonically through Lv5 Master Gear
 	var r1 := Game.depth_meters(Game.rope_range(1))
 	var r2 := Game.depth_meters(Game.rope_range(2))
 	var r3 := Game.depth_meters(Game.rope_range(3))
 	var r4 := Game.depth_meters(Game.rope_range(4))
+	var r5 := Game.depth_meters(Game.rope_range(5))
 	var gate_m := Game.depth_meters(Game.gate_depth())
-	_record("logic", r1 >= 500 and r1 < r2 and r2 < r3 and r3 < r4 and r4 >= gate_m,
-		"Rope depth curve scales cleanly to 2000m gate (%d/%d/%d/%d m vs gate %d m)" % [r1, r2, r3, r4, gate_m])
+	_record("logic", r1 >= 500 and r1 < r2 and r2 < r3 and r3 < r4 and r4 >= gate_m and r4 < r5 and Game.rope_range(5) == 680,
+		"Rope depth curve scales cleanly Lv1-Lv5 (%d/%d/%d/%d/%d m vs gate %d m)" % [r1, r2, r3, r4, r5, gate_m])
 	# 3. Cannot trigger Day 1 story repair without clues/cores
 	_record("logic", not Game.repair(), "Story hull repair blocked on Day 1 without clues/materials")
 	# 4. Cannot bypass Deep Pressure Shield cap to reach 1880m gate on Day 1
 	var bit0_m := Game.depth_meters(Outfit.LIMIT[0])
 	_record("logic", bit0_m < gate_m * 0.25, "Day 1 Deep Pressure Shield cap (%d m) prevents rushing 1880m gate" % bit0_m)
-	# 5. Round-5: Strata 5-layer 30%-70% exploration pacing & 6 expanded Main Story Quests
+	# 5. v0.32.0: Strata 5-layer 30%-70% exploration pacing & all 15 Main Story Quests
 	var strata_layers_ok := Strata.LAYERS.size() == 5
 	for lay in Strata.LAYERS:
 		var tpct := int(lay.get("target_pct", 0))
@@ -1520,30 +1533,48 @@ func _stage_12_progression_balance_audit() -> void:
 	_record("logic", strata_layers_ok, "Strata exposes 5 dungeon layers with target_pct in [30, 70]")
 	var s1_fresh := Strata.stratum_pct(Game.s, 1)
 	_record("logic", s1_fresh == 0, "Fresh Day 1 save starts at 0%% Stratum 1 exploration (got %d%%)" % s1_fresh)
-	var expected_quests := [
+	var expected_quests: Array[String] = [
+		"story_s1_lightroot",
 		"story_s1_survey",
 		"story_rope_lv2",
+		"story_s2_sluice",
 		"story_s2_caverns",
 		"story_rope_lv3",
+		"story_s3_prism",
+		"story_s3_moth",
 		"story_rope_lv4",
+		"story_s4_magrail",
+		"story_s4_arachnid",
 		"story_s4_sanctum",
+		"story_s5_altars",
+		"story_s5_guardian",
+		"story_s5_banquet",
 	]
-	var quests_ok := Commissions.STORY_ORDER.size() == 6
+	var quests_ok := Commissions.STORY_ORDER.size() == 15
 	for qi in expected_quests.size():
 		if qi >= Commissions.STORY_ORDER.size() or str(Commissions.STORY_ORDER[qi]) != expected_quests[qi] or not Catalog.STORY_QUESTS.has(expected_quests[qi]):
 			quests_ok = false
-	_record("logic", quests_ok, "Commissions.STORY_ORDER and Catalog.STORY_QUESTS expose all 6 Main Story Quests")
+	var s5_guard_cost: Dictionary = Catalog.STORY_QUESTS.get("story_s5_guardian", {}).get("cost", {})
+	var s5_no_core := not s5_guard_cost.has("core")
+	var fresh_offers: Array = Commissions.story_offers(Game.s)
+	var seq_prev_ok := fresh_offers.size() == 15 and bool(fresh_offers[0].get("prev_ok", false))
+	for oi in range(1, fresh_offers.size()):
+		if bool(fresh_offers[oi].get("prev_ok", true)):
+			seq_prev_ok = false
+	_record("logic", quests_ok and s5_no_core and seq_prev_ok,
+		"Commissions.STORY_ORDER & Catalog.STORY_QUESTS expose all 15 Main Story Quests with sequential prev_ok and story_s5_guardian preserving core")
 
 	# Day 1 Story Mode locks BOTH bit Lv1 (story_s1_survey) AND rope Lv2 (story_rope_lv2) even with ample materials!
 	Game.s.credits = 500
 	Game.give("stone", 10)
 	Game.give("ore", 10)
 	Game.give("crystal", 2)
+	Game.give("cap", 4)
 	var bit_locked_day1 := not Outfit.requirement(Game.s, "bit").is_empty() and not Outfit.purchase("bit")
 	_record("logic", bit_locked_day1, "Day 1 Story Mode locks bit Lv1 behind story_s1_survey (S1 >= 35%% exploration)")
 	var rope_locked_day1 := not Game.upgrade_lock_reason("rope").is_empty() and not Game.can_upgrade("rope")
 	_record("logic", rope_locked_day1, "Day 1 Story Mode locks Rope Lv2 behind story_rope_lv2 even with ample materials")
-	_record("logic", not Game.deliver_story_quest("story_s1_survey") and not Game.deliver_story_quest("story_rope_lv2"),
+	_record("logic", not Game.deliver_story_quest("story_s1_lightroot") and not Game.deliver_story_quest("story_s1_survey") and not Game.deliver_story_quest("story_rope_lv2"),
 		"Story quests cannot be turned in at 0%% stratum exploration / 0m depth")
 
 	# Round-6: Verify 2000m material depth floors & vertical-only shaft stays < 25% stratum exploration
@@ -1571,7 +1602,7 @@ func _stage_12_progression_balance_audit() -> void:
 	# Verify story_rope_lv4 enforces harvest/antitoxin discovery gate
 	var lv4_req := str(Catalog.STORY_QUESTS.get("story_rope_lv4", {}).get("requires_discovery", ""))
 	_record("logic", lv4_req == "harvest/antitoxin", "story_rope_lv4 enforces harvest/antitoxin discovery prerequisite")
-	# Simulate genuine horizontal S1 exploration (>= 42%%, 230m depth) -> turning in story_s1_survey & story_rope_lv2 unlocks bit Lv1 and rope Lv2!
+	# Simulate genuine horizontal S1 exploration (>= 45%%, 230m depth) -> verify sequential prev_ok gate then deliver story_s1_lightroot -> story_s1_survey -> story_rope_lv2!
 	var mseen := PackedByteArray()
 	mseen.resize(mcave.width * (mcave.depth + 1))
 	mseen.fill(0)
@@ -1582,7 +1613,10 @@ func _stage_12_progression_balance_audit() -> void:
 	Game.s.stats.deepest = 46
 	Strata.record_seen(Game.s, mcave, mseen)
 	var s1_explored := Strata.stratum_pct(Game.s, 1)
-	_record("logic", s1_explored >= 42, "Strata.record_seen updates S1 horizontal exploration naturally (%d%% >= 42%%)" % s1_explored)
+	_record("logic", s1_explored >= 45, "Strata.record_seen updates S1 horizontal exploration naturally (%d%% >= 45%%)" % s1_explored)
+	var skip_blocked := not Game.deliver_story_quest("story_s1_survey")
+	var del_lr := Game.deliver_story_quest("story_s1_lightroot")
+	_record("logic", skip_blocked and del_lr, "Sequential prev_ok blocks story_s1_survey until story_s1_lightroot is delivered")
 	var del_s1 := Game.deliver_story_quest("story_s1_survey")
 	var bit_unlocked_after := del_s1 and Outfit.requirement(Game.s, "bit").is_empty()
 	_record("logic", bit_unlocked_after, "Delivering story_s1_survey unlocks Deep Pressure Shield bit Lv1 blueprint")
@@ -1590,26 +1624,64 @@ func _stage_12_progression_balance_audit() -> void:
 	var rope_unlocked_after := del_rope2 and Game.upgrade_lock_reason("rope").is_empty() and Game.can_upgrade("rope")
 	_record("logic", rope_unlocked_after, "Delivering story_rope_lv2 unlocks Rope Lv2 blueprint")
 
-	# Round-7: Verify strict 100% Strata completion gate (must discover ALL landmarks + story quests + fog + depth)
+	# Round-7 / v0.32.0: Verify strict 100% Strata completion gate (must discover ALL 6 landmarks incl. midboss/tortoise + ALL 3 S1 story quests + fog + depth)
 	var full_seen := PackedByteArray()
 	full_seen.resize(mcave.width * (mcave.depth + 1))
 	full_seen.fill(1)
 	var s1_gate_state := {
 		"seed_id": 42,
 		"stats": {"deepest": 60},
-		"story_quests": {"story_s1_survey": 1, "story_rope_lv2": 1},
-		"discoveries": {"event/rescue": true, "event/tune": true, "ruin/R001": true, "ruin/R002": true}, # missing elite/26
+		"story_quests": {"story_s1_lightroot": 1, "story_s1_survey": 1, "story_rope_lv2": 1},
+		"discoveries": {"event/rescue": true, "event/tune": true, "ruin/R001": true, "ruin/R002": true, "elite/26": true}, # missing midboss/tortoise
 		"world": {"continent": {"version": 1, "story": true}},
 	}
 	Strata.record_seen(s1_gate_state, mcave, full_seen)
 	var pct_miss_lm := Strata.stratum_pct(s1_gate_state, 1)
-	s1_gate_state.discoveries["elite/26"] = true
+	s1_gate_state.discoveries["midboss/tortoise"] = true
 	s1_gate_state.story_quests.erase("story_rope_lv2")
 	var pct_miss_q := Strata.stratum_pct(s1_gate_state, 1)
 	s1_gate_state.story_quests["story_rope_lv2"] = 1
 	var pct_complete := Strata.stratum_pct(s1_gate_state, 1)
 	_record("logic", pct_miss_lm < 100 and pct_miss_q < 100 and pct_complete == 100,
 		"Strata strict 100%% gate: missing_lm=%d%%, missing_q=%d%%, complete=%d%%" % [pct_miss_lm, pct_miss_q, pct_complete])
+
+	# Round-8: Anti-duplication, shop stratum gating, 1.50x emergency markup, merchant cadence, S4 mystic shop & Lv3 gear
+	var fresh_s := {
+		"seed_id": 42, "day": 1, "mode": "story",
+		"stats": {"deepest": 0}, "stock": {}, "story_quests": {},
+		"world": {"continent": {"version": 1, "story": true}, "district": 0}
+	}
+	var mat_gate_ok := (not Sales.material_unlocked(fresh_s, "crystal")) and (not Sales.material_unlocked(fresh_s, "chip")) and (not Sales.material_unlocked(fresh_s, "relic")) and Sales.material_unlocked(fresh_s, "stone") and Sales.material_unlocked(fresh_s, "ore")
+	_record("logic", mat_gate_ok, "bazaar.material_unlocked blocks crystal/chip/relic on Day 1 while keeping stone/ore")
+	var ore_q := Sales.quote(null, {"kind": 10, "surface": true, "sold": {}}, "ore")
+	var stone_q := Sales.quote(null, {"kind": 10, "surface": true, "sold": {}}, "stone")
+	var markup_ok := int(ore_q.get("cost", 0)) == 45 and int(ore_q.get("left", 0)) == 1 and int(stone_q.get("cost", 0)) == 23 and int(stone_q.get("left", 0)) == 2
+	_record("logic", markup_ok, "Surface emergency markup 1.50x & tight quotas (ore=%s/%s, stone=%s/%s)" % [str(ore_q.get("cost")), str(ore_q.get("left")), str(stone_q.get("cost")), str(stone_q.get("left"))])
+	var r8_d1: Array = SurfaceWorld.create_visitor_manager(42, 1).get("queue", [])
+	var r8_d2: Array = SurfaceWorld.create_visitor_manager(42, 2).get("queue", [])
+	var r8_d3: Array = SurfaceWorld.create_visitor_manager(42, 3).get("queue", [])
+	var cad_ok: bool = ("caravan_trader" in r8_d1) and (not r8_d2.any(func(x): return str(x).begins_with("caravan_"))) and ("caravan_mystic" in r8_d3)
+	_record("logic", cad_ok, "Surface merchant cadence enforces quiet non-merchant days (d1=%s, d2=%s, d3=%s)" % [str(r8_d1), str(r8_d2), str(r8_d3)])
+	var mystic_y := int(Shops.NESTS[6].y) if Shops.NESTS.size() > 6 else 0
+	_record("logic", mystic_y >= 240, "Underground 神秘商人 placed deep in S4 (y=%d >= 240, >=1200m)" % mystic_y)
+	_record("logic", str(DepthEvents.PRIZE[2]) == "crystal" and int(DepthEvents.AMOUNT[2]) == 2,
+		"S2 fossil depth event yields crystal x2 instead of late-game relic")
+	var pk_lv3: Dictionary = Catalog.GEAR.get("pack", [[], [], []])[2][1]
+	var ar_lv3: Dictionary = Catalog.GEAR.get("armor", [[], [], []])[2][1]
+	_record("logic", int(pk_lv3.get("crystal", 0)) >= 1 and int(ar_lv3.get("crystal", 0)) >= 1,
+		"Core Gear pack Lv3 & armor Lv3 require S2 crystal")
+	# Gems.sold_today enforces surface caravan + underground shop cross-check
+	var gem_state := {
+		"day": 2, "world": {"shops": {"sites": []}},
+		"surface": {"shops": [{"day": 2, "sold": {"ember": 1}}]}
+	}
+	_record("logic", Gems.sold_today(gem_state), "Gems.sold_today blocks buying a second gem across surface caravan and underground shops")
+	# Base-only economic calls rejected mid-dive
+	var old_phase := str(Game.s.phase)
+	Game.s.phase = "dive"
+	var phase_guard_ok := (not Game.buy_supply("med")) and (not Game.trade("stone", false, 1)) and (not Game.repair()) and (not Game.make_fuel("yeast"))
+	Game.s.phase = old_phase
+	_record("logic", phase_guard_ok, "Game base-only economy actions (buy_supply/trade/repair/make_fuel) blocked mid-dive")
 
 	# 6. Round-3: Dish Mastery level scaling (Lv1 -> Lv5)
 	_record("logic", Game.dish_level("soup") == 1, "Fresh dish starts at Mastery Lv1")
@@ -1664,11 +1736,457 @@ func _stage_12_progression_balance_audit() -> void:
 
 
 # ==============================================================================
-# STAGE 13: Zoomed Rig, MonsterLive2D, Portrait & Visual Audit Sheets
+# STAGE 13: v0.32.0 1,000m Continent & Stratum Expansion Full Audit
 # ==============================================================================
-func _stage_13_rig_visual_audit_sheet() -> void:
-	_stage = "13_rig_audit"
-	print("\n=== STAGE 13: Zoomed Rig & MonsterLive2D Visual Audit Sheets ===")
+func _load_tex_file(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		var res := ResourceLoader.load(path)
+		if res is Texture2D:
+			return res as Texture2D
+	var abs_path := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(abs_path):
+		var img := Image.load_from_file(abs_path)
+		if img != null and not img.is_empty():
+			return ImageTexture.create_from_image(img)
+	return null
+
+
+func _stage_13_v32_expansion_audit() -> void:
+	_stage = "13_v32_expansion"
+	print("\n=== STAGE 13: v0.32.0 1,000m Map, 15 Relays, S1-S5 Mechanics, Mid-Bosses, 16 Dishes & Lv5 Gear ===")
+
+	# 1. 1,000m Continental Story Map Dimensions
+	var cdims := Caverns.dimensions(42, true)
+	_record("logic", cdims == Vector2i(401, 400) and Caverns.width_meters(401) == 1000 and Caverns.horizontal_meters(200) == 500,
+		"Caverns story dimensions = %s and width_meters(401) = %d m (horizontal_meters(200)=%d m)" % [str(cdims), Caverns.width_meters(401), Caverns.horizontal_meters(200)])
+
+	# Fresh Story save in Camp to verify Day-1 RelayDropPill hidden before dive
+	Game.new_game("story")
+	Game.s.comics_seen = ["ch1_call"]
+	Game.s.tutorial_done = true
+	Game.go("base")
+	var at_camp := await _wait_phase("base", 180)
+	await _clear_camp_overlays()
+	if at_camp and is_instance_valid(main.screen):
+		var camp_day1: Control = main.screen
+		camp_day1.rebuild()
+		await _frames(4)
+		_record("ui", StratumRelays.count_unlocked(Game.s) == 0 and _find_by_name(camp_day1, "RelayDropPill") == null,
+			"Camp hides RelayDropPill on Day 1 when 0 underground relays are unlocked")
+
+	# 2. Enter live 401x400 continental Dive to verify Relays, S1-S5 Mechanics, 4 Mid-Bosses & 3-Phase Sanctum Boss
+	Game.go("dive")
+	var in_dive := await _wait_phase("dive", 420)
+	_record("stability", in_dive, "v0.32.0 expansion audit enters live 401x400 continental Dive cleanly")
+	if in_dive and is_instance_valid(main.screen):
+		var exp: Control = main.screen
+		exp.set_process(false)
+		_record("logic", int(exp.cave.width) == 401 and int(exp.cave.depth) == 400 and Caverns.width_meters(int(exp.cave.width)) == 1000,
+			"Live Expedition cave has dimensions %dx%d (%d m wide)" % [int(exp.cave.width), int(exp.cave.depth), Caverns.width_meters(int(exp.cave.width))])
+
+		var mark_seen := func(cell: Vector2i) -> void:
+			var idx: int = cell.y * int(exp.cave.width) + cell.x + int(exp.cave.half_width)
+			if idx >= 0 and idx < exp.seen.size():
+				exp.seen[idx] = 1
+
+		# 2a. All 15 Underground Stratum Anchor Relays: catalog, Journey keys, activation, tether reanchor(), O2 refill, one-time +25% HP heal
+		var relay_keys_ok: bool = StratumRelays.SITES.size() == 15 and int(exp.relays.nodes.size()) == 15
+		var stratum_counts: Dictionary = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+		for spec in StratumRelays.SITES:
+			var rid: String = str(spec.id)
+			var sid: int = int(spec.stratum)
+			stratum_counts[sid] = int(stratum_counts.get(sid, 0)) + 1
+			if not Journey.known_key("relay/" + rid):
+				relay_keys_ok = false
+		for sid in [1, 2, 3, 4, 5]:
+			if int(stratum_counts.get(sid, 0)) != 3:
+				relay_keys_ok = false
+		var rnode: Dictionary = exp.relays.node_by_id("s1_e")
+		var relay_act_ok := false
+		var relay_once_heal_ok := false
+		if not rnode.is_empty():
+			mark_seen.call(rnode.cell)
+			exp.rope.center = Vector2(rnode.pos)
+			exp.oxygen = 25.0
+			exp.hp = float(exp.hp_max) * 0.5
+			var expected_hp: float = minf(float(exp.hp_max), float(exp.hp) + ceilf(float(exp.hp_max) * 0.25))
+			var used1: bool = exp.relays.use(exp)
+			relay_act_ok = (
+				used1
+				and StratumRelays.is_unlocked(Game.s, "s1_e")
+				and exp.rope.is_reanchored()
+				and str(exp.rope.relay_id) == "s1_e"
+				and is_equal_approx(float(exp.oxygen), float(exp.air_max))
+				and is_equal_approx(float(exp.hp), expected_hp)
+			)
+			# Second activation on same relay in same dive refills O2 but does NOT re-heal HP!
+			exp.hp = float(exp.hp_max) * 0.5
+			exp.oxygen = 30.0
+			var used2: bool = exp.relays.use(exp)
+			relay_once_heal_ok = (
+				used2
+				and is_equal_approx(float(exp.oxygen), float(exp.air_max))
+				and is_equal_approx(float(exp.hp), float(exp.hp_max) * 0.5)
+			)
+		_record("gameplay", relay_keys_ok and relay_act_ok and relay_once_heal_ok,
+			"All 15 StratumRelays (3/stratum) verified: Journey keys, activation, tether reanchor(), O2 refill & one-time +25%% HP heal")
+
+		# 2b. S1 Mechanics: Light-Root bloom + spore trail & Rockfall boulder
+		var s1_ok := false
+		if exp.mechanisms.s1.roots.size() >= 1 and exp.mechanisms.s1.boulders.size() >= 1:
+			var s1_r0: Dictionary = exp.mechanisms.s1.roots[0]
+			mark_seen.call(s1_r0.cell)
+			exp.rope.center = Vector2(s1_r0.pos)
+			var lr_hit: bool = exp.mechanisms.on_lamp(exp)
+			exp.mechanisms.s1.tick(exp, 0.5, exp.mechanisms._kit)
+			var lr_ok: bool = lr_hit and bool(s1_r0.lit) and float(s1_r0.bloom) > 0.5 and exp.mechanisms.s1.spores.size() > 0
+			var s1_b0: Dictionary = exp.mechanisms.s1.boulders[0]
+			mark_seen.call(s1_b0.cell)
+			exp.rope.center = Vector2(s1_b0.pos)
+			var rf_trig: bool = exp.mechanisms.use(exp)
+			var rf_falling: bool = str(s1_b0.state) == "falling"
+			for _rf in 12:
+				exp.mechanisms.s1.tick(exp, 0.1, exp.mechanisms._kit)
+			var rf_ok: bool = rf_trig and rf_falling and str(s1_b0.state) != "hanging"
+			s1_ok = lr_ok and rf_ok and Journey.known_key("mech/s1_lightroot")
+		_record("gameplay", s1_ok, "S1 Mechanics: Light-Root bloom/spore trail & Rockfall trigger/fall verified")
+
+		# 2c. S2 Mechanics: Tide cycle + Sluice Valve + rising walkable Buoyant Platform
+		var s2_ok := false
+		if exp.mechanisms.s2.valves.size() >= 1 and exp.mechanisms.s2.platforms.size() >= 1:
+			exp.mechanisms.s2.tide_clock = 0.0
+			var low_t: bool = exp.mechanisms.is_low_tide() and exp.mechanisms.tide_level() < 0.05
+			exp.mechanisms.s2.tide_clock = 22.5
+			var high_t: bool = (not exp.mechanisms.is_low_tide()) and exp.mechanisms.tide_level() > 0.95
+			var s2_v0: Dictionary = exp.mechanisms.s2.valves[0]
+			var s2_p0: Dictionary = exp.mechanisms.s2.platforms[0]
+			mark_seen.call(s2_v0.cell)
+			exp.rope.center = Vector2(s2_v0.pos)
+			var mit_pre: float = exp.mechanisms.water_mitigation(Vector2(s2_v0.pos))
+			var v_used: bool = exp.mechanisms.use(exp)
+			var mit_post: float = exp.mechanisms.water_mitigation(Vector2(s2_v0.pos))
+			for _s2t in 22:
+				exp.mechanisms.s2.tick(exp, 0.1, exp.mechanisms._kit)
+			var plat_lifted: bool = float(s2_p0.lift) >= 0.9 and Vector2(s2_p0.pos).y < Vector2(s2_p0.base_pos).y - 40.0
+			exp.rope.center = Vector2(Vector2(s2_p0.pos).x, Vector2(s2_p0.pos).y - 6.0 - float(exp.FOOT.y) - 3.0)
+			var rail_hit: bool = exp.mechanisms.rail(exp, 20.0) < 10.0
+			s2_ok = low_t and high_t and v_used and mit_pre == 0.0 and mit_post >= 0.60 and plat_lifted and rail_hit and Journey.known_key("mech/s2_sluice")
+		_record("gameplay", s2_ok, "S2 Mechanics: Tide cycle, Sluice Valve 65%% water mitigation & walkable Buoyant Platform lift verified")
+
+		# 2d. S3 Mechanics: Crystal Prism beam chain -> Wind-Tower poison mitigation + Bounce Mushroom
+		var s3_ok := false
+		if exp.mechanisms.s3.prisms.size() >= 2 and exp.mechanisms.s3.towers.size() >= 1 and exp.mechanisms.s3.shrooms.size() >= 1:
+			var s3_p0: Dictionary = exp.mechanisms.s3.prisms[0]
+			var s3_p1: Dictionary = exp.mechanisms.s3.prisms[1]
+			var s3_tw0: Dictionary = exp.mechanisms.s3.towers[0]
+			mark_seen.call(s3_p0.cell)
+			exp.rope.center = Vector2(s3_p0.pos)
+			var dir_pre: int = int(s3_p0.dir)
+			var rot_ok: bool = exp.mechanisms.use(exp) and int(s3_p0.dir) == (dir_pre + 1) % 4
+			s3_p0.dir = 0
+			s3_p1.dir = 1
+			var lamp_chain: bool = exp.mechanisms.on_lamp(exp)
+			var tw_ok: bool = lamp_chain and bool(s3_tw0.active) and exp.mechanisms.poison_mitigation(Vector2(s3_tw0.pos)) >= 0.60
+			var s3_sh0: Dictionary = exp.mechanisms.s3.shrooms[0]
+			exp.rope.center = Vector2(Vector2(s3_sh0.pos).x, Vector2(s3_sh0.base).y - 16.0 - float(exp.FOOT.y))
+			exp.vel = Vector2.ZERO
+			exp.climbing = false
+			exp.recovering = false
+			exp.hp = float(exp.hp_max)
+			exp.mechanisms.s3.tick(exp, 0.05, exp.mechanisms._kit)
+			var sh_ok: bool = float(exp.vel.y) <= -300.0 and float(s3_sh0.boing_t) > 0.0
+			s3_ok = rot_ok and tw_ok and sh_ok and Journey.known_key("mech/s3_prism")
+		_record("gameplay", s3_ok, "S3 Mechanics: Crystal Prism rotation/chain -> Wind-Tower poison mitigation & Bounce Mushroom spring verified")
+
+		# 2e. S4 Mechanics: Geothermal Overcharge + Mag-Rail repair/cart ride + Storm Lightning Rod
+		var s4_ok := false
+		if exp.mechanisms.s4.vents.size() >= 1 and exp.mechanisms.s4.pylons.size() >= 4 and exp.mechanisms.s4.rods.size() >= 1:
+			exp.mechanisms.s4.overheat = 0.0
+			var ov_base: float = exp.mechanisms.overcharge_mult()
+			var s4_v0: Dictionary = exp.mechanisms.s4.vents[0]
+			exp.rope.center = Vector2(s4_v0.pos)
+			exp.elapsed = 15.0 - float(s4_v0.phase)
+			exp.mechanisms.s4.overheat = 0.30
+			exp.mechanisms.s4.tick(exp, 0.35, exp.mechanisms._kit)
+			var ov_ok: bool = is_equal_approx(ov_base, 1.0) and exp.mechanisms.overheat_ratio() >= 0.35 and exp.mechanisms.overcharge_mult() >= 1.35
+			var s4_py0: Dictionary = exp.mechanisms.s4.pylons[0]
+			mark_seen.call(s4_py0.cell)
+			exp.rope.center = Vector2(s4_py0.pos)
+			var mr_rep: bool = exp.mechanisms.use(exp) and bool(exp.mechanisms.s4.rail_powered)
+			var mr_board: bool = exp.mechanisms.use(exp) and exp.mechanisms.is_riding_cart()
+			var mr_exit: bool = exp.mechanisms.use(exp) and not exp.mechanisms.is_riding_cart()
+			var s4_rod0: Dictionary = exp.mechanisms.s4.rods[0]
+			mark_seen.call(s4_rod0.cell)
+			s4_rod0.charge = 1.0
+			s4_rod0.charged = true
+			exp.rope.center = Vector2(s4_rod0.pos)
+			var rod_ok: bool = exp.mechanisms.use(exp) and not bool(s4_rod0.charged)
+			s4_ok = ov_ok and mr_rep and mr_board and mr_exit and rod_ok and Journey.known_key("mech/s4_magrail")
+		_record("gameplay", s4_ok, "S4 Mechanics: Geothermal Overcharge (+35..40%%), Mag-Rail repair/board/dismount & Storm Lightning Rod verified")
+
+		# 2f. S5 Mechanics: Low-G 0.38x gravity + 4/4 Elemental Star-Lock Altars
+		var s5_ok := false
+		if exp.mechanisms.s5.cores.size() >= 1 and exp.mechanisms.s5.altars.size() == 4:
+			var s5_c0: Dictionary = exp.mechanisms.s5.cores[0]
+			var g_low: float = exp.mechanisms.gravity_scale(Vector2(s5_c0.pos))
+			var g_norm: float = exp.mechanisms.gravity_scale(Vector2(0.0, 100.0))
+			var lowg_ok: bool = is_equal_approx(g_low, 0.38) and is_equal_approx(g_norm, 1.0)
+			for altar in exp.mechanisms.s5.altars:
+				mark_seen.call(altar.cell)
+				exp.rope.center = Vector2(altar.pos)
+				exp.mechanisms.use(exp)
+			exp.depth = 340
+			var altars_ok: bool = (
+				exp.mechanisms.altars_lit_count() == 4
+				and bool(Game.s.get("world", {}).get("sanctum_resonance", false))
+				and Game.s.get("discoveries", {}).has("mech/s5_altars")
+				and is_equal_approx(exp.mechanisms.sanctum_damage_mult(exp), 1.20)
+				and is_equal_approx(exp.mechanisms.sanctum_o2_efficiency(exp), 0.75)
+				and Journey.known_key("mech/s5_altars")
+			)
+			s5_ok = lowg_ok and altars_ok
+		_record("gameplay", s5_ok, "S5 Mechanics: Low-G 0.38x gravity core & 4/4 Elemental Star-Lock Altars Sanctum Resonance verified")
+
+		# 2g. All 4 New Stratum Mid-Bosses: MonsterLive2D rigs, weak-point combat states, daily persistence, discovery keys & 3-Phase Sanctum Boss
+		var mb_kinds: Array[String] = ["tortoise", "jelly", "chronomoth", "arachnid"]
+		var mb_rigs_ok := true
+		for k in mb_kinds:
+			if not MonsterLive2D.has_rig(k) or MonsterLive2D.world_height(k, false) < 70.0 or not Journey.known_key("midboss/" + k):
+				mb_rigs_ok = false
+		var mb: StratumMidBosses = exp.fauna.midbosses
+		var mb_t: Dictionary = mb.spawn(exp.fauna, "tortoise", Vector2i(0, 10))
+		var t_arm: Dictionary = mb.on_hit(exp.fauna, mb_t, 20, false, false, false, Vector2(mb_t.p))
+		var t_brk: Dictionary = mb.on_hit(exp.fauna, mb_t, 20, false, true, false, Vector2(mb_t.p))
+		var t_wk: Dictionary = mb.on_hit(exp.fauna, mb_t, 20, false, false, false, Vector2(mb_t.p))
+		var t_ok: bool = int(t_arm.damage) < 20 and bool(mb_t.get("shell_broken", false)) and bool(t_brk.crit) and int(t_wk.damage) == 40
+
+		var mb_j: Dictionary = mb.spawn(exp.fauna, "jelly", Vector2i(0, 10))
+		mb_j["weakened"] = false
+		var j_wet: Dictionary = mb.on_hit(exp.fauna, mb_j, 20, false, false, false, Vector2(mb_j.p))
+		mb.trigger_sluice_drain(exp.fauna)
+		var j_dry: Dictionary = mb.on_hit(exp.fauna, mb_j, 20, false, false, false, Vector2(mb_j.p))
+		var j_ok: bool = int(j_wet.damage) < 20 and bool(mb_j.get("weakened", false)) and int(j_dry.damage) == 35 and bool(j_dry.crit)
+
+		var mb_c: Dictionary = mb.spawn(exp.fauna, "chronomoth", Vector2i(0, 10))
+		mb_c["clone_active"] = true
+		var c_mir: Dictionary = mb.on_hit(exp.fauna, mb_c, 20, false, false, true, Vector2(mb_c.p))
+		mb.trigger_prism_resonance(exp.fauna, Vector2(mb_c.p), 220.0)
+		var c_wk: Dictionary = mb.on_hit(exp.fauna, mb_c, 20, false, false, false, Vector2(mb_c.p))
+		var c_ok: bool = int(c_mir.damage) < 20 and not bool(mb_c.get("clone_active", true)) and bool(mb_c.get("weakened", false)) and int(c_wk.damage) == 37
+
+		var mb_a: Dictionary = mb.spawn(exp.fauna, "arachnid", Vector2i(0, 10))
+		var a_shd: Dictionary = mb.on_hit(exp.fauna, mb_a, 20, false, false, false, Vector2.INF)
+		for _ap in 3:
+			mb.trigger_lightning_rod_overload(exp.fauna, Vector2(mb_a.p), 200.0)
+		var a_wk: Dictionary = mb.on_hit(exp.fauna, mb_a, 20, false, false, false, Vector2.INF)
+		var a_ok: bool = int(a_shd.damage) < 20 and int(mb_a.get("pylons_alive", -1)) == 0 and bool(mb_a.get("weakened", false)) and int(a_wk.damage) == 36
+
+		# Defeat, daily persistence, discovery key & 1:1 dead corpse
+		mb.on_defeat(exp.fauna, mb_t, Vector2(exp.actor), false)
+		var cleared_today: bool = StratumMidBosses.cleared(Game.s.world, "tortoise")
+		var disc_recorded: bool = Game.s.get("discoveries", {}).has("midboss/tortoise")
+		var corpse_spawned: bool = mb.corpses.size() >= 1
+		Game.s.day = int(Game.s.day) + 1
+		var rematch_next_day: bool = not StratumMidBosses.cleared(Game.s.world, "tortoise")
+		Game.s.day = int(Game.s.day) - 1
+
+		# 3-Phase Final Sanctum Boss hooks (Phase 1 -> Phase 2 Star-Mirrors -> Phase 3 Overdrive)
+		mb.sanctum_phase_idle()
+		var mock_guardian: Dictionary = {
+			"kind": "boss", "p": exp.center_of(exp.cave.vault),
+			"hp": 900, "total": 1000, "wake": true,
+			"state": "idle", "timer": 0.0, "cool": 0.5, "round": 0,
+		}
+		mb.sanctum_phase_tick(exp.fauna, mock_guardian, 0.05)
+		var ph1_ok: bool = int(mb.sanctum_phase) == 1
+		mock_guardian.hp = 500
+		mb.sanctum_phase_tick(exp.fauna, mock_guardian, 0.05)
+		var ph2_ok: bool = int(mb.sanctum_phase) == 2 and mb._mirrors.size() == 2
+		mock_guardian.hp = 200
+		mb.sanctum_phase_tick(exp.fauna, mock_guardian, 0.05)
+		var ph3_ok: bool = int(mb.sanctum_phase) == 3
+		mb.sanctum_phase_idle()
+
+		_record("gameplay", mb_rigs_ok and t_ok and j_ok and c_ok and a_ok and cleared_today and disc_recorded and corpse_spawned and rematch_next_day and ph1_ok and ph2_ok and ph3_ok,
+			"All 4 Stratum Mid-Bosses (rigs, weak-points, daily rematch, discovery, 1:1 corpse) & 3-Phase Final Sanctum Boss verified")
+
+		# Return to Camp cleanly and advance to daytime morning so Dive/RelayDropPill HUD is active
+		exp.set_process(true)
+		Game.finish_dive(false, 10)
+		Game.s.debrief = {}
+		Game.s.evening = false
+		if Game.s.phase != "base":
+			Game.go("base")
+		await _wait_phase("base", 240)
+		await _clear_camp_overlays()
+
+	# 3. Verify Camp RelayDropPill is now VISIBLE after unlocking >=1 relay & cycles drop_relay on click
+	if main.phase == "base" and is_instance_valid(main.screen):
+		Game.s.evening = false
+		var camp_post: Control = main.screen
+		camp_post.rebuild()
+		await _frames(4)
+		var rpill := _find_by_name(camp_post, "RelayDropPill")
+		var pill_vis: bool = rpill != null and rpill.visible
+		var cycled_ok := false
+		if rpill != null:
+			await _click_node(rpill)
+			await _frames(6)
+			cycled_ok = str(Game.s.get("world", {}).get("drop_relay", "")) == "s1_e"
+		_record("ui", pill_vis and cycled_ok,
+			"Camp reveals RelayDropPill when >=1 relay unlocked and clicking cycles drop_relay -> s1_e")
+
+	# 4. All 16 Recipes (15 Stratum Dishes + bread), Cast.V23_DISHES, Dinner 3-page pagination & 3 Special Diner Nights
+	var recipes_ok := Catalog.RECIPES.size() == 16 and Shift.DISHES.size() == 16
+	for did in Shift.DISHES:
+		if not Catalog.RECIPES.has(did) or not Shift.COOK_TIME.has(did):
+			recipes_ok = false
+	var v23_dishes_ok := Cast.V23_DISHES.size() == 10
+	for dk in Cast.V23_DISHES.keys():
+		var dtex: Texture2D = Cast.V23_DISHES[dk]
+		if dtex == null or dtex.get_width() <= 0 or dtex.get_height() <= 0:
+			v23_dishes_ok = false
+	var nights_ok := (
+		Shift.SPECIAL_NIGHTS.has("critic_raid")
+		and Shift.SPECIAL_NIGHTS.has("caravan_feast")
+		and Shift.SPECIAL_NIGHTS.has("farewell_banquet")
+		and Shift.special_night_type({"mode": "story", "day": 6, "repaired": 0, "farewell_banquet_done": false}) == "critic_raid"
+		and Shift.special_night_type({"mode": "story", "day": 8, "repaired": 0, "farewell_banquet_done": false}) == "caravan_feast"
+		and Shift.special_night_type({"mode": "story", "day": 10, "repaired": 3, "farewell_banquet_done": false}) == "farewell_banquet"
+		and Shift.special_night_type({"mode": "story", "day": 10, "repaired": 3, "farewell_banquet_done": true}) == ""
+	)
+	# Live Dinner prep 3-page pagination verification (16 platters across 3 pages: 6 / 6 / 4)
+	Game.s.dinner = {}
+	var din_pg := Dinner.new()
+	add_child(din_pg)
+	await _frames(2)
+	din_pg.set_process(false)
+	din_pg.shift.d.stage = "prep"
+	din_pg._build()
+	await _frames(2)
+	var page_vis := func() -> int:
+		var n := 0
+		for pl in din_pg.menu:
+			if pl.visible:
+				n += 1
+		return n
+	din_pg._set_menu_page(0, false)
+	var p0_cnt: int = page_vis.call()
+	din_pg._set_menu_page(1, false)
+	var p1_cnt: int = page_vis.call()
+	din_pg._set_menu_page(2, false)
+	var p2_cnt: int = page_vis.call()
+	var pager_ok: bool = (
+		din_pg.menu.size() == 16
+		and din_pg._menu_page_count() == 3
+		and din_pg.menu_prev_btn != null
+		and din_pg.menu_next_btn != null
+		and din_pg.menu_page_lbl != null
+		and p0_cnt == 6 and p1_cnt == 6 and p2_cnt == 4
+	)
+	din_pg.queue_free()
+	Game.s.dinner = {}
+	await _frames(2)
+	_record("logic", recipes_ok and v23_dishes_ok and nights_ok and pager_ok,
+		"16 Recipes (15 stratum dishes + bread), 10 Cast.V23_DISHES textures, Dinner 3-page pagination (6/6/4) & 3 Special Diner Nights verified")
+
+	# 5. All 6 Story Comics (ch1_call..ch6_farewell_banquet) with valid textures & 3 panel rects each
+	var comic_ids: Array[String] = [
+		"ch1_call", "ch2_rope_lv2", "ch3_ancient_gate",
+		"ch4_finale", "ch5_sanctum_seals", "ch6_farewell_banquet",
+	]
+	var comics_ok := StoryComic.CHAPTERS.size() == 6
+	for cid in comic_ids:
+		if not StoryComic.CHAPTERS.has(cid):
+			comics_ok = false
+			continue
+		var ch: Dictionary = StoryComic.CHAPTERS[cid]
+		var ctex := _load_tex_file(str(ch.get("image", "")))
+		var panels: Array = ch.get("panels", [])
+		if ctex == null or ctex.get_width() <= 0 or panels.size() != 3:
+			comics_ok = false
+			continue
+		for pan in panels:
+			var r: Rect2 = pan.get("rect", Rect2())
+			if r.size.x <= 0.1 or r.size.y <= 0.1 or r.position.x < 0.0 or r.end.x > 1.01 or r.end.y > 1.01:
+				comics_ok = false
+	_record("visual", comics_ok, "All 6 StoryComic chapters (ch1_call..ch6_farewell_banquet) load valid textures with 3 panel rects each")
+
+	# 6. Lv5 Master Gear: max_gear_level==5, rope_range(5)==680, Arsenal Lv5 power, Storage._valid() accepts Lv5 saves
+	var lv5_gear_ok := Game.rope_range(5) == 680
+	for gid in Catalog.GEAR.keys():
+		if Game.max_gear_level(str(gid)) != 5:
+			lv5_gear_ok = false
+	var arsenal_lv5_ok := true
+	for wid in Arsenal.WEAPONS:
+		var pwr: Array = Arsenal.POWER.get(wid, [])
+		if pwr.size() != 5:
+			arsenal_lv5_ok = false
+		else:
+			for pi in range(1, 5):
+				if int(pwr[pi]) <= int(pwr[pi - 1]):
+					arsenal_lv5_ok = false
+	var lv5_save: Dictionary = Game.s.duplicate(true)
+	for gid in Catalog.GEAR.keys():
+		lv5_save.gear[gid] = 5
+	var storage_lv5_ok: bool = Game.storage._valid(lv5_save)
+	lv5_save.gear["rope"] = 6
+	var storage_lv6_rej: bool = not Game.storage._valid(lv5_save)
+	_record("logic", lv5_gear_ok and arsenal_lv5_ok and storage_lv5_ok and storage_lv6_rej,
+		"Lv5 Master Gear verified: max_gear_level==5, rope_range(5)==680, Arsenal 5-tier power & Storage._valid() accepts Lv5 / rejects Lv6")
+
+	# 7. Early chip/relic progression leak guards (commissions S1-S2 reports, crosscut bands 0..6, districts tier 2)
+	var early_report_keys: Array[String] = [
+		"event/rescue", "event/tune", "event/fossil", "event/pollinate",
+		"elite/26", "midboss/tortoise", "midboss/jelly", "harvest/pearls",
+		"hunt/ram", "dish/dawn", "dish/shell",
+	]
+	var comm_no_leak := true
+	for row in Commissions.REPORTS:
+		var rk: String = str(row[0])
+		if rk in early_report_keys:
+			var ritems: Dictionary = row[5]
+			if ritems.has("chip") or ritems.has("relic"):
+				comm_no_leak = false
+	var cross_no_leak := true
+	for band in range(0, 7):
+		var cy: Dictionary = Crosscut.yield_for(band)
+		if cy.has("chip") or cy.has("relic"):
+			cross_no_leak = false
+	if not Crosscut.yield_for(7).has("chip"):
+		cross_no_leak = false
+	var dist_s: Dictionary = {
+		"day": 3,
+		"boss_dead": false,
+		"stats": {"deepest": 80},
+		"world": {
+			"district": 0,
+			"atlas": {"stars": {}},
+			"soundings": {"-20": 45, "-10": 45, "0": 45, "10": 45, "20": 45},
+			"elites": {"26": true, "58": true, "92": true},
+			"salvage": {"pearls": 1, "antitoxin": 1},
+			"sites": {"progress": {
+				"R001": {"open": true, "looted": true},
+				"R002": {"open": true, "looted": true},
+				"R003": {"open": true, "looted": true},
+				"R004": {"open": true, "looted": true},
+			}},
+			"tavern": {"soup": 1, "grill": 1},
+		},
+	}
+	var dist_prev: Dictionary = Districts.supper_preview(dist_s, {"local_meals": 2, "local_dishes": {"soup": 1, "grill": 1}}, true)
+	var dist_rew: Dictionary = dist_prev.get("rewards", {})
+	var dist_t2_ok: bool = int(dist_prev.get("scan", {}).get("tier", 0)) == 2 and int(dist_rew.get("crystal", 0)) == 2 and not dist_rew.has("chip") and not dist_rew.has("relic")
+	_record("logic", comm_no_leak and cross_no_leak and dist_t2_ok,
+		"Zero early S1-S2 chip/relic progression leaks across commissions.gd, crosscut.yield_for(0..6) & districts.supper_preview tier 2")
+
+
+# ==============================================================================
+# STAGE 14: Zoomed Rig, MonsterLive2D, Portrait & v0.32.0 Visual Audit Sheets
+# ==============================================================================
+func _stage_14_rig_visual_audit_sheet() -> void:
+	_stage = "14_rig_audit"
+	print("\n=== STAGE 14: Zoomed Rig, MonsterLive2D & v0.32.0 Expansion Visual Audit Sheets ===")
 	var host := RigCanvas.new()
 	host.size = Vector2(VIEW_W, VIEW_H)
 	host.z_index = 200
@@ -1757,6 +2275,141 @@ func _stage_13_rig_visual_audit_sheet() -> void:
 	add_child(ms_host)
 	await _snap("38_monster_shop_audit_sheet", "rig")
 	ms_host.queue_free()
+	await _frames(2)
+
+	# Sheet 39: Brand-New v0.32.0 Expansion Live OpenGL3 Visual Audit Sheet
+	var mech_items: Array[Array] = [
+		["relay_dormant", "res://game/art/v23/mechanisms/relay_dormant.png", false],
+		["relay_active", "res://game/art/v23/mechanisms/relay_active.png", false],
+		["s1_light_root", "res://game/art/v23/mechanisms/s1_light_root_lit.png", false],
+		["s2_sluice_open", "res://game/art/v23/mechanisms/s2_sluice_open.png", false],
+		["s2_buoy_plat", "res://game/art/v23/mechanisms/s2_buoy_platform.png", false],
+		["s3_prism_lit", "res://game/art/v23/mechanisms/s3_prism_lit.png", false],
+		["s3_wind_tower", "res://game/art/v23/mechanisms/s3_wind_tower_spin.png", false],
+		["s3_bounce_shroom", "res://game/art/v23/mechanisms/s3_bounce_shroom_boing.png", false],
+		["s4_magcart", "res://game/art/v23/mechanisms/s4_magcart.png", false],
+		["s4_thermal_vent", "res://game/art/v23/mechanisms/s4_thermal_vent_surge.png", false],
+		["s4_lightning_rod", "res://game/art/v23/mechanisms/s4_lightning_rod_charged.png", false],
+		["s5_gravity_core", "res://game/art/v23/mechanisms/s5_gravity_core.png", false],
+		["s5_altar_light", "res://game/art/v23/mechanisms/s5_altar_light_lit.png", true],
+		["s5_altar_tide", "res://game/art/v23/mechanisms/s5_altar_tide_lit.png", true],
+		["s5_altar_crystal", "res://game/art/v23/mechanisms/s5_altar_crystal_lit.png", true],
+		["s5_altar_rail", "res://game/art/v23/mechanisms/s5_altar_rail_lit.png", true],
+	]
+	var mech_tex: Array[Texture2D] = []
+	var all_mech_loaded := true
+	for entry in mech_items:
+		var t := _load_tex_file(str(entry[1]))
+		if t == null:
+			all_mech_loaded = false
+		mech_tex.append(t)
+	var ch5_tex := _load_tex_file("res://game/art/v23/comics/ch5_sanctum_seals.png")
+	var ch6_tex := _load_tex_file("res://game/art/v23/comics/ch6_farewell_banquet.png")
+	_record("visual", all_mech_loaded and ch5_tex != null and ch6_tex != null,
+		"All 16 v0.32.0 mechanism/altar sprites & ch5/ch6 comic plates loaded non-null for 39_v32_expansion_audit_sheet")
+
+	var new_dishes: Array[String] = [
+		"moss_salad", "spore_chowder", "tide_sashimi", "pearl_stew", "crystal_skewers",
+		"amber_broth", "magma_steak", "volt_noodles", "starlight_souffle", "abyssal_banquet",
+	]
+	var mb_list: Array[String] = ["tortoise", "jelly", "chronomoth", "arachnid"]
+
+	var exp_host := RigCanvas.new()
+	exp_host.size = Vector2(VIEW_W, VIEW_H)
+	exp_host.z_index = 200
+	exp_host.cb = func(c: CanvasItem):
+		c.draw_rect(Rect2(0, 0, VIEW_W, VIEW_H), Color("111826"))
+		c.draw_line(Vector2(0, 312), Vector2(VIEW_W, 312), Color("3c5472"), 2.0)
+		c.draw_line(Vector2(0, 548), Vector2(VIEW_W, 548), Color("3c5472"), 2.0)
+
+		# ROW 1: All 4 New Stratum Mid-Bosses (Windup Left vs 1:1 Full-Size Dead Right)
+		c.draw_string(UI.FONT, Vector2(18, 24), "ROW 1: 4 NEW STRATUM MID-BOSSES (LIVE MONSTERLIVE2D — WINDUP LEFT vs 1:1 FULL-SIZE DEAD RIGHT)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd984"))
+		for i in mb_list.size():
+			var k: String = mb_list[i]
+			var x0 := 16.0 + float(i) * 354.0
+			c.draw_rect(Rect2(x0, 34.0, 342.0, 270.0), Color("172234"))
+			c.draw_rect(Rect2(x0, 34.0, 342.0, 270.0), Color("314a66"), false, 1.5)
+			c.draw_line(Vector2(x0 + 171.0, 60.0), Vector2(x0 + 171.0, 294.0), Color("2b4059"), 1.0)
+			c.draw_line(Vector2(x0 + 14.0, 282.0), Vector2(x0 + 328.0, 282.0), Color("4f7496"), 1.2)
+			var wh := MonsterLive2D.world_height(k, false)
+			var spec_name := str(StratumMidBosses.SPECS.get(k, {}).get("name", k))
+			c.draw_string(UI.FONT, Vector2(x0 + 10.0, 54.0), "%s · %s (%dpx)" % [k.to_upper(), spec_name, int(wh)], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("8be6d5"))
+			var draw_h := clampf(wh * 1.62, 114.0, 136.0)
+			var active_meta: Dictionary = {"pylons_alive": 3} if k == "arachnid" else {}
+			var dead_meta: Dictionary = {"pylons_alive": 0} if k == "arachnid" else {}
+			MonsterLive2D.draw_monster(c, k, Vector2(x0 + 88.0, 278.0), draw_h, 1, "windup", 0.55, float(i), 0.85, 0.0, Color.WHITE, false, active_meta)
+			MonsterLive2D.draw_monster(c, k, Vector2(x0 + 254.0, 278.0), draw_h, 1, "dead", 0.55, float(i), 0.0, 0.0, Color.WHITE, false, dead_meta)
+			c.draw_string(UI.FONT, Vector2(x0 + 52.0, 298.0), "WINDUP", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("b9d5ee"))
+			c.draw_string(UI.FONT, Vector2(x0 + 220.0, 298.0), "1:1 DEAD", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("e8b982"))
+
+		# ROW 2: 12 Key S1-S5 Formal Mechanism Sprites + 4 Lit S5 Star-Lock Altars (2x8 grid)
+		c.draw_string(UI.FONT, Vector2(18, 336), "ROW 2: 12 KEY S1-S5 FORMAL MECHANISM SPRITES + 4 LIT S5 STAR-LOCK ALTARS (ZERO PROCEDURAL ART)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd984"))
+		for i in mech_items.size():
+			var row_i := i / 8
+			var col_i := i % 8
+			var tx := 16.0 + float(col_i) * 177.0
+			var ty := 346.0 + float(row_i) * 100.0
+			var is_altar: bool = bool(mech_items[i][2])
+			c.draw_rect(Rect2(tx, ty, 169.0, 94.0), Color("1a2436") if not is_altar else Color("211d30"))
+			c.draw_rect(Rect2(tx, ty, 169.0, 94.0), Color("7d6438") if is_altar else Color("314a66"), false, 1.5)
+			var mtex: Texture2D = mech_tex[i]
+			if mtex != null:
+				var max_w := 152.0
+				var max_h := 64.0
+				var tw := maxf(1.0, float(mtex.get_width()))
+				var th := maxf(1.0, float(mtex.get_height()))
+				var sc := minf(max_w / tw, max_h / th)
+				var dw := tw * sc
+				var dh := th * sc
+				c.draw_texture_rect(mtex, Rect2(tx + (169.0 - dw) * 0.5, ty + 4.0 + (max_h - dh) * 0.5, dw, dh), false, Color.WHITE)
+			var lbl := str(mech_items[i][0])
+			c.draw_string(UI.FONT, Vector2(tx + 4.0, ty + 86.0), lbl, HORIZONTAL_ALIGNMENT_CENTER, 161.0, 12, Color("ffd984") if is_altar else Color("8be6d5"))
+
+		# ROW 3 LEFT: All 10 New Hand-Painted Dishes rendered via Cast.item()
+		c.draw_rect(Rect2(16, 556, 750, 242), Color("141d2e"))
+		c.draw_rect(Rect2(16, 556, 750, 242), Color("3c5978"), false, 1.5)
+		c.draw_string(UI.FONT, Vector2(28, 576), "ROW 3A: ALL 10 NEW STRATUM DISHES (Cast.item)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffd984"))
+		for di in new_dishes.size():
+			var d_id: String = new_dishes[di]
+			var dr := di / 5
+			var dc := di % 5
+			var dx := 28.0 + float(dc) * 146.0
+			var dy := 586.0 + float(dr) * 102.0
+			c.draw_rect(Rect2(dx, dy, 138.0, 96.0), Color("1c283b"))
+			c.draw_rect(Rect2(dx, dy, 138.0, 96.0), Color("4a6380"), false, 1.2)
+			Cast.item(c, Vector2(dx + 69.0, dy + 38.0), d_id, 4.0, Color.WHITE)
+			var dname := str(Catalog.RECIPES.get(d_id, {}).get("name", d_id))
+			c.draw_string(UI.FONT, Vector2(dx + 4.0, dy + 88.0), dname, HORIZONTAL_ALIGNMENT_CENTER, 130.0, 12, Color("fff0d4"))
+
+		# ROW 3 RIGHT: Ch5 & Ch6 Story Comic Plate Previews
+		c.draw_rect(Rect2(778, 556, 646, 242), Color("141d2e"))
+		c.draw_rect(Rect2(778, 556, 646, 242), Color("3c5978"), false, 1.5)
+		c.draw_string(UI.FONT, Vector2(790, 576), "ROW 3B: CH5 SANCTUM SEALS & CH6 FAREWELL BANQUET COMIC PLATES", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffd984"))
+		var comic_previews: Array[Array] = [
+			["ch5_sanctum_seals", ch5_tex, Rect2(790, 588, 306, 172)],
+			["ch6_farewell_banquet", ch6_tex, Rect2(1106, 588, 306, 172)],
+		]
+		for cp in comic_previews:
+			var cid := str(cp[0])
+			var ctex: Texture2D = cp[1]
+			var prect: Rect2 = cp[2]
+			if ctex != null:
+				c.draw_texture_rect(ctex, prect, false, Color.WHITE)
+			c.draw_rect(prect, Color("d4a85a"), false, 1.5)
+			var panels: Array = StoryComic.CHAPTERS.get(cid, {}).get("panels", [])
+			for pan in panels:
+				var nr: Rect2 = pan.get("rect", Rect2())
+				var pr := Rect2(
+					prect.position.x + nr.position.x * prect.size.x,
+					prect.position.y + nr.position.y * prect.size.y,
+					nr.size.x * prect.size.x,
+					nr.size.y * prect.size.y
+				)
+				c.draw_rect(pr, Color("ffd98480"), false, 1.0)
+			c.draw_string(UI.FONT, Vector2(prect.position.x, prect.end.y + 22.0), "%s (3 panels)" % cid, HORIZONTAL_ALIGNMENT_CENTER, prect.size.x, 13, Color("8be6d5"))
+	add_child(exp_host)
+	await _snap("39_v32_expansion_audit_sheet", "rig")
+	exp_host.queue_free()
 	await _frames(2)
 
 

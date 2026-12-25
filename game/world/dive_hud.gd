@@ -86,6 +86,12 @@ class SurveyTip extends Control:
 			return ""
 		var p: Vector2 = at / 3.0 + dive.view.cam
 		if not dive.surveyed(dive.tile_at(p)):return ""
+		if "relays" in dive and dive.relays != null:
+			var relay_tip: String = str(dive.relays.tip(dive, p))
+			if not relay_tip.is_empty():return relay_tip
+		if "mechanisms" in dive and dive.mechanisms != null:
+			var mech_tip: String = str(dive.mechanisms.tip(dive, p))
+			if not mech_tip.is_empty():return mech_tip
 		if "current" in dive:
 			var wind:=preload("res://game/world/wind_art.gd").tip(dive,p)
 			if not wind.is_empty():return wind
@@ -334,10 +340,16 @@ func _tooltips() -> void:
 		var layer := Strata.layer_info(sid)
 		var spct := Strata.stratum_pct(Game.s, sid)
 		stratum_note = "\nS%d %s  ·  %s %d%% / 100%%" % [sid, L10n.t(str(layer.name)), L10n.t("探索度"), spct]
-	_regions.position.tooltip_text = sector_prefix + ("Tab / M  ·  洞穴图    横坐标 %+d" % dive.tile_at(dive.actor).x) + stratum_note
-	_regions.minimap.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图" + stratum_note
+	var cell_pos: Vector2i = dive.tile_at(dive.actor)
+	var horiz_m: int = dive.Caverns.horizontal_meters(cell_pos.x)
+	var horiz_label := "中 0m" if horiz_m == 0 else (("%s %dm" % ["西" if cell_pos.x < 0 else "东", horiz_m]))
+	var relay_note := ""
+	if dive.rope != null and dive.rope.has_method("is_reanchored") and dive.rope.is_reanchored() and "relays" in dive and dive.relays != null:
+		relay_note = "\n牵引锚点: " + str(dive.relays.short_label(dive.rope.relay_id))
+	_regions.position.tooltip_text = sector_prefix + ("Tab / M  ·  洞穴图    %s" % horiz_label) + stratum_note + relay_note
+	_regions.minimap.tooltip_text = sector_prefix + "Tab / M  ·  洞穴图" + stratum_note + relay_note
 	var m_scale := float(dive.Caverns.CONTINENT_METERS_PER_TILE if dive.cave.continental else 1)
-	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米\nW 收绳    按住 F 喷气 · 落地补充\n喷气 %d 级    剩余 %.2f 秒    满载 %.2f 秒" % [(dive.rope.length / 20.0) * m_scale, ceili((dive.rope.max_length / 20.0) * m_scale), dive.jet_grade, dive.jet_fuel, dive.JET_CAPACITY]
+	_regions.rope.tooltip_text = "牵引绳    %.1f / %d 米%s\nW 收绳    按住 F 喷气 · 落地补充\n喷气 %d 级    剩余 %.2f 秒    满载 %.2f 秒" % [(dive.rope.length / 20.0) * m_scale, ceili((dive.rope.max_length / 20.0) * m_scale), relay_note, dive.jet_grade, dive.jet_fuel, dive.JET_CAPACITY]
 	var gun:Dictionary=dive.weapon_stats()
 	var values:="%d × %d"%[gun.power,gun.count] if gun.id=="scatter" and not gun.has("mode") else str(gun.power)
 	var extras:=PackedStringArray()
@@ -489,6 +501,8 @@ func _draw() -> void:
 	if "reef" in dive and dive.reef.performance()!=null:
 		dive.reef.performance().foreground(dive,self,dive.view.cam,dive.elapsed)
 		return
+	if "relays" in dive and dive.relays != null:
+		dive.relays.paint_prompt(dive, self, dive.elapsed, UI.FONT)
 	_floaters()
 	_vitals()
 	_rhythm()
@@ -570,6 +584,52 @@ func _vitals() -> void:
 	Dial.portrait(self, FACE, int(Game.s.get("look", 0)), _active == "chef")
 
 
+func _draw_relay_minimap_pins() -> void:
+	if not ("relays" in dive) or dive.relays == null or dive.relays.nodes.is_empty():
+		return
+	var field = dive.cave
+	if field == null or dive.seen.size() != field.width * (field.depth + 1):
+		return
+	var pitch := float(Journal.Pocket.PITCH)
+	var clip := MINI.grow(-3)
+	var at: Vector2 = dive.actor / float(dive.TILE)
+	var half := clip.size / (2.0 * pitch)
+	var camera := at.clamp(Vector2(-field.half_width, -5) + half, Vector2(field.half_width + 1, field.depth + 1) - half)
+	var ship: Vector2i = Journal.Legend.berth(dive)
+	if Game.s.mode == "story" and ship.y == 0 and at.y < 2.0:
+		var delta: float = ship.x + 0.5 - at.x
+		if absf(delta) < 2.0 * half.x - 6.0:
+			camera.x += signf(delta) * maxf(0.0, absf(delta) - half.x + 2.5) * (1.0 - smoothstep(0.0, 2.0, at.y))
+	var zero: Vector2 = (clip.get_center() - camera * pitch).round()
+	var inner := clip.grow(-5)
+	for node in dive.relays.nodes:
+		var rid := str(node.id)
+		if not dive.relays.is_unlocked(Game.s, rid):
+			continue
+		var anchored: bool = dive.rope != null and dive.rope.relay_id == rid
+		var rp: Vector2 = (zero + (Vector2(node.cell) + Vector2(0.5, 0.5)) * pitch).round()
+		if inner.has_point(rp):
+			var r := 4.4 if anchored else 3.4
+			var outer_col := Color("091620")
+			var core_col := Color("ffe38a") if anchored else Color("68f3de")
+			var pts := PackedVector2Array([
+				rp + Vector2(0, -r - 1.2), rp + Vector2(r + 1.2, 0),
+				rp + Vector2(0, r + 1.2), rp + Vector2(-r - 1.2, 0),
+			])
+			draw_colored_polygon(pts, outer_col)
+			var inner_pts := PackedVector2Array([
+				rp + Vector2(0, -r), rp + Vector2(r, 0),
+				rp + Vector2(0, r), rp + Vector2(-r, 0),
+			])
+			draw_colored_polygon(inner_pts, core_col)
+			if anchored:
+				draw_arc(rp, 6.2, 0.0, TAU, 16, Color("ffe38a", 0.8), 1.2, true)
+		elif anchored:
+			var edge := rp.clamp(inner.position, inner.end)
+			draw_circle(edge, 3.6, Color("091620"))
+			draw_circle(edge, 2.3, Color("ffe38a"))
+
+
 func _bearing() -> void:
 	var cell:Vector2i=dive.tile_at(dive.actor)
 	var regions=preload("res://game/world/habitats.gd")
@@ -578,21 +638,28 @@ func _bearing() -> void:
 	var color := Color("b42c22") if amount >= 0.97 else (Color("16695e") if dive.suspended else Color("b06012"))
 	Enamel.minimap(self, MINI, _active == "minimap")
 	_pocket.draw(self, dive, MINI)
+	_draw_relay_minimap_pins()
 	var plaque := Rect2(1218, 134, 204, 42)
 	Dial.cut(self, plaque, Color("16695e") if _active == "position" else Enamel.BRASS_DIM, 7)
 	Dial.cut(self, plaque.grow(-1.5), Color("f4e6c7ee"), 6)
 	var disp_m: int = dive.Caverns.depth_meters(dive.depth, dive.cave.continental)
+	var horiz_m: int = dive.Caverns.horizontal_meters(cell.x)
+	var horiz_txt := "中 0m" if horiz_m == 0 else (("%s %dm" % ["西" if cell.x < 0 else "东", horiz_m]))
 	if dive.depth > 0:
 		var sid := Strata.stratum_for_depth(disp_m)
 		var spct := Strata.stratum_pct(Game.s, sid)
 		var target_pct := int(Strata.layer_info(sid).target_pct)
 		var label_px := L10n.fit(UI.FONT, L10n.t(title), 116, mini(15, figure_px(15)), 10)
-		Dial.readout(self, Vector2(1228, 147), title, label_px, Color("2b1b0e") if _active != "position" else Color("16695e"), HORIZONTAL_ALIGNMENT_LEFT)
+		Dial.readout(self, Vector2(1228, 146), title, label_px, Color("2b1b0e") if _active != "position" else Color("16695e"), HORIZONTAL_ALIGNMENT_LEFT)
 		var exp_col := Color("16695e") if spct >= target_pct else Color("9a520d")
-		Dial.readout(self, Vector2(1228, 164), "S%d %d%%" % [sid, spct], 12, exp_col, HORIZONTAL_ALIGNMENT_LEFT)
+		var sub_line := "S%d %d%% · %s" % [sid, spct, horiz_txt]
+		var sub_px := L10n.fit(UI.FONT, L10n.t(sub_line), 118, 12, 9)
+		Dial.readout(self, Vector2(1228, 165), sub_line, sub_px, exp_col, HORIZONTAL_ALIGNMENT_LEFT)
 	else:
-		var label_px := L10n.fit(UI.FONT, L10n.t(title), 112, figure_px(17), 10)
-		Dial.readout(self, Vector2(1228, 155), title, label_px, Color("2b1b0e") if _active != "position" else Color("16695e"), HORIZONTAL_ALIGNMENT_LEFT)
+		var label_px := L10n.fit(UI.FONT, L10n.t(title), 112, mini(16, figure_px(16)), 10)
+		Dial.readout(self, Vector2(1228, 147), title, label_px, Color("2b1b0e") if _active != "position" else Color("16695e"), HORIZONTAL_ALIGNMENT_LEFT)
+		var sub_px := L10n.fit(UI.FONT, L10n.t(horiz_txt), 112, 12, 9)
+		Dial.readout(self, Vector2(1228, 165), horiz_txt, sub_px, Color("6e4e2d"), HORIZONTAL_ALIGNMENT_LEFT)
 	Dial.readout(self, Vector2(1394, 155), str(disp_m), figure_px(21), Color("2b1b0e"), HORIZONTAL_ALIGNMENT_RIGHT)
 	Dial.readout(self, Vector2(1402, 156), "m", 16, Color("9a520d"))
 	draw_circle(WINCH + Vector2(0, 2), 36, Color("1a110970"))
@@ -725,6 +792,31 @@ func _status() -> void:
 		Dial.cut(self, pbox.grow(-1.5), Color("f4ebd1ee"), 6)
 		var poison:=burn+"  −%d / 秒"%dive.ambience.corrosion
 		Dial.readout(self,pbox.get_center(),poison,L10n.fit(UI.FONT,L10n.t(poison),156,figure_px(17)),hue)
+	if "mechanisms" in dive and dive.mechanisms != null and not dive.recovering and dive.cave.continental:
+		var m_text := ""
+		var m_hue := Color("16695e")
+		var ov := float(dive.mechanisms.overheat_ratio())
+		var gscale := float(dive.mechanisms.gravity_scale(dive.actor))
+		var cur_m := Game.depth_meters(dive.depth)
+		if dive.mechanisms.is_riding_cart():
+			m_text = "古械磁轨巡航 · A/D 疾驰 · E 下车"
+			m_hue = Color("9a520d")
+		elif ov >= 0.08:
+			var pct_ov := roundi(ov * 100.0)
+			m_text = ("热能超载 +40%%  %d%%" if dive.mechanisms.overcharge_mult() > 1.05 else "地热蓄能  %d%%") % pct_ov
+			m_hue = Color("b42c22") if ov >= 0.85 else Color("9a520d")
+		elif cur_m >= 1600:
+			var lit := int(dive.mechanisms.altars_lit_count())
+			m_text = ("低重力裂隙 · 星锁 %d/4" if gscale < 0.7 else "圣殿星锁  %d / 4") % lit
+			m_hue = Color("4f3688")
+		elif cur_m >= 300 and cur_m < 700:
+			m_text = "暗河退潮 · 伞母虚弱" if dive.mechanisms.is_low_tide() else "暗河涨潮 · 浮台上浮"
+			m_hue = Color("16695e")
+		if not m_text.is_empty():
+			var mbox := Rect2(598, 140 if dive.ambience.corrosion > 0 else 102, 244, 30)
+			Dial.cut(self, mbox, m_hue, 7)
+			Dial.cut(self, mbox.grow(-1.5), Color("f4ebd1ee"), 6)
+			Dial.readout(self, mbox.get_center(), m_text, L10n.fit(UI.FONT, L10n.t(m_text), 224, figure_px(15)), m_hue)
 	if dive.recovering:
 		line = "返航中"
 		tint = Dial.SEA

@@ -297,11 +297,13 @@ func _draw() -> void:
 	if "depth_events" in dive:dive.depth_events.paint(dive,self,cam,t)
 	if "shops" in dive:dive.shops.paint(self,dive,cam,t)
 	if "free_guard" in dive.fauna:dive.fauna.free_guard.paint_rift(self,dive,cam,t)
-	var rig: Vector2 = (dive.rope.anchor + dive.FOOT - cam).round()
-	if rig.y > -1 and rig.y < 372:
-		if is_zero_approx(dive.rope.anchor.y+dive.FOOT.y):
-			_surface(rig, t)
-		else:
+	var home_origin: Vector2 = dive.rope.home_anchor if "home_anchor" in dive.rope else dive.rope.anchor
+	var home_rig: Vector2 = (home_origin + dive.FOOT - cam).round()
+	if home_rig.y > -1 and home_rig.y < 372 and is_zero_approx(home_origin.y + dive.FOOT.y):
+		_surface(home_rig, t)
+	elif not (dive.rope.has_method("is_reanchored") and dive.rope.is_reanchored()):
+		var rig: Vector2 = (dive.rope.anchor + dive.FOOT - cam).round()
+		if rig.y > -1 and rig.y < 372:
 			# Short test-rig anchors hang from rock, never draw a ship underground.
 			_box(rig,-7,-15,14,7,INK)
 			_box(rig,-5,-14,10,3,AMBER)
@@ -496,6 +498,10 @@ func _draw_radiance(c: CanvasItem) -> void:
 
 
 func _draw_cable(c: CanvasItem) -> void:
+	if "mechanisms" in dive and dive.mechanisms != null:
+		dive.mechanisms.paint_back(dive, c, cam, dive.elapsed)
+	if "relays" in dive and dive.relays != null:
+		dive.relays.paint(dive, c, cam, dive.elapsed)
 	_tether(c,dive.elapsed)
 	survey_orb.draw(c,dive,cam)
 	for cache in dive.caches:
@@ -565,6 +571,8 @@ func _draw_surface_fx(c: CanvasItem) -> void:
 	if "trials" in dive:dive.trials.foreground(dive,c,cam,dive.elapsed)
 	if "depth_events" in dive:dive.depth_events.foreground(dive,c,cam,dive.elapsed)
 	if "field_build" in dive:dive.field_build.paint(dive,c,cam,dive.elapsed)
+	if "mechanisms" in dive and dive.mechanisms != null:
+		dive.mechanisms.paint_front(dive, c, cam, dive.elapsed)
 	if dive.hover_cell != dive.NONE and not dive.recovering:
 		_reticle(c,dive.hover_cell,dive.elapsed)
 	if "fall_chime" in dive:dive.fall_chime.paint(dive,c,cam,dive.elapsed)

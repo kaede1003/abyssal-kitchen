@@ -181,6 +181,13 @@ def analyze_shots(shots_dir: Path, manifest: list, run_dir: Path) -> dict:
     if ms_p.exists():
         sheets["monster_shop_audit_sheet"] = str(ms_p)
 
+    exp_p = shots_dir / "39_v32_expansion_audit_sheet.png"
+    if exp_p.exists():
+        exp_copy = run_dir / "playtest_qa_6_expansion.png"
+        shutil.copy2(exp_p, exp_copy)
+        sheets["v32_expansion_audit_sheet"] = str(exp_p)
+        sheets["playtest_qa_6_expansion"] = str(exp_copy)
+
     return {"checks": visual_checks, "findings": pixel_findings, "sheets": sheets}
 
 
@@ -245,6 +252,23 @@ def run_xsmoke(run_dir: Path) -> dict:
 RULES_FILE = Path(__file__).resolve().parent / "rules.json"
 
 
+def _eval_pattern_spec(repo_root: Path, rel: str, spec: dict) -> list:
+    fpath = repo_root / rel
+    if not fpath.exists():
+        return [f"missing file: {rel}"]
+    txt = fpath.read_text(encoding="utf-8", errors="replace")
+    errs = []
+    if "must_contain" in spec and spec["must_contain"] not in txt:
+        errs.append(f"{rel}: missing {spec['must_contain']!r}")
+    if "must_not_contain" in spec and spec["must_not_contain"] in txt:
+        errs.append(f"{rel}: forbidden {spec['must_not_contain']!r} found")
+    if "regex_must_contain" in spec and not re.search(spec["regex_must_contain"], txt, re.MULTILINE):
+        errs.append(f"{rel}: regex missing {spec['regex_must_contain']!r}")
+    if "regex_must_not_contain" in spec and re.search(spec["regex_must_not_contain"], txt, re.MULTILINE):
+        errs.append(f"{rel}: regex forbidden {spec['regex_must_not_contain']!r} found")
+    return errs
+
+
 def evaluate_acceptance_rules(repo_root: Path, rules_path: Path = RULES_FILE) -> list:
     """Evaluate all data-driven code_pattern regression rules in rules.json."""
     checks = []
@@ -256,32 +280,26 @@ def evaluate_acceptance_rules(repo_root: Path, rules_path: Path = RULES_FILE) ->
             continue
         rid = rule.get("id", "R?")
         rel = rule.get("file", "")
-        fpath = repo_root / rel
-        if not fpath.exists():
-            checks.append({
-                "stage": "acceptance_rules",
-                "category": rule.get("category", "rule"),
-                "passed": False,
-                "label": f"[{rid}] {rule.get('title', rel)}",
-                "detail": f"missing file: {rel}",
-            })
-            continue
-        txt = fpath.read_text(encoding="utf-8", errors="replace")
+        targets = list(rule.get("files", []))
+        if rel and rel not in targets:
+            targets.insert(0, rel)
         errs = []
-        if "must_contain" in rule and rule["must_contain"] not in txt:
-            errs.append(f"missing {rule['must_contain']!r}")
-        if "must_not_contain" in rule and rule["must_not_contain"] in txt:
-            errs.append(f"forbidden {rule['must_not_contain']!r} found")
-        if "regex_must_contain" in rule and not re.search(rule["regex_must_contain"], txt, re.MULTILINE):
-            errs.append(f"regex missing {rule['regex_must_contain']!r}")
-        if "regex_must_not_contain" in rule and re.search(rule["regex_must_not_contain"], txt, re.MULTILINE):
-            errs.append(f"regex forbidden {rule['regex_must_not_contain']!r} found")
+        for t_rel in targets:
+            errs.extend(_eval_pattern_spec(repo_root, t_rel, rule))
+        for fc in rule.get("file_checks", []):
+            fc_rel = fc.get("file", "")
+            if fc_rel:
+                errs.extend(_eval_pattern_spec(repo_root, fc_rel, fc))
+        checked_label = ", ".join(targets) if len(targets) <= 2 else f"{targets[0]} (+{len(targets)-1} files)"
+        if rule.get("file_checks"):
+            extra_n = len(rule["file_checks"])
+            checked_label = f"{checked_label} + {extra_n} file_check(s)"
         checks.append({
             "stage": "acceptance_rules",
             "category": rule.get("category", "rule"),
             "passed": len(errs) == 0,
             "label": f"[{rid}] {rule.get('title', rel)}",
-            "detail": "; ".join(errs) if errs else f"ok ({rel})",
+            "detail": "; ".join(errs) if errs else f"ok ({checked_label})",
         })
     return checks
 

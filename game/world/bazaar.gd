@@ -6,6 +6,7 @@ extends RefCounted
 const Gems = preload("res://game/world/gems.gd")
 const Mag = preload("res://game/world/magazines.gd")
 const C = preload("res://game/core/catalog.gd")
+const Strata = preload("res://game/core/strata.gd")
 
 const GOODS := [
 	["air","med","cap","stone","bomb","ember"],
@@ -21,15 +22,40 @@ const SURFACE_GOODS := {
 	11: ["spice","eel","crystal","chip","bomb","scatter","lance","market"]
 }
 const QUOTAS := {
-	"cap":3,"stone":3,"ore":3,"meat":2,"spice":2,"eel":2,"crystal":2,"chip":1,
+	"cap":3,"stone":2,"ore":2,"meat":2,"spice":2,"eel":2,"crystal":1,"chip":1,
 	"air":2,"med":2,"bomb":2,"scatter":2,"lance":2,
 	"heal":2,"refill":2,"forge":1,"market":2
+}
+const SURFACE_QUOTAS := {
+	"cap":2,"stone":2,"ore":1,"meat":1,"spice":1,"eel":1,"crystal":1,"chip":1,
+	"air":2,"med":2,"bomb":2,"scatter":2,"lance":2,"market":2
 }
 const FAVOURS := {
 	"heal":["应急修补","med",35,"恢复 35 点生命，现场修复。"],
 	"refill":["压缩氧气","air",60,"恢复 60 秒氧气，现场充填。"],
 	"forge":["回收铜矿","ore",24,"用本次采到的铜矿换取星币。"]
 }
+
+static func material_unlocked(s:Dictionary,id:String)->bool:
+	if not s.get("world",{}).has("continent"):
+		return true
+	if id in ["stone","ore","cap","meat","med","air","bomb","market"] or id in Mag.ORDERS or id in FAVOURS:
+		return true
+	var deepest_m:=Game.depth_meters(maxi(int(s.get("stats",{}).get("deepest",0)),int(s.get("dive",{}).get("deepest",0))))
+	match id:
+		"relic":
+			return false
+		"spice":
+			return deepest_m>=120 or s.get("story_quests",{}).has("story_s1_survey") or int(s.get("stock",{}).get("spice",0))>0
+		"eel":
+			return deepest_m>=300 or s.get("story_quests",{}).has("story_s1_survey")
+		"crystal":
+			return s.get("story_quests",{}).has("story_rope_lv2") or Strata.stratum_pct(s,2)>=30
+		"chip":
+			return s.get("story_quests",{}).has("story_rope_lv3") and (Strata.stratum_pct(s,3)>=30 or deepest_m>=800)
+	if id in C.ITEMS:
+		return int(C.ITEMS[id][4])>0
+	return true
 
 static func ids(shop:Dictionary)->Array:
 	if shop.is_empty():return []
@@ -52,6 +78,8 @@ static func ids(shop:Dictionary)->Array:
 		var sid := str(item_id)
 		if sid in all_gems and not Gems.unlocked(Game.s, sid):
 			continue
+		if sid in C.ITEMS and not material_unlocked(Game.s, sid):
+			continue
 		filtered.append(item_id)
 	return filtered
 
@@ -61,7 +89,7 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 	var on_surface:=bool(shop.get("surface",false))
 	var k:=int(shop.get("kind",-1))
 	var sold_map:Dictionary=shop.get("sold",{})
-	var quota:=int(QUOTAS.get(id,1))
+	var quota:=int((SURFACE_QUOTAS if on_surface else QUOTAS).get(id,1))
 	var sold:=int(sold_map.get(id,0))
 	var row:={"id":id,"icon":id,"label":Game.item_name(id),"tip":"","stock":"","qty":1,
 		"cost":0,"token":"","fee":0,"reason":"","left":maxi(0,quota-sold)}
@@ -90,9 +118,10 @@ static func quote(d,shop:Dictionary,id:String)->Dictionary:
 		var spec:Array=C.ITEMS[id]
 		var ref_price:=int(spec[4])
 		if ref_price<=0:return {}
-		row.cost=ref_price if (on_surface or k==6) else ceili(ref_price*1.1)
-		if k==1 and id=="cap":row.cost=maxi(8,ref_price-2)
-		if k==3 and id in ["ore","stone"]:row.cost=maxi(10,ref_price-3)
+		row.cost=ceili(float(ref_price)*1.50) if on_surface else (ref_price if k==6 else ceili(float(ref_price)*1.1))
+		if not on_surface:
+			if k==1 and id=="cap":row.cost=maxi(8,ref_price-2)
+			if k==3 and id in ["ore","stone"]:row.cost=maxi(10,ref_price-3)
 		row.tip=str(spec[5])
 		row.stock=str(Game.count(id,false)+Game.count(id,true))
 		if not on_surface:
@@ -170,12 +199,15 @@ static func buy(d,shop:Dictionary,id:String)->bool:
 		if shop.day!=Game.s.day or not Game.s.world.has("shops") or not is_same(d.shops.sites,Game.s.world.shops.sites):return false
 	var row:=quote(d,shop,id)
 	if row.is_empty() or not row.reason.is_empty() or row.left<=0:return false
+	if Game.s.credits<row.cost:return false
+	if row.fee>0 and Game.count(row.token,not on_surface)<row.fee:return false
 	if id in Gems.all_ids():
+		if Gems.sold_today(Game.s) or not Gems.unlocked(Game.s,id):return false
 		if not Gems.grant(Game.s,id):return false
 	elif id in Mag.ORDERS:
 		if Mag.grant(Game.s,id,row.qty)!=row.qty:return false
 	elif id in C.SUPPLIES:
-		Game.s.consumables[id]+=1
+		Game.s.consumables[id]=int(Game.s.consumables.get(id,0))+1
 	elif id in C.ITEMS:
 		if on_surface:
 			Game.give(id,1)
@@ -195,10 +227,9 @@ static func buy(d,shop:Dictionary,id:String)->bool:
 			Game.give(row.token,-row.fee)
 		else:
 			Game.s.bag[row.token]-=row.fee
-			if Game.s.bag[row.token]==0:Game.s.bag.erase(row.token)
-	var sold_map:Dictionary=shop.get("sold",{})
+			if Game.s.bag[row.token]<=0:Game.s.bag.erase(row.token)
+	var sold_map:Dictionary=shop.get_or_add("sold",{})
 	sold_map[id]=int(sold_map.get(id,0))+1
-	shop.sold=sold_map
 	Game.inc("barter")
 	if is_instance_valid(d):d.sync_save()
 	Game.save_game()

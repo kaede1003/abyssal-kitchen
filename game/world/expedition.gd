@@ -127,6 +127,8 @@ var depth_events:=preload("res://game/world/depth_events.gd").new()
 var field_build:=preload("res://game/world/field_build.gd").new()
 var hearth:=preload("res://game/world/hearth.gd").new()
 var harvest:=preload("res://game/world/deep_harvest.gd").new()
+var relays:=preload("res://game/world/stratum_relays.gd").new()
+var mechanisms:=preload("res://game/world/stratum_mechanics.gd").new()
 var field_kit: Outfit
 var near_cache := -1
 var hint_text := ""
@@ -150,11 +152,13 @@ var _wake_pending:=false
 var _alarm_time := 0.0
 var _combat_time := 0.0
 var _recall_time := 0.0
+var _recall_launched := false
 var _music := ""
 var _pointer_time := 0.0
 var _cursor := Vector2.ZERO
 var _cursor_valid := false
 var _full_time := 0.0
+var _rope_warn_at := 0.0
 var _supply_cooldown := 0.0
 var _braked := false
 var _oxygen_starved := 0.0
@@ -244,10 +248,19 @@ func _ready() -> void:
 	jet_delay=clampf(saved.get("jet_delay",0.),0.,Outfit.SETTLE[jet_grade])
 	jet_fuel = clampf(saved.get("jet", JET_CAPACITY),0.0,JET_CAPACITY)
 	fall_distance = maxf(0.0,saved.get("fall",0.0))
+	relays.prepare(self)
+	var anchor_override := Vector2.INF
+	var saved_relay_id := ""
+	var saved_ra: Variant = saved.get("relay_anchor", {})
+	if saved_ra is Dictionary and not str(saved_ra.get("id", "")).is_empty():
+		saved_relay_id = str(saved_ra.get("id", ""))
+		anchor_override = Vector2(float(saved_ra.get("x", 0.0)), float(saved_ra.get("y", 0.0)))
 	rope.setup(cave, Vector2((int(s.site_x) + 0.5) * TILE, -FOOT.y),
-		Game.attr("rope"), saved.get("rope", []), world.get("atlas",{}).get("gulf",false))
+		Game.attr("rope"), saved.get("rope", []), world.get("atlas",{}).get("gulf",false),
+		anchor_override, saved_relay_id)
+	relays.setup(self, saved)
 	current.setup(self,saved.get("wind",{}))
-	_braked = _braked and rope.length < 0.01
+	_braked = _braked and rope.length < 0.01 and not rope.is_reanchored()
 	fauna.setup(self, saved.get("foes", []), saved.has("foes"))
 	_update_position()
 	# Compose in 480 × 270 world units, but rasterize directly into the
@@ -284,6 +297,9 @@ func _ready() -> void:
 	lifeboat.setup(self,saved.get("lifeboat",{}))
 	depth_events.setup(self,saved.get("depth_events",{}))
 	field_build.setup(self,saved.get("field_build",{}))
+	mechanisms.setup(self)
+	if saved.has("stratum_mechanisms") and saved.stratum_mechanisms is Dictionary:
+		mechanisms.restore(saved.stratum_mechanisms)
 	if hp <= 0.0:
 		show_card("death")
 	sync_save()
@@ -318,6 +334,11 @@ func sync_save() -> void:
 		"projectiles":projectiles.packed(),"rhythm":fauna.rhythm.packed(),
 		"foes": fauna.packed(), "jet": jet_fuel, "jet_delay": jet_delay, "fall": fall_distance, "repair_wait":repair_wait,
 	}
+	if rope.is_reanchored():
+		Game.s.dive.relay_anchor = {"id": rope.relay_id, "x": rope.anchor.x, "y": rope.anchor.y}
+	var relay_healed := relays.packed_healed()
+	if not relay_healed.is_empty():
+		Game.s.dive.relay_healed = relay_healed
 	var marks:=fracture.packed(self)
 	if not marks.is_empty():Game.s.dive.fractures=marks
 	if current.riding():Game.s.dive.wind=current.packed()
@@ -343,6 +364,9 @@ func sync_save() -> void:
 	if field_build.active():Game.s.dive.field_build=field_build.packed()
 	if not depth_events.task.is_empty():Game.s.dive.depth_events=depth_events.task.duplicate(true)
 	if not hearth.task.is_empty():Game.s.dive.hearth=hearth.task.duplicate(true)
+	var mech_saved := mechanisms.packed()
+	if not mech_saved.is_empty():
+		Game.s.dive.stratum_mechanisms = mech_saved
 	if field_kit:
 		Game.s.dive.field_kit = field_kit.packed()
 
@@ -447,6 +471,7 @@ func _dispatch(event: InputEvent) -> void:
 						reef.lamp(self)
 						partner.lamp(self)
 						convoy.lamp(self)
+						mechanisms.on_lamp(self)
 					KEY_T: reload_weapon()
 					KEY_F: jet_held=true
 					KEY_1: use_supply("med")
@@ -466,7 +491,7 @@ func _dispatch(event: InputEvent) -> void:
 					collect_cache()
 					get_viewport().set_input_as_handled()
 					return
-				if fauna.free_guard.use_rift(fauna, tile_at(pointer())) or reflector.use(self,pointer()) or field_build.click(self,pointer()) or convoy.use(self,pointer()) or reef.use(self,pointer()) or wilds.use(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
+				if fauna.free_guard.use_rift(fauna, tile_at(pointer())) or relays.use(self, pointer()) or mechanisms.use(self, pointer()) or reflector.use(self,pointer()) or field_build.click(self,pointer()) or convoy.use(self,pointer()) or reef.use(self,pointer()) or wilds.use(self,pointer()) or saga.use(self,pointer()) or lifeboat.use(self,pointer()) or trials.use(self,pointer()) or trek.use(self,pointer()) or depth_events.use(self,pointer()) or fauna.call_hunt(pointer()) or hearth.light(self,pointer()) or shops.use(self,tile_at(pointer())) or (cave.get("sites") != null and cave.get("sites").use(self, tile_at(pointer()))):
 					get_viewport().set_input_as_handled()
 					return
 				_left_held = true
@@ -478,7 +503,7 @@ func _dispatch(event: InputEvent) -> void:
 # not intercept the interaction key forever. Direct clicks stay explicit.
 func _interact()->void:
 	if fauna.free_guard.use_rift(fauna, NONE):return
-	if reflector.use(self) or convoy.use(self) or reef.use(self) or wilds.use(self) or saga.use(self) or lifeboat.use(self) or trials.use(self) or trek.use(self) or depth_events.use(self):return
+	if relays.use(self) or mechanisms.use(self) or reflector.use(self) or convoy.use(self) or reef.use(self) or wilds.use(self) or saga.use(self) or lifeboat.use(self) or trials.use(self) or trek.use(self) or depth_events.use(self):return
 	if _closest_cache()>=0:
 		collect_cache()
 		return
@@ -545,11 +570,15 @@ func start_recall() -> void:
 	if Game.replay_sink:Track.emit(self,["return"]) # DEV_REPLAY
 	_set_card("")
 	recovering = true
+	_recall_launched = false
 	Sound.stop_breath()
 	suspended = false
 	_recall_time = 0.65
 	convoy.before_recall(self)
-	winch_speed = maxf(95.0, rope.length / 0.56)
+	if rope.is_reanchored():
+		winch_speed = maxf(120.0, rope.length / 0.28)
+	else:
+		winch_speed = maxf(95.0, rope.length / 0.56)
 	climbing = true
 	firing = 0.0
 	_stash_drill_damage()
@@ -606,7 +635,23 @@ func _recall_step(dt:float)->void:
 		return
 	elapsed += dt
 	_recall_time -= dt
-	rope.reel(winch_speed * dt)
+	if rope.is_reanchored():
+		if not _recall_launched and rope.length > 2.0:
+			rope.reel(winch_speed * dt)
+		else:
+			if not _recall_launched:
+				_recall_launched = true
+				Sound.fx("thruster")
+				if view != null:
+					view.ring(actor, Color("70f4de"), 28.0, 0.36)
+					view.burst(actor + FOOT, Color("96ffea"), 10, 48.0)
+			var lift := maxf(240.0, absf(rope.center.y - rope.home_anchor.y) * 2.4)
+			rope.center.y = maxf(rope.home_anchor.y, rope.center.y - lift * dt)
+			rope.anchor = rope.center
+			rope.bends = [rope.center]
+			rope.length = 0.0
+	else:
+		rope.reel(winch_speed * dt)
 	var cell := tile_at(actor)
 	if cell != _previous:
 		_previous = cell
@@ -697,7 +742,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 		_braked = false
 	express.input(self,steer,down,reel,mine,shot)
 	fauna.gate_drive=steer!=0 or down or reel or jet_held or jet_burst>0. or _jump_buffer>0. or (pad and pad.jet)
-	var gliding:=current.step(self,dt,steer,down,reel,mine,shot)
+	var gliding:=current.step(self,dt,steer,down,reel,mine,shot) or mechanisms.is_riding_cart()
 	if not gliding:_step_body(dt, steer, down, reel)
 	if hp<=0:
 		_die()
@@ -721,6 +766,8 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 			firing_duration = minf(strike_interval,.20 if stats.id in ["pulse","blade"] else .32)
 			firing = firing_duration
 			fauna.attack(aim, stats.ranged, assist)
+			var shot_end: Vector2 = rope.clip(actor, actor + aim * float(stats.reach), Vector2.ONE * 1.5)
+			mechanisms.on_shot_hit(self, shot_end, aim)
 			if stats.ranged:
 				lifeboat.on_shot(self,aim)
 				trials.on_shot(self,aim)
@@ -735,6 +782,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	if not mine.is_zero_approx() and firing <= 0.0:
 		_aim(mine)
 		_drill(dt)
+		mechanisms.on_drill(self, actor + aim * REACH, aim, dt)
 		trials.on_drill(self,aim,dt)
 		saga.on_drill(self,aim,dt)
 		wilds.on_drill(self,aim,dt)
@@ -760,6 +808,8 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	if hp > 0.0:
 		fauna.tick(dt)
 		if hp > 0.0:fauna.boss_o2.tick(self,dt)
+		if hp > 0.0:relays.tick(self,dt)
+		if hp > 0.0:mechanisms.tick(self,dt)
 		if hp>0:reflector.tick(self,dt)
 		if hp>0:hearth.tick(self,dt)
 		if hp>0:depth_events.tick(self,dt)
@@ -894,7 +944,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		vel = Vector2.ZERO
 		winch_speed = move_toward(winch_speed, 146.0, dt * 560.0)
 		if not current.lift(self,winch_speed*dt):rope.reel(winch_speed * dt)
-		_braked = rope.length <= 0.01
+		_braked = rope.length <= 0.01 and not rope.is_reanchored()
 		grounded = not rope.fits(actor + Vector2.DOWN * 0.2)
 		return
 	climbing = braking
@@ -921,7 +971,8 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 	if pool_immersion > 0.0:
 		var drag := (10.0 if pool_exposure=="swamp" else 6.2)*pool_immersion
 		var lift := (580.0 if pool_exposure=="swamp" else 740.0)*pool_immersion
-		vel.y = (vel.y + dt*(cave.gravity-lift)) / (1.0+dt*drag)
+		var eff_grav: float = cave.gravity * float(mechanisms.gravity_scale(actor))
+		vel.y = (vel.y + dt*(eff_grav-lift)) / (1.0+dt*drag)
 		if down:
 			vel.y = move_toward(vel.y, 43.0 if pool_exposure=="swamp" else 81.0, 1250.0*dt)
 		elif not (thrust or launched or reel) and vel.y> -45.:
@@ -940,7 +991,11 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 			else:
 				view.burst(actor + Vector2(0, 9.0-18.0*pool_immersion), Color("a1edff") if pool_exposure=="water" else Color("fac787") if pool_exposure=="lava" else Color("acd36c"), 3, 19)
 	else:
-		vel.y = express.descent(self,dt)
+		var g_scale: float = float(mechanisms.gravity_scale(actor))
+		if g_scale < 0.99:
+			vel.y = minf(vel.y + cave.gravity * g_scale * dt, 132.0)
+		else:
+			vel.y = express.descent(self,dt)
 		if immersion > 0.0 and not thrust and not reel:
 			# Falling liquid pulls slightly downward instead of floating.
 			vel.y = minf(202.0, vel.y + minf(68.0, immersion * 140.0) * dt)
@@ -952,13 +1007,14 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 				view.burst(actor + Vector2.UP * 7., Color("91e2fd"), 4, 24)
 				Sound.fx("rope")
 	if thrust:
-		var used:=minf(dt,jet_fuel)
+		var jet_g := float(mechanisms.gravity_scale(actor))
+		var used:=minf(dt * (0.65 if jet_g < 0.7 else 1.0), jet_fuel)
 		jet_fuel=maxf(0.0,jet_fuel-used)
 		if jet_fuel<0.0001:
 			jet_fuel=0.
 			jet_held=false
 			jet_burst=0.0
-		vel.y=move_toward(vel.y,-140.0,used*1280.0)
+		vel.y=move_toward(vel.y,-140.0,dt*1280.0)
 		if used>0.0:
 			fall_distance=0.0
 			_jet_cushion=0.28
@@ -986,6 +1042,7 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 		step=clampf(wilds.rail(self,step),0.0,step)
 		step=clampf(reef.rail(self,step),0.0,step)
 		step=clampf(convoy.rail(self,step),0.0,step)
+		step=clampf(mechanisms.rail(self,step),0.0,step)
 	var on_rail:=step<floor_step
 	var old_y:=actor.y
 	var contact := rope.move_axis(1,step)
@@ -1041,7 +1098,7 @@ func _dry_landing()->bool:
 static func air_rate(metres:int,tank:int)->float:
 	var depth_below_rim:=maxf(0,metres-8) * 0.42
 	var pressure:=.006*depth_below_rim+.000052*depth_below_rim*depth_below_rim
-	return 1.0+pressure*(1.0-.095*clampi(tank-1,0,3))
+	return 1.0+pressure*(1.0-.095*clampi(tank-1,0,4))
 
 
 func water_rate()->float:
@@ -1068,7 +1125,10 @@ func _breathe(dt: float) -> void:
 				drain = drain*2.0+Outfit.exposure_value(Game.s,"mask")
 				if Inlays.has(Game.s,12):drain*=.6 if Inlays.tuned(Game.s,12) else .8
 				if keepsake==3 and Outfit.level(Game.s,"mask")>=1:drain*=.60 if tuned else .75
-			elif intake=="water":drain*=water_rate()
+				drain *= (1.0 - float(mechanisms.poison_mitigation(actor)))
+			elif intake=="water":
+				var w_mit: float = float(mechanisms.water_mitigation(actor))
+				drain *= lerpf(water_rate(), 1.05, w_mit)
 			else:drain*=1.55
 			if _vent_wet:
 				if _bubble_time <= 0.0:
@@ -1078,6 +1138,7 @@ func _breathe(dt: float) -> void:
 				if int(elapsed*60.)%9==0:view.bubbles(actor+INTAKE_OFFSET,intake)
 		elif current.riding() and not wet() and debris.buried<=0.:
 			drain*=Game.Rig.wind_air(Game.s)
+		drain *= float(mechanisms.sanctum_o2_efficiency(self))
 		ambience.rate+=drain
 		oxygen = maxf(0.0, oxygen - drain * dt)
 	if exposure == "lava":
@@ -1239,6 +1300,8 @@ func _damage_flash(strength:=.28)->void:
 
 
 func _die() -> void:
+	if finished or card == "death":
+		return
 	Sound.stop_breath()
 	var cargo: Dictionary = Game.s.bag.duplicate()
 	if not cargo.is_empty():
@@ -1347,6 +1410,10 @@ func _drill(dt: float) -> void:
 		else:
 			drill_part = 0.0
 	hover_cell=target
+	var cap_denied: bool = field_kit != null and target != NONE and not field_kit.allows(self, target, true)
+	if not cap_denied and aim.y > 0.55 and rope.taut and rope.length >= rope.max_length - 2.0 and str(Game.s.get("mode", "")) == "story" and int(Game.s.get("gear", {}).get("rope", 1)) < 4 and elapsed >= _rope_warn_at:
+		_rope_warn_at = elapsed + 3.0
+		hint("牵引绳已达极限  ·  东西横探本层完成主线解锁更长绞盘", 2.6)
 	if target==NONE:return
 	var denied:bool=field_kit!=null and not field_kit.allows(self,target)
 	var duration:float=impact.seconds(self,target,aim)
@@ -1560,7 +1627,7 @@ func _store(at: Vector2, kind: String, items: Dictionary) -> void:
 				entry.items[id] = int(entry.items.get(id, 0)) + int(items[id])
 			entry.day = int(Game.s.day)
 			return
-	caches.append({"x": cell.x, "y": cell.y, "day": int(Game.s.day), "kind": kind, "items": items})
+	caches.append({"x": cell.x, "y": cell.y, "day": int(Game.s.day), "kind": kind, "items": items.duplicate()})
 
 
 func _closest_cache() -> int:
@@ -1604,6 +1671,8 @@ func award(id: String, count: int, p: Vector2) -> void:
 
 
 func drop_one(id: String, redraw:bool=true) -> void:
+	if finished or recovering or hp <= 0.0:
+		return
 	if Game.replay_sink:Track.emit(self,["drop",id,redraw]) # DEV_REPLAY
 	if card != "pack" or Game.count(id, true) <= 0:
 		return
@@ -1612,11 +1681,14 @@ func drop_one(id: String, redraw:bool=true) -> void:
 		Game.s.bag.erase(id)
 	_store(actor, "stock", {id: 1})
 	near_cache = _closest_cache()
+	sync_save()
 	Sound.fx("back")
 	if redraw:hud.rebuild_card()
 
 
 func collect_cache() -> void:
+	if finished or recovering or hp <= 0.0:
+		return
 	if Game.replay_sink:Track.emit(self,["cache"]) # DEV_REPLAY
 	near_cache = _closest_cache()
 	if near_cache < 0:
@@ -1649,6 +1721,7 @@ func collect_cache() -> void:
 		Sound.fx("deny")
 		hint("背包空间不足", 1.8)
 	near_cache = _closest_cache()
+	sync_save()
 
 
 # Fauna may expose a reservoir or undermine a roof without going through

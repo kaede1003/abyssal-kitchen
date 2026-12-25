@@ -12,6 +12,8 @@ var hose := Hose.new()
 var center: Vector2
 var _in_sand := false
 var anchor: Vector2
+var home_anchor: Vector2
+var relay_id: String = ""
 # The only limit is cable actually paid out along the routed path. The
 # auxiliary spool simply adds length; there is no straight-line leash, so a
 # diver can walk sideways as far as the spool allows.
@@ -28,10 +30,17 @@ var _reel_origin := Vector2.ZERO
 var _reeled := 0.0
 
 
-func setup(field, origin: Vector2, max_tiles: float, saved: Array, extra_spool:=false) -> void:
+func setup(field, origin: Vector2, max_tiles: float, saved: Array, extra_spool:=false,
+		anchor_override := Vector2.INF, saved_relay_id: String = "") -> void:
 	cave = field
 	hose.reset()
-	anchor = origin
+	home_anchor = origin
+	if anchor_override.is_finite() and not saved_relay_id.is_empty() and fits(anchor_override):
+		anchor = anchor_override
+		relay_id = saved_relay_id
+	else:
+		anchor = origin
+		relay_id = ""
 	reach = max_tiles * TILE
 	# v0.26: the rope level alone defines the paid-out length (HUD, workshop
 	# and physics agree). The old gulf spool silently added a hidden leash.
@@ -40,6 +49,7 @@ func setup(field, origin: Vector2, max_tiles: float, saved: Array, extra_spool:=
 	bends = [anchor]
 	_fixed = 0.0
 	length = 0.0
+	taut = false
 	_in_sand=true
 	for endpoint in saved:
 		var point := Vector2(endpoint[0], endpoint[1])
@@ -50,6 +60,24 @@ func setup(field, origin: Vector2, max_tiles: float, saved: Array, extra_spool:=
 		_move_to(point)
 	polish()
 	_in_sand=false
+
+
+func reanchor(new_anchor: Vector2, new_relay_id: String = "") -> void:
+	anchor = new_anchor
+	relay_id = new_relay_id
+	bends = [new_anchor]
+	_fixed = 0.0
+	_reeled = 0.0
+	length = 0.0
+	taut = false
+	hose.reset()
+	if not fits(center) or not clear(new_anchor, center) or new_anchor.distance_to(center) > max_length:
+		center = new_anchor
+	polish()
+
+
+func is_reanchored() -> bool:
+	return not relay_id.is_empty()
 
 
 func packed() -> Array:

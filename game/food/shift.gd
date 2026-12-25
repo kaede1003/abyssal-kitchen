@@ -16,18 +16,63 @@ const Letter=preload("res://game/food/convoy_letter.gd")
 const Bento=preload("res://game/food/convoy_bento.gd")
 const Tasting=preload("res://game/food/wild_tasting.gd")
 const Forage=preload("res://game/food/forage_menu.gd")
-const DISHES := ["soup", "grill", "skewer", "rice", "feast", "bread"]
+const DISHES := [
+	"soup", "grill", "skewer", "rice", "feast", "bread",
+	"moss_salad", "spore_chowder",
+	"tide_sashimi", "pearl_stew",
+	"crystal_skewers", "amber_broth",
+	"magma_steak", "volt_noodles",
+	"starlight_souffle", "abyssal_banquet",
+]
 # Optional deep ingredients improve the matching main course, independently
 # of the prepared snack served alongside it. Prices precede menu/hull bonuses.
 const SPECIALTIES := {
 	"rice":{"item":"pearls","name":"月白蚌釜饭","extra":32},
 	"feast":{"item":"cinder","name":"焰心果盛宴","extra":60}
 }
-const COOK_TIME := {"bread": 1.6, "soup": 2.1, "grill": 2.45, "skewer": 2.7, "rice": 2.9, "feast": 3.2}
+const COOK_TIME := {
+	"bread": 1.6, "soup": 2.1, "grill": 2.45, "skewer": 2.7, "rice": 2.9, "feast": 3.2,
+	"moss_salad": 2.0, "spore_chowder": 2.35,
+	"tide_sashimi": 2.6, "pearl_stew": 2.85,
+	"crystal_skewers": 2.95, "amber_broth": 3.1,
+	"magma_steak": 3.25, "volt_noodles": 3.35,
+	"starlight_souffle": 3.55, "abyssal_banquet": 3.8,
+}
+const SPECIAL_NIGHTS := {
+	"farewell_banquet": {
+		"title": "星港告别盛宴",
+		"badge": "告别盛宴  小费 +50%",
+		"tip": "飞船已全面修复！今夜举办星港告别盛宴，全员小费 +50%，打烊后解锁星港告别盛宴剧情。",
+		"tint": Color("b86714"),
+	},
+	"caravan_feast": {
+		"title": "星际商队盛宴夜",
+		"badge": "商队盛宴  菜价 +30%",
+		"tip": "远航商队途经星港！今晚额外增加 2 位星际旅客，全部主菜售价 +30%。",
+		"tint": Color("16695e"),
+	},
+	"critic_raid": {
+		"title": "美食评审突访夜",
+		"badge": "美食评审  招牌小费 +55%",
+		"tip": "星际美食评审悄然造访！招牌主菜小费 +55%，且每份额外提升 +1 餐厅口碑。",
+		"tint": Color("9a2c42"),
+	},
+}
 const REGULARS := ["mole", "moss", "slug"]
 const Weather = preload("res://game/food/service_weather.gd")
 const Shuttle = preload("res://game/food/shuttle.gd")
 const TRAVELLERS := Shuttle.TRAVELLERS
+
+
+static func special_night_type(s: Dictionary) -> String:
+	if str(s.get("mode", "")) == "story" and int(s.get("repaired", 0)) >= 3 and not bool(s.get("farewell_banquet_done", false)):
+		return "farewell_banquet"
+	var day := int(s.get("day", 1))
+	if day >= 8 and day % 8 == 0:
+		return "caravan_feast"
+	if day >= 6 and day % 6 == 0:
+		return "critic_raid"
+	return ""
 const GUESTS := {
 	"mole": ["矿工阿砾", "grill", "多烤点焦边！", "香！", "明天还来。"],
 	"moss": ["叶尾小青", "soup", "好香啊。", "热乎乎的！", "有家的味道。"],
@@ -93,6 +138,7 @@ func _new_shift() -> Dictionary:
 	var visitor_offset := rng.randi_range(0, 3)
 	var local := 0
 	var visitor := 0
+	var special_night := special_night_type(Game.s)
 	var arrivals := 2 * capacity + hangar + (1 if hull == 4 else 0)
 	if storm!=Weather.CLEAR:
 		arrivals=Weather.EMERGENCY_GUESTS
@@ -117,6 +163,14 @@ func _new_shift() -> Dictionary:
 			patience += 3.0
 		if storm==Weather.HEAT:patience-=2.0
 		line.append({"kind": kind, "impatient": impatient, "limit": snappedf(patience, 0.1)})
+	if special_night == "caravan_feast":
+		for c_i in 2:
+			var c_kind: String = TRAVELLERS[(visitor + visitor_offset + c_i) % TRAVELLERS.size()] if storm == Weather.CLEAR else REGULARS[(local + local_offset + c_i) % REGULARS.size()]
+			var c_patience := rng.randf_range(17.5, 21.0)
+			if storm == Weather.HEAT:
+				c_patience -= 2.0
+			line.append({"kind": c_kind, "impatient": false, "limit": snappedf(c_patience, 0.1)})
+			arrivals += 1
 	for b_i in brawl_quota:
 		var tier := 1
 		if int(Game.s.day) >= 9 or (Game.s.mode == "story" and int(Game.s.repaired) >= 2):
@@ -135,11 +189,13 @@ func _new_shift() -> Dictionary:
 				chosen = od
 	return {
 		"weather":storm,"stage": "prep", "clock": 0.0, "speed": 1, "special": chosen,
+		"special_night": special_night,
 		"reserve": false, "bread_only": false, "queue": line, "index": 0, "next": 0.0,
 		"slots": slots, "ticket": -1, "tea": 1, "tea_time": 0.0,
 		"assistant": 3.5, "rep_start": int(Game.s.rep),
 		"informant": "",
 		"report": {"total": arrivals, "served": 0, "lost": 0, "earned": 0,
+			"special_night": special_night,
 			"bonus_dishes":0, "bonus_sales":0,
 			"base": 0, "tips": 0, "rep_delta": 0, "clue": 0, "yeast": 0,
 			"market": false, "quest": false, "aliens": 0, "dishes": {},
@@ -588,6 +644,9 @@ func _list_price(id: String, special: bool, rare: bool) -> int:
 	if rare:total+=int(specialty(id).get("extra",0))
 	if Game.s.get("hull", 0) == 1 and recipes[id].cost.has("eel"):
 		total = roundi(total * 1.12)
+	var night_event: String = str(d.get("special_night", special_night_type(Game.s))) if d is Dictionary and not d.is_empty() else special_night_type(Game.s)
+	if night_event == "caravan_feast" and id != "bread":
+		total = roundi(total * 1.30)
 	return roundi(total * 1.25) if special and id != "bread" else total
 
 
@@ -648,13 +707,20 @@ func _deliver(i: int) -> void:
 	if guest.has("bento"):base+=Bento.deliver(d,guest)
 	if guest.has("tasting"):base+=Tasting.deliver(d,guest)
 	bonus+=Tasting.tip(d,guest)
+	var night_event := str(d.get("special_night", ""))
+	var extra_rep := 0
+	if night_event == "critic_raid" and guest.dish == d.special and guest.dish != "bread":
+		bonus += maxi(2, roundi(float(bonus) * 0.55)) if bonus > 0 else maxi(2, roundi(float(base) * 0.14))
+		extra_rep = 1
+	elif night_event == "farewell_banquet":
+		bonus += maxi(3, roundi(float(bonus) * 0.50)) if bonus > 0 else maxi(3, roundi(float(base) * 0.15))
 	guest.paid = base + bonus
 	Style.receipt(report,guest)
 	guest.bonus = bonus
 	guest.time = 0.0
 	guest.state = "eat"
 	Game.s.credits += guest.paid
-	Game.s.rep = mini(100, int(Game.s.rep) + 1)
+	Game.s.rep = mini(100, int(Game.s.rep) + 1 + extra_rep)
 	Game.inc("served")
 	Game.inc("earned", int(guest.paid))
 	Game.achieve("first_meal")
@@ -799,6 +865,14 @@ func advance(seconds: float, before_step := Callable()) -> void:
 			d.report.rep_delta = int(Game.s.rep) - int(d.rep_start)
 			if d.report.served == d.report.total and int(d.report.get("riots", 0)) == 0:
 				Game.achieve("perfect")
+			if str(d.get("special_night", "")) == "farewell_banquet":
+				Game.s["farewell_banquet_done"] = true
+				d.report["farewell_banquet_done"] = true
+				if str(Game.s.get("mode", "")) == "story":
+					if not Game.story_quest_done("story_s5_banquet"):
+						Game.complete_story_quest("story_s5_banquet")
+					if "ch6_farewell_banquet" not in Game.s.get("comics_seen", []):
+						Game.s["pending_comic"] = "ch6_farewell_banquet"
 			cue.emit("close", -1, "")
 
 

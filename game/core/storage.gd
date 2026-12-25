@@ -178,7 +178,7 @@ func _valid(value: Variant) -> bool:
 	if not guard is String or guard.length()!=4 or not guard.begins_with("B") or not guard.substr(1).is_valid_int() or int(guard.substr(1)) not in range(1,17):
 		return false
 	for key in Catalog.GEAR:
-		if not value.gear.get(key) in range(1,5):
+		if not value.gear.get(key) in range(1,6):
 			return false
 	for key in Catalog.SHOP:
 		if not value.shop.get(key) in range(0,3):

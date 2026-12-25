@@ -28,7 +28,12 @@ var _wait:=0.0
 
 
 static func _ink(c:Color)->Color:
-	return c.darkened(0.38) if c.get_luminance()>0.42 else c
+	var out := c
+	if out.get_luminance() > 0.34:
+		out = out.darkened(0.54)
+	if out.get_luminance() > 0.34:
+		out = out.darkened(0.32)
+	return out
 
 
 func _ready()->void:

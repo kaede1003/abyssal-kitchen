@@ -3,6 +3,17 @@ extends RefCounted
 ## the surface actually intersected by the bit. None of this is loot.
 const Outfit = preload("res://game/core/outfit.gd")
 const V23_TILES: Texture2D = preload("res://game/art/v23/tiles/abyss_tileset.png")
+const V23_SPARKS: Array[Texture2D] = [
+	preload("res://game/art/v23/vfx/drill_spark_0.png"),
+	preload("res://game/art/v23/vfx/drill_spark_1.png"),
+	preload("res://game/art/v23/vfx/drill_spark_2.png"),
+]
+const V23_SMOKES: Array[Texture2D] = [
+	preload("res://game/art/v23/vfx/smoke_0.png"),
+	preload("res://game/art/v23/vfx/smoke_1.png"),
+	preload("res://game/art/v23/vfx/smoke_2.png"),
+	preload("res://game/art/v23/vfx/smoke_3.png"),
+]
 const INK := Color("171932")
 const HOT := Color("ffad44")
 const WHITE := Color("fff4cc")
@@ -55,6 +66,8 @@ static func seconds(d,cell:Vector2i,direction:=Vector2.ZERO)->float:
 	# The impact motor improves all cuts. Higher grades of the carbide bit
 	# also take progressively larger bites out of compressed seams.
 	var speed:=Game.attr("drill")
+	if "mechanisms" in d and d.mechanisms != null:
+		speed *= float(d.mechanisms.overcharge_mult())
 	if d.cave.continental and d.cave.tile(cell.x,cell.y) in HARD:
 		speed*=1.0+.045*Outfit.level(Game.s,"bit")
 	if absf(direction.x)>.92 and d.keepsake==6:speed*=1.45 if d.tuned else 1.25
@@ -269,21 +282,26 @@ func draw(c:CanvasItem,d,cam:Vector2)->void:
 		if absf(bit.p.x-d.actor.x)<7 and bit.p.y<d.actor.y-3 and bit.p.y>d.actor.y-17:continue
 		match bit.role:
 			DUST:
-				var rad:=bit.size*(.52+.62*u)
-				c.draw_circle(p,rad,Color(bit.color,.34*(1.0-u)))
-				c.draw_circle(p-Vector2(.5,.5),rad*.55,Color(bit.color.lightened(.28),.26*(1.0-u)))
+				var rad := bit.size * (0.95 + 0.95 * u)
+				var s_tex: Texture2D = V23_SMOKES[absi(int(bit.v.x) + int(bit.size)) % V23_SMOKES.size()]
+				c.draw_texture_rect(s_tex, Rect2(p - Vector2.ONE * rad, Vector2.ONE * (rad * 2.0)), false, Color(bit.color.lightened(0.22), 0.36 * (1.0 - u)))
 			SPARK:
-				var tail:=(p-bit.v*.075*(1-u)).round()
-				c.draw_line(tail,p,Color(bit.color.darkened(.18),1-u),1.2)
-				c.draw_line(tail.lerp(p,.5).round(),p,Color(bit.color,1-u*.4),1.6)
-				c.draw_rect(Rect2(p-Vector2(.5,.5),Vector2.ONE*(2.0 if u<.38 else 1.2)),bit.color.lightened(.65))
+				var sp_idx := clampi(floori(u * 2.99), 0, V23_SPARKS.size() - 1)
+				var sp_sz := maxf(3.0, (bit.size * 1.45 + 2.5) * (1.0 - 0.45 * u))
+				var sp_ang := bit.v.angle() if bit.v.length_squared() > 0.01 else 0.0
+				c.draw_set_transform(p, sp_ang, Vector2.ONE)
+				c.draw_texture_rect(V23_SPARKS[sp_idx], Rect2(-sp_sz * 0.65, -sp_sz * 0.45, sp_sz * 1.3, sp_sz * 0.9), false, Color(bit.color.lightened(0.35), clampf(1.0 - u * 0.78, 0.0, 1.0)))
+				c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			FLAKE:
-				var lean:=Vector2.from_angle(8*bit.age+bit.v.x)
-				var v:=lean*bit.size*.64*(1-u)
-				var wing:=lean.orthogonal()*.24*bit.size*(1-u)
-				if wing.length()<.16:continue
-				c.draw_colored_polygon(PackedVector2Array([p-v,p+wing,p+v,p-wing]),Color(bit.color,.88))
-				c.draw_line(p-v,p+v,Color("f4feff"),.55)
+				var scale_f := maxf(0.0, 1.0 - u)
+				if scale_f <= 0.08:
+					continue
+				var fl_idx := absi(int(bit.v.x) + int(bit.v.y)) % V23_SPARKS.size()
+				var fl_sz := maxf(2.5, bit.size * 1.35 * scale_f)
+				var fl_ang := 8.0 * bit.age + bit.v.x
+				c.draw_set_transform(p, fl_ang, Vector2.ONE)
+				c.draw_texture_rect(V23_SPARKS[fl_idx], Rect2(-fl_sz * 0.6, -fl_sz * 0.38, fl_sz * 1.2, fl_sz * 0.76), false, Color(bit.color.lightened(0.18), 0.88 * scale_f))
+				c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			SHALE:
 				var n:=maxi(1,roundi((bit.size-1)*minf(1,(1-u)*3.6)))
 				var pale:=bit.color.lightened(.43)

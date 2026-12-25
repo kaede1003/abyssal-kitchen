@@ -3,6 +3,7 @@ extends RefCounted
 ## to the dive, and equipment purchases never alter ship or combat gear.
 const Habitats = preload("res://game/world/habitats.gd")
 const Catalog = preload("res://game/core/catalog.gd")
+const Strata = preload("res://game/core/strata.gd")
 const IDS := ["bit","mask","rod","lamp","shell","jet"]
 const LABEL := {"bit":"深层抗压罩","mask":"防毒面具","rod":"避雷针","lamp":"随行探灯","shell":"隔热甲","jet":"喷气背包"}
 const LIMIT := [48,84,124,168,220,276,336,404,460]
@@ -104,9 +105,9 @@ static func requirement(state:Dictionary,id:String)->String:
 			if rank==2 and not done.has("story_s2_caverns"):
 				return "需完成主线「暗河遗迹测绘」（S2 探索度 ≥ 40%）"
 			if rank==4 and not done.has("story_rope_lv4"):
-				return "需完成主线「深渊核心信标」（S3 探索度 ≥ 42%）"
+				return "需完成主线「深渊核心信标」（S3 探索度 ≥ 46%）"
 			if rank==6 and not done.has("story_s4_sanctum"):
-				return "需完成主线「古械圣殿密匙」（S4 探索度 ≥ 42%）"
+				return "需完成主线「古械圣殿密匙」（S4 探索度 ≥ 46%）"
 		var core:=preload("res://game/core/crosscut.gd").hint(state,rank+1)
 		if not core.is_empty():return core
 		return preload("res://game/core/inlays.gd").bit_hint(state,rank+1)
@@ -206,7 +207,28 @@ func _blocked(dive) -> void:
 	if float(dive.elapsed) < _warn_at:
 		return
 	_warn_at = float(dive.elapsed)+2.5
-	dive.hint("%d 米深层地压  ·  需在地表装配 %d 级深层抗压罩" % [Game.depth_meters(cap+1),maxi(1,LIMIT.find(cap)+1)],2.1)
+	var req := requirement(Game.s,"bit")
+	var target_lv := maxi(1,LIMIT.find(cap)+1)
+	if not req.is_empty():
+		if str(Game.s.get("mode",""))=="story" and Game.s.get("world",{}).has("continent"):
+			var gate_map := {
+				0:[1,35,"story_s1_survey"],
+				2:[2,40,"story_s2_caverns"],
+				4:[3,46,"story_rope_lv4"],
+				6:[4,46,"story_s4_sanctum"],
+			}
+			var rank := level(Game.s,"bit")
+			var done:Dictionary = Game.s.get("story_quests",{})
+			if gate_map.has(rank) and not done.has(str(gate_map[rank][2])):
+				var gate_sid := int(gate_map[rank][0])
+				var need_pct := int(gate_map[rank][1])
+				var cur_pct := Strata.stratum_pct(Game.s,gate_sid)
+				dive.hint("%d 米深层地压阻隔  ·  请东西横探 S%d 至 %d%%（当前 %d%%）解锁 %d 级抗压罩" % [Game.depth_meters(cap+1),gate_sid,need_pct,cur_pct,target_lv],2.4)
+				Sound.fx("deny")
+				return
+		dive.hint("%d 米深层地压阻隔  ·  %s" % [Game.depth_meters(cap+1),req],2.4)
+	else:
+		dive.hint("%d 米深层地压  ·  请回地表装配 %d 级深层抗压罩" % [Game.depth_meters(cap+1),target_lv],2.4)
 	Sound.fx("deny")
 
 

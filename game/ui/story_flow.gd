@@ -86,6 +86,8 @@ static func dive_tutorial_steps() -> Array:
 static func show_comic(camp, comic_id: String, on_done: Callable = Callable()) -> Control:
 	if not is_instance_valid(camp):
 		return null
+	if str(Game.s.get("pending_comic", "")) == comic_id:
+		Game.s.erase("pending_comic")
 	camp._held_left = false
 	camp._held_right = false
 	camp._teardown_overlay(false)
@@ -172,6 +174,14 @@ static func check_camp_triggers(camp) -> bool:
 	if suppressed():
 		return false
 
+	# 0. Queued comic from story quest turn-in or farewell banquet shift close
+	var pending := str(Game.s.get("pending_comic", ""))
+	if not pending.is_empty():
+		Game.s.erase("pending_comic")
+		if not comic_seen(pending):
+			show_comic(camp, pending)
+			return true
+
 	# 1. Day 1 intro comic -> seamlessly chain into first-time camp spotlight tutorial
 	if int(Game.s.get("day", 1)) == 1 and not comic_seen("ch1_call"):
 		show_comic(camp, "ch1_call", func():
@@ -189,15 +199,25 @@ static func check_camp_triggers(camp) -> bool:
 		show_comic(camp, "ch2_rope_lv2")
 		return true
 
-	# 3. Deep strata Ancient Gate discovery comic (story_rope_lv4 or deepest >= 650m)
+	# 3. Sanctum Seals comic on story_s4_sanctum completion
+	if Game.story_quest_done("story_s4_sanctum") and not comic_seen("ch5_sanctum_seals"):
+		show_comic(camp, "ch5_sanctum_seals")
+		return true
+
+	# 4. Deep strata Ancient Gate discovery comic (story_s5_altars, story_rope_lv4, or deepest >= 650m)
 	var deepest_m := Game.depth_meters(int(Game.s.get("stats", {}).get("deepest", 0)))
-	if (Game.story_quest_done("story_rope_lv4") or deepest_m >= 650) and not comic_seen("ch3_ancient_gate"):
+	if (Game.story_quest_done("story_s5_altars") or Game.story_quest_done("story_rope_lv4") or deepest_m >= 650) and not comic_seen("ch3_ancient_gate"):
 		show_comic(camp, "ch3_ancient_gate")
 		return true
 
-	# 4. Finale comic on Sanctum Boss defeat or full ship repair
-	if (bool(Game.s.get("boss_dead", false)) or int(Game.s.get("repaired", 0)) >= 3) and not comic_seen("ch4_finale"):
+	# 5. Finale comic on Sanctum Boss defeat, story_s5_guardian, or full ship repair
+	if (Game.story_quest_done("story_s5_guardian") or bool(Game.s.get("boss_dead", false)) or int(Game.s.get("repaired", 0)) >= 3) and not comic_seen("ch4_finale"):
 		show_comic(camp, "ch4_finale")
+		return true
+
+	# 6. Farewell Banquet epilogue comic on story_s5_banquet or farewell_banquet shift completion
+	if (Game.story_quest_done("story_s5_banquet") or bool(Game.s.get("farewell_banquet_done", false))) and not comic_seen("ch6_farewell_banquet"):
+		show_comic(camp, "ch6_farewell_banquet")
 		return true
 
 	return false
@@ -255,7 +275,8 @@ static func open_story_quest_dialog(camp, qid: String = "") -> Control:
 	UI.swatch(box, UI.RECT, Color("160e07c4"))
 	var panel := UI.layer(box, Rect2(315, 148, 810, 514))
 	Ink.backplate(panel, Rect2(Vector2.ZERO, panel.size), 0.96)
-	var icon_id := "armor" if str(entry.get("gear", "rope")) == "bit" else "rope"
+	var gear_kind := str(entry.get("gear", ""))
+	var icon_id := "armor" if gear_kind == "bit" else ("rope" if gear_kind == "rope" else ("core" if target_id == "story_s5_guardian" else ("star" if target_id == "story_s5_banquet" else "journal")))
 	UI.icon(panel, icon_id, Vector2(58, 56), 3.6)
 	UI.label(panel, str(entry.title), Rect2(98, 28, 480, 46), 30, Ink.Gold)
 	UI.label(panel, str(entry.client), Rect2(582, 36, 192, 36), 18, Ink.Aqua, UI.RIGHT)
@@ -292,14 +313,15 @@ static func open_story_quest_dialog(camp, qid: String = "") -> Control:
 	var cost: Dictionary = entry.cost
 	for item_id in cost:
 		req_parts.append("%s %d/%d" % [L10n.t(Game.item_name(item_id)), Game.count(item_id), int(cost[item_id])])
-	UI.label(panel, L10n.t("需求样本") + "：" + "   ".join(req_parts), Rect2(38, 314, 734, 34), 18, Ink.Aqua if bool(entry.items_ok) else Ink.Gold)
+	var cost_summary := "   ".join(req_parts) if not req_parts.is_empty() else L10n.t("无需材料（达成剧情条件即可交付）")
+	UI.label(panel, L10n.t("需求样本") + "：" + cost_summary, Rect2(38, 314, 734, 34), 18, Ink.Aqua if bool(entry.items_ok) else Ink.Gold)
 	var unlock_text := str(entry.get("unlock_label", ""))
 	if unlock_text.is_empty():
 		unlock_text = "%s Lv%d" % [L10n.t("牵引绳"), int(entry.target_level)]
 	else:
 		unlock_text = L10n.t(unlock_text)
 	var req_disc_line := ""
-	if not bool(entry.get("disc_ok", true)) and not str(entry.get("disc_hint", "")).is_empty():
+	if (not bool(entry.get("disc_ok", true)) or not bool(entry.get("repaired_ok", true))) and not str(entry.get("disc_hint", "")).is_empty():
 		req_disc_line = "   ·   " + L10n.t(str(entry.get("disc_hint", "")))
 	UI.label(panel, L10n.t("解锁奖励") + "：+%d %s   ·   %s%s" % [int(entry.reward_credits), L10n.t("星币"), unlock_text, req_disc_line], Rect2(38, 354, 734, 36), 18, Ink.Pink if not req_disc_line.is_empty() else Ink.Gold)
 
@@ -308,7 +330,8 @@ static func open_story_quest_dialog(camp, qid: String = "") -> Control:
 
 	var can_turn := bool(entry.ready)
 	var comic_id := str(entry.get("comic", ""))
-	var btn_turn := UI.button(panel, "交付并解锁蓝图", Rect2(468, 424, 298, 58), func():
+	var turn_caption := "交付并解锁蓝图" if not gear_kind.is_empty() else "交付主线委托"
+	var btn_turn := UI.button(panel, turn_caption, Rect2(468, 424, 298, 58), func():
 		if Game.deliver_story_quest(target_id):
 			camp.close_modal(false)
 			if not comic_id.is_empty() and not comic_seen(comic_id) and not suppressed():

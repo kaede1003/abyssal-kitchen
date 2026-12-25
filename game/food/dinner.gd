@@ -62,6 +62,11 @@ var help_key: Tool
 var pause_key: Tool
 
 var menu: Array[Platter] = []
+var menu_page := 0
+var menu_prev_btn: Button
+var menu_next_btn: Button
+var menu_page_lbl: Control
+const MENU_PAGE_SIZE := 6
 var reserve: Tool
 var open: Tool
 var cards: Array[Ticket] = []
@@ -105,6 +110,9 @@ func _build() -> void:
 	hints = Game.settings.hints
 	stage_time = 0.0
 	menu.clear()
+	menu_prev_btn = null
+	menu_next_btn = null
+	menu_page_lbl = null
 	cards.clear()
 	seat_tags.clear()
 	seat_buttons.clear()
@@ -286,6 +294,28 @@ func _header() -> void:
 		UI.tip(earned,"今晚营业额，已计入星币。")
 	help_key = Tool.new().make(layer,"help","",Rect2(1304,17,48,48),_menu.bind("help"),"手册   ·   F1")
 	pause_key = Tool.new().make(layer,"pause","",Rect2(1363,17,48,48),_menu.bind("pause"),"暂停   ·   Esc")
+	var sn := str(shift.d.get("special_night", Shift.special_night_type(Game.s)))
+	if not sn.is_empty() and Shift.SPECIAL_NIGHTS.has(sn):
+		var meta: Dictionary = Shift.SPECIAL_NIGHTS[sn]
+		var badge := UI.layer(layer, Rect2(1148, 78, 276, 36))
+		badge.name = "SpecialNightBadge"
+		badge.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		badge.mouse_filter = Control.MOUSE_FILTER_PASS
+		UI.tip(badge, str(meta.title) + "\n" + str(meta.tip))
+		var tint: Color = meta.tint
+		var txt := L10n.t(str(meta.badge))
+		badge.draw.connect(func():
+			var r := Rect2(Vector2.ZERO, badge.size)
+			var sh := UI.box(Color("1a100748"), Color.TRANSPARENT, 10, 0)
+			badge.draw_style_box(sh, Rect2(r.position + Vector2(0, 2), r.size))
+			var st := UI.box(Color("f8efd9f2"), tint, 10, 2)
+			st.anti_aliasing = true
+			badge.draw_style_box(st, r)
+			badge.draw_line(Vector2(10, 2.5), Vector2(r.size.x - 10, 2.5), Color("fffaf0aa"), 1.0)
+			UI.Cast.item(badge, Vector2(20, r.size.y * 0.5), "star", 2.0)
+			var fs := L10n.fit(UI.FONT, txt, r.size.x - 42.0, 15, 11)
+			badge.draw_string(UI.FONT, Vector2(34, r.size.y * 0.5 + float(fs) * 0.35).round(), txt, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 42.0, fs, tint)
+		)
 
 
 func _snack() -> void:
@@ -304,13 +334,71 @@ func _snack() -> void:
 	offer_state = Art.soft(UI.label(group,"",Rect2(349,0,87,44),21,Art.LEAF,UI.RIGHT))
 
 
+func _menu_page_count() -> int:
+	return maxi(1, ceili(float(Shift.DISHES.size()) / float(MENU_PAGE_SIZE)))
+
+
+func _set_menu_page(next_page: int, play_fx := true) -> void:
+	var pages := _menu_page_count()
+	var clamped := posmod(next_page, pages)
+	if clamped == menu_page and not menu.is_empty():
+		_sync_menu_page()
+		return
+	menu_page = clamped
+	_sync_menu_page()
+	if play_fx:
+		Sound.fx("select")
+
+
+func _sync_menu_page() -> void:
+	var start := menu_page * MENU_PAGE_SIZE
+	var end := start + MENU_PAGE_SIZE
+	for i in menu.size():
+		menu[i].visible = (i >= start and i < end)
+	if is_instance_valid(menu_page_lbl):
+		menu_page_lbl.queue_redraw()
+	if is_instance_valid(menu_prev_btn):
+		menu_prev_btn.queue_redraw()
+	if is_instance_valid(menu_next_btn):
+		menu_next_btn.queue_redraw()
+
+
 func _prep() -> void:
 	_snack()
+	var active_idx := maxi(0, Shift.DISHES.find(shift.d.special))
+	menu_page = clampi(active_idx / MENU_PAGE_SIZE, 0, _menu_page_count() - 1)
 	for i in range(Shift.DISHES.size()):
 		var id: String = Shift.DISHES[i]
 		var entry := Platter.new()
-		entry.setup(layer, id, i, shift.servings(id), shift.recipes[id].level > shift.level("stove"), _select.bind(i))
+		entry.setup(layer, id, i % MENU_PAGE_SIZE, shift.servings(id), shift.recipes[id].level > shift.level("stove"), _select.bind(i))
 		menu.append(entry)
+	if _menu_page_count() > 1:
+		menu_prev_btn = Breeze.key(layer, Rect2(918, 540, 40, 34), func(): _set_menu_page(menu_page - 1), "上一页菜单（滚轮翻页）", func(b: Button):
+			var hot := b.is_hovered()
+			var st := UI.box(Color("fbf2dc") if hot else Color("f1e2c2"), Color("9a520d") if hot else Color("6e4e2d"), 7, 2 if hot else 1)
+			st.anti_aliasing = true
+			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
+			Breeze.text(b, Vector2(0, 23), "<", 19, Color("9a520d") if hot else Color("2b1b0e"), b.size.x, UI.CENTER, false)
+		)
+		menu_prev_btn.name = "MenuPagePrev"
+		menu_page_lbl = UI.layer(layer, Rect2(962, 540, 100, 34))
+		menu_page_lbl.name = "MenuPageLabel"
+		menu_page_lbl.draw.connect(func():
+			var st := UI.box(Color("f8efd9ee"), Color("6e4e2d"), 7, 1)
+			st.anti_aliasing = true
+			menu_page_lbl.draw_style_box(st, Rect2(Vector2.ZERO, menu_page_lbl.size))
+			var tag := "%d / %d" % [menu_page + 1, _menu_page_count()]
+			Breeze.text(menu_page_lbl, Vector2(0, 22), tag, 16, Color("2b1b0e"), menu_page_lbl.size.x, UI.CENTER, false)
+		)
+		menu_next_btn = Breeze.key(layer, Rect2(1066, 540, 40, 34), func(): _set_menu_page(menu_page + 1), "下一页菜单（滚轮翻页）", func(b: Button):
+			var hot := b.is_hovered()
+			var st := UI.box(Color("fbf2dc") if hot else Color("f1e2c2"), Color("9a520d") if hot else Color("6e4e2d"), 7, 2 if hot else 1)
+			st.anti_aliasing = true
+			b.draw_style_box(st, Rect2(Vector2.ZERO, b.size))
+			Breeze.text(b, Vector2(0, 23), ">", 19, Color("9a520d") if hot else Color("2b1b0e"), b.size.x, UI.CENTER, false)
+		)
+		menu_next_btn.name = "MenuPageNext"
+	_sync_menu_page()
 	reserve = Tool.new().make(layer, "policy", "", Rect2(1142, 609, 248, 56), _reserve)
 	var caption:="开张" if shift.d.weather==Shift.Weather.CLEAR else "舱内营业"
 	var help:="敲铃营业   ·   Enter 或空格\n接单后自动烹饪、上菜、收款。"
@@ -378,9 +466,10 @@ func _description(id: String, index: int) -> String:
 	var needs := PackedStringArray()
 	for item in recipe.cost:
 		needs.append("%s ×%d（余 %d）" % [Game.item_name(item), recipe.cost[item], Game.count(item)])
-	var action := "选为招牌   ·   %d 或左右键" % (index + 1)
+	var slot_num := (index % MENU_PAGE_SIZE) + 1
+	var action := "选为招牌   ·   %d 或左右键" % slot_num
 	if id == "bread":
-		return "选择只卖烤饼   ·   %d\n保留仓库食材和全部特色小吃。" % (index + 1)
+		return "选择只卖烤饼   ·   %d\n保留仓库食材和全部特色小吃。" % slot_num
 	if not shift.servings(id):
 		action = "食材不足"
 	if recipe.level>0 and Shift.Research.discount(Game.s)>0:
@@ -456,12 +545,15 @@ func _show_selection() -> void:
 
 
 func _select(index: int) -> void:
-	if stage != "prep":
+	if stage != "prep" or index < 0 or index >= Shift.DISHES.size():
 		return
 	var booked:=shift.d.has("private_order")
 	if shift.select(Shift.DISHES[index]):
+		menu_page = clampi(index / MENU_PAGE_SIZE, 0, _menu_page_count() - 1)
 		if booked and not shift.d.has("private_order"):_build()
-		else:_show_selection()
+		else:
+			_sync_menu_page()
+			_show_selection()
 		Sound.fx("select")
 	else:
 		Sound.fx("deny")
@@ -1009,6 +1101,15 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if closing or is_queued_for_deletion():
 		return
+	if stage == "prep" and event is InputEventMouseButton and event.pressed and not is_instance_valid(guestbook) and not is_instance_valid(chef_menu):
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_set_menu_page(menu_page - 1)
+			get_viewport().set_input_as_handled()
+			return
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_set_menu_page(menu_page + 1)
+			get_viewport().set_input_as_handled()
+			return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var key: int = event.keycode
@@ -1026,10 +1127,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	var num := NUMBERS.find(key)
 	match stage:
 		"prep":
-			if num >= 0: _select(num)
+			if num >= 0:
+				var idx := menu_page * MENU_PAGE_SIZE + num
+				if idx < Shift.DISHES.size():
+					_select(idx)
 			elif key==KEY_B and is_instance_valid(boat_slip):_toggle_boat()
 			elif key in [KEY_LEFT, KEY_A]: _cycle(-1)
 			elif key in [KEY_RIGHT, KEY_D]: _cycle(1)
+			elif key == KEY_PAGEUP: _set_menu_page(menu_page - 1)
+			elif key == KEY_PAGEDOWN: _set_menu_page(menu_page + 1)
 			elif key == KEY_R: _reserve()
 			elif signboard and key in [KEY_Q,KEY_E]: _cycle_style(-1 if key==KEY_Q else 1)
 			elif key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]: _begin()

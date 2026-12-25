@@ -65,7 +65,8 @@ static func drill(d,cell:Vector2i,kind:String,aim:Vector2)->void:
 
 static func yield_for(band:int)->Dictionary:
 	if band==0:return {"crystal":1}
-	return {"crystal":2 if band==1 else 3,"chip":1}
+	if band<7:return {"crystal":2,"ore":2 if band<3 else 3}
+	return {"crystal":3,"chip":1}
 
 
 static func bank(game,dead:bool)->void:

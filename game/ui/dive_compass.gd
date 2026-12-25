@@ -23,12 +23,21 @@ const PAUSE_RECT := Rect2(482, 11, 32, 32)
 const PX_PER_DEG := 1.80
 
 const STORY_ORDER := [
+	"story_s1_lightroot",
 	"story_s1_survey",
 	"story_rope_lv2",
+	"story_s2_sluice",
 	"story_s2_caverns",
 	"story_rope_lv3",
+	"story_s3_prism",
+	"story_s3_moth",
 	"story_rope_lv4",
+	"story_s4_magrail",
+	"story_s4_arachnid",
 	"story_s4_sanctum",
+	"story_s5_altars",
+	"story_s5_guardian",
+	"story_s5_banquet",
 ]
 const ELITE_DEPTHS := [26, 58, 92]
 const FIXED_ELITES := [Vector2i(-36, 64), Vector2i(52, 152), Vector2i(-72, 248)]
@@ -315,14 +324,20 @@ func _refresh_markers() -> void:
 			if not Catalog.STORY_QUESTS.has(qid):
 				continue
 			var spec: Dictionary = Catalog.STORY_QUESTS[qid]
-			var gear_id := str(spec.get("gear", "rope"))
-			var target_lv := int(spec.get("target_level", 1))
-			var completed := done_map.has(qid) or (gear_id == "rope" and cur_rope >= target_lv) or (gear_id == "bit" and cur_bit >= target_lv)
+			var gear_id := str(spec.get("gear", ""))
+			var target_lv := int(spec.get("target_level", 0))
+			var completed := done_map.has(qid) or (target_lv > 0 and gear_id == "rope" and cur_rope >= target_lv) or (target_lv > 0 and gear_id == "bit" and cur_bit >= target_lv)
 			if completed:
 				continue
 			var sid := int(spec.get("stratum", 1))
 			var explore_ok := Strata.stratum_pct(Game.s, sid) >= int(spec.get("min_explore_pct", 0))
 			var depth_ok := deepest_m >= int(spec.get("min_depth_m", 0))
+			var req_disc := str(spec.get("requires_discovery", ""))
+			var disc_ok := true
+			if not req_disc.is_empty():
+				disc_ok = bool(Game.s.get("boss_dead", false)) if req_disc == "boss" else Game.s.get("discoveries", {}).has(req_disc)
+			var req_rep := int(spec.get("requires_repaired", 0))
+			var rep_ok := (req_rep <= 0) or int(Game.s.get("repaired", 0)) >= req_rep or bool(Game.s.get("boss_dead", false))
 			var items_ok := true
 			var cost: Dictionary = spec.get("cost", {})
 			for item_id in cost:
@@ -330,7 +345,7 @@ func _refresh_markers() -> void:
 					items_ok = false
 					break
 			var q_title := L10n.t(str(spec.get("title", qid)))
-			if explore_ok and depth_ok and items_ok:
+			if explore_ok and depth_ok and disc_ok and rep_ok and items_ok:
 				_add_marker(list, "story_" + qid, q_title + " · " + L10n.t("可返航交付"), _winch_world(), TEAL.lerp(GOLD, 0.45), "diamond", 90, true)
 			else:
 				var q_cell := _story_landmark(qid, is_cont)
@@ -396,39 +411,86 @@ func _refresh_markers() -> void:
 
 
 func _story_landmark(qid: String, is_cont: bool) -> Vector2i:
+	var gate_cell := Vector2i(dive.cave.gate) if "gate" in dive.cave else Vector2i(0, 376 if is_cont else 44)
 	if not is_cont:
 		match qid:
+			"story_s1_lightroot":
+				return Vector2i(-12, 12) if not _is_explored(-12, 12) else Vector2i(12, 14)
 			"story_s1_survey":
 				return Vector2i(-16, 18) if not _is_explored(-16, 18) else Vector2i(16, 22)
 			"story_rope_lv2":
-				return Vector2i(-20, 28)
+				return Vector2i(-20, 26)
+			"story_s2_sluice":
+				return Vector2i(-18, 29)
 			"story_s2_caverns":
 				return Vector2i(18, 32)
 			"story_rope_lv3":
-				return Vector2i(-22, 36)
+				return Vector2i(-22, 35)
+			"story_s3_prism":
+				return Vector2i(20, 37)
+			"story_s3_moth":
+				return Vector2i(-20, 39)
 			"story_rope_lv4":
 				return Vector2i(22, 40)
-			"story_s4_sanctum":
-				return Vector2i(dive.cave.gate) if "gate" in dive.cave else Vector2i(0, 44)
+			"story_s4_magrail":
+				return Vector2i(-18, 41)
+			"story_s4_arachnid":
+				return Vector2i(18, 42)
+			"story_s4_sanctum", "story_s5_altars", "story_s5_guardian", "story_s5_banquet":
+				return gate_cell
 	match qid:
+		"story_s1_lightroot":
+			if not _is_explored(-18, 16):
+				return Vector2i(-18, 16)
+			return Vector2i(18, 20)
 		"story_s1_survey":
-			if not _is_explored(-24, 24):
-				return Vector2i(-24, 24)
-			if not _is_explored(24, 28):
-				return Vector2i(24, 28)
-			return _mainland_elite(0, FIXED_ELITES[0])
+			if not _is_explored(-26, 26):
+				return Vector2i(-26, 26)
+			if not _is_explored(26, 30):
+				return Vector2i(26, 30)
+			return Vector2i(-20, 42)
 		"story_rope_lv2":
-			if not _is_explored(-32, 52):
-				return Vector2i(-32, 52)
-			return _mainland_elite(0, FIXED_ELITES[0])
+			if not _is_explored(-32, 48):
+				return Vector2i(-32, 48)
+			return Vector2i(32, 52)
+		"story_s2_sluice":
+			if not _is_explored(-38, 74):
+				return Vector2i(-38, 74)
+			return Vector2i(38, 82)
 		"story_s2_caverns":
-			return _mainland_elite(0, FIXED_ELITES[0])
+			var e0 := _mainland_elite(0, FIXED_ELITES[0])
+			return e0 if not _is_explored(e0.x, e0.y) else Vector2i(44, 96)
 		"story_rope_lv3":
 			return _mainland_point(0, FIXED_BEDS[0])
+		"story_s3_prism":
+			if not _is_explored(-52, 158):
+				return Vector2i(-52, 158)
+			return _mainland_elite(1, FIXED_ELITES[1])
+		"story_s3_moth":
+			if not _is_explored(64, 178):
+				return Vector2i(64, 178)
+			return Vector2i(-58, 182)
 		"story_rope_lv4":
 			return _mainland_point(1, FIXED_BEDS[1])
+		"story_s4_magrail":
+			var e2 := _mainland_elite(2, FIXED_ELITES[2])
+			return e2 if not _is_explored(e2.x, e2.y) else Vector2i(68, 256)
+		"story_s4_arachnid":
+			if not _is_explored(76, 278):
+				return Vector2i(76, 278)
+			return Vector2i(-72, 280)
 		"story_s4_sanctum":
 			return _mainland_point(2, FIXED_BEDS[2])
+		"story_s5_altars":
+			if not _is_explored(-46, 336):
+				return Vector2i(-46, 336)
+			if not _is_explored(46, 336):
+				return Vector2i(46, 336)
+			return gate_cell
+		"story_s5_guardian":
+			return gate_cell
+		"story_s5_banquet":
+			return gate_cell if not bool(Game.s.get("boss_dead", false)) else Vector2i(0, 0)
 	return Vector2i(-24, 24)
 
 
