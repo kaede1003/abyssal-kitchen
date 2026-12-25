@@ -2,6 +2,7 @@ extends RefCounted
 ## One mutable scene in RAM, older scenes already compressed on disk.
 ## Consecutive identical drill/weapon commands share one time span.
 const Tape=preload("res://game/replay/tape.gd")
+const DiveTrack=preload("res://game/replay/dive_track.gd")
 var writer:=Tape.new()
 var part:Dictionary={}
 var ui_origin:=false
@@ -9,6 +10,7 @@ var failed:=""
 var temp:=""
 var _held:=["hold",[]]
 var _field_tick:=false
+var _seen_markers:Dictionary={}
 
 
 func begin(phase:String)->bool:
@@ -22,6 +24,23 @@ func begin(phase:String)->bool:
 		"extra":{"motion":Game.settings.motion,"hints":Game.settings.hints,"large_text":Game.settings.large_text}}
 	_held=["hold",[]]
 	_field_tick=false
+	_seen_markers.clear()
+	return true
+
+
+func mark(kind:String,label:String,dedupe_key:String="")->bool:
+	if part.is_empty() or not failed.is_empty():return false
+	if kind not in ["boss","elite"]:return false
+	var clean:=label.strip_edges().left(120)
+	if clean.is_empty():return false
+	if not dedupe_key.is_empty() and _seen_markers.has(dedupe_key):return false
+	var extra:Dictionary=part.extra
+	if not extra.has("markers") or not extra["markers"] is Array:
+		extra["markers"]=[]
+	var list:Array=extra["markers"]
+	if list.size()>=Tape.MAX_MARKERS:return false
+	if not dedupe_key.is_empty():_seen_markers[dedupe_key]=true
+	list.append({"tick":int(part.ticks),"kind":kind,"label":clean})
 	return true
 
 
@@ -61,6 +80,7 @@ func fixed_step(screen)->void:
 		# Menus take real time but do not advance oxygen or enemies.
 		if not _field_tick:event("hold",[])
 		_field_tick=false
+		DiveTrack.sample_encounters(screen,self)
 	else:
 		part.ticks+=1
 		if screen.has_method("_process"):screen._process(1./60.)
@@ -69,6 +89,7 @@ func fixed_step(screen)->void:
 func cancel()->void:
 	writer.close()
 	part={}
+	_seen_markers.clear()
 	if not temp.is_empty() and FileAccess.file_exists(temp):DirAccess.remove_absolute(temp)
 	temp=""
 

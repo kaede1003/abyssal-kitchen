@@ -26,16 +26,34 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 	var lines:=PackedVector2Array()
 	var extent:float=gun.reach+(gun.chain_distance if id=="arc" else 0.0)*(gun.count-1)
 	for m in f.mobs:
-		if m.kind!="boss" and not m.has("hunt") and origin.distance_squared_to(m.p)>pow(extent+16.0,2):continue
+		var use_ellipse: bool = m.kind != "boss" and not m.has("hunt") and not f.MidBosses.is_midboss(m)
+		if m.kind != "boss" and not m.has("hunt"):
+			var hb: Dictionary = f.hitbox(m)
+			var max_reach: float = extent + maxf(24.0, float(hb.r) + 12.0)
+			if origin.distance_squared_to(hb.center) > max_reach * max_reach:
+				continue
+			if use_ellipse:
+				if m.kind == "hound" and m.state == "tunnel":
+					continue
+				var center: Vector2 = hb.center
+				var head_pt := Vector2(center.x, center.y - float(hb.ry) * 0.55)
+				if precise:
+					if not (f._target_exposed(m, center) or f._target_exposed(m, m.p) or f._target_exposed(m, head_pt)):
+						continue
+				else:
+					if not (f._target_visible(m, center, origin) or f._target_visible(m, m.p, origin) or f._target_visible(m, head_pt, origin)):
+						continue
+				targets.append({"m": m, "p": center, "r": float(hb.r), "rx": float(hb.rx), "ry": float(hb.ry)})
+				continue
 		for part in f._targets(m,ranged):
 			var center:=Vector2(part.x,part.y)
 			# Test the exposed rim of a partly covered body. The centre
 			# must still be on screen and in live fog-of-war visibility.
 			if m.kind!="boss":
 				if precise and not m.has("hunt"):
-					if not f._target_exposed(m,center):continue
-				elif not f._target_visible(m,center):continue
-			if part.z>0:targets.append({"m":m,"p":center,"r":part.z})
+					if not (f._target_exposed(m,center) or f._target_exposed(m, m.p)):continue
+				elif not (f._target_visible(m,center,origin) or (not m.has("hunt") and f._target_visible(m, m.p, origin))):continue
+			if part.z>0:targets.append({"m":m,"p":center,"r":part.z,"rx":part.z,"ry":part.z})
 	var chain: Dictionary = gun.get("gem_chain", {})
 	var bursts := maxi(1, int(chain.get("bursts", 1)))
 	if not ranged:
@@ -55,9 +73,9 @@ static func attack(f, direction: Vector2, ranged: bool, assisted: bool) -> void:
 			var seek_dir := base_dir
 			for tg in targets:
 				var to_t: Vector2 = tg.p - origin
-				if to_t.length() > gun.reach or to_t.is_zero_approx(): continue
+				if to_t.length() > gun.reach + float(tg.get("r", 0.0)) or to_t.is_zero_approx(): continue
 				var ang := absf(base_dir.angle_to(to_t))
-				if ang < best_ang and f._visible(origin, tg.p):
+				if ang < best_ang and (f._visible(origin, tg.p) or (tg.m.kind != "boss" and f._visible(origin, tg.m.p))):
 					best_ang = ang
 					seek_dir = to_t.normalized()
 			base_dir = seek_dir
@@ -208,24 +226,57 @@ static func _line(d, lines: PackedVector2Array, a: Vector2, b: Vector2, ranged: 
 		d.harvest.hit(d,a,b,ranged)
 
 
+static func _point_in_ellipse(p: Vector2, center: Vector2, rx: float, ry: float) -> bool:
+	var dx := (p.x - center.x) / maxf(1.0, rx)
+	var dy := (p.y - center.y) / maxf(1.0, ry)
+	return dx * dx + dy * dy <= 1.0
+
+
 static func _swing(f, gun:Dictionary, origin:Vector2, direction:Vector2,
 		targets:Array, hits:Array, lines:PackedVector2Array, assisted:bool) -> void:
 	# Distance to a closed circular sector. A glancing hit is valid only
 	# when the rendered fan touches a real body, including the arc's ends.
 	var contacts: Array=[]
+	var reach := float(gun.reach)
 	for t in targets:
-		var delta:Vector2=t.p-origin
-		var angle:=clampf(direction.angle_to(delta),-BLADE_HALF,BLADE_HALF)
-		var axis:=direction.rotated(angle)
-		var closest:=origin+axis*clampf(delta.dot(axis),0.0,gun.reach)
-		if closest.distance_squared_to(t.p)>t.r*t.r:continue
-		if not f._visible(origin,t.p) or not f._visible(origin,closest):continue
-		contacts.append({"t":t,"angle":absf(angle),"distance":delta.length()-t.r})
+		var rx: float = float(t.get("rx", t.r))
+		var ry: float = float(t.get("ry", t.r))
+		var delta: Vector2 = t.p - origin
+		var angle := clampf(direction.angle_to(delta), -BLADE_HALF, BLADE_HALF)
+		var axis := direction.rotated(angle)
+		var closest := origin + axis * clampf(delta.dot(axis), 0.0, reach)
+		var hit_pt := Vector2.INF
+		var hit_ang := absf(angle)
+		var hit_dist := delta.length() - float(t.r)
+		if _point_in_ellipse(closest, t.p, rx, ry):
+			hit_pt = closest
+		elif not is_equal_approx(rx, ry) or float(t.r) > 12.0:
+			var best_d := INF
+			for k in 5:
+				var a_off := lerpf(-BLADE_HALF, BLADE_HALF, float(k) / 4.0)
+				var ray_dir := direction.rotated(a_off)
+				var d_hit := intersection_ellipse(origin, ray_dir, reach, t.p, rx, ry)
+				if d_hit >= 0.0 and d_hit < best_d:
+					best_d = d_hit
+					hit_pt = origin + ray_dir * d_hit
+					hit_ang = absf(a_off)
+					hit_dist = d_hit
+		if not hit_pt.is_finite():
+			continue
+		if not f._visible(origin, hit_pt):
+			continue
+		var is_segmented: bool = t.m.kind == "boss" or t.m.has("hunt")
+		if is_segmented:
+			if not f._visible(origin, t.p):
+				continue
+		elif not (f._visible(hit_pt, t.p) or f._visible(hit_pt, t.m.p)):
+			continue
+		contacts.append({"t": t, "angle": hit_ang, "distance": hit_dist})
 	contacts.sort_custom(func(a,b):
 		return a.distance<b.distance if is_equal_approx(a.angle,b.angle) else a.angle<b.angle)
 	for contact in contacts:
 		if _entry(hits,contact.t.m).is_empty():_record(hits,contact.t,gun.power)
-	_line(f.dive,lines,origin,origin+direction*float(gun.reach),false,assisted)
+	_line(f.dive,lines,origin,origin+direction*reach,false,assisted)
 
 
 ## First entry of a finite ray into a target. Aim assist changes direction
@@ -241,6 +292,33 @@ static func intersection(origin:Vector2, direction:Vector2, length:float, center
 	return maxf(0.0,projection-half_chord)
 
 
+## Exact ray-ellipse entry distance in [0, length], matching intersection() when rx == ry.
+static func intersection_ellipse(origin: Vector2, direction: Vector2, length: float,
+		center: Vector2, rx: float, ry: float) -> float:
+	if is_equal_approx(rx, ry):
+		return intersection(origin, direction, length, center, rx)
+	var inv_rx := 1.0 / maxf(1.0, rx)
+	var inv_ry := 1.0 / maxf(1.0, ry)
+	var ro := Vector2((origin.x - center.x) * inv_rx, (origin.y - center.y) * inv_ry)
+	var rd := Vector2(direction.x * inv_rx, direction.y * inv_ry)
+	var a := rd.length_squared()
+	if a <= 0.0000001:
+		return -1.0
+	var c := ro.length_squared() - 1.0
+	if c <= 0.0:
+		return 0.0
+	var b := ro.dot(rd)
+	var disc := b * b - a * c
+	if disc < 0.0:
+		return -1.0
+	var sqrt_d := sqrt(disc)
+	var t0 := (-b - sqrt_d) / a
+	var t1 := (-b + sqrt_d) / a
+	if t1 < 0.0 or t0 > length:
+		return -1.0
+	return maxf(0.0, t0)
+
+
 static func _ray(f, gun: Dictionary, origin: Vector2, direction:Vector2,
 		targets:Array, hits:Array, lines:PackedVector2Array, assisted:bool, precise:=false) -> bool:
 	var phasing := bool(gun.get("gem_chain", {}).get("phase", false))
@@ -248,9 +326,19 @@ static func _ray(f, gun: Dictionary, origin: Vector2, direction:Vector2,
 	var length:=origin.distance_to(tip)
 	var contacts: Array=[]
 	for t in targets:
-		var distance:=intersection(origin,direction,length,t.p,t.r)
-		if distance<0 or (not phasing and not f._visible(origin,origin+direction*distance)):continue
-		contacts.append({"t":t,"distance":distance})
+		var rx: float = float(t.get("rx", t.r))
+		var ry: float = float(t.get("ry", t.r))
+		var distance := intersection_ellipse(origin, direction, length, t.p, rx, ry)
+		if distance < 0.0:
+			continue
+		var hit_pt := origin + direction * distance
+		if not phasing:
+			if not f._visible(origin, hit_pt):
+				continue
+			if t.m.kind != "boss" and not t.m.has("hunt"):
+				if not (f._visible(hit_pt, t.p) or f._visible(hit_pt, t.m.p)):
+					continue
+		contacts.append({"t": t, "distance": distance})
 	contacts.sort_custom(func(a,b):return a.distance<b.distance)
 	var seen: Array=[]
 	for contact in contacts:
@@ -270,11 +358,14 @@ static func _chain(f,gun:Dictionary,targets:Array,hits:Array,lines:PackedVector2
 		var shortest:float=gun.chain_distance
 		var next:Dictionary={}
 		for t in targets:
-			var distance:=start.distance_to(t.p)
-			if distance>shortest:continue
-			if not _entry(hits,t.m).is_empty() or not f._visible(start,t.p):continue
-			shortest=distance
-			next=t
+			var rad: float = float(t.get("r", 0.0)) if (t.m.kind != "boss" and not t.m.has("hunt")) else 0.0
+			var distance := maxf(0.0, start.distance_to(t.p) - rad)
+			if distance > shortest: continue
+			if not _entry(hits, t.m).is_empty(): continue
+			var can_see: bool = f._visible(start, t.p) or (t.m.kind != "boss" and not t.m.has("hunt") and f._visible(start, t.m.p))
+			if not can_see: continue
+			shortest = distance
+			next = t
 		if next.is_empty():break
 		var power:=maxi(1,roundi(gun.power*pow(gun.chain_scale,hits.size())))
 		_record(hits,next,power,next.p,start.direction_to(next.p))

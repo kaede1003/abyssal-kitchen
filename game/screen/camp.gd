@@ -524,7 +524,7 @@ func _goal() -> Array:
 					if s.world.has("journey") and Game.Journey.DRILLS.has(bit + 1):
 						var clue: int = Game.Journey.DRILLS[bit + 1]
 						return ["signal", "黑匣子 " + Game.Journey.TITLES[clue], Game.Journey.HINTS[clue] + " 取得配方后可用模组代替甲核。"]
-					return ["repair", "再取一枚甲核", "可重战已发现的地层首领。每位首领次日恢复。甲核可修船，也可升级钻头。"]
+					return ["repair", "再取一枚甲核", "重战已发现的地层首领获取甲核（次日可再战）。"]
 				return ["armor", "深层抗压罩 %d 级" % (bit + 1), "当前抗压罩只能抵达 %d 米。打开井下防护查看材料。" % Game.depth_meters(kit.depth_limit(s))]
 			if Game.attr("rope") < next_hunt + 4:
 				if not Game.upgrade_lock_reason("rope").is_empty():
@@ -723,7 +723,7 @@ func _skip_prompt() -> void:
 	Ink.backplate(p, Rect2(Vector2.ZERO, p.size), .94)
 	var now_str := SurfaceWorld.time_text(int(SurfaceWorld.ensure(Game.s, Game.cave_seed()).minutes))
 	UI.label(p, "提前开店营业？", Rect2(40, 32, 608, 52), 32, Ink.Gold)
-	UI.paragraph(p, "当前时间 %s，尚未进入晚市营业时段。\n提前开店在收摊后会直接结束今天，每天只能经营一次。" % now_str, Rect2(40, 102, 608, 114), 21, Ink.Fog)
+	UI.paragraph(p, "当前时间 %s，尚未进入晚市。\n提前营业收摊后将直接结束今日。" % now_str, Rect2(40, 102, 608, 114), 21, Ink.Fog)
 	UI.button(p, "继续整备", Rect2(44, 246, 276, 62), close_modal)
 	UI.button(p, "确认提前营业", Rect2(364, 246, 280, 62), Game.start_dinner, "primary")
 
@@ -781,7 +781,7 @@ func _debrief() -> void:
 				UI.icon(card, id, Vector2(33, 31), 2.8)
 			UI.label(card, Game.item_name(id), Rect2(64, 7, 156, 28), 19, Ink.White)
 			UI.label(card, "×%d" % data.haul[id], Rect2(214, 15, 56, 32), 21, Ink.Gold, UI.RIGHT)
-		UI.label(p, "已入仓 %d 种（可上下滚动查看全部）" % data.haul.size(), Rect2(42, 386, 480, 30), 17, Ink.Fog)
+		UI.label(p, "已入仓 %d 种" % data.haul.size(), Rect2(42, 386, 480, 30), 17, Ink.Fog)
 	if not data.dead and Game.s.world.has("atlas"):
 		var s := Game.s
 		var D = preload("res://game/core/districts.gd")

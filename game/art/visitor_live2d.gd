@@ -88,9 +88,11 @@ static func _piv(parent: Transform2D, pivot: Vector2, rot: float = 0.0, scl: Vec
 
 const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
 const SOUS_HEAD_PATH := "res://game/art/v23/diner/sous_rig/sous_head_chef.png"
+const SOUS_BODY_PATH := "res://game/art/v23/diner/sous_rig/sous_body_chef.png"
 # Pixel-measured eye centers on sous_head_chef.png (142x156) when bottom-aligned to quest_courier/head.png ([66, -20, 142, 156])
 const SOUS_HEAD_EYES := [[123.0, 89.0, 12.5, 13.5], [179.5, 87.5, 9.0, 12.0]]
 static var _sous_head_cache: Texture2D = null
+static var _sous_body_cache: Texture2D = null
 
 
 static func _sous_head_tex() -> Texture2D:
@@ -105,6 +107,20 @@ static func _sous_head_tex() -> Texture2D:
 	if img != null and not img.is_empty():
 		_sous_head_cache = ImageTexture.create_from_image(img)
 	return _sous_head_cache
+
+
+static func _sous_body_tex() -> Texture2D:
+	if _sous_body_cache != null:
+		return _sous_body_cache
+	if ResourceLoader.exists(SOUS_BODY_PATH):
+		var res := load(SOUS_BODY_PATH)
+		if res is Texture2D:
+			_sous_body_cache = res as Texture2D
+			return _sous_body_cache
+	var img := Image.load_from_file(ProjectSettings.globalize_path(SOUS_BODY_PATH))
+	if img != null and not img.is_empty():
+		_sous_body_cache = ImageTexture.create_from_image(img)
+	return _sous_body_cache
 
 
 static func _soft_glow(c: CanvasItem, pos: Vector2, radius: float, col: Color, alpha: float) -> void:
@@ -323,8 +339,9 @@ static func _draw_biped_rig(
 
 	# 3. Torso / Vest / Coat with subtle 2.5D Live2D elastic breathing mesh!
 	if parts.has("body"):
+		var body_override: Texture2D = _sous_body_tex() if use_sous_head else null
 		_draw_mesh_part(c, base_xf, visitor_id, "body", parts.body, torso_xf, tint,
-			3, 3, body_x * 2.0 + gaze * 1.5, 0.0, 0.0, false, (breath - 0.5) * 0.038)
+			3, 3, body_x * 2.0 + gaze * 1.5, 0.0, 0.0, false, (breath - 0.5) * 0.038, body_override)
 
 	# 3b. Seated legs/boots drawn IN FRONT of lower hem, kicking upward in shock when hit!
 	if is_seated:

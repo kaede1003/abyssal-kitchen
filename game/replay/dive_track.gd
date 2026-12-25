@@ -2,6 +2,8 @@ extends RefCounted
 ## The field receives decisions, not OS key states or calculated outcomes.
 ## Keep Vector2 components as exact floats when serialising the tape.
 const DT:=1./60.
+const Elites=preload("res://game/world/dive_elites.gd")
+const MidBosses=preload("res://game/world/stratum_midbosses.gd")
 const KEYS:=[KEY_SPACE,KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_B,KEY_C,KEY_H,KEY_G,
 	KEY_TAB,KEY_M,KEY_R,KEY_N,KEY_Z,KEY_Y,KEY_Q,KEY_V,KEY_L,KEY_T,KEY_F,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_E]
 
@@ -34,6 +36,53 @@ static func valid(op:String,data:Array)->bool:
 	return false
 
 
+static func sample_encounters(d,sink)->void:
+	if d==null or sink==null or not sink.has_method("mark"):return
+	if not ("fauna" in d) or d.fauna==null:return
+	var fauna=d.fauna
+	if "boss_active" in fauna and bool(fauna.boss_active):
+		var bname:String=str(fauna.boss_name()) if fauna.has_method("boss_name") else "地心守卫"
+		if bname.strip_edges().is_empty():bname="地心守卫"
+		sink.mark("boss","首领战 · "+bname,"boss:"+bname)
+	if "free_guard" in fauna and fauna.free_guard!=null:
+		var fg=fauna.free_guard
+		if "active" in fg and fg.active is Dictionary and not fg.active.is_empty() and int(fg.active.get("hp",0))>0:
+			var fname:=""
+			if "body" in fg and fg.body!=null and fg.body.has_method("title"):
+				fname=str(fg.body.title())
+			if fname.strip_edges().is_empty():
+				fname=str(fg.active.get("name","唤潮首领"))
+			if fname.strip_edges().is_empty():fname="唤潮首领"
+			sink.mark("boss","首领战 · "+fname,"field_boss:"+str(fg.active.get("warden",fname)))
+	var actor_pos:Vector2=d.actor if ("actor" in d and d.actor is Vector2) else Vector2.ZERO
+	if "mobs" in fauna and fauna.mobs is Array:
+		for m in fauna.mobs:
+			if not m is Dictionary or int(m.get("hp",0))<=0:continue
+			var pos:Variant=m.get("p",Vector2.INF)
+			var dist:float=actor_pos.distance_to(pos) if (pos is Vector2 and pos.is_finite()) else INF
+			var total_hp:=int(m.get("total",0))
+			var damaged:=total_hp>0 and int(m.get("hp",0))<total_hp
+			var engaged:=dist<=280.0 or damaged or str(m.get("state","idle")) not in ["idle",""]
+			if not engaged:continue
+			if MidBosses.is_midboss(m):
+				var mid_id:=str(m.get("midboss_id",m.get("kind","")))
+				var spec:Dictionary=MidBosses.SPECS.get(mid_id,{})
+				var mname:=str(spec.get("name",m.get("name","")))
+				if mname.strip_edges().is_empty():mname="层级首领"
+				sink.mark("elite","层级首领 · "+mname,"midboss:"+mid_id)
+			elif int(m.get("elite",0))>0:
+				var eid:=int(m.get("elite",0))
+				var ename:=""
+				if Elites.HOMES.has(eid):ename=str(Elites.HOMES[eid][2])
+				if ename.strip_edges().is_empty():ename=str(m.get("name","深渊精英"))
+				if ename.strip_edges().is_empty():ename="深渊精英"
+				sink.mark("elite","精英战 · "+ename,"elite:"+str(eid))
+			elif m.has("hunt"):
+				var hname:=str(m.get("name","遗迹巢兽"))
+				if hname.strip_edges().is_empty():hname="遗迹巢兽"
+				sink.mark("elite","精英战 · "+hname,"hunt:"+str(m.get("room",hname)))
+
+
 static func record(d,steer:int,down:bool,reel:bool,mine:Vector2,shot:Vector2,assist:bool)->void:
 	var data:=[steer,down,reel,mine.x,mine.y,shot.x,shot.y,assist,
 		d.jet_held or (d.pad and d.pad.jet)]
@@ -42,6 +91,7 @@ static func record(d,steer:int,down:bool,reel:bool,mine:Vector2,shot:Vector2,ass
 	if d._cursor_valid:
 		data.append_array([d._cursor.x,d._cursor.y,maxf(0.,d._pointer_time),d._left_held,d._right_held])
 	Game.replay_sink.event("d",data)
+	sample_encounters(d,Game.replay_sink)
 
 
 static func emit(d,data:Array)->void:

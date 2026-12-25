@@ -11,8 +11,94 @@ const SOURCES := {
 	"X":[preload("res://game/field/images/icons.png"),8,64,64,16,16],
 	"W":[preload("res://game/field/images/icons.png"),8,64,64,32,8]
 }
+const MonsterLive2D = preload("res://game/art/monster_live2d.gd")
+
+# Active combat species and Stratum Mid-Bosses mapped directly to their live
+# commercial MonsterLive2D rigs so Bestiary illustrations match in-game 100%.
+const LIVE_RIG_SPECIES := {
+	"C005": "gecko",
+	"C008": "crab",
+	"C013": "bat",
+	"C015": "mole",
+	"C052": "slime",
+	"C108": "hound",
+	"C149": "golem",
+	"C016": "tortoise",
+	"C068": "jelly",
+	"C152": "chronomoth",
+	"C066": "arachnid",
+}
+const WARDEN_TONES := [
+	"ffffff", "e2ff72", "ff9866", "ffc675", "fc8871", "77eaff", "64ffdf", "ec9aff",
+	"9adfff", "4ebdff", "cd9aff", "f086d8", "7af6b7", "70d8ff", "ffb056", "ff772d", "ffba61",
+]
+const RIG_DISPLAY_SPECS := {
+	"bat":        {"tier": "small",   "label": "小型",       "height": 64.0,  "world_h": 24.0,  "hover": 16.0, "width_ratio": 1.48, "foot_off": 0.0},
+	"gecko":      {"tier": "small",   "label": "小型",       "height": 64.0,  "world_h": 24.0,  "hover": 0.0,  "width_ratio": 1.42, "foot_off": -2.0},
+	"crab":       {"tier": "small",   "label": "小型",       "height": 74.0,  "world_h": 27.0,  "hover": 0.0,  "width_ratio": 1.24, "foot_off": -2.0},
+	"slime":      {"tier": "medium",  "label": "中型",       "height": 96.0,  "world_h": 32.0,  "hover": 0.0,  "width_ratio": 0.92, "foot_off": -1.0},
+	"mole":       {"tier": "medium",  "label": "中型",       "height": 102.0, "world_h": 34.0,  "hover": 0.0,  "width_ratio": 1.12, "foot_off": -2.0},
+	"hound":      {"tier": "medium",  "label": "中型",       "height": 108.0, "world_h": 36.0,  "hover": 0.0,  "width_ratio": 1.26, "foot_off": -2.0},
+	"golem":      {"tier": "large",   "label": "大型",       "height": 138.0, "world_h": 46.0,  "hover": 0.0,  "width_ratio": 1.16, "foot_off": -6.0},
+	"tortoise":   {"tier": "midboss", "label": "巨型首领",   "height": 156.0, "world_h": 72.0,  "hover": 0.0,  "width_ratio": 1.32, "foot_off": -5.0},
+	"chronomoth": {"tier": "midboss", "label": "巨型首领",   "height": 160.0, "world_h": 76.0,  "hover": 14.0, "width_ratio": 1.38, "foot_off": 0.0},
+	"jelly":      {"tier": "midboss", "label": "巨型首领",   "height": 164.0, "world_h": 78.0,  "hover": 10.0, "width_ratio": 1.04, "foot_off": 0.0},
+	"arachnid":   {"tier": "midboss", "label": "巨型首领",   "height": 168.0, "world_h": 84.0,  "hover": 0.0,  "width_ratio": 1.36, "foot_off": -4.0},
+	"boss":       {"tier": "boss",    "label": "超巨型首领", "height": 188.0, "world_h": 132.0, "hover": 0.0,  "width_ratio": 1.06, "foot_off": -3.0},
+}
 static var _cache:Dictionary={}
 static var _portrait_cache:Dictionary={}
+
+
+static func live_rig_kind(id: String) -> String:
+	if LIVE_RIG_SPECIES.has(id):
+		return LIVE_RIG_SPECIES[id]
+	# B001..B013, B015, B016 are rendered in-game by warden_rig.gd via MonsterLive2D "boss".
+	# B014 (断层吞掘者) is rendered in-game by wyrm.gd using keepers/B014.png.
+	if id.length() == 4 and id[0] == "B" and id != "B014":
+		var no := int(id.substr(1))
+		if no >= 1 and no <= 16 and "B%03d" % no == id:
+			return "boss"
+	return ""
+
+
+static func uses_smooth_art(id: String) -> bool:
+	if id.is_empty():
+		return false
+	return id[0] == "B" or not live_rig_kind(id).is_empty()
+
+
+static func rig_tint(id: String) -> Color:
+	if id.length() == 4 and id[0] == "B" and id != "B014":
+		var no := clampi(int(id.substr(1)), 0, WARDEN_TONES.size() - 1)
+		return Color.WHITE.lerp(Color(WARDEN_TONES[no]), 0.24)
+	return Color.WHITE
+
+
+static func size_profile(e: Dictionary) -> Dictionary:
+	var id := str(e.get("id", ""))
+	var rig := live_rig_kind(id)
+	if not rig.is_empty() and RIG_DISPLAY_SPECS.has(rig):
+		return RIG_DISPLAY_SPECS[rig]
+	if id.length() == 4 and id[0] == "B":
+		return {"tier": "boss", "label": "超巨型首领", "height": 182.0, "world_h": 132.0, "hover": 28.0, "width_ratio": 1.60, "foot_off": 0.0}
+	var body := str(e.get("body", ""))
+	var grade := str(e.get("grade", ""))
+	var hover := 10.0 if body in ["漂浮", "水生"] else 0.0
+	if id == "C001" or grade == "常见":
+		var h := 66.0 if body in ["植物", "漂浮", "攀壁"] else 72.0
+		return {"tier": "small", "label": "小型", "height": h, "world_h": 24.0, "hover": hover, "width_ratio": 1.08}
+	if grade == "少见":
+		var h := 94.0 if body in ["植物", "攀壁"] else 100.0
+		return {"tier": "medium", "label": "中型", "height": h, "world_h": 34.0, "hover": hover, "width_ratio": 1.12}
+	if grade == "珍奇":
+		return {"tier": "large", "label": "大型", "height": 132.0, "world_h": 46.0, "hover": hover, "width_ratio": 1.16}
+	# 稀有
+	var rh := 106.0 if body in ["植物", "漂浮", "攀壁"] else 128.0
+	var rtier := "medium" if rh < 120.0 else "large"
+	var rlabel := "中型" if rtier == "medium" else "大型"
+	return {"tier": rtier, "label": rlabel, "height": rh, "world_h": 36.0 if rtier == "medium" else 44.0, "hover": hover, "width_ratio": 1.14}
+
 
 static func texture(id:String)->Texture2D:
 	if _cache.has(id):

@@ -18,15 +18,21 @@ var clock := 0.0
 var cursor: Control
 var _picker_choice := 0
 var _picker_cards: Array[Button] = []
+var _delete_confirm_slot := 0
+
+func _reload_slots() -> void:
+	slots.clear()
+	most_recent = 0
+	var last_time := -1
+	for i in range(1, 4):
+		slots[i] = Game.storage.load_slot(i)
+		if not slots[i].is_empty() and (slots[i].saved_at > last_time or (slots[i].saved_at == last_time and Game.last_slot == i)):
+			last_time = slots[i].saved_at
+			most_recent = i
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var last_time := -1
-	for i in range(1,4):
-		slots[i] = Game.storage.load_slot(i)
-		if not slots[i].is_empty() and (slots[i].saved_at>last_time or (slots[i].saved_at==last_time and Game.last_slot==i)):
-			last_time = slots[i].saved_at
-			most_recent = i
+	_reload_slots()
 	var view := Surface.new()
 	view.title = true
 	if most_recent > 0 and not slots[most_recent].is_empty():
@@ -159,33 +165,75 @@ func _start_mode(mode: String) -> void:
 			return
 	_slots(true)
 
-func _slots(overwrite: bool=false) -> void:
+func _slots(overwrite: bool=false, keep_confirm: bool=false) -> void:
+	var prev_confirm := _delete_confirm_slot if keep_confirm else 0
 	handle_back()
+	_delete_confirm_slot = prev_confirm
+	_reload_slots()
 	modal = UI.layer(self,UI.RECT,true)
+	modal.name = "SlotsModal"
 	UI.swatch(modal,UI.RECT,Color("160e07cc"))
-	var card := UI.panel(modal,Rect2(309,121,822,568))
-	UI.label(card,"为新旅程选择存档" if overwrite else "航行存档",Rect2(44,29,565,56),34)
+	var card := UI.panel(modal,Rect2(289,121,862,568))
+	UI.label(card,"为新旅程选择存档" if overwrite else "航行存档",Rect2(44,29,595,56),34)
 	UI.label(card,"存档已满。" if overwrite else "自动保存",Rect2(44,82,681,39),19,UI.DIM)
-	UI.button(card,"返回",Rect2(675,38,106,46),handle_back,"quiet",19)
+	UI.button(card,"返回",Rect2(715,38,106,46),handle_back,"quiet",19)
 	for j in range(3):
-		var entry: Dictionary = slots[j+1]
+		var s_idx := j + 1
+		var entry: Dictionary = slots[s_idx]
+		var occupied := not entry.is_empty() or Game.storage.exists(s_idx)
 		var y := 143+132*j
-		var row := UI.panel(card,Rect2(42,y,738,116),UI.VELLUM,UI.BORDER,10)
-		UI.chip(row, Rect2(20,32,52,47),"%02d" % (j+1),UI.BLUE,20)
+		var row := UI.panel(card,Rect2(42,y,778,116),UI.VELLUM,UI.BORDER,10)
+		row.name = "SlotRow_%d" % s_idx
+		UI.chip(row, Rect2(20,32,52,47),"%02d" % s_idx,UI.BLUE,20)
 		if not entry.is_empty():
-			UI.label(row,"%s    第 %d 天    %s" % [entry.planet,entry.day,Game.PHASE_NAMES[entry.phase]],Rect2(94,14,470,43),24)
-			UI.label(row,"%s   /   第 %d 站   /   已游玩 %d 分钟" % ["故事模式" if entry.mode=="story" else "无尽航行",entry.visited,int(entry.get("play_seconds",0)/60)],Rect2(94,58,476,40),18,UI.DIM)
+			var l1 := UI.label(row,"%s    第 %d 天    %s" % [entry.planet,entry.day,Game.PHASE_NAMES[entry.phase]],Rect2(94,14,422,43),23)
+			l1.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			var l2 := UI.label(row,"%s   /   第 %d 站   /   已游玩 %d 分钟" % ["故事模式" if entry.mode=="story" else "无尽航行",entry.visited,int(entry.get("play_seconds",0)/60)],Rect2(94,58,422,40),17,UI.DIM)
+			l2.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		else:
-			UI.label(row,"存档损坏" if Game.storage.exists(j+1) else "尚未启航",Rect2(94,0,455,116),21,UI.DIM)
-		var btn := UI.button(row,"选择" if overwrite else "读取",Rect2(560,32,151,52),_choose_slot.bind(j+1,overwrite),"default" if overwrite else "mint")
+			UI.label(row,"存档损坏" if Game.storage.exists(s_idx) else "尚未启航",Rect2(94,0,422,116),21,UI.DIM)
+		var btn := UI.button(row,"选择" if overwrite else "读取",Rect2(526,32,112,52),_choose_slot.bind(s_idx,overwrite),"default" if overwrite else "mint",19)
+		btn.name = "LoadSlot_%d" % s_idx
 		btn.disabled = not overwrite and entry.is_empty()
+		if occupied:
+			var confirming := _delete_confirm_slot == s_idx
+			var del := UI.button(row,"确认删除" if confirming else "删除",Rect2(648,32,112,52),_request_delete_slot.bind(s_idx,overwrite),"danger" if confirming else "quiet",18)
+			del.name = "DeleteSlot_%d" % s_idx
+			if not confirming:
+				del.add_theme_color_override("font_color", Color("a83024"))
+				del.add_theme_color_override("font_hover_color", Color("8f1e14"))
+				del.add_theme_color_override("font_pressed_color", Color("73160e"))
+				del.add_theme_stylebox_override("normal", UI.box(Color("f7e9d8"), Color("a83024aa"), 8, 1, 2))
+				del.add_theme_stylebox_override("hover", UI.box(Color("f9ded6"), Color("b42c22"), 8, 2, 2))
+				del.add_theme_stylebox_override("pressed", UI.box(Color("ecc5bc"), Color("7d1f18"), 8, 2, 1))
+
+func _request_delete_slot(which: int, overwrite: bool) -> void:
+	if _delete_confirm_slot != which:
+		_delete_confirm_slot = which
+		Sound.fx("select")
+		_slots(overwrite, true)
+		return
+	_delete_confirm_slot = 0
+	if Game.delete_slot(which):
+		Sound.fx("back")
+		_discard_modal()
+		_reload_slots()
+		_menu()
+		_slots(overwrite, false)
+	else:
+		Sound.fx("deny")
+		_slots(overwrite, false)
 
 func _choose_slot(which: int, overwrite: bool) -> void:
+	_delete_confirm_slot = 0
 	if not overwrite:
 		if not Game.read_slot(which):
 			Game.notice("无法读取这个存档")
 		return
 	pending_slot = which
+	if slots.get(which, {}).is_empty() and not Game.storage.exists(which):
+		_outfit()
+		return
 	UI.clear(modal)
 	UI.swatch(modal,UI.RECT,Color("160e07cc"))
 	var dialog := UI.panel(modal,Rect2(405,256,630,298))
@@ -199,6 +247,7 @@ func _overwrite() -> void:
 
 func _discard_modal()->void:
 	_picker_cards = []
+	_delete_confirm_slot = 0
 	if is_instance_valid(modal):
 		remove_child(modal)
 		modal.queue_free()

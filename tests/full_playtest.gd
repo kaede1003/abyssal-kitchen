@@ -422,6 +422,7 @@ func _ready() -> void:
 	await _stage_15_v34_acceptance_audit()
 	await _stage_16_v35_acceptance_audit()
 	await _stage_17_v36_acceptance_audit()
+	await _stage_18_v37_acceptance_audit()
 	await _stage_14_rig_visual_audit_sheet()
 
 	_write_report()
@@ -1361,6 +1362,13 @@ func _stage_10_dive_exploration_combat_hud() -> void:
 		cave.physics.falling.clear()
 		cave.physics._awake.clear()
 	exp.fauna.mobs.clear()
+	exp.hp = exp.hp_max
+	exp.oxygen = exp.air_max
+	exp.vel = Vector2.ZERO
+	exp.fall_distance = 0.0
+	exp.recovering = false
+	if exp.card != "":
+		exp.show_card("")
 	exp.rope.setup(cave, Vector2(10.0, -9.0), Game.attr("rope"), [[10.0, 10.0 * 20.0 - 9.0]], true)
 	exp._update_position()
 	var pullbacks := 0
@@ -3126,9 +3134,9 @@ func _stage_17_v36_acceptance_audit() -> void:
 	const WorkshopScr := preload("res://game/screen/workshop.gd")
 	const HangarScr := preload("res://game/field/hangar.gd")
 
-	# Item 1: Version bumped cleanly to 0.36.0
+	# Item 1: Version >= 0.36.0
 	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
-	_record("logic", app_ver == "0.36.0", "v0.36.0 Item 1: project.godot version bumped to 0.36.0 (got %s)" % app_ver)
+	_record("logic", app_ver >= "0.36.0", "v0.36.0 Item 1: project.godot version >= 0.36.0 (got %s)" % app_ver)
 
 	# Item 3: Diner last guest never re-appears walking out after settlement opens
 	var old_dinner: Dictionary = Game.s.dinner.duplicate(true)
@@ -3321,6 +3329,218 @@ func _stage_17_v36_acceptance_audit() -> void:
 	await _frames(3)
 	await _snap("44_v36_acceptance_showcase", "rig")
 	v36_host.queue_free()
+	await _frames(2)
+
+
+func _stage_18_v37_acceptance_audit() -> void:
+	_stage = "18_v37_audit"
+	print("\n=== STAGE 18: v0.37.0 Acceptance Audit (11 Items: Pod/SousRig/Bestiary/Hitboxes/Settings+Del/Drops/Bridge/Boundary/AutoCook/Copy/ReplayMarkers) ===")
+	const ArtScr := preload("res://game/field/artwork.gd")
+	const CavernArtScr := preload("res://game/world/cavern_art.gd")
+	const MenuScr := preload("res://game/ui/menu.gd")
+	const OutfitShopScr := preload("res://game/screen/outfit_shop.gd")
+	const DiningRoomScr := preload("res://game/food/dining_room.gd")
+	const CaptureScr := preload("res://game/replay/capture.gd")
+	const TapeScr := preload("res://game/replay/tape.gd")
+	const ExpScr := preload("res://game/world/expedition.gd")
+
+	# Version 0.37.0
+	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
+	_record("logic", app_ver == "0.37.0", "v0.37.0 version bumped cleanly to 0.37.0 (got %s)" % app_ver)
+
+	# Item 1: Commercial Lifeboat Pod & Beacon RGBA assets
+	var pod_back: Texture2D = load("res://game/art/v37/props/lifeboat_pod_back.png")
+	var pod_glass: Texture2D = load("res://game/art/v37/props/lifeboat_pod_glass.png")
+	var pod_beacon: Texture2D = load("res://game/art/v37/props/lifeboat_beacon.png")
+	var pod_chev: Texture2D = load("res://game/art/v37/props/lifeboat_chevron.png")
+	_record("visual", pod_back != null and pod_glass != null and pod_beacon != null and pod_chev != null,
+		"v0.37.0 Item 1: Commercial lifeboat stasis pod (back+glass), beacon & chevron RGBA assets load cleanly")
+
+	# Item 2: Sous-chef clean torso & dual-layer IK hands
+	var sous_body: Texture2D = load("res://game/art/v23/diner/sous_rig/sous_body_chef.png")
+	var sous_sp_b: Texture2D = load("res://game/art/v23/diner/sous_rig/hand_spat_back.png")
+	var sous_pn_b: Texture2D = load("res://game/art/v23/diner/sous_rig/hand_pan_back.png")
+	var sous_cuff: Texture2D = load("res://game/art/v23/diner/sous_rig/sleeve_cuff.png")
+	var ik_pt: Vector2 = DiningRoomScr._sous_elbow_ik(Vector2(0, 0), Vector2(-28, 4), 18.0, 18.0, 1.0)
+	_record("animation", sous_body != null and sous_sp_b != null and sous_pn_b != null and sous_cuff != null and ik_pt.is_finite(),
+		"v0.37.0 Item 2: Sous-chef clean apron body, dual-layer hands, cuff & 2-bone elbow IK verified")
+
+	# Item 3: Bestiary Live2D sync & monotonic relative body size scaling (Small < Medium < Large < Mid-Boss < Boss)
+	var h_sm: float = float(ArtScr.size_profile({"id": "C013", "kind": "食材"}).get("height", 0.0))
+	var h_md: float = float(ArtScr.size_profile({"id": "C015", "kind": "食材"}).get("height", 0.0))
+	var h_lg: float = float(ArtScr.size_profile({"id": "C149", "kind": "食材"}).get("height", 0.0))
+	var h_mb: float = float(ArtScr.size_profile({"id": "C016", "kind": "食材"}).get("height", 0.0))
+	var h_bs: float = float(ArtScr.size_profile({"id": "B001", "kind": "首领"}).get("height", 0.0))
+	_record("visual", h_sm > 0.0 and h_sm < h_md and h_md < h_lg and h_lg < h_mb and h_mb < h_bs,
+		"v0.37.0 Item 3: Bestiary proportional scaling verified (Small=%.0f < Med=%.0f < Large=%.0f < MidBoss=%.0f < Boss=%.0f)" % [h_sm, h_md, h_lg, h_mb, h_bs])
+
+	# Item 4 & 6: Body-scaled hitboxes & range-gated drop pickup magnet
+	_record("gameplay", float(ExpScr.DROP_PICKUP_RANGE) >= 40.0 and float(ExpScr.DROP_PICKUP_RANGE) <= 80.0,
+		"v0.37.0 Item 6: Drop pickup magnet gated by DROP_PICKUP_RANGE=%.1f px" % float(ExpScr.DROP_PICKUP_RANGE))
+
+	# Item 5: Resolution positioned directly below Fullscreen in Settings + Save Slot delete API
+	var m_ui: Control = MenuScr.new()
+	m_ui.size = Vector2(1440, 810)
+	main.add_child(m_ui)
+	m_ui.draw_page("settings")
+	await _frames(3)
+	var opt_fs := _find_by_name(m_ui, "Opt_fullscreen")
+	var opt_res := _find_by_name(m_ui, "Opt_resolution")
+	var opt_mot := _find_by_name(m_ui, "Opt_motion")
+	var fs_y: float = opt_fs.position.y if opt_fs != null else -1.0
+	var res_y: float = opt_res.position.y if opt_res != null else -1.0
+	var mot_y: float = opt_mot.position.y if opt_mot != null else -1.0
+	var res_order_ok: bool = opt_fs != null and opt_res != null and opt_mot != null and res_y > fs_y and res_y < mot_y
+	m_ui.queue_free()
+	await _frames(2)
+	_record("ui", res_order_ok and Game.has_method("delete_slot") and Game.storage.has_method("delete_slot"),
+		"v0.37.0 Item 5: Resolution sits directly below Fullscreen (fs=%.0f < res=%.0f < mot=%.0f) and delete_slot API ready" % [fs_y, res_y, mot_y])
+
+	# Item 7 & 8: Commercial Bridge + 4 Distinct Stratum Boundary Tiles
+	var br_deck: Texture2D = load("res://game/art/v37/props/bridge_deck_tile.png")
+	var br_left: Texture2D = load("res://game/art/v37/props/bridge_anchor_left.png")
+	var br_right: Texture2D = load("res://game/art/v37/props/bridge_anchor_right.png")
+	var bnd_1: Texture2D = load("res://game/art/v37/tiles/boundary_s1_s2.png")
+	var bnd_2: Texture2D = load("res://game/art/v37/tiles/boundary_s2_s3.png")
+	var bnd_3: Texture2D = load("res://game/art/v37/tiles/boundary_s3_s4.png")
+	var bnd_4: Texture2D = load("res://game/art/v37/tiles/boundary_s4_s5.png")
+	var tiers_ok: bool = (
+		CavernArtScr.boundary_tier_for_depth(60) == 0
+		and CavernArtScr.boundary_tier_for_depth(140) == 1
+		and CavernArtScr.boundary_tier_for_depth(240) == 2
+		and CavernArtScr.boundary_tier_for_depth(320) == 3
+	)
+	_record("visual", br_deck != null and br_left != null and br_right != null and bnd_1 != null and bnd_2 != null and bnd_3 != null and bnd_4 != null and tiers_ok,
+		"v0.37.0 Items 7 & 8: Commercial riveted bridge + 4 distinct stratum boundary seal tiles verified")
+
+	# Item 9: Hired Sous-Chef automatically accepts waiting orders promptly
+	var old_cook: int = int(Game.s.shop.get("cook", 0))
+	var old_din: Dictionary = Game.s.dinner.duplicate(true)
+	var old_day_s: int = int(Game.s.day)
+	Game.s.day = 3
+	Game.s.shop["cook"] = 1
+	Game.s.dinner = {}
+	var sh_auto := Shift.new()
+	sh_auto.begin(0.0)
+	sh_auto.d.slots[0] = {
+		"kind": "moss", "dish": "bread", "state": "wait", "impatient": false,
+		"saved": false, "wait": 24.0, "limit": 24.0, "time": 0.0, "duration": 1.0,
+		"lane": "", "paid": 12, "bonus": 0
+	}
+	sh_auto.advance(0.6)
+	var sous_auto_ok: bool = str(sh_auto.d.slots[0].get("state", "")) == "cook" and str(sh_auto.d.slots[0].get("lane", "")) == "cook"
+	Game.s.shop["cook"] = old_cook
+	Game.s.dinner = old_din
+	Game.s.day = old_day_s
+	_record("gameplay", sous_auto_ok, "v0.37.0 Item 9: Hired sous-chef automatically accepts waiting order within 0.6s (state=%s, lane=%s)" % [
+		str(sh_auto.d.slots[0].get("state", "")), str(sh_auto.d.slots[0].get("lane", ""))])
+
+	# Item 10: Protection screen removes crossed-out text (与冲击钻提速互补 & 探索 / 商店获取)
+	var os_ui: Control = OutfitShopScr.new()
+	os_ui.size = Vector2(1440, 810)
+	add_child(os_ui)
+	await _frames(3)
+	var redundant_found := 0
+	var os_q: Array[Node] = [os_ui]
+	while not os_q.is_empty():
+		var cur: Node = os_q.pop_back()
+		if cur is Label:
+			var t := (cur as Label).text
+			if "与冲击钻提速互补" in t or "探索 / 商店获取" in t:
+				redundant_found += 1
+		for ch in cur.get_children():
+			os_q.append(ch)
+	os_ui.queue_free()
+	await _frames(2)
+	_record("ui", redundant_found == 0, "v0.37.0 Item 10: Protection screen removes redundant 与冲击钻提速互补 and 探索 / 商店获取 copy (found=%d)" % redundant_found)
+
+	# Item 11: Replay timeline Boss & Elite markers record & validate cleanly
+	var cap := CaptureScr.new()
+	cap.begin("dive")
+	cap.part["ticks"] = 300
+	var mk_e: bool = cap.mark("elite", "层级首领 · 叠糕龟", "midboss:tortoise")
+	var mk_dup: bool = cap.mark("elite", "层级首领 · 叠糕龟", "midboss:tortoise")
+	cap.part["ticks"] = 900
+	var mk_b: bool = cap.mark("boss", "首领战 · 断层吞噬者", "boss:main")
+	var mk_list: Array = cap.part.get("extra", {}).get("markers", [])
+	var mk_valid: bool = TapeScr._markers_valid(mk_list, 1000)
+	if cap.has_method("discard"):
+		cap.discard()
+	elif not cap.temp.is_empty() and FileAccess.file_exists(cap.temp):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(cap.temp))
+	_record("gameplay", mk_e and (not mk_dup) and mk_b and mk_list.size() == 2 and mk_valid,
+		"v0.37.0 Item 11: Replay Capture deduplicates & validates Boss/Elite timeline markers (count=%d, valid=%s)" % [mk_list.size(), str(mk_valid)])
+
+	# Composite Live OpenGL3 Showcase (45_v37_acceptance_showcase.png)
+	var v37_host := Control.new()
+	v37_host.size = Vector2(1440, 810)
+	v37_host.z_index = 218
+	v37_host.draw.connect(func():
+		var c := v37_host
+		c.draw_rect(Rect2(0, 0, 1440, 810), Color("0e1524"))
+		c.draw_string(UI.FONT, Vector2(24, 34), "ABYSSAL KITCHEN v0.37.0 — ACCEPTANCE SHOWCASE (POD, BRIDGE, 4 BOUNDARY TILES, SOUS RIG, BESTIARY & REPLAY MARKERS)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f4d084"))
+
+		# Top Left: Lifeboat Stasis Pod + Beacon + Chevron
+		var b1 := Rect2(24, 54, 444, 356)
+		c.draw_rect(b1, Color("131e30"))
+		c.draw_rect(b1, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b1.position + Vector2(12, 24), "Item 1: Commercial Rescue Pod & Beacon", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		if pod_back:
+			c.draw_texture_rect(pod_back, Rect2(b1.position.x + 68, b1.position.y + 88, 130, 200), false)
+		if pod_glass:
+			c.draw_texture_rect(pod_glass, Rect2(b1.position.x + 68, b1.position.y + 88, 130, 200), false)
+		if pod_chev:
+			c.draw_texture_rect(pod_chev, Rect2(b1.position.x + 111, b1.position.y + 42, 44, 44), false)
+		if pod_beacon:
+			c.draw_texture_rect(pod_beacon, Rect2(b1.position.x + 266, b1.position.y + 116, 86, 174), false)
+
+		# Top Center: Riveted Safety Bridge + Anchors
+		var b2 := Rect2(484, 54, 464, 356)
+		c.draw_rect(b2, Color("131e30"))
+		c.draw_rect(b2, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b2.position + Vector2(12, 24), "Item 7: Riveted Safety Bridge + Anchors", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		if br_deck:
+			c.draw_texture_rect(br_deck, Rect2(b2.position.x + 76, b2.position.y + 180, 312, 78), false)
+		if br_left:
+			c.draw_texture_rect(br_left, Rect2(b2.position.x + 18, b2.position.y + 164, 72, 72), false)
+		if br_right:
+			c.draw_texture_rect(br_right, Rect2(b2.position.x + 374, b2.position.y + 164, 72, 72), false)
+
+		# Top Right: 4 Distinct Stratum Boundary Tiles
+		var b3 := Rect2(964, 54, 452, 356)
+		c.draw_rect(b3, Color("131e30"))
+		c.draw_rect(b3, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b3.position + Vector2(12, 24), "Item 8: 4 Distinct Stratum Boundary Seals", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		var bnds := [[bnd_1, "S1→S2 Crust"], [bnd_2, "S2→S3 Crystal"], [bnd_3, "S3→S4 Magma"], [bnd_4, "S4→S5 Sanctum"]]
+		for bi in bnds.size():
+			var bx := b3.position.x + 28.0 + float(bi % 2) * 204.0
+			var by := b3.position.y + 44.0 + float(bi / 2) * 154.0
+			if bnds[bi][0]:
+				c.draw_texture_rect(bnds[bi][0], Rect2(bx, by, 120, 120), false)
+			c.draw_string(UI.FONT, Vector2(bx, by + 138), str(bnds[bi][1]), HORIZONTAL_ALIGNMENT_LEFT, 160, 13, Color("ffe2a4"))
+
+		# Bottom Full: Clean Sous-Chef Torso + 11-Item Summary
+		var b4 := Rect2(24, 426, 1392, 360)
+		c.draw_rect(b4, Color("141d2e"))
+		c.draw_rect(b4, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b4.position + Vector2(18, 30), "v0.37.0 ELEVEN-ITEM ACCEPTANCE SUMMARY", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f4d084"))
+		if sous_body:
+			c.draw_texture_rect(sous_body, Rect2(b4.position.x + 30, b4.position.y + 62, 164, 246), false)
+		var sum_lines := [
+			"1. Commercial Rescue Pod & Beacon (v37/props) | 2. Sous-Chef Clean Apron Torso + 2-Bone Elbow IK Dual-Layer Hands",
+			"3. Bestiary Synced with Live MonsterLive2D + Shared Baseline Chef 1x Scale Ruler (Small 0.7x -> Boss 3.8x)",
+			"4. Body-Scaled Monster Hitboxes & Ray-Ellipse Weapon/Gem Intersections | 5. Settings Resolution Below Fullscreen + 2-Step Save Delete",
+			"6. Range-Gated Ground Drop Pickup Magnet (54px) | 7. Commercial Riveted Bridge + Monster Bridge Standing/Patrol Physics",
+			"8. 4 Distinct Stratum Boundary Rock Seals + Removed Weapon-Level Rock Hit Nag | 9. Responsive Hired Sous-Chef Auto-Accept",
+			"10. Global Redundant Explanation Copy Audit & Cleanup | 11. Replay Timeline Auto Boss/Elite Markers + Click-to-Jump (M)",
+		]
+		for si in sum_lines.size():
+			c.draw_string(UI.FONT, b4.position + Vector2(224, 78 + si * 46), sum_lines[si], HORIZONTAL_ALIGNMENT_LEFT, 1146, 15, Color("9ef5e2") if si % 2 == 0 else Color("f8e7c4"))
+	)
+	add_child(v37_host)
+	await _frames(3)
+	await _snap("45_v37_acceptance_showcase", "rig")
+	v37_host.queue_free()
 	await _frames(2)
 
 

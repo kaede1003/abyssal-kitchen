@@ -192,7 +192,7 @@ func _new_shift() -> Dictionary:
 		"special_night": special_night,
 		"reserve": false, "bread_only": false, "queue": line, "index": 0, "next": 0.0,
 		"slots": slots, "ticket": -1, "tea": 1, "tea_time": 0.0,
-		"assistant": 3.5, "rep_start": int(Game.s.rep),
+		"assistant": 0.25, "rep_start": int(Game.s.rep),
 		"informant": "",
 		"report": {"total": arrivals, "served": 0, "lost": 0, "earned": 0,
 			"special_night": special_night,
@@ -377,6 +377,7 @@ func begin(docking_delay: float = 0.0) -> bool:
 	d.shuttle = Shuttle.manifest(d)
 	d.stage = "service"
 	d.next = maxf(0.0, docking_delay)
+	d.assistant = 0.25
 	_arrival()
 	cue.emit("open", -1, "")
 	return true
@@ -877,7 +878,13 @@ func advance(seconds: float, before_step := Callable()) -> void:
 			cue.emit(sound, -1, "")
 		d.next -= dt
 		d.tea_time = maxf(0.0, d.tea_time - dt)
-		d.assistant -= dt
+		var cook_lv := level("cook")
+		if cook_lv > 0:
+			var max_gap := 0.65 if cook_lv == 1 else 0.25
+			if float(d.assistant) > max_gap:
+				d.assistant = max_gap
+			if active("cook") == -1:
+				d.assistant = maxf(0.0, float(d.assistant) - dt)
 		_arrival()
 		for i in range(d.slots.size()):
 			_tick(i, dt)
@@ -886,12 +893,14 @@ func advance(seconds: float, before_step := Callable()) -> void:
 			d.ticket = -1
 		if active("chef") == -1 and d.ticket >= 0:
 			_cook(int(d.ticket), "chef")
-		# Hired Sous-Chef automatically assists on secondary waiting orders as an upgrade reward.
-		if level("cook") > 0 and d.assistant <= 0 and active("cook") == -1:
+		# Hired Sous-Chef automatically accepts and cooks waiting orders with a brief natural breath delay.
+		if cook_lv > 0 and float(d.assistant) <= 0.0 and active("cook") == -1:
 			var index := urgent(true)
+			if index == -1 and active("chef") != -1:
+				index = urgent(false)
 			if index != -1:
 				_cook(index, "cook")
-				d.assistant = 6.0 if level("cook") == 1 else 3.7
+				d.assistant = 0.65 if cook_lv == 1 else 0.25
 		if d.shuttle.phase == "away" and all_seats_clear():
 			d.stage = "report"
 			d.report.rep_delta = int(Game.s.rep) - int(d.rep_start)

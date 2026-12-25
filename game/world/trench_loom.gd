@@ -111,8 +111,42 @@ func repeater(d,port:Vector2,stage:String,usable:bool)->Dictionary:
 		"stars":-1,"aim":Vector2i.ZERO,"gear":-1,"done":stage=="done"}
 
 
+const TEX_BRIDGE_DECK := "res://game/art/v37/props/bridge_deck_tile.png"
+const TEX_BRIDGE_ANCHOR_L := "res://game/art/v37/props/bridge_anchor_left.png"
+const TEX_BRIDGE_ANCHOR_R := "res://game/art/v37/props/bridge_anchor_right.png"
+const TEX_SOFT_GLOW := "res://game/art/v23/vfx/soft_glow.png"
+const TEX_LOOT_GLOW := "res://game/art/v23/vfx/vfx_loot_orb_glow.png"
+static var _tex_cache: Dictionary = {}
+
+
+static func _tex(path: String) -> Texture2D:
+	if _tex_cache.has(path):
+		return _tex_cache[path]
+	var loaded: Texture2D = null
+	if ResourceLoader.exists(path, "Texture2D") and (OS.has_feature("standalone") or FileAccess.file_exists(path + ".import")):
+		var res = load(path)
+		if res is Texture2D:
+			loaded = res
+	if loaded == null:
+		var abs_path := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			var img := Image.load_from_file(abs_path)
+			if img != null and not img.is_empty():
+				loaded = ImageTexture.create_from_image(img)
+	_tex_cache[path] = loaded
+	return loaded
+
+
 func deck(d,c:CanvasItem,cam:Vector2,t:float,tone:Color)->void:
 	if absf(origin.y-cam.y-135.)>340.:return
+	var deck_tex := _tex(TEX_BRIDGE_DECK)
+	var anch_l := _tex(TEX_BRIDGE_ANCHOR_L)
+	var anch_r := _tex(TEX_BRIDGE_ANCHOR_R)
+	var glow_tex := _tex(TEX_SOFT_GLOW)
+	var orb_tex := _tex(TEX_LOOT_GLOW)
+	var deck_tint := Color.WHITE.lerp(tone, 0.22)
+	var glow_pulse := 0.5 + 0.5 * sin(t * 3.4)
+	var anch_sz := 14.5
 	for side:int in [-1,1]:
 		var end:=stop(side)
 		var width:=absi(roundi((end.x-origin.x)/TILE))
@@ -124,16 +158,28 @@ func deck(d,c:CanvasItem,cam:Vector2,t:float,tone:Color)->void:
 			if d.cave.solid(cell.x,cell.y) or not d.surveyed(cell):continue
 			var k:int=cell.y*d.cave.width+cell.x+d.cave.half_width
 			if not d.sight.visible[k]:continue
-			Ink._dot(c,p+Vector2.DOWN,Vector2(20,3),EDGE)
-			Ink._dot(c,p+Vector2.DOWN,Vector2(19,1),RUST)
-			Ink._dot(c,p,Vector2(19,1),Color(tone,.52))
-			if i%3==0:
-				for x in [-5,5]:
-					Ink._dot(c,p+Vector2(x,2),Vector2(2,3),EDGE)
-					Ink._dot(c,p+Vector2(x,1),Vector2.ONE,tone)
+			var left_x := p.x - 10.0
+			if deck_tex != null:
+				var half_w := float(deck_tex.get_width()) * 0.5
+				var src_x := 0.0 if posmod(cell.x, 2) == 0 else half_w
+				c.draw_texture_rect_region(deck_tex, Rect2(left_x, p.y - 0.5, 20.0, 9.5), Rect2(src_x, 0.0, half_w, float(deck_tex.get_height())), deck_tint)
+			if d.cave.solid(cell.x - 1, cell.y) or (side == 1 and i == 0) or (side == -1 and i == width):
+				if anch_l != null:
+					c.draw_texture_rect(anch_l, Rect2(left_x - 1.5, p.y - 2.0, anch_sz, anch_sz), false, deck_tint)
+				if glow_tex != null:
+					var rp := Vector2(left_x + 4.0, p.y + 3.8)
+					c.draw_texture_rect(glow_tex, Rect2(rp - Vector2.ONE * 5.0, Vector2.ONE * 10.0), false, Color(tone.r, tone.g, tone.b, 0.34 + 0.16 * glow_pulse))
+			if d.cave.solid(cell.x + 1, cell.y) or (side == -1 and i == 0) or (side == 1 and i == width):
+				if anch_r != null:
+					c.draw_texture_rect(anch_r, Rect2(left_x + 20.0 - anch_sz + 1.5, p.y - 2.0, anch_sz, anch_sz), false, deck_tint)
+				if glow_tex != null:
+					var rp := Vector2(left_x + 16.0, p.y + 3.8)
+					c.draw_texture_rect(glow_tex, Rect2(rp - Vector2.ONE * 5.0, Vector2.ONE * 10.0), false, Color(tone.r, tone.g, tone.b, 0.34 + 0.16 * glow_pulse))
 			var pulse:=fposmod(t*4.-i,5.)
-			if pulse<1.:
-				Ink._dot(c,p+Vector2(roundf((pulse-.5)*side*19),0),Vector2(3,1),tone)
+			if pulse<1. and orb_tex != null:
+				var gx := p.x + (pulse - 0.5) * float(side) * 19.0
+				var ga := sin(pulse * PI) * 0.92
+				c.draw_texture_rect(orb_tex, Rect2(gx - 5.0, p.y - 2.0, 10.0, 5.0), false, Color(tone.r, tone.g, tone.b, ga))
 
 
 static func pointer(c:CanvasItem,p:Vector2,t:float,signs:Dictionary,tone:Color)->void:

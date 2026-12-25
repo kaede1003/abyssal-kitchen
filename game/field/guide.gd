@@ -38,6 +38,17 @@ var active_tab := -1
 var _motion: Tween
 var _pencil: ShaderMaterial
 var _crisp: ShaderMaterial
+var _sepia_ref: ShaderMaterial
+var _live_plate: Control
+var _anim_t := 0.0
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree() or not Game.settings.motion:
+		return
+	if is_instance_valid(_live_plate):
+		_anim_t += delta
+		_live_plate.queue_redraw()
 
 
 func _ready() -> void:
@@ -57,6 +68,16 @@ void fragment() {
 	float stripe = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 7.0);
 	float graphite = 0.395 + step(5.0, stripe)*0.045;
 	COLOR = vec4(vec3(graphite),smoothstep(0.06,0.48,COLOR.a));
+}
+"""
+	_sepia_ref=ShaderMaterial.new()
+	_sepia_ref.shader=Shader.new()
+	_sepia_ref.shader.code="""
+shader_type canvas_item;
+render_mode unshaded;
+void fragment() {
+	float a = smoothstep(0.08, 0.50, COLOR.a);
+	COLOR = vec4(0.42, 0.30, 0.22, a * 0.54);
 }
 """
 	UI.swatch(self,UI.RECT,Color("160e07ce"))
@@ -383,14 +404,14 @@ func _silhouette(host: Control,entry: Dictionary,mid:Vector2,span:Vector2) -> vo
 	var mask:=UI.layer(host,Rect2(Vector2.ZERO,host.size))
 	mask.name="Silhouette"
 	mask.material=_pencil
-	mask.draw.connect(Pen.specimen.bind(mask,entry,mid,span))
+	mask.draw.connect(Pen.specimen.bind(mask,entry,mid,span,Color.WHITE,false,0.0,true))
 
 
 func _specimen_cell(host: Button, entry: Dictionary) -> void:
 	var art:=UI.layer(host,Rect2(Vector2.ZERO,host.size))
 	art.name="SpecimenArt"
 	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	art.material=_crisp if entry.id[0]!="B" else null
+	art.material=null if Pen.Art.uses_smooth_art(entry.id) else _crisp
 	art.draw.connect(func():
 		var hot:=host.is_hovered()
 		var lit:bool=entry.id==pick
@@ -453,16 +474,23 @@ func _empty() -> void:
 func _plate(c: Control, e: Dictionary, note_title: String) -> void:
 	var tint := Color(Pen.WASHES[group])
 	if e.has("tag"): tint=Color(e.tag)
-	var center := Vector2(913,270)
-	Pen.splash(c,center,Vector2(124,99),Color(tint,.23),int(e.id.substr(1)))
+	var is_creature: bool = e.id.length() > 0 and e.id[0] in ["C", "B"]
+	var center := Vector2(932,272) if is_creature else Vector2(913,270)
+	Pen.splash(c,center,Vector2(114,90) if is_creature else Vector2(124,99),Color(tint,.22),int(e.id.substr(1)))
 	Pen.line(c,Vector2(782,145),Vector2(995,140),Color(Pen.CORAL,.51),2.6)
-	Pen.arrow(c,Vector2(1056,205),Vector2(1023,237),16,Color(Pen.GREEN,.93))
+	if is_creature:
+		Pen.arrow(c,Vector2(1062,198),Vector2(1038,214),10,Color(Pen.GREEN,.85))
+	else:
+		Pen.arrow(c,Vector2(1056,205),Vector2(1023,237),16,Color(Pen.GREEN,.93))
 	Pen.pin(c,Vector2(1079,168))
 	Pen.brush(c,Rect2(1064,249,16+21*note_title.length(),17),Color("efbd6fa8"))
-	Pen.sprig(c,Vector2(833,370),.67,Color(tint.darkened(.36),.82))
-	for i in 4:
-		var p := Vector2(973+i*9,362+3*cos(i))
-		Pen.line(c,p,p+Vector2(12,-9),Color(Pen.BODY,.42),1.5)
+	if is_creature:
+		Pen.scale_stage(c, e, 362.0, 788.0, 818.0, 936.0, 1044.0)
+	else:
+		Pen.sprig(c,Vector2(833,370),.67,Color(tint.darkened(.36),.82))
+		for i in 4:
+			var p := Vector2(973+i*9,362+3*cos(i))
+			Pen.line(c,p,p+Vector2(12,-9),Color(Pen.BODY,.42),1.5)
 	Pen.line(c,Vector2(786,531),Vector2(1294,529),Color("a76d3a73"))
 	var stamp := "已收录" if _known(e.id) else "已遇见"
 	if group==5:stamp="已交付" if _known(e.id) else "委托中"
@@ -513,7 +541,7 @@ func _chain(items: Array) -> void:
 			var art:=UI.layer(btn,Rect2(Vector2.ZERO,btn.size))
 			art.name="LinkArt"
 			art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-			art.material=_crisp if row.id[0]!="B" else null
+			art.material=null if Pen.Art.uses_smooth_art(row.id) else _crisp
 			art.draw.connect(func():
 				var mid:=Vector2(btn.size.x*.5,54-(3 if btn.is_hovered() else 0))
 				Pen.specimen(art,row,mid,Vector2(74,61))
@@ -597,6 +625,7 @@ func _footer(e: Dictionary, v: Dictionary) -> void:
 
 
 func _masked_page(e: Dictionary) -> void:
+	_live_plate = null
 	var plate:=UI.layer(paper)
 	plate.draw.connect(func():
 		Pen.stamp(plate,Vector2(1175,102),"未遇见",false)
@@ -615,6 +644,7 @@ func _masked_page(e: Dictionary) -> void:
 
 
 func _detail(e: Dictionary) -> void:
+	_live_plate = null
 	var marked:bool=Game.s.book.stars.has(e.id)
 	var fav:=Ink.key(paper,Rect2(1247,72,56,56),_mark.bind(e.id),"移出珍藏" if marked else "加入珍藏",_favorite.bind(marked))
 	fav.name="Star"
@@ -622,12 +652,28 @@ func _detail(e: Dictionary) -> void:
 		_masked_page(e)
 		return
 	var v := Records.build(e)
+	var is_creature: bool = e.id.length() > 0 and e.id[0] in ["C", "B"]
 	var image:=UI.layer(paper)
 	image.draw.connect(_plate.bind(image,e,v.note_title))
+	if is_creature:
+		var chef_ref := UI.layer(paper)
+		chef_ref.name = "ChefScaleRef"
+		chef_ref.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		chef_ref.material = _sepia_ref
+		var chef_look := int(Game.s.get("look", 0))
+		chef_ref.draw.connect(func(): Pen.draw_chef_scale_ref(chef_ref, Vector2(818.0, 362.0), chef_look))
 	var plate_art:=UI.layer(paper)
 	plate_art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	plate_art.material=_crisp if e.id[0]!="B" else null
-	plate_art.draw.connect(func():Pen.specimen(plate_art,e,Vector2(913,270),Vector2(249,203),Color.WHITE,true))
+	plate_art.material=null if Pen.Art.uses_smooth_art(e.id) else _crisp
+	if is_creature:
+		if not Pen.Art.live_rig_kind(e.id).is_empty():
+			_live_plate = plate_art
+		plate_art.draw.connect(func():
+			var anim_clock := _anim_t if Game.settings.motion else 0.0
+			Pen.specimen_scaled(plate_art, e, 362.0, 936.0, 192.0, Color.WHITE, anim_clock, false)
+		)
+	else:
+		plate_art.draw.connect(func():Pen.specimen(plate_art,e,Vector2(913,270),Vector2(249,203),Color.WHITE,true))
 	var heading: String=e.id+"    ·    "+v.kind
 	if Data.field_item(e.id):
 		heading+="    ·    库存 %d" % Game.count(e.id)

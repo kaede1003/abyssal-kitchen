@@ -16,6 +16,7 @@ const MAX_PARTS:=32768
 const MAX_TICKS:=60*3600*48
 const MAX_EVENTS:=300000
 const MAX_PAYLOAD:=4096
+const MAX_MARKERS:=256
 var info:Dictionary={}
 var error:=""
 var _file:FileAccess
@@ -118,11 +119,25 @@ static func _plain(value:Variant,depth:int)->bool:
 	return false
 
 
+static func _markers_valid(list:Variant,max_tick:int)->bool:
+	if not list is Array or list.size()>MAX_MARKERS:return false
+	for item in list:
+		if not item is Dictionary:return false
+		for k in item:
+			if k not in ["tick","kind","label"]:return false
+		if not item.get("tick") is int or item.tick<0 or item.tick>max_tick:return false
+		if item.get("kind") not in ["boss","elite"]:return false
+		if not _title(item.get("label")):return false
+	return true
+
+
 func _part_valid(part:Dictionary)->bool:
 	if not _title(part.get("title")) or part.get("phase") not in Storage.PHASES:return false
 	if not part.get("ticks") is int or part.ticks<1 or part.ticks>MAX_TICKS:return false
 	if not part.get("state") is Dictionary or not part.get("events") is Array or part.events.size()>MAX_EVENTS:return false
 	if not part.get("extra",{}) is Dictionary:return false
+	var extra:Dictionary=part.get("extra",{})
+	if extra.has("markers") and not _markers_valid(extra.markers,part.ticks):return false
 	for key in part:
 		if key not in ["state","events","title","phase","ticks","extra"]:return false
 	var prior:=0
@@ -154,7 +169,11 @@ func append(part:Dictionary)->bool:
 	if _file.get_error()!=OK or _file.get_position()!=offset+compressed.size():
 		return _fail("录像写入失败，请检查可用空间",true)
 	_blocks.append([offset,compressed.size(),plain.size(),digest])
-	info.parts.append({"title":part.title,"phase":part.phase,"ticks":part.ticks,"seed":part.state.seed_id})
+	var meta:={"title":part.title,"phase":part.phase,"ticks":part.ticks,"seed":part.state.seed_id}
+	var raw_markers:Variant=part.get("extra",{}).get("markers",[])
+	if raw_markers is Array and not raw_markers.is_empty():
+		meta["markers"]=raw_markers.duplicate(true)
+	info.parts.append(meta)
 	info.total+=part.ticks
 	return true
 
@@ -222,6 +241,7 @@ func _valid_index(end:int)->bool:
 		var page:Variant=_blocks[i]
 		if not meta is Dictionary or not _title(meta.get("title")) or not _seed(meta.get("seed")):return false
 		if meta.get("phase") not in Storage.PHASES or not meta.get("ticks") is int or meta.ticks<1 or meta.ticks>MAX_TICKS:return false
+		if meta.has("markers") and not _markers_valid(meta.markers,meta.ticks):return false
 		if not page is Array or page.size()!=4 or not page[0] is int or page[0]!=pos:return false
 		for j in [1,2]:
 			if not page[j] is int or page[j]<1 or page[j]>Values.MAX_RAW:return false
@@ -248,7 +268,9 @@ func get_part(i:int)->Dictionary:
 		return {}
 	var part:=Values.new().decode(raw)
 	var meta:Dictionary=info.parts[i]
-	if not _part_valid(part) or part.phase!=meta.phase or part.title!=meta.title or part.ticks!=meta.ticks or part.state.seed_id!=meta.seed:
+	var pm:Variant=part.get("extra",{}).get("markers",[])
+	var mm:Variant=meta.get("markers",[])
+	if not _part_valid(part) or part.phase!=meta.phase or part.title!=meta.title or part.ticks!=meta.ticks or part.state.seed_id!=meta.seed or pm!=mm:
 		_fail("录像段存档或操作损坏")
 		return {}
 	return part

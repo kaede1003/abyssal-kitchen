@@ -91,16 +91,25 @@ func _options() -> void:
 		slider.value_changed.connect(_volume.bind(id,num))
 		slider.drag_ended.connect(_store_levels)
 	UI.swatch(p,Rect2(47,394,706,2),Color("7d583066"))
-	for i in range(4):
-		var id: String = ["fullscreen","motion","hints","autopause"][i]
-		if id=="fullscreen" and OS.has_feature("web"):
-			continue
-		var y := 404+i*55
-		UI.label(p,["全屏显示","环境动态与转场","新手引导提示","失焦暂停"][i],Rect2(55,y,523,52),21)
-		var switch:=UI.button(p,"开启" if Game.settings[id] else "已关闭",Rect2(600,y+4,145,44),_toggle.bind(id),"selected" if Game.settings[id] else "quiet",19)
-		if id=="fullscreen": UI.tip(switch,"切换全屏    F11")
+	var row_y := 406
 	if not OS.has_feature("web"):
-		_window_size(p)
+		var fs_lbl := UI.label(p,"全屏显示",Rect2(55,row_y,523,52),21)
+		fs_lbl.name = "Opt_fullscreen"
+		var fs_switch := UI.button(p,"开启" if Game.settings["fullscreen"] else "已关闭",Rect2(600,row_y+4,145,44),_toggle.bind("fullscreen"),"selected" if Game.settings["fullscreen"] else "quiet",19)
+		fs_switch.name = "Switch_fullscreen"
+		UI.tip(fs_switch,"切换全屏    F11")
+		row_y += 55
+		_window_size(p, row_y)
+		row_y += 55
+	var tail_ids := ["motion","hints","autopause"]
+	var tail_labels := ["环境动态与转场","新手引导提示","失焦暂停"]
+	for i in range(tail_ids.size()):
+		var id: String = tail_ids[i]
+		var lbl := UI.label(p,tail_labels[i],Rect2(55,row_y,523,52),21)
+		lbl.name = "Opt_" + id
+		var switch := UI.button(p,"开启" if Game.settings[id] else "已关闭",Rect2(600,row_y+4,145,44),_toggle.bind(id),"selected" if Game.settings[id] else "quiet",19)
+		switch.name = "Switch_" + id
+		row_y += 55
 
 func _languages()->void:
 	languages=UI.layer(self,UI.RECT,true)
@@ -123,7 +132,7 @@ func _language(code:String)->void:
 		draw_page("settings")
 
 
-func _window_size(p: Control) -> void:
+func _window_size(p: Control, y: int = 461) -> void:
 	var area := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
 	var options := Game.window_choices()
 	var idx := -1
@@ -151,12 +160,16 @@ func _window_size(p: Control) -> void:
 					shown_h = res.y
 					break
 		text = "%d × %d" % [saved_w, shown_h]
-	UI.label(p,"输出分辨率" if Game.settings.fullscreen else "窗口分辨率",Rect2(55,621,260,58),21)
-	var left := UI.button(p,"〈",Rect2(375,627,58,44),_cycle_size.bind(idx,-1),"quiet",20)
-	var right := UI.button(p,"〉",Rect2(689,627,58,44),_cycle_size.bind(idx,1),"quiet",20)
+	var res_lbl := UI.label(p,"输出分辨率" if Game.settings.fullscreen else "窗口分辨率",Rect2(55,y,260,52),21)
+	res_lbl.name = "Opt_resolution"
+	var left := UI.button(p,"〈",Rect2(375,y+4,58,44),_cycle_size.bind(idx,-1),"quiet",20)
+	left.name = "ResPrev"
+	var right := UI.button(p,"〉",Rect2(689,y+4,58,44),_cycle_size.bind(idx,1),"quiet",20)
+	right.name = "ResNext"
 	left.disabled = Game.settings.fullscreen or options.is_empty()
 	right.disabled = left.disabled
-	UI.label(p,text,Rect2(433,621,256,58),20,UI.BLUE,UI.CENTER)
+	var val_lbl := UI.label(p,text,Rect2(433,y,256,52),20,UI.BLUE,UI.CENTER)
+	val_lbl.name = "ResValue"
 
 func _cycle_size(idx: int, dx: int) -> void:
 	var choices := Game.window_choices()

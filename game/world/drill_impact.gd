@@ -202,9 +202,6 @@ func strike(d,cell:Vector2i,at:Vector2,axis:Vector2,ratio:float,required:int)->v
 	var out:=(-inward).lerp(dir.bounce(inward),.17).normalized()
 	if required!=0:
 		_spray(at,out,RED if required>0 else HOT,SPARK,7 if required>0 else 4,148)
-		if required>0 and _weapon_warning<=0.:
-			_weapon_warning=1.1
-			d.hud.float_text(at,"需 %d 级武器"%required,RED)
 		return
 	var tint:=Color(d.ORE_COLORS.get(kind,"ac9b94"))
 	var brittle:=kind in ["crystal","icicle","spire"]

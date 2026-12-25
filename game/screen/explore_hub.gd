@@ -78,7 +78,7 @@ func _collect()->Array[Dictionary]:
 		chart_sub="当前：%s" % D.NAMES[sector]
 		chart_stat="已开启 %d / 24 矿区" % unlocked_n
 	else:
-		chart_sub="进入深井大陆后解锁矿区航图"
+		chart_sub="探索解锁"
 		chart_stat="矿区 0 / 24"
 
 	var seen_n:int=s.book.get("seen",{}).size()
@@ -105,7 +105,7 @@ func _collect()->Array[Dictionary]:
 	if has_journey:
 		rel_sub=("当前装配：" + " · ".join(active_parts)) if not active_parts.is_empty() else ("已解图纸 %d / 6" % fb_unlocked)
 	else:
-		rel_sub="深入探索深井大陆后解锁遗物工坊"
+		rel_sub="探索解锁"
 	var rel_ratio:=clampf(float(fb_unlocked)/6.0,0.0,1.0)
 	var rel_stat:="已解图纸 %d / 6  ·  已造 %d / 6" % [fb_unlocked, fb_made]
 
@@ -151,7 +151,7 @@ func _collect()->Array[Dictionary]:
 			"stat":rel_stat,"badge":"%d / 6" % fb_unlocked,"alert":false,"enabled":has_journey,
 		},
 		{
-			"zone":1,"id":"medals","btn":"Hub_medals","title":"星港勋章","subtitle":"星港荣誉殿堂  ·  称号「%s」" % rank_title,
+			"zone":1,"id":"medals","btn":"Hub_medals","title":"星港勋章","subtitle":"称号「%s」" % rank_title,
 			"icon":"achievement","key":"H","tint":Ink.Gold,"ratio":medal_ratio,
 			"stat":"%d / 96  (%d%%)" % [medal_n, roundi(medal_ratio*100.0)],"badge":rank_title,"alert":false,"enabled":true,
 		},

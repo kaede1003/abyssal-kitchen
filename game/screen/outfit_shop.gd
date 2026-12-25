@@ -24,7 +24,7 @@ const HD_ICON := {
 const ACCENT := {"bit":Color("9a520d"),"mask":Color("2d6b24"),"rod":Color("5b3d8f"),
 	"lamp":Color("a66308"),"shell":Color("b43424"),"jet":Color("16695e")}
 const DETAIL := {
-	"bit":"抵御深层地压与硬岩封锁，解锁更深岩层下潜权限（与装备「冲击钻」提速互补，实际可达深度仍受绳长影响）。",
+	"bit":"抵御深层地压，解锁更深岩层下潜权限。",
 	"mask":"一级阻断环境毒雾，二级免疫反应毒雾，三级才能抵挡毒水。升级也能降低额外耗氧。",
 	"jet":"双脚着地后才开始回充。升级能延长连喷时间，缩短落地等待，提高回充速度。",
 	"rod":"落雷前会锁定位置。离开电圈能躲避，避雷针可吸收电击。",
@@ -33,7 +33,7 @@ const DETAIL := {
 }
 const STAT := {"bit":"抗压下潜上限","rod":"每次雷击伤害","lamp":"照明半径增量","shell":"每次辐射伤害"}
 const RISK := {"mask":"20 m 起 孢林、腐地和毒沼",
-	"jet":"着地后回充（空中不恢复）",
+	"jet":"着地后自动回充",
 	"rod":"40 m 起 鸣晶、磁脊和古械层","lamp":"照亮视野内的岩壁和通道",
 	"shell":"60 m 起 熔岩地狱和星核裂隙"}
 const RISK_ZONES := {"mask":[7,11,12],"rod":[10,13,14],"shell":[15,16]}
@@ -238,7 +238,7 @@ func _ruler() -> void:
 			Ink.text(line,Vector2(x1-42,56),tick_s,15,shade,44,UI.RIGHT,false)
 		L._diamond(line,Vector2(roundi(reach*w/span)-2,17),7,Ink.Gold)
 	)
-	UI.tip(line,"直井深度（米）\n深层抗压罩（岩层地压权限）与牵引绳共同限制下探距离；冲击钻用于加快挖矿速度。")
+	UI.tip(line,"直井深度（米）")
 
 
 func _figure(lv: int) -> String:
@@ -296,11 +296,13 @@ func _order() -> void:
 		var next:int=Outfit.LIMIT[lv+1] if not maxed else Outfit.LIMIT[lv]
 		var depth:=Cave.dimensions(Game.cave_seed(),Game.s.world.continent.story).y
 		if Outfit.LIMIT[lv]>=depth:
-			risk="抵御深层地压，已覆盖本星球全部岩层（与冲击钻提速互补）"
+			risk="抵御深层地压，已覆盖本星球全部岩层"
+		elif maxed:
+			risk="抵御深层地压，已达 %dm 下潜上限"%Game.depth_meters(Outfit.LIMIT[lv])
 		elif next>Game.attr("rope"):
-			risk="解锁 %dm 岩层地压权限（需同步升级牵引绳 · 与冲击钻提速互补）"%Game.depth_meters(next)
+			risk="解锁 %dm 岩层下潜权限"%Game.depth_meters(next)
 		else:
-			risk=Outfit.subtitle(Game.s,"bit")
+			risk="抵御深层地压，解锁 %dm 岩层下潜权限"%Game.depth_meters(next)
 	var multi:=selected in ["jet","mask"]
 	var field:Label
 	if multi:
@@ -410,9 +412,7 @@ func _material(id: String, need: int, x: int, y: int) -> void:
 	if field_only:
 		var source:Array=Game.bit_source(Outfit.level(Game.s,"bit")+1)
 		var location:=L.label(frame,source[0],x+239,y,159,46,20,Ink.Gold,UI.RIGHT)
-		var detail:="装备防毒面具后，在毒沼采集琥珀。" if id=="antitoxin" else "击败%s，次日可再战。\n掉落物可升级深层抗压罩，也可用于修船。"%source[1]
-		UI.tip(location,detail+"\n"+source[0]+"  非卖品")
+		var detail:="毒沼采集琥珀" if id=="antitoxin" else "击败%s获取"%source[1]
+		UI.tip(location,detail+"\n"+source[0])
 		UI.tip(icon,location.get_meta(&"hover_text"))
 		return
-	var source_hint:=L.label(frame,"探索 / 商店获取",x+239,y,159,46,19,Ink.Fog,UI.RIGHT)
-	UI.tip(source_hint,"通过探索、商人、商店与贩卖机获取\n"+Game.item_tip(id))

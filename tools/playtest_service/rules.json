@@ -1717,7 +1717,7 @@
         },
         {
           "file": "project.godot",
-          "must_contain": "config/version=\"0.36.0\""
+          "must_contain": "config/version=\"0.37.0\""
         }
       ],
       "fix_pattern": "bundle_windows_public_codesign_cert_and_local_trust_installer"
@@ -1822,6 +1822,225 @@
       "regex_must_contain": "(?s)(?=.*GOLD_LEAF_SHEEN_SHADER)(?=.*WORDMARK_SHEEN_SHADER)(?=.*v36/splash/ring_outer\\.png)(?=.*v36/splash/ring_inner\\.png)(?=.*v36/splash/emblem_core\\.png)(?=.*v36/splash/wordmark_tai\\.png)(?=.*v36/splash/seal_taichu\\.png)",
       "regex_must_not_contain": "v34/splash/primora_emblem\\.png",
       "fix_pattern": "stylized_celestial_gold_leaf_primora_splash_with_kinetic_shaders"
+    },
+    {
+      "id": "R126",
+      "category": "art",
+      "screen": "dive",
+      "title": "救生休眠舱（lifeboats.gd）使用商业级分层手绘资产（lifeboat_pod_back/glass、lifeboat_beacon、lifeboat_chevron）替换程序矩形块",
+      "source": "round13_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/lifeboats.gd",
+      "must_contain": "lifeboat_pod_back.png",
+      "regex_must_contain": "(?s)(?=.*lifeboat_pod_glass\\.png)(?=.*lifeboat_beacon\\.png)(?=.*lifeboat_chevron\\.png)",
+      "regex_must_not_contain": "draw_rect\\(Rect2\\(p-Vector2\\(11,14\\)",
+      "fix_pattern": "replace_procedural_lifeboat_pod_with_commercial_layered_art"
+    },
+    {
+      "id": "R127",
+      "category": "animation",
+      "screen": "diner",
+      "title": "餐馆帮厨（dining_room.gd + visitor_live2d.gd）修复断手与腹部裁切贴图：使用专属净版 sous_body_chef.png 与两段解析肘关节 IK 双层握持手",
+      "source": "round13_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/food/dining_room.gd",
+      "must_contain": "func _sous_elbow_ik(",
+      "regex_must_contain": "(?s)(?=.*hand_spat_back\\.png)(?=.*hand_pan_back\\.png)(?=.*sleeve_cuff\\.png)",
+      "file_checks": [
+        {
+          "file": "game/art/visitor_live2d.gd",
+          "must_contain": "sous_body_chef.png"
+        }
+      ],
+      "fix_pattern": "fix_sous_chef_two_bone_elbow_ik_and_clean_torso_apron"
+    },
+    {
+      "id": "R128",
+      "category": "art",
+      "screen": "bestiary",
+      "title": "图鉴（guide.gd / note_ink.gd / artwork.gd）同步渲染真实 MonsterLive2D 商业怪物资产并按小型/中型/大型/巨型首领/超巨型首领体现相对体型比例与厨师参照剪影",
+      "source": "round13_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/field/note_ink.gd",
+      "must_contain": "厨师 1×",
+      "file_checks": [
+        {
+          "file": "game/field/artwork.gd",
+          "must_contain": "MonsterLive2D",
+          "regex_must_contain": "(?s)(?=.*小型)(?=.*中型)(?=.*大型)(?=.*巨型首领)(?=.*超巨型首领)"
+        }
+      ],
+      "fix_pattern": "sync_bestiary_with_monster_live2d_and_proportional_body_scale"
+    },
+    {
+      "id": "R129",
+      "category": "gameplay",
+      "screen": "dive_combat",
+      "title": "地底怪物与层级首领碰撞箱按 MonsterLive2D 实际视觉高度与体型动态缩放，避免远程/近战武器穿模打空",
+      "source": "round13_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/dive_fauna.gd",
+      "must_contain": "func hitbox(",
+      "regex_must_contain": "(?s)(?=.*BODY_WIDTH_RATIO)(?=.*world_height\\()",
+      "file_checks": [
+        {
+          "file": "game/world/weapon_fire.gd",
+          "must_contain": "intersection_ellipse"
+        },
+        {
+          "file": "game/world/gem_strike.gd",
+          "must_contain": "_mob_center("
+        },
+        {
+          "file": "game/world/stratum_midbosses.gd",
+          "must_contain": "world_height("
+        }
+      ],
+      "fix_pattern": "scale_monster_hitboxes_and_weapon_intersections_to_visual_body_size"
+    },
+    {
+      "id": "R130",
+      "category": "ui",
+      "screen": "settings_and_saves",
+      "title": "游戏设置将窗口分辨率移至全屏显示正下方，且航行存档页面为非空存档提供二次确认删除按钮（Storage.delete_slot）",
+      "source": "round13_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/ui/menu.gd",
+      "must_contain": "Opt_resolution",
+      "regex_must_contain": "(?s)(?=.*Opt_fullscreen)(?=.*Opt_resolution)",
+      "file_checks": [
+        {
+          "file": "game/core/storage.gd",
+          "must_contain": "func delete_slot("
+        },
+        {
+          "file": "game/core/game.gd",
+          "must_contain": "func delete_slot("
+        },
+        {
+          "file": "game/screen/title.gd",
+          "must_contain": "确认删除"
+        }
+      ],
+      "fix_pattern": "reorder_resolution_below_fullscreen_and_add_safe_save_deletion"
+    },
+    {
+      "id": "R131",
+      "category": "gameplay",
+      "screen": "dive",
+      "title": "怪物与矿石掉落物先落地弹跳停留，仅在玩家进入拾取范围（DROP_PICKUP_RANGE）后才磁吸飞向玩家",
+      "source": "round13_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/expedition.gd",
+      "must_contain": "DROP_PICKUP_RANGE",
+      "regex_must_contain": "(?s)(?=.*DROP_PICKUP_RANGE)(?=.*_drop_can_fit)",
+      "fix_pattern": "gate_drop_magnetic_flight_by_player_pickup_range"
+    },
+    {
+      "id": "R132",
+      "category": "gameplay",
+      "screen": "dive",
+      "title": "地底安全桥与单向桥替换为商业级铆接金属桥资产（bridge_deck_tile / bridge_anchor），且地面怪物可在桥面上正常站立与巡逻",
+      "source": "round13_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/outfit_overlay.gd",
+      "must_contain": "bridge_deck_tile.png",
+      "regex_must_contain": "(?s)(?=.*bridge_anchor_left\\.png)(?=.*bridge_anchor_right\\.png)",
+      "file_checks": [
+        {
+          "file": "game/world/trench_loom.gd",
+          "must_contain": "bridge_deck_tile.png"
+        },
+        {
+          "file": "game/world/dive_fauna.gd",
+          "must_contain": "func _bridge_drop("
+        }
+      ],
+      "fix_pattern": "replace_procedural_bridge_art_and_enable_monster_bridge_grounding"
+    },
+    {
+      "id": "R133",
+      "category": "visual",
+      "screen": "dive",
+      "title": "每层地底交界岩层采用 4 套差异化商业地压岩封纹理（boundary_s1_s2..s4_s5），并移除武器打岩时「需 X 级武器」浮字提示",
+      "source": "round13_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/cavern_art.gd",
+      "must_contain": "boundary_s1_s2.png",
+      "regex_must_contain": "(?s)(?=.*boundary_s2_s3\\.png)(?=.*boundary_s3_s4\\.png)(?=.*boundary_s4_s5\\.png)(?=.*boundary_tier_for_depth)",
+      "file_checks": [
+        {
+          "file": "game/world/drill_impact.gd",
+          "regex_must_not_contain": "需 %d 级武器"
+        },
+        {
+          "file": "game/core/outfit.gd",
+          "must_contain": "探索已达标，回营地交付委托解锁"
+        }
+      ],
+      "fix_pattern": "add_distinct_stratum_boundary_rock_tiles_and_remove_weapon_level_nag"
+    },
+    {
+      "id": "R134",
+      "category": "gameplay",
+      "screen": "diner",
+      "title": "雇佣副厨（level(\"cook\") > 0）后自动迅速接单并烹饪等待客人（含主厨忙碌兜底），无需玩家逐一手动点单",
+      "source": "round13_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/food/shift.gd",
+      "must_contain": "0.65 if cook_lv == 1 else 0.25",
+      "regex_must_contain": "(?s)var index := urgent\\(true\\).*?urgent\\(false\\)",
+      "fix_pattern": "make_hired_sous_chef_auto_accept_waiting_orders_responsively"
+    },
+    {
+      "id": "R135",
+      "category": "ui",
+      "screen": "outfit_shop",
+      "title": "防护界面与全局菜单移除多余说明文案（「与冲击钻提速互补」「探索 / 商店获取」等冗余提示）",
+      "source": "round13_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/outfit_shop.gd",
+      "regex_must_not_contain": "与冲击钻提速互补|探索 / 商店获取",
+      "file_checks": [
+        {
+          "file": "game/core/outfit.gd",
+          "regex_must_not_contain": "与冲击钻提速互补"
+        },
+        {
+          "file": "game/screen/research_board.gd",
+          "regex_must_not_contain": "可用本区野生原料替代，省两成星币"
+        }
+      ],
+      "fix_pattern": "strip_redundant_parenthetical_and_source_hint_copy_across_menus"
+    },
+    {
+      "id": "R136",
+      "category": "gameplay",
+      "screen": "replay",
+      "title": "挑战 Boss 或精英/层级首领时自动在录像时间线记录标记，并在录像舱进度条显示红金首领/琥珀精英徽标且支持点击跳转",
+      "source": "round13_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/replay/capture.gd",
+      "must_contain": "func mark(",
+      "file_checks": [
+        {
+          "file": "game/replay/dive_track.gd",
+          "must_contain": "sample_encounters"
+        },
+        {
+          "file": "game/replay/tape.gd",
+          "must_contain": "_markers_valid"
+        },
+        {
+          "file": "game/replay/deck.gd",
+          "must_contain": "func jump_to_tick("
+        },
+        {
+          "file": "game/replay/transport.gd",
+          "must_contain": "MarkerChip"
+        }
+      ],
+      "fix_pattern": "record_and_render_clickable_boss_and_elite_markers_on_replay_timeline"
     }
   ]
 }

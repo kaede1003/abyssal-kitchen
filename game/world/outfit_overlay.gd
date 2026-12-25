@@ -23,6 +23,10 @@ const TEX_POLLEN_SPORE := "res://game/art/v23/vfx/pollen_spore_glow.png"
 const TEX_SMOKE_0 := "res://game/art/v23/vfx/vfx_smoke_cloud_0.png"
 const TEX_SHOCK_RING := "res://game/art/v23/vfx/vfx_shockwave_ring.png"
 const TEX_SOFT_GLOW := "res://game/art/v23/vfx/soft_glow.png"
+const TEX_LOOT_GLOW := "res://game/art/v23/vfx/vfx_loot_orb_glow.png"
+const TEX_BRIDGE_DECK := "res://game/art/v37/props/bridge_deck_tile.png"
+const TEX_BRIDGE_ANCHOR_L := "res://game/art/v37/props/bridge_anchor_left.png"
+const TEX_BRIDGE_ANCHOR_R := "res://game/art/v37/props/bridge_anchor_right.png"
 static var _tex_cache: Dictionary = {}
 
 
@@ -106,26 +110,62 @@ static func _collect(c:CanvasItem,d,cam:Vector2)->void:
 
 
 static func _barrier(c:CanvasItem,dive,cam:Vector2,row:int,t:float)->void:
-	# Solid rock already has a natural silhouette. A safety grate spans
-	# only openings, passing liquid and light through its slots.
-	var y:=roundf(row*20.0-cam.y)
-	var first:=floori(cam.x/20)-1
-	var steel:=Color("496178")
-	var pulse:=GOLD.lerp(CREAM,.5+.5*sin(t*3))
-	for x in range(first,first+27):
-		if dive.cave.solid(x,row) or dive.cave.solid(x,row-1):continue
-		var px:=roundf(x*20-cam.x)
-		c.draw_rect(Rect2(px,y,20,4),INK)
-		c.draw_rect(Rect2(px,y,20,1),steel.lightened(.4))
-		c.draw_rect(Rect2(px,y+2,20,1),steel)
-		for j in 4:
-			c.draw_rect(Rect2(px+1+j*5,y+1,3,2),INK)
-		for side in [-1,1]:
-			if dive.cave.solid(x+side,row) or dive.cave.solid(x+side,row-1):
-				var joint:=px+(0 if side<0 else 16)
-				c.draw_rect(Rect2(joint,y,4,7),INK)
-				c.draw_rect(Rect2(joint+1,y+1,2,4),pulse)
-		if x%2==0:c.draw_rect(Rect2(px+7,y,6,1),pulse)
+	# Solid rock already has a natural silhouette. A riveted steel-and-brass safety
+	# catwalk spans only open shafts, anchoring cleanly into adjacent rock walls.
+	var y := roundf(row * 20.0 - cam.y)
+	var first := floori(cam.x / 20.0) - 1
+	var deck_tex := _tex(TEX_BRIDGE_DECK)
+	var anch_l := _tex(TEX_BRIDGE_ANCHOR_L)
+	var anch_r := _tex(TEX_BRIDGE_ANCHOR_R)
+	var glow_tex := _tex(TEX_SOFT_GLOW)
+	var orb_tex := _tex(TEX_LOOT_GLOW)
+	var pulse := 0.5 + 0.5 * sin(t * 3.0)
+	var amber_col := GOLD.lerp(CREAM, 0.35 + 0.35 * pulse)
+	var deck_h := 10.0
+	var deck_y := y - 0.5
+	var anch_sz := 15.5
+	# Pass 1: seamless riveted girder deck spans + traveling pulse glint
+	for x in range(first, first + 27):
+		if dive.cave.solid(x, row) or dive.cave.solid(x, row - 1):
+			continue
+		var px := roundf(float(x) * 20.0 - cam.x)
+		if deck_tex != null:
+			var half_w := float(deck_tex.get_width()) * 0.5
+			var src_x := 0.0 if posmod(x, 2) == 0 else half_w
+			var src_rect := Rect2(src_x, 0.0, half_w, float(deck_tex.get_height()))
+			c.draw_texture_rect_region(deck_tex, Rect2(px, deck_y, 20.0, deck_h), src_rect, Color.WHITE)
+		# Subtle traveling pressure-rail glint along the top safety strip
+		if orb_tex != null:
+			var wave := fposmod(t * 2.2 - float(x) * 0.35, 3.0)
+			if wave < 1.0:
+				var gx := px + wave * 20.0
+				var ga := sin(wave * PI) * 0.55
+				c.draw_texture_rect(orb_tex, Rect2(gx - 4.0, y - 1.5, 8.0, 4.0), false, Color(amber_col.r, amber_col.g, amber_col.b, ga))
+	# Pass 2: heavy bolted wall-mount brackets & pulsing amber pressure-lock lamps where deck meets rock
+	for x in range(first, first + 27):
+		if dive.cave.solid(x, row) or dive.cave.solid(x, row - 1):
+			continue
+		var px := roundf(float(x) * 20.0 - cam.x)
+		if dive.cave.solid(x - 1, row) or dive.cave.solid(x - 1, row - 1):
+			if anch_l != null:
+				c.draw_texture_rect(anch_l, Rect2(px - 1.5, y - 2.0, anch_sz, anch_sz), false, Color.WHITE)
+			var rivet_l := Vector2(px + 4.3, y + 4.0)
+			if glow_tex != null:
+				var gsz := 11.0 + 3.0 * pulse
+				c.draw_texture_rect(glow_tex, Rect2(rivet_l - Vector2.ONE * gsz * 0.5, Vector2.ONE * gsz), false, Color(amber_col.r, amber_col.g, amber_col.b, 0.34 + 0.16 * pulse))
+			if orb_tex != null:
+				var osz := 4.8 + 1.2 * pulse
+				c.draw_texture_rect(orb_tex, Rect2(rivet_l - Vector2.ONE * osz * 0.5, Vector2.ONE * osz), false, Color(amber_col.r, amber_col.g, amber_col.b, 0.80))
+		if dive.cave.solid(x + 1, row) or dive.cave.solid(x + 1, row - 1):
+			if anch_r != null:
+				c.draw_texture_rect(anch_r, Rect2(px + 20.0 - anch_sz + 1.5, y - 2.0, anch_sz, anch_sz), false, Color.WHITE)
+			var rivet_r := Vector2(px + 15.7, y + 4.0)
+			if glow_tex != null:
+				var gsz := 11.0 + 3.0 * pulse
+				c.draw_texture_rect(glow_tex, Rect2(rivet_r - Vector2.ONE * gsz * 0.5, Vector2.ONE * gsz), false, Color(amber_col.r, amber_col.g, amber_col.b, 0.34 + 0.16 * pulse))
+			if orb_tex != null:
+				var osz := 4.8 + 1.2 * pulse
+				c.draw_texture_rect(orb_tex, Rect2(rivet_r - Vector2.ONE * osz * 0.5, Vector2.ONE * osz), false, Color(amber_col.r, amber_col.g, amber_col.b, 0.80))
 
 
 static func _pollen(c: CanvasItem,at: Vector2,t: float) -> void:

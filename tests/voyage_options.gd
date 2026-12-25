@@ -56,7 +56,7 @@ func ledgers()->void:
 func origins()->void:
 	var title:=preload("res://game/screen/title.gd").new()
 	UI.place(self,title,UI.RECT)
-	title._free()
+	title._start_mode("endless")
 	title._look_ok(0)
 	var ship=title.modal
 	verify(ship.choose_origin and ship.departure_seed==0,"Endless starts random")
@@ -73,7 +73,7 @@ func origins()->void:
 	var selected:int=ship.departure_seed
 	ship._accept()
 	verify(Game.s.seed_id==selected and Game.s.climate==3 and Game.s.biome==2,"Fly to the advertised ice planet")
-	title._story()
+	title._start_mode("story")
 	title._look_ok(0)
 	title.modal._weather(7)
 	verify(title.modal.departure_seed==0,"Story hangar remains a preview")

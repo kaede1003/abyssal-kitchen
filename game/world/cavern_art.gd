@@ -15,6 +15,25 @@ const Finish=preload("res://game/world/cavern_finish.gd")
 const Weathering=preload("res://game/world/weathering.gd")
 const Ledge = preload("res://game/world/ledge.gd")
 const V23_TILES: Texture2D = preload("res://game/art/v23/tiles/abyss_tileset.png")
+const V37_BOUNDARY_PATHS := [
+	"res://game/art/v37/tiles/boundary_s1_s2.png",
+	"res://game/art/v37/tiles/boundary_s2_s3.png",
+	"res://game/art/v37/tiles/boundary_s3_s4.png",
+	"res://game/art/v37/tiles/boundary_s4_s5.png",
+]
+const V37_BOUNDARY_SEAM_COLORS := [
+	Color("6ff7ea"),
+	Color("8cf7ff"),
+	Color("ffb048"),
+	Color("ffe088"),
+]
+const V37_BOUNDARY_ROWS := {
+	48: true, 49: true, 60: true, 61: true, 84: true, 85: true,
+	124: true, 125: true, 140: true, 141: true, 168: true, 169: true,
+	220: true, 221: true, 240: true, 241: true, 276: true, 277: true,
+	280: true, 281: true, 320: true, 321: true, 336: true, 337: true,
+}
+static var _v37_tex_cache: Dictionary = {}
 const NEIGHBOURS := Atlas.PORTS
 const CANOPY := [0, 3, 0, 0, 1, 4, 4, 5, 2, 4, 8, 8, 5, 4, 7, 6, 8]
 const INSET := Vector2(40, 40)
@@ -53,6 +72,7 @@ var _rear: Array[Block] = []
 var _vis_fill: Dictionary = {}
 var _last_t := -1.0
 var _frame_dt := 0.0
+var _active_cap := -1
 
 
 class Block:
@@ -97,6 +117,11 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 		Vista.land(c, t, mine.biome, cam.x, 0.0, mine.seed_id, false)
 		c.draw_set_transform(Vector2.ZERO)
 	var dive: Variant = c.get("dive") if "dive" in c else null
+	_active_cap = -1
+	if is_instance_valid(dive) and "field_kit" in dive and dive.field_kit != null and dive.combat_tuning.is_empty():
+		var kit_cap := int(dive.field_kit.cap)
+		if kit_cap > 0 and kit_cap < mine.depth:
+			_active_cap = kit_cap
 	_flora = dive.flora if is_instance_valid(dive) and "flora" in dive else null
 	if _ledges.live_cover != (_flora != null):
 		_ledges.live_cover = _flora != null
@@ -163,7 +188,7 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 		if block.kind in ["icicle", "spire"]:
 			Loose.draw(c, at, block.kind, block.variation, block.cell.x, block.cell.y, block.above, block.below, false, 0.0, mine)
 		else:
-			_v23_tile_draw(c, at, block)
+			_v23_tile_draw(c, at, block, clock)
 			if block.kind == "gate":
 				Finish.border(c, at, block, mine, t if _depth.atmosphere.motion else 0.0)
 			else:
@@ -534,9 +559,65 @@ func _v23_tile_spec(kind: String, cy: int, variation: int, above: bool) -> Array
 	return [Rect2(float(col) * 64.0, float(row) * 64.0, 64.0, 64.0), tint]
 
 
-func _v23_tile_draw(c: CanvasItem, p: Vector2, b: Block) -> void:
-	var spec := _v23_tile_spec(b.kind, b.cell.y, b.variation, b.above)
+static func boundary_tier_for_depth(cy: int) -> int:
+	if cy < 104:
+		return 0
+	if cy < 196:
+		return 1
+	if cy < 300:
+		return 2
+	return 3
+
+
+static func _v37_boundary_tex(tier: int) -> Texture2D:
+	var idx := clampi(tier, 0, V37_BOUNDARY_PATHS.size() - 1)
+	if _v37_tex_cache.has(idx):
+		return _v37_tex_cache[idx]
+	var path: String = V37_BOUNDARY_PATHS[idx]
+	var loaded: Texture2D = null
+	if ResourceLoader.exists(path, "Texture2D") and (OS.has_feature("standalone") or FileAccess.file_exists(path + ".import")):
+		var res = load(path)
+		if res is Texture2D:
+			loaded = res
+	if loaded == null:
+		var abs_path := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			var img := Image.load_from_file(abs_path)
+			if img != null and not img.is_empty():
+				loaded = ImageTexture.create_from_image(img)
+	_v37_tex_cache[idx] = loaded
+	return loaded
+
+
+func _v23_tile_draw(c: CanvasItem, p: Vector2, b: Block, t := 0.0) -> void:
+	var cy := b.cell.y
+	var is_locked := _active_cap > 0 and cy >= _active_cap and cy <= _active_cap + 2
+	var is_band := V37_BOUNDARY_ROWS.has(cy)
+	var tier := boundary_tier_for_depth(cy)
+	if b.kind in ["rock", "stone", "dense", "sand"] and (is_locked or is_band):
+		var btex := _v37_boundary_tex(tier)
+		if btex != null:
+			var half_w := float(btex.get_width()) * 0.5
+			var half_h := float(btex.get_height()) * 0.5
+			var sx := float(posmod(b.cell.x, 2)) * half_w
+			var sy := float(posmod(cy, 2)) * half_h
+			var tint := Color.WHITE if is_locked else Color(0.92, 0.94, 0.96, 1.0)
+			c.draw_texture_rect_region(btex, Rect2(p, BLOCK), Rect2(sx, sy, half_w, half_h), tint)
+			if is_locked and cy == _active_cap and b.above:
+				var seam_col: Color = V37_BOUNDARY_SEAM_COLORS[tier]
+				var shimmer := 0.52 + 0.34 * sin(t * 2.8 + float(b.cell.x) * 0.72)
+				c.draw_rect(Rect2(p + Vector2(0.0, 0.0), Vector2(20.0, 1.5)), Color(seam_col.r, seam_col.g, seam_col.b, shimmer))
+				c.draw_rect(Rect2(p + Vector2(0.0, 1.5), Vector2(20.0, 1.0)), Color("090f1d", 0.52))
+			return
+	var spec := _v23_tile_spec(b.kind, cy, b.variation, b.above)
 	c.draw_texture_rect_region(V23_TILES, Rect2(p, BLOCK), spec[0], spec[1])
+	# If an ore/crystal tile sits directly on the currently pressure-locked cap row,
+	# show a subtle stratum-colored armored lock rim along its top lip so the lock is unmistakable.
+	if is_locked and cy == _active_cap and b.above and b.kind not in ["gate", "bedrock"]:
+		var seam_col: Color = V37_BOUNDARY_SEAM_COLORS[tier]
+		var shimmer := 0.48 + 0.32 * sin(t * 2.8 + float(b.cell.x) * 0.72)
+		c.draw_rect(Rect2(p + Vector2(0.0, 0.0), Vector2(20.0, 1.5)), Color(seam_col.r, seam_col.g, seam_col.b, shimmer))
+		c.draw_rect(Rect2(p + Vector2(0.0, 1.5), Vector2(20.0, 1.0)), Color("090f1d", 0.48))
 
 
 func _terrain_edges(c: CanvasItem, p: Vector2, b: Block) -> void:

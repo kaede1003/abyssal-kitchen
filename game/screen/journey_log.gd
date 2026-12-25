@@ -511,7 +511,7 @@ func _draw()->void:
 		if not data.done:
 			if data.port>D.unlocked(Game.s):_text(847,572,"修复船体后可前往",21,FOG)
 			elif Rig.depth_limit(Game.s)<=data.get("max_y",data.y) or Game.attr("rope")<data.get("reach",data.y+1):
-				_text(847,572,"建议绳长 %d 米  钻头需穿过 %d 米"%[Game.depth_meters(int(data.get("reach",data.y+1))),Game.depth_meters(int(data.get("max_y",data.y)))],20,GOLD)
+				_text(847,572,"需绳长 %d 米 · 抗压 %d 米"%[Game.depth_meters(int(data.get("reach",data.y+1))),Game.depth_meters(int(data.get("max_y",data.y)))],20,GOLD)
 			elif Game.s.evening:_text(847,618,"清晨可出发",21,FOG)
 	elif page==5:
 		_text(847,350,D.NAMES[data.port]+"  "+_location(data.x)+"  "+str(Game.depth_meters(data.y))+" 米",22,TEAL)
@@ -523,17 +523,17 @@ func _draw()->void:
 	elif page==4:
 		_text(848,348,data["from"]+"  "+("回报已领" if data.done else "首次发现"),21,TEAL)
 		if data.ready and Game.Commissions.SALVAGE.any(func(id):return data["items"].has(id)):
-			y=_paragraph(391,"在巢里找到了坠船残骸。选物资就把缺件送到船坞，选星币仍可去找地层首领。")
+			y=_paragraph(391,"巢穴中寻获坠船残骸，可任选物资或星币。")
 		elif data.ready or data.done:y=_paragraph(391,data.note)
 		else:y=_paragraph(391,"完成「"+data.title+"」并平安返航，或在晚市交付对应私房菜。",FOG)
 		if data.done:_text(847,527,"已收星币" if Game.s.commissions[data.key]=="cash" else "已收物资",23,GOLD)
 		else:
 			_paragraph(497,Game.cost_text(data["items"]),GOLD)
-			_text(847,565,"或  %d 星币（仅选一份）"%data.price,20,FOG)
+			_text(847,565,"或  %d 星币"%data.price,20,FOG)
 	elif page==3:
 		y=_paragraph(y,data.hint)
 		y=_paragraph(y+12,"随行餐  "+data.bonus,TEAL)
-		_paragraph(y+18,"开店招待这位客人即可解锁。" if not data.done else "已收录至随行餐清单。",GOLD)
+		_paragraph(y+18,"晚市招待解锁" if not data.done else "已收录",GOLD)
 	else:
 		_text(846,353,_location(data.x)+"  地下 %d 米"%Game.depth_meters(data.y),23,TEAL)
 		y=_paragraph(406,data.hint)

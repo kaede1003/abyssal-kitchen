@@ -24,7 +24,10 @@ const DISH_TEXS := [
 ]
 const SOUS_PAN: Texture2D = preload("res://game/art/v23/diner/sous_rig/frying_pan.png")
 const SOUS_HAND_PAN: Texture2D = preload("res://game/art/v23/diner/sous_rig/hand_pan.png")
+const SOUS_HAND_PAN_BACK: Texture2D = preload("res://game/art/v23/diner/sous_rig/hand_pan_back.png")
 const SOUS_HAND_SPAT: Texture2D = preload("res://game/art/v23/diner/sous_rig/hand_spat.png")
+const SOUS_HAND_SPAT_BACK: Texture2D = preload("res://game/art/v23/diner/sous_rig/hand_spat_back.png")
+const SOUS_CUFF: Texture2D = preload("res://game/art/v23/diner/sous_rig/sleeve_cuff.png")
 const SOUS_SLEEVE: Texture2D = preload("res://game/art/v23/diner/sous_rig/sleeve.png")
 const SOUS_HAT: Texture2D = preload("res://game/art/v23/diner/sous_rig/sous_chef_hat.png")
 const GUARD_HIT_VFX := [
@@ -248,80 +251,175 @@ func _steam(pos: Vector2, count: int, spread := 18.0) -> void:
 		draw_circle(p - Vector2(1.0, 1.0), r * 0.52, Color("ffffff", 0.28 * (1.0 - u)))
 
 
-func _draw_sous_sleeve(shoulder: Vector2, wrist: Vector2, tint := Color.WHITE) -> void:
-	# Draws formal teal jacket sleeve segment from shoulder directly into gloved wrist cuff!
+static func _sous_elbow_ik(shoulder: Vector2, wrist: Vector2, l1: float, l2: float, bend_sign: float) -> Vector2:
+	# Analytical 2-bone elbow IK (bend_sign = -1 bends elbow downward when facing left, preventing hyperextension).
 	var diff := wrist - shoulder
-	var dist := maxf(8.0, diff.length())
-	var ang := diff.angle() + PI # sleeve.png cuff sits on LEFT (-X), shoulder cap on RIGHT (+X)
-	var sc_x := clampf(dist / 36.0, 0.45, 1.35)
-	var sc_y := 0.62
-	var sz := SOUS_SLEEVE.get_size() * Vector2(sc_x, sc_y)
-	draw_set_transform_matrix(_inv_xf() * Transform2D(ang, shoulder))
-	draw_texture_rect(SOUS_SLEEVE, Rect2(-sz.x + 5.0, -sz.y * 0.5, sz.x, sz.y), false, tint)
+	var raw_d := maxf(0.001, diff.length())
+	var d := clampf(raw_d, absf(l1 - l2) + 2.0, (l1 + l2) * 0.96)
+	var dir := diff / raw_d
+	var perp := Vector2(-dir.y, dir.x) * bend_sign
+	var a := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var h := sqrt(maxf(0.0, l1 * l1 - a * a))
+	return shoulder + dir * a + perp * h
+
+
+func _draw_capsule_seg(a: Vector2, b: Vector2, r_a: float, r_b: float, col: Color) -> void:
+	draw_circle(a, r_a, col)
+	draw_circle(b, r_b, col)
+	var diff := b - a
+	if diff.length_squared() < 0.01:
+		return
+	var n := Vector2(-diff.y, diff.x).normalized()
+	draw_colored_polygon(PackedVector2Array([
+		a + n * r_a,
+		b + n * r_b,
+		b - n * r_b,
+		a - n * r_a,
+	]), col)
+
+
+func _draw_sous_cuff(wrist: Vector2, forearm_dir: Vector2, sc: float, tint := Color.WHITE) -> void:
+	var ang := forearm_dir.angle() + PI
+	var sz := SOUS_CUFF.get_size() * sc
+	draw_set_transform_matrix(_inv_xf() * Transform2D(ang, wrist))
+	draw_texture_rect(SOUS_CUFF, Rect2(-sz * 0.5, sz), false, tint)
+	draw_set_transform_matrix(_inv_xf())
+
+
+func _draw_sous_arm(shoulder: Vector2, elbow: Vector2, wrist: Vector2, tint := Color.WHITE, draw_cuff := true, is_far := false) -> void:
+	# Two-pass outline-first concentric 2-segment teal jacket sleeve:
+	# Guarantees ZERO elbow cut-lines, ZERO shoulder gaps, and seamless wrist-to-glove connection!
+	draw_set_transform_matrix(_inv_xf())
+	var r_sh := 5.6 if is_far else 6.1
+	var r_el := 5.1 if is_far else 5.5
+	var r_wr := 4.4 if is_far else 4.7
+	var out_w := 1.85
+	var ink := Color("1e1b38") * tint
+	var teal_sh := Color("346c78") * tint
+	var teal_mid := Color("52a8a2") * tint
+	var teal_hi := Color("7cdace") * tint
+
+	# Pass 1: Continuous unified dark-indigo silhouette around shoulder, elbow hinge, and forearm
+	_draw_capsule_seg(shoulder, elbow, r_sh + out_w, r_el + out_w, ink)
+	_draw_capsule_seg(elbow, wrist, r_el + out_w, r_wr + out_w, ink)
+
+	# Pass 2: Full shadow-teal interior (erases any internal elbow seam line!)
+	_draw_capsule_seg(shoulder, elbow, r_sh, r_el, teal_sh)
+	_draw_capsule_seg(elbow, wrist, r_el, r_wr, teal_sh)
+
+	# Pass 3: Upper-lit mid-teal volume
+	var up := Vector2(0.0, -0.85)
+	_draw_capsule_seg(shoulder + up, elbow + up, r_sh * 0.78, r_el * 0.78, teal_mid)
+	_draw_capsule_seg(elbow + up, wrist + up, r_el * 0.78, r_wr * 0.78, teal_mid)
+
+	# Pass 4: Crisp top fabric highlight ridge
+	var hi_sh := shoulder + Vector2(0.0, -r_sh * 0.42)
+	var hi_el := elbow + Vector2(0.0, -r_el * 0.42)
+	var hi_wr := wrist + Vector2(0.0, -r_wr * 0.42)
+	_draw_capsule_seg(hi_sh, hi_el, 1.55, 1.35, teal_hi)
+	_draw_capsule_seg(hi_el, hi_wr, 1.35, 1.20, teal_hi)
+
+	# Pass 5: Subtle short inner-elbow cloth fold crease (never crosses full width)
+	var u1 := (shoulder - elbow).normalized()
+	var u2 := (wrist - elbow).normalized()
+	var bis := (u1 + u2)
+	if bis.length_squared() > 0.01:
+		var crease_dir := bis.normalized()
+		draw_line(elbow + crease_dir * (r_el * 0.25), elbow + crease_dir * (r_el * 0.78), Color("243e58") * tint, 1.3, true)
+
+	if draw_cuff:
+		var fa_dir := (wrist - elbow).normalized()
+		_draw_sous_cuff(wrist, fa_dir, 0.56 if is_far else 0.59, tint)
 
 
 func _draw_sous_chef(cooking: bool) -> void:
-	# Matches ref_sous_pose: Sous-Chef stands at right stove burner with toque seated snugly ON head,
-	# cast-iron frying pan resting cleanly on the burner below his beak (above bar counter y=432),
-	# far gloved arm stirring with wooden spatula inside the bowl, near gloved arm gripping the pan handle!
+	# Anatomically unbroken 2-bone IK Sous-Chef standing behind the right stove burner:
+	# - Clean sous_body_chef.png torso & crisp white chef apron (zero clipboard smear, zero 3rd glove)
+	# - Far (right) arm emerges from behind front-left chest -> elbow -> forearm -> dual-layer glove gripping spatula
+	# - Near (left) arm emerges from right shoulder -> downward-bent elbow -> forearm -> dual-layer glove gripping pan handle
 	var gt := _draw_gestures
 	var stir := gt * 6.8 + 1.3
 	var hp := Vector2(776.0, 458.0)
-	var pan_base := Vector2(704.0, 412.0)
+	var pan_base := Vector2(698.0, 416.0)
 	var cycle := fposmod(gt + 2.1, 4.8)
 	var toss_u := clampf((cycle - 2.6) / 0.95, 0.0, 1.0) if (cooking and cycle >= 2.6 and cycle <= 3.55) else -1.0
 	var flick := sin(clampf((cycle - 2.5) / 0.42, 0.0, 1.0) * PI) if (cooking and cycle >= 2.5 and cycle < 2.92) else 0.0
 	var flare := (0.48 + 0.22 * sin(gt * 13.0) + 0.42 * flick) if cooking else 0.20
 
+	# Sync shoulder sockets with VisitorLive2D's exact torso breathing & sway so arms stay 100% locked!
+	var h_act := "greet" if cooking else "idle"
+	var m := VisitorLive2D.sample_motion(h_act, gt if Game.settings.motion else 0.0, 0.8)
+	var rig_sc := 120.0 / 214.0
+	var body_off := Vector2(-float(m.body_x) * 2.0 * rig_sc, (float(m.breath) - 0.5) * 2.0 * rig_sc)
+
 	# 1. Animated burner flames strictly UNDER Sous-Chef's frying pan on the right stove burner
-	var flame_p := pan_base + Vector2(0.0, 13.0)
+	var flame_p := pan_base + Vector2(0.0, 12.0)
 	_glow(flame_p, 26.0 + flare * 8.0, Color("ff9a3c"), 0.30 + flare * 0.22)
 	var wf_tex: Texture2D = ChefLive2D.TEX_WOK_FLAMES[posmod(floori(gt * 10.0 + 1.0), ChefLive2D.TEX_WOK_FLAMES.size())]
 	var fw := 36.0 + flare * 7.0
 	var fh := 30.0 + flare * 8.0
 	draw_texture_rect(wf_tex, Rect2(flame_p.x - fw * 0.5, flame_p.y - fh * 0.85, fw, fh), false, Color(1.0, 1.0, 1.0, 0.95 if cooking else 0.55))
 
-	# Compute frying pan transform first so gloved hands lock 1:1 onto the pan handle and pan bowl!
-	var pan_p := pan_base + Vector2(-cos(stir) * 2.2 - flick * 2.5 if cooking else 0.0, sin(stir) * 1.4 - flick * 8.5 if cooking else 0.0)
-	var pan_rot := (-0.03 - sin(stir) * 0.045 + flick * 0.26) if cooking else -0.02
+	# Compute frying pan transform (slight clockwise +0.07 rad keeps wooden handle comfortably below the far arm!)
+	var pan_p := pan_base + Vector2(-cos(stir) * 2.0 - flick * 2.0 if cooking else 0.0, sin(stir) * 1.2 - flick * 5.8 if cooking else 0.0)
+	var pan_rot := (0.07 - sin(stir) * 0.038 + flick * 0.18) if cooking else 0.07
 	var pan_sc := 0.68
 	var pan_xf := Transform2D(pan_rot, pan_p)
-	# Measured on frying_pan.png (128x41): bowl center=(34,21), wooden handle grip=(108,9)
-	var handle_grip := pan_xf * (Vector2(108.0 - 34.0, 9.0 - 21.0) * pan_sc)
+	# Measured on frying_pan.png (128x41): bowl center=(34,21), wooden handle=(96..126, y=4..11); gripping at (111,8.5) shows wood emerging from fingers!
+	var handle_grip := pan_xf * (Vector2(111.0 - 34.0, 8.5 - 21.0) * pan_sc)
 	var bowl_c := pan_xf * Vector2(0.0, -3.0)
 
-	# 2. Far (spatula) arm BEHIND torso: shoulder -> teal sleeve -> gloved hand holding wooden spatula dipping into pan!
-	var sh_far := hp + Vector2(-14.0, -53.0)
-	var spat_grip := pan_p + Vector2(20.0 + (cos(stir) * 4.5 if cooking else sin(gt * 2.2) * 1.5), -19.0 + (sin(stir * 2.0) * 2.5 - flick * 6.0 if cooking else 0.0))
-	var tip_target := bowl_c + Vector2(sin(stir) * 6.5 if cooking else 0.0, -1.0)
+	# Compute Far (spatula) arm kinematics: shoulder behind chest -> natural bent elbow cleanly ABOVE near hand -> forearm -> aligned wrist
+	var sh_far := hp + Vector2(-14.0, -56.0) + body_off
+	var spat_grip := pan_p + Vector2(18.0 + (cos(stir) * 3.8 if cooking else sin(gt * 2.2) * 1.1), -23.0 + (sin(stir * 2.0) * 2.0 - flick * 1.8 if cooking else 0.0))
+	var tip_target := bowl_c + Vector2(sin(stir) * 5.5 if cooking else 0.0, -1.0)
 	var spat_ang := (tip_target - spat_grip).angle()
-	var far_tint := Color(0.88, 0.90, 0.96, 1.0)
-	_draw_sous_sleeve(sh_far, spat_grip + Vector2(5.0, 2.0), far_tint)
-	draw_set_transform_matrix(_inv_xf())
+	var hsp_sc := 0.56
+	# First estimate elbow using nominal wrist, then lock hand_spat_rot smoothly toward forearm axis so ZERO wrist kink occurs!
+	var est_wrist_far := spat_grip + Vector2(7.5, 2.2)
+	var elbow_far := _sous_elbow_ik(sh_far, est_wrist_far, 20.5, 19.5, -1.0)
+	var fa_far_ang := (est_wrist_far - elbow_far).angle() + PI
+	var hand_spat_rot := clampf(lerpf((spat_ang - 2.33) * 0.5 + 0.22, fa_far_ang, 0.55), -0.10, 0.55)
+	# Exact wrist socket inside hand_spat.png (36x34): grip=(13,15), wrist socket=(26.5,17)
+	var wrist_far := spat_grip + (Vector2(26.5 - 13.0, 17.0 - 15.0) * hsp_sc).rotated(hand_spat_rot)
+	elbow_far = _sous_elbow_ik(sh_far, wrist_far, 20.5, 19.5, -1.0)
+	var far_tint := Color(0.90, 0.92, 0.96, 1.0)
 
-	# 3. Sous-Chef Live2D actor (goggles-free integrated chef toque head; hide blue clipboard; facing LEFT toward his frying pan!)
-	var h_act := "greet" if cooking else "idle"
+	# Compute Near (pan-holding) arm kinematics: right shoulder -> relaxed downward elbow -> forearm -> wrist socket
+	var sh_near := hp + Vector2(17.0, -48.0) + body_off
+	var hpn_sc := 0.58
+	var hand_pan_rot := pan_rot * 0.85 - 0.10
+	# Exact wrist socket inside hand_pan.png (36x28): grip=(13,14), wrist socket=(26.5,14)
+	var wrist_near := handle_grip + (Vector2(26.5 - 13.0, 14.0 - 14.0) * hpn_sc).rotated(hand_pan_rot)
+	var elbow_near := _sous_elbow_ik(sh_near, wrist_near, 20.5, 19.5, -1.0)
+
+	# 2. Far Arm Sleeve drawn BEHIND torso (shoulder root seamlessly occluded behind front-left chest!)
+	_draw_sous_arm(sh_far, elbow_far, wrist_far, far_tint, false, true)
+
+	# 3. Sous-Chef Live2D actor (clean sous_body_chef.png + goggles-free sous_head_chef.png; facing LEFT!)
 	VisitorLive2D.draw_visitor(self, "quest_courier", _inv_xf() * hp, 120.0 / ZOOM, -1, h_act, gt, 0.8, -0.55, 0.0, Color.WHITE, Game.settings.motion, -1.0, true, -1.0, true)
 	draw_set_transform_matrix(_inv_xf())
 
-	# 4. Formal Hi-Bit Cast-Iron Frying Pan (pivot = bowl center (34, 21) so handle swings naturally around burner!)
+	# 4. Dual-layer Near Hand Back Palm (behind pan handle!) -> Cast-Iron Frying Pan -> Sizzling Food & Steam
+	var hpn_sz := SOUS_HAND_PAN.get_size() * hpn_sc
+	draw_set_transform_matrix(_inv_xf() * Transform2D(hand_pan_rot, handle_grip))
+	draw_texture_rect(SOUS_HAND_PAN_BACK, Rect2(-Vector2(13.0, 14.0) * hpn_sc, hpn_sz), false, Color.WHITE)
 	var psz := SOUS_PAN.get_size() * pan_sc
 	draw_set_transform_matrix(_inv_xf() * pan_xf)
 	draw_texture_rect(SOUS_PAN, Rect2(-Vector2(34.0, 21.0) * pan_sc, psz), false, Color.WHITE)
 	draw_set_transform_matrix(_inv_xf())
 
-	# 6. Sizzling & tossing gourmet ingredients STRICTLY inside Sous-Chef's frying pan bowl!
 	if cooking:
 		if toss_u >= 0.0:
-			for m in 3:
-				var mu := clampf((toss_u - float(m) * 0.07) / 0.80, 0.0, 1.0)
+			for m_i in 3:
+				var mu := clampf((toss_u - float(m_i) * 0.07) / 0.80, 0.0, 1.0)
 				if mu <= 0.0 or mu >= 1.0:
 					continue
-				var arc_h := (24.0 + float(m % 2) * 9.0) * sin(mu * PI)
-				var mx := bowl_c.x + float(m - 1) * 7.5 * (0.7 + 0.35 * sin(mu * PI))
+				var arc_h := (24.0 + float(m_i % 2) * 9.0) * sin(mu * PI)
+				var mx := bowl_c.x + float(m_i - 1) * 7.5 * (0.7 + 0.35 * sin(mu * PI))
 				var my := bowl_c.y - 3.0 - arc_h
-				var ftex: Texture2D = ChefLive2D.TEX_COOK_FOOD[(m + 1) % ChefLive2D.TEX_COOK_FOOD.size()]
-				draw_set_transform_matrix(_inv_xf() * Transform2D(mu * TAU * (-1.0 if m % 2 == 0 else 1.0), Vector2(mx, my)))
+				var ftex: Texture2D = ChefLive2D.TEX_COOK_FOOD[(m_i + 1) % ChefLive2D.TEX_COOK_FOOD.size()]
+				draw_set_transform_matrix(_inv_xf() * Transform2D(mu * TAU * (-1.0 if m_i % 2 == 0 else 1.0), Vector2(mx, my)))
 				draw_texture_rect(ftex, Rect2(-7.0, -7.0, 14.0, 14.0), false, Color.WHITE)
 		else:
 			for b in 3:
@@ -335,23 +433,24 @@ func _draw_sous_chef(cooking: bool) -> void:
 	else:
 		_steam(bowl_c + Vector2(0.0, -6.0), 2, 7.0)
 
-	# 7. Wooden Spatula held squarely inside Sous-Chef's gloved spatula hand (blade dipping INTO pan bowl!)
+	# 5. Dual-layer Far Spatula Grip (back palm -> wooden spatula dipping INTO bowl -> front curled fingers -> rolled wrist cuff!)
+	var hsp_sz := SOUS_HAND_SPAT.get_size() * hsp_sc
+	draw_set_transform_matrix(_inv_xf() * Transform2D(hand_spat_rot, spat_grip))
+	draw_texture_rect(SOUS_HAND_SPAT_BACK, Rect2(-Vector2(13.0, 15.0) * hsp_sc, hsp_sz), false, Color.WHITE)
 	var stex := ChefLive2D.TEX_SPATULA
 	var s_sc := 0.31
 	var ssz := stex.get_size() * s_sc
 	draw_set_transform_matrix(_inv_xf() * Transform2D(spat_ang + 0.768, spat_grip))
 	draw_texture_rect(stex, Rect2(-Vector2(45.0, 71.0) * s_sc, ssz), false, Color.WHITE)
-	# Gloved spatula hand gripping shaft at (14, 15) in hand_spat.png (42x38)
-	var hsp_sz := SOUS_HAND_SPAT.get_size() * 0.56
-	draw_set_transform_matrix(_inv_xf() * Transform2D(clampf(spat_ang - 2.1, -0.55, 0.45), spat_grip))
-	draw_texture_rect(SOUS_HAND_SPAT, Rect2(-Vector2(14.0, 15.0) * 0.56, hsp_sz), false, Color.WHITE)
+	draw_set_transform_matrix(_inv_xf() * Transform2D(hand_spat_rot, spat_grip))
+	draw_texture_rect(SOUS_HAND_SPAT, Rect2(-Vector2(13.0, 15.0) * hsp_sc, hsp_sz), false, Color.WHITE)
+	# Rolled teal cuff closes cleanly OVER the far white glove's wrist socket, locking seamlessly to the forearm sleeve!
+	_draw_sous_cuff(wrist_far, (wrist_far - elbow_far).normalized(), 0.56, far_tint)
 
-	# 8. Near (pan-holding) arm IN FRONT of torso: shoulder -> teal sleeve -> gloved hand firmly gripping pan handle!
-	var sh_near := hp + Vector2(10.0, -49.0)
-	_draw_sous_sleeve(sh_near, handle_grip + Vector2(8.0, 0.0), Color.WHITE)
-	var hpn_sz := SOUS_HAND_PAN.get_size() * 0.58
-	draw_set_transform_matrix(_inv_xf() * Transform2D(pan_rot * 0.65, handle_grip))
-	draw_texture_rect(SOUS_HAND_PAN, Rect2(-Vector2(16.0, 14.0) * 0.58, hpn_sz), false, Color.WHITE)
+	# 6. Near Hand Front Fingers (wrapping OVER wooden pan handle!) -> Near 2-Bone IK Arm Sleeve + Rolled Cuff!
+	draw_set_transform_matrix(_inv_xf() * Transform2D(hand_pan_rot, handle_grip))
+	draw_texture_rect(SOUS_HAND_PAN, Rect2(-Vector2(13.0, 14.0) * hpn_sc, hpn_sz), false, Color.WHITE)
+	_draw_sous_arm(sh_near, elbow_near, wrist_near, Color.WHITE, true, false)
 	draw_set_transform_matrix(_inv_xf())
 
 

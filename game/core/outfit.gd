@@ -192,8 +192,8 @@ static func subtitle(state: Dictionary, id: String) -> String:
 	if id == "bit":
 		var lv := level(state, "bit")
 		if lv >= PRICES.bit.size():
-			return "抵御深层地压，已达 %dm 极限下潜权限（与冲击钻提速互补）" % Game.depth_meters(LIMIT[lv])
-		return "抵御深层地压，解锁 %dm 岩层下潜权限（与冲击钻提速互补）" % Game.depth_meters(LIMIT[lv + 1])
+			return "抵御深层地压，已达 %dm 极限下潜权限" % Game.depth_meters(LIMIT[lv])
+		return "抵御深层地压，解锁 %dm 岩层下潜权限" % Game.depth_meters(LIMIT[lv + 1])
 	match id:
 		"mask": return "隔绝深层毒雾与毒液侵蚀，降低额外耗氧"
 		"rod": return "吸收深层强电场落雷，减免电弧伤害"
@@ -223,7 +223,10 @@ func _blocked(dive) -> void:
 				var gate_sid := int(gate_map[rank][0])
 				var need_pct := int(gate_map[rank][1])
 				var cur_pct := Strata.stratum_pct(Game.s,gate_sid)
-				dive.hint("%d 米深层地压阻隔  ·  请东西横探 S%d 至 %d%%（当前 %d%%）解锁 %d 级抗压罩" % [Game.depth_meters(cap+1),gate_sid,need_pct,cur_pct,target_lv],2.4)
+				if cur_pct >= need_pct:
+					dive.hint("%d 米深层地压阻隔  ·  S%d 探索已达标，回营地交付委托解锁 %d 级抗压罩" % [Game.depth_meters(cap+1),gate_sid,target_lv],2.4)
+				else:
+					dive.hint("%d 米深层地压阻隔  ·  请东西横探 S%d 至 %d%%（当前 %d%%）解锁 %d 级抗压罩" % [Game.depth_meters(cap+1),gate_sid,need_pct,cur_pct,target_lv],2.4)
 				Sound.fx("deny")
 				return
 		dive.hint("%d 米深层地压阻隔  ·  %s" % [Game.depth_meters(cap+1),req],2.4)

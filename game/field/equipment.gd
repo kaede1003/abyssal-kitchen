@@ -754,7 +754,8 @@ func _draw_left_panel() -> void:
 	_panel_bg(Rect2(36, 104, 412, 682), 0.96)
 	if mode == 0:
 		_txt(Vector2(64, 142), "核心装备", 20, MINT, 200)
-		_txt(Vector2(272, 142), "地表可直接强化" if not underground else "井下只读", 16, FOG, 148, UI.RIGHT)
+		if underground:
+			_txt(Vector2(272, 142), "井下只读", 16, FOG, 148, UI.RIGHT)
 		for i in IDS.size():
 			var id := _gear(i)
 			var lv := int(Game.s.gear[id])
@@ -1054,12 +1055,9 @@ func _draw_right_panel() -> void:
 			Ink.pill(self, Rect2(920, 734, 78, 24), "解锁条件", GOLD, 13)
 			_txt(Vector2(1006, 751), lock_reason, 14, PAPER, 282)
 	else:
-		_txt(Vector2(912, sep_y + 34), "战斗配件说明" if is_part else "武器蓝图说明", 18, MINT, 384)
-		_draw_wrapped(Vector2(912, sep_y + 68), "最多同时装配 2 件战斗配件，对主副手均生效。" if is_part else "制造解锁后即可在上方圆形槽位自由组合宝石。", 15, FOG, 384, 2, 22.0)
 		if is_locked:
 			draw_style_box(UI.box(Color("f5e3ba"), GOLD, 9, 2), Rect2(912, 668, 384, 100))
 			Ink.pill(self, Rect2(924, 680, 86, 24), "解锁条件", GOLD, 14)
-			_txt(Vector2(1018, 697), "剧情/探索进度门槛", 14, GOLD, 266, UI.RIGHT)
 			_draw_wrapped(Vector2(924, 728), lock_reason, 15, PAPER, 360, 2, 22.0)
 
 
@@ -1067,7 +1065,7 @@ func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason:
 	var maxed := cost.is_empty()
 	var is_locked := not lock_reason.is_empty() and not maxed
 	var max_lv: int = Game.max_gear_level(id) if Game.has_method("max_gear_level") else 5
-	_txt(Vector2(912, sep_y + 28), "升级成长预览与解锁条件", 18, MINT, 286)
+	_txt(Vector2(912, sep_y + 28), "属性成长", 18, MINT, 286)
 	_txt(Vector2(1204, sep_y + 28), "LV %d / %d" % [lv, max_lv], 16, GOLD, 92, UI.RIGHT)
 
 	# 1. Stat Growth Progress Bar & 5-Tier Ladder (y=464..586)
@@ -1081,7 +1079,7 @@ func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason:
 	var next_ratio := clampf(next_raw / max_raw, 0.0, 1.0)
 	_txt(Vector2(926, growth_rect.position.y + 26.0), TITLES[selected] + "成长", 15, FOG, 92)
 	if maxed:
-		_txt(Vector2(1022, growth_rect.position.y + 26.0), "已达最高强化档位", 15, GOLD, 260, UI.RIGHT)
+		_txt(Vector2(1022, growth_rect.position.y + 26.0), "已满级", 15, GOLD, 260, UI.RIGHT)
 	else:
 		var delta_raw := next_raw - cur_raw
 		var delta_s := ""
@@ -1120,17 +1118,15 @@ func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason:
 	if is_locked:
 		draw_style_box(UI.box(Color("f5e3ba"), GOLD, 10, 2), gate_rect)
 		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 86, 24), "解锁条件", GOLD, 14)
-		_txt(Vector2(1018, gate_rect.position.y + 28.0), "剧情任务 / 探索里程碑", 14, GOLD, 266, UI.RIGHT)
 		_draw_wrapped(Vector2(924, gate_rect.position.y + 56.0), lock_reason, 15, PAPER, 360, 2, 21.0)
 	elif maxed:
-		draw_style_box(UI.box(Color("e2f1ea"), MINT, 9, 1), gate_rect)
-		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 74, 24), "已满级", MINT, 14)
-		_txt(Vector2(1008, gate_rect.position.y + 28.0), "工艺强化完成", 14, GOLD, 276, UI.RIGHT)
-		_draw_wrapped(Vector2(924, gate_rect.position.y + 56.0), "该核心装备已完成全部 %d 级强化，各项参数达到巅峰。" % max_lv, 14, FOG, 360, 2, 20.0)
+		draw_style_box(UI.box(Color("e2f1ea"), MINT, 9, 1), Rect2(912, growth_rect.end.y + 12.0, 384, 48))
+		Ink.pill(self, Rect2(924, gate_rect.position.y + 12.0, 74, 24), "已满级", MINT, 14)
+		_txt(Vector2(1008, gate_rect.position.y + 30.0), "强化完成", 15, GOLD, 276, UI.RIGHT)
 	else:
 		draw_style_box(UI.box(Color("faf1dc"), Color("16695e88"), 9, 1), gate_rect)
 		Ink.pill(self, Rect2(924, gate_rect.position.y + 11.0, 74, 24), "已解锁", MINT, 14)
-		var craft_tag := "强化条件已满足"
+		var craft_tag := ""
 		var craft_col := FOG
 		if Game.s.world.get("continent", {}).has("relief") and Catalog.GEAR.has(id):
 			var idx := clampi(lv - 1, 0, Catalog.GEAR[id][2].size() - 1)
@@ -1143,17 +1139,18 @@ func _draw_growth_and_unlock(id: String, lv: int, cost: Dictionary, lock_reason:
 				var adepth: int = Assay.LOW[clampi(idx, 0, Assay.LOW.size() - 1)]
 				craft_tag = "采矿样 ×%d (%dm+) 省料" % [lv, Game.depth_meters(adepth)]
 				craft_col = GOLD
-		_txt(Vector2(1006, gate_rect.position.y + 28.0), craft_tag, 14, craft_col, 278, UI.RIGHT)
+		if not craft_tag.is_empty():
+			_txt(Vector2(1006, gate_rect.position.y + 28.0), craft_tag, 14, craft_col, 278, UI.RIGHT)
 		var foot := ""
 		var foot_col := FOG
 		if can_up:
-			foot = "材料齐备，可强化（F）。"
+			foot = "材料齐备"
 			foot_col = MINT
 		elif underground:
-			foot = "当前位于井下，返回地表飞船旁后即可执行装备强化。"
+			foot = "返回地表后可强化"
 			foot_col = FOG
 		else:
-			foot = "当前缺少：" + Game.cost_text(cost, true)
+			foot = "缺少：" + Game.cost_text(cost, true)
 			foot_col = PINK
 		_draw_wrapped(Vector2(924, gate_rect.position.y + 56.0), foot, 14, foot_col, 360, 2, 20.0)
 

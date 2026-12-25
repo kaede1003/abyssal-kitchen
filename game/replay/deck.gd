@@ -39,6 +39,13 @@ var _was_processing:=false
 var _quit_at_end:=false
 var _verify:=false
 var _jump_pending:=-1
+var _seek_target:=-1
+var _seek_was_paused:=false
+
+
+func mark_encounter(kind:String,label:String,dedupe_key:String="")->bool:
+	if not recording or not recorder:return false
+	return recorder.mark(kind,label,dedupe_key)
 
 
 func setup(owner_game)->void:
@@ -217,6 +224,9 @@ func _input(e:InputEvent)->void:
 				KEY_R:jump(0)
 				KEY_LEFT:jump(index-1)
 				KEY_RIGHT:jump(index+1)
+				KEY_M:
+					if is_instance_valid(panel) and is_instance_valid(panel.transport):
+						panel.transport.jump_next_marker()
 				KEY_EQUAL,KEY_PLUS,KEY_KP_ADD:set_speed(SPEEDS[mini(SPEEDS.find(speed)+1,SPEEDS.size()-1)])
 				KEY_MINUS,KEY_KP_SUBTRACT:set_speed(SPEEDS[maxi(SPEEDS.find(speed)-1,0)])
 		if e is InputEventMouse and panel.owns_pointer(e.position):return
@@ -296,6 +306,7 @@ func _load(part:Dictionary,i:int)->void:
 	paused=false
 	finished=false
 	_jump_pending=-1
+	_seek_target=-1
 	pointer=Vector2.INF
 	_point_age=0.
 	queue_redraw()
@@ -327,12 +338,39 @@ func jump(i:int)->void:
 	_load(part,i)
 
 
+func jump_to_tick(part_idx:int,target_tick:int)->void:
+	if not playing or part_idx<0 or part_idx>=info.parts.size():return
+	var keep_paused:=paused
+	jump(part_idx)
+	if not playing or index!=part_idx:return
+	var goal:=clampi(target_tick,0,maxi(0,int(_part.ticks)-1))
+	if goal<=0:
+		paused=keep_paused
+		get_tree().paused=paused
+		panel.refresh()
+		return
+	if goal<=1200:
+		while playing and not finished and _jump_pending<0 and frame<goal:
+			_step()
+		if playing and not finished:
+			paused=keep_paused
+			get_tree().paused=paused
+		panel.refresh()
+	else:
+		_seek_target=goal
+		_seek_was_paused=keep_paused
+		paused=false
+		get_tree().paused=false
+		panel.refresh()
+
+
 func set_speed(x:float)->void:
 	if x in SPEEDS:speed=x
 	panel.refresh()
 
 
 func toggle_pause()->void:
+	_seek_target=-1
 	if finished:jump(0)
 	else:paused=not paused
 	get_tree().paused=paused
@@ -348,6 +386,7 @@ func stop_playback(reopen:=true)->void:
 	get_tree().paused=false
 	finished=false
 	_jump_pending=-1
+	_seek_target=-1
 	reader.close()
 	_part={}
 	info={}
@@ -468,6 +507,7 @@ func _fail(reason:String)->void:
 	paused=true
 	get_tree().paused=true
 	finished=true
+	_seek_target=-1
 	if _quit_at_end:
 		push_error(reason)
 		get_tree().quit(2)
@@ -478,6 +518,18 @@ func _process(dt:float)->void:
 	if _point_age>0.:
 		if not paused:_point_age=maxf(0.,_point_age-dt)
 		queue_redraw()
+	if _seek_target>=0:
+		var budget:=600
+		while budget>0 and playing and not finished and _jump_pending<0 and frame<_seek_target:
+			_step()
+			budget-=1
+		if frame>=_seek_target or finished or _jump_pending>=0 or not playing:
+			_seek_target=-1
+			if playing and not finished:
+				paused=_seek_was_paused
+				get_tree().paused=paused
+		panel.refresh()
+		return
 	if not paused:
 		if _jump_pending>=0:
 			jump(_jump_pending)

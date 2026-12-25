@@ -22,6 +22,22 @@ const FreeGuard = preload("res://game/world/free_guard.gd")
 const BeastArt = preload("res://game/world/dive_beast_art.gd")
 const Ecology = preload("res://game/world/dive_ecology.gd")
 const MidBosses = preload("res://game/world/stratum_midbosses.gd")
+const MonsterLive2D = preload("res://game/art/monster_live2d.gd")
+const MOB_FOOT_Y := 7.01
+const BODY_WIDTH_RATIO := {
+	"crab": 0.56,
+	"mole": 0.50,
+	"golem": 0.50,
+	"hound": 0.52,
+	"slime": 0.46,
+	"bat": 0.54,
+	"moth": 0.54,
+	"gecko": 0.52,
+	"tortoise": 0.62,
+	"jelly": 0.48,
+	"chronomoth": 0.56,
+	"arachnid": 0.58,
+}
 const STATS := {
 	# Name, health, damage, move speed, strike range, reach to aggro, charge.
 	"crab":  ["岩蟹", 24, 13, 48.0, 30.0, 124.0, 0.40],
@@ -309,6 +325,36 @@ func add(kind: String, cell: Vector2i) -> Dictionary:
 	return m
 
 
+func hitbox(m: Dictionary) -> Dictionary:
+	var kind := str(m.get("kind", ""))
+	if kind == "boss":
+		var r := BOSS_RADIUS
+		var center := Vector2(m.p)
+		return {
+			"center": center,
+			"rect": Rect2(center - Vector2(r, BOSS_HALF_HEIGHT), Vector2(r * 2.0, BOSS_HALF_HEIGHT * 2.0)),
+			"rx": r,
+			"ry": BOSS_HALF_HEIGHT,
+			"r": maxf(r, BOSS_HALF_HEIGHT),
+		}
+	var is_elite := int(m.get("elite", 0)) > 0
+	var tier := int(m.get("tier", 0))
+	var is_rare := bool(m.has("pack_id"))
+	var vis_h := MonsterLive2D.world_height(kind, is_elite, 1.0, tier, is_rare)
+	var feet_y: float = float(m.p.y) + 7.0
+	var w_ratio := float(BODY_WIDTH_RATIO.get(kind, 0.46))
+	var rx := maxf(12.0, vis_h * w_ratio)
+	var ry := maxf(12.0, vis_h * 0.50)
+	var center := Vector2(float(m.p.x), feet_y - vis_h * 0.48)
+	return {
+		"center": center,
+		"rect": Rect2(center - Vector2(rx, ry), Vector2(rx * 2.0, ry * 2.0)),
+		"rx": rx,
+		"ry": ry,
+		"r": maxf(rx, ry),
+	}
+
+
 func _visible(origin: Vector2, target: Vector2) -> bool:
 	return dive.rope.clear(origin, target, SENSOR)
 
@@ -319,7 +365,7 @@ func _target_visible(m: Dictionary, center: Vector2, origin := Vector2.INF) -> b
 	return _target_exposed(m,center) and _visible(origin if origin.is_finite() else dive.actor,center)
 
 
-func _target_exposed(m: Dictionary, center: Vector2) -> bool:
+func _point_exposed(m: Dictionary, center: Vector2) -> bool:
 	if not center.is_finite() or m.hp<=0:
 		return false
 	var cell:Vector2i=dive.tile_at(center)
@@ -338,6 +384,14 @@ func _target_exposed(m: Dictionary, center: Vector2) -> bool:
 	return true
 
 
+func _target_exposed(m: Dictionary, center: Vector2) -> bool:
+	if _point_exposed(m, center):
+		return true
+	if m.kind != "boss" and not m.has("hunt") and not center.is_equal_approx(m.p):
+		return _point_exposed(m, m.p)
+	return false
+
+
 func _targets(m: Dictionary, ranged: bool, direct:=true) -> Array[Vector3]:
 	var valid: Array[Vector3]=[]
 	if m.has("hunt"):return dens.target_parts(m)
@@ -345,7 +399,8 @@ func _targets(m: Dictionary, ranged: bool, direct:=true) -> Array[Vector3]:
 	if MidBosses.is_midboss(m):
 		return midbosses.targets(self, m)
 	if m.kind != "boss":
-		valid.append(Vector3(m.p.x,m.p.y-4.0,12.0) if m.get("elite",0) else Vector3(m.p.x,m.p.y,8.0))
+		var hb := hitbox(m)
+		valid.append(Vector3(hb.center.x, hb.center.y, hb.r))
 		return valid
 	if not m.has("field_boss") and not _inside(): return valid
 	var driver = free_guard.body if m.has("field_boss") else wyrm
@@ -385,14 +440,24 @@ func _preferred_targets(m: Dictionary, ranged: bool) -> Array[Vector3]:
 
 func _closest_body(m:Dictionary,p:Vector2,radius:float) -> Vector2:
 	if not m.has("hunt") and not MidBosses.is_midboss(m) and (m.kind!="boss" or not m.has("plates")):
-		if p.distance_squared_to(m.p)<=radius*radius and _visible(p,m.p):return m.p
+		if m.kind != "boss":
+			var hb := hitbox(m)
+			var c: Vector2 = hb.center
+			var r: float = float(hb.r)
+			if p.distance_to(c) - r <= radius:
+				if _visible(p, c):
+					return c
+				if _visible(p, m.p):
+					return m.p
+		elif p.distance_squared_to(m.p)<=radius*radius and _visible(p,m.p):
+			return m.p
 		return Vector2.INF
 	var nearest:=Vector2.INF
 	var best:=INF
 	for circle in _targets(m,true):
 		var spot:=Vector2(circle.x,circle.y)
 		var gap:=p.distance_to(spot)-circle.z
-		if gap<best and gap<=radius and _visible(p,spot):
+		if gap<best and gap<=radius and (_visible(p,spot) or (m.kind != "boss" and not m.has("hunt") and _visible(p, m.p))):
 			nearest=spot
 			best=gap
 	return nearest
@@ -405,12 +470,15 @@ func assist(fallback: Vector2) -> Vector2:
 	var reach: float = stats.reach
 	var best := reach + BOSS_RADIUS
 	for m in mobs:
-		var broad:float=reach+(34.0 if MidBosses.is_midboss(m) else (32.0 if m.has("hunt") else 16.0 if m.get("elite",0) else 8.0))
-		if m.kind != "boss" and dive.actor.distance_squared_to(m.p) > broad*broad:
+		var hb: Dictionary = hitbox(m) if (m.kind != "boss" and not m.has("hunt")) else {}
+		var broad: float = reach + (32.0 if m.has("hunt") else float(hb.get("r", 8.0)) + 16.0)
+		var ref_p: Vector2 = hb.get("center", m.p)
+		if m.kind != "boss" and dive.actor.distance_squared_to(ref_p) > broad*broad:
 			continue
 		for point in _preferred_targets(m,ranged):
 			var p := Vector2(point.x, point.y)
-			if m.kind!="boss" and not _target_visible(m,p):continue
+			if m.kind!="boss" and not (_target_visible(m,p) or (not m.has("hunt") and _target_visible(m, m.p))):
+				continue
 			var delta: Vector2 = p - dive.actor
 			var distance := delta.length()
 			if distance <= best and distance <= reach + point.z:
@@ -744,7 +812,11 @@ func _defeat(m: Dictionary, source:=Vector2.INF, crush:=false) -> void:
 		var id:String=Native.SPECIES[m.kind]
 		Game.s.world.life.taken[id]=true
 		Game.observe(id)
-	dive.award(LOOT[m.kind], 1, rest)
+	var loot_id: String = LOOT[m.kind]
+	if not crush and m.kind != "boss" and not (m.kind in Native.KINDS) and dive.has_method("spawn_drop"):
+		dive.spawn_drop(loot_id, 1, rest, Color(dive.ORE_COLORS.get(loot_id, "ffd97d")))
+	else:
+		dive.award(loot_id, 1, rest)
 
 
 func tick(dt: float) -> void:
@@ -791,7 +863,7 @@ func tick(dt: float) -> void:
 			# A cleared den stays quiet on later days. Projectiles can
 			# deliberately wake its occupant without a forced corridor fight.
 			m.state="idle"
-			if _free(m.p+Vector2.DOWN): _move(m,Vector2.ZERO,dt)
+			if _free(m.p+Vector2.DOWN) and not _has_bridge_floor(m.p, 1.5): _move(m,Vector2.ZERO,dt)
 			continue
 		var visible: bool = (distance < notice * (1.60 if m.wake else 1.0)
 			and _visible(m.p, dive.actor))
@@ -862,7 +934,13 @@ func tick(dt: float) -> void:
 		if not boss:
 			Hunt.remember(self,m,visible,dt)
 			if m.state=="strike" and m.pattern in Hunt.LEAPS:
+				var prev_p: Vector2 = m.p
 				Hunt.step(self,m,dt)
+				if m.kind != "bat" and m.p.y > prev_p.y:
+					var cap_drop := _bridge_drop(prev_p, m.p.y - prev_p.y)
+					if cap_drop < (m.p.y - prev_p.y) - 0.0001:
+						m.p.y = prev_p.y + cap_drop
+						m.ground = true
 				continue
 		if visible:
 			if not m.wake and m.elite:
@@ -1041,6 +1119,53 @@ func _free(p: Vector2) -> bool:
 		or dive.cave.solid(a.x, b.y) or dive.cave.solid(b.x, a.y))
 
 
+func _bridge_drop(p: Vector2, drop: float) -> float:
+	if dive == null or drop <= 0.0:
+		return drop
+	var best := drop
+	var foot_y := p.y + MOB_FOOT_Y
+	# 1. Locked depth safety-grate bridge at field_kit.cap * TILE (never warp monsters below cap)
+	if "field_kit" in dive and dive.field_kit != null and dive.cave != null:
+		var kit = dive.field_kit
+		var combat_empty: bool = (not ("combat_tuning" in dive)) or dive.combat_tuning.is_empty()
+		if int(kit.cap) < int(dive.cave.depth) and combat_empty:
+			var cap_y := float(kit.cap) * 20.0
+			if foot_y <= cap_y + 2.0:
+				var gap := maxf(0.0, cap_y - foot_y)
+				if gap < best:
+					best = gap
+	# 2. One-way world bridges, decks, and buoyant platforms via rail()
+	if "rope" in dive and dive.rope != null:
+		var saved_center: Vector2 = dive.rope.center
+		var player_foot_y := 9.0
+		var dscript: Variant = dive.get_script()
+		if dscript != null and dscript.get_script_constant_map().has("FOOT"):
+			player_foot_y = float(dive.FOOT.y)
+		dive.rope.center = Vector2(p.x, foot_y - player_foot_y)
+		var r := best
+		if "mechanisms" in dive and dive.mechanisms != null:
+			r = clampf(float(dive.mechanisms.rail(dive, r)), 0.0, r)
+		if "lifeboat" in dive and dive.lifeboat != null:
+			r = clampf(float(dive.lifeboat.rail(dive, r)), 0.0, r)
+		if "depth_events" in dive and dive.depth_events != null:
+			r = clampf(float(dive.depth_events.rail(dive, r)), 0.0, r)
+		if "saga" in dive and dive.saga != null:
+			r = clampf(float(dive.saga.rail(dive, r)), 0.0, r)
+		if "wilds" in dive and dive.wilds != null:
+			r = clampf(float(dive.wilds.rail(dive, r)), 0.0, r)
+		if "reef" in dive and dive.reef != null:
+			r = clampf(float(dive.reef.rail(dive, r)), 0.0, r)
+		if "convoy" in dive and dive.convoy != null:
+			r = clampf(float(dive.convoy.rail(dive, r)), 0.0, r)
+		dive.rope.center = saved_center
+		best = minf(best, r)
+	return best
+
+
+func _has_bridge_floor(p: Vector2, probe: float = 2.0) -> bool:
+	return _bridge_drop(p, probe) < probe - 0.001
+
+
 func _move(m: Dictionary, to_player: Vector2, dt: float) -> void:
 	var speed: float = 25.0 if m.state == "warm" else (STATS[m.kind][3] if m.state == "walk" else 0.0)
 	if m.kind == "golem" and m.state == "walk" and dive.cave.fluid_at(m.p + Vector2(0, 5.5)) == "lava":
@@ -1048,6 +1173,13 @@ func _move(m: Dictionary, to_player: Vector2, dt: float) -> void:
 		m.state = "idle"
 	var flying: bool = m.kind == "bat" and m.state not in ["soaked", "stun"]
 	var thrust:=Hunt.speed(self,m,to_player,speed)
+	# Hunt.speed halts over >=5-tile open pits because it only checks cave.solid().
+	# When a safety-grate or one-way bridge spans the pit ahead, allow ground patrol across it!
+	if not flying and m.ground and speed > 0.0 and absf(thrust.x) <= 0.001 and m.kind in ["crab", "mole", "golem"] and absf(to_player.x) > 1.0:
+		var dir_x := signf(to_player.x)
+		var ahead: Vector2 = Vector2(m.p) + Vector2(dir_x * 10.0, 0.0)
+		if _has_bridge_floor(ahead, 4.0) and (m.kind == "golem" or dive.cave.fluid_at(ahead + Vector2(0.0, 11.0)) != "lava"):
+			thrust.x = dir_x * speed * float(m.speed_scale)
 	if m.state=="warm":thrust.x=m.facing*speed
 	m.vel.x = move_toward(m.vel.x, thrust.x, 340.0 * dt)
 	if flying:
@@ -1061,10 +1193,16 @@ func _move(m: Dictionary, to_player: Vector2, dt: float) -> void:
 		m.p = x_next
 	elif m.kind != "bat" and m.ground and speed > 0.0:
 		m.vel.y = -124.0
-	var y_next: Vector2 = m.p + Vector2(0, m.vel.y * dt)
+	var dy: float = m.vel.y * dt
+	var step_y: float = _bridge_drop(m.p, dy) if (not flying and dy > 0.0) else dy
+	var on_bridge: bool = (not flying and dy > 0.0 and step_y < dy - 0.0001)
+	var y_next: Vector2 = m.p + Vector2(0, step_y)
 	m.ground = false
 	if _free(y_next):
 		m.p = y_next
+		if on_bridge:
+			m.ground = true
+			m.vel.y = 0.0
 	else:
 		m.ground = m.vel.y > 0
 		m.vel.y = 0.0

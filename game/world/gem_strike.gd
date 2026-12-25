@@ -38,6 +38,18 @@ static func _proc(f, m: Dictionary, p: Vector2, damage: int, contact_origin := V
 	return old - int(m.hp)
 
 
+static func _mob_center(f, m: Dictionary) -> Vector2:
+	if f.has_method("hitbox") and m.kind != "boss" and not m.has("hunt"):
+		return Vector2(f.hitbox(m).center)
+	return Vector2(m.p)
+
+
+static func _mob_radius(f, m: Dictionary) -> float:
+	if f.has_method("hitbox") and m.kind != "boss" and not m.has("hunt"):
+		return float(f.hitbox(m).r)
+	return 0.0
+
+
 static func _nearest_other(f, anchor: Vector2, touched: Array, max_gap: float, axis := Vector2.ZERO, rift_cone := false) -> Dictionary:
 	var best := INF
 	var found: Dictionary = {}
@@ -46,14 +58,15 @@ static func _nearest_other(f, anchor: Vector2, touched: Array, max_gap: float, a
 			continue
 		if f.boss_active and not other.has("familiar"):
 			continue
-		var target: Vector2 = other.p
+		var target := _mob_center(f, other)
+		var rad := _mob_radius(f, other)
 		var delta := target - anchor
-		var gap := delta.length()
+		var gap := maxf(0.0, delta.length() - rad)
 		if gap > best or gap > max_gap:
 			continue
-		if rift_cone and (delta.dot(axis) <= 0.0 or absf(delta.cross(axis)) > 8.0):
+		if rift_cone and (delta.dot(axis) <= 0.0 or absf(delta.cross(axis)) > maxf(8.0, rad)):
 			continue
-		if not f._target_visible(other, target, anchor):
+		if not (f._target_visible(other, target, anchor) or f._target_visible(other, other.p, anchor)):
 			continue
 		found = other
 		best = gap
@@ -169,15 +182,19 @@ static func resolve(f, gun: Dictionary, confirmed: Array) -> void:
 							break
 					if killed:
 						for other in f.mobs:
-							if other.hp > 0 and other != mob and other.p.distance_to(source) <= 78.0:
-								total_loss += _proc(f, other, other.p, roundi(base_power * 0.72))
-								rays.append_array([source, other.p])
+							if other.hp > 0 and other != mob:
+								var oc := _mob_center(f, other)
+								if oc.distance_to(source) <= 78.0 + _mob_radius(f, other):
+									total_loss += _proc(f, other, oc, roundi(base_power * 0.72))
+									rays.append_array([source, oc])
 						d.view.ring(flash, col, 48, 0.32)
 				"expire_nova", "bounce_ring":
 					for other in f.mobs:
-						if other.hp > 0 and other != mob and other.p.distance_to(source) <= 52.0:
-							total_loss += _proc(f, other, other.p, roundi(base_power * 0.34))
-							rays.append_array([source, other.p])
+						if other.hp > 0 and other != mob:
+							var oc := _mob_center(f, other)
+							if oc.distance_to(source) <= 52.0 + _mob_radius(f, other):
+								total_loss += _proc(f, other, oc, roundi(base_power * 0.34))
+								rays.append_array([source, oc])
 					d.view.ring(flash, col, 30, 0.24)
 
 				# --- Elemental & Status Effects ---
@@ -189,8 +206,9 @@ static func resolve(f, gun: Dictionary, confirmed: Array) -> void:
 						if nxt.is_empty():
 							break
 						touched.append(nxt)
-						total_loss += _proc(f, nxt, nxt.p, roundi(base_power * mult))
-						rays.append_array([source, nxt.p])
+						var nc := _mob_center(f, nxt)
+						total_loss += _proc(f, nxt, nc, roundi(base_power * mult))
+						rays.append_array([source, nc])
 					d.view.quake(1.2)
 				"frost", "shatter_ice":
 					total_loss += _proc(f, mob, source, roundi(base_power * (0.48 if gid == "shatter_ice" and mob.cool > 0.35 else 0.28)))
@@ -202,8 +220,9 @@ static func resolve(f, gun: Dictionary, confirmed: Array) -> void:
 							if nxt.is_empty():
 								break
 							touched.append(nxt)
-							total_loss += _proc(f, nxt, nxt.p, roundi(base_power * 0.35))
-							rays.append_array([source, nxt.p])
+							var nc := _mob_center(f, nxt)
+							total_loss += _proc(f, nxt, nc, roundi(base_power * 0.35))
+							rays.append_array([source, nc])
 				"storm", "static_cage":
 					var anchor := source
 					total_loss += _proc(f, mob, source, roundi(base_power * 0.16))
@@ -212,20 +231,25 @@ static func resolve(f, gun: Dictionary, confirmed: Array) -> void:
 						if nxt.is_empty():
 							break
 						touched.append(nxt)
-						total_loss += _proc(f, nxt, nxt.p, roundi(base_power * rate))
-						rays.append_array([anchor, nxt.p])
-						anchor = nxt.p
+						var nc := _mob_center(f, nxt)
+						total_loss += _proc(f, nxt, nc, roundi(base_power * rate))
+						rays.append_array([anchor, nc])
+						anchor = nc
 				"venom_beryl", "spore_jade":
 					total_loss += _proc(f, mob, source, roundi(base_power * 0.34))
 					for other in f.mobs:
-						if other.hp > 0 and other != mob and other.p.distance_to(source) <= 44.0:
-							total_loss += _proc(f, other, other.p, roundi(base_power * 0.22))
+						if other.hp > 0 and other != mob:
+							var oc := _mob_center(f, other)
+							if oc.distance_to(source) <= 44.0 + _mob_radius(f, other):
+								total_loss += _proc(f, other, oc, roundi(base_power * 0.22))
 				"gravity_onyx":
 					total_loss += _proc(f, mob, source, roundi(base_power * 0.22))
 					for other in f.mobs:
-						if other.hp > 0 and other.kind != "boss" and other.p.distance_to(source) <= 92.0:
-							other.p = other.p.lerp(source, 0.42)
-							rays.append_array([other.p, source])
+						if other.hp > 0 and other.kind != "boss":
+							var oc := _mob_center(f, other)
+							if oc.distance_to(source) <= 92.0 + _mob_radius(f, other):
+								other.p = other.p.lerp(source, 0.42)
+								rays.append_array([_mob_center(f, other), source])
 					d.view.ring(flash, col, 44, 0.30)
 				"quake_topaz":
 					total_loss += _proc(f, mob, source, roundi(base_power * 0.28))
@@ -236,7 +260,7 @@ static func resolve(f, gun: Dictionary, confirmed: Array) -> void:
 				"solar_flare":
 					total_loss += _proc(f, mob, source, roundi(base_power * 0.20))
 					for other in f.mobs:
-						if other.hp > 0 and other.kind != "boss" and other.p.distance_to(source) <= 74.0:
+						if other.hp > 0 and other.kind != "boss" and _mob_center(f, other).distance_to(source) <= 74.0 + _mob_radius(f, other):
 							other.cool = maxf(other.cool, minf(2.2, other.cool + 0.45))
 					d.view.ring(flash, col, 52, 0.28)
 				"plasma_core", "abyss_curse":
@@ -247,16 +271,18 @@ static func resolve(f, gun: Dictionary, confirmed: Array) -> void:
 						if nxt.is_empty():
 							break
 						touched.append(nxt)
-						total_loss += _proc(f, nxt, nxt.p, roundi(base_power * 0.44))
-						rays.append_array([source, nxt.p])
+						var nc := _mob_center(f, nxt)
+						total_loss += _proc(f, nxt, nc, roundi(base_power * 0.44))
+						rays.append_array([source, nc])
 				"rift":
 					if primary_hit.before < 0.55 * mob.total:
 						total_loss += _proc(f, mob, source, roundi(base_power * 0.52))
 					var nxt := _nearest_other(f, source, touched, 92.0, axis, true)
 					if not nxt.is_empty():
 						touched.append(nxt)
-						total_loss += _proc(f, nxt, nxt.p, roundi(base_power * 0.75))
-						rays.append_array([source, nxt.p])
+						var nc := _mob_center(f, nxt)
+						total_loss += _proc(f, nxt, nc, roundi(base_power * 0.75))
+						rays.append_array([source, nc])
 
 				# --- Summons, Utility & Abyssal Chef Economy ---
 				"drone_core":
@@ -264,15 +290,17 @@ static func resolve(f, gun: Dictionary, confirmed: Array) -> void:
 						var nxt := _nearest_other(f, d.actor, touched, 145.0)
 						if nxt.is_empty():
 							nxt = mob
-						total_loss += _proc(f, nxt, nxt.p, roundi(base_power * 0.34))
-						rays.append_array([d.actor + Vector2(0, -18), nxt.p])
+						var nc := _mob_center(f, nxt)
+						total_loss += _proc(f, nxt, nc, roundi(base_power * 0.34))
+						rays.append_array([d.actor + Vector2(0, -18), nc])
 				"firefly_lantern":
 					for _k in 3:
 						var nxt := _nearest_other(f, source, touched, 120.0)
 						if nxt.is_empty():
 							nxt = mob
-						total_loss += _proc(f, nxt, nxt.p, roundi(base_power * 0.22))
-						rays.append_array([d.actor + Vector2(0, -10), nxt.p])
+						var nc := _mob_center(f, nxt)
+						total_loss += _proc(f, nxt, nc, roundi(base_power * 0.22))
+						rays.append_array([d.actor + Vector2(0, -10), nc])
 				"vine":
 					if d.siphon_timer <= 0.0 and d.hp > 0.0 and d.hp < d.hp_max:
 						var heal := maxf(2.5, gun.heal * 1.2)
@@ -319,7 +347,7 @@ static func resolve(f, gun: Dictionary, confirmed: Array) -> void:
 					d.view.ring(flash, col, 64, 0.40)
 				"chrono_glass":
 					for other in f.mobs:
-						if other.hp > 0 and other.kind != "boss" and other.p.distance_to(source) <= 110.0:
+						if other.hp > 0 and other.kind != "boss" and _mob_center(f, other).distance_to(source) <= 110.0 + _mob_radius(f, other):
 							other.cool = maxf(other.cool, minf(2.8, other.cool + 0.55))
 					d.view.ring(flash, col, 64, 0.36)
 				"holo_decoy":
@@ -329,8 +357,10 @@ static func resolve(f, gun: Dictionary, confirmed: Array) -> void:
 					total_loss += _proc(f, mob, source, roundi(base_power * 0.72))
 					rays.append_array([source + Vector2(-28, -92), source])
 					for other in f.mobs:
-						if other.hp > 0 and other != mob and other.p.distance_to(source) <= 58.0:
-							total_loss += _proc(f, other, other.p, roundi(base_power * 0.45))
+						if other.hp > 0 and other != mob:
+							var oc := _mob_center(f, other)
+							if oc.distance_to(source) <= 58.0 + _mob_radius(f, other):
+								total_loss += _proc(f, other, oc, roundi(base_power * 0.45))
 					d.view.burst(flash, col, 14, 52)
 					d.view.quake(2.4)
 				"heal_spore":
@@ -388,7 +418,7 @@ static func _resolve_legacy(f, gun: Dictionary, confirmed: Array, pair: Array, s
 				var next := _nearest_other(f, anchor, touched, float({"ember": 40, "storm": 72, "rift": 80}[id]), axis, id == "rift")
 				if next.is_empty():
 					break
-				var at: Vector2 = next.p
+				var at: Vector2 = _mob_center(f, next)
 				var extra := _proc(f, next, at, roundi(scale * rate))
 				touched.append(next)
 				if extra > 0:

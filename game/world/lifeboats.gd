@@ -261,10 +261,71 @@ func on_shot(d,direction:Vector2)->void:
 	if phase==3:_rescue(d)
 
 
+const TEX_POD_BACK := "res://game/art/v37/props/lifeboat_pod_back.png"
+const TEX_POD_GLASS := "res://game/art/v37/props/lifeboat_pod_glass.png"
+const TEX_BEACON := "res://game/art/v37/props/lifeboat_beacon.png"
+const TEX_CHEVRON := "res://game/art/v37/props/lifeboat_chevron.png"
+const TEX_SOFT_GLOW := "res://game/art/v23/vfx/soft_glow.png"
+const TEX_LOOT_GLOW := "res://game/art/v23/vfx/vfx_loot_orb_glow.png"
+const TEX_SHOCK_RING := "res://game/art/v23/vfx/vfx_shockwave_ring.png"
+const TEX_STARBURST := "res://game/art/v23/vfx/vfx_impact_starburst.png"
+const TEX_JAMMER_NODE := "res://game/art/v23/vfx/boss_reactor_node_lit.png"
+const TEX_BEAM_SEG := "res://game/art/v23/mechanisms/s3_beam_seg.png"
+static var _tex_cache: Dictionary = {}
+
+
+static func _tex(path: String) -> Texture2D:
+	if _tex_cache.has(path):
+		return _tex_cache[path]
+	var loaded: Texture2D = null
+	if ResourceLoader.exists(path, "Texture2D") and (OS.has_feature("standalone") or FileAccess.file_exists(path + ".import")):
+		var res = load(path)
+		if res is Texture2D:
+			loaded = res
+	if loaded == null:
+		var abs_path := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			var img := Image.load_from_file(abs_path)
+			if img != null and not img.is_empty():
+				loaded = ImageTexture.create_from_image(img)
+	_tex_cache[path] = loaded
+	return loaded
+
+
+static func _draw_tex(c: CanvasItem, path: String, center: Vector2, height: float, tint := Color.WHITE, rot := 0.0, base_anchor := false) -> void:
+	var tex := _tex(path)
+	if tex == null or height <= 0.1 or tint.a <= 0.005:
+		return
+	var w := height * float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+	var top_y := -height if base_anchor else -height * 0.5
+	if absf(rot) <= 0.001:
+		c.draw_texture_rect(tex, Rect2(center.x - w * 0.5, center.y + top_y, w, height), false, tint)
+	else:
+		c.draw_set_transform(center, rot, Vector2.ONE)
+		c.draw_texture_rect(tex, Rect2(-w * 0.5, top_y, w, height), false, tint)
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+static func _draw_beam(c: CanvasItem, a: Vector2, b: Vector2, thickness: float, tint: Color) -> void:
+	var tex := _tex(TEX_BEAM_SEG)
+	if tex == null or tint.a <= 0.005:
+		return
+	var delta := b - a
+	var dist := delta.length()
+	var sz := tex.get_size()
+	if dist < 1.0 or sz.x <= 0.0 or sz.y <= 0.0:
+		return
+	var mid := (a + b) * 0.5
+	c.draw_set_transform_matrix(Transform2D(delta.angle(), Vector2(dist / sz.x, thickness / sz.y), 0.0, mid))
+	c.draw_texture_rect(tex, Rect2(-sz * 0.5, sz), false, tint)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
 func paint(d,c:CanvasItem,cam:Vector2,t:float)->void:
 	if index<0:return
 	var p:Vector2=(anchor-cam).round()
 	var tint:Color=COLORS[index]
+	var pulse := 0.5 + 0.5 * sin(t * 3.4)
 	if loom and phase:
 		loom.deck(d,c,cam,t,tint)
 		loom.pointer(c,d.actor-cam,t,signal_view(d),tint)
@@ -274,42 +335,56 @@ func paint(d,c:CanvasItem,cam:Vector2,t:float)->void:
 			var pos:=(head-cam).round()
 			var live:=phase>j+1
 			var lamp:=Color("62ffe1") if live else Color("ffb46a")
-			c.draw_rect(Rect2(pos+Vector2(-7,5),Vector2(14,5)),Loom.EDGE)
-			c.draw_rect(Rect2(pos+Vector2(-5,6),Vector2(10,2)),tint)
-			c.draw_line(pos+Vector2(0,6),pos+Vector2(0,-7),Loom.EDGE,5.)
-			c.draw_line(pos+Vector2(0,6),pos+Vector2(0,-7),lamp,1.)
-			for side in [-1,1]:
-				var a:=PI if side==-1 else 0.
-				for band in 2:
-					c.draw_arc(pos+Vector2(0,-5),5.+band*3.,a-.72,a+.72,6,lamp,1.3)
-			c.draw_circle(pos+Vector2(0,-5),2.,lamp)
+			var base_pt := pos + Vector2(0.0, 10.5)
+			var orb_pt := pos + Vector2(0.0, -10.5)
+			_draw_tex(c, TEX_SOFT_GLOW, orb_pt, 30.0 + 4.0 * pulse, Color(lamp.r, lamp.g, lamp.b, 0.24 + 0.10 * pulse))
+			_draw_tex(c, TEX_BEACON, base_pt, 26.0, Color.WHITE if live else Color("fff0dc"), 0.0, true)
+			_draw_tex(c, TEX_LOOT_GLOW, orb_pt, 12.0 + 3.5 * pulse, Color(lamp.r, lamp.g, lamp.b, 0.85))
+			for wave in 2:
+				var u := fposmod(t * 0.85 + float(wave) * 0.5, 1.0)
+				var wave_a := sin(u * PI) * (0.62 if live else 0.44)
+				_draw_tex(c, TEX_SHOCK_RING, orb_pt, 8.0 + u * 18.0, Color(lamp.r, lamp.g, lamp.b, wave_a), t * (1.2 if wave == 0 else -1.0))
 	elif not Rect2(-72,-72,624,414).has_point(p):return
 	if _seen(d,anchor):
-		var ink:=Color("122134")
-		c.draw_circle(p,24,Color(tint,.10))
-		c.draw_rect(Rect2(p-Vector2(11,14),Vector2(22,28)),ink)
-		c.draw_rect(Rect2(p-Vector2(9,16),Vector2(18,32)),ink)
-		c.draw_rect(Rect2(p-Vector2(8,12),Vector2(16,22)),tint.darkened(.65))
-		for side in [-1,1]:
-			var edge:=p+Vector2(-11 if side==-1 else 8,-11)
-			c.draw_rect(Rect2(edge,Vector2(3,23)),Color("b0613a"))
-			c.draw_rect(Rect2(edge,Vector2(2,18)),Color("ffcb7a"))
-			for y in [0,18]:c.draw_rect(Rect2(edge+Vector2(0,y),Vector2(3,3)),tint)
-		if not returning:Cast.guest(c,p+Vector2(0,8),t,FACES[index],1,"idle",.76)
-		c.draw_rect(Rect2(p+Vector2(-6,12),Vector2(12,2)),tint)
+		var pod_bottom := p + Vector2(0.0, 12.0)
+		var pod_h := 46.0
+		var chamber_mid := p + Vector2(0.0, -8.5)
+		# Soft ambient cryo-field halo behind the commercial stasis pod
+		_draw_tex(c, TEX_SOFT_GLOW, chamber_mid, 64.0 + 6.0 * pulse, Color(tint.r, tint.g, tint.b, 0.18 + 0.06 * pulse))
+		_draw_tex(c, TEX_LOOT_GLOW, chamber_mid, 28.0, Color(tint.r, tint.g, tint.b, 0.20 + 0.06 * pulse))
+		# Layer 1: riveted brass-and-slate cryo-stasis pod backing chamber
+		_draw_tex(c, TEX_POD_BACK, pod_bottom, pod_h, Color.WHITE, 0.0, true)
+		# Layer 2: rescued traveler standing cleanly inside the illuminated chamber
 		if not returning:
-			c.draw_line(p+Vector2(-3,-22),p+Vector2(0,-19+sin(t*4)),tint,1.6)
-			c.draw_line(p+Vector2(3,-22),p+Vector2(0,-19+sin(t*4)),tint,1.6)
+			var hover_y := sin(t * 3.0) * 1.1 if FACES[index] == "jelly" else 0.0
+			Cast.guest(c, p + Vector2(0.0, 4.5 + hover_y), t, FACES[index], 1, "idle", 0.76)
+		# Layer 3: translucent curved frosted armored glass dome + brass clamp latches + status LEDs
+		_draw_tex(c, TEX_POD_GLASS, pod_bottom, pod_h, Color.WHITE, 0.0, true)
+		# Subtle status LED glow shimmer on the bottom control console
+		_draw_tex(c, TEX_LOOT_GLOW, p + Vector2(-2.0, 4.5), 7.0 + 1.5 * pulse, Color(tint.r, tint.g, tint.b, 0.55 + 0.25 * pulse))
+		# Floating commercial holographic rescue chevron above the pod
+		if not returning:
+			var chev_pos := p + Vector2(0.0, -40.0 + sin(t * 3.8) * 2.2)
+			_draw_tex(c, TEX_LOOT_GLOW, chev_pos, 18.0 + 3.0 * pulse, Color(tint.r, tint.g, tint.b, 0.34 + 0.14 * pulse))
+			_draw_tex(c, TEX_CHEVRON, chev_pos, 13.5, tint.lerp(Color.WHITE, 0.55))
 	if not phase or returning:return
 	var q:=marker()
 	if index==1 and not lifted:q+=Vector2.UP*40
 	if not _seen(d,q):return
 	var r:=q-cam
-	for k in 4:
-		var a:=t*1.55+k*PI/2.
-		c.draw_arc(r,10+sin(3*t),a,a+1.,6,tint,1.6)
+	var at_pod := q.distance_to(anchor) < 4.0
+	var ring_sz := (44.0 if at_pod else 23.0) + 2.5 * sin(3.0 * t)
+	var ring_center := (p + Vector2(0.0, -8.5)) if at_pod else r
+	var ring_alpha := 0.48 if at_pod else 0.85
+	_draw_tex(c, TEX_SOFT_GLOW, ring_center, 46.0 if at_pod else 32.0, Color(tint.r, tint.g, tint.b, (0.14 if at_pod else 0.22) + 0.06 * pulse))
+	_draw_tex(c, TEX_SHOCK_RING, ring_center, ring_sz, Color(tint.r, tint.g, tint.b, ring_alpha), t * 1.45)
+	if not at_pod:
+		_draw_tex(c, TEX_SHOCK_RING, r, ring_sz * 0.68, Color(1.0, 0.97, 0.88, 0.60), -t * 2.05)
 	if index==2:
-		c.draw_circle(r,6,Color("722841"))
-		c.draw_circle(r,3,Color("ffcd83"))
+		_draw_tex(c, TEX_LOOT_GLOW, r, 22.0, Color("ff5c54", 0.48 + 0.18 * pulse))
+		_draw_tex(c, TEX_JAMMER_NODE, r, 15.0, Color("ff7868"), t * 1.2)
+		_draw_tex(c, TEX_STARBURST, r, 11.0 + 3.0 * pulse, Color("ffe29c", 0.72), -t * 2.4)
 	elif index==3 and d.fauna._visible(d.actor,q):
-		c.draw_dashed_line(d.actor-cam,r,Color(tint,.7),1.0,3.0)
+		_draw_beam(c, d.actor - cam, r, 5.5, Color(tint.r, tint.g, tint.b, 0.45 + 0.15 * pulse))
+		_draw_beam(c, d.actor - cam, r, 2.2, Color(1.0, 0.98, 0.90, 0.58))
+

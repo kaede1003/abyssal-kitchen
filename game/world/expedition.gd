@@ -1861,6 +1861,25 @@ func _step_caches(dt: float) -> void:
 			entry["_fy"] = fy
 
 
+const DROP_PICKUP_RANGE := 54.0
+
+
+func _drop_can_fit(id: String) -> bool:
+	var uw := Game.unit_weight(id)
+	var uv := Game.unit_volume(id)
+	if uw <= 0.0 or uv <= 0:
+		return false
+	return (Game.attr("weight") - Game.weight()) + 0.0001 >= uw and (Game.attr("volume") - Game.volume()) >= uv
+
+
+func _drop_pickup_range() -> float:
+	var r := DROP_PICKUP_RANGE
+	var active_gems: Array = preload("res://game/world/gems.gd").installed(Game.s, str(Game.s.get("weapon", "")))
+	if "ore_magnet" in active_gems:
+		r *= 2.15
+	return r
+
+
 func spawn_drop(id: String, qty: int, origin: Vector2, tint: Color = Color("ffd97d")) -> void:
 	if id.is_empty() or qty <= 0:
 		return
@@ -1877,7 +1896,10 @@ func spawn_drop(id: String, qty: int, origin: Vector2, tint: Color = Color("ffd9
 		"qty": qty,
 		"age": 0.0,
 		"tint": tint,
-		"trail": trail
+		"trail": trail,
+		"flying": false,
+		"fly_age": 0.0,
+		"curve_side": side,
 	})
 	if view:
 		view.burst(origin, tint, 5, 28.0)
@@ -1950,66 +1972,118 @@ func _step_drops(dt: float) -> void:
 		fi -= 1
 	if drops.is_empty():
 		return
+	var pickup_range := _drop_pickup_range()
+	var magnet_target := actor + Vector2(0.0, -3.0)
+	var has_cap_bridge := field_kit != null and int(field_kit.cap) < int(cave.depth) and combat_tuning.is_empty()
+	var cap_y := float(field_kit.cap) * TILE if has_cap_bridge else INF
 	var i := drops.size() - 1
 	while i >= 0:
 		var drop: Dictionary = drops[i]
 		drop.age = float(drop.age) + dt
 		var p: Vector2 = drop.p
 		var v: Vector2 = drop.vel
-		# Gravity & cave floor bounce
-		v.y = minf(220.0, v.y + cave.gravity * 0.72 * dt)
-		var next_x := p.x + v.x * dt
-		var cx := tile_at(Vector2(next_x, p.y))
-		if cave.solid(cx.x, cx.y):
-			v.x = -v.x * 0.45
-		else:
-			p.x = next_x
-		var next_y := p.y + v.y * dt
-		var cy := tile_at(Vector2(p.x, next_y + 4.0))
-		if v.y > 0.0 and cave.solid(cy.x, cy.y):
-			p.y = float(cy.y) * TILE - 4.0
-			if absf(v.y) > 42.0:
-				v.y = -v.y * 0.34
-				v.x *= 0.65
+		var item_id := str(drop.id)
+		var flying: bool = bool(drop.get("flying", false))
+		var dist := p.distance_to(magnet_target)
+		if hp <= 0.0 or recovering:
+			flying = false
+		elif flying:
+			if not _drop_can_fit(item_id):
+				flying = false
+				drop["fly_age"] = 0.0
+		elif float(drop.age) >= 0.22 and dist <= pickup_range:
+			if _drop_can_fit(item_id):
+				flying = true
+				drop["fly_age"] = 0.0
+			elif dist <= 16.0 and _full_time <= 0.0:
+				_full_time = 2.6
+				hint("背包已满  ·  %s留在原地" % Game.item_name(item_id), 2.0)
+				Sound.fx("deny")
+		drop["flying"] = flying
+		if flying:
+			var fly_age := float(drop.get("fly_age", 0.0)) + dt
+			drop["fly_age"] = fly_age
+			var fly_u := clampf(fly_age / 0.30, 0.0, 1.0)
+			var to_target := magnet_target - p
+			var cur_dist := to_target.length()
+			if cur_dist <= 7.5:
+				p = magnet_target
 			else:
-				v.y = 0.0
-				v.x *= exp(-dt * 12.0)
-		else:
-			var top_c := tile_at(Vector2(p.x, next_y - 4.0))
-			if v.y < 0.0 and cave.solid(top_c.x, top_c.y):
-				v.y = 0.0
-			else:
-				p.y = next_y
-		# Walk-near magnetic pull & automatic pickup once briefly popped out
-		if float(drop.age) >= 0.22 and hp > 0.0 and not recovering:
-			var magnet_target := actor + Vector2(0.0, -3.0)
-			var dist := p.distance_to(magnet_target)
-			if dist <= 86.0:
-				var pull_u := clampf(1.0 - dist / 86.0, 0.0, 1.0)
-				var pull_speed := lerpf(135.0, 360.0, pull_u)
-				p = p.move_toward(magnet_target, pull_speed * dt)
-				v *= exp(-dt * 10.0)
-				dist = p.distance_to(magnet_target)
-			if dist <= 7.0:
+				var dir := to_target / cur_dist
+				var cside := float(drop.get("curve_side", 1.0))
+				var perp := Vector2(-dir.y, dir.x) * cside
+				var pull_speed := lerpf(155.0, 410.0, fly_u)
+				var step_vec := dir * pull_speed * dt + perp * (1.0 - fly_u) * 44.0 * dt
+				if step_vec.length() >= cur_dist - 2.0:
+					p = magnet_target
+				else:
+					p += step_vec
+			v = Vector2.ZERO
+			if p.distance_to(magnet_target) <= 7.5:
 				var need := int(drop.qty)
-				var taken := _carry(str(drop.id), need, p, true)
+				var taken := _carry(item_id, need, p, true)
 				if taken >= need:
 					if view != null:
-						view.ring(actor, drop.tint, 13.0, 0.20)
+						view.ring(actor, drop.tint, 14.0, 0.22)
+						view.burst(actor, drop.tint, 4, 28.0)
 					drops.remove_at(i)
 					i -= 1
 					continue
 				elif taken > 0:
 					drop.qty = need - taken
-				elif _full_time <= 0.0:
-					_full_time = 2.6
-					hint("背包已满   %s留在原地" % Game.item_name(str(drop.id)), 2.0)
-					Sound.fx("deny")
+					drop["flying"] = false
+				else:
+					drop["flying"] = false
+					if _full_time <= 0.0:
+						_full_time = 2.6
+						hint("背包已满  ·  %s留在原地" % Game.item_name(item_id), 2.0)
+						Sound.fx("deny")
+		else:
+			# Gravity & cave floor / safety-bridge bounce until resting on ground
+			v.y = minf(220.0, v.y + cave.gravity * 0.72 * dt)
+			var next_x := p.x + v.x * dt
+			var cx := tile_at(Vector2(next_x, p.y))
+			if cave.solid(cx.x, cx.y):
+				v.x = -v.x * 0.45
+			else:
+				p.x = next_x
+			var next_y := p.y + v.y * dt
+			var landed := false
+			var floor_y := INF
+			if v.y >= 0.0:
+				var cy := tile_at(Vector2(p.x, next_y + 4.0))
+				if cave.solid(cy.x, cy.y):
+					floor_y = float(cy.y) * TILE - 4.0
+					landed = true
+				if has_cap_bridge and p.y + 4.0 <= cap_y + 2.0 and next_y + 4.0 >= cap_y:
+					var bridge_y := cap_y - 4.0
+					if not landed or bridge_y < floor_y:
+						floor_y = bridge_y
+						landed = true
+			if landed:
+				p.y = floor_y
+				if absf(v.y) > 42.0:
+					v.y = -v.y * 0.34
+					v.x *= 0.65
+				else:
+					v.y = 0.0
+					v.x *= exp(-dt * 12.0)
+					if absf(v.x) < 1.0:
+						v.x = 0.0
+			else:
+				var top_c := tile_at(Vector2(p.x, next_y - 4.0))
+				if v.y < 0.0 and cave.solid(top_c.x, top_c.y):
+					v.y = 0.0
+				else:
+					p.y = next_y
 		var dtrail: Array = drop.get("trail", [])
 		if not drop.has("trail"):
 			dtrail = []
 			drop["trail"] = dtrail
-		if dtrail.is_empty() or Vector2(dtrail[-1]).distance_squared_to(p) > 0.25:
+		if not flying and v.length_squared() < 1.0:
+			if dtrail.size() > 1:
+				dtrail.pop_front()
+		elif dtrail.is_empty() or Vector2(dtrail[-1]).distance_squared_to(p) > 0.25:
 			dtrail.append(p)
 			if dtrail.size() > 9:
 				dtrail.pop_front()

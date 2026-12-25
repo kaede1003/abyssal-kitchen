@@ -266,6 +266,21 @@ func _remove(path: String) -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
 
+func delete_slot(slot: int) -> bool:
+	if slot < 1 or slot > 3:
+		return false
+	var path := _path(slot)
+	var had := _local_exists(slot)
+	for ext in ["", ".bak", ".tmp"]:
+		_remove(path + ext)
+	if not previous.is_empty():
+		var old := previous.path_join("voyage-%d.sav" % slot)
+		for ext in ["", ".bak", ".tmp"]:
+			if FileAccess.file_exists(old + ext):
+				had = true
+				_remove(old + ext)
+	return had and not exists(slot)
+
 func write(slot: int, value: Dictionary, replace: bool = false) -> bool:
 	if slot < 1 or slot > 3 or not _valid(value):
 		return false

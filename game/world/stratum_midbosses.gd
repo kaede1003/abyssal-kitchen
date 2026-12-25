@@ -285,27 +285,37 @@ func targets(fauna, m: Dictionary) -> Array[Vector3]:
 	if int(m.hp) <= 0:
 		return out
 	var kind := str(m.kind)
+	var h := MonsterLive2D.world_height(kind, false)
+	var feet_y: float = float(m.p.y) + 7.0
+	var fdir := float(m.facing)
 	match kind:
 		"tortoise":
-			out.append(Vector3(m.p.x, m.p.y - 18.0, 24.0))
-			out.append(Vector3(m.p.x + float(m.facing) * 18.0, m.p.y - 16.0, 16.0))
+			# 72px tall moss-shelled tortoise: full shell dome + front head/forelegs + rear shell
+			out.append(Vector3(m.p.x, feet_y - h * 0.48, h * 0.50))
+			out.append(Vector3(m.p.x + fdir * h * 0.30, feet_y - h * 0.38, h * 0.34))
+			out.append(Vector3(m.p.x - fdir * h * 0.25, feet_y - h * 0.40, h * 0.32))
 		"jelly":
-			out.append(Vector3(m.p.x, m.p.y - 34.0, 24.0))
-			out.append(Vector3(m.p.x, m.p.y - 18.0, 18.0))
+			# 78px tall moon-jelly: upper translucent bell + radiant core/tentacles
+			out.append(Vector3(m.p.x, feet_y - h * 0.64, h * 0.42))
+			out.append(Vector3(m.p.x, feet_y - h * 0.32, h * 0.34))
 		"chronomoth":
-			out.append(Vector3(m.p.x, m.p.y - 28.0, 22.0))
-			out.append(Vector3(m.p.x - float(m.facing) * 16.0, m.p.y - 34.0, 18.0))
+			# 76px tall stained-glass moth: thorax/head + swept crystal wings + lower body
+			out.append(Vector3(m.p.x + fdir * h * 0.12, feet_y - h * 0.50, h * 0.38))
+			out.append(Vector3(m.p.x - fdir * h * 0.24, feet_y - h * 0.58, h * 0.40))
+			out.append(Vector3(m.p.x, feet_y - h * 0.30, h * 0.32))
 		"arachnid":
-			out.append(Vector3(m.p.x, m.p.y - 22.0, 25.0))
-			out.append(Vector3(m.p.x + float(m.facing) * 20.0, m.p.y - 20.0, 16.0))
+			# 84px tall mecha-spider: central chassis + front head/legs + rear abdomen + orbiting pylons
+			out.append(Vector3(m.p.x, feet_y - h * 0.40, h * 0.34))
+			out.append(Vector3(m.p.x + fdir * h * 0.28, feet_y - h * 0.34, h * 0.27))
+			out.append(Vector3(m.p.x - fdir * h * 0.26, feet_y - h * 0.36, h * 0.27))
 			if int(m.get("pylons_alive", 0)) > 0:
 				var hp_arr: Array = m.get("pylon_hp", [PYLON_BASE_HP, PYLON_BASE_HP, PYLON_BASE_HP])
 				for i in mini(3, hp_arr.size()):
 					if int(hp_arr[i]) > 0:
 						var pp := _arachnid_pylon_world_pos(fauna, m, i)
-						out.append(Vector3(pp.x, pp.y, 14.0))
+						out.append(Vector3(pp.x, pp.y, 16.0))
 		_:
-			out.append(Vector3(m.p.x, m.p.y - 18.0, 20.0))
+			out.append(Vector3(m.p.x, feet_y - h * 0.48, maxf(20.0, h * 0.46)))
 	return out
 
 
@@ -668,9 +678,17 @@ func on_defeat(fauna, m: Dictionary, _source: Vector2, _crush: bool) -> void:
 	if d.cave.solid(cell.x, cell.y):
 		rest = d._nearest_gap(cell)
 	var drops: Array = spec.get("drops", [])
+	var drop_idx := 0
 	for entry in drops:
 		if entry is Array and entry.size() >= 2:
-			d.award(str(entry[0]), int(entry[1]), rest)
+			var item_id := str(entry[0])
+			var item_qty := int(entry[1])
+			if not _crush and d.has_method("spawn_drop"):
+				var ox := (float(drop_idx) - float(drops.size() - 1) * 0.5) * 8.0
+				d.spawn_drop(item_id, item_qty, rest + Vector2(ox, 0.0), Color(d.ORE_COLORS.get(item_id, "ffd97d")))
+			else:
+				d.award(item_id, item_qty, rest)
+			drop_idx += 1
 
 	# Release a celebratory O2 bubble via boss_o2 so the explorer can recover cleanly
 	if "boss_o2" in fauna and fauna.boss_o2 != null:
@@ -972,10 +990,16 @@ func _move_midboss(fauna, m: Dictionary, to_goal: Vector2, dt: float, flying: bo
 		m.p = x_next
 	elif not flying and bool(m.ground) and speed > 0.0:
 		m.vel.y = -112.0
-	var y_next: Vector2 = m.p + Vector2(0.0, float(m.vel.y) * dt)
+	var dy: float = float(m.vel.y) * dt
+	var step_y: float = fauna._bridge_drop(m.p, dy) if (not flying and dy > 0.0) else dy
+	var on_bridge: bool = (not flying and dy > 0.0 and step_y < dy - 0.0001)
+	var y_next: Vector2 = m.p + Vector2(0.0, step_y)
 	m.ground = false
 	if fauna._free(y_next):
 		m.p = y_next
+		if on_bridge:
+			m.ground = true
+			m.vel.y = 0.0
 	else:
 		m.ground = float(m.vel.y) > 0.0
 		m.vel.y = 0.0

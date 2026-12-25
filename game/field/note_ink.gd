@@ -9,6 +9,7 @@ const ROCK = preload("res://game/field/pieces/seams.png")
 const RELIEF = preload("res://game/field/pieces/relief.png")
 const FACE = preload("res://game/art/robot/wardrobe.png")
 const ChefLive2D = preload("res://game/art/chef_live2d.gd")
+const MonsterLive2D = preload("res://game/art/monster_live2d.gd")
 const INK := Color("392830")
 const BODY := Color("594034")
 const FADED := Color("855d44")
@@ -20,6 +21,15 @@ const PAPER := Color("fff0cc")
 const TABS := ["15765b","ad4e29","116785","875039","7b456b","306279"]
 const WASHES := ["67a944","ed922f","4b9cae","c7794a","95789c","388b83"]
 const CULTURES := ["古代机械","石雕文明","遗忘部落","不死埋骨地"]
+const TIER_COLORS := {
+	"small": Color("2a7a6a"),
+	"medium": Color("1e6378"),
+	"large": Color("b05a28"),
+	"midboss": Color("863d7a"),
+	"boss": Color("a62b26"),
+}
+const CHEF_REF_PX := 52.0
+const CHEF_WORLD_PX := 35.0
 
 
 static func text(c: CanvasItem, p: Vector2, value: String, width: float, size: int, color := INK,
@@ -145,7 +155,31 @@ static func stamp(c: CanvasItem, p: Vector2, word: String, truth: bool) -> void:
 	c.draw_set_transform(Vector2.ZERO)
 
 
-static func icon(c: CanvasItem, symbol: String, center: Vector2, size: Vector2, tint := Color.WHITE, rim := false) -> void:
+static func draw_live_monster(c: CanvasItem, symbol: String, foot_pos: Vector2, height: float,
+		tint := Color.WHITE, t := 0.0, silhouette := false) -> bool:
+	var rig := Art.live_rig_kind(symbol)
+	if rig.is_empty():
+		return false
+	var draw_tint := Color.WHITE if silhouette else (tint * Art.rig_tint(symbol))
+	var seed := float(int(symbol.substr(1))) * 0.37 if symbol.length() >= 2 else 0.0
+	MonsterLive2D.draw_monster(c, rig, foot_pos, height, 1, "idle", t, seed, 0.0, 0.0, draw_tint, false)
+	return true
+
+
+static func icon(c: CanvasItem, symbol: String, center: Vector2, size: Vector2,
+		tint := Color.WHITE, rim := false, t := 0.0, silhouette := false) -> void:
+	var rig := Art.live_rig_kind(symbol)
+	if not rig.is_empty():
+		var row := Data.row(symbol)
+		var prof := Art.size_profile(row if not row.is_empty() else {"id": symbol})
+		var w_ratio := float(prof.get("width_ratio", 1.15))
+		var fit_h := minf(size.y * 0.94, size.x * 0.92 / maxf(0.65, w_ratio))
+		var foot_bias := 0.52 if rig in ["bat", "jelly", "chronomoth"] else 0.47
+		var foot := Vector2(center.x, center.y + fit_h * foot_bias)
+		if rim and not silhouette:
+			_shadow_oval(c, Vector2(center.x, foot.y - 2.0), fit_h * 0.34, 5.0, Color("6e3f2144"))
+		draw_live_monster(c, symbol, foot, fit_h, tint, t, silhouette)
+		return
 	if symbol.length()==4 and symbol[0]=="B":
 		var boss_tex := Art.portrait(symbol)
 		if boss_tex:
@@ -161,6 +195,14 @@ static func icon(c: CanvasItem, symbol: String, center: Vector2, size: Vector2, 
 		_expand(c,tile.atlas,region,center,size,tint,rim)
 	else:
 		_expand_tex(c,raw,center,size,tint,rim)
+
+
+static func _shadow_oval(c: CanvasItem, center: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 24:
+		var a := TAU * float(i) / 24.0
+		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	c.draw_colored_polygon(pts, col)
 
 
 static func _expand_tex(c: CanvasItem, source: Texture2D, center: Vector2, size: Vector2, tint: Color, rim := false) -> void:
@@ -189,7 +231,8 @@ static func _expand(c: CanvasItem, source: Texture2D, src: Rect2, center: Vector
 	c.draw_texture_rect_region(source,box,src,tint)
 
 
-static func specimen(c: CanvasItem, e: Dictionary, center: Vector2, size: Vector2, tint := Color.WHITE, large := false) -> void:
+static func specimen(c: CanvasItem, e: Dictionary, center: Vector2, size: Vector2,
+		tint := Color.WHITE, large := false, t := 0.0, silhouette := false) -> void:
 	var id: String = e.id
 	match id[0]:
 		"T":
@@ -205,9 +248,108 @@ static func specimen(c: CanvasItem, e: Dictionary, center: Vector2, size: Vector
 			if Game.s.book.seen.has(e.artifactId):
 				icon(c,e.artifactId,center+size*Vector2(.28,.25),size*.48,tint)
 		"Q":
-			specimen(c,Data.row(e.target),center,size,tint,large)
+			specimen(c,Data.row(e.target),center,size,tint,large,t,silhouette)
 		_:
-			icon(c,id,center,size,tint,large)
+			icon(c,id,center,size,tint,large,t,silhouette)
+
+
+static func scale_stage(c: CanvasItem, e: Dictionary, baseline_y: float, ruler_x: float,
+		chef_x: float, specimen_x: float, stage_right: float) -> void:
+	var prof := Art.size_profile(e)
+	var tier := str(prof.get("tier", "small"))
+	var label_txt := str(prof.get("label", "小型"))
+	var world_h := float(prof.get("world_h", 28.0))
+	var ratio := world_h / CHEF_WORLD_PX
+	var tier_col: Color = TIER_COLORS.get(tier, GREEN)
+	var top_y := baseline_y - 196.0
+	# Subtle parchment surveyor vertical ruler on the left
+	line(c, Vector2(ruler_x, baseline_y), Vector2(ruler_x, top_y), Color(FADED, 0.56), 1.4)
+	for step in range(0, 4):
+		var gy := baseline_y - float(step) * CHEF_REF_PX
+		if gy < top_y - 4.0:
+			continue
+		var tick_len := 7.0 if step > 0 else 5.0
+		c.draw_line(Vector2(ruler_x - 2.0, gy), Vector2(ruler_x + tick_len, gy), Color(FADED, 0.70), 1.3, true)
+		if step > 0:
+			# Faint dashed parchment surveyor horizontal height reference line
+			c.draw_dashed_line(Vector2(ruler_x + 10.0, gy), Vector2(stage_right, gy), Color(FADED, 0.22), 1.0, 5.0)
+			text(c, Vector2(ruler_x - 16.0, gy + 4.0), "%d×" % step, 22.0, 12, Color(FADED, 0.80), HORIZONTAL_ALIGNMENT_RIGHT)
+	# Minor half-step ticks along the surveyor ruler
+	for half in range(1, 7, 2):
+		var my := baseline_y - float(half) * CHEF_REF_PX * 0.5
+		if my >= top_y:
+			c.draw_line(Vector2(ruler_x, my), Vector2(ruler_x + 4.0, my), Color(FADED, 0.42), 1.0, true)
+	# Shared parchment baseline ground line + subtle earth hatch marks
+	line(c, Vector2(ruler_x - 3.0, baseline_y), Vector2(stage_right, baseline_y), Color(BODY, 0.72), 1.8)
+	for hx in range(int(ruler_x) + 8, int(stage_right) - 4, 16):
+		c.draw_line(Vector2(hx, baseline_y + 1.0), Vector2(hx - 4.0, baseline_y + 5.0), Color(FADED, 0.30), 1.0, true)
+	# Grounded contact shadows for both the 52px Chef reference and the specimen
+	_shadow_oval(c, Vector2(chef_x, baseline_y + 1.0), 14.0, 3.2, Color("6e3f2136"))
+	var spec_rx := clampf(float(prof.get("height", 70.0)) * 0.34, 20.0, 66.0)
+	_shadow_oval(c, Vector2(specimen_x, baseline_y + 1.0), spec_rx, 5.5, Color("6e3f2134"))
+	# Tiny caption under the Chef scale silhouette
+	text(c, Vector2(chef_x - 24.0, baseline_y + 16.0), "厨师 1×", 48.0, 12, Color(FADED, 0.88), UI.CENTER)
+	# Concise size-tier parchment badge at top-left of the specimen stage
+	var badge_text := "%s  ·  %.1f×" % [label_txt, ratio]
+	var badge_w := maxf(104.0, float(badge_text.length()) * 11.5 + 18.0)
+	var badge_rect := Rect2(ruler_x + 8.0, top_y - 12.0, minf(badge_w, 162.0), 23.0)
+	brush(c, badge_rect, Color(tier_col.r, tier_col.g, tier_col.b, 0.22))
+	line(c, Vector2(badge_rect.position.x + 4.0, badge_rect.end.y - 1.0), Vector2(badge_rect.end.x - 4.0, badge_rect.end.y - 1.0), Color(tier_col, 0.62), 1.3)
+	text(c, Vector2(badge_rect.position.x + 6.0, badge_rect.position.y + 17.0), badge_text, badge_rect.size.x - 12.0, 15, tier_col.darkened(0.15), UI.CENTER)
+
+
+static func draw_chef_scale_ref(c: CanvasItem, foot_pos: Vector2, look: int) -> void:
+	ChefLive2D.draw(c, foot_pos, 0.0, 1, "idle", "", CHEF_REF_PX / CHEF_WORLD_PX, 0.0, look)
+
+
+static func specimen_scaled(c: CanvasItem, e: Dictionary, baseline_y: float, specimen_x: float,
+		max_w: float, tint := Color.WHITE, t := 0.0, silhouette := false) -> void:
+	var id := str(e.get("id", ""))
+	var prof := Art.size_profile(e)
+	var target_h := float(prof.get("height", 74.0))
+	var hover := float(prof.get("hover", 0.0))
+	var foot_off := float(prof.get("foot_off", 0.0))
+	var w_ratio := float(prof.get("width_ratio", 1.15))
+	var foot := Vector2(specimen_x, baseline_y - hover + foot_off)
+	var rig := Art.live_rig_kind(id)
+	if not rig.is_empty():
+		var draw_h := minf(target_h, max_w / maxf(0.65, w_ratio))
+		draw_live_monster(c, id, foot, draw_h, tint, t, silhouette)
+		return
+	if id.length() == 4 and id[0] == "B":
+		var boss_tex := Art.portrait(id)
+		if boss_tex == null:
+			return
+		var src_sz := boss_tex.get_size()
+		if src_sz.x <= 0.0 or src_sz.y <= 0.0:
+			return
+		var sc := minf(target_h / src_sz.y, max_w / src_sz.x)
+		var span := (src_sz * sc).round()
+		var box := Rect2(Vector2(foot.x - span.x * 0.5, foot.y - span.y).round(), span)
+		if not silhouette:
+			c.draw_texture_rect(boss_tex, Rect2(box.position + Vector2(3, 5), span), false, Color("6e3f2152"))
+		c.draw_texture_rect(boss_tex, box, false, tint)
+		return
+	var raw := Art.texture(id)
+	if raw == null:
+		return
+	if raw is AtlasTexture:
+		var tile := raw as AtlasTexture
+		var region := tile.region
+		if id[0] == "C":
+			region = Shapes.AREAS[int(id.substr(1)) - 1]
+		var sc := minf(target_h / maxf(1.0, region.size.y), max_w / maxf(1.0, region.size.x))
+		var span := (region.size * sc).round()
+		var box := Rect2(Vector2(foot.x - span.x * 0.5, foot.y - span.y).round(), span)
+		if not silhouette:
+			c.draw_texture_rect_region(tile.atlas, Rect2(box.position + Vector2(3, 5), span), region, Color("71402155"))
+		c.draw_texture_rect_region(tile.atlas, box, region, tint)
+	else:
+		var src_sz := raw.get_size()
+		var sc := minf(target_h / maxf(1.0, src_sz.y), max_w / maxf(1.0, src_sz.x))
+		var span := (src_sz * sc).round()
+		var box := Rect2(Vector2(foot.x - span.x * 0.5, foot.y - span.y).round(), span)
+		c.draw_texture_rect(raw, box, false, tint)
 
 
 static func pin(c: CanvasItem, mid: Vector2, tone := GREEN) -> void:

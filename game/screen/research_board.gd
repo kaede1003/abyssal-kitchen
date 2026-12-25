@@ -131,9 +131,7 @@ func _refresh() -> void:
 		if not choices.is_empty():
 			var legend:="换用本区原料" if sample.is_empty() else "切换材料"
 			L.link(panel,"Material",Rect2(918,602,270,52),"pack",legend,_material.bind(1),
-				"轮换材料    Q / E\n同生境的野生原料可替代稀有物资，省两成星币。",BRASS,20)
-		else:
-			L.label(panel,"可用本区野生原料替代，省两成星币",923,604,435,46,19,STEEL)
+				"轮换材料    Q / E",BRASS,20)
 	queue_redraw()
 
 
@@ -213,7 +211,7 @@ func _draw() -> void:
 	Ink.text(self,Vector2(1030,196),Lab.TITLES[id],32,Ink.White,327)
 	var stage:="未安装" if level==0 else ("已达满级" if level==Lab.MAX_RANK else "%d 级"%level)
 	Ink.text(self,Vector2(1032,235),stage,22,tone,314)
-	var note:String=["加速破岩，仍需对应钻头。","氧气瓶和货舱同步扩容。","鲜货入汤、烤蟹或蟹串，另收小费。","现采月白蚌或焰心果入菜，另收小费。"][selected]
+	var note:String=["提升破岩钻速与载重","扩容氧气瓶与随行货舱","鲜味家常菜额外增收","鲜味深层特餐额外增收"][selected]
 	Ink.text(self,Vector2(918,289),note,21,Ink.Fog,430)
 	var next:=mini(level+1,Lab.MAX_RANK)
 	Ink.text(self,Vector2(918,340),_effect(id,next),23,tone,433)

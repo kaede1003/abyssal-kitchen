@@ -418,6 +418,27 @@ func read_slot(save_slot: int) -> bool:
 		notice("主存档异常，已从最近的有效备份恢复")
 	return true
 
+func delete_slot(save_slot: int) -> bool:
+	if replay_playing or save_slot < 1 or save_slot > 3:
+		return false
+	if not storage.delete_slot(save_slot):
+		return false
+	if not test_mode and Steam and Steam.cloud_available():
+		Steam.cloud_delete_file("voyage-%d.sav" % save_slot)
+	if playing and slot == save_slot:
+		playing = false
+	if last_slot == save_slot or last_slot < 1 or not storage.exists(last_slot):
+		var newest := 0
+		var newest_time := -1
+		for i in range(1, 4):
+			var entry := storage.load_slot(i)
+			if not entry.is_empty() and int(entry.get("saved_at", 0)) > newest_time:
+				newest_time = int(entry.get("saved_at", 0))
+				newest = i
+		last_slot = newest
+	save_settings()
+	return true
+
 func save_game(replace: bool=false) -> bool:
 	# DEV_REPLAY_BEGIN
 	if test_mode or not playing or replay_playing:

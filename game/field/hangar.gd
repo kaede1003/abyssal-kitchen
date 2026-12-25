@@ -288,7 +288,7 @@ func _refresh() -> void:
 		if _fuel_blocked():
 			_labels.permit.text="燃料超限"
 			_labels.permit.add_theme_color_override("font_color",RUST)
-			_labels.unlock.text="现有 %d 份燃料，目标油箱最多容纳 %d 份。"%[Game.s.fuel,int(spec.fuel)]
+			_labels.unlock.text="当前燃料 %d / 油箱上限 %d"%[Game.s.fuel,int(spec.fuel)]
 		else:
 			_labels.permit.text=""
 			_labels.unlock.text=""

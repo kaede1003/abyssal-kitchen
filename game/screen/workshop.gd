@@ -1245,7 +1245,6 @@ func _warehouse(host: Control) -> void:
 			empty_panel.draw_arc(c, 52.0, 0.0, TAU, 40, SEPIA_SOFT, 1.8, true)
 			Cast.item(empty_panel, c, "pack", 5.2, Color(SEPIA_RIM, 0.68))
 			Ink.text(empty_panel, Vector2(24, 354), "仓库暂无物资", 24, INK_DARK, 408, UI.CENTER, false)
-			Ink.text(empty_panel, Vector2(36, 392), "下井采掘与晚市收获的物资会自动收纳于此", 15, INK_WALNUT, 384, UI.CENTER, false)
 		)
 		return
 
@@ -1262,23 +1261,20 @@ func _warehouse(host: Control) -> void:
 		if key == "carapace":
 			L.link(host, "Dock", Rect2(RIGHT, 552, WIDTH, 60), "repair", "修理飞船", select.bind(3), "与深层抗压罩共用首领甲核")
 	elif key in ["pearls", "cinder"]:
-		var spec_card := UI.layer(host, Rect2(RIGHT, 480, WIDTH, 86))
+		var spec_card := UI.layer(host, Rect2(RIGHT, 480, WIDTH, 54))
 		spec_card.draw.connect(func():
 			spec_card.draw_style_box(_parch_box(PARCH_LIGHT, SEPIA_SOFT, 9, 1), Rect2(Vector2.ZERO, spec_card.size))
-			Ink.text(spec_card, Vector2(16, 32), "晚餐自动配菜", 17, INK_TEAL, WIDTH - 32, HORIZONTAL_ALIGNMENT_LEFT, false)
-			Ink.text(spec_card, Vector2(16, 62), "夜间营业烹饪对应料理时自动入菜增鲜。", 14, INK_WALNUT, WIDTH - 32, HORIZONTAL_ALIGNMENT_LEFT, false)
+			Ink.text(spec_card, Vector2(16, 34), "晚餐自动配菜", 17, INK_TEAL, WIDTH - 32, HORIZONTAL_ALIGNMENT_LEFT, false)
 		)
 	elif key in ["yeast", "core", "servo", "gyro", "igniter"]:
 		L.link(host, "Dock", Rect2(RIGHT, 486, WIDTH, 64), "repair", "前往船坞", select.bind(3), "在船坞维修飞船或补充燃料")
 	else:
 		var is_food := key in ["cap", "meat", "spice", "eel"]
 		var usage_title := "晚市料理食材" if is_food else "工坊与舰船材料"
-		var usage_desc := "用于夜间餐馆烹饪料理与完成食客私房菜订单。" if is_food else "用于主厨装备强化、餐厅设施改造与船体维修。"
-		var info_card := UI.layer(host, Rect2(RIGHT, 482, WIDTH, 92))
+		var info_card := UI.layer(host, Rect2(RIGHT, 482, WIDTH, 54))
 		info_card.draw.connect(func():
 			info_card.draw_style_box(_parch_box(PARCH_LIGHT, SEPIA_SOFT, 9, 1), Rect2(Vector2.ZERO, info_card.size))
 			Ink.text(info_card, Vector2(16, 34), usage_title, 17, INK_OCHRE if not is_food else INK_TEAL, WIDTH - 32, HORIZONTAL_ALIGNMENT_LEFT, false)
-			Ink.text(info_card, Vector2(16, 66), usage_desc, 14, INK_WALNUT, WIDTH - 32, HORIZONTAL_ALIGNMENT_LEFT, false)
 		)
 
 
