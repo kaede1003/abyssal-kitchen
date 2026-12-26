@@ -424,6 +424,7 @@ func _ready() -> void:
 	await _stage_17_v36_acceptance_audit()
 	await _stage_18_v37_acceptance_audit()
 	await _stage_19_v38_acceptance_audit()
+	await _stage_20_v39_acceptance_audit()
 	await _stage_14_rig_visual_audit_sheet()
 
 	_write_report()
@@ -3606,9 +3607,9 @@ func _stage_19_v38_acceptance_audit() -> void:
 	_record("visual", all_v38_tex_ok,
 		"v0.38.0 Item 3: Zero SVG app icon (%s) & commercial v38 replacement assets verified" % icon_cfg)
 
-	# Version 0.38.0
+	# Version >= 0.38.0
 	var app_ver_38 := str(ProjectSettings.get_setting("application/config/version", ""))
-	_record("logic", app_ver_38 == "0.38.0", "v0.38.0 version bumped cleanly to 0.38.0 (got %s)" % app_ver_38)
+	_record("logic", app_ver_38 >= "0.38.0", "v0.38.0 version check >= 0.38.0 (got %s)" % app_ver_38)
 
 	# Item 4: Two Camp Combat Dummies + live weapon & 64-gem combo range testing
 	Game.s.debrief = {}
@@ -3759,6 +3760,193 @@ func _stage_19_v38_acceptance_audit() -> void:
 	await _frames(3)
 	await _snap("46_v38_acceptance_showcase", "rig")
 	v38_host.queue_free()
+	await _frames(2)
+
+
+func _stage_20_v39_acceptance_audit() -> void:
+	_stage = "20_v39_audit"
+	print("\n=== STAGE 20: v0.39.0 Attack Facing/Muzzle, 16 Commercial Inlays, UI Cleanup & Hidden Night Convoy ===")
+	const OutfitScr = preload("res://game/core/outfit.gd")
+	const SurfaceWorld = preload("res://game/world/surface_world.gd")
+	const ChefRig = preload("res://game/art/chef_live2d.gd")
+	const ChapterBookScr = preload("res://game/screen/chapter_book.gd")
+	const TideBookScr = preload("res://game/screen/tidebook.gd")
+	const ReefBookScr = preload("res://game/screen/reef_book.gd")
+	const ConvoyScr = preload("res://game/world/convoy.gd")
+
+	var app_ver_39 := str(ProjectSettings.get_setting("application/config/version", ""))
+	_record("logic", app_ver_39 == "0.39.0", "v0.39.0 version bumped cleanly to 0.39.0 (got %s)" % app_ver_39)
+
+	# Item 1: Walking opposite while clicking dummies locks facing to shot direction & keyboard J never snaps behind back
+	var facing_lock_ok := false
+	var kb_no_back_ok := false
+	var muzzle_sym_ok := false
+	if is_instance_valid(main.screen) and main.screen.has_method("attack_surface") and main.screen.has_method("step_surface"):
+		var camp_scr = main.screen
+		if is_instance_valid(camp_scr.overlay):
+			camp_scr.close_modal(false)
+			await _frames(3)
+		var surf: Dictionary = SurfaceWorld.ensure(Game.s, Game.cave_seed())
+		var prev_px: float = float(surf.player_x)
+		var prev_face: int = int(surf.facing)
+		var prev_wep: String = str(Game.s.get("weapon", "blade"))
+		var prev_gear: Dictionary = Game.s.get("gear", {}).duplicate(true)
+		surf.player_x = -2.0
+		surf.facing = 1
+		Game.s["weapon"] = "arc"
+		if not Game.s.has("gear") or not (Game.s.gear is Dictionary):
+			Game.s["gear"] = {}
+		Game.s.gear["arc"] = maxi(1, int(Game.s.gear.get("arc", 1)))
+		if camp_scr.camp_dummies != null:
+			camp_scr.camp_dummies._cd_by_weapon.clear()
+			camp_scr.camp_dummies.face_lock_t = 0.0
+			camp_scr.camp_dummies.swing_t = 99.0
+		# Walk right (+1) while clicking left toward the Light Dummy (x ~ 460 screen px)
+		camp_scr.step_surface(1, 0.016)
+		var fired_left: bool = camp_scr.attack_surface(false, Vector2(460.0, 580.0))
+		for _f in 4:
+			camp_scr.step_surface(1, 0.016)
+			await _frames(1)
+		facing_lock_ok = fired_left and int(surf.facing) == -1 and camp_scr.camp_dummies != null and camp_scr.camp_dummies.is_face_locked()
+		# Expire face-lock, walk right, fire keyboard J -> must NOT snap backward to left dummies
+		if camp_scr.camp_dummies != null:
+			camp_scr.camp_dummies.face_lock_t = 0.0
+			camp_scr.camp_dummies.swing_t = 99.0
+			camp_scr.camp_dummies._cd_by_weapon.clear()
+		camp_scr.step_surface(1, 0.016)
+		var dummy_before := int(camp_scr.dummy_stats()[0].get("total_dmg", 0))
+		var fired_kb: bool = camp_scr.attack_surface(false)
+		var dummy_after := int(camp_scr.dummy_stats()[0].get("total_dmg", 0))
+		kb_no_back_ok = fired_kb and int(surf.facing) == 1 and dummy_after == dummy_before
+		var ml: Vector2 = ChefRig.muzzle_world_pos(Vector2(240.0, 216.0), -1, "arc", 0.0, 1.24)
+		var mr: Vector2 = ChefRig.muzzle_world_pos(Vector2(240.0, 216.0), 1, "arc", 0.0, 1.24)
+		muzzle_sym_ok = ml.x < 230.0 and mr.x > 250.0 and absf((240.0 - ml.x) - (mr.x - 240.0)) < 0.25
+		# Restore camp state
+		surf.player_x = prev_px
+		surf.facing = prev_face
+		Game.s["weapon"] = prev_wep
+		Game.s["gear"] = prev_gear
+		if camp_scr.camp_dummies != null:
+			camp_scr.camp_dummies.face_lock_t = 0.0
+			camp_scr.camp_dummies.swing_t = 99.0
+	_record("combat", facing_lock_ok and kb_no_back_ok and muzzle_sym_ok,
+		"v0.39.0 Item 1: Attack locks facing against opposite walk (lock=%s), keyboard J never snaps behind back (kb=%s), muzzle symmetric (muz=%s)" % [str(facing_lock_ok), str(kb_no_back_ok), str(muzzle_sym_ok)])
+
+	# Item 2 & 3: Commercial 16-inlay atlas (1024x1024) + bezel frame (256x256) + outfit.gd clean quest strings
+	var inlay_atlas: Texture2D = load("res://game/art/v39/inlays/inlays_v39_atlas.png")
+	var inlay_frame: Texture2D = load("res://game/art/v39/inlays/inlay_medallion_frame.png")
+	var req_s1 := OutfitScr.requirement({"mode": "story", "world": {"continent": {"story": true}}, "protection": {"bit": 0}, "story_quests": {}}, "bit")
+	var inlay_art_ok := (
+		inlay_atlas != null and inlay_atlas.get_width() == 1024 and inlay_atlas.get_height() == 1024
+		and inlay_frame != null and inlay_frame.get_width() == 256 and inlay_frame.get_height() == 256
+		and req_s1.find("探索度") == -1 and req_s1.find("表层勘探图谱") >= 0
+	)
+	_record("visual", inlay_art_ok,
+		"v0.39.0 Item 2/3: Commercial 16-inlay 1024x1024 atlas + 256x256 bezel loaded & outfit quest gate cleaned (%s)" % req_s1)
+
+	# Items 2, 3, 4, 5, 6 live UI mount audit (ChapterBook, InlayBook, TideBook, ReefBook)
+	var saved_world: Dictionary = Game.s.world.duplicate(true)
+	if not Game.s.world.has("continent"):
+		Game.s.world["continent"] = {"story": true, "relief": 1}
+	if not Game.s.world.has("atlas"):
+		Game.s.world["atlas"] = {"required": true, "inlay_plan": true, "chapters": {}, "traces": {}, "inlays": {}}
+	Game.s.world["journey"] = true
+	var cb: Control = ChapterBookScr.new()
+	cb.size = Vector2(1440, 810)
+	add_child(cb)
+	await _frames(3)
+	var cb_has_convoy_btn := _find_button_text(cb, "夜航专列") != null
+	var cb_inlays_btn := _find_by_name(cb, "Inlays")
+	var ib_no_deep_btn := true
+	if cb_inlays_btn != null and cb_inlays_btn is Button:
+		(cb_inlays_btn as Button).pressed.emit()
+		await _frames(3)
+		if cb.inlays != null:
+			ib_no_deep_btn = _find_by_name(cb.inlays, "Deep") == null
+	cb.queue_free()
+	var tb: Control = TideBookScr.new()
+	tb.size = Vector2(1440, 810)
+	add_child(tb)
+	await _frames(3)
+	var tb_clean := _find_by_name(tb, "Journal") == null and _find_by_name(tb, "Kit") == null and _find_by_name(tb, "Reef") != null
+	tb.queue_free()
+	var rb: Control = ReefBookScr.new()
+	rb.size = Vector2(1440, 810)
+	add_child(rb)
+	await _frames(3)
+	var rb_clean := _find_by_name(rb, "Tides") == null and _find_by_name(rb, "Supply") == null
+	rb.queue_free()
+	await _frames(2)
+	var convoy_gameplay_ok: bool = not ConvoyScr.manifest(Game.s).is_empty()
+	Game.s.world = saved_world
+	_record("ui", (not cb_has_convoy_btn) and ib_no_deep_btn and tb_clean and rb_clean and convoy_gameplay_ok,
+		"v0.39.0 Items 2-6: No Night Convoy UI (hidden=%s, gameplay=%s), InlayBook no Deep btn (%s), TideBook clean (%s), ReefBook clean (%s)" % [
+			str(not cb_has_convoy_btn), str(convoy_gameplay_ok), str(ib_no_deep_btn), str(tb_clean), str(rb_clean)])
+
+	# Render visual QA showcase card (47_v39_acceptance_showcase.png)
+	var v39_host := Control.new()
+	v39_host.size = Vector2(1440, 810)
+	v39_host.draw.connect(func():
+		var c := v39_host
+		c.draw_rect(Rect2(0, 0, 1440, 810), Color("0e1624"))
+		c.draw_string(UI.FONT, Vector2(24, 34), "ABYSSAL KITCHEN v0.39.0 — ACCEPTANCE SHOWCASE (16 COMMERCIAL INLAY JEWELS, ATTACK FACING, UI CLEANUP)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("f6d99a"))
+
+		# Left: Full 16-Inlay Commercial Jewel Grid inside Ornate Medallion Frame
+		var b1 := Rect2(24, 54, 712, 732)
+		c.draw_rect(b1, Color("131e30"))
+		c.draw_rect(b1, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b1.position + Vector2(14, 26), "Item 2: 16 Commercial Hand-Painted Relic Inlays + Ornate Medallion Bezel (1024x1024)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		for idx in 16:
+			var col_i := idx % 4
+			var row_i := idx / 4
+			var cx := b1.position.x + 98.0 + float(col_i) * 172.0
+			var cy := b1.position.y + 114.0 + float(row_i) * 168.0
+			c.draw_circle(Vector2(cx, cy), 64.0, Color("0d1624"))
+			if inlay_atlas:
+				var src := Rect2(float(col_i) * 256.0, float(row_i) * 256.0, 256.0, 256.0)
+				c.draw_texture_rect_region(inlay_atlas, Rect2(cx - 48.0, cy - 48.0, 96.0, 96.0), src, Color.WHITE)
+			if inlay_frame:
+				c.draw_texture_rect(inlay_frame, Rect2(cx - 72.0, cy - 72.0, 144.0, 144.0), false, Color.WHITE)
+			c.draw_string(UI.FONT, Vector2(cx - 60.0, cy + 84.0), "Z%d %s" % [idx + 1, str(Inlays.NAMES[idx + 1])], HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13, Color("ffe6ad"))
+
+		# Right Top: Hero Close-Up of Z9 鲸滤膜 (from Screenshot 2) + Z1 萤髓 + Z16 折星棱镜
+		var b2 := Rect2(752, 54, 664, 336)
+		c.draw_rect(b2, Color("131e30"))
+		c.draw_rect(b2, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b2.position + Vector2(14, 26), "Hero Medallions 1:1 Check (Z9 鲸滤膜 / Z10 鸣晶刃 / Z16 折星棱镜)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		var heroes := [8, 9, 15]
+		for hi in heroes.size():
+			var zi: int = heroes[hi]
+			var hx := b2.position.x + 118.0 + float(hi) * 214.0
+			var hy := b2.position.y + 178.0
+			c.draw_circle(Vector2(hx, hy), 88.0, Color("0b1523"))
+			if inlay_atlas:
+				var hsrc := Rect2(float(zi % 4) * 256.0, float(zi / 4) * 256.0, 256.0, 256.0)
+				c.draw_texture_rect_region(inlay_atlas, Rect2(hx - 68.0, hy - 68.0, 136.0, 136.0), hsrc, Color.WHITE)
+			if inlay_frame:
+				c.draw_texture_rect(inlay_frame, Rect2(hx - 100.0, hy - 100.0, 200.0, 200.0), false, Color.WHITE)
+			c.draw_string(UI.FONT, Vector2(hx - 85.0, hy + 122.0), str(Inlays.NAMES[zi + 1]), HORIZONTAL_ALIGNMENT_CENTER, 170.0, 16, Color("ffe2a0"))
+
+		# Right Bottom: 6-Item v0.39.0 Acceptance Verification Summary
+		var b3 := Rect2(752, 406, 664, 380)
+		c.draw_rect(b3, Color("141d2e"))
+		c.draw_rect(b3, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b3.position + Vector2(16, 30), "v0.39.0 SIX-ITEM ACCEPTANCE VERIFICATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f4d084"))
+		var lines_39 := [
+			"1. Camp & Dive Attack Facing: Shot locks facing against opposite walk + exact barrel muzzle_world_pos + no backward keyboard J snap",
+			"2. Inlay Book Art & Copy: 16 commercial hand-painted jewels + ornate bezel; stripped (S1-S4 exploration %), gear suggestions & wrench",
+			"3. Inlay Book Header: Removed district label, planet inlay count & deep inlay counter button (Tab cycling preserved)",
+			"4. Chapter Book & Journey Log: Removed top keepsake status, coordinates + gear requirement line, wrench shortcut & location footer",
+			"5. Tides & Reef Books: Removed redundant Journal/Tides cross-nav links, No-Symbiont pill, coords & upgrade nags; crisp bay contrast",
+			"6. Night Convoy UI Hidden: Removed button & KEY_9 shortcuts from ChapterBook/Camp/Manual while keeping full underground gameplay",
+		]
+		for li in lines_39.size():
+			c.draw_string(UI.FONT, b3.position + Vector2(18, 72 + li * 50), lines_39[li], HORIZONTAL_ALIGNMENT_LEFT, 628.0, 13, Color("9ef5e2") if li % 2 == 0 else Color("f8e7c4"))
+	)
+	add_child(v39_host)
+	await _frames(3)
+	await _snap("47_v39_acceptance_showcase", "rig")
+	v39_host.queue_free()
 	await _frames(2)
 
 

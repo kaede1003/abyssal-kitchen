@@ -43,8 +43,7 @@ func _ready()->void:
 	var crisp:=ShaderMaterial.new()
 	crisp.shader=preload("res://game/art/pixel_crisp.gdshader")
 	material=crisp
-	L.link(self,"Journal",Rect2(131,70,178,58),"compass","深井航记",journal.emit,"回到航记",Ink.Fog)
-	L.link(self,"Reef",Rect2(336,70,196,58),"carapace","活礁沉城",reef.emit,"活礁沉城    7",Ink.Gold)
+	L.link(self,"Reef",Rect2(131,70,196,58),"carapace","活礁沉城",reef.emit,"活礁沉城    7",Ink.Gold)
 	Ink.key(self,Rect2(1264,69,58,57),closed.emit,"合上    Esc",func(b):
 		Ink.text(b,Vector2(0,38),"×",37,Ink.Gold if b.is_hovered() else Ink.White,50,UI.CENTER))
 	var first:=-1
@@ -107,19 +106,14 @@ func _select(index:int)->void:
 		if i==0:tip+="可在此切换共生物，同一时间只能带一只。"+("按 L 发声。" if selected==2 else "")
 		else:tip+="晚市供应，习得本星手艺。"
 		Ink.key(controls,Rect2(570,y,710,75),Callable(),tip,func(_b):pass)
-	var need:=_next(row)
 	var locked:bool=Wild.Ports.unlocked(Game.s)<row.port
 	if row.choice==0:
 		L.action(controls,"Equip",Rect2(1007,620,277,73),row.icon,"让它休息" if equipped else "结成共生",_activate,"只在本星生效    X")
 	elif row.choice==1:
 		L.label(controls,("已习得 "+Tasting.TECHNIQUE[selected]) if ready else ("晚市供应 "+Tasting.TITLE[selected]),776,628,490,58,24,Ink.Gold,UI.RIGHT)
-	else:
-		var note:="修复船体后开放"+coast if locked else ("坐标 "+well+"  深 %d m"%Game.depth_meters(row.y))
-		L.label(controls,note,860,628,414,58,21,Ink.Fog if locked else tone,UI.RIGHT)
-	if not need.is_empty():
-		L.link(controls,"Kit",Rect2(584,630,382,52),"drill" if need=="bit" else ("armor" if need=="mask" else need),"建议升级"+str(Kit.LABEL.get(need,"牵引绳")),_supply,"查看所需材料    T",Ink.Gold)
-	else:
-		L.label(controls,"收获   "+Game.cost_text(Wild.GIFTS[selected]),585,625,413,61,19,Ink.Fog)
+	elif locked:
+		L.label(controls,"修复船体后开放"+coast,860,628,414,58,21,Ink.Fog,UI.RIGHT)
+	L.label(controls,"收获   "+Game.cost_text(Wild.GIFTS[selected]),585,625,413,61,19,Ink.Fog)
 	queue_redraw()
 
 
@@ -173,9 +167,6 @@ func _draw()->void:
 	var group_x:=720.0-(title_w+46.0)*0.5
 	Cast.item(self,Vector2(group_x+18.0,99.0),"cap",3.2)
 	Ink.text(self,Vector2(group_x+44.0,111.0),"逐  潮  纪",34,Ink.Gold,320.0)
-	var active:=Wild.slot(Game.s)
-	var sym_txt:String="无共生" if active<0 else str(Wild.NAMES[active])
-	Ink.pill(self,Rect2(1070,78,176,38),sym_txt,Ink.Aqua if active>=0 else Ink.Fog,18)
 	Ink.text(self,Vector2(134,175),Game.planet_name(),22,Ink.Gold,336)
 	_scene(self,selected,Rect2(560,149,748,238),Color.WHITE)
 	for j in 68:draw_rect(Rect2(560+j*11,149,11,238),Color(NIGHT,.96*pow(1.-j/68.,1.35)))

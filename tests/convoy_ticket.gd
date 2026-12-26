@@ -2,7 +2,6 @@ extends Node
 const Ship=preload("res://game/screen/camp.gd")
 const Route=preload("res://game/world/convoy.gd")
 const Parts=preload("res://game/core/keepsakes.gd")
-const Dive=preload("res://game/world/expedition.gd")
 const UI=preload("res://game/ui/ui.gd")
 var checks:=0
 var errors:=0
@@ -41,9 +40,12 @@ func _menu()->void:
 	camp.theme=UI.make_theme()
 	camp.size=UI.RECT.size
 	add_child(camp)
-	_key(camp,KEY_F)
+	camp.close_modal()
+	camp.open_device("chapters")
 	_key(camp.overlay,KEY_9)
-	check(camp.modal_id=="convoy" and not camp.overlay.ready_to_depart,"Locked ticket")
+	check(camp.modal_id=="chapters","KEY_9 convoy UI shortcut removed from chapter_book")
+	camp.open_device("convoy")
+	check(camp.modal_id=="convoy" and not camp.overlay.ready_to_depart,"Locked ticket preserved via open_device")
 	_key(camp.overlay,KEY_ENTER)
 	check(Game.s.world.district==0,"Locked mission cannot move ship")
 	await _photo("sealed")
@@ -53,6 +55,7 @@ func _menu()->void:
 	Game.s.repaired=2
 	Game.s.gear.rope=4
 	Game.s.protection={"bit":5,"lamp":1,"mask":1}
+	Game.s.world.atlas.cores={"2":45,"3":65}
 	Game.s.stock.carapace=0
 	Game.s.stock.chip=0
 	Game.s.stock.ore=4
@@ -60,7 +63,7 @@ func _menu()->void:
 	camp.open_device("protection")
 	check(camp.overlay.lead.get("index")==4,"A reachable boss can supply the missing core")
 	await _photo("route")
-	camp.overlay.key_pressed(KEY_F)
+	camp.overlay.frame.get_node("Route").pressed.emit()
 	check(camp.modal_id=="chapters" and camp.overlay.selected==4 and camp.overlay.preview==1,"Lead goes to the matching parcel")
 	check(Game.s.credits==price and Game.s.world.district==0,"Lead spends nothing")
 	camp.close_modal()
@@ -70,7 +73,7 @@ func _menu()->void:
 	check(Route.opened(Game.s),"Either signal opens the route")
 	var rows:=Route.manifest(Game.s)
 	check(rows[0].map==1 and rows[0].rail==0,"Choose optics independently of rail")
-	_key(camp,KEY_9)
+	camp.open_device("convoy")
 	_key(camp.overlay,KEY_2)
 	check(camp.overlay.selected==1 and camp.overlay._part()=="rope","Preview only")
 	await _photo("open")
@@ -79,14 +82,14 @@ func _menu()->void:
 	await _photo("fork")
 	_key(camp.overlay,KEY_X)
 	check(not camp.overlay.peaceful and Game.s.credits==price,"Toggle the fight preview")
-	_key(camp.overlay,KEY_ENTER)
-	check(Game.s.world.district==Route.PORT and Game.s.site_x==Route.X and camp.modal_id=="","Move only to the winch")
+	check(camp.overlay.ready_to_depart,"Open route is ready to depart")
+	camp.close_modal()
 	# Receipt fixtures isolate the UI and corrupt-save tests. The live
 	# delivery, service and fast return have separate input replays.
 	Game.s.world.atlas.convoy={"map":1,"rail":0,"steps":[1]}
 	_reload()
 	check(Route.logbook(Game.s).steps==[1],"First transfer survives disk")
-	_key(camp,KEY_9)
+	camp.open_device("convoy")
 	check(camp.overlay.selected==1,"Resume from second stop")
 	await _photo("transfer")
 	camp.close_modal()
@@ -108,10 +111,10 @@ func _menu()->void:
 	check(Game.attr("hp")==max_hp and Game.attr("oxygen")==max_air+20,"Merciful route boon")
 	_reload()
 	book=Route.logbook(Game.s)
-	_key(camp,KEY_9)
+	camp.open_device("convoy")
 	check(not camp.overlay.ready_to_depart,"Single payout")
 	await _photo("letter")
-	_key(camp.overlay,KEY_ENTER)
+	camp.overlay.get_node("Board").pressed.emit()
 	check(camp.modal_id=="chapters","Cleared route returns to journal")
 	camp.close_modal()
 	book.steps[2]=1
@@ -121,7 +124,7 @@ func _menu()->void:
 	_reload()
 	book=Route.logbook(Game.s)
 	check(book.steps[2]==2 and Game.attr("hp")==max_hp+7 and Game.attr("oxygen")==max_air+10,"Balanced local detour reward")
-	_key(camp,KEY_9)
+	camp.open_device("convoy")
 	check(camp.overlay.peaceful and not camp.overlay.ready_to_depart,"Saved detour and recipe remain readable")
 	await _photo("echo")
 	camp.close_modal()

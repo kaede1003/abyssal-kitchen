@@ -1316,8 +1316,12 @@ func _diver(p: Vector2, t: float, c: CanvasItem) -> void:
 	elif dive.strike_cooldown>0 and dive.firing_weapon==active and free_hand:
 		# The arm stays braced between shots. Otherwise the mining drill
 		# flashes into the player's hand on every automatic burst.
-		var pitch:=atan2(dive.aim.y,absf(dive.aim.x))
-		Cast.Robot.draw(c,p,t,dive.facing,"aim",dive.firing_weapon,1.0,pitch,Cast.Robot.current_look(c))
+		var recent_shot: bool = float(dive.strike_cooldown) > maxf(0.0, float(dive.strike_interval) - 0.34)
+		var aim_side: int = int(dive.facing)
+		if int(dive.firing_side) != 0 and (float(dive.aim.x) * float(dive.facing) < -0.05 or (recent_shot and absf(float(dive.aim.x)) <= 0.05)):
+			aim_side = int(dive.firing_side)
+		var pitch: float = float(dive.firing_pitch) if aim_side != int(dive.facing) else atan2(float(dive.aim.y), absf(float(dive.aim.x)))
+		Cast.Robot.draw(c,p,t,aim_side,"aim",dive.firing_weapon,1.0,pitch,Cast.Robot.current_look(c))
 	else:
 		var action := "idle"
 		var clip_phase := -1.0

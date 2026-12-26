@@ -150,7 +150,6 @@ func _key(button:int)->int:
 	if _zone=="camp-reef" and button==JOY_BUTTON_BACK:return KEY_T
 	if _zone=="camp-wilds" and button==JOY_BUTTON_RIGHT_STICK:return KEY_F
 	if _zone in ["camp-chapters","camp-convoy"] and button==JOY_BUTTON_BACK:return KEY_T
-	if _zone in ["camp-chapters","camp-convoy"] and button==JOY_BUTTON_LEFT_STICK:return KEY_9
 	if _zone=="camp-district" and Game.s.world.has("journey") and button==JOY_BUTTON_X:return KEY_F
 	if _zone=="camp-district" and Game.s.world.has("journey") and button==JOY_BUTTON_Y:return KEY_P
 	if _zone=="camp-district" and button==JOY_BUTTON_A and _host.screen.overlay.chapter==0:return KEY_SPACE

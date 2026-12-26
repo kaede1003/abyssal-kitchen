@@ -788,7 +788,8 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 			firing_weapon = stats.id
 			firing_side = facing
 			firing_pitch = atan2(aim.y,absf(aim.x))
-			firing_duration = minf(strike_interval,.20 if stats.id in ["pulse","blade"] else .32)
+			var fx_life: float = float(preload("res://game/art/weapon_fx.gd").LIFE.get(stats.id, 0.24)) + 0.04
+			firing_duration = minf(strike_interval + 0.08, maxf(minf(strike_interval, 0.22 if stats.id in ["pulse", "blade"] else 0.34), fx_life))
 			firing = firing_duration
 			fauna.attack(aim, stats.ranged, assist)
 			var shot_end: Vector2 = rope.clip(actor, actor + aim * float(stats.reach), Vector2.ONE * 1.5)

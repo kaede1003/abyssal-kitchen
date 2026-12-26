@@ -11218,5 +11218,71 @@
     "Temblor",
     "Abalo",
     "Толчок"
+  ],
+  "需完成主线「表层勘探图谱」": [
+    "需完成主線「表層勘探圖譜」",
+    "Requires Story Quest 'Upper Stratum Survey'",
+    "メイン「表層探査マップ」の完了が必要",
+    "메인 「표층 탐사 도면」 완료 필요",
+    "Requiert la quête « Relevé de la strate haute »",
+    "Erfordert Quest „Obere Schichtkartierung“",
+    "Requiere «Mapa del estrato superior»",
+    "Requer «Mapa do estrato superior»",
+    "Нужен квест «Карта верхнего слоя»"
+  ],
+  "需完成主线「暗河遗迹测绘」": [
+    "需完成主線「暗河遺跡測繪」",
+    "Requires 'Tide Cavern Survey'",
+    "メイン「暗河遺跡測量」の完了が必要",
+    "메인 「암하 유적 측량」 완료 필요",
+    "Requiert « Relevé des cavernes »",
+    "Benötigt „Höhlenvermessung“",
+    "Requiere «Mapeo de cavernas»",
+    "Requer «Mapeamento de cavernas»",
+    "Требуется «Разведка пещер»"
+  ],
+  "需完成主线「深渊核心信标」": [
+    "需完成主線「深淵核心信標」",
+    "Requires 'Abyssal Core Beacon'",
+    "メイン「深淵コアビーコン」の完了が必要",
+    "메인 「심연 코어 신호기」 완료 필요",
+    "Requiert « Balise du cœur abyssal »",
+    "Erfordert „Abgrund-Kernbake“",
+    "Requiere «Baliza del núcleo abisal»",
+    "Requer «Farol do núcleo abissal»",
+    "Требуется «Маяк ядра Бездны»"
+  ],
+  "需完成主线「古械圣殿密匙」": [
+    "需完成主線「古械聖殿密匙」",
+    "Requires 'Sanctum Relic Key'",
+    "メイン「古械聖殿の秘鍵」の完了が必要",
+    "메인 「고대기계 성소 열쇠」 완료 필요",
+    "Requiert « Clé du Sanctuaire »",
+    "Erfordert „Heiligtumsschlüssel“",
+    "Requiere «Llave del Santuario»",
+    "Requer «Chave do Santuário»",
+    "Требуется «Ключ древнего Святилища»"
+  ],
+  "@按左杆@ 后按 @X@ 翻航记。": [
+    "@按左杆@ 後按 @X@ 翻航記。",
+    "@L3@ then @X@ opens the log.",
+    "@L3@ の後 @X@ で航海記を開く。",
+    "@L3@ 후 @X@ 항해 기록 열기.",
+    "@L3@ puis @X@ ouvre le Journal.",
+    "@L3@ dann @X@ öffnet das Logbuch.",
+    "@L3@ y @X@ abre la Bitácora.",
+    "@L3@ e @X@ abre o Diário.",
+    "@L3@ затем @X@ открывает Журнал."
+  ],
+  "点击星图翻阅航记，@X@ 装卸挂件。": [
+    "點擊星圖翻閱航記，@X@ 裝卸掛件。",
+    "Click the star chart for logs, @X@ equip charms.",
+    "星図クリックで航記、@X@ で装備着脱。",
+    "성도 클릭으로 항해기, @X@ 부속 장착.",
+    "Cliquez sur la carte pour le carnet, @X@ équiper.",
+    "Sternkarte anklicken fürs Log, @X@ ausrüsten.",
+    "Clic en el mapa para el diario, @X@ equipar.",
+    "Clique no mapa para o diário, @X@ equipar.",
+    "Клик по карте — журнал, @X@ — модули."
   ]
 }

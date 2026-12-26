@@ -871,12 +871,17 @@ func _draw_player(surf: Dictionary, seed_id: int) -> void:
 	var swing_u := -1.0
 	if camp_dummies != null:
 		var ov: Dictionary = camp_dummies.chef_pose_override()
+		var face_locked := bool(ov.get("face_locked", false))
+		if face_locked:
+			facing = int(ov.get("facing", facing))
 		if bool(ov.get("active", false)):
 			tool = str(ov.get("weapon", "blade"))
 			aim_rad = float(ov.get("aim", 0.0))
 			swing_u = float(ov.get("swing", -1.0))
 			if str(ov.get("action", "")) == "shoot":
 				pose = "shoot"
+			elif face_locked:
+				pose = "aim"
 			elif pose == "idle":
 				pose = "aim"
 	# Pass world position directly to Cast.Robot.draw (Robot.draw sets its own canvas matrix!)

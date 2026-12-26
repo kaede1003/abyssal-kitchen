@@ -21,6 +21,11 @@ const GROUND:=Color("f2e4c6")
 const DARK:=Color("2b1b0e")
 const LINE:=Color("7d583066")
 const STRIDE:=36
+const INLAY_ATLAS_PATH:="res://game/art/v39/inlays/inlays_v39_atlas.png"
+const INLAY_FRAME_PATH:="res://game/art/v39/inlays/inlay_medallion_frame.png"
+static var _opt_tex_cache:Dictionary={}
+static var _frame_hole_checked:=false
+static var _frame_has_hole:=false
 var bands:Array[Dictionary]=[]
 var selected:=0
 var side:=0
@@ -29,6 +34,43 @@ var paper:Control
 var time:=0.
 var owned:=0
 var deep:=0
+
+
+static func _load_optional_tex(path:String)->Texture2D:
+	if _opt_tex_cache.has(path):
+		return _opt_tex_cache[path]
+	var loaded:Texture2D=null
+	if ResourceLoader.exists(path,"Texture2D") and (OS.has_feature("standalone") or FileAccess.file_exists(path+".import")):
+		var res=load(path)
+		if res is Texture2D:
+			loaded=res
+	if loaded==null:
+		var abs_path:=ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			var img:=Image.load_from_file(abs_path)
+			if img!=null and not img.is_empty():
+				loaded=ImageTexture.create_from_image(img)
+	_opt_tex_cache[path]=loaded
+	return loaded
+
+
+static func _inlay_cell_rect(atlas:Texture2D,zone:int)->Rect2:
+	var idx:=clampi(zone-1,0,15)
+	var col:=idx%4
+	var row:=idx/4
+	var cell:=atlas.get_size()*0.25
+	var pad:=minf(2.0,minf(cell.x,cell.y)*0.02)
+	return Rect2(Vector2(col*cell.x+pad,row*cell.y+pad),cell-Vector2(pad*2.0,pad*2.0))
+
+
+static func _frame_center_transparent(frame:Texture2D)->bool:
+	if _frame_hole_checked:
+		return _frame_has_hole
+	_frame_hole_checked=true
+	var img:=frame.get_image()
+	if img!=null and not img.is_empty():
+		_frame_has_hole=img.get_pixel(img.get_width()/2,img.get_height()/2).a<0.25
+	return _frame_has_hole
 
 
 static func _ink(c:Color)->Color:
@@ -88,6 +130,7 @@ static func approach_chart()->Array[Dictionary]:
 
 
 func _ready()->void:
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	bands=approach_chart()
 	if bands.is_empty():return
 	deep=Inlays.deep_count(Game.s)
@@ -108,10 +151,6 @@ func _ready()->void:
 		var button:=B.key(self,Rect2(117,147+STRIDE*i,456,STRIDE),_choose.bind(i),
 			Layers.NAMES[row.zone]+"  ·  "+Inlays.TASK[row.zone]+"     W / S",_row.bind(i))
 		rows.append(button)
-	B.key(self,Rect2(948,69,306,57),_next_deep,"查找深度超过 %d 米的遗迹    Tab"%Game.depth_meters(100),func(b):
-		B.text(b,Vector2(11,38),"深层镶片 ×%d"%deep,22,B.White if b.is_hovered() else B.Gold,295)
-		if b.is_hovered():b.draw_line(Vector2(11,49),Vector2(165,49),B.Gold,2.)
-	).name="Deep"
 	B.link(self,Rect2(126,69,190,57),"journal","深井航记",back.emit,"返回    Esc",B.Aqua,23)
 	B.key(self,Rect2(1270,67,58,52),back.emit,"返回    Esc",func(b):
 		B.text(b,Vector2(10,38),"×",36,B.Gold if b.is_hovered() else B.Fog,40,UI.CENTER))
@@ -220,12 +259,6 @@ func _refresh()->void:
 			var text:String=("西 %d 井" if route.shaft<0 else "东 %d 井")%absi(route.shaft)
 			B.key(paper,Rect2(634+178*i,556,171,49),_select_side.bind(i),
 				text+"    A / D",_path.bind(i,text))
-		var choice:Dictionary=paths[side]
-		var missing:=_shortage(choice)
-		if not missing.is_empty():
-			var tool:String=Kit.LABEL.bit if missing=="bit" else "牵引绳"
-			B.link(paper,Rect2(635,646,242,54),"repair","整备"+tool,_equipment,
-				"整备"+tool+"     T",B.Gold,22)
 	for button in rows:button.queue_redraw()
 	queue_redraw()
 
@@ -243,19 +276,33 @@ func _row(b:Button,index:int)->void:
 	var zone:int=row.zone
 	var hot:=selected==index or b.is_hovered()
 	var tone:Color=_ink(Ink.RIM[zone])
+	var tuned:=Inlays.tuned(Game.s,zone)
 	if hot:
 		b.draw_colored_polygon(PackedVector2Array([Vector2(1,1),Vector2(438,1),Vector2(455,18),Vector2(438,35),Vector2(1,35)]),
 			Color(tone,.17 if selected==index else .09))
 	if selected==index:b.draw_rect(Rect2(0,1,4,34),tone)
 	var gem:=Vector2(101,18)
-	var hue:Color=tone if row.done else Color("9c8668")
-	b.draw_colored_polygon(PackedVector2Array([gem+Vector2.UP*10,gem+Vector2.RIGHT*9,
-		gem+Vector2.DOWN*10,gem+Vector2.LEFT*9]),hue)
-	if Inlays.tuned(Game.s,zone):
-		b.draw_circle(gem,13,B.Gold,false,2.)
-		b.draw_rect(Rect2(gem-Vector2(3,3),Vector2(6,6)),B.Ivory)
-	elif not row.done:b.draw_rect(Rect2(gem-Vector2(4,4),Vector2(8,8)),GROUND)
-	else:b.draw_rect(Rect2(gem-Vector2(4,5),Vector2(4,5)),B.Ivory)
+	var atlas:=_load_optional_tex(INLAY_ATLAS_PATH)
+	if row.done:
+		b.draw_circle(gem,13.0,Color("1f150d",0.86),true,-1.0,true)
+		if atlas!=null:
+			b.draw_texture_rect_region(atlas,Rect2(gem-Vector2(11.5,11.5),Vector2(23.0,23.0)),_inlay_cell_rect(atlas,zone),Color.WHITE)
+		else:
+			b.draw_colored_polygon(PackedVector2Array([gem+Vector2.UP*9.5,gem+Vector2.RIGHT*8.5,
+				gem+Vector2.DOWN*9.5,gem+Vector2.LEFT*8.5]),Ink.RIM[zone])
+			b.draw_colored_polygon(PackedVector2Array([gem+Vector2.UP*5.5,gem+Vector2.RIGHT*4.5,
+				gem+Vector2.DOWN*1.0,gem+Vector2.LEFT*4.5]),Color(B.Ivory,0.68))
+		b.draw_arc(gem,13.0,0.0,TAU,24,Color("e8b24c") if tuned else tone,2.0 if tuned else 1.6,true)
+		if tuned:
+			b.draw_arc(gem,15.5,0.0,TAU,28,Color("f5cc70",0.85),1.3,true)
+	else:
+		b.draw_circle(gem,11.5,Color("dfd0b3",0.72),true,-1.0,true)
+		if atlas!=null:
+			b.draw_texture_rect_region(atlas,Rect2(gem-Vector2(9.5,9.5),Vector2(19.0,19.0)),_inlay_cell_rect(atlas,zone),Color(0.56,0.51,0.44,0.34))
+		else:
+			b.draw_polyline(PackedVector2Array([gem+Vector2.UP*7.0,gem+Vector2.RIGHT*6.5,
+				gem+Vector2.DOWN*7.0,gem+Vector2.LEFT*6.5,gem+Vector2.UP*7.0]),Color("9c8668",0.78),1.4,true)
+		b.draw_arc(gem,11.5,0.0,TAU,24,Color("9c8668",0.84),1.4,true)
 	B.text(b,Vector2(129,26),Layers.NAMES[zone],21,tone if hot or row.done else B.White,185)
 	B.text(b,Vector2(304,25),"%d–%d m"%[row.start,row.end],18,B.Fog,122,UI.RIGHT)
 
@@ -266,28 +313,65 @@ func _process(dt:float)->void:
 		queue_redraw()
 
 
-# A stepped crystal, cut with a different five-row hallmark in each biome.
-func _jewel(at:Vector2,zone:int,col:Color)->void:
-	at=at.round()
-	var shade:=col.darkened(.52)
-	for k in range(-9,10):
-		var width:=10-absi(k)
-		var left:=at+Vector2(-width*5,k*5)
-		var vx:=Vector2(10*width,5)
-		draw_rect(Rect2(left-Vector2(5,0),vx+Vector2(10,0)),DARK)
-		draw_rect(Rect2(left,vx),col if k<=0 else shade)
-		draw_rect(Rect2(left,Vector2(5,5)),B.Ivory if k<=0 else col.lightened(.35))
-		draw_rect(Rect2(left+Vector2(10*width-5,0),Vector2(5,5)),col.darkened(.16))
-		if width>3:
-			draw_rect(Rect2(left+Vector2(10,0),vx-Vector2(20,0)),col.lerp(DARK,.75))
-	for j in 5:
-		for i in 5:
-			if Ink.GLYPHS[zone][j]&(16>>i):
-				draw_rect(Rect2(at+Vector2((i-2)*6-3,(j-2)*6),Vector2(6,6)),col.lightened(.40))
-	for point in [Vector2(-37,-16),Vector2(29,32)]:
-		var size:=2.+roundf(1.5*sin(time*3.+point.x))
-		draw_rect(Rect2(at+point-Vector2(1,size*2),Vector2(2,4*size)),B.Ivory)
-		draw_rect(Rect2(at+point-Vector2(size,1),Vector2(2*size,2)),B.Ivory)
+func _draw_shimmer(center:Vector2,radius:float,col:Color)->void:
+	draw_line(center-Vector2(radius,0),center+Vector2(radius,0),col,1.5,true)
+	draw_line(center-Vector2(0,radius*1.35),center+Vector2(0,radius*1.35),col,1.5,true)
+	draw_line(center-Vector2(radius*0.45,radius*0.45),center+Vector2(radius*0.45,radius*0.45),Color(col,col.a*0.55),1.0,true)
+	draw_line(center-Vector2(radius*0.45,-radius*0.45),center+Vector2(radius*0.45,-radius*0.45),Color(col,col.a*0.55),1.0,true)
+	draw_circle(center,maxf(1.5,radius*0.24),B.Ivory,true,-1.0,true)
+
+
+func _draw_fallback_gem(at:Vector2,col:Color)->void:
+	var outer:=PackedVector2Array([at+Vector2(0,-44),at+Vector2(38,0),at+Vector2(0,44),at+Vector2(-38,0)])
+	var top_facet:=PackedVector2Array([at+Vector2(0,-40),at+Vector2(32,0),at+Vector2(0,-6),at+Vector2(-32,0)])
+	var inner:=PackedVector2Array([at+Vector2(0,-22),at+Vector2(18,0),at+Vector2(0,22),at+Vector2(-18,0)])
+	draw_colored_polygon(outer,col.darkened(0.32))
+	draw_colored_polygon(top_facet,col.lightened(0.18))
+	draw_colored_polygon(inner,col.lightened(0.42))
+	draw_polyline(PackedVector2Array([outer[0],outer[1],outer[2],outer[3],outer[0]]),Color(B.Ivory,0.82),1.8,true)
+
+
+func _draw_medallion(at:Vector2,zone:int,col:Color,done:bool,tuned:bool)->void:
+	var pulse:=0.5+0.5*sin(time*2.4)
+	var halo_col:Color=col.lerp(Color("ffd97d"),0.55) if tuned else col
+	L._glow(self,at,94.0,Color(halo_col,0.24+0.12*pulse))
+	var atlas:=_load_optional_tex(INLAY_ATLAS_PATH)
+	var frame:=_load_optional_tex(INLAY_FRAME_PATH)
+	var frame_rect:=Rect2(at-Vector2(80.0,80.0),Vector2(160.0,160.0))
+	var gem_mod:=Color.WHITE if done else Color(0.95,0.94,0.92,0.96)
+	if frame!=null:
+		if _frame_center_transparent(frame):
+			draw_circle(at,67.0,Color("101520",0.84),true,-1.0,true)
+			L._glow(self,at,60.0,Color(col,0.34+0.10*pulse))
+			if atlas!=null:
+				draw_texture_rect_region(atlas,Rect2(at-Vector2(53.0,53.0),Vector2(106.0,106.0)),_inlay_cell_rect(atlas,zone),gem_mod)
+			else:
+				_draw_fallback_gem(at,col)
+			draw_texture_rect(frame,frame_rect,false,Color("ffe6a8") if tuned else Color.WHITE)
+		else:
+			draw_texture_rect(frame,frame_rect,false,Color("ffe6a8") if tuned else Color.WHITE)
+			L._glow(self,at,54.0,Color(col,0.28+0.08*pulse))
+			if atlas!=null:
+				draw_texture_rect_region(atlas,Rect2(at-Vector2(53.0,53.0),Vector2(106.0,106.0)),_inlay_cell_rect(atlas,zone),gem_mod)
+			else:
+				_draw_fallback_gem(at,col)
+	else:
+		draw_circle(at,74.0,Color("121622",0.82),true,-1.0,true)
+		L._glow(self,at,64.0,Color(col,0.32+0.10*pulse))
+		draw_arc(at,72.0,0.0,TAU,48,Color("d9a653",0.85),2.4,true)
+		draw_arc(at,66.0,0.0,TAU,48,Color(col,0.72),1.5,true)
+		if atlas!=null:
+			draw_texture_rect_region(atlas,Rect2(at-Vector2(56.0,56.0),Vector2(112.0,112.0)),_inlay_cell_rect(atlas,zone),gem_mod)
+		else:
+			_draw_fallback_gem(at,col)
+	var sweep:=fmod(time*0.55,TAU)
+	draw_arc(at,77.0,sweep,sweep+0.88,20,Color(B.Ivory,0.42+0.20*pulse),1.8,true)
+	draw_arc(at,77.0,sweep+PI,sweep+PI+0.72,20,Color(halo_col,0.52+0.18*pulse),1.6,true)
+	if tuned:
+		draw_arc(at,82.0,0.0,TAU,48,Color("ffd87a",0.65+0.20*pulse),1.8,true)
+	for glint in [[Vector2(-35.0,-25.0),0.0],[Vector2(32.0,27.0),2.1]]:
+		var g_pulse:=0.5+0.5*sin(time*2.9+float(glint[1]))
+		_draw_shimmer(at+glint[0],4.0+3.5*g_pulse,Color(B.Ivory,0.45+0.45*g_pulse))
 
 
 func _draw()->void:
@@ -296,8 +380,6 @@ func _draw()->void:
 	var zone:int=row.zone
 	var tint:Color=Ink.RIM[zone]
 	B.text(self,Vector2(342,109),"遗迹镶片",30,B.Gold,200)
-	B.text(self,Vector2(556,107),Game.Districts.NAMES[Game.s.world.district],20,B.Fog,124)
-	B.text(self,Vector2(702,107),"本星镶片 ×%d"%owned,22,B.Aqua,252)
 	draw_line(Vector2(118,136),Vector2(1317,136),LINE,2)
 	var book:=get_parent()
 	for i in bands.size():
@@ -314,18 +396,15 @@ func _draw()->void:
 		var pos:=Vector2(882+fposmod(k*53.,421.),160+fposmod(k*41.-time*(2+k%9),154.))
 		draw_rect(Rect2(pos,Vector2.ONE*(1+k%3)),Color(tint,.46+.23*sin(k+time)))
 	var at:=Vector2(1196,238+sin(time*2.)*5.)
-	draw_circle(at,76,Color(DARK,.54))
-	draw_arc(at,71,.34,PI-.34,28,tint,2.)
-	draw_arc(at,71,PI+.34,TAU-.34,28,tint,2.)
-	_jewel(at,zone,tint)
+	var tuned:=Inlays.tuned(Game.s,zone)
+	_draw_medallion(at,zone,tint,row.done,tuned)
 	var beast:String=Inlays.Keepers.IDS[zone]
 	if Records.encountered(beast):
 		var top:=Vector2(1032.,252.+roundf(2.*sin(time*2.)))
 		draw_texture_rect(Art.texture(beast),Rect2(top,Vector2(92,81)),false)
 	B.text(self,Vector2(640,190),Layers.NAMES[zone],24,tint,403)
-	B.text(self,Vector2(638,248),Inlays.TASK[zone],40,B.White,437)
-	B.text(self,Vector2(640,305),"已镶入" if row.done else "开门或击退守兽，再开箱返航",23,B.Aqua if row.done else B.Gold,389)
-	var tuned:=Inlays.tuned(Game.s,zone)
+	B.text(self,Vector2(638,248),Inlays.TASK[zone],40,B.Ivory,437)
+	B.text(self,Vector2(640,305),"已镶入" if row.done else "开门或击退守兽，再开箱返航",23,Color("85f2c4") if row.done else Color("ffd87a"),389)
 	B.text(self,Vector2(639,367),Inlays.NAMES[zone],31,tint,222)
 	draw_line(Vector2(871,341),Vector2(871,372),LINE,2.)
 	B.text(self,Vector2(894,365),Inlays.TARGET[zone],24,B.White,199)
@@ -350,6 +429,3 @@ func _draw()->void:
 	B.text(self,Vector2(640,521),hint,21,B.Fog,655)
 	if route.is_empty():return
 	B.text(self,Vector2(996,591),("向西  ·  %d–%d m" if route.shaft<0 else "向东  ·  %d–%d m")%[route.depth-3,route.depth],23,tint,297,UI.RIGHT)
-	var equipment:="建议  ·  钻头 %d 阶  ·  牵引绳 %d 级"%[route.bit,route.rope] if route.bit>0 else "初始装备即可"
-	B.text(self,Vector2(640,637),equipment,20,
-		B.Fog if _shortage(route)=="" else B.Pink,633)

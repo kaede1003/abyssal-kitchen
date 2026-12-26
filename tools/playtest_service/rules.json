@@ -1704,7 +1704,7 @@
       "id": "R120",
       "category": "packaging",
       "screen": "windows_signing",
-      "title": "Windows DEV 压缩包内置 Authenticode 签名公钥 PrimoraStudio-CodeSign.cer、一键信任脚本 Install-PrimoraStudio-Cert.cmd 与说明文档，严禁泄露私钥（v0.38.0 同步）",
+      "title": "Windows DEV 压缩包内置 Authenticode 签名公钥 PrimoraStudio-CodeSign.cer、一键信任脚本 Install-PrimoraStudio-Cert.cmd 与说明文档，严禁泄露私钥（v0.39.0 同步）",
       "source": "round12_user_feedback",
       "check_type": "code_pattern",
       "file": "tools/package.py",
@@ -1717,7 +1717,7 @@
         },
         {
           "file": "project.godot",
-          "must_contain": "config/version=\"0.38.0\""
+          "must_contain": "config/version=\"0.39.0\""
         },
         {
           "file": "project.godot",
@@ -1726,7 +1726,7 @@
         },
         {
           "file": "export_presets.cfg",
-          "must_contain": "0.38.0.0"
+          "must_contain": "0.39.0.0"
         },
         {
           "file": "export_presets.cfg",
@@ -2204,6 +2204,167 @@
         }
       ],
       "fix_pattern": "restrict_dive_hover_reticle_to_reachable_solid_blocks_only"
+    },
+    {
+      "id": "R143",
+      "category": "combat",
+      "screen": "camp_dive",
+      "title": "反方向走位攻击时人物强制锁向射击方向并从枪口精确发射，键盘攻击禁止背身自瞄",
+      "source": "round15_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/camp_dummies.gd",
+      "must_contain": "func is_face_locked() -> bool:",
+      "must_not_contain": "best_any",
+      "file_checks": [
+        {
+          "file": "game/art/chef_live2d.gd",
+          "must_contain": "static func muzzle_world_pos("
+        },
+        {
+          "file": "game/screen/camp.gd",
+          "must_contain": "camp_dummies.is_face_locked()"
+        },
+        {
+          "file": "game/art/surface.gd",
+          "must_contain": "face_locked"
+        },
+        {
+          "file": "game/world/dive_view.gd",
+          "must_contain": "dive.firing_side"
+        }
+      ],
+      "fix_pattern": "lock_character_facing_to_shot_direction_and_spawn_beams_from_muzzle_world_pos"
+    },
+    {
+      "id": "R144",
+      "category": "art",
+      "screen": "inlay_book",
+      "title": "遗迹镶片改用16枚商业手绘宝石图集与圆框，并移除探索度百分比后缀、装备建议与整备按钮",
+      "source": "round15_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/inlay_book.gd",
+      "must_contain": "inlays_v39_atlas.png",
+      "must_not_contain": "建议  ·  钻头",
+      "file_checks": [
+        {
+          "file": "game/screen/inlay_book.gd",
+          "must_contain": "inlay_medallion_frame.png",
+          "must_not_contain": "整备\"+tool"
+        },
+        {
+          "file": "game/core/outfit.gd",
+          "must_not_contain": "探索度 ≥"
+        }
+      ],
+      "fix_pattern": "replace_procedural_inlay_jewel_with_v39_commercial_atlas_and_strip_redundant_hints"
+    },
+    {
+      "id": "R145",
+      "category": "ui",
+      "screen": "inlay_book",
+      "title": "遗迹镶片顶栏不再展示矿区名、本星镶片计数与深层镶片计数按钮",
+      "source": "round15_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/inlay_book.gd",
+      "must_not_contain": "本星镶片 ×%d",
+      "file_checks": [
+        {
+          "file": "game/screen/inlay_book.gd",
+          "must_not_contain": "深层镶片 ×%d"
+        }
+      ],
+      "fix_pattern": "remove_inlay_book_top_bar_district_and_counters"
+    },
+    {
+      "id": "R146",
+      "category": "ui",
+      "screen": "chapter_book",
+      "title": "深井航记与黑匣航录移除随船挂件顶栏、坐标/装备建议行、整备快捷按钮与位于位置尾注",
+      "source": "round15_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/chapter_book.gd",
+      "must_not_contain": "随船挂件",
+      "file_checks": [
+        {
+          "file": "game/screen/chapter_book.gd",
+          "must_not_contain": "位于 \"+Ports.NAMES"
+        },
+        {
+          "file": "game/screen/chapter_book.gd",
+          "must_not_contain": "\"整备\"+label"
+        },
+        {
+          "file": "game/screen/journey_log.gd",
+          "must_not_contain": "随船建议"
+        },
+        {
+          "file": "game/screen/journey_log.gd",
+          "must_not_contain": "出发前检查绳长和深层抗压罩"
+        }
+      ],
+      "fix_pattern": "strip_chapter_book_and_journey_log_redundant_gear_and_coordinate_lines"
+    },
+    {
+      "id": "R147",
+      "category": "ui",
+      "screen": "tidebook_reef",
+      "title": "逐潮纪与活礁沉城移除顶栏冗余回跳按钮（深井航记/逐潮纪）、无共生胶囊、坐标底注及整备升级推荐",
+      "source": "round15_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/tidebook.gd",
+      "must_not_contain": "无共生",
+      "file_checks": [
+        {
+          "file": "game/screen/tidebook.gd",
+          "must_not_contain": "\"深井航记\""
+        },
+        {
+          "file": "game/screen/tidebook.gd",
+          "must_not_contain": "\"建议升级\""
+        },
+        {
+          "file": "game/screen/tidebook.gd",
+          "must_not_contain": "\"坐标 \""
+        },
+        {
+          "file": "game/screen/reef_book.gd",
+          "must_not_contain": "\"逐潮纪\""
+        },
+        {
+          "file": "game/screen/reef_book.gd",
+          "must_not_contain": "需四级牵引绳"
+        }
+      ],
+      "fix_pattern": "strip_cross_nav_links_symbiont_pill_coords_and_gear_nags_from_tidebook_and_reef"
+    },
+    {
+      "id": "R148",
+      "category": "ui",
+      "screen": "chapter_book",
+      "title": "夜航专列从界面入口与快捷键中隐藏，同时完整保留地下专列护送与晚市来信玩法逻辑",
+      "source": "round15_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/chapter_book.gd",
+      "must_not_contain": "夜航专列",
+      "file_checks": [
+        {
+          "file": "game/screen/chapter_book.gd",
+          "must_not_contain": "KEY_9:convoy.emit()"
+        },
+        {
+          "file": "game/screen/camp.gd",
+          "must_not_contain": "open_device(\"convoy\")"
+        },
+        {
+          "file": "game/ui/manual.gd",
+          "must_not_contain": "夜航专列"
+        },
+        {
+          "file": "game/world/convoy.gd",
+          "must_contain": "static func manifest("
+        }
+      ],
+      "fix_pattern": "hide_night_convoy_ui_entry_and_hotkey_while_preserving_convoy_gameplay"
     }
   ]
 }

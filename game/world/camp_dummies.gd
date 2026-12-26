@@ -14,6 +14,7 @@ const WeaponFx = preload("res://game/art/weapon_fx.gd")
 const GemFlare = preload("res://game/art/gem_flare.gd")
 const ImpactArt = preload("res://game/art/impact_art.gd")
 const Cast = preload("res://game/art/cast.gd")
+const ChefLive2D = preload("res://game/art/chef_live2d.gd")
 const UI = preload("res://game/ui/ui.gd")
 const Ink = preload("res://game/ui/breeze.gd")
 
@@ -43,6 +44,8 @@ var dummies: Array[Dictionary] = []
 
 var pose_weapon := ""
 var pose_aim := 0.0
+var pose_facing := 1
+var face_lock_t := 0.0
 var swing_t := 99.0
 var swing_dur := 0.34
 var hold_t := 0.0
@@ -107,16 +110,23 @@ func _dummy_center(d: Dictionary) -> Vector2:
 	return Vector2(float(d.sx), PAD_Y - float(d.height) * 0.50)
 
 
-func notify_swap(weapon_id: String) -> void:
+func is_face_locked() -> bool:
+	return face_lock_t > 0.0 or swing_t < swing_dur
+
+
+func notify_swap(weapon_id: String, facing := 0) -> void:
 	pose_weapon = weapon_id
 	hold_t = maxf(hold_t, 1.65)
+	if facing != 0 and not is_face_locked():
+		pose_facing = -1 if facing < 0 else 1
 	swap_badge_id = weapon_id
 	swap_badge_t = 1.90
 
 
 func chef_pose_override() -> Dictionary:
 	if pose_weapon.is_empty():
-		return {"active": false}
+		return {"active": false, "facing": pose_facing, "face_locked": false}
+	var locked := is_face_locked()
 	if swing_t < swing_dur:
 		return {
 			"active": true,
@@ -124,16 +134,20 @@ func chef_pose_override() -> Dictionary:
 			"action": "shoot",
 			"aim": pose_aim,
 			"swing": clampf(swing_t / maxf(0.01, swing_dur), 0.0, 0.999),
+			"facing": pose_facing,
+			"face_locked": locked,
 		}
-	if hold_t > 0.0:
+	if hold_t > 0.0 or locked:
 		return {
 			"active": true,
 			"weapon": pose_weapon,
 			"action": "aim",
 			"aim": pose_aim,
 			"swing": -1.0,
+			"facing": pose_facing,
+			"face_locked": locked,
 		}
-	return {"active": false}
+	return {"active": false, "facing": pose_facing, "face_locked": false}
 
 
 func has_active_hud() -> bool:
@@ -185,6 +199,8 @@ func tick(dt: float) -> void:
 	clock += step
 	if swing_t < swing_dur:
 		swing_t += step
+	if face_lock_t > 0.0:
+		face_lock_t = maxf(0.0, face_lock_t - step)
 	if hold_t > 0.0:
 		hold_t = maxf(0.0, hold_t - step)
 	if swap_badge_t > 0.0:
@@ -321,6 +337,22 @@ func _step_fx_list(arr: Array[Dictionary], dt: float) -> void:
 		i -= 1
 
 
+static func _compensate_fx_rays(weapon_id: String, lines: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(0, lines.size(), 2):
+		var a := lines[i]
+		var b := lines[i + 1]
+		if i == 0 or weapon_id == "scatter":
+			var d := a.distance_to(b)
+			if d >= 0.5:
+				var ray_dir := (b - a) / d
+				var shift := minf(12.0, d * (0.53 / 0.47))
+				a = a - ray_dir * shift
+		out.append(a)
+		out.append(b)
+	return out
+
+
 func attack(state: Dictionary, surf: Dictionary, jump_y: float,
 		use_sub := false, aim_screen := Vector2.INF) -> bool:
 	var weapon_id: String = Arsenal.spare(state) if use_sub else str(state.get("weapon", "blade"))
@@ -336,11 +368,13 @@ func attack(state: Dictionary, surf: Dictionary, jump_y: float,
 
 	var chef_wx := float(surf.get("player_x", 0.0))
 	var chef_sx := _wx_to_sx(chef_wx)
-	var origin := Vector2(chef_sx, PAD_Y - jump_y - 16.0)
+	var chef_base := Vector2(chef_sx, PAD_Y - jump_y)
+	var torso_origin := Vector2(chef_sx, PAD_Y - jump_y - 16.0)
 	var facing := int(surf.get("facing", 1))
-	var direction := _resolve_aim(origin, facing, float(gun.reach), aim_screen)
+	var direction := _resolve_aim(torso_origin, facing, float(gun.reach), aim_screen)
 	facing = -1 if direction.x < -0.02 else (1 if direction.x > 0.02 else facing)
 	surf.facing = facing
+	pose_facing = facing
 
 	# Update Chef combat pose & per-weapon cooldown (FREE practice: never drains magazines!)
 	_cd_by_weapon[weapon_id] = float(gun.cooldown)
@@ -349,6 +383,21 @@ func attack(state: Dictionary, surf: Dictionary, jump_y: float,
 	swing_dur = clampf(float(gun.cooldown) * 0.92, 0.24, 0.38)
 	swing_t = 0.0
 	hold_t = 1.65
+	var fx_ttl := float(WeaponFx.LIFE.get(weapon_id, 0.24)) + 0.09
+	face_lock_t = maxf(swing_dur + 0.10, fx_ttl + 0.08)
+
+	var origin := torso_origin
+	if ranged:
+		origin = ChefLive2D.muzzle_world_pos(chef_base, facing, weapon_id, pose_aim, 1.24)
+		if aim_screen.is_finite():
+			var aim_log := aim_screen / 3.0
+			var from_muz := aim_log - origin
+			if from_muz.length_squared() > 9.0 and from_muz.x * float(facing) > 0.0:
+				direction = from_muz.normalized()
+				pose_aim = clampf(atan2(direction.y, maxf(0.05, absf(direction.x))), -PI * 0.45, PI * 0.45)
+				origin = ChefLive2D.muzzle_world_pos(chef_base, facing, weapon_id, pose_aim, 1.24)
+	else:
+		origin = Vector2(chef_sx + float(facing) * 6.0, PAD_Y - jump_y - 16.0)
 
 	# Build target list for BOTH dummies
 	var targets: Array[Dictionary] = []
@@ -398,7 +447,7 @@ func attack(state: Dictionary, surf: Dictionary, jump_y: float,
 			for i in count:
 				var bias := 0.0 if count == 1 else lerpf(-spread, spread, float(i) / float(count - 1))
 				var axis := base_dir.rotated(bias + burst_shift)
-				var tip := _ray_dummies(gun, origin, axis, targets, hits, lines)
+				var tip := _ray_dummies(gun, origin, axis, targets, hits, lines, torso_origin)
 				# Ricochet Opal bounce toward the other dummy or off floor/edge!
 				var bounces := int(chain.get("bounces", 0))
 				if bounces > 0:
@@ -414,15 +463,22 @@ func attack(state: Dictionary, surf: Dictionary, jump_y: float,
 		if weapon_id == "arc" and not hits.is_empty():
 			_chain_dummies(gun, targets, hits, lines)
 
+		var fx_lines := _compensate_fx_rays(weapon_id, lines)
+		var fx_a := origin
+		if not fx_lines.is_empty():
+			var mid_idx := (fx_lines.size() / 4) * 2 if weapon_id == "scatter" else 0
+			var mid_reach := fx_lines[mid_idx].distance_to(fx_lines[mid_idx + 1])
+			var muz_off := 16.0 if weapon_id == "lance" else 12.0
+			fx_a = origin - base_dir * minf(muz_off, mid_reach * 0.53)
 		_salvos.append({
 			"kind": "salvo",
 			"id": weapon_id,
 			"age": 0.0,
-			"ttl": float(WeaponFx.LIFE.get(weapon_id, 0.24)) + 0.09,
+			"ttl": fx_ttl,
 			"color": beam_col,
-			"a": origin,
+			"a": fx_a,
 			"direction": base_dir,
-			"rays": lines,
+			"rays": fx_lines,
 			"walls": PackedInt32Array(),
 			"fan": PackedVector2Array(),
 			"width": width,
@@ -443,26 +499,24 @@ func _resolve_aim(origin: Vector2, facing: int, reach: float, aim_screen: Vector
 		var delta := aim_log - origin
 		if delta.length_squared() > 4.0:
 			return delta.normalized()
-	# Keyboard fire (J / K): prefer nearest dummy in current facing direction,
-	# otherwise auto-face nearest dummy if within generous practice reach.
+		return Vector2(float(facing), 0.0)
+	# Keyboard fire (J / K): ONLY auto-aim at dummies in front of current facing;
+	# never snap backwards behind the Chef's back.
 	var best_front: Dictionary = {}
 	var best_front_d := INF
-	var best_any: Dictionary = {}
-	var best_any_d := INF
 	for d in dummies:
 		var c := _dummy_center(d)
 		var dx := c.x - origin.x
 		var dist := origin.distance_to(c)
-		if dist < best_any_d:
-			best_any_d = dist
-			best_any = d
-		if dx * float(facing) >= -10.0 and dist < best_front_d:
+		if dx * float(facing) >= -8.0 and dist < best_front_d:
 			best_front_d = dist
 			best_front = d
 	if not best_front.is_empty() and best_front_d <= maxf(reach + 44.0, 140.0):
-		return (_dummy_center(best_front) - origin).normalized()
-	if not best_any.is_empty() and best_any_d <= maxf(reach + 44.0, 96.0):
-		return (_dummy_center(best_any) - origin).normalized()
+		var to_d := _dummy_center(best_front) - origin
+		if to_d.x * float(facing) < 0.0:
+			to_d.x = float(facing) * maxf(1.0, absf(to_d.x))
+		if not to_d.is_zero_approx():
+			return to_d.normalized()
 	return Vector2(float(facing), 0.0)
 
 
@@ -534,7 +588,8 @@ func _swing_dummies(gun: Dictionary, origin: Vector2, direction: Vector2,
 
 
 func _ray_dummies(gun: Dictionary, origin: Vector2, direction: Vector2,
-		targets: Array[Dictionary], hits: Array[Dictionary], lines: PackedVector2Array) -> Vector2:
+		targets: Array[Dictionary], hits: Array[Dictionary], lines: PackedVector2Array,
+		barrel_base := Vector2.INF) -> Vector2:
 	var reach := float(gun.reach)
 	var tip := origin + direction * reach
 	# Clip ray cleanly to viewport horizontal bounds and landing pad deck
@@ -553,10 +608,17 @@ func _ray_dummies(gun: Dictionary, origin: Vector2, direction: Vector2,
 
 	var length := origin.distance_to(tip)
 	var contacts: Array[Dictionary] = []
+	var has_barrel := barrel_base.is_finite() and barrel_base.distance_to(origin) > 0.5
+	var barrel_len := barrel_base.distance_to(origin) if has_barrel else 0.0
+	var barrel_dir := (origin - barrel_base) / barrel_len if has_barrel else direction
 	for t in targets:
 		var dist := WeaponFire.intersection_ellipse(origin, direction, length, t.p, float(t.rx), float(t.ry))
 		if dist >= 0.0:
 			contacts.append({"t": t, "distance": dist})
+		elif has_barrel:
+			var b_dist := WeaponFire.intersection_ellipse(barrel_base, barrel_dir, barrel_len, t.p, float(t.rx), float(t.ry))
+			if b_dist >= 0.0:
+				contacts.append({"t": t, "distance": 0.0})
 	contacts.sort_custom(func(a, b): return float(a.distance) < float(b.distance))
 
 	var seen_ids := {}

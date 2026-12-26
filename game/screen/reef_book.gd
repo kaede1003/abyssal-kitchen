@@ -36,7 +36,6 @@ func _ready()->void:
 	crisp.shader=preload("res://game/art/pixel_crisp.gdshader")
 	material=crisp
 	layout=Reef.loadout(Game.s)
-	L.link(self,"Tides",Rect2(114,70,197,55),"cap","逐潮纪",tides.emit,"返回逐潮纪    8",Ink.Aqua)
 	Ink.key(self,Rect2(1276,68,50,55),closed.emit,"返回地表    Esc",func(b):
 		Ink.text(b,Vector2(0,39),"×",36,Ink.Gold if b.is_hovered() else Ink.White,46,UI.CENTER))
 	for i in 4:
@@ -74,19 +73,19 @@ func _caption(b:Button,i:int)->void:
 	var top:=159 if i<2 else 67
 	var wide:=274 if i<2 else 177
 	var align:int=UI.CENTER if i<2 else HORIZONTAL_ALIGNMENT_LEFT
-	var tone:Color=_ink(Reef.COLORS[i]) if i==selected or b.is_hovered() else Ink.White
+	var tone:Color=Reef.COLORS[i] if i==selected or b.is_hovered() else Ink.Ivory
 	Ink.text(b,Vector2(left,top),row.title,25,tone,wide,align)
 	var sub:="%d m"%Game.depth_meters(row.y)
 	if row.done:sub+="  已带回"
-	Ink.text(b,Vector2(left,top+31),sub,19,Ink.Aqua if row.done else Ink.Fog,wide,align)
+	Ink.text(b,Vector2(left,top+31),sub,19,Color("85f2c4") if row.done else Color("b6d8e6"),wide,align)
 
 
 func _side_trip(b:Button)->void:
 	var glow:=b.is_hovered() or selected==4
 	var label:="%d m  晶翼巢"%Game.depth_meters(rows[4].y) if not rows[4].done else ("已复刻" if Game.s.world.atlas.has("imprint") else "晶翅已入库")
 	Cast.item(b,Vector2(24,30),"crystal",2.85)
-	Ink.text(b,Vector2(49,38),label,22,Ink.Gold if glow else Ink.Aqua,170)
-	if glow:b.draw_line(Vector2(26,55),Vector2(182,55),Ink.Gold,2)
+	Ink.text(b,Vector2(49,38),label,22,Color("ffd87a") if glow else Color("8ce8d8"),170)
+	if glow:b.draw_line(Vector2(26,55),Vector2(182,55),Color("ffd87a"),2)
 
 
 func _draw()->void:
@@ -161,9 +160,9 @@ func _select(index:int)->void:
 	UI.clear(paper)
 	for pin in pins:pin.queue_redraw()
 	var item:Dictionary=rows[selected]
-	var tone:Color=_ink(Reef.COLORS[selected]) if selected<4 else Ink.Aqua
+	var tone:Color=Reef.COLORS[selected] if selected<4 else Color("8ce8d8")
 	var status:="西" if item.x<0 else "东"
-	var where:="%s %d 井  %d m"%[status,absi(item.x),item.y]
+	var where:="%s %d 井  %d m"%[status,absi(item.x),Game.depth_meters(item.y)]
 	var heading:String=item.title
 	var detail:String=item.hint
 	var locked:bool=item.port>Reef.Ports.unlocked(Game.s)
@@ -180,20 +179,13 @@ func _select(index:int)->void:
 	elif item.done:note=LEADS[selected][item.choice]
 	elif not item.open:note=detail
 	elif selected==4:note="击散晶翼蝠群，取晶翅复刻另一种部件"
-	elif Game.attr("rope")<=item.y:note="需四级牵引绳"
-	elif Kit.depth_limit(Game.s)<=item.y:note="需%d阶破层钻"%(6 if item.y<132 else 7)
 	elif selected==2:note="两座门已接通" if item.kelp>=0 and item.kiln>=0 else "沿另一条街寻找配重"
 	elif selected==3:note="接住潮灵的护泡" if item.city==0 else "依次敲响城钟，唤醒弩炮"
 	else:note=" / ".join(item.choices)
 	L.label(paper,heading,138,484,260,55,29,tone)
-	L.label(paper,where,138,535,280,44,21,Ink.White)
-	L.label(paper,badge_txt,138,588,240,42,20,Ink.Aqua if item.done else (Ink.Gold if item.open and not locked else Ink.Fog))
-	var needed:="rope" if Game.attr("rope")<=item.y else "bit"
-	var active:bool=not locked and not item.done and item.open and (Game.attr("rope")<=item.y or Kit.depth_limit(Game.s)<=item.y)
-	if active:
-		L.link(paper,"Supply",Rect2(128,700,665,50),"repair",note,supply.emit.bind(needed),"查看升级材料    T",Ink.Gold,21)
-	else:
-		L.label(paper,note,138,700,654,49,21,Ink.Fog)
+	L.label(paper,where,138,535,280,44,21,Ink.Ivory)
+	L.label(paper,badge_txt,138,588,240,42,20,Color("85f2c4") if item.done else (Color("ffd87a") if item.open and not locked else Color("b6d8e6")))
+	L.label(paper,note,138,700,654,49,21,Ink.Fog)
 	for socket in 2:
 		for choice in 2:
 			var effect:String=LEADS[socket][choice]

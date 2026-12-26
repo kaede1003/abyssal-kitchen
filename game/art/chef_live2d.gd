@@ -559,6 +559,33 @@ static func _draw_slash_arc(c: CanvasItem, space: Transform2D, origin: Vector2, 
 	c.draw_polyline(mid, Color("ff9e4c", alpha * 0.72), 2.2, true)
 
 
+static func muzzle_world_pos(base_pos: Vector2, facing: int, gear: String, aim: float, scale_px: float = 1.0) -> Vector2:
+	var dir := -1.0 if facing < 0 else 1.0
+	var base_p := (base_pos * 3.0).round() / 3.0
+	var s := RIG_TO_LOGICAL * scale_px
+	var space := Transform2D(0.0, Vector2(dir * s, s), 0.0, base_p)
+	var tool_angle := clampf(aim, -PI * 0.5, PI * 0.5)
+	if gear == "blade":
+		var hand_local := Vector2(2.0, -44.0) + Vector2.from_angle(tool_angle) * 22.0
+		return space * hand_local
+	var gkey := gear if GUN_SPECS.has(gear) else "pulse"
+	var spec: Array = GUN_SPECS[gkey]
+	var gpiv: Vector2 = spec[0]
+	var gmuz: Vector2 = spec[1]
+	var gsc: float = float(spec[2])
+	var dir_v := Vector2.from_angle(tool_angle)
+	var weapon_hand := Vector2(5.0, -41.0) + dir_v * 14.5
+	var sh_near := Vector2(-10.5, -51.7)
+	var wrist_off := dir_v * 5.2
+	var wrist_pos := _clamp_wrist_reach(sh_near, weapon_hand - wrist_off)
+	var elbow := _solve_2bone_ik(sh_near, wrist_pos, L_ARM_UP, L_ARM_FORE_WRIST, 1.0)
+	var fore_dir := (wrist_pos - elbow).normalized()
+	var locked_grip := elbow + fore_dir * L_ARM_FORE_WRIST + wrist_off
+	var mp_local := (gmuz - gpiv) * gsc
+	var muz_xf := space * Transform2D(tool_angle, locked_grip) * Transform2D(0.0, mp_local)
+	return muz_xf.origin
+
+
 ## Main unified gameplay draw call (Camp, Dive, Outfit previews, Title Night Market).
 ## Preserves EXACT constant height & character style across EVERY action!
 static func draw(canvas: CanvasItem, p: Vector2, t: float, facing: int, action: String, gear: String, size: float, aim: float, look: int, swing: float = -1.0, clip_phase: float = -1.0) -> void:

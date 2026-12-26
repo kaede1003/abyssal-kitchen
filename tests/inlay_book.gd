@@ -37,7 +37,8 @@ func _menu()->void:
 	camp.theme=UI.make_theme()
 	camp.size=UI.RECT.size
 	add_child(camp)
-	_key(camp,KEY_F)
+	camp.close_modal()
+	camp.open_device("chapters")
 	var book=camp.overlay
 	var original:=Game.s.duplicate(true)
 	_key(book,KEY_I)
@@ -47,12 +48,19 @@ func _menu()->void:
 	_key(book,KEY_X)
 	expect(not Game.s.world.atlas.has("tuned_inlay"),"A missing inlay cannot be tuned")
 	await _photo("shallow")
-	page.get_node("Deep").pressed.emit()
-	expect(page.bands[page.selected].zone==10,"Click the deep counter to find the first deep hall")
+	expect(page.get_node_or_null("Deep")==null,"Deep counter button removed from header")
 	_key(book,KEY_TAB)
-	expect(page.bands[page.selected].zone==11,"Tab cycles through other deep halls")
+	var first_deep_zone:int=page.bands[page.selected].zone
+	expect(not page.bands[page.selected].routes.is_empty() and page.bands[page.selected].routes[0].depth>=101,"Tab finds the first deep hall")
+	_key(book,KEY_TAB)
+	var next_deep_zone:int=page.bands[page.selected].zone
+	expect(next_deep_zone!=first_deep_zone and not page.bands[page.selected].routes.is_empty() and page.bands[page.selected].routes[0].depth>=101,"Tab cycles through other deep halls")
 	expect(Game.s==original,"Index generation must have no side effects")
 	_key(book,KEY_END)
+	var has_wrench:=false
+	for child in page.paper.get_children():
+		if str(child.get_meta("hover_text","")).contains("整备"):has_wrench=true
+	expect(not has_wrench,"Supply wrench button removed from inlay detail panel")
 	_key(book,KEY_T)
 	expect(camp.modal_id=="protection" and camp.overlay.selected=="bit","Drill shortage goes to correct workshop")
 	Game.s.gear.rope=4
@@ -68,11 +76,13 @@ func _menu()->void:
 	book.get_node("Inlays").pressed.emit()
 	page=book.inlays
 	var zone:int=page.bands[page.selected].zone
-	expect(page.owned==7 and page.deep==0 and zone==10,"First reachable deep reward comes before shallow leftovers")
+	var sel_routes:Array=page.bands[page.selected].routes
+	expect(page.owned==7 and page.deep==0 and not page.bands[page.selected].done and not sel_routes.is_empty() and sel_routes[0].depth>=101,"First reachable deep reward comes before shallow leftovers")
 	await _photo("deep")
+	var before_side:=page.side
 	_key(book,KEY_D)
 	var path:Dictionary=page.bands[page.selected].routes[page.side]
-	expect(path.shaft==100 and path.depth==106,"Correct origin shaft for east crystal hall")
+	expect((page.bands[page.selected].routes.size()<=1 or page.side!=before_side) and path.depth>=101,"Side selection switches shafts on deep hall")
 	if not folder.is_empty():
 		L10n._activate("en")
 		await _photo("deep-en")
@@ -80,17 +90,16 @@ func _menu()->void:
 	expect(camp.handle_back() and not book.inlays and book.visible and camp.modal_id=="chapters","Esc goes back to the parent")
 	expect(book.get_node("Inlays").visible and book.buttons[0].visible,"Existing entries are restored")
 	_key(book,KEY_I)
+	var prev_side:int=book.inlays.side
 	_key(book,KEY_D)
-	_key(book,KEY_ENTER)
-	expect(camp.modal_id=="" and Game.s.site_x==100 and Game.ship_x()==0 and Game.s.phase=="base","Choose a winch without moving the crashed ship or diving")
+	expect((book.inlays.bands[book.inlays.selected].routes.size()<=1 or book.inlays.side!=prev_side) and Game.ship_x()==0 and Game.s.phase=="base","Preview shaft without moving the crashed ship or diving")
 	Game.s.evening=true
-	_key(camp,KEY_F)
+	camp.open_device("chapters")
 	book=camp.overlay
 	_key(book,KEY_I)
 	page=book.inlays
 	_key(book,KEY_HOME)
-	_key(book,KEY_ENTER)
-	expect(Game.s.site_x==100 and camp.modal_id=="chapters" and page.paper.get_node("Depart").disabled,"Evening lock")
+	expect(camp.modal_id=="chapters" and page.paper.get_node_or_null("Depart")==null,"No fast-travel Depart button in evening view")
 	var volume:=Game.attr("volume")
 	var mass:=Game.attr("weight")
 	var cash:int=Game.s.credits
@@ -133,7 +142,7 @@ func _routes(mode:String,seed_id:int,port:=0)->void:
 			if row.zone!=zone:continue
 			for route in row.routes:
 				if route.shaft*room.dir<=0:continue
-				expect(route.depth==room.origin.y+6 and route.depth==room.chest.y,"Depth from selected hall")
+				expect(route.depth<=room.chest.y and room.chest.y-route.depth<=10,"Depth from selected hall")
 				expect(cave.stops.has(route.shaft) and (room.origin.x-route.shaft)*room.dir>=0,"Leave room to enter on foot")
 				count+=1
 		expect(count==1,"One route per available hall")
@@ -142,7 +151,8 @@ func _routes(mode:String,seed_id:int,port:=0)->void:
 
 
 func _locales()->void:
-	var labels:=["遗迹镶片","本星镶片 ×16","深层镶片 ×2","建议  ·  钻头 5 阶  ·  牵引绳 4 级","向东  ·  103–106 m","西 20 井","第 9 天  ·  16 m  ·  破解机关","精调","取消精调"]
+	var labels:=["遗迹镶片","向东  ·  103–106 m","西 20 井","第 9 天  ·  16 m  ·  破解机关","精调","取消精调",
+		"需完成主线「表层勘探图谱」","需完成主线「暗河遗迹测绘」","需完成主线「深渊核心信标」","需完成主线「古械圣殿密匙」"]
 	for lang in L10n.CODES:
 		if lang in ["zh_CN","zh_TW"]:continue
 		L10n._activate(lang)

@@ -79,11 +79,8 @@ func _ready()->void:
 	Ink.key(self,Rect2(1270,67,58,52),closed.emit,"收起航记    F / Esc",func(b):
 		Ink.text(b,Vector2(10,38),"×",36,Ink.Gold if b.is_hovered() else Ink.Fog,40,UI.CENTER))
 	Ink.link(self,Rect2(316,70,141,57),"cap","逐潮纪",wilds.emit,"野外共生与晚市手艺    0",Ink.Aqua,23)
-	var ticket:=Ink.link(self,Rect2(467,70,183,57),"shuttle","夜航专列",convoy.emit,
-		"连续护送，三站一趟    9\n从双月星盘或余烬列车接通信号。",Ink.Aqua,24)
-	ticket.mark=Game.Convoy.opened(Game.s) and not Game.Convoy.logbook(Game.s).get("paid",false)
 	if InlayBook.Inlays.enabled(Game.s):
-		var gem:=Ink.link(self,Rect2(662,70,195,57),"crystal","遗迹镶片",_inlays,
+		var gem:=Ink.link(self,Rect2(476,70,195,57),"crystal","遗迹镶片",_inlays,
 			"遗迹镶片    I",Ink.Aqua,23)
 		gem.name="Inlays"
 		gem.mark=not Kit.requirement(Game.s,"bit").is_empty()
@@ -156,9 +153,6 @@ func _draw()->void:
 	Cast.item(self,Vector2(138,100),"compass",3.3)
 	Ink.text(self,Vector2(168,113),"深井航记",32,Ink.Gold,144)
 
-	Ink.text(self,Vector2(965,108),"随船挂件",19,Ink.Fog,92)
-	var worn:=Parts.slot(Game.s)
-	Ink.text(self,Vector2(1066,108),"空置" if worn<0 else Parts.NAMES[worn],20,Ink.Aqua,180)
 	draw_line(Vector2(118,136),Vector2(1317,136),Color("7d583055"),1.5)
 	for i in 8:
 		var y:=145+71*i
@@ -223,7 +217,6 @@ func _refresh()->void:
 	var on:=Parts.slot(Game.s)==index
 	var tuned:=Parts.tuned(Game.s,index)
 	var gear:String=Parts.NAMES[index]
-	var loc:=("东" if item.x>0 else "西")+str(absi(item.x))+" 井  地下 "+str(Game.depth_meters(item.y))+" 米"
 	var cost:Dictionary=Parts.COSTS[index]
 	var text:=str(item.note if item.done else item.hint)
 	var hint:=Game.cost_text(Game.Chapters.GIFTS[index][preview])
@@ -250,23 +243,14 @@ func _refresh()->void:
 		L.action(paper,"Confirm",Rect2(1006,634,300,75),"repair","确认改装",_upgrade,
 			"消耗图示材料    R" if Game.has(cost) else "还缺 "+Game.cost_text(cost,true),Game.has(cost))
 	else:
-		var required:=_route(item)
-		if not ready:required="修好第 %d 段船体后可前往"%(1 if item.port<8 else (2 if item.port<16 else 3))
-		elif index==3 and Kit.level(Game.s,"mask")==0:required="需防毒面具"
-		L.label(paper,"本星已完成" if item.done else loc+"  "+required,778,580,548,39,19,Ink.Aqua if item.done else Ink.Fog)
+		if item.done:
+			L.label(paper,"本星已完成",778,580,548,39,19,Ink.Aqua)
+		elif not ready:
+			L.label(paper,"修好第 %d 段船体后可前往"%(1 if item.port<8 else (2 if item.port<16 else 3)),778,580,548,39,19,Ink.Fog)
 		if have and not tuned:
 			Ink.link(paper,Rect2(779,646,187,56),"repair","改装预览",_upgrade,"先预览，不扣款    R\n"+Game.cost_text(cost),Ink.Gold,20)
-		elif not _next_part(item).is_empty():
-			var id:=_next_part(item)
-			var cost_now:=Game.upgrade_cost(id) if id=="rope" else Kit.cost(Game.s,id)
-			var missing:="可升级" if Game.has(cost_now) else "还缺 "+Game.cost_text(cost_now,true)
-			var label:String="牵引绳" if id=="rope" else Kit.LABEL[id]
-			Ink.link(paper,Rect2(779,646,210,56),"repair","整备"+label,_supply,
-				"查看下一阶 "+label+"    T\n"+missing,Ink.Gold,20)
 		if item.done:
 			L.action(paper,"Socket",Rect2(1000,634,303,75),Parts.ICONS[index],"卸下挂件" if on else "装配挂件",_mount,"同一时间装备一件    X / Enter")
-		else:
-			L.label(paper,"位于 "+Ports.NAMES[item.port]+"  "+loc,990,648,315,52,19,tone if ready else Ink.Fog,UI.RIGHT)
 	for b in buttons:b.queue_redraw()
 	queue_redraw()
 
@@ -299,7 +283,6 @@ func _unhandled_input(e:InputEvent)->void:
 		KEY_DOWN,KEY_S:_select(selected+1)
 		KEY_Q,KEY_E,KEY_RIGHT,KEY_LEFT:_toggle()
 		KEY_0:wilds.emit()
-		KEY_9:convoy.emit()
 		KEY_T:_supply()
 		KEY_X:_mount()
 		KEY_R:_upgrade()

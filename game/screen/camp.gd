@@ -110,7 +110,8 @@ func swap_camp_weapon() -> void:
 	if is_instance_valid(overlay) or Game.s.phase != "base" or camp_dummies == null:
 		return
 	Arsenal.swap(Game.s)
-	camp_dummies.notify_swap(str(Game.s.get("weapon", "blade")))
+	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
+	camp_dummies.notify_swap(str(Game.s.get("weapon", "blade")), int(surf.get("facing", 1)))
 	Sound.fx("select")
 	if is_instance_valid(view):
 		view.queue_redraw()
@@ -190,10 +191,14 @@ func step_surface(dir: int, dt: float) -> void:
 	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
 	_sync_surface_clock(surf)
 	var lim := SurfaceWorld.APRON_LIMIT
+	var face_locked := camp_dummies != null and camp_dummies.is_face_locked()
 	view.move_dir = dir
 	if dir != 0:
 		_close_dialogue()
-		surf.facing = 1 if dir > 0 else -1
+		if face_locked:
+			surf.facing = camp_dummies.pose_facing
+		else:
+			surf.facing = 1 if dir > 0 else -1
 		var was := float(surf.player_x)
 		surf.player_x = clampf(was + float(dir) * SurfaceWorld.WALK_SPEED * dt, -lim, lim)
 		# Pressing into the edge of the apron is standing still, not a
@@ -201,6 +206,8 @@ func step_surface(dir: int, dt: float) -> void:
 		view.moving = absf(float(surf.player_x) - was) > 0.0001
 		Game.s.site_x = clampi(roundi(float(surf.player_x)), -int(lim), int(lim))
 	else:
+		if face_locked:
+			surf.facing = camp_dummies.pose_facing
 		view.moving = false
 	view.nearby = SurfaceWorld.nearest_visitor(visitors_mgr, float(surf.player_x))
 	var sig := _hud_signature()
@@ -995,9 +1002,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_8:
 			if vp: vp.set_input_as_handled()
 			open_device("wilds")
-		KEY_9:
-			if vp: vp.set_input_as_handled()
-			open_device("convoy")
 		KEY_P:
 			if vp: vp.set_input_as_handled()
 			open_device("journey")

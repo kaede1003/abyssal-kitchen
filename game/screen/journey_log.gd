@@ -484,12 +484,8 @@ func _draw()->void:
 				var trait_lbl:String=Laws.NAMES[local["trait"]] if rows.size()>0 and _is_discovered(0,0,rows[0]) else "???"
 				var other_lbl:String=Laws.NAMES[local.other] if rows.size()>1 and _is_discovered(0,1,rows[1]) else "???"
 				y=_paragraph(y+14,"行星特征  "+trait_lbl+" · "+other_lbl,TEAL)
-				var gear_lbl:String=local.gear if rows.size()>1 and _is_discovered(0,1,rows[1]) else Laws.GEAR[local["trait"]]
-				_paragraph(y+9,"随船建议  "+gear_lbl,GOLD)
 			else:
-				var fam:int=int(data.get("family",local["trait"]))
 				y=_paragraph(y+14,data.get("guide",""),TEAL)
-				_paragraph(y+9,"随船建议  "+Laws.GEAR[fam],GOLD)
 		else:
 			y=_paragraph(y,Book.SIGNALS[selected] if data.done else data.hint)
 			if selected>=5:
@@ -510,8 +506,6 @@ func _draw()->void:
 		_paragraph(y+10,("已带回 " if data.done else "回礼 ")+data.reward,GOLD)
 		if not data.done:
 			if data.port>D.unlocked(Game.s):_text(847,572,"修复船体后可前往",21,FOG)
-			elif Rig.depth_limit(Game.s)<=data.get("max_y",data.y) or Game.attr("rope")<data.get("reach",data.y+1):
-				_text(847,572,"需绳长 %d 米 · 抗压 %d 米"%[Game.depth_meters(int(data.get("reach",data.y+1))),Game.depth_meters(int(data.get("max_y",data.y)))],20,GOLD)
 			elif Game.s.evening:_text(847,618,"清晨可出发",21,FOG)
 	elif page==5:
 		_text(847,350,D.NAMES[data.port]+"  "+_location(data.x)+"  "+str(Game.depth_meters(data.y))+" 米",22,TEAL)
@@ -542,7 +536,6 @@ func _draw()->void:
 			var part:=Game.Commissions.wreck_part(Game.s,data.id)
 			if part!="" and Game.s.world.district==0:
 				_text(846,618,"委托物资可换"+Game.item_name(part),20,TEAL)
-		if Rig.depth_limit(Game.s)<data.y or Game.attr("rope")<data.y+1:_text(846,572,"出发前检查绳长和深层抗压罩",20,GOLD)
-		elif data.done:_text(846,572,"本区已完成",20,GOLD)
+		if data.done:_text(846,572,"本区已完成",20,GOLD)
 		elif page==2:_text(846,572,data.reward,20,GOLD)
 		if Game.s.evening:_text(846,632,"清晨可出发",21,FOG)
