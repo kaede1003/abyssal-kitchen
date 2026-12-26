@@ -26,6 +26,8 @@ const VFX_ROCK_SHARDS := [
 	preload("res://game/art/v23/vfx/vfx_rock_shard_2.png"),
 ]
 const SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
+const VFX_BOMB_CORE: Texture2D = preload("res://game/art/v38/vfx/vfx_bomb_core.png")
+const VFX_BOMB_RING: Texture2D = preload("res://game/art/v38/vfx/shockwave_ring.png")
 const TETHER_WINCH_RIG: Texture2D = preload("res://game/art/v35/props/tether_winch_rig.png")
 const TETHER_WINCH_DRUM: Texture2D = preload("res://game/art/v35/props/tether_winch_drum.png")
 const TETHER_CONSOLE: Texture2D = preload("res://game/art/v35/props/tether_console.png")
@@ -373,6 +375,14 @@ func beam(p: Vector2, tip: Vector2, color: Color, width: float, life: float) -> 
 
 func ring(p: Vector2, color: Color, radius: float, life: float) -> void:
 	_effects.append({"kind": "ring", "a": p, "color": color, "size": radius, "ttl": life, "age": 0.0})
+
+
+func bomb_blast(p: Vector2, radius: float = 58.0) -> void:
+	_effects.append({"kind": "bomb_blast", "a": p, "color": Color("ff9e4a"), "size": radius, "ttl": 0.44, "age": 0.0})
+	ring(p, Color("ffc879"), radius, 0.30)
+	burst(p, Color("ffbf67"), 24, 98)
+	spawn_rock_debris(p, "magma", 8)
+	quake(4.0)
 
 
 func slash(p: Vector2, direction: Vector2, radius: float) -> void:
@@ -769,7 +779,16 @@ func _gather_bio_lights(mat: ShaderMaterial, eye: Vector2) -> void:
 		elif ek == "beam":
 			ep = ep.lerp(Vector2(e.get("b", ep)), 0.65)
 		var ecol: Color = e.get("color", AMBER)
-		_bio_add(cull, eye, ep, 78.0 if ek in ["impact", "gem", "beam", "ring"] else 62.0, frac * 0.96, ecol, 0.62, 4.4)
+		_bio_add(cull, eye, ep, 118.0 if ek == "bomb_blast" else (78.0 if ek in ["impact", "gem", "beam", "ring"] else 62.0), frac * (1.25 if ek == "bomb_blast" else 0.96), ecol, 0.62, 4.8 if ek == "bomb_blast" else 4.4)
+	if "active_bombs" in dive:
+		for b in dive.active_bombs:
+			var bp: Vector2 = b.p
+			if cull.has_point(bp) and _bio_visible(dive.tile_at(bp)):
+				var fuse: float = float(b.get("fuse", 0.0))
+				var urgent := fuse <= 0.85
+				var flk := 0.5 + 0.5 * sin(dive.elapsed * (28.0 if urgent else 14.0) + bp.x * 0.2)
+				var bcol := Color("ff5c38") if urgent else Color("ffaa48")
+				_bio_add(cull, eye, bp, (64.0 if urgent else 52.0) + 12.0 * flk, 0.72 + 0.24 * flk, bcol, 0.66, 4.3)
 	if "projectiles" in dive and dive.projectiles != null:
 		for ball in dive.projectiles.flights:
 			var bp: Vector2 = ball.p
@@ -976,6 +995,7 @@ func _draw_loot_item(c: CanvasItem, entry: Dictionary, is_flying: bool) -> void:
 func _draw_weapons(c: CanvasItem) -> void:
 	preload("res://game/world/warden_skills.gd").draw(dive.fauna,c,cam,dive.elapsed)
 	if "projectiles" in dive:dive.projectiles.paint(c,cam,dive.elapsed)
+	_draw_active_bombs(c)
 	for e in _effects:
 		match e.kind:
 			"gem": preload("res://game/world/gem_strike.gd").draw(c,cam,e)
@@ -1019,6 +1039,52 @@ func _draw_weapons(c: CanvasItem) -> void:
 			if side>=2:
 				_pixel(c,p,0,side-1,side,1,bit.tint.darkened(.35))
 				_pixel(c,p,0,0,1,1,CREAM)
+
+
+func _draw_active_bombs(c: CanvasItem) -> void:
+	if not ("active_bombs" in dive) or dive.active_bombs.is_empty():
+		return
+	var t: float = dive.elapsed
+	for b in dive.active_bombs:
+		var p: Vector2 = Vector2(b.p) - cam
+		if not SCREEN.has_point(p):
+			continue
+		var fuse: float = maxf(0.0, float(b.get("fuse", 0.0)))
+		var max_fuse: float = maxf(0.01, float(b.get("max_fuse", dive.BOMB_FUSE)))
+		var ratio := clampf(fuse / max_fuse, 0.0, 1.0)
+		var urgent := fuse <= 0.85
+		var pulse_rate := 24.0 if fuse <= 0.45 else (15.0 if urgent else 6.5)
+		var pulse := 0.5 + 0.5 * sin(t * pulse_rate)
+		var warn_col := Color("ff523d") if urgent else Color("ffbe5c")
+		# 1. Subtle pulsing blast-radius ring so player can clearly step outside the blast footprint.
+		var ring_r := float(dive.BOMB_RADIUS) * (0.94 + 0.06 * pulse)
+		var segs := 16
+		var ring_a := (0.28 + 0.24 * pulse) if urgent else (0.14 + 0.08 * pulse)
+		for si in segs:
+			var a0 := float(si) * TAU / float(segs) + t * (1.2 if urgent else 0.45)
+			var a1 := a0 + (TAU / float(segs)) * 0.55
+			c.draw_arc(p, ring_r, a0, a1, 4, Color(warn_col, ring_a), 1.1 if urgent else 0.85, true)
+		# 2. Grounded contact shadow right beneath bomb body.
+		c.draw_rect(Rect2(p.x - 4.8, p.y + 3.6, 9.6, 2.0), Color("0a0d1acc"))
+		# 3. Warm flickering glow halo around body & fuse wick.
+		var glow_sz := (22.0 if urgent else 17.0) + 5.0 * pulse
+		c.draw_texture_rect(SOFT_GLOW, Rect2(p - Vector2.ONE * (glow_sz * 0.5), Vector2.ONE * glow_sz), false, Color(warn_col, (0.34 if urgent else 0.22) + 0.20 * pulse))
+		# 4. Hand-painted riveted brass & glowing-ember bomb sprite with roll rotation & urgent swelling pulse.
+		var body_scale := 1.0 + (0.15 * pulse if urgent else 0.04 * pulse)
+		var body_sz := 12.0 * body_scale
+		var tint := Color.WHITE.lerp(Color("ff6f57"), (0.48 * pulse) if urgent else (0.12 * pulse))
+		var rot := float(b.get("rot", 0.0))
+		c.draw_set_transform(p, rot, Vector2.ONE)
+		c.draw_texture_rect(VFX_BOMB_CORE, Rect2(-body_sz * 0.5, -body_sz * 0.5, body_sz, body_sz), false, tint)
+		c.draw_set_transform(Vector2.ZERO)
+		# 5. Sizzling wick spark glow at top ring of bomb.
+		var wick := p + Vector2(0.0, -5.8).rotated(rot)
+		var spark_r := 5.5 + 3.0 * pulse
+		c.draw_texture_rect(SOFT_GLOW, Rect2(wick - Vector2.ONE * spark_r, Vector2.ONE * (spark_r * 2.0)), false, Color("ffdd7a", 0.72 + 0.25 * pulse))
+		c.draw_circle(wick, 1.3 + 0.5 * pulse, Color("fff8dc"))
+		# 6. Compact diegetic radial countdown arc directly around the bomb silhouette.
+		c.draw_arc(p, 8.8, -PI * 0.5, -PI * 0.5 + TAU, 20, Color("10141fc0"), 2.1, true)
+		c.draw_arc(p, 8.8, -PI * 0.5, -PI * 0.5 + TAU * ratio, 20, warn_col, 1.35, true)
 
 
 func _draw_surface_fx(c: CanvasItem) -> void:
@@ -1408,11 +1474,29 @@ func crystal(id:String,first:String,p:Vector2,axis:Vector2,rays:PackedVector2Arr
 func _combat_fx(c: CanvasItem) -> void:
 	var stage=preload("res://game/world/warden_stage.gd")
 	for e in _effects:
-		if e.kind not in ["beam","ring","slash"]:continue
+		if e.kind not in ["beam","ring","slash","bomb_blast"]:continue
 		var u: float = e.age / e.ttl
 		var tint := Color(e.color, 1.0 - u)
 		var from: Vector2 = (e.a - cam).round()
 		match e.kind:
+			"bomb_blast":
+				var radius := float(e.size)
+				var swell := 0.36 + 1.12 * (1.0 - pow(1.0 - u, 2.4))
+				var core_a := (1.0 - smoothstep(0.28, 1.0, u))
+				var glow_sz := radius * (2.5 + 0.75 * u)
+				c.draw_texture_rect(SOFT_GLOW, Rect2(from - Vector2.ONE * (glow_sz * 0.5), Vector2.ONE * glow_sz), false, Color("ff9438", core_a * 0.68))
+				var ring_sz := maxf(16.0, radius * 2.65 * sqrt(u))
+				c.draw_set_transform(from, u * 0.45, Vector2.ONE)
+				c.draw_texture_rect(VFX_BOMB_RING, Rect2(-ring_sz * 0.5, -ring_sz * 0.5, ring_sz, ring_sz), false, Color("ffd485", (1.0 - u) * 0.94))
+				c.draw_set_transform(Vector2.ZERO)
+				var burst_sz := radius * 1.95 * swell
+				c.draw_set_transform(from, -u * 0.35, Vector2.ONE)
+				c.draw_texture_rect(VFX_STARBURST, Rect2(-burst_sz * 0.5, -burst_sz * 0.5, burst_sz, burst_sz), false, Color(Color("fff0ba").lerp(Color("ff6a34"), u * 0.78), core_a * 0.96))
+				c.draw_set_transform(Vector2.ZERO)
+				if u < 0.30:
+					var flash_a := (1.0 - u / 0.30) * 0.92
+					var fsz := radius * 1.25 * (0.72 + u)
+					c.draw_texture_rect(SOFT_GLOW, Rect2(from - Vector2.ONE * (fsz * 0.5), Vector2.ONE * fsz), false, Color("fff9e2", flash_a))
 			"beam":
 				var tip: Vector2 = (e.b - cam).round()
 				var weight := maxf(1.0, e.size * (1.0 - u))

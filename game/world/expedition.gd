@@ -105,9 +105,14 @@ var firing_side := 1
 var winch_speed := 0.0
 var _take_up := 0.0
 var elapsed := 0.0
+const BOMB_FUSE := 2.4
+const BOMB_HALF := Vector2(4.0, 4.0)
+const BOMB_RADIUS := 58.0
 var caches: Array = []
 var drops: Array[Dictionary] = []
 var flying_loot: Array[Dictionary] = []
+var active_bombs: Array[Dictionary] = []
+var _down_held := false
 var seen := PackedByteArray()
 var sight := Sight.new()
 var keepsake:=-1
@@ -226,6 +231,7 @@ func _ready() -> void:
 	var saved: Dictionary = s.dive
 	support.setup(s,saved.get("support",{}))
 	projectiles.restore(saved.get("projectiles",{}))
+	_restore_bombs(saved.get("bombs", []))
 	if Outfit.enabled(s) and combat_tuning.is_empty():
 		field_kit = Outfit.new(s,saved.get("field_kit",{}))
 	elapsed = saved.get("elapsed", 0.0)
@@ -338,6 +344,8 @@ func sync_save() -> void:
 		"projectiles":projectiles.packed(),"rhythm":fauna.rhythm.packed(),
 		"foes": fauna.packed(), "jet": jet_fuel, "jet_delay": jet_delay, "fall": fall_distance, "repair_wait":repair_wait,
 	}
+	if not active_bombs.is_empty():
+		Game.s.dive.bombs = _pack_bombs()
 	if rope.is_reanchored():
 		Game.s.dive.relay_anchor = {"id": rope.relay_id, "x": rope.anchor.x, "y": rope.anchor.y}
 	var relay_healed := relays.packed_healed()
@@ -744,6 +752,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 	if not card.is_empty() or finished or recovering:
 		return
 	if Game.replay_sink:Track.record(self,steer,down,reel,mine,shot,assist) # DEV_REPLAY
+	_down_held = down
 	elapsed += dt
 	var stage=reef.performance()
 	if stage!=null:
@@ -804,6 +813,7 @@ func advance(dt: float, steer := 0, down := false, reel := false, mine := Vector
 					reef.on_shot(self,aim)
 					convoy.on_shot(self,aim)
 	projectiles.tick(self,dt,shot)
+	_step_bombs(dt)
 	_cancel_drill_if_idle(mine)
 	if not mine.is_zero_approx() and firing <= 0.0:
 		_aim(mine)
@@ -1078,13 +1088,21 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 	var contact := rope.move_axis(1,step)
 	var hit := contact or step < drop
 	# At a locked boundary the perforated safety deck carries the boots
-	# across gaps. A rope reaching its limit is never a landing surface.
+	# across gaps. A rope reaching its limit is never a landing surface,
+	# but hanging supported on the taut tether recharges the jetpack so a
+	# diver dangling at max cable length can never soft-lock at 0.00s fuel.
 	grounded = hit and before >= 0.0 and (contact or on_rail or (field_kit and is_equal_approx(actor.y+FOOT.y,field_kit.cap*TILE)))
+	var rope_hung := not grounded and not climbing and (
+		rope.taut
+		or (rope.max_length > 0.0 and rope.length >= rope.max_length - 1.5 and vel.y >= -4.0)
+	)
+	var jet_supported := grounded or rope_hung
 	if before<=0 or immersion>=0.25 or thrust or _jet_cushion>0.0:
 		fall_distance=0.0
 	else:
 		fall_distance+=maxf(0.0,actor.y-old_y)
-	if thrust or not grounded:jet_delay=Outfit.SETTLE[jet_grade]
+	if thrust or not jet_supported:
+		jet_delay=Outfit.SETTLE[jet_grade]
 	if grounded:
 		if fall_distance>5.0*TILE and before>150.0 and not thrust and _jet_cushion<=0.0 and _dry_landing():
 			var harm:=roundf(clampf((fall_distance/TILE-5.0)*4.0,4.0,75.0))
@@ -1094,15 +1112,17 @@ func _step_body(dt: float, steer: int, down: bool, reel: bool) -> void:
 			view.burst(actor+FOOT,Color("f7c99b"),11,64)
 		fall_distance=0.0
 		_jet_cushion=0.0
-		if not thrust and jet_delay>0.:
+	elif hit or rope_hung:
+		fall_distance=0.0
+		_jet_cushion=0.0
+	if jet_supported and not thrust:
+		if jet_delay>0.:
 			jet_delay=maxf(0.,jet_delay-dt)
-		elif not thrust:
+		else:
 			var boost:=1.30
 			if keepsake==1:boost*=1.75 if tuned else 1.4
 			if Inlays.has(Game.s,7):boost*=1.35 if Inlays.tuned(Game.s,7) else 1.15
 			jet_fuel=minf(JET_CAPACITY,jet_fuel+dt*Outfit.CHARGE[jet_grade]*boost)
-	elif hit or rope.taut:
-		fall_distance=0.0
 	if hit:
 		vel.y = 0.0
 	if rope.taut:
@@ -1583,18 +1603,7 @@ func use_supply(id: String) -> void:
 			hud.float_text(actor, "氧气 +%d" % roundi(amount), Color("89d9ff"))
 			Sound.fx("pickup")
 		"bomb":
-			var center := tile_at(actor)
-			for x in range(-2, 3):
-				for y in range(-2, 3):
-					if absi(x) + absi(y) <= 3:
-						_excavate(center + Vector2i(x, y), true)
-			rope.polish()
-			fauna.explode()
-			view.burst(actor, Color("ffbf67"), 24, 94)
-			view.ring(actor, Color("ffc879"), 56, 0.28)
-			view.quake(3.8)
-			Sound.fx("bomb")
-			drill_cell = NONE
+			_spawn_bomb()
 		_: return
 	supplies[id] = int(supplies[id]) - 1
 	if keepsake==7 and not lunch_used and id in ["med","air"]:
@@ -1604,6 +1613,210 @@ func use_supply(id: String) -> void:
 		view.ring(actor,Color("86ffe9"),31,.38)
 		hud.float_text(actor+Vector2.UP*21,"昨日餐盒",Color("ffdb88"))
 	_supply_cooldown = 0.24
+
+
+func _spawn_bomb() -> void:
+	var drop_down := _down_held or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	var start: Vector2
+	var launch_v: Vector2
+	if drop_down:
+		start = actor + Vector2(0.0, 3.0)
+		if not _bomb_fits(start):
+			start = actor
+		launch_v = Vector2(vel.x * 0.20, 24.0)
+	else:
+		start = actor + Vector2(facing * 5.0, -3.0)
+		if not _bomb_fits(start):
+			start = actor
+		launch_v = Vector2(facing * 86.0, -76.0) + vel * 0.25
+	active_bombs.append({
+		"p": start,
+		"v": launch_v,
+		"fuse": BOMB_FUSE,
+		"max_fuse": BOMB_FUSE,
+		"rot": 0.0,
+		"grounded": false,
+		"spark_t": 0.04,
+		"tick_idx": 0,
+	})
+	if view != null:
+		view.burst(start, Color("ffd278"), 4, 24)
+	Sound.fx("whoosh")
+	Sound.fx("hiss")
+
+
+func _bomb_fits(p: Vector2) -> bool:
+	var eps := 0.01
+	var tl := Vector2i(((p - BOMB_HALF + Vector2.ONE * eps) / TILE).floor())
+	var br := Vector2i(((p + BOMB_HALF - Vector2.ONE * eps) / TILE).floor())
+	return not (
+		cave.solid(tl.x, tl.y) or cave.solid(br.x, br.y)
+		or cave.solid(tl.x, br.y) or cave.solid(br.x, tl.y)
+	)
+
+
+func _bomb_rail_step(p: Vector2, drop: float) -> float:
+	if drop <= 0.0:
+		return drop
+	var best := drop
+	var foot_y := p.y + BOMB_HALF.y
+	if field_kit != null and cave != null and combat_tuning.is_empty():
+		if int(field_kit.cap) < int(cave.depth):
+			var cap_y := float(field_kit.cap) * TILE
+			if foot_y <= cap_y + 2.0:
+				best = minf(best, maxf(0.0, cap_y - foot_y))
+	var saved_center: Vector2 = rope.center
+	rope.center = Vector2(p.x, foot_y - FOOT.y)
+	var r := best
+	if mechanisms != null:
+		r = clampf(float(mechanisms.rail(self, r)), 0.0, r)
+	if lifeboat != null:
+		r = clampf(float(lifeboat.rail(self, r)), 0.0, r)
+	if depth_events != null:
+		r = clampf(float(depth_events.rail(self, r)), 0.0, r)
+	if saga != null:
+		r = clampf(float(saga.rail(self, r)), 0.0, r)
+	if wilds != null:
+		r = clampf(float(wilds.rail(self, r)), 0.0, r)
+	if reef != null:
+		r = clampf(float(reef.rail(self, r)), 0.0, r)
+	if convoy != null:
+		r = clampf(float(convoy.rail(self, r)), 0.0, r)
+	rope.center = saved_center
+	return minf(best, r)
+
+
+func _step_bombs(dt: float) -> void:
+	if active_bombs.is_empty():
+		return
+	const TICK_MARKS := [2.0, 1.5, 1.0, 0.6, 0.3]
+	for i in range(active_bombs.size() - 1, -1, -1):
+		var b: Dictionary = active_bombs[i]
+		var p: Vector2 = b.p
+		var v: Vector2 = b.v
+		var fluid := cave.fluid_at(p)
+		var g_scale := float(mechanisms.gravity_scale(p)) if mechanisms != null else 1.0
+		var grav := cave.gravity * g_scale
+		if fluid != "air":
+			var drag := 7.2 if fluid == "swamp" else 4.6
+			v.y = (v.y + grav * 0.42 * dt) / (1.0 + drag * dt)
+			v.x /= (1.0 + drag * dt)
+		else:
+			v.y = minf(v.y + grav * dt, 240.0)
+		# Horizontal sweep & wall bounce
+		var dx := v.x * dt
+		if absf(dx) > 0.001:
+			var nx := p + Vector2(dx, 0.0)
+			if _bomb_fits(nx):
+				p = nx
+			else:
+				var side := signf(dx)
+				var edge := (nx.x + side * (BOMB_HALF.x - 0.01)) / TILE
+				p.x = (floorf(edge) if dx > 0.0 else ceilf(edge)) * TILE - side * BOMB_HALF.x
+				if absf(v.x) > 36.0:
+					v.x = -v.x * 0.38
+				else:
+					v.x = 0.0
+		# Vertical sweep against solid terrain + one-way bridges/safety-grates
+		var dy := v.y * dt
+		var hit_floor := false
+		if absf(dy) > 0.001:
+			var clamped_dy := _bomb_rail_step(p, dy) if dy > 0.0 else dy
+			var on_rail := dy > 0.0 and clamped_dy < dy - 0.0001
+			var ny := p + Vector2(0.0, clamped_dy)
+			if _bomb_fits(ny):
+				p = ny
+				if on_rail:
+					hit_floor = true
+			else:
+				var side_y := signf(clamped_dy)
+				var edge_y := (ny.y + side_y * (BOMB_HALF.y - 0.01)) / TILE
+				p.y = (floorf(edge_y) if clamped_dy > 0.0 else ceilf(edge_y)) * TILE - side_y * BOMB_HALF.y
+				if clamped_dy > 0.0:
+					hit_floor = true
+				else:
+					v.y = 0.0
+		if hit_floor:
+			if absf(v.y) > 48.0:
+				v.y = -v.y * 0.28
+				v.x *= 0.72
+				Sound.fx("step")
+			else:
+				v.y = 0.0
+				b.grounded = true
+		else:
+			b.grounded = false
+		if b.grounded:
+			v.x = move_toward(v.x, 0.0, 320.0 * dt)
+		b.p = p
+		b.v = v
+		b.rot = float(b.get("rot", 0.0)) + v.x * dt * 0.09
+		var fuse: float = maxf(0.0, float(b.fuse) - dt)
+		b.fuse = fuse
+		# Sizzling wick spark trail
+		var spark_t: float = float(b.get("spark_t", 0.0)) - dt
+		if spark_t <= 0.0:
+			spark_t = 0.042 if fuse <= 0.85 else 0.085
+			if view != null:
+				var wick := p + Vector2(0.0, -5.8).rotated(float(b.rot))
+				var scol := Color("ff6c4a") if fuse <= 0.85 else Color("ffd878")
+				view.burst(wick, scol, 1, 22)
+		b.spark_t = spark_t
+		# Accelerating fuse countdown audio ticks
+		var tidx: int = int(b.get("tick_idx", 0))
+		while tidx < TICK_MARKS.size() and fuse <= TICK_MARKS[tidx]:
+			if fuse > 0.0:
+				Sound.fx("fuse_pop" if TICK_MARKS[tidx] <= 1.0 else "click")
+			tidx += 1
+		b.tick_idx = tidx
+		if fuse <= 0.0:
+			active_bombs.remove_at(i)
+			_detonate_bomb(b)
+
+
+func _detonate_bomb(b: Dictionary) -> void:
+	var pos: Vector2 = b.p
+	var center := tile_at(pos)
+	for x in range(-2, 3):
+		for y in range(-2, 3):
+			if absi(x) + absi(y) <= 3:
+				_excavate(center + Vector2i(x, y), true)
+	rope.polish()
+	fauna.explode(pos)
+	if view != null:
+		view.bomb_blast(pos, BOMB_RADIUS)
+	Sound.fx("bomb")
+	if drill_cell != NONE and not cave.solid(drill_cell.x, drill_cell.y):
+		drill_cell = NONE
+
+
+func _pack_bombs() -> Array:
+	var out := []
+	for b in active_bombs:
+		out.append([
+			float(b.p.x), float(b.p.y),
+			float(b.v.x), float(b.v.y),
+			float(b.fuse), float(b.get("rot", 0.0)),
+		])
+	return out
+
+
+func _restore_bombs(rows: Array) -> void:
+	active_bombs.clear()
+	for row in rows:
+		if not row is Array or row.size() != 6:
+			continue
+		var fuse := clampf(float(row[4]), 0.05, BOMB_FUSE)
+		active_bombs.append({
+			"p": Vector2(float(row[0]), float(row[1])),
+			"v": Vector2(float(row[2]), float(row[3])),
+			"fuse": fuse,
+			"max_fuse": BOMB_FUSE,
+			"rot": float(row[5]),
+			"grounded": false,
+			"spark_t": 0.04,
+			"tick_idx": 0,
+		})
 
 
 func _discharge()->bool:

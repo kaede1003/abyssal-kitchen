@@ -503,14 +503,15 @@ func attack(direction: Vector2, ranged: bool, assisted: bool) -> void:
 	preload("res://game/world/weapon_fire.gd").attack(self,direction,ranged,assisted)
 
 
-func explode() -> void:
+func explode(origin := Vector2.INF) -> void:
+	var at_origin: Vector2 = origin if origin.is_finite() else dive.actor
 	if "flora" in dive and dive.flora:
-		dive.flora.blast(dive,dive.actor,58.0)
+		dive.flora.blast(dive, at_origin, 58.0)
 	for i in range(mobs.size() - 1, -1, -1):
 		var m: Dictionary = mobs[i]
-		var at:=_closest_body(m,dive.actor,58.0)
+		var at := _closest_body(m, at_origin, 58.0)
 		if at.is_finite():
-			_damage(m,44,false,false,false,at)
+			_damage(m, 44, false, false, false, at)
 
 
 func _inside() -> bool:

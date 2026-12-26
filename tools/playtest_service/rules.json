@@ -1573,12 +1573,12 @@
       "id": "R112",
       "category": "art",
       "screen": "splash",
-      "title": "接入深渊厨房风格化太初坊（PRIMORA STUDIO）星轨流金动画 Splash（ring_outer/ring_inner/emblem_core/wordmark/seal）并配专属音效 primora_splash.wav",
+      "title": "恢复最初水墨版太初坊（PRIMORA STUDIO）开场动画（primora_bg_parchment/emblem/calligraphy/seal/spark_mote）并配专属水墨音效 primora_splash.wav",
       "source": "round10_user_feedback",
       "check_type": "code_pattern",
       "file": "game/screen/splash.gd",
-      "must_contain": "v36/splash/emblem_core.png",
-      "regex_must_contain": "(?s)(?=.*ring_outer\\.png)(?=.*ring_inner\\.png)(?=.*wordmark_tai\\.png)(?=.*seal_taichu\\.png)(?=.*COSMIC_SILK_SHADER)(?=.*GOLD_LEAF_SHEEN_SHADER)(?=.*primora_splash\\.wav)(?=.*PRIMORA)",
+      "must_contain": "v34/splash/primora_bg_parchment.png",
+      "regex_must_contain": "(?s)(?=.*primora_emblem\\.png)(?=.*primora_calligraphy\\.png)(?=.*primora_seal\\.png)(?=.*primora_spark_mote\\.png)(?=.*EMBLEM_SWEEP_SHADER)(?=.*CALLIGRAPHY_SWEEP_SHADER)(?=.*primora_splash\\.wav)(?=.*_audio_player)",
       "file_checks": [
         {
           "file": "game/main.gd",
@@ -1589,7 +1589,7 @@
           "must_contain": "\"primora_splash\""
         }
       ],
-      "fix_pattern": "integrate_abyssal_kitchen_primora_splash_and_custom_audio"
+      "fix_pattern": "restore_original_inkwash_primora_splash_with_synced_audio"
     },
     {
       "id": "R113",
@@ -1704,7 +1704,7 @@
       "id": "R120",
       "category": "packaging",
       "screen": "windows_signing",
-      "title": "Windows DEV 压缩包内置 Authenticode 签名公钥 PrimoraStudio-CodeSign.cer、一键信任脚本 Install-PrimoraStudio-Cert.cmd 与说明文档，严禁泄露私钥（v0.39.0 同步）",
+      "title": "Windows DEV 压缩包内置 Authenticode 签名公钥 PrimoraStudio-CodeSign.cer、一键信任脚本 Install-PrimoraStudio-Cert.cmd 与说明文档，严禁泄露私钥（v0.40.0 同步）",
       "source": "round12_user_feedback",
       "check_type": "code_pattern",
       "file": "tools/package.py",
@@ -1717,7 +1717,7 @@
         },
         {
           "file": "project.godot",
-          "must_contain": "config/version=\"0.39.0\""
+          "must_contain": "config/version=\"0.40.0\""
         },
         {
           "file": "project.godot",
@@ -1726,7 +1726,7 @@
         },
         {
           "file": "export_presets.cfg",
-          "must_contain": "0.39.0.0"
+          "must_contain": "0.40.0.0"
         },
         {
           "file": "export_presets.cfg",
@@ -1828,14 +1828,13 @@
       "id": "R125",
       "category": "art",
       "screen": "splash",
-      "title": "风格化重制太初坊（PRIMORA STUDIO）开场动画：星云极光流光着色器、双彗星汇合、反向星盘双环、流金扫光宋体字标与朱砂印章",
+      "title": "水墨太初坊开场动画保留五阶段宣纸笔刷扫光与朱砂印章动效，并接入 primora_splash.wav 音频与跳过淡出",
       "source": "round12_user_feedback",
       "check_type": "code_pattern",
       "file": "game/screen/splash.gd",
-      "must_contain": "COSMIC_SILK_SHADER",
-      "regex_must_contain": "(?s)(?=.*GOLD_LEAF_SHEEN_SHADER)(?=.*WORDMARK_SHEEN_SHADER)(?=.*v36/splash/ring_outer\\.png)(?=.*v36/splash/ring_inner\\.png)(?=.*v36/splash/emblem_core\\.png)(?=.*v36/splash/wordmark_tai\\.png)(?=.*v36/splash/seal_taichu\\.png)",
-      "regex_must_not_contain": "v34/splash/primora_emblem\\.png",
-      "fix_pattern": "stylized_celestial_gold_leaf_primora_splash_with_kinetic_shaders"
+      "must_contain": "EMBLEM_SWEEP_SHADER",
+      "regex_must_contain": "(?s)(?=.*CALLIGRAPHY_SWEEP_SHADER)(?=.*v34/splash/primora_bg_parchment\\.png)(?=.*v34/splash/primora_emblem\\.png)(?=.*v34/splash/primora_calligraphy\\.png)(?=.*v34/splash/primora_seal\\.png)(?=.*_setup_audio)(?=.*_start_audio)",
+      "fix_pattern": "restore_original_inkwash_primora_splash_with_synced_audio"
     },
     {
       "id": "R126",
@@ -2365,6 +2364,66 @@
         }
       ],
       "fix_pattern": "hide_night_convoy_ui_entry_and_hotkey_while_preserving_convoy_gameplay"
+    },
+    {
+      "id": "R149",
+      "category": "gameplay",
+      "screen": "dive",
+      "title": "绳索到达极限被悬挂（rope.taut 或接近最大绳长悬垂）且未喷射时可正常恢复喷气背包燃料，避免悬空零燃料软锁",
+      "source": "round16_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/expedition.gd",
+      "must_contain": "var rope_hung :=",
+      "regex_must_contain": "(?s)(?=.*var rope_hung :=)(?=.*rope\\.taut)(?=.*var jet_supported := grounded or rope_hung)(?=.*if jet_supported and not thrust:)",
+      "fix_pattern": "recharge_jetpack_while_suspended_on_taut_tether_limit"
+    },
+    {
+      "id": "R150",
+      "category": "art",
+      "screen": "splash",
+      "title": "开场 Splash 恢复最初水墨宣纸版（太初坊书法扫光+水墨弯月纹章+朱砂太初印章），配 4.5s 定制水墨古筝与印章音效 primora_splash.wav",
+      "source": "round16_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/splash.gd",
+      "must_contain": "PATH_AUDIO",
+      "regex_must_contain": "(?s)(?=.*v34/splash/primora_bg_parchment\\.png)(?=.*v34/splash/primora_calligraphy\\.png)(?=.*v34/splash/primora_emblem\\.png)(?=.*v34/splash/primora_seal\\.png)(?=.*primora_splash\\.wav)(?=.*_audio_player\\.play\\(\\))",
+      "file_checks": [
+        {
+          "file": "game/audio/sound.gd",
+          "must_contain": "\"primora_splash\""
+        }
+      ],
+      "fix_pattern": "restore_original_inkwash_primora_splash_with_synced_audio"
+    },
+    {
+      "id": "R151",
+      "category": "gameplay",
+      "screen": "dive",
+      "title": "炸弹道具投掷/放下后进入物理抛物弹跳与可见倒计时引信（约2.4秒），引信归零后再于落点引爆并播放正式商业爆炸特效",
+      "source": "round16_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/expedition.gd",
+      "must_contain": "const BOMB_FUSE",
+      "regex_must_contain": "(?s)(?=.*var active_bombs:)(?=.*_spawn_bomb\\(\\))(?=.*func _step_bombs\\()(?=.*func _detonate_bomb\\()(?=.*fauna\\.explode\\(pos\\))",
+      "file_checks": [
+        {
+          "file": "game/world/dive_fauna.gd",
+          "must_contain": "func explode(origin := Vector2.INF)"
+        },
+        {
+          "file": "game/world/dive_view.gd",
+          "must_contain": "func _draw_active_bombs("
+        },
+        {
+          "file": "game/world/dive_view.gd",
+          "must_contain": "func bomb_blast("
+        },
+        {
+          "file": "game/world/dive_hud.gd",
+          "must_contain": "func _bomb_timers("
+        }
+      ],
+      "fix_pattern": "throwable_physics_countdown_fuse_bomb_with_visual_timer_and_blast_vfx"
     }
   ]
 }

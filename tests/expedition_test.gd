@@ -181,7 +181,12 @@ func _supplies() -> void:
 	var mined := int(Game.s.stats.get("mined", 0))
 	var bombs: int = Game.s.consumables.bomb
 	_key(KEY_3)
-	check(Game.s.consumables.bomb == bombs - 1 and Game.s.stats.mined > mined, "Blast excavates and consumes one bomb")
+	check(Game.s.consumables.bomb == bombs - 1 and d.active_bombs.size() == 1 and int(Game.s.stats.get("mined", 0)) == mined, "KEY_3 drops a countdown fuse bomb without instant detonation")
+	for _b in 165:
+		d.advance(DT)
+		if d.active_bombs.is_empty():
+			break
+	check(d.active_bombs.is_empty() and Game.s.stats.mined > mined, "Blast excavates after countdown and consumes one bomb")
 	_key(KEY_Q)
 	check(Game.s.weapon == "pulse", "Weapon switch")
 	Game.s.bag.clear()

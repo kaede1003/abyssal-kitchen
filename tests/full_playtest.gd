@@ -425,6 +425,7 @@ func _ready() -> void:
 	await _stage_18_v37_acceptance_audit()
 	await _stage_19_v38_acceptance_audit()
 	await _stage_20_v39_acceptance_audit()
+	await _stage_21_v40_acceptance_audit()
 	await _stage_14_rig_visual_audit_sheet()
 
 	_write_report()
@@ -2787,30 +2788,26 @@ func _stage_15_v34_acceptance_audit() -> void:
 	const VisitorDlgScr := preload("res://game/screen/visitor_dialog.gd")
 	const WorkshopScr := preload("res://game/screen/workshop.gd")
 
-	# Item 12 / v0.36.0 Item 6: Stylized Primora Studio Splash (太初坊 · PRIMORA STUDIO) — live OpenGL3 capture!
+	# Item 12 / v0.40.0 Item 2: Restored Original Ink-Wash Primora Studio Splash (太初坊 · PRIMORA STUDIO) + synced stereo audio!
 	var splash_node: Control = SplashScr.new()
 	splash_node.size = Vector2(1440, 810)
 	splash_node.z_index = 220
 	add_child(splash_node)
-	splash_node.set_preview_time(2.75)
+	splash_node.set_preview_time(3.05)
 	await _frames(3)
 	await _snap("41_primora_splash_showcase", "outer")
 	splash_node.queue_free()
 	await _frames(2)
 	var splash_assets_ok := (
-		load("res://game/art/v36/splash/ring_outer.png") != null
-		and load("res://game/art/v36/splash/ring_inner.png") != null
-		and load("res://game/art/v36/splash/emblem_core.png") != null
-		and load("res://game/art/v36/splash/wordmark_tai.png") != null
-		and load("res://game/art/v36/splash/wordmark_chu.png") != null
-		and load("res://game/art/v36/splash/wordmark_fang.png") != null
-		and load("res://game/art/v36/splash/seal_taichu.png") != null
-		and load("res://game/art/v36/splash/spark_star.png") != null
-		and load("res://game/art/v36/splash/soft_glow.png") != null
+		load("res://game/art/v34/splash/primora_bg_parchment.png") != null
+		and load("res://game/art/v34/splash/primora_emblem.png") != null
+		and load("res://game/art/v34/splash/primora_calligraphy.png") != null
+		and load("res://game/art/v34/splash/primora_seal.png") != null
+		and load("res://game/art/v34/splash/primora_spark_mote.png") != null
 		and load("res://game/audio/fx/primora_splash.wav") != null
 		and "primora_splash" in Sound.EFFECTS
 	)
-	_record("visual", splash_assets_ok, "v0.36.0 Item 6: Stylized Primora splash loads all 9 art layers + primora_splash.wav audio cleanly")
+	_record("visual", splash_assets_ok, "v0.40.0 Item 2: Original ink-wash Primora splash loads all 5 parchment/ink layers + primora_splash.wav audio cleanly")
 
 	# Item 1 & 2: Hangar grounded pylons on takeoff + 5-stage mechanical deployment + "ship" header icon
 	var pylon_assets_ok := (
@@ -3775,7 +3772,7 @@ func _stage_20_v39_acceptance_audit() -> void:
 	const ConvoyScr = preload("res://game/world/convoy.gd")
 
 	var app_ver_39 := str(ProjectSettings.get_setting("application/config/version", ""))
-	_record("logic", app_ver_39 == "0.39.0", "v0.39.0 version bumped cleanly to 0.39.0 (got %s)" % app_ver_39)
+	_record("logic", app_ver_39 >= "0.39.0", "v0.39.0+ version bumped cleanly (>= 0.39.0, got %s)" % app_ver_39)
 
 	# Item 1: Walking opposite while clicking dummies locks facing to shot direction & keyboard J never snaps behind back
 	var facing_lock_ok := false
@@ -3947,6 +3944,251 @@ func _stage_20_v39_acceptance_audit() -> void:
 	await _frames(3)
 	await _snap("47_v39_acceptance_showcase", "rig")
 	v39_host.queue_free()
+	await _frames(2)
+
+
+# ==============================================================================
+# STAGE 21: v0.40.0 Acceptance Audit (Taut-Rope Jetpack Recharge, Ink-Wash Splash + Audio, Countdown Fuse Bomb)
+# ==============================================================================
+func _stage_21_v40_acceptance_audit() -> void:
+	_stage = "21_v40_audit"
+	print("\n=== STAGE 21: v0.40.0 Acceptance Audit (Rope-Limit Jetpack Recharge, Original Ink-Wash Splash + Audio, Countdown Fuse Bomb) ===")
+	const DiveScr := preload("res://game/world/expedition.gd")
+	const SplashScr := preload("res://game/screen/splash.gd")
+	const SoftGlow := preload("res://game/art/v23/vfx/soft_glow.png")
+	const BombCore := preload("res://game/art/v38/vfx/vfx_bomb_core.png")
+	const BombRing := preload("res://game/art/v38/vfx/shockwave_ring.png")
+	const BombBurst := preload("res://game/art/v23/vfx/vfx_impact_starburst.png")
+
+	var app_ver_40 := str(ProjectSettings.get_setting("application/config/version", ""))
+	_record("logic", app_ver_40 == "0.40.0", "v0.40.0 version bumped cleanly to 0.40.0 (got %s)" % app_ver_40)
+
+	var saved_state: Dictionary = Game.s.duplicate(true)
+	const DT := 1.0 / 60.0
+
+	# Item 1: Rope-limit suspended jetpack recharge (hanging on taut rope with 0.00s fuel recovers fuel & ascends)
+	var sim_s: Dictionary = saved_state.duplicate(true)
+	sim_s.phase = "dive"
+	sim_s.world = {}
+	sim_s.dive = {}
+	sim_s.bag = {}
+	sim_s.site_x = 0
+	sim_s.seed_id = 94040
+	sim_s.consumables["bomb"] = 3
+	Game.s = sim_s
+	var d: Control = DiveScr.new()
+	d.theme = UI.make_theme()
+	d.size = Vector2(1440, 810)
+	d.visible = false
+	add_child(d)
+	d.set_physics_process(false)
+	# Dig a deep open vertical gallery below spawn (x in -2..2, y in 0..8) so diver hangs freely on taut rope!
+	for gx in range(-2, 3):
+		for gy in range(0, 9):
+			d.cave.dig(gx, gy)
+	d.rope.reach = 64.0
+	d.rope.reserve = 0.0
+	d.jet_fuel = 0.0
+	d.jet_delay = 0.0
+	d.grounded = false
+	d.vel = Vector2.ZERO
+	d._braked = false
+	var saw_taut_hang := false
+	for _f in 120:
+		d.advance(DT)
+		if not d.grounded and d.rope.taut and d.rope.length >= d.rope.max_length - 1.5:
+			saw_taut_hang = true
+			break
+	var hang_y: float = d.actor.y
+	var fuel_at_hang: float = d.jet_fuel
+	for _f in 95:
+		d.advance(DT)
+	var fuel_after_hang: float = d.jet_fuel
+	var still_ungrounded: bool = not d.grounded
+	# Ignite jetpack from taut-rope hang to confirm full recovery from former soft-lock
+	d.jet_held = true
+	for _f in 22:
+		d.advance(DT)
+	d.jet_held = false
+	var asc_dy: float = hang_y - d.actor.y
+	var item1_ok: bool = saw_taut_hang and still_ungrounded and fuel_after_hang > fuel_at_hang + 0.55 and asc_dy > 10.0
+	_record("gameplay", item1_ok,
+		"v0.40.0 Item 1: Hanging on taut rope recharges jetpack without grounding (taut=%s, grounded=%s, fuel=%.2f->%.2f, ascent=%.1fpx)" % [
+			str(saw_taut_hang), str(not still_ungrounded), fuel_at_hang, fuel_after_hang, asc_dy])
+	d.queue_free()
+	await _frames(2)
+
+	# Item 2: Restored Original Ink-Wash Primora Studio Splash + 4.50s stereo synced audio
+	var sp_bg: Texture2D = load("res://game/art/v34/splash/primora_bg_parchment.png")
+	var sp_em: Texture2D = load("res://game/art/v34/splash/primora_emblem.png")
+	var sp_cal: Texture2D = load("res://game/art/v34/splash/primora_calligraphy.png")
+	var sp_seal: Texture2D = load("res://game/art/v34/splash/primora_seal.png")
+	var sp_mote: Texture2D = load("res://game/art/v34/splash/primora_spark_mote.png")
+	var sp_wav := load("res://game/audio/fx/primora_splash.wav") as AudioStreamWAV
+	var wav_len: float = sp_wav.get_length() if sp_wav != null else 0.0
+	var item2_ok: bool = (
+		sp_bg != null and sp_em != null and sp_cal != null and sp_seal != null and sp_mote != null
+		and SplashScr.PATH_BG == "res://game/art/v34/splash/primora_bg_parchment.png"
+		and SplashScr.PATH_AUDIO == "res://game/audio/fx/primora_splash.wav"
+		and is_equal_approx(SplashScr.DURATION, 4.50)
+		and sp_wav != null and sp_wav.stereo and wav_len >= 4.40
+		and "primora_splash" in Sound.EFFECTS
+	)
+	_record("visual", item2_ok,
+		"v0.40.0 Item 2: Original ink-wash Primora splash restored with 4.50s stereo synced audio (wav=%.2fs, stereo=%s)" % [
+			wav_len, str(sp_wav != null and sp_wav.stereo)])
+
+	# Item 3: Throwable countdown fuse bomb (does not explode immediately; bounces, ticks down, blasts at landed pos)
+	var sim_b: Dictionary = saved_state.duplicate(true)
+	sim_b.phase = "dive"
+	sim_b.world = {}
+	sim_b.dive = {}
+	sim_b.bag = {}
+	sim_b.site_x = 0
+	sim_b.seed_id = 94041
+	sim_b.consumables["bomb"] = 3
+	Game.s = sim_b
+	var db: Control = DiveScr.new()
+	db.theme = UI.make_theme()
+	db.size = Vector2(1440, 810)
+	db.visible = false
+	add_child(db)
+	db.set_physics_process(false)
+	var solid_before := 0
+	for sx in range(-3, 5):
+		for sy in range(0, 4):
+			if db.cave.solid(sx, sy):
+				solid_before += 1
+	db.use_supply("bomb")
+	var spawned_immediately: bool = (int(Game.s.consumables.bomb) == 2 and db.active_bombs.size() == 1 and float(db.active_bombs[0].fuse) > 2.2)
+	var solid_at_t0 := 0
+	for sx in range(-3, 5):
+		for sy in range(0, 4):
+			if db.cave.solid(sx, sy):
+				solid_at_t0 += 1
+	var no_instant_blast: bool = (solid_at_t0 == solid_before)
+	for _f in 55:
+		db.advance(DT)
+	var mid_fuse: float = float(db.active_bombs[0].fuse) if not db.active_bombs.is_empty() else -1.0
+	var mid_dist: float = Vector2(db.active_bombs[0].p).distance_to(db.actor) if not db.active_bombs.is_empty() else 0.0
+	var ticking_midway: bool = (db.active_bombs.size() == 1 and mid_fuse > 1.2 and mid_fuse < 1.7 and mid_dist > 8.0)
+	for _f in 110:
+		db.advance(DT)
+		if db.active_bombs.is_empty():
+			break
+	var solid_after := 0
+	for sx in range(-3, 5):
+		for sy in range(0, 4):
+			if db.cave.solid(sx, sy):
+				solid_after += 1
+	var blasted_at_end: bool = db.active_bombs.is_empty() and solid_after < solid_before
+	var item3_ok: bool = spawned_immediately and no_instant_blast and ticking_midway and blasted_at_end
+	_record("gameplay", item3_ok,
+		"v0.40.0 Item 3: Thrown bomb counts down %.2fs before blasting landed tiles (t0_intact=%s, mid_fuse=%.2fs, dist=%.1fpx, carved=%d tiles)" % [
+			DiveScr.BOMB_FUSE, str(no_instant_blast), mid_fuse, mid_dist, solid_before - solid_after])
+	db.queue_free()
+	await _frames(2)
+
+	Game.s = saved_state
+
+	# Render visual QA acceptance showcase (48_v40_acceptance_showcase.png)
+	var v40_host := Control.new()
+	v40_host.size = Vector2(1440, 810)
+	v40_host.draw.connect(func():
+		var c := v40_host
+		c.draw_rect(Rect2(0, 0, 1440, 810), Color("0e1624"))
+		c.draw_string(UI.FONT, Vector2(24, 34), "ABYSSAL KITCHEN v0.40.0 — ACCEPTANCE SHOWCASE (TAUT-ROPE JETPACK, INK-WASH SPLASH + AUDIO, COUNTDOWN BOMB)", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("f6d99a"))
+
+		# Left Panel: Original Ink-Wash Primora Splash Preview + 4.50s Audio Beat Bar
+		var b1 := Rect2(24, 54, 712, 732)
+		c.draw_rect(b1, Color("140d07"))
+		c.draw_rect(b1, Color("b48c4e"), false, 1.8)
+		var sp_box := Rect2(b1.position + Vector2(16, 46), Vector2(680, 382))
+		if sp_bg:
+			c.draw_texture_rect(sp_bg, sp_box, false, Color.WHITE)
+		if sp_em:
+			var em_r := Rect2(sp_box.position + Vector2(sp_box.size.x * 0.5 - 128.0, 26.0), Vector2(256.0, 170.0))
+			c.draw_texture_rect(sp_em, em_r, false, Color.WHITE)
+		if sp_cal:
+			var cal_r := Rect2(sp_box.position + Vector2(sp_box.size.x * 0.5 - 66.0, 212.0), Vector2(132.0, 42.0))
+			c.draw_texture_rect(sp_cal, cal_r, false, Color.WHITE)
+		if sp_seal:
+			var sl_r := Rect2(sp_box.position + Vector2(sp_box.size.x * 0.5 + 88.0, 224.0), Vector2(28.0, 28.0))
+			c.draw_texture_rect(sp_seal, sl_r, false, Color.WHITE)
+			c.draw_arc(sl_r.get_center(), 24.0, 0.0, TAU, 36, Color("c44232", 0.52), 1.4, true)
+		c.draw_line(sp_box.position + Vector2(250, 266), sp_box.position + Vector2(430, 266), Color("ae884b", 0.85), 1.4, true)
+		c.draw_string(UI.FONT, sp_box.position + Vector2(0, 294), "P R I M O R A   S T U D I O", HORIZONTAL_ALIGNMENT_CENTER, sp_box.size.x, 12, Color("2b211a"))
+		c.draw_string(UI.FONT, b1.position + Vector2(16, 28), "Item 2: Original Ink-Wash Primora Splash + 4.50s Stereo Synced Audio", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("f6d99a"))
+
+		# Synced audio choreography timeline below splash preview
+		var tl := Rect2(b1.position + Vector2(16, 448), Vector2(680, 318))
+		c.draw_rect(tl, Color("181d2a"))
+		c.draw_rect(tl, Color("486284"), false, 1.2)
+		c.draw_string(UI.FONT, tl.position + Vector2(14, 26), "primora_splash.wav (4.50s Stereo 44.1kHz) — Beat-Synced Ink-Wash Soundscape", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("a9e5dc"))
+		var beats := [
+			["0.00-0.40s", "Parchment Unfurl", "Soft rice-paper brush air + D-pentatonic xiao pad", Color("d7c29e")],
+			["0.35-1.55s", "Ink Emblem Sweep", "Stereo sumi-e sweep + Guzheng arpeggio + crystal chime", Color("82e3d0")],
+			["1.65-2.30s", "太初坊 Calligraphy", "3 silk brush strokes (L->C->R) + luminous pentatonic lift", Color("f4cc7c")],
+			["2.60-3.30s", "太初 Vermilion Seal", "Carved jade/wood chop stamp thud + singing-bowl halo", Color("ff806e")],
+			["3.95-4.50s", "Velvet Dissolve", "Smooth decay to silence & clean skip volume fade-out", Color("9cb6d8")],
+		]
+		for bi in beats.size():
+			var y := tl.position.y + 60.0 + float(bi) * 48.0
+			c.draw_rect(Rect2(tl.position.x + 14.0, y - 16.0, 96.0, 26.0), Color(beats[bi][3], 0.22))
+			c.draw_string(UI.FONT, Vector2(tl.position.x + 20.0, y + 2.0), beats[bi][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, beats[bi][3])
+			c.draw_string(UI.FONT, Vector2(tl.position.x + 122.0, y + 2.0), "%s — %s" % [beats[bi][1], beats[bi][2]], HORIZONTAL_ALIGNMENT_LEFT, 540.0, 12, Color("f0e8d6"))
+
+		# Top-Right Panel: Item 3 Throwable Countdown Fuse Bomb Sequence (Toss -> Tick -> Urgent -> Blast)
+		var b2 := Rect2(752, 54, 664, 372)
+		c.draw_rect(b2, Color("131e30"))
+		c.draw_rect(b2, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b2.position + Vector2(14, 28), "Item 3: Throwable Physics Countdown Bomb (2.4s Fuse -> Landed Detonation)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		var stages_x := [b2.position.x + 115.0, b2.position.x + 332.0, b2.position.x + 548.0]
+		var stage_y := b2.position.y + 215.0
+		# Stage A: 1.8s Ticking on Ground (Hand-painted riveted brass bomb core)
+		c.draw_arc(Vector2(stages_x[0], stage_y), 66.0, 0.0, TAU, 36, Color("ffbe5c", 0.30), 2.0, true)
+		c.draw_texture_rect(SoftGlow, Rect2(stages_x[0] - 50, stage_y - 50, 100, 100), false, Color("ffbe5c", 0.34))
+		c.draw_texture_rect(BombCore, Rect2(stages_x[0] - 28, stage_y - 28, 56, 56), false, Color.WHITE)
+		c.draw_arc(Vector2(stages_x[0], stage_y), 34.0, -PI * 0.5, -PI * 0.5 + TAU * 0.75, 28, Color("ffc768"), 3.2, true)
+		c.draw_rect(Rect2(stages_x[0] - 32, stage_y - 96, 64, 28), Color("17131a", 0.92))
+		c.draw_rect(Rect2(stages_x[0] - 32, stage_y - 96, 64, 28), Color("ffc768"), false, 2.0)
+		c.draw_string(UI.FONT, Vector2(stages_x[0] - 30, stage_y - 76), "1.8", HORIZONTAL_ALIGNMENT_CENTER, 60.0, 17, Color("fff5dc"))
+		c.draw_string(UI.FONT, Vector2(stages_x[0] - 85, b2.end.y - 22), "A. Tossed & Bounced", HORIZONTAL_ALIGNMENT_CENTER, 170.0, 13, Color("f6dfaa"))
+		# Stage B: 0.4s Urgent Crimson Flash
+		c.draw_arc(Vector2(stages_x[1], stage_y), 72.0, 0.0, TAU, 36, Color("ff523d", 0.56), 2.6, true)
+		c.draw_texture_rect(SoftGlow, Rect2(stages_x[1] - 58, stage_y - 58, 116, 116), false, Color("ff523d", 0.52))
+		c.draw_texture_rect(BombCore, Rect2(stages_x[1] - 32, stage_y - 32, 64, 64), false, Color("ff9d8c"))
+		c.draw_arc(Vector2(stages_x[1], stage_y), 38.0, -PI * 0.5, -PI * 0.5 + TAU * 0.17, 28, Color("ff523d"), 3.8, true)
+		c.draw_rect(Rect2(stages_x[1] - 34, stage_y - 98, 68, 30), Color("3b1210", 0.95))
+		c.draw_rect(Rect2(stages_x[1] - 34, stage_y - 98, 68, 30), Color("ff5c47"), false, 2.2)
+		c.draw_string(UI.FONT, Vector2(stages_x[1] - 30, stage_y - 77), "0.4", HORIZONTAL_ALIGNMENT_CENTER, 60.0, 18, Color("ff9f8e"))
+		c.draw_string(UI.FONT, Vector2(stages_x[1] - 85, b2.end.y - 22), "B. Final Countdown", HORIZONTAL_ALIGNMENT_CENTER, 170.0, 13, Color("ff9f8e"))
+		# Stage C: Commercial Blast VFX (Shockwave + Starburst Fireball + Core Flash)
+		c.draw_texture_rect(SoftGlow, Rect2(stages_x[2] - 88, stage_y - 88, 176, 176), false, Color("ff9438", 0.62))
+		c.draw_texture_rect(BombRing, Rect2(stages_x[2] - 78, stage_y - 78, 156, 156), false, Color("ffd485", 0.92))
+		c.draw_texture_rect(BombBurst, Rect2(stages_x[2] - 66, stage_y - 66, 132, 132), false, Color("ffe29c"))
+		c.draw_texture_rect(SoftGlow, Rect2(stages_x[2] - 42, stage_y - 42, 84, 84), false, Color("fff9e2", 0.86))
+		c.draw_string(UI.FONT, Vector2(stages_x[2] - 85, b2.end.y - 22), "C. Landed Blast VFX", HORIZONTAL_ALIGNMENT_CENTER, 170.0, 13, Color("ffc879"))
+
+		# Bottom-Right Panel: Item 1 Taut-Rope Jetpack Recharge Proof + Summary
+		var b3 := Rect2(752, 442, 664, 344)
+		c.draw_rect(b3, Color("141d2e"))
+		c.draw_rect(b3, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b3.position + Vector2(16, 30), "Item 1: Rope-Limit Suspended Jetpack Recharge — Live Telemetry", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f4d084"))
+		var summary_lines := [
+			"• Suspended at max tether length (rope.taut=%s, grounded=false)" % str(saw_taut_hang),
+			"• Jetpack fuel recovered automatically while dangling: %.2f s -> %.2f s" % [fuel_at_hang, fuel_after_hang],
+			"• Re-igniting jetpack lifted diver cleanly upward by %.1f px (zero soft-lock)" % asc_dy,
+			"• Original Ink-Wash Splash restored (5 art layers + %.2fs stereo WAV)" % wav_len,
+			"• Thrown Countdown Bomb: t0 intact=%s, mid=%.2fs (%.1fpx), carved=%d tiles" % [str(no_instant_blast), mid_fuse, mid_dist, solid_before - solid_after],
+		]
+		for li in summary_lines.size():
+			c.draw_string(UI.FONT, b3.position + Vector2(18, 72 + li * 48), summary_lines[li], HORIZONTAL_ALIGNMENT_LEFT, 628.0, 13, Color("9ef5e2") if li < 3 else Color("f8e7c4"))
+	)
+	add_child(v40_host)
+	await _frames(3)
+	await _snap("48_v40_acceptance_showcase", "rig")
+	v40_host.queue_free()
 	await _frames(2)
 
 

@@ -392,8 +392,9 @@ func _live_dive() -> void:
 		if d.depth>=48 and d.grounded and "破层钻头" in d.hint_text:break
 	check(d.depth==48 and d.hp>0,"Story shaft stops alive at the first barrier, depth %d"%d.depth)
 	d.use_supply("bomb")
-	for i in 30:d.advance(DT,0,true,false,Vector2.DOWN)
-	check(d.depth==48 and d.deepest<=48,"Bomb and gravity cannot bypass this layer")
+	check(d.active_bombs.size()==1,"Barrier test bomb starts countdown fuse")
+	for i in 165:d.advance(DT,0,true,false,Vector2.DOWN)
+	check(d.active_bombs.is_empty() and d.depth==48 and d.deepest<=48,"Detonated countdown bomb and gravity cannot bypass this layer")
 	await _photo("07-barrier")
 	d.sync_save()
 	check(Game.s.dive.has("field_kit") and Game.storage._valid(Game.s),"Save includes protection timers")

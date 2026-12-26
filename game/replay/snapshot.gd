@@ -46,6 +46,12 @@ static func _dive(d:Dictionary)->bool:
 				if not _number(hp):return false
 		for point in m.get("track",[]) if m.get("track",[]) is Array else []:
 			if not _point(point):return false
+	if d.has("bombs"):
+		if not d.bombs is Array or d.bombs.size() > 64:return false
+		for b in d.bombs:
+			if not b is Array or b.size() != 6:return false
+			for bi in 6:
+				if not _number(b[bi]):return false
 	return true
 
 

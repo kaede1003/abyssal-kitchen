@@ -106,14 +106,26 @@ func _loot() -> void:
 	d.free()
 	_start()
 	# Keep this blast in the natural starting gallery, clear of veins.
-	var blocks:=0
-	for x in range(-2,3):
-		for y in range(2):
-			if absi(x)+y+1<=3 and d.cave.tile(x,y) in d.cave.DEPOSITS:blocks+=1
 	d.use_supply("bomb")
-	var taken:=0
-	for item in Game.s.bag:taken+=int(Game.s.bag[item])
-	check(taken==blocks,"Bomb only pays the deposits in its direct footprint")
+	check(d.active_bombs.size() == 1 and Game.s.bag.is_empty(), "Bomb starts a countdown fuse instead of exploding immediately")
+	var land_cell: Vector2i = d.tile_at(d.active_bombs[0].p)
+	var blocks := 0
+	for _i in 220:
+		if d.active_bombs.is_empty():
+			break
+		land_cell = d.tile_at(d.active_bombs[0].p)
+		if float(d.active_bombs[0].fuse) <= DT * 1.5:
+			blocks = 0
+			for x in range(-2, 3):
+				for y in range(-2, 3):
+					if absi(x) + absi(y) <= 3 and d.cave.tile(land_cell.x + x, land_cell.y + y) in d.cave.DEPOSITS:
+						blocks += 1
+		d.advance(DT)
+	check(d.active_bombs.is_empty(), "Countdown bomb detonates cleanly when fuse expires")
+	var taken := 0
+	for item in Game.s.bag:
+		taken += int(Game.s.bag[item])
+	check(taken == blocks, "Bomb only pays the deposits in its direct footprint")
 	d.free()
 
 

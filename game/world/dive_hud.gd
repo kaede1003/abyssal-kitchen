@@ -308,6 +308,7 @@ func _draw() -> void:
 	if "relays" in dive and dive.relays != null:
 		dive.relays.paint_prompt(dive, self, dive.elapsed, UI.FONT)
 	_floaters()
+	_bomb_timers()
 	_vitals()
 	_rhythm()
 	if _regions.has("aux"):_support()
@@ -777,6 +778,39 @@ func _floaters() -> void:
 		var start := (rect.get_center() + Vector2(-width * .5, px * .35)).round()
 		draw_string_outline(UI.FONT, start, translated, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 6, Color(Dial.BLACK, alpha))
 		draw_string(UI.FONT, start, translated, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(note.color, alpha))
+
+
+func _bomb_timers() -> void:
+	if not ("active_bombs" in dive) or dive.active_bombs.is_empty():
+		return
+	for b in dive.active_bombs:
+		var world_p: Vector2 = b.p
+		var pt: Vector2 = (world_p - dive.view.cam) * 3.0 + Vector2(0.0, -40.0)
+		if not Rect2(-60.0, -60.0, 1560.0, 930.0).has_point(pt):
+			continue
+		var fuse: float = maxf(0.0, float(b.get("fuse", 0.0)))
+		var max_fuse: float = maxf(0.01, float(b.get("max_fuse", dive.BOMB_FUSE)))
+		var ratio := clampf(fuse / max_fuse, 0.0, 1.0)
+		var urgent := fuse <= 0.85
+		var blink := 0.5 + 0.5 * sin(dive.elapsed * (24.0 if urgent else 9.0))
+		var txt := "%.1f" % fuse
+		var px := figure_px(17 if urgent else 15)
+		var tw := UI.FONT.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var pill_w := maxf(46.0, tw + 20.0)
+		var pill_h := 24.0
+		var box := Rect2(pt - Vector2(pill_w * 0.5, pill_h * 0.5), Vector2(pill_w, pill_h))
+		var bg_col := Color("3b1210", 0.90) if (urgent and blink > 0.45) else Color("17131a", 0.86)
+		var rim_col := Color("ff5c47") if urgent else Color("ffc768")
+		draw_rect(box.grow(1.5), Color(rim_col, 0.88), false, 2.0)
+		draw_rect(box, bg_col)
+		# Crisp bottom fuse progress hairline inside badge
+		var bar_w := (pill_w - 6.0) * ratio
+		draw_rect(Rect2(box.position.x + 3.0, box.end.y - 3.5, pill_w - 6.0, 2.2), Color("2f2520", 0.90))
+		draw_rect(Rect2(box.position.x + 3.0, box.end.y - 3.5, bar_w, 2.2), rim_col)
+		var text_col := Color("fff5dc") if not urgent else (Color("ff9f8e") if blink > 0.5 else Color("fff6e0"))
+		var origin := Vector2(pt.x - tw * 0.5, pt.y + px * 0.30).round()
+		draw_string_outline(UI.FONT, origin, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 4, Color(Dial.BLACK, 0.95))
+		draw_string(UI.FONT, origin, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, px, text_col)
 
 
 func book_back()->bool:
