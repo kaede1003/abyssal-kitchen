@@ -340,7 +340,7 @@ static func resolve(f, gun: Dictionary, confirmed: Array) -> void:
 					var cell: Vector2i = d.tile_at(source)
 					if d.cave.solid(cell.x, cell.y) and d.cave.tile(cell.x, cell.y) in ["dirt", "clay", "sand", "rock"]:
 						if d.field_kit == null or d.field_kit.allows(d, cell, true):
-							d.cave._put(cell.x, cell.y, "air")
+							d.cave.dig(cell.x, cell.y)
 					d.view.burst(flash, col, 10, 42)
 					d.view.quake(1.6)
 				"sun_flare":

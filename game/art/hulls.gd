@@ -150,6 +150,12 @@ const EXHAUST_V := [
 	preload("res://game/art/v23/vfx/exhaust_v_0.png"),
 	preload("res://game/art/v23/vfx/exhaust_v_1.png"),
 ]
+const EMBER_TEXS := [
+	preload("res://game/art/v41/vfx/ember_spark_0.png"),
+	preload("res://game/art/v41/vfx/ember_spark_1.png"),
+	preload("res://game/art/v41/vfx/ember_spark_2.png"),
+	preload("res://game/art/v41/vfx/ember_spark_3.png"),
+]
 # Exact pixel-measured thruster coordinates [u, v, diameter_ratio] on ship_0..4.png (1024x512)
 const V23_NOZZLES := [
 	[[0.043, 0.469, 0.116], [0.043, 0.645, 0.116]],                         # 0: 胡椒号 (twin rear bells)
@@ -230,18 +236,18 @@ func _engines(power: float, gear: float, damaged: bool, vertical: bool,
 		var mr := diam * 0.56 * unit
 		c.draw_texture_rect(SOFT_GLOW, Rect2(mouth_p - Vector2(mr, mr), Vector2(mr * 2.0, mr * 2.0)), false, Color("e6ffff", 0.55 * burn))
 
-		# Layer 5: High-velocity streaking ion/ember sparks shooting aft
+		# Layer 5: High-velocity streaking ion/ember sparks shooting aft (commercial ember sprites!)
 		for ki in 7:
 			var ku := fposmod(t * 3.6 + float(ki) / 7.0 + float(ni) * 0.43, 1.0)
 			var spread := sin(float(ki) * 3.7 + float(ni) * 1.9)
 			var kx := nx - plume_w * (0.14 + ku * 1.48)
 			var ky := ny + spread * diam * (0.20 + ku * 0.72)
-			var ka := (1.0 - ku) * 0.92 * burn
+			var ka := (1.0 - ku) * 0.94 * burn
 			var kcol := Color(spark_col if ki % 2 == 0 else Color("a8faff"), ka)
 			var p0 := _at(kx, ky)
-			var p1 := _at(kx - (5.0 + (1.0 - ku) * 9.0), ky + spread * 1.6)
-			c.draw_line(p0, p1, kcol, maxf(1.0, (1.45 - ku * 0.65) * unit), true)
-			c.draw_circle(p0, maxf(0.85, (1.25 - ku * 0.5) * unit), Color(1.0, 0.98, 0.90, ka))
+			var etex: Texture2D = EMBER_TEXS[2 if ki % 2 == 0 else 3]
+			var esz := maxf(3.0, (9.5 - ku * 4.8) * unit)
+			c.draw_texture_rect(etex, Rect2(p0 - Vector2(esz * 0.5, esz * 0.5), Vector2(esz, esz)), false, kcol)
 
 	# === B. Ventral VTOL Lift Thrusters (aligned to exact belly ports during retract/hover/takeoff) ===
 	if not vertical:
@@ -282,14 +288,17 @@ func _engines(power: float, gear: float, damaged: bool, vertical: bool,
 		var vmr := v_diam * 0.50 * unit
 		c.draw_texture_rect(SOFT_GLOW, Rect2(vm_p - Vector2(vmr, vmr), Vector2(vmr * 2.0, vmr * 2.0)), false, Color("eaffff", 0.50 * burn))
 
-		# Downward + ground-rebound spark particles
+		# Downward + ground-rebound spark particles (commercial ember sprites)
 		for ki in 5:
 			var ku := fposmod(t * 3.4 + float(ki) / 5.0 + float(vi) * 0.51, 1.0)
 			var sp_dir := sin(float(ki) * 2.9 + float(vi))
 			var kx := vx + sp_dir * v_diam * (0.22 + ku * 1.25)
 			var ky := vy + ku * vh * 1.08
-			var ka := (1.0 - ku) * 0.88 * burn
-			c.draw_circle(_at(kx, ky), maxf(0.8, (1.2 - ku * 0.45) * unit), Color(spark_col, ka))
+			var ka := (1.0 - ku) * 0.90 * burn
+			var vp := _at(kx, ky)
+			var etex: Texture2D = EMBER_TEXS[(ki + vi) % EMBER_TEXS.size()]
+			var esz := maxf(2.6, (7.6 - ku * 3.6) * unit)
+			c.draw_texture_rect(etex, Rect2(vp - Vector2(esz * 0.5, esz * 0.5), Vector2(esz, esz)), false, Color(spark_col, ka))
 
 
 func _smoke(ship_x: float, ship_y: float, ship_w: float, ship_h: float) -> void:
@@ -310,7 +319,10 @@ func _smoke(ship_x: float, ship_y: float, ship_w: float, ship_h: float) -> void:
 		var age := fposmod(t * 1.72 + i / 12.0, 1.0)
 		var sx := nx - age * (74.0 + 20.0 * (i % 6))
 		var sy := ny + sin(i * 2.1) * age * 62.0 - age * 22.0
-		c.draw_circle(_at(sx, sy), maxf(1.0, (1.6 - age * 0.7) * unit), Color(1.0, 0.5 + 0.36 * age, 0.23, 1.0 - age))
+		var ep := _at(sx, sy)
+		var etex: Texture2D = EMBER_TEXS[i % EMBER_TEXS.size()]
+		var esz := maxf(3.0, (9.2 - age * 4.4) * unit)
+		c.draw_texture_rect(etex, Rect2(ep - Vector2(esz * 0.5, esz * 0.5), Vector2(esz, esz)), false, Color(1.0, 0.72 + 0.24 * age, 0.45, (1.0 - age) * 0.96))
 
 
 func _surface_details(damaged: bool, open: float) -> void:
@@ -613,14 +625,20 @@ func _chimney_smoke(ship_x: float, ship_y: float, ship_w: float, ship_h: float) 
 				var draw_pos := _at(px, py)
 				var sz := Vector2(base_w, base_h) * unit
 				c.draw_texture_rect(stex, Rect2(draw_pos - sz * 0.5, sz), false, Color(col, alpha))
-		# Rising warm kitchen embers from chimney mouth
-		for e in 4:
-			var eu := fposmod(t * 0.62 + float(e) * 0.25 + float(si) * 0.41, 1.0)
-			var ex := orig.x - eu * 24.0 + sin(eu * 9.0 + float(e) * 2.3) * 4.5
-			var ey := orig.y - 3.0 - eu * 36.0
+		# Rising warm kitchen embers from chimney mouth (formal commercial ember sprites!)
+		for e in 6:
+			var eu := fposmod(t * 0.56 + float(e) / 6.0 + float(si) * 0.37, 1.0)
+			var ex := orig.x - eu * 30.0 + sin(eu * 8.5 + float(e) * 2.1 + t * 1.1) * (4.0 + eu * 3.5)
+			var ey := orig.y - 3.0 - eu * 44.0
 			var ep := _at(ex, ey)
-			var ea := sin(eu * PI) * 0.85
-			c.draw_circle(ep, maxf(0.8, 1.15 * unit), Color(GOLD if e % 2 == 0 else CORAL, ea))
+			var ea := sin(pow(eu, 0.72) * PI) * 0.94
+			var etex: Texture2D = EMBER_TEXS[(e + si) % EMBER_TEXS.size()]
+			var esz := maxf(3.2, (7.6 - eu * 3.4) * unit)
+			var ecol := Color(1.0, 0.92, 0.76, ea) if e % 2 == 0 else Color(1.0, 0.78, 0.56, ea)
+			if e % 2 == 0:
+				var hr := esz * 0.85
+				c.draw_texture_rect(SOFT_GLOW, Rect2(ep - Vector2(hr, hr), Vector2(hr * 2.0, hr * 2.0)), false, Color(GOLD, ea * 0.24))
+			c.draw_texture_rect(etex, Rect2(ep - Vector2(esz * 0.5, esz * 0.5), Vector2(esz, esz)), false, ecol)
 
 
 func draw(hangar: int, stove: int, deployment: float, thrust: float, damaged: bool,

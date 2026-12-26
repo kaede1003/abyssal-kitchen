@@ -1088,13 +1088,13 @@ func upgrade_lock_reason(id: String) -> String:
 		return ""
 	var lv := int(s.get("gear", {}).get("rope", 1))
 	if lv == 1 and not story_quest_done("story_rope_lv2"):
-		return L10n.t("需先完成主线委托「老友的信号样本」（S1 探索度 ≥ 45% · 深 220m+）解锁牵引绳 2 级")
+		return L10n.t("需先完成主线委托「老友的信号样本」")
 	if lv == 2 and not story_quest_done("story_rope_lv3"):
-		return L10n.t("需先完成主线委托「中层中继校准」（S2 探索度 ≥ 48% · 深 560m+）解锁牵引绳 3 级")
+		return L10n.t("需先完成主线委托「中层中继校准」")
 	if lv == 3 and not story_quest_done("story_rope_lv4"):
-		return L10n.t("需先完成主线委托「深渊核心信标」（S3 探索度 ≥ 46% · 深 960m+）解锁牵引绳 4 级")
+		return L10n.t("需先完成主线委托「深渊核心信标」")
 	if lv == 4 and not story_quest_done("story_s4_sanctum"):
-		return L10n.t("需先完成主线委托「古械圣殿密匙」（S4 探索度 ≥ 46% · 深 1480m+）解锁牵引绳 5 级")
+		return L10n.t("需先完成主线委托「古械圣殿密匙」")
 	return ""
 
 

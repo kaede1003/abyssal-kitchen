@@ -157,6 +157,7 @@ func _ensure_sanctuary_pocket(cave, cell: Vector2i) -> void:
 					cave.physics.placed.erase(idx)
 					cave.physics.falling.erase(idx)
 					cave.physics.liquid.erase(idx)
+					cave.physics._wake(idx)
 				cave._changed(idx)
 		var fx := cell.x + dx
 		var fy := cell.y + 1

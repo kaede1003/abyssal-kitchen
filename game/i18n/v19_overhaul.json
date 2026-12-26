@@ -7083,6 +7083,50 @@
     "Conclua \"Chave do Santuário\" (S4 ≥ 46% · 1480m+) para liberar Cabo Nv.5",
     "Завершите «Ключ древнего Святилища» (S4 ≥ 46% · 1480 м+) для Троса ур. 5"
   ],
+  "需先完成主线委托「老友的信号样本」": [
+    "需先完成主線委託「老友的信號樣本」",
+    "Complete story quest 'Old Friend's Signal Sample'",
+    "メイン依頼「旧友の信号サンプル」を完了する必要があります",
+    "메인 의뢰 「오랜 친구의 신호 샘플」을 먼저 완료하세요",
+    "Terminez la quête « Échantillon de signal »",
+    "Schließe „Signalprobe des alten Freundes“ ab",
+    "Completa la misión «Muestra de señal»",
+    "Conclua a missão \"Amostra de sinal\"",
+    "Сначала завершите «Образец сигнала друга»"
+  ],
+  "需先完成主线委托「中层中继校准」": [
+    "需先完成主線委託「中層中繼校準」",
+    "Complete story quest 'Mid-Stratum Relay Calibration'",
+    "メイン依頼「中層リレー校正」を完了する必要があります",
+    "메인 의뢰 「중층 중계기 교정」을 먼저 완료하세요",
+    "Terminez la quête « Calibration du relais médian »",
+    "Schließe „Mittelschicht-Relaiskalibrierung“ ab",
+    "Completa la misión «Calibración de relé medio»",
+    "Conclua a missão \"Calibração do relé médio\"",
+    "Сначала завершите «Калибровка среднего реле»"
+  ],
+  "需先完成主线委托「深渊核心信标」": [
+    "需先完成主線委託「深淵核心信標」",
+    "Complete story quest 'Abyssal Core Beacon'",
+    "メイン依頼「深淵コアビーコン」を完了する必要があります",
+    "메인 의뢰 「심연 코어 신호기」를 먼저 완료하세요",
+    "Terminez la quête « Balise du cœur abyssal »",
+    "Schließe „Abgrund-Kernbake“ ab",
+    "Completa la misión «Baliza del núcleo abisal»",
+    "Conclua a missão \"Farol do núcleo abissal\"",
+    "Сначала завершите «Маяк ядра Бездны»"
+  ],
+  "需先完成主线委托「古械圣殿密匙」": [
+    "需先完成主線委託「古械聖殿密匙」",
+    "Complete story quest 'Sanctum Relic Key'",
+    "メイン依頼「古械聖殿の秘鍵」を完了する必要があります",
+    "메인 의뢰 「고대기계 성소 열쇠」를 먼저 완료하세요",
+    "Terminez la quête « Clé du Sanctuaire »",
+    "Schließe „Heiligtumsschlüssel“ ab",
+    "Completa la misión «Llave del Santuario»",
+    "Conclua a missão \"Chave do Santuário\"",
+    "Сначала завершите «Ключ древнего Святилища»"
+  ],
   "需完成主线「深渊核心信标」（S3 探索度 ≥ 46%）": [
     "需完成主線「深淵核心信標」（S3 探索度 ≥ 46%）",
     "Requires 'Abyssal Core Beacon' (S3 ≥ 46%)",

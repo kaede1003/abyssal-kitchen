@@ -801,7 +801,6 @@ func _resolve_hits(gun: Dictionary, hits: Array[Dictionary], origin: Vector2, ju
 	var serial := int(_hit_serial.get(weapon_id, 0)) + 1
 	_hit_serial[weapon_id] = serial
 
-	var any_crit := false
 	for h in hits:
 		var d: Dictionary = h.d
 		var flash: Vector2 = h.flash
@@ -817,7 +816,6 @@ func _resolve_hits(gun: Dictionary, hits: Array[Dictionary], origin: Vector2, ju
 		var dmg := _effective_damage(d, int(h.power), weapon_id, gems)
 		if is_crit:
 			dmg = maxi(dmg + 1, roundi(float(dmg) * 1.85))
-			any_crit = true
 		h["final_dmg"] = dmg
 		h["crit"] = is_crit
 		_record_damage(d, dmg, true, true)
@@ -832,12 +830,7 @@ func _resolve_hits(gun: Dictionary, hits: Array[Dictionary], origin: Vector2, ju
 		var num_txt := "暴击 -%d!" % dmg if is_crit else "-%d" % dmg
 		_spawn_float(flash + Vector2(_rng.randf_range(-6.0, 6.0), -10.0), num_txt, num_col, 24 if is_crit else 20, is_crit)
 
-	# Hit audio feedback
-	var pan := clampf((hits[0].at.x - 240.0) / 200.0, -1.0, 1.0)
-	Sound.fx("hit", pan)
-	if any_crit or (weapon_id == "blade" and int(hits[0].final_dmg) >= 20):
-		Sound.fx("break", pan)
-
+	# Training dummies stay silent on impact (weapon fire audio alone plays).
 	# Resolve ALL socketed 64-gem combat & elemental combos!
 	if not gems.is_empty():
 		_resolve_gems(gun, hits, origin, jump_y, serial)
@@ -959,7 +952,6 @@ func _resolve_gems(gun: Dictionary, hits: Array[Dictionary], origin: Vector2,
 						_proc_gem_hit(other, roundi(base_power * 0.46), weapon_id, gems, col, "感电", other_center, source.direction_to(other_center))
 						rays.append_array([source, other_center])
 						_spawn_beam(source, other_center, col, 1.8, 0.26, true)
-						Sound.fx("ion_snap", clampf((other_center.x - 240.0) / 200.0, -1.0, 1.0))
 				"venom_beryl", "spore_jade":
 					triggered = true
 					var p_dot := maxi(2, roundi(base_power * 0.16))

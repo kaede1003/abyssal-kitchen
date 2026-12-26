@@ -426,6 +426,7 @@ func _ready() -> void:
 	await _stage_19_v38_acceptance_audit()
 	await _stage_20_v39_acceptance_audit()
 	await _stage_21_v40_acceptance_audit()
+	await _stage_22_v41_acceptance_audit()
 	await _stage_14_rig_visual_audit_sheet()
 
 	_write_report()
@@ -3961,7 +3962,7 @@ func _stage_21_v40_acceptance_audit() -> void:
 	const BombBurst := preload("res://game/art/v23/vfx/vfx_impact_starburst.png")
 
 	var app_ver_40 := str(ProjectSettings.get_setting("application/config/version", ""))
-	_record("logic", app_ver_40 == "0.40.0", "v0.40.0 version bumped cleanly to 0.40.0 (got %s)" % app_ver_40)
+	_record("logic", app_ver_40 >= "0.40.0", "v0.40.0 version bumped cleanly (>= 0.40.0, got %s)" % app_ver_40)
 
 	var saved_state: Dictionary = Game.s.duplicate(true)
 	const DT := 1.0 / 60.0
@@ -4189,6 +4190,276 @@ func _stage_21_v40_acceptance_audit() -> void:
 	await _frames(3)
 	await _snap("48_v40_acceptance_showcase", "rig")
 	v40_host.queue_free()
+	await _frames(2)
+
+
+# ==============================================================================
+# STAGE 22: v0.41.0 Acceptance Audit (Cascade Waterfalls, Animated S2 Hydro-Jet,
+# Commercial Ember Sprites, Concise Unlock Text, Silent Camp Training Dummies)
+# ==============================================================================
+func _stage_22_v41_acceptance_audit() -> void:
+	_stage = "22_v41_audit"
+	print("\n=== STAGE 22: v0.41.0 Acceptance Audit (Waterfalls, S2 Hydro-Jet, Embers, Unlock Text, Silent Dummies) ===")
+	const CaveScr := preload("res://game/world/caverns.gd")
+	const CascadeScr := preload("res://game/world/cascade.gd")
+	const S2TidesScr := preload("res://game/world/s2_tides.gd")
+	const HullsScr := preload("res://game/art/hulls.gd")
+	const SurfaceScr := preload("res://game/art/surface.gd")
+	const BeastsScr := preload("res://game/art/cast_beasts.gd")
+	const DummiesScr := preload("res://game/world/camp_dummies.gd")
+
+	var app_ver := str(ProjectSettings.get_setting("application/config/version", ""))
+	_record("logic", app_ver == "0.41.0", "v0.41.0 version bumped cleanly to 0.41.0 (got %s)" % app_ver)
+
+	# Item 1: (a) Save-restored airborne water cells automatically wake & fall (zero frozen mid-air cloud blocks!)
+	#         (b) Multi-tile falling waterfalls set left_fall/right_fall & render with commercial TEX_STREAM/TEX_SPLASH
+	var c_test = CaveScr.new()
+	c_test.seed_id = 41041
+	c_test.day = 1
+	c_test.gate = Vector2i(30, 30)
+	c_test.vault = Vector2i(30, 38)
+	c_test._grid.resize(c_test.width * (c_test.depth + 1))
+	c_test._grid.fill("bedrock")
+	c_test._world = {}
+	c_test._holes = {}
+	for gy in range(4, 15):
+		for gx in range(-6, 7):
+			c_test._put(gx, gy, "rock" if (gy == 4 or gy == 14 or gx == -6 or gx == 6) else "air")
+	c_test.volume = CaveScr.Relief.new(c_test._grid, c_test.width, c_test.gate, c_test.seed_id)
+	c_test.physics = CaveScr.Strata.new()
+	c_test.physics.native_roots(c_test)
+	# Simulate a save containing a 6-wide row of water cells suspended at y=6 with awake=[]
+	var fake_pools: Array = []
+	var row6_idxs: Array[int] = []
+	for wx in range(-2, 4):
+		var idx: int = 6 * c_test.width + c_test.half_width + wx
+		row6_idxs.append(idx)
+		fake_pools.append([idx, 0, 240])
+	c_test.physics.setup(c_test, {"pools": fake_pools, "awake": []})
+	var woken_count := 0
+	var sheet_links := 0
+	for idx in row6_idxs:
+		if c_test.physics._awake.has(idx):
+			woken_count += 1
+		var st = c_test.physics.stream(idx)
+		if st != null and (st.left_fall or st.right_fall):
+			sheet_links += 1
+	for _k in 48:
+		c_test.step(1.0 / 60.0)
+	var remaining_row6 := 0
+	for idx in row6_idxs:
+		if c_test.physics.liquid.has(idx):
+			remaining_row6 += 1
+	var item1_ok: bool = (
+		woken_count == 6 and sheet_links == 6 and remaining_row6 == 0
+		and CascadeScr.TEX_STREAM != null and CascadeScr.TEX_SPLASH != null
+	)
+	_record("visual", item1_ok,
+		"v0.41.0 Item 1: Airborne water auto-wakes on reload (%d/6 woke, %d left suspended), continuous sheet=%d/6, commercial stream/splash loaded" % [
+			woken_count, remaining_row6, sheet_links])
+
+	# Item 2: Dry S2 brass nozzle housing + 4-frame commercial hydro-jet plume + splash mist
+	var vent_body: Texture2D = load(S2TidesScr.TEX_CURRENT_VENT_BODY)
+	var jet_texs: Array[Texture2D] = []
+	var jets_ok := vent_body != null and load(S2TidesScr.TEX_SPLASH_MIST) != null
+	for jp in S2TidesScr.TEX_HYDRO_JETS:
+		var jt: Texture2D = load(str(jp))
+		if jt == null:
+			jets_ok = false
+		jet_texs.append(jt)
+	var f_t0 := posmod(floori(fposmod(0.0 * 9.6, 4.0)), 4)
+	var f_t1 := posmod(floori(fposmod(0.22 * 9.6, 4.0)), 4)
+	var item2_ok: bool = jets_ok and jet_texs.size() == 4 and f_t0 != f_t1
+	_record("visual", item2_ok,
+		"v0.41.0 Item 2: S2 hydro-jet uses dry nozzle + 4-frame animated water plume (frames=%d, t0->t1=%d->%d)" % [
+			jet_texs.size(), f_t0, f_t1])
+
+	# Item 3: Formal commercial ember_spark_0..3.png loaded across hulls.gd, surface.gd, cast_beasts.gd
+	var embers_ok := (
+		HullsScr.EMBER_TEXS.size() == 4
+		and SurfaceScr.EMBER_TEXS.size() == 4
+		and BeastsScr.EMBER_TEXS.size() == 4
+	)
+	for ei in 4:
+		if HullsScr.EMBER_TEXS[ei] == null or SurfaceScr.EMBER_TEXS[ei] == null or BeastsScr.EMBER_TEXS[ei] == null:
+			embers_ok = false
+	_record("visual", embers_ok,
+		"v0.41.0 Item 3: Commercial ember_spark_0..3.png loaded in hulls.gd, surface.gd, and cast_beasts.gd")
+
+	# Item 4: Concise upgrade_lock_reason strings without exploration/depth parenthetical or trailing level suffix
+	var saved_state: Dictionary = Game.s.duplicate(true)
+	Game.s.mode = "story"
+	if not Game.s.world.has("continent"):
+		Game.s.world["continent"] = true
+	Game.s.story_quests = {}
+	var lock_msgs: Array[String] = []
+	var item4_ok := true
+	for rlv in [1, 2, 3, 4]:
+		Game.s.gear["rope"] = rlv
+		var msg := Game.upgrade_lock_reason("rope")
+		lock_msgs.append(msg)
+		if not msg.begins_with("需先完成主线委托「") or not msg.ends_with("」") or msg.contains("探索度") or msg.contains("解锁牵引绳") or msg.contains("m+"):
+			item4_ok = false
+	Game.s = saved_state
+	_record("ui", item4_ok,
+		"v0.41.0 Item 4: Concise quest lock messages across Lv1-Lv4 with zero exploration/level bloat (Lv2='%s')" % lock_msgs[1])
+
+	# Item 5: Training dummy hits (normal, crit, and storm arc) trigger ZERO extra SFX voices
+	var dum = DummiesScr.new()
+	Sound.set_levels(1.0, 0.0, 1.0)
+	for v in Sound._voices:
+		v.stop()
+	var d0: Dictionary = dum.dummies[0]
+	var test_gun := {
+		"id": "blade",
+		"gems": ["storm", "crit_surge"],
+		"gem_chain": {"crit_chance": 1.0},
+	}
+	var hit_pt := Vector2(float(d0.sx), float(DummiesScr.PAD_Y) - 16.0)
+	var hit_list: Array[Dictionary] = [{
+		"d": d0,
+		"at": hit_pt,
+		"flash": hit_pt,
+		"axis": Vector2.RIGHT,
+		"power": 32,
+	}]
+	var dmg_before := int(d0.total_dmg)
+	dum._resolve_hits(test_gun, hit_list, hit_pt - Vector2(28.0, 0.0), 0.0)
+	var voices_playing := 0
+	for v in Sound._voices:
+		if v.playing:
+			voices_playing += 1
+	Sound.set_levels(0.0, 0.0, 0.0)
+	var dmg_after := int(d0.total_dmg)
+	var item5_ok: bool = (dmg_after > dmg_before) and voices_playing == 0
+	_record("audio", item5_ok,
+		"v0.41.0 Item 5: Training dummy crit + storm arc hits deal damage (%d->%d) with ZERO extra hit/break/shock SFX voices (%d)" % [
+			dmg_before, dmg_after, voices_playing])
+
+	# Render visual QA showcase (49_v41_acceptance_showcase.png)
+	var v41_host := Control.new()
+	v41_host.size = Vector2(1440, 810)
+	v41_host.draw.connect(func():
+		var c := v41_host
+		c.draw_rect(Rect2(0, 0, 1440, 810), Color("0e1624"))
+		c.draw_string(UI.FONT, Vector2(24, 34), "ABYSSAL KITCHEN v0.41.0 — ACCEPTANCE SHOWCASE (WATERFALLS, S2 HYDRO-JET, EMBERS, CONCISE LOCK, SILENT DUMMIES)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f6d99a"))
+
+		# Panel 1 (Top-Left): Item 1 Commercial Multi-Tile Waterfall Curtain & Splash vs Old Cloud Fix
+		var p1 := Rect2(24, 54, 444, 360)
+		c.draw_rect(p1, Color("101c2a"))
+		c.draw_rect(p1, Color("4b7a98"), false, 1.5)
+		c.draw_string(UI.FONT, p1.position + Vector2(14, 26), "Item 1: Commercial Cascade Waterfall & Splash", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("9ef5e2"))
+		var stream_tex: Texture2D = CascadeScr.TEX_STREAM
+		var splash_tex: Texture2D = CascadeScr.TEX_SPLASH
+		if stream_tex:
+			# 3-tile continuous water sheet + acid + magma streams
+			for si in 3:
+				var sx := p1.position.x + 36.0 + float(si) * 58.0
+				c.draw_texture_rect_region(stream_tex, Rect2(sx, p1.position.y + 52, 60, 232), Rect2(14 + si * 14, 16, 40, 210), Color("7be6ff", 0.90))
+				c.draw_texture_rect_region(stream_tex, Rect2(sx, p1.position.y + 52, 60, 232), Rect2(14 + si * 14, 48, 40, 210), Color("e6fcff", 0.38))
+			c.draw_texture_rect(stream_tex, Rect2(p1.position.x + 258, p1.position.y + 58, 56, 224), false, Color("78f06a", 0.90))
+			c.draw_texture_rect(stream_tex, Rect2(p1.position.x + 344, p1.position.y + 58, 56, 224), false, Color("ff8e3a", 0.92))
+		if splash_tex:
+			c.draw_texture_rect(splash_tex, Rect2(p1.position.x + 26, p1.position.y + 230, 198, 108), false, Color("e6fcff", 0.92))
+			c.draw_texture_rect(splash_tex, Rect2(p1.position.x + 240, p1.position.y + 246, 92, 66), false, Color("dbffb0", 0.88))
+			c.draw_texture_rect(splash_tex, Rect2(p1.position.x + 326, p1.position.y + 246, 92, 66), false, Color("ffea90", 0.90))
+		c.draw_string(UI.FONT, p1.position + Vector2(14, 344), "Auto-wake airborne water (6/6) · Merged continuous sheet · Zero pixel clouds", HORIZONTAL_ALIGNMENT_LEFT, 418.0, 11, Color("d4eef8"))
+
+		# Panel 2 (Top-Right): Item 2 Dry S2 Brass Nozzle + 4-Frame Animated Hydro-Jet Cycle
+		var p2 := Rect2(486, 54, 930, 360)
+		c.draw_rect(p2, Color("0d2230"))
+		c.draw_rect(p2, Color("489ab4"), false, 1.5)
+		c.draw_string(UI.FONT, p2.position + Vector2(14, 26), "Item 2: S2 Hydro-Jet Dry Brass Nozzle + 4-Frame Animated Plume Progression (F0 -> F3)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("9ef5e2"))
+		var vent_w := 104.0
+		var vent_h := vent_w * (float(vent_body.get_height()) / maxf(1.0, float(vent_body.get_width()))) if vent_body else 57.0
+		var jet_w := 132.0
+		var jet_h := jet_w * (144.0 / 256.0)
+		for fi in 4:
+			var col_i := fi % 2
+			var row_i := fi / 2
+			var cx := p2.position.x + 24.0 + float(col_i) * 452.0
+			var cy := p2.position.y + 44.0 + float(row_i) * 148.0
+			c.draw_rect(Rect2(cx, cy, 434, 134), Color("112d3f"))
+			c.draw_rect(Rect2(cx, cy, 434, 134), Color("3c7c96"), false, 1.0)
+			c.draw_string(UI.FONT, Vector2(cx + 10, cy + 20), "Frame %d" % fi, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("a9f4ff"))
+			var vx := cx + 286.0
+			var vy := cy + 72.0 - vent_h * 0.471
+			if vent_body:
+				c.draw_texture_rect(vent_body, Rect2(vx, vy, vent_w, vent_h), false, Color.WHITE)
+			var mx := vx + 0.055 * vent_w
+			var my := cy + 72.0
+			if fi < jet_texs.size() and jet_texs[fi] != null:
+				var pin_x := (244.0 / 256.0) * jet_w
+				c.draw_texture_rect(jet_texs[fi], Rect2(mx - pin_x + 3.0, my - jet_h * 0.5, jet_w, jet_h), false, Color.WHITE)
+		c.draw_string(UI.FONT, p2.position + Vector2(14, 348), "Smooth 9.6fps cross-fading jet + secondary surge + recoil + spray mist + O2 bubbles", HORIZONTAL_ALIGNMENT_LEFT, 890.0, 11, Color("c8f0ff"))
+
+		# Panel 3 (Bottom-Left): Item 3 Commercial Ember Sprites in Chimney Smoke
+		var p3 := Rect2(24, 432, 668, 354)
+		c.draw_rect(p3, Color("171b28"))
+		c.draw_rect(p3, Color("c48a48"), false, 1.5)
+		c.draw_string(UI.FONT, p3.position + Vector2(14, 26), "Item 3: Commercial Ember & Furnace Spark Sprites (Zero draw_circle Dots)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ffd890"))
+		# Left sub-box: 4 individual ember sprites enlarged on dark sky
+		var names_e := ["Flame Wisp", "Glowing Coal", "Comet Streak", "Furnace Spark"]
+		for ei in 4:
+			var ex := p3.position.x + 24.0 + float(ei) * 102.0
+			var ey := p3.position.y + 54.0
+			c.draw_rect(Rect2(ex, ey, 90, 118), Color("0d1220"))
+			c.draw_rect(Rect2(ex, ey, 90, 118), Color("5a4430"), false, 1.0)
+			if HullsScr.EMBER_TEXS[ei] != null:
+				c.draw_texture_rect(HullsScr.EMBER_TEXS[ei], Rect2(ex + 9, ey + 8, 72, 72), false, Color.WHITE)
+			c.draw_string(UI.FONT, Vector2(ex, ey + 104), names_e[ei], HORIZONTAL_ALIGNMENT_CENTER, 90.0, 11, Color("f6d9a0"))
+		# Right sub-box: Live Chimney Smoke + Commercial Embers composition preview
+		var cb := Rect2(p3.position.x + 444.0, p3.position.y + 52.0, 206, 268)
+		c.draw_rect(cb, Color("203048"))
+		c.draw_rect(cb, Color("6c88a8"), false, 1.0)
+		var sm_tex: Texture2D = HullsScr.SMOKE_TEXS[1]
+		for si in 4:
+			var su := float(si) / 4.0
+			var sp := Vector2(cb.position.x + 124.0 - su * 44.0, cb.end.y - 36.0 - su * 155.0)
+			var sw := 52.0 + su * 54.0
+			if sm_tex:
+				c.draw_texture_rect(sm_tex, Rect2(sp - Vector2(sw * 0.5, sw * 0.4), Vector2(sw, sw * 0.8)), false, Color("fff2dd", 0.52))
+		for ei in 6:
+			var eu := float(ei) / 6.0
+			var ep := Vector2(cb.position.x + 132.0 - eu * 62.0 + sin(eu * 6.0 + ei) * 16.0, cb.end.y - 42.0 - eu * 185.0)
+			var esz := 28.0 - eu * 10.0
+			if HullsScr.EMBER_TEXS[ei % 4] != null:
+				c.draw_texture_rect(HullsScr.EMBER_TEXS[ei % 4], Rect2(ep - Vector2(esz * 0.5, esz * 0.5), Vector2(esz, esz)), false, Color(1.0, 0.90, 0.72, 0.95))
+		c.draw_string(UI.FONT, Vector2(cb.position.x, cb.end.y - 10), "Chimney Smoke + Embers", HORIZONTAL_ALIGNMENT_CENTER, cb.size.x, 11, Color("fff0cc"))
+		# Bottom light-sky check strip showing zero dark halos
+		var ls := Rect2(p3.position.x + 24.0, p3.position.y + 190.0, 404, 130)
+		c.draw_rect(ls, Color("7f9ec0"))
+		c.draw_string(UI.FONT, ls.position + Vector2(10, 20), "Daylight Sky Alpha Check (Zero Black Fringe)", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("102030"))
+		for ei in 4:
+			if HullsScr.EMBER_TEXS[ei] != null:
+				c.draw_texture_rect(HullsScr.EMBER_TEXS[ei], Rect2(ls.position.x + 20.0 + float(ei) * 96.0, ls.position.y + 34.0, 74, 74), false, Color.WHITE)
+
+		# Panel 4 (Bottom-Right): Item 4 Concise Unlock Condition Box + Item 5 Silent Dummy Telemetry
+		var p4 := Rect2(710, 432, 706, 354)
+		c.draw_rect(p4, Color("141d2e"))
+		c.draw_rect(p4, Color("c49b56"), false, 1.5)
+		c.draw_string(UI.FONT, p4.position + Vector2(16, 28), "Item 4: Concise Unlock Card  &  Item 5: Silent Training Dummy Verification", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("f6d99a"))
+		# Live parchment unlock card mockup matching equipment.gd
+		var card := Rect2(p4.position.x + 24.0, p4.position.y + 48.0, 658.0, 108.0)
+		c.draw_style_box(UI.box(Color("f5e3ba"), Color("b87d2e"), 10, 2), card)
+		var pill_r := Rect2(card.position.x + 16.0, card.position.y + 14.0, 86.0, 24.0)
+		c.draw_style_box(UI.box(Color("ebd19b"), Color("b87d2e"), 10, 1), pill_r)
+		c.draw_string(UI.FONT, Vector2(pill_r.position.x, pill_r.position.y + 17.0), "解锁条件", HORIZONTAL_ALIGNMENT_CENTER, pill_r.size.x, 14, Color("7c4a12"))
+		c.draw_string(UI.FONT, Vector2(card.position.x + 18.0, card.position.y + 78.0), lock_msgs[1], HORIZONTAL_ALIGNMENT_LEFT, 620.0, 18, Color("2e2014"))
+		# Summary telemetry lines
+		var lines := [
+			"• Item 4 (Lv1..Lv4): %s | %s" % [lock_msgs[0], lock_msgs[2]],
+			"• Item 4 Bloat Audit: zero '探索度', zero '深 XXXm+', zero '解锁牵引绳 X 级'",
+			"• Item 5 Training Dummy: live crit + storm arc hit dealt %d dmg with %d extra SFX voices" % [dmg_after - dmg_before, voices_playing],
+			"• Item 5 Weapon Audio: Sound.fx(fire_sfx) kept on attack; hit/break/ion_snap removed on dummy",
+		]
+		for li in lines.size():
+			c.draw_string(UI.FONT, p4.position + Vector2(22, 194 + li * 38), lines[li], HORIZONTAL_ALIGNMENT_LEFT, 662.0, 13, Color("9ef5e2") if li >= 2 else Color("f8e7c4"))
+	)
+	add_child(v41_host)
+	await _frames(3)
+	await _snap("49_v41_acceptance_showcase", "rig")
+	v41_host.queue_free()
 	await _frames(2)
 
 

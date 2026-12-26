@@ -7,7 +7,14 @@ extends RefCounted
 const TEX_SLUICE_CLOSED := "res://game/art/v23/mechanisms/s2_sluice_closed.png"
 const TEX_SLUICE_OPEN := "res://game/art/v23/mechanisms/s2_sluice_open.png"
 const TEX_BUOY_PLAT := "res://game/art/v23/mechanisms/s2_buoy_platform.png"
-const TEX_CURRENT_VENT := "res://game/art/v23/mechanisms/s2_current_vent.png"
+const TEX_CURRENT_VENT_BODY := "res://game/art/v41/mechanisms/s2_current_vent_body.png"
+const TEX_HYDRO_JETS := [
+	"res://game/art/v41/vfx/s2_hydro_jet_0.png",
+	"res://game/art/v41/vfx/s2_hydro_jet_1.png",
+	"res://game/art/v41/vfx/s2_hydro_jet_2.png",
+	"res://game/art/v41/vfx/s2_hydro_jet_3.png",
+]
+const TEX_SPLASH_MIST := "res://game/art/v41/vfx/fluid_splash_mist.png"
 const TEX_BUBBLE := "res://game/art/v23/vfx/boss_o2_bubble.png"
 
 const TIDE_PERIOD := 45.0
@@ -285,7 +292,7 @@ func paint_back(dive, c: CanvasItem, cam: Vector2, t: float, kit) -> void:
 		kit.draw_glow(c, pp + Vector2(0.0, 5.0), 24.0 if lifted else 16.0, GLOW_AQUA, 0.28 if lifted else (0.14 + 0.08 * cur_tide))
 		kit.draw_sprite_centered(c, TEX_BUOY_PLAT, pp, 19.0)
 
-	# 3. Directional Hydro-Jet Current Vents + streaming O2 bubbles
+	# 3. Directional Hydro-Jet Current Vents (dry housing + animated 4-frame pressurized water plume + O2 bubbles)
 	for vent in vents:
 		if not kit.is_surveyed(dive, vent.cell):
 			continue
@@ -293,14 +300,62 @@ func paint_back(dive, c: CanvasItem, cam: Vector2, t: float, kit) -> void:
 		if not kit.is_on_screen(base, 210.0):
 			continue
 		var dir: int = int(vent.dir)
-		var nozzle: Vector2 = Vector2(vent.pos) - cam + Vector2(float(dir) * 14.0, -2.0)
-		kit.draw_glow(c, nozzle, 20.0 + 3.0 * sin(t * 5.0), GLOW_TIDE, 0.34)
-		kit.draw_sprite_grounded(c, TEX_CURRENT_VENT, base + Vector2(0.0, 2.0), 21.0, Color.WHITE, dir < 0)
+		var vid_phase := float(vent.id) * 1.73
+		var surge := 0.5 + 0.5 * sin(t * 7.2 + vid_phase)
+		var vent_h := 22.0
+		var body_tex: Texture2D = kit.tex(TEX_CURRENT_VENT_BODY)
+		var vent_w := vent_h * (float(body_tex.get_width()) / maxf(1.0, float(body_tex.get_height()))) if body_tex != null else 40.0
+		var sx := 1.0 - 0.032 * surge
+		var sy := 1.0 + 0.026 * surge
+		var kick := Vector2(-float(dir) * 0.75 * surge, 0.0)
+		var base_draw := base + Vector2(0.0, 2.0) + kick
+		# Stone-side aqua rune pulse aura
+		var rune_pos := base_draw + Vector2(-float(dir) * vent_w * 0.28, -vent_h * 0.48)
+		kit.draw_glow(c, rune_pos, 14.0 + 4.0 * surge, GLOW_AQUA, 0.20 + 0.14 * surge)
+		# Dry weathered brass nozzle + carved rune stone housing (sprite faces LEFT natively, so flip when dir > 0)
+		kit.draw_sprite_grounded(c, TEX_CURRENT_VENT_BODY, base_draw, vent_h, Color.WHITE, dir > 0, Vector2(sx, sy))
+		# Exact hollow brass nozzle mouth coordinates (mouth_u=0.055 from barrel end, mouth_v=0.471 from top)
+		var mouth := base_draw + Vector2(float(dir) * 0.445 * vent_w * sx, -0.529 * vent_h * sy)
+		kit.draw_glow(c, mouth + Vector2(float(dir) * 6.0, 0.0), 15.0 + 4.5 * surge, GLOW_TIDE, 0.30 + 0.14 * surge)
+		# Animated 4-frame hydro-jet water plume (cross-faded smoothly + secondary surge layer)
+		var jet_phase := fposmod(t * 9.6 + vid_phase, 4.0)
+		var f0 := posmod(floori(jet_phase), 4)
+		var f1 := (f0 + 1) % 4
+		var blend := fmod(jet_phase, 1.0)
+		var f2 := (f0 + 2) % 4
+		var jet_w := 56.0 + 8.0 * surge
+		var jet_h := jet_w * (144.0 / 256.0)
+		var flip_scale := Vector2(-1.0 if dir > 0 else 1.0, 1.0)
+		var pin_u := 244.0 / 256.0
+		var tex_f2: Texture2D = kit.tex(TEX_HYDRO_JETS[f2])
+		if tex_f2 != null:
+			var w2 := jet_w * 1.26
+			var h2 := jet_h * 1.12
+			c.draw_set_transform(mouth, 0.0, flip_scale)
+			c.draw_texture_rect(tex_f2, Rect2(-pin_u * w2 + 1.5, -h2 * 0.5, w2, h2), false, Color(0.86, 0.98, 1.0, 0.44))
+			c.draw_set_transform_matrix(Transform2D.IDENTITY)
+		var tex_f0: Texture2D = kit.tex(TEX_HYDRO_JETS[f0])
+		var tex_f1: Texture2D = kit.tex(TEX_HYDRO_JETS[f1])
+		c.draw_set_transform(mouth, 0.0, flip_scale)
+		if tex_f0 != null:
+			c.draw_texture_rect(tex_f0, Rect2(-pin_u * jet_w + 1.5, -jet_h * 0.5, jet_w, jet_h), false, Color(1.0, 1.0, 1.0, 0.94 * (1.0 - blend * 0.65)))
+		if tex_f1 != null:
+			c.draw_texture_rect(tex_f1, Rect2(-pin_u * jet_w + 1.5, -jet_h * 0.5, jet_w, jet_h), false, Color(1.0, 1.0, 1.0, 0.88 * blend))
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
+		# Billowing pressurized spray mist drifting down the hydro-current
+		for m in 3:
+			var mu := fposmod(t * 1.35 + float(m) / 3.0 + vid_phase * 0.25, 1.0)
+			var mp := mouth + Vector2(float(dir) * (16.0 + mu * (JET_LENGTH * 0.62)), sin(mu * TAU + t * 5.0 + float(m)) * 4.5)
+			if not kit.is_on_screen(mp, 32.0):
+				continue
+			var mh := 10.0 + mu * 11.0
+			var ma := sin(mu * PI) * 0.46
+			kit.draw_sprite_centered(c, TEX_SPLASH_MIST, mp, mh, Color(0.88, 0.99, 1.0, ma), dir > 0, Vector2(1.0, 1.0), -float(dir) * 1.5708)
 		# Streaming warm O2 bubbles along the current tunnel (commercial boss_o2_bubble.png!)
 		for k in 7:
-			var frac := fposmod(t * 0.72 + float(k) / 7.0 + float(vent.id) * 0.19, 1.0)
-			var bx := nozzle.x + float(dir) * (frac * (JET_LENGTH - 18.0))
-			var by := nozzle.y + sin(frac * TAU * 1.8 + t * 4.0 + float(k)) * 6.5
+			var frac := fposmod(t * 0.78 + float(k) / 7.0 + float(vent.id) * 0.19, 1.0)
+			var bx := mouth.x + float(dir) * (8.0 + frac * (JET_LENGTH - 18.0))
+			var by := mouth.y + sin(frac * TAU * 1.8 + t * 4.2 + float(k)) * 6.5
 			var bp := Vector2(bx, by)
 			if not kit.is_on_screen(bp, 24.0):
 				continue

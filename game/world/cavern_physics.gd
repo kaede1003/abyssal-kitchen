@@ -159,6 +159,11 @@ func setup(field, save: Dictionary) -> void:
 	for i in save.get("awake", []):
 		if liquid.has(int(i)):
 			_awake[int(i)] = true
+	for i in liquid:
+		var idx := int(i)
+		var down := idx + _width
+		if _inside(down) and _grid[down] == "air" and not falling.has(down):
+			_awake[idx] = true
 	for i in save.get("dirty", []):
 		if _inside(int(i)):
 			_dirty[int(i)] = true

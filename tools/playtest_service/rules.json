@@ -1704,7 +1704,7 @@
       "id": "R120",
       "category": "packaging",
       "screen": "windows_signing",
-      "title": "Windows DEV 压缩包内置 Authenticode 签名公钥 PrimoraStudio-CodeSign.cer、一键信任脚本 Install-PrimoraStudio-Cert.cmd 与说明文档，严禁泄露私钥（v0.40.0 同步）",
+      "title": "Windows DEV 压缩包内置 Authenticode 签名公钥 PrimoraStudio-CodeSign.cer、一键信任脚本 Install-PrimoraStudio-Cert.cmd 与说明文档，严禁泄露私钥（v0.41.0 同步）",
       "source": "round12_user_feedback",
       "check_type": "code_pattern",
       "file": "tools/package.py",
@@ -1717,7 +1717,7 @@
         },
         {
           "file": "project.godot",
-          "must_contain": "config/version=\"0.40.0\""
+          "must_contain": "config/version=\"0.41.0\""
         },
         {
           "file": "project.godot",
@@ -1726,7 +1726,7 @@
         },
         {
           "file": "export_presets.cfg",
-          "must_contain": "0.40.0.0"
+          "must_contain": "0.41.0.0"
         },
         {
           "file": "export_presets.cfg",
@@ -2424,6 +2424,95 @@
         }
       ],
       "fix_pattern": "throwable_physics_countdown_fuse_bomb_with_visual_timer_and_blast_vfx"
+    },
+    {
+      "id": "R152",
+      "category": "art",
+      "screen": "dive",
+      "title": "瀑布/悬浮水体物理自动唤醒（严禁读档/掘穴后滞空成块）且使用商业手绘瀑布水帘与水花素材（fluid_cascade_stream/fluid_splash_mist）连续合并渲染，彻底移除像素云块与三点像素雨滴",
+      "source": "round17_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/cascade.gd",
+      "must_contain": "fluid_cascade_stream.png",
+      "regex_must_contain": "(?s)(?=.*fluid_cascade_stream\\.png)(?=.*fluid_splash_mist\\.png)(?=.*var left_fall := false)(?=.*var right_fall := false)(?=.*_draw_stream_slice)",
+      "regex_must_not_contain": "for j in 3:\\s*\\n\\s*var dx:=roundf",
+      "file_checks": [
+        {
+          "file": "game/world/cavern_physics.gd",
+          "regex_must_contain": "(?s)for i in liquid:.*_grid\\[down\\] == \"air\" and not falling\\.has\\(down\\):\\s*\\n\\s*_awake\\[idx\\] = true"
+        },
+        {
+          "file": "game/world/stratum_relays.gd",
+          "must_contain": "cave.physics._wake(idx)"
+        },
+        {
+          "file": "game/world/gem_strike.gd",
+          "must_contain": "d.cave.dig(cell.x, cell.y)",
+          "must_not_contain": "d.cave._put(cell.x, cell.y, \"air\")"
+        }
+      ],
+      "fix_pattern": "wake_airborne_fluids_and_render_continuous_commercial_waterfall_sprites"
+    },
+    {
+      "id": "R153",
+      "category": "art",
+      "screen": "dive",
+      "title": "S2 暗河潮窟喷水装置拆分为无水干式铜管石座（s2_current_vent_body.png）+ 管口精准锚定的4帧商业水柱循环动画（s2_hydro_jet_0..3.png）+ 后坐力脉动与水雾喷射",
+      "source": "round17_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/s2_tides.gd",
+      "must_contain": "s2_current_vent_body.png",
+      "regex_must_contain": "(?s)(?=.*s2_current_vent_body\\.png)(?=.*s2_hydro_jet_0\\.png)(?=.*s2_hydro_jet_3\\.png)(?=.*fluid_splash_mist\\.png)(?=.*var surge :=)(?=.*var jet_phase :=)",
+      "must_not_contain": "v23/mechanisms/s2_current_vent.png",
+      "fix_pattern": "replace_frozen_s2_vent_with_dry_nozzle_and_4frame_animated_hydro_jet"
+    },
+    {
+      "id": "R154",
+      "category": "art",
+      "screen": "camp",
+      "title": "烟囱飘升火星、引擎尾焰火花、火山灰烬与熔岩魔像火星全面替换为正式商业手绘火星素材（ember_spark_0..3.png），严禁程序 draw_circle/draw_rect 火星圆点",
+      "source": "round17_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/art/hulls.gd",
+      "must_contain": "ember_spark_0.png",
+      "regex_must_contain": "(?s)(?=.*ember_spark_0\\.png)(?=.*ember_spark_3\\.png)(?=.*EMBER_TEXS)",
+      "regex_must_not_contain": "c\\.draw_circle\\(ep,|c\\.draw_circle\\(p0,|c\\.draw_circle\\(_at\\(kx, ky\\)|c\\.draw_circle\\(_at\\(sx, sy\\)",
+      "file_checks": [
+        {
+          "file": "game/art/surface.gd",
+          "must_contain": "ember_spark_0.png",
+          "must_not_contain": "draw_circle(Vector2(ex, ey)"
+        },
+        {
+          "file": "game/art/cast_beasts.gd",
+          "must_contain": "ember_spark_0.png",
+          "must_not_contain": "c.draw_rect(Rect2(em, Vector2(3.0, 3.0))"
+        }
+      ],
+      "fix_pattern": "replace_procedural_ember_circles_with_commercial_ember_spark_textures"
+    },
+    {
+      "id": "R155",
+      "category": "ui",
+      "screen": "equipment",
+      "title": "装备界面解锁条件框去掉多余的探索度/深度括号与解锁牵引绳等级后缀，仅简洁展示「需先完成主线委托「…」」",
+      "source": "round17_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/core/game.gd",
+      "must_contain": "return L10n.t(\"需先完成主线委托「中层中继校准」\")",
+      "regex_must_not_contain": "需先完成主线委托「[^」]+」（S[1-4]\\s*探索度|解锁牵引绳 [2-5] 级",
+      "fix_pattern": "trim_verbose_parenthetical_and_suffix_from_upgrade_lock_reason"
+    },
+    {
+      "id": "R156",
+      "category": "audio",
+      "screen": "camp",
+      "title": "营地练习娃娃受击时不播放额外受击/破甲/电击音效（仅保留武器开火音效）",
+      "source": "round17_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/camp_dummies.gd",
+      "regex_must_not_contain": "Sound\\.fx\\(\"(hit|break|ion_snap)\"",
+      "fix_pattern": "remove_extra_hit_break_and_ion_snap_sfx_from_camp_training_dummies"
     }
   ]
 }

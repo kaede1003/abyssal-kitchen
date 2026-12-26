@@ -30,6 +30,12 @@ const TEX_LANTERNS := [
 	preload("res://game/art/v23/vfx/lantern_2.png"),
 	preload("res://game/art/v23/vfx/lantern_3.png"),
 ]
+const EMBER_TEXS := [
+	preload("res://game/art/v41/vfx/ember_spark_0.png"),
+	preload("res://game/art/v41/vfx/ember_spark_1.png"),
+	preload("res://game/art/v41/vfx/ember_spark_2.png"),
+	preload("res://game/art/v41/vfx/ember_spark_3.png"),
+]
 
 const TILE_PX := 12.0
 const CHEF_SCALE := 1.24
@@ -576,11 +582,15 @@ func _draw_camp_weather(sky: Dictionary, weather_lvl: int, anim_t: float, pad_y:
 			var fi := float(i)
 			var ex := fposmod(fi * 43.0 + anim_t * (gust_x * 0.9 - 14.0), 500.0) - 10.0
 			var ey := fposmod(fi * 29.0 + anim_t * (38.0 + float((i * 13) % 48)), pad_y + 10.0) - 8.0
+			var ep := Vector2(ex, ey)
 			if weather_lvl >= 2 and i % 2 == 0:
-				draw_line(Vector2(ex, ey), Vector2(ex + 3.0, ey - 6.5), Color("ff7836", 0.82), 1.25, true)
-				draw_circle(Vector2(ex, ey), 1.2, Color("ffea8a", 0.92))
+				var etex: Texture2D = EMBER_TEXS[2 if i % 4 == 0 else (0 if i % 6 == 2 else 3)]
+				var esz := 7.0 + float(i % 3) * 2.2
+				draw_texture_rect(etex, Rect2(ep - Vector2(esz * 0.5, esz * 0.5), Vector2(esz, esz)), false, Color("ffcf80", 0.92))
 			else:
-				draw_circle(Vector2(ex, ey), 1.05, Color("b4a6a2", 0.55))
+				var atex: Texture2D = EMBER_TEXS[1]
+				var asz := 4.0 + float(i % 2) * 1.4
+				draw_texture_rect(atex, Rect2(ep - Vector2(asz * 0.5, asz * 0.5), Vector2(asz, asz)), false, Color("b4a6a2", 0.52))
 
 
 func _draw() -> void:

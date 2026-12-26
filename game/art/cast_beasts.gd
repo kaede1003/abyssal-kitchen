@@ -6,6 +6,12 @@ extends RefCounted
 const Rig = preload("res://game/art/cast_rig.gd")
 const Layout = preload("res://game/art/cast/hd_layout.gd")
 const SHEET: Texture2D = preload("res://game/art/cast/beasts_hd.png")
+const EMBER_TEXS := [
+	preload("res://game/art/v41/vfx/ember_spark_0.png"),
+	preload("res://game/art/v41/vfx/ember_spark_1.png"),
+	preload("res://game/art/v41/vfx/ember_spark_2.png"),
+	preload("res://game/art/v41/vfx/ember_spark_3.png"),
+]
 
 const INK := Color("141024")
 const FAR := Color("c9bcd4")
@@ -38,10 +44,8 @@ static func _part(c: CanvasItem, hd: Transform2D, key: String, xf: Transform2D, 
 
 
 static func _spark(c: CanvasItem, p: Vector2, col: Color, radius: float = 4.0) -> void:
-	var q := p.round()
-	c.draw_rect(Rect2(q.x - radius, q.y - 1.5, radius * 2.0 + 1.0, 3.0), col)
-	c.draw_rect(Rect2(q.x - 1.5, q.y - radius, 3.0, radius * 2.0 + 1.0), col)
-	c.draw_rect(Rect2(q - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color("fffff0"))
+	var sz := maxf(8.0, radius * 3.4)
+	c.draw_texture_rect(EMBER_TEXS[3], Rect2(p - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), false, col)
 
 
 const MonsterLive2D = preload("res://game/art/monster_live2d.gd")
@@ -330,8 +334,10 @@ static func _golem(c: CanvasItem, hd: Transform2D, t: float, action: String, ink
 	if ready or strike:
 		for j in 3:
 			var u := fposmod(t * 2.6 + 0.37 * float(j), 1.0)
-			var em := Vector2(-2.0 + sin(5.0 * u + float(j)) * 6.0, -90.0 - u * 18.0).round()
-			c.draw_rect(Rect2(em, Vector2(3.0, 3.0)), Color("ff9038" if u > 0.45 else "fff0cb"))
+			var em := Vector2(-2.0 + sin(5.0 * u + float(j)) * 6.0, -90.0 - u * 18.0)
+			var etex: Texture2D = EMBER_TEXS[j % 3]
+			var esz := 12.0 - u * 5.0
+			c.draw_texture_rect(etex, Rect2(em - Vector2(esz * 0.5, esz * 0.5), Vector2(esz, esz)), false, Color(1.0, 0.88 if u <= 0.45 else 0.72, 0.65, 1.0 - u * 0.65))
 	if ready:
 		_spark(c, piv["body"], Color("ffea89"), 6.0)
 
