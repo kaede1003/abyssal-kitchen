@@ -9,6 +9,10 @@ const WHITE:=Color("fffde9")
 const MAGENTA:=Color("f24bff")
 const INDIGO:=Color("5c55fa")
 const GOLD:=Color("ffd766")
+const BOMB_CORE_PATH:="res://game/art/v38/vfx/vfx_bomb_core.png"
+const ORB_SPARK_PATH:="res://game/art/v38/vfx/vfx_orb_spark.png"
+const ENERGY_BOLT_PATH:="res://game/art/v38/vfx/vfx_energy_bolt.png"
+const SHOCK_RING_PATH:="res://game/art/v38/vfx/shockwave_ring.png"
 
 
 static func ball(c:CanvasItem,b:Dictionary,cam:Vector2,t:float)->void:
@@ -46,34 +50,16 @@ static func ball(c:CanvasItem,b:Dictionary,cam:Vector2,t:float)->void:
 	Stage.halo(c,p,17,heat,.43)
 	Stage.halo(c,p,8,dye,.65)
 	if lob:
-		# Brass seams rotate with the warhead. Embers expose the fuse
-		# even when the projectile is crossing an orange rock face.
-		c.draw_circle(p,4.4,Color("682343"))
-		c.draw_circle(p,3.6,HOT)
-		c.draw_circle(p,2.48,GOLD)
-		for i in 3:
-			var axis:=Vector2.from_angle(clock*9.0+i*TAU/3)
-			var side:=axis.orthogonal()
-			c.draw_line(p+axis*2+side*2,p+axis*3.5,Color("842946"),1.7)
-			c.draw_line(p+axis*3.5,p+axis*3-side*2,GOLD,1.5)
-			Stage.dot(c,p+axis*4,.64,WHITE)
-		# The centre burns from brass to white as range is spent.
-		Stage.dot(c,p,1.83-clampf(b.left/b.gun.reach,0,1),WHITE)
+		# Commercial riveted brass-and-plasma explosive depth-charge warhead.
+		var burn:=1.0-clampf(b.left/maxf(1.0,b.gun.reach),0.0,1.0)
+		var core_sz:=13.5+burn*2.0
+		Stage.draw_sprite(c,BOMB_CORE_PATH,p,Vector2(core_sz,core_sz),clock*7.5,Color.WHITE.lerp(GOLD,burn*.35))
+		Stage.dot(c,p,1.6+burn*1.2,WHITE)
 	else:
-		# Two thin orbital rings alternately cross in front of the core.
-		for side in [-1,1]:
-			var theta:float=float(side)*(.72+sin(clock*10)*.38)
-			var ray:=Vector2.from_angle(theta)
-			for i in 17:
-				var a:float=i*TAU/17+clock*side*7
-				var pt:=p+ray*cos(a)*7.6+ray.orthogonal()*sin(a)*3.1
-				var ink:=Color("a97cff") if side<0 else COLD
-				Stage.dot(c,pt,.65,Color(ink,.7+.3*cos(a)))
-				if i==0:Stage.dot(c,pt,1.0,WHITE)
-		c.draw_circle(p,4.8,Color("3445da"))
-		c.draw_circle(p,4.1,COLD)
-		c.draw_circle(p,3.0,Color("229dfa"))
-		Stage.glint(c,p,3.18,WHITE)
+		# Commercial luminous arcane plasma orb core with orbital energy rings.
+		var orb_sz:=16.5+1.4*sin(clock*12.0)
+		Stage.draw_sprite(c,ORB_SPARK_PATH,p,Vector2(orb_sz,orb_sz),clock*4.8,COLD.lerp(WHITE,.36))
+		Stage.glint(c,p,2.6,WHITE)
 
 
 static func whip(c:CanvasItem,path:PackedVector2Array,cam:Vector2,t:float,available:int,remaining:float)->void:
@@ -117,13 +103,11 @@ static func whip(c:CanvasItem,path:PackedVector2Array,cam:Vector2,t:float,availa
 			var center:=points[k].lerp(points[k+1],q-k)
 			var angle:=points[k].angle_to_point(points[k+1])
 			Stage.halo(c,center,7,COLD,.35)
-			Stage.gem(c,center,1.89,COLD,angle)
+			Stage.draw_sprite(c,ORB_SPARK_PATH,center,Vector2(9.0,9.0),angle+phase*.4,COLD.lerp(WHITE,.35))
+	var tip_dir:=points[maxi(0,points.size()-2)].angle_to_point(head)
 	Stage.halo(c,head,10,MAGENTA,.60)
-	Stage.glint(c,head,3.7,COLD)
-	for i in 4:
-		var axis:=Vector2.from_angle(i*PI/2+phase*.42)
-		var point:=head+axis*(4.2+sin(phase)*1.2)
-		c.draw_line(point,point+axis.orthogonal()*1.6,COLD,1.2)
+	Stage.draw_sprite(c,ENERGY_BOLT_PATH,head,Vector2(15.0,8.5),tip_dir,MAGENTA.lerp(COLD,.45))
+	Stage.draw_sprite(c,ORB_SPARK_PATH,head,Vector2(12.0,12.0),phase*.5,COLD.lerp(WHITE,.4))
 
 
 static func burst(c:CanvasItem,e:Dictionary,cam:Vector2)->void:
@@ -136,6 +120,8 @@ static func burst(c:CanvasItem,e:Dictionary,cam:Vector2)->void:
 	var secondary:=GOLD if lob else INDIGO
 	Stage.halo(c,p,24,dye,.36*fade)
 	if not Game.settings.motion:radius=1.0
+	var ring_d:=16.0+radius*34.0
+	Stage.draw_sprite(c,SHOCK_RING_PATH,p,Vector2(ring_d,ring_d),u*3.2,Color(dye.lerp(WHITE,.35),fade*.82))
 	if not lob:
 		for target:Vector2 in e.ends:
 			var at:=target-cam
@@ -155,20 +141,11 @@ static func burst(c:CanvasItem,e:Dictionary,cam:Vector2)->void:
 			if i%3==1:Stage.dot(c,a,.92*fade,Color(WHITE,fade))
 		if not Game.settings.motion:return
 	else:
-		# The split lasers leave the two orbits expanding from the core.
-		for side in [-1,1]:
-			var axis:=Vector2.from_angle(side*(.71+u*.52))
-			var path:=PackedVector2Array()
-			for j in 19:
-				var phi:=TAU*j/18
-				var r:=9+radius*16
-				path.append(p+axis*cos(phi)*r+axis.orthogonal()*sin(phi)*r*.29)
-			c.draw_polyline(path,Color(INDIGO if side<0 else COLD,fade),1.3)
+		Stage.draw_sprite(c,ORB_SPARK_PATH,p,Vector2(22.0+radius*16.0,22.0+radius*16.0),-u*4.0,Color(COLD.lerp(WHITE,.3),fade*.78))
 	var count:=int(e.rim.size())/2 if lob else 7
 	for i in count:
 		var ray:Vector2=e.rim[2*i] if lob else Vector2.from_angle(i*TAU/count+.4+u*.44)*19
 		if ray.length_squared()<16:continue
-		var axis:=ray.normalized()
 		var tip:=p+ray*radius*(.89+.1*sin(i*7.1))
 		if lob:
 			var at:=p.lerp(tip,.69)

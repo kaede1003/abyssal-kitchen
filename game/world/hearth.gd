@@ -287,8 +287,9 @@ func tick(d,dt:float)->void:
 	if task.t>=CYCLE and task.hits>=2 and task.charge>=2:
 		_next(d)
 
-const TEX_BRAZIER_CYAN: Texture2D = preload("res://game/art/v23/props/brazier_cyan.png")
-const TEX_BRAZIER_GOLD: Texture2D = preload("res://game/art/v23/props/brazier_gold.png")
+const TEX_BRAZIER: Texture2D = preload("res://game/art/v38/props/hearth_brazier.png")
+const TEX_FLAME: Texture2D = preload("res://game/art/v38/vfx/hearth_flame.png")
+const TEX_SHOCK_RING: Texture2D = preload("res://game/art/v38/vfx/shockwave_ring.png")
 const TEX_SOFT_GLOW: Texture2D = preload("res://game/art/v23/vfx/soft_glow.png")
 
 
@@ -296,26 +297,34 @@ func _beacon(c,at:Vector2,dt:float,complete:int)->void:
 	var lit_all:bool=complete>=ROUNDS
 	var tint:=Color("ffb75e") if lit_all else SAFE
 	var glow_col:=Color("ff9e42") if lit_all else Color("5ef2c2")
-	var bob:=sin(2.6*dt)*0.8
-	var p:=at+Vector2(0,-14+bob)
-	var pulse:=0.85+0.15*sin(dt*5.5)
-	var gr:=22.0 if lit_all else 18.0
-	c.draw_texture_rect(TEX_SOFT_GLOW,Rect2(p-Vector2(gr,gr+4.0),Vector2(gr*2.0,gr*2.0)),false,Color(glow_col,(0.48 if lit_all else 0.36)*pulse))
-	var btex:Texture2D=TEX_BRAZIER_GOLD if lit_all else TEX_BRAZIER_CYAN
-	var bh:=30.0
-	var bw:=bh*(float(btex.get_width())/maxf(1.0,float(btex.get_height())))
-	c.draw_texture_rect(btex,Rect2(p.x-bw*0.5,p.y-bh*0.64,bw,bh),false)
+	var p:=at+Vector2(0,-12)
+	var pulse:=0.86+0.14*sin(dt*5.5)
+	var gr:=23.0 if lit_all else 19.0
+	c.draw_texture_rect(TEX_SOFT_GLOW,Rect2(p-Vector2(gr,gr+6.0),Vector2(gr*2.0,gr*2.0)),false,Color(glow_col,(0.52 if lit_all else 0.38)*pulse))
+	# Grounded ornate bronze reliquary brazier on carved stone plinth
+	var bh:=27.0
+	var bw:=bh*(float(TEX_BRAZIER.get_width())/maxf(1.0,float(TEX_BRAZIER.get_height())))
+	c.draw_texture_rect(TEX_BRAZIER,Rect2(p.x-bw*0.5,p.y-bh*0.56,bw,bh),false,Color("fff2de") if lit_all else Color("d8eef2"))
+	# Layered animated sacred fire plume rising from the cauldron basin
+	var fh:=(20.0 if lit_all else 15.5)*(0.93+0.11*sin(dt*7.8))
+	var fw:=fh*(0.92+0.07*cos(dt*6.2))
+	var sway:=sin(dt*4.8)*0.075
+	var bowl_top:=Vector2(p.x,p.y-bh*0.36)
+	c.draw_set_transform(bowl_top,sway,Vector2.ONE)
+	c.draw_texture_rect(TEX_FLAME,Rect2(-fw*0.5,-fh*0.92,fw,fh),false,Color(glow_col.lerp(Color.WHITE,0.22),0.96))
+	c.draw_texture_rect(TEX_FLAME,Rect2(-fw*0.32,-fh*0.64,fw*0.64,fh*0.64),false,Color("fffbe4",0.78*pulse))
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	# Rising ember motes above the cauldron flame
 	for s in 3:
 		var u:=fposmod(dt*.82+float(s)*.33,1.0)
-		var sp:=p+Vector2(sin(dt*4.0+float(s)*2.4)*4.5,-10.0-u*12.0)
+		var sp:=bowl_top+Vector2(sin(dt*4.0+float(s)*2.4)*4.5,-8.0-u*12.0)
 		Stage.dot(c,sp,.75,Color(tint,(1.0-u)*.90))
-	# Four lit gem progress pips subtly inset along the plinth bottom
+	# Four lit gem progress pips aligned along the carved stone plinth sockets
 	var ink:=Color("101325")
 	for k in ROUNDS:
-		var v:=p+Vector2(-6.0+4.0*float(k),11.0)
-		c.draw_circle(v,1.8,ink)
-		c.draw_circle(v,1.15,tint if k<complete else Color("3b4e60"))
+		var v:=p+Vector2(-5.4+3.6*float(k),8.2)
+		c.draw_circle(v,1.65,ink)
+		c.draw_circle(v,1.05,tint if k<complete else Color("3b4e60"))
 
 
 # Trace out from the marked gap and terminate the warning in the last
@@ -382,6 +391,10 @@ func paint(d,c,cam:Vector2,t:float)->void:
 	var alpha:=Color(hue,.12+.24*k)
 	Stage.halo(c,loc,20.0+10.0*(1.0-k),hue,.24+.16*k)
 	var ring_r:=8.0+21.0*(1.0-k)
+	var ring_d:=ring_r*2.45
+	c.draw_set_transform(loc,t*2.0,Vector2.ONE)
+	c.draw_texture_rect(TEX_SHOCK_RING,Rect2(-ring_d*0.5,-ring_d*0.5,ring_d,ring_d),false,Color(hue.lerp(Color.WHITE,0.28),0.72))
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	c.draw_arc(loc,ring_r,t*2,TAU+t*2,32,Color("0d132490"),2.5)
 	c.draw_arc(loc,ring_r,t*2,TAU+t*2,32,Color(hue,.90),1.3)
 	if rule in [0,1,4]:

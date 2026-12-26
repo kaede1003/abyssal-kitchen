@@ -1704,7 +1704,7 @@
       "id": "R120",
       "category": "packaging",
       "screen": "windows_signing",
-      "title": "Windows DEV 压缩包内置 Authenticode 签名公钥 PrimoraStudio-CodeSign.cer、一键信任脚本 Install-PrimoraStudio-Cert.cmd 与说明文档，严禁泄露私钥",
+      "title": "Windows DEV 压缩包内置 Authenticode 签名公钥 PrimoraStudio-CodeSign.cer、一键信任脚本 Install-PrimoraStudio-Cert.cmd 与说明文档，严禁泄露私钥（v0.38.0 同步）",
       "source": "round12_user_feedback",
       "check_type": "code_pattern",
       "file": "tools/package.py",
@@ -1717,7 +1717,21 @@
         },
         {
           "file": "project.godot",
-          "must_contain": "config/version=\"0.37.0\""
+          "must_contain": "config/version=\"0.38.0\""
+        },
+        {
+          "file": "project.godot",
+          "must_contain": "app_icon_abyssal_kitchen.png",
+          "must_not_contain": "mark.svg"
+        },
+        {
+          "file": "export_presets.cfg",
+          "must_contain": "0.38.0.0"
+        },
+        {
+          "file": "export_presets.cfg",
+          "must_contain": "app_icon_abyssal_kitchen.png",
+          "must_not_contain": "mark.svg"
         }
       ],
       "fix_pattern": "bundle_windows_public_codesign_cert_and_local_trust_installer"
@@ -2041,6 +2055,155 @@
         }
       ],
       "fix_pattern": "record_and_render_clickable_boss_and_elite_markers_on_replay_timeline"
+    },
+    {
+      "id": "R137",
+      "category": "lighting",
+      "screen": "dive",
+      "title": "地底光照随深度变暗、25x25实体视线遮挡阴影、32路发光生物植物点光且随行探灯0-3级质变",
+      "source": "round14_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/undersky_sight.gd",
+      "must_contain": "uniform float depth_darkness",
+      "file_checks": [
+        {
+          "file": "game/world/undersky_sight.gd",
+          "must_contain": "bio_pos[32]"
+        },
+        {
+          "file": "game/world/survey_light.gd",
+          "must_contain": "HALF_LOS"
+        },
+        {
+          "file": "game/world/survey_light.gd",
+          "must_contain": "trace_grid"
+        },
+        {
+          "file": "game/world/dive_view.gd",
+          "must_contain": "bio_count"
+        },
+        {
+          "file": "game/core/outfit.gd",
+          "must_contain": "func depth_darkness("
+        }
+      ],
+      "fix_pattern": "depth_progressive_darkness_25x25_los_shadows_and_biolum_point_lights"
+    },
+    {
+      "id": "R138",
+      "category": "art",
+      "screen": "achievements",
+      "title": "星港勋章 96 枚成就图标全部升级为新版商业手绘珐琅图集，禁止回退旧像素表",
+      "source": "round14_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/field/artwork.gd",
+      "must_contain": "medals_v38_atlas.png",
+      "file_checks": [
+        {
+          "file": "game/field/artwork.gd",
+          "must_contain": "static func medal_texture("
+        },
+        {
+          "file": "game/field/banner.gd",
+          "must_contain": "Artwork.medal_texture("
+        }
+      ],
+      "fix_pattern": "replace_legacy_achievement_icons_with_v38_commercial_enamel_atlas"
+    },
+    {
+      "id": "R139",
+      "category": "art",
+      "screen": "global",
+      "title": "清除 mark.svg 等临时程序/ASCII位图资产，替换为商业品质手绘 PNG（探灯无人机/展示柜/Boss弹幕与侍从/武器VFX/地底菌藻）",
+      "source": "round14_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/survey_orb.gd",
+      "must_contain": "lantern_drone_body.png",
+      "file_checks": [
+        {
+          "file": "game/world/warden_familiars.gd",
+          "must_contain": "familiar_lantern.png"
+        },
+        {
+          "file": "game/art/warden_projectile_art.gd",
+          "must_contain": "proj_spore.png"
+        },
+        {
+          "file": "game/art/weapon_fx.gd",
+          "must_contain": "muzzle_flash.png"
+        },
+        {
+          "file": "game/world/hearth.gd",
+          "must_contain": "hearth_brazier.png"
+        },
+        {
+          "file": "game/world/cavern_bloom.gd",
+          "must_contain": "cavern_bloom.png"
+        },
+        {
+          "file": "game/world/reef_kelp_art.gd",
+          "must_contain": "reef_kelp.png"
+        },
+        {
+          "file": "game/art/surface.gd",
+          "must_contain": "camp_vitrine_back.png"
+        }
+      ],
+      "fix_pattern": "replace_svg_and_procedural_ascii_assets_with_v38_commercial_pngs"
+    },
+    {
+      "id": "R140",
+      "category": "gameplay",
+      "screen": "camp",
+      "title": "飞船左侧停机坪放置轻甲木桩与重甲铁桩两个战斗假人，支持实弹测试装备武器与64宝石连携及DPS展示",
+      "source": "round14_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/camp_dummies.gd",
+      "must_contain": "dummy_light.png",
+      "file_checks": [
+        {
+          "file": "game/world/camp_dummies.gd",
+          "must_contain": "dummy_heavy.png"
+        },
+        {
+          "file": "game/screen/camp.gd",
+          "must_contain": "func attack_surface("
+        },
+        {
+          "file": "game/art/surface.gd",
+          "must_contain": "camp_dummies"
+        }
+      ],
+      "fix_pattern": "place_two_commercial_combat_dummies_at_camp_with_live_weapon_gem_dps_range"
+    },
+    {
+      "id": "R141",
+      "category": "ui",
+      "screen": "title",
+      "title": "航行存档界面空槽位（尚未启航）不显示灰色禁用的读取按钮",
+      "source": "round14_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/screen/title.gd",
+      "must_contain": "if overwrite or not entry.is_empty():",
+      "must_not_contain": "btn.disabled = not overwrite and entry.is_empty()",
+      "fix_pattern": "omit_disabled_load_button_on_empty_save_slots"
+    },
+    {
+      "id": "R142",
+      "category": "ui",
+      "screen": "dive",
+      "title": "地底挖掘选框仅对钻头可触及的实体岩块显示，不对液体水滴或远处不可挖方块绘制无用青色远程框",
+      "source": "round14_user_feedback",
+      "check_type": "code_pattern",
+      "file": "game/world/expedition.gd",
+      "must_contain": "if cell.y >= 0 and cave.solid(cell.x, cell.y):",
+      "file_checks": [
+        {
+          "file": "game/world/stratum_midbosses.gd",
+          "must_contain": "dive.field_kit.lamp > 0"
+        }
+      ],
+      "fix_pattern": "restrict_dive_hover_reticle_to_reachable_solid_blocks_only"
     }
   ]
 }

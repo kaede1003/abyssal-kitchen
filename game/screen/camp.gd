@@ -14,6 +14,8 @@ const Market = preload("res://game/screen/market.gd")
 const VisitorDialog = preload("res://game/screen/visitor_dialog.gd")
 const StoryFlow = preload("res://game/ui/story_flow.gd")
 const StratumRelays = preload("res://game/world/stratum_relays.gd")
+const CampDummies = preload("res://game/world/camp_dummies.gd")
+const Arsenal = preload("res://game/world/arsenal.gd")
 
 var view: Node2D
 var hud: Control
@@ -25,6 +27,7 @@ var visitors_mgr: Dictionary = {}
 var active_visitor_uid := ""
 var time_paused := false
 var time_speed := 1
+var camp_dummies: CampDummies
 
 var pad
 var _held_left := false
@@ -39,8 +42,10 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	SurfaceWorld.ensure(Game.s, Game.cave_seed())
 	visitors_mgr = SurfaceWorld.create_visitor_manager(Game.cave_seed(), Game.s.day)
+	camp_dummies = CampDummies.new()
 	view = Surface.new()
 	view.visitors_mgr = visitors_mgr
+	view.camp_dummies = camp_dummies
 	add_child(view)
 	hud = UI.layer(self)
 	view.instruments.connect(_show_instruments)
@@ -86,6 +91,49 @@ func jump_surface() -> bool:
 		return false
 	return view.trigger_jump()
 
+func attack_surface(use_sub := false, aim_screen := Vector2.INF) -> bool:
+	if is_instance_valid(overlay) or is_instance_valid(dialogue_box) or Game.s.phase != "base" or camp_dummies == null:
+		return false
+	var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
+	var jy: float = float(view.jump_y) if is_instance_valid(view) else 0.0
+	var fired := camp_dummies.attack(Game.s, surf, jy, use_sub, aim_screen)
+	if fired:
+		if is_instance_valid(view):
+			view.queue_redraw()
+		if is_instance_valid(hud):
+			var rng_ov := hud.get_node_or_null("CampRangeOverlay")
+			if rng_ov:
+				rng_ov.queue_redraw()
+	return fired
+
+func swap_camp_weapon() -> void:
+	if is_instance_valid(overlay) or Game.s.phase != "base" or camp_dummies == null:
+		return
+	Arsenal.swap(Game.s)
+	camp_dummies.notify_swap(str(Game.s.get("weapon", "blade")))
+	Sound.fx("select")
+	if is_instance_valid(view):
+		view.queue_redraw()
+	if is_instance_valid(hud):
+		var rng_ov := hud.get_node_or_null("CampRangeOverlay")
+		if rng_ov:
+			rng_ov.queue_redraw()
+
+func dummy_stats() -> Array:
+	return camp_dummies.stats() if camp_dummies != null else []
+
+func _is_open_camp_viewport(pos: Vector2) -> bool:
+	# Exclude bottom HUD command dock & launch deck, plus top telemetry/celestial strips.
+	if pos.y >= 672.0:
+		return false
+	if Rect2(12.0, 8.0, 424.0, 148.0).has_point(pos):
+		return false
+	if Rect2(566.0, 0.0, 308.0, 134.0).has_point(pos):
+		return false
+	if Rect2(948.0, 8.0, 480.0, 80.0).has_point(pos):
+		return false
+	return true
+
 func _sync_surface_clock(surf: Dictionary) -> void:
 	var sky := Game.PlanetSky.sample(Game.s)
 	var mins := posmod(floori(float(sky.phase) * 1440.0 + 0.000001), 1440)
@@ -100,6 +148,8 @@ func _process(dt: float) -> void:
 	var sim_dt := 0.0 if time_paused else dt * float(time_speed)
 	if sim_dt > 0.0:
 		SurfaceWorld.tick_visitors(visitors_mgr, sim_dt, float(surf.player_x), active_visitor_uid)
+	if camp_dummies != null and not is_instance_valid(overlay):
+		camp_dummies.tick(dt)
 	if is_instance_valid(view):
 		view.talking_uid = active_visitor_uid
 	if is_instance_valid(hud) and hud.visible:
@@ -112,6 +162,9 @@ func _process(dt: float) -> void:
 		var bl := hud.get_node_or_null("VisitorBubbles")
 		if bl:
 			bl.queue_redraw()
+		var rng_ov := hud.get_node_or_null("CampRangeOverlay")
+		if rng_ov:
+			rng_ov.queue_redraw()
 	if is_instance_valid(overlay):
 		if is_instance_valid(view):
 			view.moving = false
@@ -222,8 +275,23 @@ func rebuild() -> void:
 	hud.visible = not is_instance_valid(overlay) or modal_id == "tutorial_mask"
 	_hud_sig = _hud_signature()
 	Ground.render(self)
+	_attach_range_overlay()
 	StoryFlow.attach_camp_story_chip(self)
 	_attach_relay_drop_pill()
+
+func _attach_range_overlay() -> void:
+	if not is_instance_valid(hud) or camp_dummies == null:
+		return
+	var layer := UI.layer(hud, UI.RECT)
+	layer.name = "CampRangeOverlay"
+	layer.draw.connect(func():
+		if camp_dummies == null or is_instance_valid(overlay):
+			return
+		var surf := SurfaceWorld.ensure(Game.s, Game.cave_seed())
+		var jy: float = float(view.jump_y) if is_instance_valid(view) else 0.0
+		var anim_t: float = float(view.t) if is_instance_valid(view) else 0.0
+		camp_dummies.draw_hud_overlay(layer, surf, jy, anim_t)
+	)
 
 func _cycle_drop_relay() -> void:
 	var unlocked: Array = StratumRelays.unlocked_list(Game.s)
@@ -842,6 +910,17 @@ func _input(e: InputEvent) -> void:
 			fv.gui_release_focus()
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton:
+		if not e.pressed or is_instance_valid(overlay) or is_instance_valid(dialogue_box) or Game.s.phase != "base":
+			return
+		if e.button_index == MOUSE_BUTTON_LEFT or e.button_index == MOUSE_BUTTON_RIGHT:
+			var click_pos: Vector2 = get_canvas_transform().affine_inverse() * e.position
+			if _is_open_camp_viewport(click_pos):
+				if attack_surface(e.button_index == MOUSE_BUTTON_RIGHT, click_pos):
+					var vp_m := get_viewport()
+					if vp_m:
+						vp_m.set_input_as_handled()
+		return
 	if not e is InputEventKey:
 		return
 	var code: Key = e.keycode if e.keycode != KEY_NONE else e.physical_keycode
@@ -871,6 +950,18 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif modal_id in ["workshop", "protection", "life_support"]:
 			if vp: vp.set_input_as_handled()
 			overlay.key_pressed(code)
+		return
+	if code == KEY_J or pcode == KEY_J:
+		if vp: vp.set_input_as_handled()
+		attack_surface(false)
+		return
+	elif code == KEY_K or pcode == KEY_K:
+		if vp: vp.set_input_as_handled()
+		attack_surface(true)
+		return
+	elif code == KEY_Q or pcode == KEY_Q:
+		if vp: vp.set_input_as_handled()
+		swap_camp_weapon()
 		return
 	if code >= KEY_1 and code <= KEY_5:
 		if vp: vp.set_input_as_handled()

@@ -6,6 +6,11 @@ const Ink := Color("170f27")
 const Pearl := Color("fff8d5")
 const Mint := Color("79ffde")
 const Floors := ["sand","roll","magma","surf","bolt","poison"]
+const TEX_SHOCK_RING := "res://game/art/v38/vfx/shockwave_ring.png"
+const TEX_ENERGY_BOLT := "res://game/art/v38/vfx/vfx_energy_bolt.png"
+const TEX_PROJ_SHELL := "res://game/art/v38/vfx/proj_shell.png"
+const TEX_PROJ_SPORE := "res://game/art/v38/vfx/proj_spore.png"
+const TEX_PROJ_CLOCK := "res://game/art/v38/vfx/proj_clock.png"
 
 
 static func _pendulum(c:CanvasItem,pivot:Vector2,head:Vector2,hue:Color,t:float)->void:
@@ -16,42 +21,31 @@ static func _pendulum(c:CanvasItem,pivot:Vector2,head:Vector2,hue:Color,t:float)
 		Art.dot(c,at,1.2 if i%2==0 else .7,hue)
 		Art.dot(c,at-Vector2(.5,.7),.49,Pearl)
 	var n:=pivot.direction_to(head)
-	var edge:=n.orthogonal()
-	var metal:=PackedVector2Array([head-n*11.,head-n*6.+edge*5.,head+n*7.+edge*9.,
-		head+n*6.,head+n*7.-edge*9.,head-n*6.-edge*5.])
-	c.draw_colored_polygon(metal,hue.darkened(.45))
-	c.draw_polyline(metal,Ink,2.6)
-	c.draw_polyline(metal,hue,1.1)
-	c.draw_line(head+n*4.+edge*8.,head+n*4.-edge*8.,Pearl,1.)
-	Art.gem(c,head,3.,hue,t*.6)
+	Art.draw_sprite(c,TEX_SHOCK_RING,head,Vector2(28.,28.),t*2.4,Color(hue.lerp(Pearl,.25),.65))
+	Art.draw_sprite(c,TEX_PROJ_CLOCK,head,Vector2(22.,22.),n.angle()+t*2.6,hue.lerp(Pearl,.32))
 	Art.dot(c,head+n*9.,2.,Pearl)
 
 
 static func _front(c:CanvasItem,head:Vector2,dir:Vector2,kind:String,hue:Color,t:float)->void:
 	Art.halo(c,head,19.,hue,.53)
+	var ring_sz:=17.0+2.5*sin(t*14.0)
+	Art.draw_sprite(c,TEX_SHOCK_RING,head,Vector2(ring_sz,ring_sz),t*3.6,Color(hue.lerp(Pearl,.3),.62))
 	match kind:
 		"shadow":
-			for j in 3:
-				var tip:=head+dir.orthogonal()*(j-1.)*4.
-				c.draw_line(tip-dir*15.,tip,hue,1.9)
-				c.draw_line(tip-dir*6.,tip+dir*2.,Pearl,.92)
+			Art.draw_sprite(c,TEX_ENERGY_BOLT,head-dir*4.,Vector2(26.,13.),dir.angle(),Color(hue.lerp(Pearl,.25),.92))
 		"shell":
-			c.draw_circle(head,8.,Ink)
-			for i in 3:c.draw_arc(head,7.-2.*i,8.*t,8.*t+5.1,17,Pearl if i==0 else hue,1.34)
+			Art.draw_sprite(c,TEX_PROJ_SHELL,head,Vector2(19.,19.),t*6.5,hue.lerp(Pearl,.28))
 		"cap","vine":
-			c.draw_circle(head,6.4,Ink)
-			c.draw_circle(head,5.,hue)
-			Art.glint(c,head-Vector2.ONE*2.,3.2,Pearl)
-			for sign_x in [-1.,1.]:
-				Art.gem(c,head+Vector2(sign_x*4.,-6.),2.1,Mint,sign_x*.8)
+			Art.draw_sprite(c,TEX_PROJ_SPORE,head,Vector2(17.5,17.5),t*4.2,hue.lerp(Pearl,.25))
+			Art.glint(c,head-Vector2.ONE*1.5,2.4,Pearl)
 		"spray":
-			c.draw_arc(head,5.2,dir.angle()-2.,dir.angle()+2.,12,Pearl,1.65)
-			for i in 4:
-				var drop:=head-dir*(3.+i*3.)+dir.orthogonal()*sin(i+t*17.)*5.
-				Art.dot(c,drop,1.45-.25*i,hue)
+			Art.draw_sprite(c,TEX_ENERGY_BOLT,head-dir*3.,Vector2(22.,12.),dir.angle(),Color(hue.lerp(Pearl,.42),.88))
+			for i in 3:
+				var drop:=head-dir*(4.+i*3.5)+dir.orthogonal()*sin(i+t*17.)*4.5
+				Art.dot(c,drop,1.35-.25*i,hue)
 		_:
-			Art.gem(c,head,4.,hue,dir.angle()-PI*.5)
-			Art.glint(c,head,4.,Pearl)
+			Art.draw_sprite(c,TEX_ENERGY_BOLT,head-dir*2.,Vector2(21.,11.),dir.angle(),hue.lerp(Pearl,.35))
+			Art.glint(c,head,3.5,Pearl)
 
 
 static func _crest(c:CanvasItem,a:Vector2,b:Vector2,r:float,hue:Color,kind:String,t:float,
@@ -104,6 +98,8 @@ static func paint(b,c:CanvasItem,m:Dictionary,cam:Vector2,t:float)->void:
 		if m.fired&(1<<i):
 			if age>.24:continue
 			var fade:=1.-smoothstep(.01,.24,age)
+			var burst_r:=maxf(14.0,lane.r*(1.7+1.9*(1.0-fade)))
+			Art.draw_sprite(c,TEX_SHOCK_RING,end,Vector2(burst_r,burst_r),t*4.0+float(i),Color(hue.lerp(Pearl,.35),fade*.78))
 			if lane.shape in Floors:_crest(c,a,end,lane.r,hue,lane.shape,t,fade)
 			else:
 				c.draw_line(a,end,Color(hue,fade*.37),3.6*fade)

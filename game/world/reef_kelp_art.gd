@@ -13,37 +13,16 @@ const RED:=Color("ff7767")
 const KELP:=Color("238685")
 const GOLD:=Color("ffca65")
 const KNOT:=Color("375163")
-const SHELL:=[
-	"......######......",
-	"....##wwwwgg##....",
-	"...#wwggggggos#...",
-	"..#wggorrrrogoo#..",
-	".#wggor#####roos#.",
-	".#wgo#ssroog#rros#",
-	"#wgo#srgwwwog#ros#",
-	"#wgo#rgworrgo#rrs#",
-	"#ggor#gor#ogo#ros#",
-	"#goo##go##ggoross#",
-	"#goor#gooogrrosss#",
-	".#gorrr###rroos##.",
-	".#ogorrrrrooggs#..",
-	"..#oggooooggos#...",
-	"...#roggggoss#....",
-	"....##rosss##.....",
-	"......#####......."]
-static var _spiral:Texture2D
+const TEX_SHELL_PATH:="res://game/art/v38/props/reef_conch_shell.png"
+const TEX_KELP_PATH:="res://game/art/v38/props/reef_kelp.png"
 
 
 static func _shell()->Texture2D:
-	if _spiral:return _spiral
-	var pixels:=Image.create(18,17,false,Image.FORMAT_RGBA8)
-	var colors:={"#":EDGE,"w":CREAM,"g":GOLD,"o":Color("f78743"),"r":Color("bd4846"),"s":RIND}
-	for y in SHELL.size():
-		var row:String=SHELL[y]
-		for x in row.length():
-			if row[x]!=".":pixels.set_pixel(x,y,colors[row[x]])
-	_spiral=ImageTexture.create_from_image(pixels)
-	return _spiral
+	return Ink._tex(TEX_SHELL_PATH)
+
+
+static func texture()->Texture2D:
+	return Ink._tex(TEX_KELP_PATH)
 
 
 static func _gem(c:CanvasItem,p:Vector2,tint:Color)->void:
@@ -54,24 +33,15 @@ static func _gem(c:CanvasItem,p:Vector2,tint:Color)->void:
 
 
 static func _strand(c:CanvasItem,root:Vector2,h:float,t:float,prickly:bool,bias:float)->void:
-	var tint:=RED if prickly else MINT
-	var dark:=RIND if prickly else Color("15404d")
-	var blade:=Color("cb5051") if prickly else KELP
-	var a:=root.round()
-	for n in 7:
-		var u:float=(n+1)/7.
-		var q:Vector2=(root+Vector2(u*(bias*1.4+sin(t*1.73+u*4.+bias)*2.),-u*h)).round()
-		c.draw_line(a,q,dark,3.2 if n<5 else 2.4)
-		c.draw_line(a,q,blade,1.7)
-		if (n+int(absf(bias)))%2==1:
-			var dir:=1. if n<3 else -1.
-			var leaf:Vector2=q+Vector2(dir*(2.+absf(bias)*.35),-2.)
-			c.draw_line(q,leaf,dark,2.)
-			c.draw_line(q,leaf,blade,1.)
-			Ink._dot(c,leaf,Vector2(1.5,2.),tint)
-		a=q
-	Ink._dot(c,a,Vector2(2,2),tint)
-	if prickly:Ink._dot(c,a-Vector2(0,2),Vector2(1,2),GOLD)
+	var ktex:=texture()
+	if ktex==null:return
+	var sway:=sin(t*2.1+bias)*0.11+clampf(bias*0.035,-0.16,0.16)
+	var kh:=maxf(8.0,h*1.35)
+	var kw:=kh*(0.88 if prickly else 0.96)
+	var tint:=Color("ff9282") if prickly else Color("e4fff8")
+	c.draw_set_transform(root.round(),sway,Vector2(-1.0 if bias<0.0 else 1.0,1.0))
+	c.draw_texture_rect(ktex,Rect2(-kw*0.5,-kh,kw,kh),false,tint)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 static func _lane(v,d,c:CanvasItem,cam:Vector2,t:float)->void:

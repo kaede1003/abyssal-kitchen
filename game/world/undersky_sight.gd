@@ -18,7 +18,16 @@ uniform vec2 camera;
 // A striking guard lights known rock only. This cannot mark a cell,
 // enable targeting through a wall, or sample unexplored pixels.
 uniform vec3 strike_light = vec3(0.0);
-uniform vec3 velvet=vec3(.025,.064,.104);
+uniform vec3 velvet = vec3(0.025, 0.064, 0.104);
+uniform float depth_darkness = 0.0;
+uniform vec2 player_eye = vec2(0.0);
+uniform float personal_radius = 62.0;
+uniform float personal_strength = 0.78;
+uniform vec3 personal_tint = vec3(0.84, 0.96, 1.04);
+uniform float battle_ambient = 0.0;
+uniform int bio_count = 0;
+uniform vec4 bio_pos[32];
+uniform vec4 bio_col[32];
 """+preload("res://game/world/survey_light.gd").BEAM+"""
 void fragment() {
 	vec2 world = camera + UV * vec2(480.0, 270.0);
@@ -31,10 +40,10 @@ void fragment() {
 	vec3 dark = textureLod(smoke, texel / 640.0, 0.0).rgb;
 	// An independent, opaque charcoal print for uncharted paper. Its
 	// coordinates do not depend on a seed, the current cut or scene light.
-	vec2 fold = vec2(world.x*.00114+world.y*.00017,world.y*.00147);
-	vec3 rock = textureLod(slate,fold+vec2(.154,.649),0.0).rgb;
-	float wash = smoothstep(.05,.55,dot(rock,vec3(.3,.55,.15)));
-	dark = min(vec3(.108),dark*.66+velvet*(.19+.42*wash));
+	vec2 fold = vec2(world.x * 0.00114 + world.y * 0.00017, world.y * 0.00147);
+	vec3 rock = textureLod(slate, fold + vec2(0.154, 0.649), 0.0).rgb;
+	float wash = smoothstep(0.05, 0.55, dot(rock, vec3(0.3, 0.55, 0.15)));
+	dark = min(vec3(0.108), dark * 0.66 + velvet * (0.19 + 0.42 * wash));
 	vec3 result;
 	if (world.y < 0.0) {
 		result = textureLod(scene, SCREEN_UV, 0.0).rgb;
@@ -47,14 +56,125 @@ void fragment() {
 		vec2 transition = textureLod(chart, cell / bounds, 0.0).rg;
 		float contour = smoothstep(0.5, 0.98, transition.g);
 		float luminance = dot(source, vec3(0.2126, 0.7152, 0.0722));
-		vec3 memory = vec3(luminance * 0.58);
-		if (flags.r < 0.5) {
-			float glow = strike_light.z * (1.0 - smoothstep(24.0, 117.0, distance(world, strike_light.xy)));
-			result = mix(vec3(0.027), mix(memory, source, glow), contour);
+		if (depth_darkness <= 0.0005 && los_enabled < 0.5) {
+			vec3 memory = vec3(luminance * 0.58);
+			if (flags.r < 0.5) {
+				float glow = strike_light.z * (1.0 - smoothstep(24.0, 117.0, distance(world, strike_light.xy)));
+				result = mix(vec3(0.027), mix(memory, source, glow), contour);
+			} else {
+				float rim = smoothstep(0.5, 0.98, transition.r);
+				result = mix(dark, mix(memory, source, rim), contour);
+			}
 		} else {
-			float rim = smoothstep(0.5, 0.98, transition.r);
-			if (survey_focus.x>0.0) { source=survey(source,world); }
-			result = mix(dark, mix(memory, source, rim), contour);
+			// Daylight smoothly fades down through the top 48 px of the shaft opening.
+			float shaft_fade = smoothstep(0.0, 48.0, world.y);
+			float eff_dark = clamp(depth_darkness * shaft_fade, 0.0, 0.975);
+			float mem_scale = mix(0.45, 0.11, eff_dark);
+			vec3 mem_tint = mix(vec3(0.90, 0.95, 1.0), vec3(0.68, 0.82, 1.12), eff_dark);
+			vec3 memory = vec3(luminance * mem_scale) * mem_tint;
+			if (flags.r < 0.5) {
+				float glow = strike_light.z * (1.0 - smoothstep(24.0, 117.0, distance(world, strike_light.xy)));
+				result = mix(dark, mix(memory, source, glow), contour);
+			} else {
+				float raw_amb = pow(max(0.0001, 1.0 - eff_dark), 1.32);
+				float amb = max(raw_amb, battle_ambient);
+				vec3 amb_tint = mix(vec3(1.0), vec3(0.64, 0.78, 1.04), eff_dark * (1.0 - battle_ambient * 0.55));
+				vec3 direct = amb_tint * amb;
+				vec3 bloom = vec3(0.0);
+				// Personal emergency visor (Lv0) or omnidirectional Lantern aura (Lv1-Lv3)
+				// with crisp per-pixel DDA solid-tile line-of-sight occlusion.
+				float eye_dist = length(world - player_eye);
+				if (personal_radius > 1.0 && eye_dist < personal_radius) {
+					float r_eye = (los_enabled > 0.5) ? trace_grid(player_eye, world, 12.0) : 0.0;
+					if (r_eye >= 0.0) {
+						float los = (r_eye == 0.0) ? 1.0 : clamp(r_eye * 1.18, 0.0, 1.0);
+						float u = eye_dist / personal_radius;
+						float falloff = (1.0 - smoothstep(0.10, 1.0, u)) * (1.0 - 0.34 * u * u);
+						float pwr = los * falloff * personal_strength;
+						direct = max(direct, direct * (1.0 - min(1.0, pwr * 0.60)) + personal_tint * pwr);
+						if (r_eye > 0.0) {
+							bloom += personal_tint * pwr * r_eye * 0.11 * eff_dark;
+						}
+					}
+				}
+				// Directional Lantern Drone searchlight cone (Lv1-Lv3) + entity shadows.
+				float entity_shadow = 0.0;
+				if (survey_focus.x > 0.0) {
+					vec3 beam_bloom;
+					vec4 beam = survey_eval(source, world, eff_dark, beam_bloom);
+					if (beam.x > 0.0) {
+						vec3 beam_tint = mix(vec3(1.06, 0.91, 0.70), vec3(1.10, 1.02, 0.86), beam.w);
+						direct = max(direct, direct + beam_tint * beam.x * (0.42 + 0.58 * eff_dark));
+						bloom += beam_bloom;
+					}
+					entity_shadow = beam.y;
+					// Warm self-glow right around the hovering drone chassis.
+					float orb_d = length(world - survey_lens.xy);
+					if (orb_d < 34.0) {
+						float r_orb = (los_enabled > 0.5) ? trace_grid(survey_lens.xy, world, 10.0) : 0.0;
+						if (r_orb >= 0.0) {
+							float o_los = (r_orb == 0.0) ? 1.0 : clamp(r_orb * 1.15, 0.0, 1.0);
+							float o_u = 1.0 - smoothstep(4.0, 34.0, orb_d);
+							direct = max(direct, direct + vec3(1.05, 0.90, 0.62) * (o_u * o_los * 0.52));
+						}
+					}
+				}
+				if (entity_shadow > 0.001) {
+					direct *= vec3(1.0 - entity_shadow * 0.36, 1.0 - entity_shadow * 0.29, 1.0 - entity_shadow * 0.18);
+				}
+				if (strike_light.z > 0.001) {
+					float sg = strike_light.z * (1.0 - smoothstep(24.0, 117.0, distance(world, strike_light.xy)));
+					direct += vec3(1.05, 0.92, 0.74) * sg;
+				}
+				// Dynamic bioluminescent flora, fauna, lava, relays, shrines & VFX point lights.
+				vec3 bio_light = vec3(0.0);
+				vec3 bio_bloom = vec3(0.0);
+				if (bio_count > 0) {
+					ivec2 base_cell = ivec2(floor(los_center_cell + vec2(0.5)));
+					ivec2 dst_rel = ivec2(floor(world / 20.0)) - base_cell;
+					bool dst_solid = (los_enabled > 0.5) && los_blocked(dst_rel);
+					for (int i = 0; i < 32; i++) {
+						if (i >= bio_count) { break; }
+						vec4 bp = bio_pos[i];
+						vec2 dv = world - bp.xy;
+						float d2 = dot(dv, dv);
+						float r = bp.z;
+						if (d2 >= r * r || r <= 1.0) { continue; }
+						float d = sqrt(d2);
+						float occ = 1.0;
+						if (los_enabled > 0.5 && d > 8.0) {
+							ivec2 src_rel = ivec2(floor(bp.xy / 20.0)) - base_cell;
+							vec2 dir = dv / d;
+							if (dst_solid) {
+								ivec2 probe_rel = ivec2(floor((world - dir * min(d, 10.0)) / 20.0)) - base_cell;
+								occ *= los_blocked(probe_rel) ? 0.15 : 0.80;
+							}
+							if (d > 22.0) {
+								ivec2 m1 = ivec2(floor((bp.xy + dv * 0.36) / 20.0)) - base_cell;
+								ivec2 m2 = ivec2(floor((bp.xy + dv * 0.68) / 20.0)) - base_cell;
+								if ((any(notEqual(m1, src_rel)) && any(notEqual(m1, dst_rel)) && los_blocked(m1)) ||
+									(any(notEqual(m2, src_rel)) && any(notEqual(m2, dst_rel)) && los_blocked(m2))) {
+									occ *= 0.12;
+								}
+							}
+						}
+						float u = d / r;
+						vec4 bc = bio_col[i];
+						float soft = clamp(bc.a, 0.15, 1.0);
+						float atten = pow(max(0.0001, 1.0 - u), 1.35 + (1.0 - soft) * 0.85);
+						float pwr = atten * bp.w * occ;
+						bio_light += bc.rgb * pwr;
+						bio_bloom += bc.rgb * (atten * atten * pwr * 0.28 * (0.35 + 0.65 * eff_dark));
+					}
+				}
+				vec3 raw_light = direct + bio_light;
+				vec3 total_light = min(raw_light, vec3(0.96)) + max(raw_light - vec3(0.96), vec3(0.0)) / (vec3(1.0) + max(raw_light - vec3(0.96), vec3(0.0)) * 2.2) * 0.24;
+				vec3 lit = source * total_light;
+				vec3 total_bloom = min(bloom + bio_bloom, vec3(0.75));
+				lit = lit + (1.0 - min(lit, vec3(1.0))) * total_bloom;
+				float rim = smoothstep(0.5, 0.98, transition.r);
+				result = mix(dark, mix(memory, lit, rim), contour);
+			}
 		}
 	}
 	COLOR = vec4(result, 1.0);
@@ -208,17 +328,18 @@ func scan(mine, focus: Vector2i, seen: PackedByteArray, battle: bool, t: float, 
 	_poll = t + 0.12
 	_revision = mine._art.revision if mine._art != null else -1
 	_battle = battle
-	var extra := clampi(lamp,0,3)
-	var vertical := lerpf(8.0, 6.5, smoothstep(5, 79, focus.y)) + extra
-	var horizontal := lerpf(11.5, 9.0, smoothstep(5, 79, focus.y)) + extra
-	if prism and lamp>0:
-		vertical*=1.+.15*prism
-		horizontal*=1.+.15*prism
-		extra+=2*prism
+	var rank := clampi(lamp, 0, 3)
+	var vertical := lerpf(6.0, 5.2, smoothstep(5.0, 79.0, float(focus.y))) + float(rank) * 1.4
+	var horizontal := lerpf(8.5, 7.0, smoothstep(5.0, 79.0, float(focus.y))) + float(rank) * 1.8
+	if prism and rank > 0:
+		vertical *= 1.0 + 0.15 * float(prism)
+		horizontal *= 1.0 + 0.15 * float(prism)
+	var ry := ceili(vertical)
+	var rx := ceili(horizontal)
 	var eye := focus + Vector2i.UP
 	var upper := focus.y > 0 and not opaque(mine, eye.x, eye.y)
-	for y in range(maxi(0, focus.y - 8 - extra), mini(mine.depth, focus.y + 8 + extra) + 1):
-		for x in range(maxi(-half, focus.x - 13 - extra), mini(half, focus.x + 13 + extra) + 1):
+	for y in range(maxi(0, focus.y - ry), mini(mine.depth, focus.y + ry) + 1):
+		for x in range(maxi(-half, focus.x - rx), mini(half, focus.x + rx) + 1):
 			if focus.y < 0 and y == 0:
 				_mark(seen, x, y)
 				continue

@@ -186,7 +186,11 @@ static func _thin(stage,c:CanvasItem,a:Vector2,b:Vector2,amount:float,tint:Color
 			stage.dot(c,at,.63+u*.31,col)
 
 
-static func _core(c:CanvasItem,box:Rect2,tint:Color,no:int,age:float,moving:bool)->void:
+const TEX_LASER_CORE := "res://game/art/v38/vfx/laser_core.png"
+const TEX_SHOCK_RING := "res://game/art/v38/vfx/shockwave_ring.png"
+
+
+static func _core(stage,c:CanvasItem,box:Rect2,tint:Color,no:int,age:float,moving:bool)->void:
 	var x:=box.get_center().x
 	var r:=box.size.x*.5
 	var a:=Vector2(x,box.position.y)
@@ -194,10 +198,18 @@ static func _core(c:CanvasItem,box:Rect2,tint:Color,no:int,age:float,moving:bool
 	var t:=age if moving else .09
 	# White centre, coloured mantle and a diffuse halo. The solid
 	# rectangle is *exactly* the intersection tested by advance().
-	c.draw_rect(box,Color(tint,.74))
-	for level in 4:
-		var width:=r*(2.66-.75*level)
-		c.draw_line(a,b,Color(tint.lerp(LIGHT,.33*level),[.14,.35,.64,.98][level]),width)
+	var beam_tex:Texture2D=stage.tex(TEX_LASER_CORE)
+	if beam_tex!=null:
+		var glow_w:=box.size.x*(2.15+0.12*sin(t*32.0))
+		var outer_rect:=Rect2(x-glow_w*0.5,box.position.y,glow_w,box.size.y)
+		c.draw_texture_rect(beam_tex,outer_rect,false,Color(tint.lerp(LIGHT,.18),.88))
+		var inner_rect:=Rect2(x-box.size.x*0.56,box.position.y,box.size.x*1.12,box.size.y)
+		c.draw_texture_rect(beam_tex,inner_rect,false,Color(tint.lerp(LIGHT,.72),.96))
+	else:
+		c.draw_rect(box,Color(tint,.74))
+		for level in 4:
+			var width:=r*(2.66-.75*level)
+			c.draw_line(a,b,Color(tint.lerp(LIGHT,.33*level),[.14,.35,.64,.98][level]),width)
 	var hot:=Color(LIGHT,.8)
 	for s:float in [-1.,1.]:
 		c.draw_line(a+Vector2(r*s,0),b+Vector2(r*s,0),Color(LIGHT,.81),.82)
@@ -228,6 +240,7 @@ static func _flare(stage,c:CanvasItem,foot:Vector2,r:float,tint:Color,age:float,
 	var flash:=1.-smoothstep(.0,.155,age)
 	var span:=r*(1.14+.71*flash)
 	stage.halo(c,foot,span*2.61,tint,alpha*.82)
+	stage.draw_sprite(c,TEX_SHOCK_RING,foot,Vector2(span*2.8,span*0.95),0.0,Color(tint.lerp(LIGHT,.42),alpha*.88))
 	c.draw_line(foot-Vector2(span,0.),foot+Vector2(span,0.),Color(tint,alpha*.64),3.)
 	_star(c,foot,span,LIGHT,alpha,.0)
 	if not moving:return
@@ -264,7 +277,8 @@ static func paint(stage,c:CanvasItem,b,f,m:Dictionary,cam:Vector2)->void:
 		if live(m,lane):
 			var local:=Rect2(area.position-cam,area.size)
 			stage.halo(c,a,34.,tint,.77)
-			_core(c,local,tint,b.no,age,motion)
+			stage.draw_sprite(c,TEX_SHOCK_RING,a,Vector2(lane.r*3.0,lane.r*1.1),0.0,Color(tint.lerp(LIGHT,.5),0.82))
+			_core(stage,c,local,tint,b.no,age,motion)
 			_star(c,a,12.,LIGHT,.95,age*1.25 if motion else .2)
 		else:
 			# Only a fine, broken trail remains after damage has stopped.

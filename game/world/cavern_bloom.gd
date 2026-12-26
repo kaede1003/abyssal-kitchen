@@ -14,8 +14,24 @@ const LEAF:=[
 	Color("3076ac"),Color("7c6bc5"),Color("ab3c68"),Color("719241"),
 	Color("606bb0"),Color("b77046"),Color("c34334"),Color("8861cc")
 ]
-static var _stamps:Dictionary={}
+const TEX_BLOOM_PATH:="res://game/art/v38/props/cavern_bloom.png"
+static var _bloom_tex:Texture2D
 const DARK:=Color("10172c")
+
+
+static func texture()->Texture2D:
+	if _bloom_tex!=null:return _bloom_tex
+	if ResourceLoader.exists(TEX_BLOOM_PATH,"Texture2D") and (OS.has_feature("standalone") or FileAccess.file_exists(TEX_BLOOM_PATH+".import")):
+		var res=load(TEX_BLOOM_PATH)
+		if res is Texture2D:
+			_bloom_tex=res
+	if _bloom_tex==null:
+		var abs_path:=ProjectSettings.globalize_path(TEX_BLOOM_PATH)
+		if FileAccess.file_exists(abs_path):
+			var img:=Image.load_from_file(abs_path)
+			if img!=null and not img.is_empty():
+				_bloom_tex=ImageTexture.create_from_image(img)
+	return _bloom_tex
 
 
 static func halo(c:CanvasItem,where:Vector2,span:Vector2,tint:Color,amount:float)->void:
@@ -60,6 +76,13 @@ static func plant(c:CanvasItem,root:Vector2,stem,t:float)->void:
 	var strength:=.63 if not fruit and not pearl else .92
 	halo(c,pos,Vector2(24,21),light,(.205+.09*pulse)*strength)
 	halo(c,pos,Vector2(9,7),light,(.26+.13*pulse)*strength)
+	if flower:
+		var btex:=texture()
+		if btex!=null:
+			var sz:=10.5+1.4*pulse
+			c.draw_set_transform(pos,stem.lean*0.35,Vector2.ONE)
+			c.draw_texture_rect(btex,Rect2(-sz*0.5,-sz*0.5,sz,sz),false,Color(light.lerp(Color.WHITE,.45),.88*strength))
+			c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	if cap or flower:
 		var edge:=-3.0 if flower else 1.0
 		halo(c,root+Vector2(edge,1),Vector2(14,5),light,.29*strength)
@@ -73,120 +96,8 @@ static func plant(c:CanvasItem,root:Vector2,stem,t:float)->void:
 		c.draw_rect(Rect2(dust,Vector2(1,.75)),Color(light.lerp(Color("ffffdf"),.65),a))
 
 
-static func _paint(img:Image,x:int,y:int,w:int,h:int,col:Color)->void:
-	var box:=Rect2i(x,y,w,h).intersection(Rect2i(0,0,40,40))
-	if box.has_area():img.fill_rect(box,col)
-
-
-static func _line(img:Image,a:Vector2,b:Vector2,r:int,col:Color)->void:
-	var count:=maxi(1,ceili(a.distance_to(b)))
-	for i in count+1:
-		var p:=a.lerp(b,float(i)/count).round()
-		_paint(img,p.x-r/2,p.y-r/2,r,r,col)
-
-
-static func _rind(img:Image,x:int,y:int,w:int,h:int,pal:Array)->void:
-	# Stepped shelf caps seen edge-on under the moss.
-	for k in range(-h,3):
-		var r:=maxi(1,w-roundi(absf(k)*absf(k)*w/(h*h+5)))
-		_paint(img,x-r-1,y+k,2*r+2,2,pal[0])
-		_paint(img,x-r,y+k,2*r,1,pal[1 if k>0 else (3 if k<=-h+2 else 2)])
-	_paint(img,x-w+2,y-1,w,1,pal[4])
-	_paint(img,x-w+3,y-2,3,1,pal[5])
-	for dx in range(-w+2,w-1,3):
-		_paint(img,x+dx,y+1,1,1,pal[3])
-
-
-static func _frond(img:Image,rng:RandomNumberGenerator,pal:Array,x:int,start:int,length:int,drift:int)->void:
-	for i in length:
-		var step:=roundi(1.75*sin(i*.26+start)+float(i*drift)/length)
-		var here:=x+step
-		_paint(img,here-1,start+i,3,2,pal[0])
-		_paint(img,here,start+i,1,1,pal[1] if i>length*.7 else pal[2])
-		if i%6==2:
-			var side:=-1 if i%12==2 else 1
-			var span:=rng.randi_range(3,6)
-			for k in span:
-				var n:=k+start+i
-				var w:=2 if k==span-1 else 4
-				_paint(img,here+side*k-1,n,w,3,pal[0])
-				_paint(img,here+side*k,n,w-1,2,pal[2] if side>0 else pal[1])
-				_paint(img,here+side*k,n,1,1,pal[3])
-			if i<9:_paint(img,here-side*2,start+i,2,2,pal[4])
-
-
-static func _bake(zone:int,key:int)->Texture2D:
-	var img:=Image.create(40,40,false,Image.FORMAT_RGBA8)
-	var rng:=RandomNumberGenerator.new()
-	rng.seed=key*1009+zone*9181
-	var tone:Color=LEAF[zone]
-	var pearl:Color=GLOW[zone]
-	var pal:=[DARK,DARK.lerp(tone,.29),DARK.lerp(tone,.62),tone,pearl,pearl.lerp(Color("fffbd8"),.71)]
-	match zone:
-		1,4,12:
-			for i in 4:
-				var x:=6+i*8+rng.randi_range(-2,1)
-				_frond(img,rng,pal,x,4,rng.randi_range(9,28),rng.randi_range(-5,5))
-			for i in 10:
-				var x:=rng.randi_range(5,32)
-				var y:=rng.randi_range(1,8)
-				var w:=rng.randi_range(3,6)
-				_paint(img,x-w,y,w*2,4,pal[0])
-				_paint(img,x-w,y-1,w*2,3,pal[1])
-				_paint(img,x-w+2,y-1,w,1,pal[3])
-		2,3:
-			# A spiral fossil with the ridges growing farther apart.
-			var center:=Vector2(rng.randi_range(14,23),16)
-			for i in 188:
-				var a:float=i*.066
-				var v:=Vector2(cos(a),sin(a)*.85)
-				var p:Vector2=(center+v*(2.2+i*.054)).round()
-				_paint(img,p.x-1,p.y,4,4,pal[0])
-				_paint(img,p.x-1,p.y,3,2,pal[1])
-				_paint(img,p.x-1,p.y-1,2,1,pal[3] if i%12<3 else pal[2])
-			for i in 7:
-				var x:=rng.randi_range(4,28)
-				_paint(img,x,rng.randi_range(28,33),rng.randi_range(2,8),1,pal[1])
-		5,6,7,9:
-			for i in 3:
-				_frond(img,rng,pal,11+i*8,2,13+i*5,rng.randi_range(-4,4))
-			_rind(img,11,11+key*2,6+key,5,pal)
-			if key!=2:_rind(img,22,19+key,7,4,pal)
-			if key!=1:_rind(img,28,8+key*2,5,4,pal)
-		8,10,13,16:
-			for i in 6:
-				var x:=6+i*5
-				var held:=rng.randi_range(8,28)
-				var lean:=rng.randi_range(-4,4)
-				for j in held:
-					var u:=roundi(x+float(lean*j)/held)
-					var w:=maxi(1,mini(3,(held-j)/3))
-					_paint(img,u-w-1,j,w*2+2,1,pal[0])
-					_paint(img,u-w,j,w*2,1,pal[1])
-					_paint(img,u-w,j,w,1,pal[2] if j<held*.68 else pal[3])
-					if j>3 and j<held*.5:_paint(img,u-w,j,1,1,pal[4])
-					if j==held-2:_paint(img,u,j,2,1,pal[5])
-		11,15:
-			for i in 3:
-				var tip:=Vector2(12+7*i,3)
-				for j in 6:
-					var end:Vector2=tip+Vector2(rng.randi_range(-6,6),rng.randi_range(2,6))
-					_line(img,tip,end,5,pal[0])
-					_line(img,tip,end,3,pal[1])
-					_line(img,tip,end,1,pal[2] if j>3 else pal[3])
-					if j==1:_paint(img,end.x-1,end.y-1,2,2,pal[4])
-					tip=end
-		14:
-			for i in 3:
-				var x:=6+i*10
-				var y:=rng.randi_range(8,25)
-				_paint(img,x-1,0,5,y,pal[0])
-				_paint(img,x,0,3,y,pal[1])
-				_paint(img,x,0,1,y,pal[3])
-				_paint(img,x-3,y,9,5,pal[0])
-				_paint(img,x-2,y+1,7,1,pal[2])
-				_paint(img,x-1,y+2,4,1,pal[4 if i==1 else 1])
-	return ImageTexture.create_from_image(img)
+static func _bake(_zone:int,_key:int)->Texture2D:
+	return texture()
 
 
 static func motif(c:CanvasItem,b,at:Vector2,theme:int,district:int,t:float)->void:
@@ -208,15 +119,22 @@ static func motif(c:CanvasItem,b,at:Vector2,theme:int,district:int,t:float)->voi
 		if absi(hash(Vector3i(q.x,q.y,district+7499)))%100>=pick%100:return
 	var under:bool=b.below and not b.above
 	if under and zone in [1,4,12] and b.lower_growth>=0:return
-	var key:=Vector2i(zone,(n>>9)%4)
-	if not _stamps.has(key):_stamps[key]=_bake(zone,key.y)
-	var x:=1 if (n>>13)%2 else -1
-	var y:=-1 if under else 1
-	var flip:bool=not b.above and not b.below
-	if flip:y=1 if b.left else -1
-	var tint:=Color("dce7ffca") if b.above else Color("c5d7e4b0")
-	if zone in [2,3]:tint.a*=.64
-	c.draw_texture_rect(_stamps[key],Rect2(at,Vector2(x*20,y*20)),false,tint,flip)
+	var btex:=texture()
+	if btex==null:return
+	var side_x:=1.0 if (n>>13)%2 else -1.0
+	var side_y:=-1.0 if under else 1.0
+	var rot:=0.0
+	if not b.above and not b.below:
+		rot=PI*0.5 if b.left else -PI*0.5
+		side_y=1.0
+	var zone_tint:Color=LEAF[zone].lerp(GLOW[zone],.52).lerp(Color.WHITE,.22)
+	var alpha:=0.82 if b.above else 0.70
+	if zone in [2,3]:alpha*=0.64
+	var span:=18.0+float((n>>9)%4)*1.4
+	var center:=at+Vector2(10.0,10.0)
+	c.draw_set_transform(center,rot,Vector2(side_x,side_y))
+	c.draw_texture_rect(btex,Rect2(-span*0.5,-span*0.5,span,span),false,Color(zone_tint,alpha))
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	if zone in [5,6,7,9,10,11,14,15,16]:
 		var phase:=.5+.5*cos(t*1.6+n%37)
 		halo(c,at+Vector2(10,8),Vector2(19,15),GLOW[zone],.065+.056*phase)

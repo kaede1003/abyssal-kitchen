@@ -1367,10 +1367,11 @@ func _survey_pointer() -> void:
 			hover_foe = foe
 			return
 	var cell := tile_at(p)
-	var kind := cave.tile(cell.x, cell.y)
-	if kind != "air" and cell.y >= 0:
-		hover_cell = cell
-		surveying = cell != find_tile((p - actor).normalized())
+	if cell.y >= 0 and cave.solid(cell.x, cell.y):
+		var reach_cell := find_tile((p - actor).normalized())
+		if cell == reach_cell:
+			hover_cell = cell
+			surveying = false
 
 
 func find_tile(direction: Vector2) -> Vector2i:

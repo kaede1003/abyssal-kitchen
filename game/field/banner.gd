@@ -28,28 +28,31 @@ void vertex() {
 void fragment() {
 	vec4 paint = texture(TEXTURE, UV);
 	float raised = flags.g;
-	float density = flags.b > 0.5 ? 4.0 : 2.0;
+	float density = flags.b > 0.5 ? 2.0 : 1.5;
 	vec2 x = vec2(TEXTURE_PIXEL_SIZE.x * density, 0.0);
 	vec2 y = vec2(0.0, TEXTURE_PIXEL_SIZE.y * density);
-	float hi = max(texture(TEXTURE, UV + x).a, texture(TEXTURE, UV + y).a);
-	float lo = max(texture(TEXTURE, UV - x).a, texture(TEXTURE, UV - y).a);
-	hi = max(hi, texture(TEXTURE, UV + 0.68 * (x + y)).a);
-	lo = max(lo, texture(TEXTURE, UV - 0.68 * (x + y)).a);
-	float edge = smoothstep(0.2, 0.8, max(hi, lo));
+	float hi = max(texture(TEXTURE, UV - x).a, texture(TEXTURE, UV - y).a);
+	hi = max(hi, texture(TEXTURE, UV - 0.71 * (x + y)).a);
+	hi = max(hi, texture(TEXTURE, UV + 0.71 * (x - y)).a);
+	float lo = max(texture(TEXTURE, UV + x).a, texture(TEXTURE, UV + y).a);
+	lo = max(lo, texture(TEXTURE, UV + 0.71 * (x + y)).a);
+	lo = max(lo, texture(TEXTURE, UV - 0.71 * (x - y)).a);
+	float edge = smoothstep(0.22, 0.78, max(hi, lo));
 	vec3 enamel = paint.rgb;
 	vec3 seam;
 	if (flags.r > 0.5) {
-		seam = mix(vec3(0.79,0.41,0.13), vec3(1.0,0.86,0.41), hi);
-		seam = mix(seam, vec3(1.0,0.96,0.76), raised * 0.64);
-		enamel *= 1.0 + raised * 0.13;
+		seam = mix(vec3(0.75, 0.42, 0.13), vec3(1.0, 0.90, 0.52), hi);
+		seam = mix(seam, vec3(1.0, 0.97, 0.82), raised * 0.62);
+		enamel = clamp(enamel * (1.03 + raised * 0.14), 0.0, 1.0);
 	} else {
-		float luma = dot(enamel, vec3(0.27,0.61,0.12));
-		seam = mix(vec3(0.05,0.09,0.16), vec3(0.23,0.31,0.42), hi);
-		enamel = mix(vec3(0.063,0.115,0.18), vec3(0.39,0.475,0.566), luma);
-		enamel *= 1.0 + 0.48 * raised;
-		seam += raised * vec3(0.25,0.29,0.32);
+		float luma = pow(clamp(dot(enamel, vec3(0.29, 0.59, 0.12)), 0.0, 1.0), 0.86);
+		seam = mix(vec3(0.11, 0.18, 0.29), vec3(0.48, 0.60, 0.76), hi);
+		enamel = mix(vec3(0.13, 0.20, 0.32), vec3(0.58, 0.69, 0.82), luma);
+		enamel += vec3(0.06, 0.09, 0.14) * clamp(hi - lo, -1.0, 1.0) * 0.6;
+		enamel *= 1.0 + 0.38 * raised;
+		seam += raised * vec3(0.24, 0.30, 0.36);
 	}
-	COLOR = vec4(mix(seam,enamel,paint.a), max(paint.a,edge));
+	COLOR = vec4(mix(seam, enamel, paint.a), max(paint.a, edge));
 }
 """
 
@@ -96,6 +99,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	pin_layer = UI.layer(self)
+	pin_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	pin_layer.material = _finish()
 	pin_layer.draw.connect(_pins)
 	star_layer = UI.layer(self)
@@ -169,17 +173,17 @@ func _process(dt: float) -> void:
 
 func _pins() -> void:
 	for i in medals.size():
-		var stamp := Artwork.texture(medals[i].icon)
+		var stamp := Artwork.medal_texture(medals[i].icon, medals[i].id)
 		if stamp == null:
 			continue
-		var large := stamp.get_width() > 64
+		var hi_res := stamp.get_width() >= 96
 		var hot := i == hovered
-		var span := Vector2(48,42) if large else Vector2(48,48)
+		var span := Vector2(50, 50) if hi_res else Vector2(48, 48)
 		if hot:
-			span += Vector2(4,4)
+			span += Vector2(5, 5)
 		var origin := center(i) - span * .5 - Vector2(0, 3 if hot else 0)
-		# Three binary channels select gold, focus and native source density.
-		var mode := Color(float(complete[i]), 1.0 if hot else 0.0, 1.0 if large else 0.0)
+		# Three binary channels select gold, focus and 128px commercial rim density.
+		var mode := Color(float(complete[i]), 1.0 if hot else 0.0, 1.0 if hi_res else 0.0)
 		pin_layer.draw_texture_rect(stamp, Rect2(origin, span), false, mode)
 
 

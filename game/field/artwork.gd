@@ -149,3 +149,69 @@ static func portrait(id:String)->Texture2D:
 		_portrait_cache[id]=ImageTexture.create_from_image(image)
 		return _portrait_cache[id]
 	return texture(id)
+
+
+const MEDAL_ATLAS_PATH := "res://game/art/v38/medals/medals_v38_atlas.png"
+const MEDAL_ATLAS_COLS := 16
+const MEDAL_ATLAS_TILE := 128
+const MEDAL_ICON_SLOTS := {
+	"C005": 0, "P001": 1, "A001": 2, "K001": 3, "C015": 4, "P011": 5, "A003": 6, "K002": 7,
+	"C025": 8, "P021": 9, "A005": 10, "K003": 11, "C035": 12, "P031": 13, "A007": 14, "K004": 15,
+	"C045": 16, "P041": 17, "A009": 18, "K005": 19, "C055": 20, "P051": 21, "A011": 22, "K006": 23,
+	"C065": 24, "P061": 25, "A013": 26, "K007": 27, "C075": 28, "P071": 29, "A015": 30, "K008": 31,
+	"C085": 32, "P081": 33, "A017": 34, "K009": 35, "C095": 36, "P091": 37, "A019": 38, "K010": 39,
+	"C105": 40, "P101": 41, "A021": 42, "K011": 43, "C115": 44, "P111": 45, "A023": 46, "K012": 47,
+	"C125": 48, "P121": 49, "A025": 50, "K013": 51, "C135": 52, "P132": 53, "A027": 54, "K014": 55,
+	"C145": 56, "P141": 57, "A029": 58, "K015": 59, "C155": 60, "P151": 61, "A031": 62, "K016": 63,
+	"C001": 64, "C031": 65, "D067": 66, "C068": 67, "C160": 68, "P002": 69, "P034": 70, "P050": 71,
+	"D073": 72, "P142": 73, "P015": 74, "P133": 75, "P135": 76, "P147": 77, "X006": 78, "X014": 79,
+	"X004": 80, "X016": 81, "W002": 82, "W003": 83, "W004": 84, "W005": 85, "W006": 86, "W007": 87,
+	"W008": 88, "A012": 89, "A018": 90, "A020": 91, "A032": 92, "O028": 93, "O041": 94, "D096": 95,
+}
+static var _medal_atlas: Texture2D = null
+static var _medal_cache: Dictionary = {}
+
+
+static func _load_medal_atlas() -> Texture2D:
+	if _medal_atlas != null:
+		return _medal_atlas
+	if ResourceLoader.exists(MEDAL_ATLAS_PATH):
+		var res := ResourceLoader.load(MEDAL_ATLAS_PATH)
+		if res is Texture2D:
+			_medal_atlas = res
+			return _medal_atlas
+	var img := Image.new()
+	var abs_path := ProjectSettings.globalize_path(MEDAL_ATLAS_PATH)
+	if img.load(abs_path) == OK and not img.is_empty():
+		img.generate_mipmaps()
+		_medal_atlas = ImageTexture.create_from_image(img)
+	return _medal_atlas
+
+
+static func medal_texture(icon_id: String, medal_id: String = "") -> Texture2D:
+	var cache_key := icon_id if not icon_id.is_empty() else medal_id
+	if _medal_cache.has(cache_key):
+		return _medal_cache[cache_key]
+	var slot := -1
+	if MEDAL_ICON_SLOTS.has(icon_id):
+		slot = int(MEDAL_ICON_SLOTS[icon_id])
+	elif medal_id.length() == 4 and medal_id[0] == "M":
+		var idx := int(medal_id.substr(1)) - 1
+		if idx >= 0 and idx < 96 and "M%03d" % (idx + 1) == medal_id:
+			slot = idx
+	if slot >= 0:
+		var sheet := _load_medal_atlas()
+		if sheet != null:
+			var tex := AtlasTexture.new()
+			tex.atlas = sheet
+			tex.region = Rect2(
+				(slot % MEDAL_ATLAS_COLS) * MEDAL_ATLAS_TILE,
+				(slot / MEDAL_ATLAS_COLS) * MEDAL_ATLAS_TILE,
+				MEDAL_ATLAS_TILE,
+				MEDAL_ATLAS_TILE
+			)
+			tex.filter_clip = true
+			_medal_cache[cache_key] = tex
+			return tex
+	return texture(icon_id)
+

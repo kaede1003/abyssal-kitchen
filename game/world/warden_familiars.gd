@@ -11,23 +11,10 @@ const INK := Color("170d2d")
 const LIGHT := Color("fff5c5")
 const WARN := Color("ff714c")
 const JADE := Color("6bffdb")
-# White eye facets and the brass rim remain readable against magic effects.
-const LANTERN := [
-	".....00..00.....", "....03200230....", "...0034334300...", "..023445533320..",
-	"..034553001130..", ".02333504540020.", ".02122045452020.", ".01221044542010.",
-	"..0211003300110.", "..010225522010..", "...0100330010...", "....0..00..0...."]
-const CARAPACE := [
-	"......0000......", "....00344300....", "...03455443300..", "..0244322333420.",
-	".02332100000320.", "0023210044500100", "0132110244421020", ".021102335332010",
-	"..0121012221000.", "...0100334300...", "....0.021120....", ".......0000....."]
-const SIPHON := [
-	".....000000.....", "...0034554300...", "..023445544320..", ".02343333333420.",
-	"0023322200002200", "0322210005540100", ".011100124540010", "..0002300330000.",
-	"...0123333210...", "...0100231000...", "..00..0230..00..", ".......00......."]
-const SHARD := [
-	".......00.......", "......0450......", "....00354300....", "...0233443420...",
-	"..044220000330..", ".02321045450330.", ".01210044540120.", "..021200330010..",
-	"...0123443320...", "....00144200....", "......0220......", ".......00......."]
+const TEX_LANTERN := "res://game/art/v38/vfx/familiar_lantern.png"
+const TEX_CARAPACE := "res://game/art/v38/vfx/familiar_carapace.png"
+const TEX_SIPHON := "res://game/art/v38/vfx/familiar_siphon.png"
+const TEX_SHARD := "res://game/art/v38/vfx/familiar_shard.png"
 static var _cache := {}
 
 
@@ -37,26 +24,11 @@ static func tint(no: int) -> Color:
 
 static func _body(no: int) -> Texture2D:
 	if _cache.has(no): return _cache[no]
-	var source := LANTERN
-	if no in RUSH: source = CARAPACE
-	elif no in [7,12,15]: source = SIPHON
-	elif no in [5,8,11]: source = SHARD
-	var hue := tint(no)
-	var colors := [INK, INK.lerp(hue,.25), INK.lerp(hue,.55), hue, Color("ffab47"), LIGHT]
-	var tex := Image.create(32,24,false,Image.FORMAT_RGBA8)
-	for y in source.size():
-		var row: String = source[y]
-		for x in row.length():
-			if row[x] == ".": continue
-			var value := int(row[x])
-			var shade: Color = colors[value]
-			var bevel := 0. if value == 0 else .18
-			tex.set_pixel(2*x,2*y,shade.lightened(bevel))
-			tex.set_pixel(2*x+1,2*y,shade)
-			tex.set_pixel(2*x,2*y+1,shade)
-			tex.set_pixel(2*x+1,2*y+1,shade.darkened(bevel))
-	tex.fix_alpha_edges()
-	_cache[no] = ImageTexture.create_from_image(tex)
+	var path := TEX_LANTERN
+	if no in RUSH: path = TEX_CARAPACE
+	elif no in [7,12,15]: path = TEX_SIPHON
+	elif no in [5,8,11]: path = TEX_SHARD
+	_cache[no] = Art.tex(path)
 	return _cache[no]
 
 
@@ -232,9 +204,12 @@ static func _creature(c: CanvasItem, m: Dictionary, p: Vector2, t: float) -> voi
 			_part(c,no,p+Vector2(6.*side,-2.),.88,side*(.52+.24*beat),side)
 		_part(c,no,p+Vector2.UP*4.,.83,.15*beat)
 	# The same bright, aimable eye remains visible through wing closure.
-	c.draw_set_transform(p,.09*beat*s,Vector2(s,1)*.5)
-	c.draw_texture(_body(no),Vector2(-16,-12))
-	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+	var body_tex := _body(no)
+	if body_tex != null:
+		var body_tint := LIGHT if m.hurt > .02 else tone.lerp(Color.WHITE, .42)
+		c.draw_set_transform(p, .09 * beat * s, Vector2(s, 1.0))
+		c.draw_texture_rect(body_tex, Rect2(-10.5, -8.0, 21.0, 16.0), false, body_tint)
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	var eye := p + Vector2(s*2.,0.)
 	if prep or strike:
 		Art.halo(c,eye,6.+5.*glow,WARN,.68)

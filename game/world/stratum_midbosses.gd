@@ -344,7 +344,7 @@ func _s1_light_root_active(dive, m: Dictionary) -> bool:
 		var dp: Vector2 = dive.center_of(dive.drill_cell)
 		if dp.distance_squared_to(m.p) <= 68.0 * 68.0:
 			return true
-	if dive.surveying and dive.actor.distance_squared_to(m.p) <= 125.0 * 125.0:
+	if dive.field_kit != null and dive.field_kit.lamp > 0 and dive.actor.distance_squared_to(m.p) <= 125.0 * 125.0:
 		return true
 	if _world_mech_flag(Game.s.world, ["light_root", "s1_light"]):
 		return true

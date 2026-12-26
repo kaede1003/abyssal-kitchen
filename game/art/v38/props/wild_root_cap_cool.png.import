@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bx0tw4ys0nh5d"
-path="res://.godot/imported/mark.svg-feb41f76480ecc54546d22674ef53963.ctex"
+uid="uid://c8o5n81byjsep"
+path="res://.godot/imported/wild_root_cap_cool.png-b248742dbc659c82a0cad2c4ab55afc9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://game/assets/mark.svg"
-dest_files=["res://.godot/imported/mark.svg-feb41f76480ecc54546d22674ef53963.ctex"]
+source_file="res://game/art/v38/props/wild_root_cap_cool.png"
+dest_files=["res://.godot/imported/wild_root_cap_cool.png-b248742dbc659c82a0cad2c4ab55afc9.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

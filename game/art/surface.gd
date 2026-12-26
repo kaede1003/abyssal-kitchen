@@ -52,6 +52,7 @@ var squash_kind := 0 # 1 = takeoff stretch, -1 = landing squash
 var nearby: Dictionary = {}
 var visitors_mgr: Dictionary = {}
 var talking_uid := ""
+var camp_dummies = null
 var transit: Mooring
 var pending_direction := 0
 var worker_site := 0
@@ -64,6 +65,28 @@ var _prev_px := 0.0
 var _has_prev_px := false
 var _prev_step_half := -1
 var _rain_amt := -1.0
+
+const VITRINE_BACK_PATH := "res://game/art/v38/props/camp_vitrine_back.png"
+const VITRINE_GLASS_PATH := "res://game/art/v38/props/camp_vitrine_glass.png"
+static var _opt_tex_cache: Dictionary = {}
+
+
+static func _load_optional_tex(path: String) -> Texture2D:
+	if _opt_tex_cache.has(path):
+		return _opt_tex_cache[path]
+	var loaded: Texture2D = null
+	if ResourceLoader.exists(path, "Texture2D") and (OS.has_feature("standalone") or FileAccess.file_exists(path + ".import")):
+		var res = load(path)
+		if res is Texture2D:
+			loaded = res
+	if loaded == null:
+		var abs_path := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			var img := Image.load_from_file(abs_path)
+			if img != null and not img.is_empty():
+				loaded = ImageTexture.create_from_image(img)
+	_opt_tex_cache[path] = loaded
+	return loaded
 
 
 func _ready() -> void:
@@ -581,11 +604,15 @@ func _draw() -> void:
 	# 2. Arcing Sun, Crescent Moon, Stars, Dawn/Sunset horizon glow, and drifting Cloud Banks
 	_draw_camp_celestials(sky, biome, weather_lvl, anim_t)
 	_draw_sky_clouds(sky, weather_lvl, anim_t)
-	# 3. Ground apron, Starliner Diner, Visitors, Chef, and footstep dust
+	# 3. Ground apron, Starliner Diner, Training Dummies, Visitors, Chef, combat VFX, and footstep dust
 	_draw_apron_ground(seed_id, biome)
 	_draw_ship_and_pad(seed_id, biome)
+	if camp_dummies != null:
+		camp_dummies.draw_dummies(self, dusk, anim_t)
 	_draw_visitors(surf, seed_id)
 	_draw_player(surf, seed_id)
+	if camp_dummies != null:
+		camp_dummies.draw_vfx(self)
 	_draw_dust(seed_id)
 	_draw_ambient_motes()
 	# 4. Foreground planetary Weather VFX (slanted rain + pad splashes, snow, sandstorm, lightning, spores, embers)
@@ -840,8 +867,23 @@ func _draw_player(surf: Dictionary, seed_id: int) -> void:
 		pose = "walk"
 		clip_phase = _walk_phase
 	var tool := "none"
-	# Pass world position directly to Cast.chef (Robot.draw sets its own canvas matrix!)
-	Cast.chef(self, Vector2(px, py - jump_y), t, facing, pose, tool, CHEF_SCALE, 0.0, clip_phase)
+	var aim_rad := 0.0
+	var swing_u := -1.0
+	if camp_dummies != null:
+		var ov: Dictionary = camp_dummies.chef_pose_override()
+		if bool(ov.get("active", false)):
+			tool = str(ov.get("weapon", "blade"))
+			aim_rad = float(ov.get("aim", 0.0))
+			swing_u = float(ov.get("swing", -1.0))
+			if str(ov.get("action", "")) == "shoot":
+				pose = "shoot"
+			elif pose == "idle":
+				pose = "aim"
+	# Pass world position directly to Cast.Robot.draw (Robot.draw sets its own canvas matrix!)
+	if tool != "none":
+		Cast.Robot.draw(self, Vector2(px, py - jump_y), t, facing, pose, tool, CHEF_SCALE, aim_rad, Cast.Robot.current_look(self), swing_u, clip_phase)
+	else:
+		Cast.chef(self, Vector2(px, py - jump_y), t, facing, pose, tool, CHEF_SCALE, 0.0, clip_phase)
 
 
 func _draw_dust(seed_id: int) -> void:
@@ -872,6 +914,17 @@ func _showcase(id: String, p: Vector2) -> void:
 	draw_set_transform(p + Vector2(0.0, 0.4), 0.0, Vector2(1.0, 0.22))
 	draw_circle(Vector2.ZERO, 17.5, Color("070c1878"), true, -1, true)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+	var v_back := _load_optional_tex(VITRINE_BACK_PATH)
+	var v_glass := _load_optional_tex(VITRINE_GLASS_PATH)
+	if v_back != null and v_glass != null:
+		var vh := 38.0
+		var vw := minf(36.0, vh * (float(v_back.get_width()) / maxf(1.0, float(v_back.get_height()))))
+		var vrect := Rect2(p.x - vw * 0.5, p.y - vh + 0.5, vw, vh)
+		draw_texture_rect(v_back, vrect, false)
+		_draw_soft_glow(p - Vector2(0.0, vh * 0.54), 15.0, Color("ffd994"), 0.22 + 0.14 * dusk)
+		draw_texture_rect(texture, Rect2(p - Vector2(10.5, vh * 0.54 + 10.5), Vector2(21.0, 21.0)), false)
+		draw_texture_rect(v_glass, vrect, false)
+		return
 	# Dark-outlined riveted gunmetal pedestal & warm brass vitrine frame
 	draw_rect(Rect2(p - Vector2(16, 4), Vector2(32, 4)), Color("1d171c"))
 	draw_rect(Rect2(p - Vector2(15, 3), Vector2(30, 2)), Color("4a4a52"))

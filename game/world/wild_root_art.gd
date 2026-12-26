@@ -11,53 +11,18 @@ const WARM:=Color("ffbd57")
 const RUST:=Color("a0523d")
 const ROSE:=Color("ff6057")
 const PEARL:=Color("fff8ce")
-const SPOTS:=[
-	"............#####............",
-	".........###WWWWL###.........",
-	".......##WWLLLLLLLLM##.......",
-	"......#WWLLLLLwwWMMMMM#......",
-	".....#WLLLMMMwwwWMMMMMD#.....",
-	"....#WLLMMMLLMWWMMMMDDDD#....",
-	"...#WLLwwMMMLMMMMMwwWMMMD#...",
-	"..#LLMwwwWMMMMMMMwwwwWMMDD#..",
-	".#LLMMMWWMMMMwwMMMWWMMDDDDD#.",
-	".#LMMDDDMMDMWWMDDDDDMDDDddD#.",
-	"#LMMMddddDDDDDDDDddddddddddD#",
-	"#MddWWLLLLLLLLLLLLLLLLLWWWdD#",
-	"#LLWwWPPPPPPPwwPPPPPPPPWwWLL#",
-	".#PbbgGPbbgGPbbbgGbbgGbbbgP#.",
-	"..#bGggGPbggGPbggGGPbgGggb#..",
-	"...##bbbGgggGPgggGGggbbb##...",
-	".....###bbbgGWWGggbbb###.....",
-	"........###bbwwbbb###........",
-	"..........#GwwWGb#...........",
-	".........#GwwWGGb#...........",
-	"........#bGwwWWGGb#..........",
-	"........#bgGWWWWGgb#.........",
-	".......#bggGGWWGGgb#.........",
-	".....##bgGgGWWGGgGbb##.......",
-	"....#bbgGGWWGGgGbbggbb#......",
-	".....#################......."]
-static var _textures:Dictionary={}
+const TEX_ROOT_PATH:="res://game/art/v38/props/wild_root.png"
+const TEX_CAP_COOL_PATH:="res://game/art/v38/props/wild_root_cap_cool.png"
+const TEX_CAP_WARM_PATH:="res://game/art/v38/props/wild_root_cap_warm.png"
+const TEX_BLOOM_PATH:="res://game/art/v38/props/cavern_bloom.png"
+
+
+static func texture()->Texture2D:
+	return Ink._tex(TEX_ROOT_PATH)
 
 
 static func _cap_texture(warm:bool)->Texture2D:
-	if _textures.has(warm):return _textures[warm]
-	var ramp:={
-		"#":EDGE,"w":PEARL,"W":Color("ffe3a4"),
-		"L":Color("ffbf61") if warm else Color("89ffd2"),
-		"M":Color("f27942") if warm else Color("3fc4ac"),
-		"D":Color("bc4340") if warm else Color("237688"),
-		"d":Color("76284a") if warm else Color("254162"),
-		"P":Color("ff9b62") if warm else Color("73dff6"),
-		"G":Color("efb977"),"g":Color("b06b59"),"b":Color("67334c")}
-	var image:=Image.create(29,SPOTS.size(),false,Image.FORMAT_RGBA8)
-	for j in SPOTS.size():
-		var row:String=SPOTS[j]
-		for i in row.length():
-			if row[i]!=".":image.set_pixel(i,j,ramp[row[i]])
-	_textures[warm]=ImageTexture.create_from_image(image)
-	return _textures[warm]
+	return Ink._tex(TEX_CAP_WARM_PATH if warm else TEX_CAP_COOL_PATH)
 
 
 static func _pip(c:CanvasItem,p:Vector2,color:Color)->void:
@@ -149,10 +114,17 @@ static func _bud(c:CanvasItem,p:Vector2,t:float,col:Color)->void:
 	_leaf(c,p+Vector2(1,6),1,LEAF)
 	_leaf(c,p+Vector2(-1,4),-1,MINT.darkened(.21))
 	Ink._halo(c,q,col,17.)
-	for i in 5:
-		var pos:=q+Vector2.from_angle(TAU*i/5.-t*.55)*3.8
-		_pip(c,pos.round(),col.darkened(.17*(i%2)))
-	_pip(c,q,PEARL)
+	var btex:=Ink._tex(TEX_BLOOM_PATH)
+	if btex!=null:
+		var bs:=13.5+1.2*sin(t*4.0)
+		c.draw_set_transform(q,sin(t*2.4)*0.12,Vector2.ONE)
+		c.draw_texture_rect(btex,Rect2(-bs*0.5,-bs*0.5,bs,bs),false,col.lerp(PEARL,.32))
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
+	else:
+		for i in 5:
+			var pos:=q+Vector2.from_angle(TAU*i/5.-t*.55)*3.8
+			_pip(c,pos.round(),col.darkened(.17*(i%2)))
+		_pip(c,q,PEARL)
 	Ink._spark(c,q+Vector2(sin(t*2.)*3.,-10.-cos(t*2.)),col)
 
 
@@ -206,24 +178,18 @@ static func _root_plinth(c:CanvasItem,ground:Vector2,t:float,span_w:float,hangin
 		var w:=maxf(span_w,h*float(tex.get_width())/maxf(1.,float(tex.get_height())))
 		var top_y:=g.y-2.-h*.45
 		c.draw_texture_rect(tex,Rect2(roundf(g.x-w*.5),roundf(top_y),roundf(w),roundf(h)),false,Color(.84,.98,.85))
+	var rtex:=texture()
+	if rtex!=null:
+		var rw:=maxf(span_w*1.28,26.0)
+		var rh:=rw*(0.88 if hanging else 0.62)
+		var ry:=g.y-(rh*0.36 if hanging else rh*0.48)
+		c.draw_texture_rect(rtex,Rect2(roundf(g.x-rw*0.5),roundf(ry),roundf(rw),roundf(rh)),false,Color.WHITE)
 	var half:=maxi(6,roundi(span_w*.46))
 	if hanging:
-		# Thick mossy stone-and-root hanging island cradle so mushrooms never float if mined beneath.
-		for k in range(-half,half+1,2):
-			var u:=absf(float(k))/maxf(1.,float(half))
-			var drop:=roundf(4.+9.*pow(maxf(0.,1.-u*u),1.2)+1.4*cos(float(k)*.38))
-			var col_x:=g.x+float(k)
-			Ink._dot(c,Vector2(col_x,g.y+3.+drop*.5),Vector2(3.,drop+2.),EDGE)
-			Ink._dot(c,Vector2(col_x,g.y+2.+drop*.5),Vector2(2.,drop),BARK if absi(k)%4==0 else Color("315856"))
-			if absi(k)%6==2:Ink._dot(c,Vector2(col_x,g.y+2.+drop),Vector2(1.4,2.),MINT.darkened(.2))
 		_vine(c,g+Vector2(-half*.55,9.),12,t)
 		_vine(c,g+Vector2(half*.45,10.),14,t+1.7)
-	# Mossy bark collar and clinging leaves seamlessly anchoring stems to the stone bed.
-	c.draw_line(g+Vector2(-half,1),g+Vector2(half,1),EDGE,4.2)
-	c.draw_line(g+Vector2(-half,1),g+Vector2(half,1),BARK,2.6)
-	c.draw_line(g+Vector2(-half+2,0),g+Vector2(half-2,0),LEAF,1.6)
-	_leaf(c,g+Vector2(-half+2,0),-1,LEAF)
-	_leaf(c,g+Vector2(half-2,0),1,MINT.darkened(.18))
+	# Subtle mossy bark collar seamlessly anchoring stems to the root cradle.
+	c.draw_line(g+Vector2(-half+2,0),g+Vector2(half-2,0),LEAF,1.4)
 
 
 static func _shoots(v,d,c:CanvasItem,cam:Vector2,t:float)->void:

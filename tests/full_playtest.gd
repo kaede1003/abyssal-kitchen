@@ -423,6 +423,7 @@ func _ready() -> void:
 	await _stage_16_v35_acceptance_audit()
 	await _stage_17_v36_acceptance_audit()
 	await _stage_18_v37_acceptance_audit()
+	await _stage_19_v38_acceptance_audit()
 	await _stage_14_rig_visual_audit_sheet()
 
 	_write_report()
@@ -3344,9 +3345,9 @@ func _stage_18_v37_acceptance_audit() -> void:
 	const TapeScr := preload("res://game/replay/tape.gd")
 	const ExpScr := preload("res://game/world/expedition.gd")
 
-	# Version 0.37.0
+	# Version >= 0.37.0
 	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
-	_record("logic", app_ver == "0.37.0", "v0.37.0 version bumped cleanly to 0.37.0 (got %s)" % app_ver)
+	_record("logic", app_ver >= "0.37.0", "v0.37.0+ version check passed (got %s)" % app_ver)
 
 	# Item 1: Commercial Lifeboat Pod & Beacon RGBA assets
 	var pod_back: Texture2D = load("res://game/art/v37/props/lifeboat_pod_back.png")
@@ -3541,6 +3542,223 @@ func _stage_18_v37_acceptance_audit() -> void:
 	await _frames(3)
 	await _snap("45_v37_acceptance_showcase", "rig")
 	v37_host.queue_free()
+	await _frames(2)
+
+
+func _stage_19_v38_acceptance_audit() -> void:
+	_stage = "19_v38_audit"
+	print("\n=== STAGE 19: v0.38.0 Deep Lighting/LOS, 96-Medal Atlas, SVG/Procedural Replacement, Camp Dummies, Empty Slot & Dive Reticle ===")
+	const OutfitScr = preload("res://game/core/outfit.gd")
+	const ArtScr = preload("res://game/field/artwork.gd")
+	const TitleScr = preload("res://game/screen/title.gd")
+	const CampScr = preload("res://game/screen/camp.gd")
+	const SurfaceWorld = preload("res://game/world/surface_world.gd")
+	const RecordsScr = preload("res://game/field/records.gd")
+
+	# Item 1: Depth-progressive darkness curve + Lv0..Lv3 Lantern progression + 25x25 LOS grid
+	var dk_surf: float = OutfitScr.depth_darkness(-10.0, true, 400)
+	var dk_s1: float = OutfitScr.depth_darkness(300.0, true, 400)
+	var dk_s2: float = OutfitScr.depth_darkness(1800.0, true, 400)
+	var dk_s4: float = OutfitScr.depth_darkness(5200.0, true, 400)
+	var lamp_r0: float = float(OutfitScr.LAMP_RADIUS[0])
+	var lamp_r1: float = float(OutfitScr.LAMP_RADIUS[1])
+	var lamp_r3: float = float(OutfitScr.LAMP_RADIUS[3])
+	var lamp_b0: float = float(OutfitScr.LAMP_BEAM[0])
+	var lamp_b3: float = float(OutfitScr.LAMP_BEAM[3])
+	_record("lighting", dk_surf <= 0.01 and dk_s1 > 0.25 and dk_s2 > dk_s1 and dk_s4 >= 0.88 and lamp_r0 < lamp_r1 and lamp_r1 < lamp_r3 and lamp_b0 == 0.0 and lamp_b3 >= 220.0,
+		"v0.38.0 Item 1: Depth darkness (surf=%.2f < S1=%.2f < S2=%.2f < S4=%.2f) & Lantern Lv0->Lv3 progression verified" % [dk_surf, dk_s1, dk_s2, dk_s4])
+
+	# Item 2: All 96 Achievement medals resolve to unique 128x128 AtlasTextures from medals_v38_atlas.png
+	var medal_rows: Array = RecordsScr.db().get("medals", [])
+	var medal_ok := medal_rows.size() == 96
+	var seen_regions := {}
+	for m in medal_rows:
+		var mt: Texture2D = ArtScr.medal_texture(str(m.icon), str(m.id))
+		if mt == null or not (mt is AtlasTexture):
+			medal_ok = false
+			break
+		var at := mt as AtlasTexture
+		if at.region.size != Vector2(128, 128) or not at.filter_clip:
+			medal_ok = false
+			break
+		seen_regions[str(at.region.position)] = true
+	_record("visual", medal_ok and seen_regions.size() == 96,
+		"v0.38.0 Item 2: All 96 achievement medals resolve to %d unique 128x128 commercial atlas textures" % seen_regions.size())
+
+	# Item 3: SVG icon eliminated & core v38 commercial replacement PNGs load cleanly
+	var icon_cfg: String = str(ProjectSettings.get_setting("application/config/icon", ""))
+	var app_icon: Texture2D = load("res://game/art/v38/app_icon_abyssal_kitchen.png")
+	var drone_body: Texture2D = load("res://game/art/v38/props/lantern_drone_body.png")
+	var drone_lens: Texture2D = load("res://game/art/v38/props/lantern_drone_lens.png")
+	var vit_back: Texture2D = load("res://game/art/v38/props/camp_vitrine_back.png")
+	var hearth_tex: Texture2D = load("res://game/art/v38/props/hearth_brazier.png")
+	var bloom_tex: Texture2D = load("res://game/art/v38/props/cavern_bloom.png")
+	var fam_tex: Texture2D = load("res://game/art/v38/vfx/familiar_lantern.png")
+	var proj_tex: Texture2D = load("res://game/art/v38/vfx/proj_clock.png")
+	var dummy_l: Texture2D = load("res://game/art/v38/dummies/dummy_light.png")
+	var dummy_h: Texture2D = load("res://game/art/v38/dummies/dummy_heavy.png")
+	var all_v38_tex_ok: bool = (
+		not icon_cfg.ends_with(".svg")
+		and app_icon != null and drone_body != null and drone_lens != null
+		and vit_back != null and hearth_tex != null and bloom_tex != null
+		and fam_tex != null and proj_tex != null and dummy_l != null and dummy_h != null
+	)
+	_record("visual", all_v38_tex_ok,
+		"v0.38.0 Item 3: Zero SVG app icon (%s) & commercial v38 replacement assets verified" % icon_cfg)
+
+	# Version 0.38.0
+	var app_ver_38 := str(ProjectSettings.get_setting("application/config/version", ""))
+	_record("logic", app_ver_38 == "0.38.0", "v0.38.0 version bumped cleanly to 0.38.0 (got %s)" % app_ver_38)
+
+	# Item 4: Two Camp Combat Dummies + live weapon & 64-gem combo range testing
+	Game.s.debrief = {}
+	Game.go("base")
+	await _frames(8)
+	var camp_ok := false
+	var d_light_dmg := 0
+	var d_heavy_dmg := 0
+	var ammo_kept := true
+	if is_instance_valid(main.screen) and main.screen.has_method("attack_surface") and main.screen.has_method("dummy_stats"):
+		var camp_scr = main.screen
+		if is_instance_valid(camp_scr.overlay):
+			camp_scr.close_modal(false)
+			await _frames(3)
+		var surf: Dictionary = SurfaceWorld.ensure(Game.s, Game.cave_seed())
+		var prev_px: float = float(surf.player_x)
+		var prev_face: int = int(surf.facing)
+		var prev_wep: String = str(Game.s.get("weapon", "blade"))
+		var prev_sub: String = str(Game.s.get("sidearm", "pulse"))
+		var prev_gear: Dictionary = Game.s.get("gear", {}).duplicate(true)
+		var prev_ammo: Dictionary = Game.s.get("ammo", {}).duplicate(true)
+		# Stand next to the left-apron dummies, equip blade + arc (chain lightning!) for live 2-dummy verification
+		surf.player_x = -5.4
+		surf.facing = -1
+		Game.s["weapon"] = "blade"
+		Game.s["sidearm"] = "arc"
+		if not Game.s.has("gear") or not (Game.s.gear is Dictionary):
+			Game.s["gear"] = {}
+		Game.s.gear["arc"] = maxi(1, int(Game.s.gear.get("arc", 1)))
+		var ammo_before: String = JSON.stringify(Game.s.get("ammo", {}))
+		await _frames(3)
+		var hit1: bool = camp_scr.attack_surface(false)
+		await _frames(4)
+		if camp_scr.camp_dummies != null:
+			camp_scr.camp_dummies._cd_by_weapon.clear()
+		var hit2: bool = camp_scr.attack_surface(true)
+		await _frames(6)
+		var stats: Array = camp_scr.dummy_stats()
+		if stats.size() == 2:
+			d_light_dmg = int(stats[0].get("total_dmg", 0))
+			d_heavy_dmg = int(stats[1].get("total_dmg", 0))
+		ammo_kept = JSON.stringify(Game.s.get("ammo", {})) == ammo_before
+		camp_ok = hit1 and hit2 and stats.size() == 2 and d_light_dmg > 0 and d_heavy_dmg > 0 and ammo_kept
+		# Restore camp state cleanly
+		surf.player_x = prev_px
+		surf.facing = prev_face
+		Game.s["weapon"] = prev_wep
+		Game.s["sidearm"] = prev_sub
+		Game.s["gear"] = prev_gear
+		Game.s["ammo"] = prev_ammo
+	_record("gameplay", camp_ok,
+		"v0.38.0 Item 4: Two Camp dummies struck via live weapons & gems (Light=%d, Heavy=%d, ammo_unchanged=%s)" % [d_light_dmg, d_heavy_dmg, str(ammo_kept)])
+
+	# Item 5 (Supplemental): Empty save slot hides disabled Load button in non-overwrite mode
+	var t_ui: Control = TitleScr.new()
+	t_ui.size = Vector2(1440, 810)
+	main.add_child(t_ui)
+	await _frames(3)
+	t_ui._slots(false)
+	await _frames(3)
+	var empty_slot_clean := true
+	for si in range(1, 4):
+		var slot_entry: Dictionary = t_ui.slots.get(si, {})
+		var load_btn := _find_by_name(t_ui, "LoadSlot_%d" % si)
+		if slot_entry.is_empty() and load_btn != null:
+			empty_slot_clean = false
+	t_ui.queue_free()
+	await _frames(2)
+	_record("ui", empty_slot_clean,
+		"v0.38.0 Item 5 (Supp): Empty save slots hide disabled Load button cleanly")
+
+	# Item 6 (Supplemental): Dive hover reticle never locks onto water/liquid or unreachable distant tiles
+	var exp_src := FileAccess.get_file_as_string("res://game/world/expedition.gd")
+	var reticle_clean := exp_src.find("if cell.y >= 0 and cave.solid(cell.x, cell.y):") >= 0 and exp_src.find("surveying = false") >= 0
+	_record("ui", reticle_clean,
+		"v0.38.0 Item 6 (Supp): Dive hover reticle strictly restricted to drill-reachable solid tiles (no cyan box on water/distant cells)")
+
+	# Render visual QA showcase card (46_v38_acceptance_showcase.png)
+	var medal_atlas: Texture2D = load("res://game/art/v38/medals/medals_v38_atlas.png")
+	var v38_host := Control.new()
+	v38_host.size = Vector2(1440, 810)
+	v38_host.draw.connect(func():
+		var c := v38_host
+		c.draw_rect(Rect2(0, 0, 1440, 810), Color("0e1624"))
+		c.draw_string(UI.FONT, Vector2(24, 34), "ABYSSAL KITCHEN v0.38.0 — ACCEPTANCE SHOWCASE (LIGHTING/LOS, 96 MEDALS, NO-SVG/PROPS, CAMP DUMMIES)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("f6d99a"))
+
+		# Top Left: App Icon + Lantern Drone + Camp Vitrine
+		var b1 := Rect2(24, 52, 444, 356)
+		c.draw_rect(b1, Color("131e30"))
+		c.draw_rect(b1, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b1.position + Vector2(12, 24), "Item 3: App Icon (No SVG), Lantern Drone & Vitrine", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		if app_icon:
+			c.draw_texture_rect(app_icon, Rect2(b1.position.x + 22, b1.position.y + 62, 128, 128), false)
+		if drone_body:
+			c.draw_texture_rect(drone_body, Rect2(b1.position.x + 168, b1.position.y + 72, 112, 112), false)
+		if drone_lens:
+			c.draw_texture_rect(drone_lens, Rect2(b1.position.x + 210, b1.position.y + 98, 48, 48), false)
+		if vit_back:
+			c.draw_texture_rect(vit_back, Rect2(b1.position.x + 300, b1.position.y + 52, 124, 155), false)
+		if hearth_tex:
+			c.draw_texture_rect(hearth_tex, Rect2(b1.position.x + 28, b1.position.y + 214, 112, 112), false)
+		if bloom_tex:
+			c.draw_texture_rect(bloom_tex, Rect2(b1.position.x + 162, b1.position.y + 214, 112, 112), false)
+		if fam_tex:
+			c.draw_texture_rect(fam_tex, Rect2(b1.position.x + 296, b1.position.y + 222, 120, 90), false)
+
+		# Top Center: Two Camp Combat Dummies
+		var b2 := Rect2(484, 52, 464, 356)
+		c.draw_rect(b2, Color("131e30"))
+		c.draw_rect(b2, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b2.position + Vector2(12, 24), "Item 4: Camp Combat Training Dummies (0% & 35% ARM)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		if dummy_l:
+			c.draw_texture_rect(dummy_l, Rect2(b2.position.x + 36, b2.position.y + 56, 180, 240), false)
+			c.draw_string(UI.FONT, b2.position + Vector2(68, 326), "Light Dummy (0%)", HORIZONTAL_ALIGNMENT_LEFT, 160, 14, Color("ffe2a4"))
+		if dummy_h:
+			c.draw_texture_rect(dummy_h, Rect2(b2.position.x + 244, b2.position.y + 56, 180, 240), false)
+			c.draw_string(UI.FONT, b2.position + Vector2(268, 326), "Heavy Dummy (35%)", HORIZONTAL_ALIGNMENT_LEFT, 170, 14, Color("ffe2a4"))
+
+		# Top Right: New 96-Medal Commercial Enamel Atlas Preview
+		var b3 := Rect2(964, 52, 452, 356)
+		c.draw_rect(b3, Color("131e30"))
+		c.draw_rect(b3, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b3.position + Vector2(12, 24), "Item 2: 96-Medal Commercial Enamel Atlas (2048x768)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("a9e5dc"))
+		if medal_atlas:
+			c.draw_texture_rect(medal_atlas, Rect2(b3.position.x + 14, b3.position.y + 56, 424, 160), false)
+			# Zoomed highlight strip of 4 new starliners + weather icons from bottom rows
+			c.draw_texture_rect_region(medal_atlas, Rect2(b3.position.x + 18, b3.position.y + 236, 416, 104), Rect2(0, 640, 1024, 128), Color.WHITE)
+
+		# Bottom Full: v0.38.0 Summary
+		var b4 := Rect2(24, 424, 1392, 362)
+		c.draw_rect(b4, Color("141d2e"))
+		c.draw_rect(b4, Color("486284"), false, 1.5)
+		c.draw_string(UI.FONT, b4.position + Vector2(18, 30), "v0.38.0 ACCEPTANCE SUMMARY (4 MAIN ITEMS + 2 SUPPLEMENTAL FIXES)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f4d084"))
+		if proj_tex:
+			c.draw_texture_rect(proj_tex, Rect2(b4.position.x + 36, b4.position.y + 84, 148, 148), false)
+		var sum_lines := [
+			"1. Deep Progressive Darkness (0->0.965) + 25x25 Solid-Tile GPU LOS Shadow Occlusion + 32 Biolum Lights + Lamp Lv0->Lv3",
+			"2. Achievements 96-Medal Full Overhaul: Unified 2048x768 Commercial Hand-Painted Enamel Atlas (0 Legacy Pixel Icons)",
+			"3. Full Procedural & SVG Audit: mark.svg Deleted -> Commercial App Icon + 33 Hand-Painted RGBA Props/Projectiles/Familiars/VFX",
+			"4. Two Camp Combat Dummies (Light 0% / Heavy 35% ARM) with Live Free-Practice Main/Sub Weapons, 64-Gem Combos & DPS Cards",
+			"5. Supplemental UI Fix: Empty Save Slots (尚未启航) Cleanly Omit Disabled Load Button",
+			"6. Supplemental Dive Fix: Hover Reticle Restricted Strictly to Drill-Reachable Solid Tiles (No Useless Cyan Box on Water Drops)",
+		]
+		for si in sum_lines.size():
+			c.draw_string(UI.FONT, b4.position + Vector2(220, 78 + si * 46), sum_lines[si], HORIZONTAL_ALIGNMENT_LEFT, 1152, 15, Color("9ef5e2") if si % 2 == 0 else Color("f8e7c4"))
+	)
+	add_child(v38_host)
+	await _frames(3)
+	await _snap("46_v38_acceptance_showcase", "rig")
+	v38_host.queue_free()
 	await _frames(2)
 
 

@@ -7,6 +7,9 @@ const Accent = preload("res://game/art/combat_accent.gd")
 const WeaponFX = preload("res://game/art/weapon_fx.gd")
 const Magazines = preload("res://game/world/magazines.gd")
 const Lighting = preload("res://game/world/dive_illumination.gd")
+const Outfit = preload("res://game/core/outfit.gd")
+const Bloom = preload("res://game/world/cavern_bloom.gd")
+const Inlays = preload("res://game/core/inlays.gd")
 const Cast = preload("res://game/art/cast.gd")
 const Vista = preload("res://game/art/vista.gd")
 const VFX_LOOT_ORB = preload("res://game/art/v23/vfx/vfx_loot_orb_glow.png")
@@ -63,6 +66,9 @@ var _last_cells:=PackedByteArray()
 var _radiance: Lighting.Pass
 var _weapons: Lighting.Pass
 var _overlay: Lighting.Pass
+var _bio_pos := PackedVector4Array()
+var _bio_col := PackedVector4Array()
+var _bio_entries: Array = []
 
 
 func setup(screen) -> void:
@@ -515,8 +521,311 @@ func _terrain_mask(c:CanvasItem,enabled:bool)->void:
 	mat.set_shader_parameter("cave_mapping",Vector4(rate.x,rate.y,base.x/size.x,base.y/size.y))
 
 
-func survey_light(mat:ShaderMaterial)->void:
-	survey_orb.light.project(mat,dive,survey_orb)
+func _bio_visible(cell: Vector2i) -> bool:
+	if not ("sight" in dive) or dive.sight == null:
+		return true
+	var vis: PackedByteArray = dive.sight.visible
+	var w: int = dive.cave.width
+	var hw: int = dive.cave.half_width
+	var max_y: int = dive.cave.depth
+	for d: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var q := cell + d
+		if q.y < 0 or q.y > max_y or absi(q.x) > hw:
+			continue
+		var idx := q.y * w + q.x + hw
+		if idx >= 0 and idx < vis.size() and vis[idx] != 0:
+			return true
+	return false
+
+
+func _bio_add(cull: Rect2, focus: Vector2, p: Vector2, radius: float, intensity: float,
+		col: Color, softness: float, priority: float) -> void:
+	if p.y < -12.0 or radius <= 1.0 or intensity <= 0.01 or not cull.has_point(p):
+		return
+	var score := priority * 100000.0 - p.distance_squared_to(focus)
+	_bio_entries.append([score, Vector4(p.x, p.y, radius, intensity), Vector4(col.r, col.g, col.b, softness)])
+
+
+func _gather_bio_lights(mat: ShaderMaterial, eye: Vector2) -> void:
+	_bio_entries.clear()
+	var cull := Rect2(cam - Vector2(96.0, 96.0), Vector2(672.0, 462.0))
+	var t: float = dive.elapsed
+	# 1. Bioluminescent flora (glowing caps, flowers, fruit, pearls, hanging stems)
+	if "flora" in dive and dive.flora != null:
+		for stem in dive.flora._within(cull):
+			if not dive.flora._standing(dive.cave, stem):
+				continue
+			var id: int = int(stem.form)
+			var vari: int = int(stem.variation)
+			var fruit: bool = not stem.meal.is_empty()
+			var flower: bool = id >= 8 and id < 12
+			var cap: bool = id >= 12 and id < 16
+			var pearl: bool = id in [20, 22, 26]
+			var hang_glow: bool = id >= 30 and vari % 4 == 0
+			var wet_glow: bool = id in [18, 19] and vari % 3 == 1
+			if not (flower or cap or pearl or fruit or hang_glow or wet_glow):
+				continue
+			if not _bio_visible(stem.cell):
+				continue
+			var sp: Vector2 = stem.point(0.65)
+			var zone: int = clampi(int(stem.habitat), 0, Bloom.GLOW.size() - 1)
+			var base_col: Color = Bloom.GLOW[zone]
+			if flower:
+				base_col = base_col.lerp(Color("ffaa66"), 0.55)
+			elif cap:
+				base_col = base_col.lerp(Color("72ffd8"), 0.40)
+			elif fruit:
+				base_col = base_col.lerp(Color("ffd978"), 0.45)
+			var pulse := 0.88 + 0.12 * sin(t * 1.9 + float(vari % 59))
+			var rad := 56.0 if (fruit or pearl) else 46.0
+			var pwr := (0.82 if (fruit or pearl) else 0.66) * pulse
+			_bio_add(cull, eye, sp, rad, pwr, base_col, 0.68, 2.2)
+	# 2. Stratum mechanisms (S1 biolum light-roots & spores, S2 valves/vents,
+	#    S3 prisms/towers/bounce shrooms, S4 magma vents/magrail/rods, S5 cores/altars/mirrors)
+	if "mechanisms" in dive and dive.mechanisms != null:
+		var mech = dive.mechanisms
+		if mech.s1 != null:
+			for r in mech.s1.roots:
+				if not _bio_visible(r.cell):
+					continue
+				var lit: bool = bool(r.get("lit", false))
+				var bloom_u: float = float(r.get("bloom", 0.0))
+				var rad := lerpf(54.0, 132.0, bloom_u) if lit else 50.0
+				var pwr := lerpf(0.62, 1.08, bloom_u) if lit else 0.58
+				_bio_add(cull, eye, Vector2(r.pos), rad, pwr, Color("6ef7d2") if lit else Color("54d8c4"), 0.72, 4.0 if lit else 3.0)
+			for sp in mech.s1.spores:
+				_bio_add(cull, eye, Vector2(sp.pos), 44.0, 0.76, Color("84ffd8"), 0.70, 3.2)
+		if mech.s2 != null:
+			for v in mech.s2.valves:
+				if not _bio_visible(v.cell):
+					continue
+				var open_v: bool = bool(v.get("open", false))
+				_bio_add(cull, eye, Vector2(v.pos), 62.0 if open_v else 38.0, 0.68 if open_v else 0.36, Color("62e8ff"), 0.65, 2.5)
+			for vt in mech.s2.vents:
+				if _bio_visible(vt.cell):
+					_bio_add(cull, eye, Vector2(vt.pos), 54.0, 0.54, Color("74f0ff"), 0.65, 2.3)
+		if mech.s3 != null:
+			for pr in mech.s3.prisms:
+				if not _bio_visible(pr.cell):
+					continue
+				var hot: bool = float(pr.get("lit_t", 0.0)) > 0.0
+				_bio_add(cull, eye, Vector2(pr.pos), 88.0 if hot else 54.0, 0.96 if hot else 0.58, Color("84f4ff"), 0.68, 3.5 if hot else 2.8)
+			for tw in mech.s3.towers:
+				if not _bio_visible(tw.cell):
+					continue
+				var on_tw: bool = bool(tw.get("active", false))
+				_bio_add(cull, eye, Vector2(tw.pos), 118.0 if on_tw else 46.0, 0.98 if on_tw else 0.42, Color("78ffca"), 0.72, 3.8 if on_tw else 2.5)
+			for sh in mech.s3.shrooms:
+				if _bio_visible(sh.cell):
+					_bio_add(cull, eye, Vector2(sh.pos), 66.0, 0.78, Color("cc8cff"), 0.70, 2.8)
+		if mech.s4 != null:
+			for gv in mech.s4.vents:
+				if _bio_visible(gv.cell):
+					_bio_add(cull, eye, Vector2(gv.pos), 82.0, 0.94, Color("ff8c3e"), 0.64, 3.3)
+			for py in mech.s4.pylons:
+				if not _bio_visible(py.cell):
+					continue
+				var on_py: bool = mech.s4.rail_powered or bool(py.get("repaired", false))
+				_bio_add(cull, eye, Vector2(py.pos), 88.0 if on_py else 44.0, 0.86 if on_py else 0.42, Color("5cf4ff"), 0.68, 3.3 if on_py else 2.4)
+			for rd in mech.s4.rods:
+				if _bio_visible(rd.cell):
+					_bio_add(cull, eye, Vector2(rd.pos), 76.0, 0.78, Color("ffe268"), 0.64, 3.1)
+		if mech.s5 != null:
+			for gc in mech.s5.cores:
+				if _bio_visible(gc.cell):
+					_bio_add(cull, eye, Vector2(gc.pos), 98.0, 0.90, Color("8ca2ff"), 0.74, 3.5)
+			for al in mech.s5.altars:
+				if not _bio_visible(al.cell):
+					continue
+				var on_al: bool = bool(al.get("lit", false))
+				_bio_add(cull, eye, Vector2(al.pos), 114.0 if on_al else 58.0, 1.02 if on_al else 0.56, al.get("color", Color("ffe282")), 0.74, 4.0 if on_al else 3.0)
+			for mr in mech.s5.mirrors:
+				if _bio_visible(mr.cell):
+					_bio_add(cull, eye, Vector2(mr.pos), 62.0, 0.68, Color("ffe282"), 0.68, 2.8)
+	# 3. Bioluminescent creatures, monsters, mid-bosses & bosses
+	if "fauna" in dive and dive.fauna != null:
+		for m in dive.fauna.mobs:
+			if float(m.get("hp", 0.0)) <= 0.0:
+				continue
+			var mp: Vector2 = m.p
+			if not cull.has_point(mp):
+				continue
+			var kind: String = str(m.get("kind", ""))
+			if kind == "boss" and not m.get("field_boss", false) and not dive.fauna.boss_active:
+				continue
+			if kind != "boss" and not _bio_visible(dive.tile_at(mp)):
+				continue
+			var col := Color("9eeaff")
+			var rad := 46.0
+			var pwr := 0.66
+			var prio := 3.0
+			match kind:
+				"bat":
+					col = Color("ffc068"); rad = 46.0; pwr = 0.70; prio = 3.2
+				"crab":
+					col = Color("5cf2ff"); rad = 48.0; pwr = 0.74; prio = 3.2
+				"slime":
+					col = Color("82ff6b"); rad = 54.0; pwr = 0.82; prio = 3.3
+				"golem":
+					col = Color("ff7a33"); rad = 72.0; pwr = 0.96; prio = 3.5
+				"mole":
+					col = Color("ffe074"); rad = 56.0; pwr = 0.82; prio = 3.3
+				"gecko":
+					col = Color("68f7b8"); rad = 48.0; pwr = 0.74; prio = 3.2
+				"hound":
+					col = Color("ff4e62"); rad = 54.0; pwr = 0.80; prio = 3.4
+				"sun_tail":
+					col = Color("ffb652"); rad = 54.0; pwr = 0.78; prio = 3.3
+				"tortoise":
+					col = Color("6ef2cf"); rad = 92.0; pwr = 0.98; prio = 4.1
+				"jelly":
+					col = Color("8fd8ff"); rad = 102.0; pwr = 1.04; prio = 4.1
+				"chronomoth":
+					col = Color("d89cff"); rad = 102.0; pwr = 1.04; prio = 4.1
+				"arachnid":
+					col = Color("66e0ff"); rad = 102.0; pwr = 1.04; prio = 4.1
+				"boss":
+					col = Color("ff9e52"); rad = 134.0; pwr = 1.10; prio = 4.3
+			if bool(m.get("elite", false)):
+				rad *= 1.26
+				pwr *= 1.12
+				prio += 0.4
+			_bio_add(cull, eye, mp, rad, pwr, col, 0.66, prio)
+	if "life" in dive and dive.life != null:
+		for creature in dive.life.actors:
+			if not creature.awake or not cull.has_point(creature.p):
+				continue
+			if not _bio_visible(dive.tile_at(creature.p)):
+				continue
+			var lcol: Color = Color("ffc554") if creature.no in [1, 31] else creature.light
+			_bio_add(cull, eye, creature.p, 46.0, 0.72, lcol, 0.70, 2.4)
+	# 4. Anchor relays, rescue lifeboats, glowing caches & ruin torches
+	if "relays" in dive and dive.relays != null:
+		for rn in dive.relays.nodes:
+			var rpos := Vector2(rn.pos)
+			if not cull.has_point(rpos) or not _bio_visible(rn.cell):
+				continue
+			var unlocked: bool = dive.relays.is_unlocked(Game.s, str(rn.id))
+			_bio_add(cull, eye, rpos + Vector2(0.0, -10.0), 108.0 if unlocked else 60.0,
+				1.00 if unlocked else 0.62, Color("6bf4ff") if unlocked else Color("ffbe63"), 0.74, 4.0 if unlocked else 3.2)
+	if "lifeboat" in dive and dive.lifeboat != null and dive.lifeboat.index >= 0:
+		var lb_p: Vector2 = dive.lifeboat.anchor
+		if cull.has_point(lb_p) and _bio_visible(dive.tile_at(lb_p)):
+			var lb_col: Color = dive.lifeboat.COLORS[clampi(dive.lifeboat.index, 0, dive.lifeboat.COLORS.size() - 1)]
+			_bio_add(cull, eye, lb_p, 102.0, 0.94, lb_col, 0.74, 4.0)
+	for item in dive.caches:
+		var cp: Vector2 = dive.cache_pos(item)
+		if not cull.has_point(cp) or not _bio_visible(dive.tile_at(cp)):
+			continue
+		var is_core: bool = item.get("items", {}).has("core")
+		var is_fruit: bool = str(item.get("kind", "")) == "fruit"
+		_bio_add(cull, eye, cp, 62.0 if is_core else (42.0 if is_fruit else 46.0),
+			0.84 if is_core else 0.60, Color("ffd46e") if is_core else (Color("ffad70") if is_fruit else Color("6ee6c2")),
+			0.68, 3.0 if is_core else 2.2)
+	if dive.cave.sites != null:
+		for room in dive.cave.sites.rooms:
+			var bounds: Rect2 = dive.cave.sites._rect(room, cam)
+			if not Rect2(-96.0, -96.0, 672.0, 462.0).intersects(bounds):
+				continue
+			if room.micro:
+				var tp: Vector2 = bounds.position + cam + Vector2(30.0, 20.0)
+				if _bio_visible(dive.tile_at(tp)):
+					_bio_add(cull, eye, tp, 58.0, 0.56, Color("ffbf66"), 0.68, 2.9)
+			else:
+				var r_tint: Color = [Color("ffb468"), Color("68eddd"), Color("ffbc62"), Color("6dcffe")][room.culture]
+				for tx in [32.0, 248.0]:
+					var tp: Vector2 = bounds.position + cam + Vector2(tx, 53.0)
+					if _bio_visible(dive.tile_at(tp)):
+						_bio_add(cull, eye, tp, 84.0, 0.84, r_tint, 0.70, 3.2)
+	# 5. Environmental emissives: visible lava pools, glowing crystals/relics/chips & swamp
+	if dive.cave._art != null:
+		for block in dive.cave._art._lights:
+			if not _bio_visible(block.cell):
+				continue
+			var bk: String = block.kind
+			var bp: Vector2 = block.origin + Vector2(10.0, (21.0 - float(block.height)) if block.fluid else 10.0)
+			if bk == "lava":
+				if not block.above and (block.cell.x + block.cell.y) % 2 != 0:
+					continue
+				_bio_add(cull, eye, bp, 80.0, 0.94, Color("ff6e2b"), 0.64, 2.7 if block.above else 2.1)
+			elif bk == "crystal":
+				_bio_add(cull, eye, bp, 42.0, 0.54, Color("74ebff"), 0.64, 1.4)
+			elif bk == "relic":
+				_bio_add(cull, eye, bp, 48.0, 0.64, Color("ffd875"), 0.66, 1.7)
+			elif bk == "chip":
+				_bio_add(cull, eye, bp, 40.0, 0.50, Color("b696ff"), 0.64, 1.3)
+			elif bk == "swamp" and block.above and (block.cell.x & 1) == 0:
+				_bio_add(cull, eye, bp, 40.0, 0.42, Color("a4e852"), 0.66, 1.1)
+	# 6. Active weapon/gem VFX and live projectiles
+	for e in _effects:
+		var ttl := maxf(0.01, float(e.get("ttl", 0.2)))
+		var frac := clampf(1.0 - float(e.get("age", 0.0)) / ttl, 0.0, 1.0)
+		if frac <= 0.05:
+			continue
+		var ep: Vector2 = e.get("a", Vector2.ZERO)
+		var ek: String = str(e.get("kind", ""))
+		if ek == "salvo":
+			ep = ep + Vector2(e.get("direction", Vector2.RIGHT)) * 12.0
+		elif ek == "beam":
+			ep = ep.lerp(Vector2(e.get("b", ep)), 0.65)
+		var ecol: Color = e.get("color", AMBER)
+		_bio_add(cull, eye, ep, 78.0 if ek in ["impact", "gem", "beam", "ring"] else 62.0, frac * 0.96, ecol, 0.62, 4.4)
+	if "projectiles" in dive and dive.projectiles != null:
+		for ball in dive.projectiles.flights:
+			var bp: Vector2 = ball.p
+			if cull.has_point(bp) and _bio_visible(dive.tile_at(bp)):
+				var hue: Color = dive.projectiles.Paint.HOT if ball.gun.id == "scatter" else dive.projectiles.Paint.COLD
+				_bio_add(cull, eye, bp, 54.0, 0.88, hue, 0.64, 4.2)
+		var cord_path: PackedVector2Array = dive.projectiles.cord.get("path", PackedVector2Array())
+		if not cord_path.is_empty():
+			var tip: Vector2 = cord_path[-1]
+			if cull.has_point(tip) and _bio_visible(dive.tile_at(tip)):
+				_bio_add(cull, eye, tip, 52.0, 0.82, dive.projectiles.Paint.MAGENTA, 0.64, 4.2)
+	# Pack up to 32 highest-priority nearest lights
+	if _bio_entries.size() > 32:
+		_bio_entries.sort_custom(func(a, b): return a[0] > b[0])
+	var n := mini(_bio_entries.size(), 32)
+	if _bio_pos.size() != 32:
+		_bio_pos.resize(32)
+		_bio_col.resize(32)
+	for i in n:
+		_bio_pos[i] = _bio_entries[i][1]
+		_bio_col[i] = _bio_entries[i][2]
+	mat.set_shader_parameter("bio_count", n)
+	if n > 0:
+		mat.set_shader_parameter("bio_pos", _bio_pos)
+		mat.set_shader_parameter("bio_col", _bio_col)
+
+
+func survey_light(mat: ShaderMaterial) -> void:
+	var eye: Vector2 = dive.actor + Vector2(0.0, -4.0)
+	var eye_cell: Vector2i = dive.tile_at(eye)
+	if dive.cave.solid(eye_cell.x, eye_cell.y):
+		eye = dive.actor
+	var lamp_lv := 0
+	if "field_kit" in dive and dive.field_kit != null and dive.combat_tuning.is_empty():
+		lamp_lv = clampi(int(dive.field_kit.lamp), 0, 3)
+	var prism := 0
+	if lamp_lv > 0:
+		prism = 2 if Inlays.tuned(Game.s, 16) else int(Inlays.has(Game.s, 16))
+	var radius: float = float(Outfit.LAMP_RADIUS[lamp_lv]) * (1.0 + 0.12 * float(prism))
+	var strength: float = float(Outfit.LAMP_STRENGTH[lamp_lv])
+	var tint: Vector3 = Outfit.LAMP_TINT[lamp_lv]
+	var sample_y := maxf(dive.actor.y, 1.0)
+	var d_dark := Outfit.depth_darkness(sample_y, dive.cave.continental, dive.cave.depth)
+	var in_boss: bool = "fauna" in dive and dive.fauna != null and (dive.fauna.boss_active or not dive.fauna.free_guard.active.is_empty() or dive.fauna.aftermath.focus > 0.0)
+	var battle_amb := 0.34 if in_boss else 0.0
+	if not dive.combat_tuning.is_empty():
+		d_dark = minf(d_dark, 0.35)
+		battle_amb = maxf(battle_amb, 0.45)
+	mat.set_shader_parameter("depth_darkness", d_dark)
+	mat.set_shader_parameter("player_eye", eye)
+	mat.set_shader_parameter("personal_radius", radius)
+	mat.set_shader_parameter("personal_strength", strength)
+	mat.set_shader_parameter("personal_tint", tint)
+	mat.set_shader_parameter("battle_ambient", battle_amb)
+	survey_orb.light.project(mat, dive, survey_orb, eye)
+	_gather_bio_lights(mat, eye)
 
 
 func guardian_light()->Vector3:

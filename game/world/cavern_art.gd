@@ -221,12 +221,16 @@ func render(mine, c: CanvasItem, cam: Vector2, player: Vector2, t: float) -> voi
 		pos=Vector2(240,135)
 	var blind := clampf((cam.y + pos.y + 10) / 480.0, 0, 1)
 	if blind > 0.0:
+		var lamp_lv := 0
+		if is_instance_valid(dive) and "field_kit" in dive and dive.field_kit != null:
+			lamp_lv = clampi(int(dive.field_kit.lamp), 0, 3)
 		c.draw_texture_rect(Atlas.shade, Rect2(pos - Vector2(540, 540), Vector2(1080, 1080)),
-				false, Color(0.018, 0.028, 0.088, 0.34 * blind))
-		if lamp_in_frame:
-			var flicker := 0.018 * sin(t * 3.2)
-			_glow(c, pos, 148, Color("ffcf7d"), 0.24 + flicker)
-			_glow(c, pos, 74, Color("fff3cc"), 0.16 + flicker * 0.7)
+				false, Color(0.014, 0.020, 0.064, (0.48 if lamp_lv == 0 else 0.28) * blind))
+		if lamp_in_frame and lamp_lv > 0:
+			var flicker := 0.016 * sin(t * 3.2)
+			var rad := 92.0 + float(lamp_lv) * 34.0
+			_glow(c, pos, rad, Color("ffcf7d"), 0.14 + float(lamp_lv) * 0.04 + flicker)
+			_glow(c, pos, rad * 0.48, Color("fff3cc"), 0.09 + float(lamp_lv) * 0.03 + flicker * 0.7)
 	_emit(c, cam, clock, lit)
 	if _flora and _flora.has_method("illuminate"):_flora.illuminate(c,cam,clock)
 	_dust(mine, c, cam, clock)

@@ -68,6 +68,22 @@ func tint_at(world: Vector2) -> Color:
 	return Color(hue,1.0)
 
 
+static func _depth_darkness(world_y: float, continental: bool, max_depth_tiles: int) -> float:
+	if world_y <= 0.0:
+		return 0.0
+	var meters: float
+	if continental:
+		meters = world_y * 0.25
+	else:
+		var total_px := maxf(20.0, float(max_depth_tiles) * 20.0)
+		meters = (world_y / total_px) * 1600.0
+	if meters <= 300.0:
+		return lerpf(0.25, 0.68, pow(clampf(meters / 300.0, 0.0, 1.0), 0.85))
+	elif meters <= 700.0:
+		return lerpf(0.68, 0.88, clampf((meters - 300.0) / 400.0, 0.0, 1.0))
+	return lerpf(0.88, 0.965, pow(clampf((meters - 700.0) / 1300.0, 0.0, 1.0), 0.82))
+
+
 func paint(c: CanvasItem, cam: Vector2, mine, player: Vector2, t: float) -> void:
 	_planet(c, mine)
 	var eye := player - Vector2(0, 9)
@@ -76,23 +92,32 @@ func paint(c: CanvasItem, cam: Vector2, mine, player: Vector2, t: float) -> void
 	current = Habitat.zone_at(floori(eye.x / 20), floori(eye.y / 20), seed_id, climate)
 	var center := cam + VIEW * 0.5
 	var time := t if motion else 0.0
-	horizon.draw(c,cam,eye,_anchor,seed_id,climate)
-	# Slow-scrolling Hi-Bit v2.3 cavern parallax backdrop (stage_02_abyss_cavern.jpg)
-	var bg_tint := tint_at(eye).lerp(Color("a4b8cc"), 0.55)
+	horizon.draw(c, cam, eye, _anchor, seed_id, climate)
+	var is_cont: bool = bool(mine.continental) if "continental" in mine else false
+	var max_d: int = int(mine.depth) if "depth" in mine else 80
+	var d_dark := _depth_darkness(maxf(0.0, eye.y), is_cont, max_d)
+	# Slow-scrolling Hi-Bit v2.3 cavern parallax backdrop (stage_02_abyss_cavern.jpg),
+	# progressively darkened into deep indigo-black as depth increases.
+	var bg_tint := tint_at(eye).lerp(Color("a4b8cc"), 0.55).darkened(d_dark * 0.65)
+	var bg_alpha := lerpf(0.42, 0.16, d_dark)
 	var px := -fposmod(cam.x * 0.18, 480.0)
 	var py := -fposmod(cam.y * 0.12, 270.0)
 	for ox in [px, px + 480.0]:
-		c.draw_texture_rect(CAVERN_BG, Rect2(ox, py * 0.25 - 12.0, 480.0, 310.0), false, Color(bg_tint, 0.42))
-	echoes.paint(c,center,_anchor,horizon.weights(center),seed_id,time,TINT)
-	if Atlas.halo and cam.y < 260:
-		var sun := clampf(1.0 - maxf(center.y, 0.0) / 340, 0.0, 1.0)
+		c.draw_texture_rect(CAVERN_BG, Rect2(ox, py * 0.25 - 12.0, 480.0, 310.0), false, Color(bg_tint, bg_alpha))
+	echoes.paint(c, center, _anchor, horizon.weights(center), seed_id, time, TINT)
+	var bg_veil := clampf(d_dark * smoothstep(20.0, 120.0, eye.y) * 0.62, 0.0, 0.62)
+	if bg_veil > 0.01:
+		c.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(0.012, 0.020, 0.044, bg_veil))
+	if Atlas.halo and cam.y < 190:
+		var sun := clampf(1.0 - maxf(center.y, 0.0) / 220.0, 0.0, 1.0)
 		var q := Vector2(54 - fposmod(cam.x * 0.11, 120), -cam.y - 76)
 		c.draw_texture_rect(Atlas.halo, Rect2(q, Vector2(439, 258)), false,
-				Color(WEATHER[climate], sun * 0.32))
+				Color(WEATHER[climate], sun * 0.28))
 	if Atlas.halo:
 		var halo := Vector2(171 + 21 * sin(time * 0.4), 89 + 16 * cos(time * 0.23)).round()
+		var halo_fade := maxf(0.05, 1.0 - d_dark * 0.92)
 		c.draw_texture_rect(Atlas.halo, Rect2(VIEW * 0.5 - halo, halo * 2), false,
-				Color(tint_at(eye), 0.054 + 0.009 * sin(time * 0.9)))
+				Color(tint_at(eye), (0.054 + 0.009 * sin(time * 0.9)) * halo_fade))
 
 
 func motes(c: CanvasItem, cam: Vector2, mine, player: Vector2, t: float) -> void:

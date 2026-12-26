@@ -25,6 +25,16 @@ const HEAT := [8,5,2,0]
 const PERIOD := 8.0
 const WARNING := 1.6
 const STRIKE_RADIUS := 23.0
+const LAMP_RADIUS := [62.0, 122.0, 168.0, 224.0]
+const LAMP_STRENGTH := [0.78, 1.00, 1.08, 1.16]
+const LAMP_BEAM := [0.0, 135.0, 190.0, 250.0]
+const LAMP_CONE := [0.34, 0.44, 0.48, 0.52]
+const LAMP_TINT := [
+	Vector3(0.84, 0.96, 1.04),
+	Vector3(1.04, 0.95, 0.82),
+	Vector3(1.06, 0.96, 0.84),
+	Vector3(1.08, 0.99, 0.88),
+]
 const PRICES := {
 	"bit":[
 		{"credits":45,"stone":1,"ore":1},
@@ -188,6 +198,22 @@ func packed() -> Dictionary:
 	return {"exposure":exposure,"elapsed":elapsed,"x":target.x,"y":target.y}
 
 
+static func depth_darkness(world_y: float, continental: bool = true, max_depth_tiles: int = 400) -> float:
+	if world_y <= 0.0:
+		return 0.0
+	var meters: float
+	if continental:
+		meters = world_y * 0.25
+	else:
+		var total_px := maxf(20.0, float(max_depth_tiles) * 20.0)
+		meters = (world_y / total_px) * 1600.0
+	if meters <= 300.0:
+		return lerpf(0.25, 0.68, pow(clampf(meters / 300.0, 0.0, 1.0), 0.85))
+	elif meters <= 700.0:
+		return lerpf(0.68, 0.88, clampf((meters - 300.0) / 400.0, 0.0, 1.0))
+	return lerpf(0.88, 0.965, pow(clampf((meters - 700.0) / 1300.0, 0.0, 1.0), 0.82))
+
+
 static func subtitle(state: Dictionary, id: String) -> String:
 	if id == "bit":
 		var lv := level(state, "bit")
@@ -197,7 +223,11 @@ static func subtitle(state: Dictionary, id: String) -> String:
 	match id:
 		"mask": return "隔绝深层毒雾与毒液侵蚀，降低额外耗氧"
 		"rod": return "吸收深层强电场落雷，减免电弧伤害"
-		"lamp": return "扩大实时照明与洞穴地形勘察视野"
+		"lamp":
+			var lv := level(state, "lamp")
+			if lv <= 0:
+				return "激活随行探灯与定向光束，照破深层黑暗"
+			return "增强深层照明与定向探照光束（当前 %d 级）" % lv
 		"shell": return "隔绝高温岩层辐射热，减免周期灼伤"
 		"jet": return "提供垂直喷气机动，着地后自动回充"
 	return ""

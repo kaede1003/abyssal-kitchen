@@ -65,16 +65,15 @@ func paint(c: CanvasItem, cam: Vector2, mine, player: Vector2) -> void:
 		_focus = focus
 		_cache = start
 		_battle = battle
-	# The ambient light falls off continuously past the first sunlit shafts.
-	# The field is transparent on the chef, preserving all action silhouettes.
+	if postprocessed:
+		return
+	# Fallback ambient darkening when SurveyFilter post-process is inactive.
 	if Atlas.shade and player.y > 68 and not battle:
 		var darkness := smoothstep(68.0, 1580.0, player.y)
 		var radius := Vector2(360, 301).lerp(Vector2(249, 209), darkness)
 		var p := (player - cam - Vector2(0, 10)).round()
 		c.draw_texture_rect(Atlas.shade, Rect2(p - radius, radius * 2), false,
 				Color(0.019, 0.025, 0.088, darkness * 0.34))
-	if postprocessed:
-		return
 	for i in _rects.size():
 		var at := _rects[i]
 		at.position -= cam

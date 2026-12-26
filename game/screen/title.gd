@@ -192,9 +192,9 @@ func _slots(overwrite: bool=false, keep_confirm: bool=false) -> void:
 			l2.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		else:
 			UI.label(row,"存档损坏" if Game.storage.exists(s_idx) else "尚未启航",Rect2(94,0,422,116),21,UI.DIM)
-		var btn := UI.button(row,"选择" if overwrite else "读取",Rect2(526,32,112,52),_choose_slot.bind(s_idx,overwrite),"default" if overwrite else "mint",19)
-		btn.name = "LoadSlot_%d" % s_idx
-		btn.disabled = not overwrite and entry.is_empty()
+		if overwrite or not entry.is_empty():
+			var btn := UI.button(row,"选择" if overwrite else "读取",Rect2(526,32,112,52),_choose_slot.bind(s_idx,overwrite),"default" if overwrite else "mint",19)
+			btn.name = "LoadSlot_%d" % s_idx
 		if occupied:
 			var confirming := _delete_confirm_slot == s_idx
 			var del := UI.button(row,"确认删除" if confirming else "删除",Rect2(648,32,112,52),_request_delete_slot.bind(s_idx,overwrite),"danger" if confirming else "quiet",18)

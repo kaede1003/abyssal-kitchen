@@ -9,6 +9,9 @@ const LIFE:={"blade":.20,"pulse":.17,"scatter":.22,"lance":.26,"arc":.24}
 const IVORY:=Color("fffae4")
 const ARC_SPARK_PATH:="res://game/art/v23/vfx/lightning_orb_spark.png"
 const ARC_IMPACT_PATH:="res://game/art/v23/vfx/lightning_impact_burst.png"
+const MUZZLE_FLASH_PATH:="res://game/art/v38/vfx/muzzle_flash.png"
+const ENERGY_BOLT_PATH:="res://game/art/v38/vfx/vfx_energy_bolt.png"
+const SHOCK_RING_PATH:="res://game/art/v38/vfx/shockwave_ring.png"
 static var _tex_cache:Dictionary={}
 
 
@@ -95,15 +98,18 @@ static func _muzzle(c:CanvasItem,p:Vector2,d:Vector2,id:String,tint:Color,u:floa
 	var span:=minf(reach*.44,(15 if id=="scatter" else 18 if id=="lance" else 11.5)*heat)
 	if span<.5:return
 	var normal:=d.orthogonal()
-	var outer:=Color(tint,heat*.66)
 	Stage.halo(c,p,span*1.45,tint,.52*heat)
+	var mtex:=_tex(MUZZLE_FLASH_PATH)
+	if mtex!=null:
+		var mw:=maxf(8.0,span*1.45)
+		var mh:=maxf(7.0,span*1.15*clampf(width,.65,1.65))
+		c.draw_set_transform(p,d.angle(),Vector2.ONE)
+		c.draw_texture_rect(mtex,Rect2(-mw*0.14,-mh*0.5,mw,mh),false,Color(tint.lerp(IVORY,.45),heat))
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	var r:=clampf(span*.30*width,.36,10.5)
-	var tip:=p+d*span
 	for k in [-1,1]:
 		var side:Vector2=normal*k
 		var flank:=p+side*r
-		c.draw_colored_polygon(PackedVector2Array([p,flank,tip]),outer)
-		Stage.dot(c,flank,r*.42,Color(IVORY,heat))
 		if id=="scatter":
 			var jet:=p+d*(span*.74)+side*r*1.82
 			c.draw_line(p,jet,tint,1.85)
@@ -114,7 +120,6 @@ static func _muzzle(c:CanvasItem,p:Vector2,d:Vector2,id:String,tint:Color,u:floa
 			c.draw_line(flank,vent,Color(IVORY,heat),.98)
 		elif id=="arc":
 			Stage.spark(c,p,flank+side*r*1.52,u,tint)
-	c.draw_line(p,tip,Color(IVORY,heat),1.7)
 	Stage.glint(c,p,2.6*heat,Color(IVORY,heat))
 
 
@@ -165,8 +170,6 @@ static func _edge(c:CanvasItem,cam:Vector2,e:Dictionary,u:float,color:Color,widt
 ## moving packet rides this path for a few frames without delaying damage.
 static func _pulse(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,factor:float) -> void:
 	var d:=a.direction_to(b)
-	var n:=d.orthogonal()
-	var length:=a.distance_to(b)
 	var q:=minf(1.0,.08+u*1.95)
 	var head:=a.lerp(b,q)
 	var fade:=color.a*(1-smoothstep(.43,.74,u))
@@ -174,19 +177,16 @@ static func _pulse(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,factor:f
 	c.draw_line(a,b,Color(color,color.a*.40),.90*factor)
 	var span:=minf(19.0,tail.distance_to(head))
 	if span<.5 or fade<=.01:return
-	var shaft:=n*minf(2.25,span*.175)*factor
-	var base:=head-d*span
 	Light.ribbon(c,tail,head,6.4*factor,Color("248bff",fade*.74),true)
-	c.draw_colored_polygon(PackedVector2Array([tail,head+n*1.2*factor,head-n*1.2*factor]),Color(color,fade*.90))
 	c.draw_line(tail.lerp(head,.42),head,Color(IVORY,fade),.88*factor)
 	Stage.halo(c,head-d*span*.39,11.0,color,.58*fade)
-	for side in [-1,1]:
-		var wing:=base+shaft*float(side)
-		c.draw_colored_polygon(PackedVector2Array([wing,head,base+d*span*.22]),Color(color,fade))
-		c.draw_line(wing,head,Color(IVORY,fade),.76*factor)
-		if length>50 and span>14:
-			var fin:=wing-d*3.8
-			c.draw_line(fin,fin-d*3.6,Color(color,fade*.86),1.08*factor)
+	var btex:=_tex(ENERGY_BOLT_PATH)
+	if btex!=null:
+		var bw:=maxf(12.0,span*1.55)
+		var bh:=maxf(6.5,span*0.62)*clampf(factor,.7,1.6)
+		c.draw_set_transform(head,d.angle(),Vector2.ONE)
+		c.draw_texture_rect(btex,Rect2(-bw*0.86,-bh*0.5,bw,bh),false,Color(color.lerp(IVORY,.35),fade))
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	Stage.dot(c,head-d*span*.30,1.15*factor,Color(IVORY,fade))
 
 
@@ -200,11 +200,16 @@ static func _pellet(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,idx:int
 	c.draw_line(a,b,Color(color,color.a*.32),.82*factor)
 	var span:=minf(6.2,trail.distance_to(tip))
 	if span<.5 or fade<=.01:return
-	var flank:=d.orthogonal()*minf(1.42,span*.25)*factor
 	var mid:=tip-d*span*.43
 	Light.ribbon(c,trail,tip,3.8*factor,Color("ff523b",fade*.68))
 	c.draw_line(trail,mid,Color(color,.90*fade),1.2*factor)
-	c.draw_colored_polygon(PackedVector2Array([tip,mid+flank,tip-d*span,mid-flank]),Color("ffca56",fade))
+	var btex:=_tex(ENERGY_BOLT_PATH)
+	if btex!=null:
+		var bw:=maxf(8.5,span*2.1)
+		var bh:=maxf(4.5,span*0.92)*clampf(factor,.7,1.5)
+		c.draw_set_transform(tip,d.angle(),Vector2.ONE)
+		c.draw_texture_rect(btex,Rect2(-bw*0.86,-bh*0.5,bw,bh),false,Color(Color("ffca56").lerp(IVORY,.35),fade))
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	c.draw_line(mid,tip,Color(IVORY,fade),1.05*factor)
 
 
@@ -212,31 +217,30 @@ static func _rail(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,factor:fl
 	# A pierced shaft stays straight, with paired bow waves peeling
 	# backwards as the distant end cools. Short stops have no extra rings.
 	var d:=a.direction_to(b)
-	var normal:=d.orthogonal()
 	var width:=(1.28*(1-u)*(1-u)+.64)*factor
 	var length:=a.distance_to(b)
 	_stroke(c,PackedVector2Array([a,b]),color,width)
+	var rtex:=_tex(SHOCK_RING_PATH)
 	var n:=mini(5,floori(length/26.0))
 	for i in n:
 		var q:=(i+.19+u*.47)/n
 		var at:=a.lerp(b,q)
 		var r:=(3.5+u*6.8)*factor
 		var fade:=color.a*(1-u)
-		for side in [-1,1]:
-			var v:=normal*float(side)*r
-			var wake:=PackedVector2Array([at+v*.30+d*1.4,at+v*.77,at+v-d*3.8])
-			c.draw_polyline(wake,Color("54ffdb",fade),1.48*factor)
-			c.draw_line(wake[0],wake[1],Color(IVORY,fade),.84*factor)
-			Stage.dot(c,wake[2],.78*factor,Color(color,fade))
+		if rtex!=null:
+			c.draw_set_transform(at,d.angle(),Vector2.ONE)
+			c.draw_texture_rect(rtex,Rect2(-r*0.42,-r*1.15,r*0.84,r*2.3),false,Color(Color("54ffdb").lerp(IVORY,.25),fade*.85))
+			c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	var head:=a.lerp(b,minf(1.,u*3.3))
 	var span:=minf(24.,head.distance_to(a))
 	if span<1.0:return
-	var tip:=head-d*span
-	var vane:=normal*minf(2.9,span*.14)*factor
-	for side in [-1,1]:
-		var wing:=tip+vane*float(side)
-		c.draw_line(head,wing,Color(IVORY,color.a),1.2*factor)
-		c.draw_line(wing,tip+d*span*.51,color,1.42*factor)
+	var btex:=_tex(ENERGY_BOLT_PATH)
+	if btex!=null:
+		var bw:=maxf(14.0,span*1.25)
+		var bh:=maxf(8.0,span*0.48)*clampf(factor,.7,1.5)
+		c.draw_set_transform(head,d.angle(),Vector2.ONE)
+		c.draw_texture_rect(btex,Rect2(-bw*0.88,-bh*0.5,bw,bh),false,Color(color.lerp(IVORY,.45),color.a))
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 static func _bolt(c:CanvasItem,a:Vector2,b:Vector2,color:Color,u:float,idx:int,factor:float) -> void:
@@ -299,6 +303,10 @@ static func _wall(c:CanvasItem,p:Vector2,d:Vector2,tone:Color,u:float,small:bool
 		Stage.dot(c,at,.5+.42*q,Color(IVORY,tone.a))
 	var hot:float=1-smoothstep(.06,.68,u)
 	if hot>0:
+		var rtex:=_tex(SHOCK_RING_PATH)
+		if rtex!=null:
+			var rd:=span*(0.65+0.85*u)
+			c.draw_texture_rect(rtex,Rect2(p-Vector2(rd*0.5,rd*0.5),Vector2(rd,rd)),false,Color(tone.lerp(IVORY,.4),hot*0.78))
 		var v:=d.orthogonal()*hot*span*.55
 		c.draw_line(p-v,p+v,Color(IVORY,hot),1)
 		Stage.halo(c,p,span,tone,.64*hot)
