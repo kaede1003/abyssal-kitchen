@@ -28,6 +28,7 @@ const Storage = preload("res://game/core/storage.gd")
 const Expansions = preload("res://game/core/expansions.gd")
 const Records = preload("res://game/field/records.gd")
 const SurfaceWorld = preload("res://game/world/surface_world.gd")
+const Demo = preload("res://game/core/demo.gd")
 var fleet:Dictionary={"F01":true}
 const PHASE_NAMES := {"intro":"序章","base":"地表营地","dive":"井下探索","dinner":"夜间营业","credits":"制作名单","space":"星际航图","ending":"引擎点火","landing":"降落"}
 const SETTINGS_PATH := "user://settings.cfg"
@@ -111,6 +112,8 @@ func load_settings() -> bool:
 	return true
 
 func endless_unlocked() -> bool:
+	if Demo.is_demo():
+		return false
 	if story_cleared:
 		return true
 	for i in range(1,4):
@@ -419,7 +422,11 @@ func read_slot(save_slot: int) -> bool:
 	return true
 
 func delete_slot(save_slot: int) -> bool:
+	# DEV_REPLAY_BEGIN
 	if replay_playing or save_slot < 1 or save_slot > 3:
+	# DEV_REPLAY_ELSE
+	# if save_slot < 1 or save_slot > 3:
+	# DEV_REPLAY_END
 		return false
 	if not storage.delete_slot(save_slot):
 		return false
@@ -1027,6 +1034,10 @@ func deliver_story_quest(qid: String) -> bool:
 		return false
 	if story_quest_done(qid):
 		return false
+	if Demo.is_quest_locked(qid):
+		notice(L10n.t("试玩版暂未开放更深层主线委托（正式版解锁）"))
+		Sound.fx("deny")
+		return false
 	var spec: Dictionary = Catalog.STORY_QUESTS[qid]
 	var order_idx := Commissions.STORY_ORDER.find(qid)
 	if order_idx > 0:
@@ -1079,11 +1090,15 @@ func deliver_story_quest(qid: String) -> bool:
 		var cid := str(spec.get("comic", ""))
 		if not cid.is_empty() and cid not in s.get("comics_seen", []):
 			s["pending_comic"] = cid
-			save_game()
+		if qid == Demo.CAPSTONE_QUEST:
+			Demo.queue_finale_if_ready(s)
+		save_game()
 	return ok
 
 
 func upgrade_lock_reason(id: String) -> String:
+	if id == "rope" and Demo.is_rope_capped(int(s.get("gear", {}).get("rope", 1))):
+		return L10n.t("试玩版牵引绳已达 3 级上限（正式版解锁更深层）")
 	if id != "rope" or str(s.get("mode", "")) != "story" or not s.get("world", {}).has("continent"):
 		return ""
 	var lv := int(s.get("gear", {}).get("rope", 1))
@@ -1217,6 +1232,12 @@ func prepare_routes() -> void:
 		Nav.reset_ship(s)
 
 func launch() -> bool:
+	if Demo.is_demo():
+		notice(L10n.t("星海多星球航行将于正式版开放，感谢游玩试玩版！"))
+		Demo.mark_finale_seen(s)
+		save_game()
+		menu_requested.emit("demo_finale")
+		return false
 	if s.phase!="base" or not can_leave():
 		return false
 	if s.mode=="story":
@@ -1343,6 +1364,8 @@ func minimum_fuel()->int:
 	return 3+int((int(s.burn_debt)+int(s.burn_rate)*3)/100)
 
 func owned(index:int)->bool:
+	if Demo.is_demo():
+		return index == 0
 	return index>=0 and index<5 and fleet.has("F%02d"%(index+1))
 
 func switch_ship(index:int)->bool:

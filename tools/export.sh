@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Usage: tools/export.sh [--shipping] [Windows] [Linux] [macOS].
+# Usage: tools/export.sh [--shipping | --demo] [Windows] [Linux] [macOS].
 # No platform arguments builds all. Default mode is Dev (keeps replay theater).
-# --shipping completely removes all replay code/assets before importing and exporting.
+# --shipping removes all replay code/assets for full store builds.
+# --demo removes all replay code/assets and configures the commercial S1-S2 Demo build.
 set -euo pipefail
 repo="$(cd "${GAME_DIR:-$(dirname "$0")/..}" && pwd)"
 cd "$repo"
@@ -15,14 +16,20 @@ out="$(cd "$out" && pwd)"
 touch "$out/.gdignore"
 
 shipping=0
+demo=0
 targets=()
 for arg in "$@"; do
     case "$arg" in
         --shipping) shipping=1 ;;
+        --demo) demo=1 ;;
         Windows|Linux|macOS) targets+=("$arg") ;;
         *) echo "Unknown argument or desktop target: $arg" >&2; exit 2 ;;
     esac
 done
+if [[ "$shipping" == 1 && "$demo" == 1 ]]; then
+    echo "Error: --shipping and --demo cannot be combined" >&2
+    exit 2
+fi
 if [[ ${#targets[@]} == 0 ]]; then targets=(Windows Linux macOS); fi
 
 snapshot="$(mktemp -d "${TMPDIR:-/tmp}/abyssal-export-XXXXXXXX")"
@@ -32,7 +39,9 @@ if grep -q 'review/\*.sav' export_presets.cfg; then
     cp -R review "$snapshot/"
 fi
 
-if [[ "$shipping" == 1 ]]; then
+if [[ "$demo" == 1 ]]; then
+    python3 "$repo/tools/strip_shipping.py" --demo "$snapshot"
+elif [[ "$shipping" == 1 ]]; then
     python3 "$repo/tools/strip_shipping.py" "$snapshot"
 fi
 
@@ -82,12 +91,18 @@ export_one() {
             fi
         done
     fi
-    if [[ "$shipping" == 1 ]]; then
+    if [[ "$shipping" == 1 || "$demo" == 1 ]]; then
         rm -f "$folder/steam_appid.txt"
     fi
     mv "$folder"/* "$out/$target/"
     rmdir "$folder"
-    printf 'OK   %s%s\n' "$out/$target/$file" "$( [[ "$shipping" == 1 ]] && echo ' (shipping)' || echo ' (dev)' )"
+    local mode_label="dev"
+    if [[ "$demo" == 1 ]]; then
+        mode_label="demo"
+    elif [[ "$shipping" == 1 ]]; then
+        mode_label="shipping"
+    fi
+    printf 'OK   %s (%s)\n' "$out/$target/$file" "$mode_label"
 }
 
 for target in "${targets[@]}"; do

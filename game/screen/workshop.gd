@@ -24,6 +24,7 @@ const Gems = Gear.Gems
 const Freight = preload("res://game/core/freight.gd")
 const Research = preload("res://game/core/research.gd")
 const Strata = preload("res://game/core/strata.gd")
+const Demo = preload("res://game/core/demo.gd")
 
 const TEX_PARCH_PANEL: Texture2D = preload("res://game/art/v23/ui/parchment_panel.png")
 const TEX_PARCH_CARD: Texture2D = preload("res://game/art/v23/ui/parchment_card.png")
@@ -681,30 +682,32 @@ func _story_chapters(s: Dictionary) -> Array:
 	var prev_done := true
 	for g in groups:
 		var sid: int = int(g.sid)
-		var pct: int = clampi(Strata.stratum_pct(s, sid), 0, 100)
+		var demo_locked := Demo.is_stratum_locked(sid)
+		var pct: int = 0 if demo_locked else clampi(Strata.stratum_pct(s, sid), 0, 100)
 		var ratio: float = float(pct) / 100.0
 		var qids: Array = g.qids
 		var q_done := 0
-		for qid: String in qids:
-			var spec: Dictionary = C.STORY_QUESTS.get(qid, {})
-			var gear_id := str(spec.get("gear", ""))
-			var target_lv := int(spec.get("target_level", 0))
-			var done := story_done or Game.story_quest_done(qid) or (target_lv > 0 and gear_id == "rope" and rope_lv >= target_lv) or (target_lv > 0 and gear_id == "bit" and bit_lv >= target_lv)
-			if done:
-				q_done += 1
-		var is_done := pct >= 100
-		var is_open := (sid == 1) or prev_done or story_done or deepest_m >= int(g.open_depth) or pct > 0 or (sid == 5 and (boss_dead or repaired >= 3))
+		if not demo_locked:
+			for qid: String in qids:
+				var spec: Dictionary = C.STORY_QUESTS.get(qid, {})
+				var gear_id := str(spec.get("gear", ""))
+				var target_lv := int(spec.get("target_level", 0))
+				var done := story_done or Game.story_quest_done(qid) or (target_lv > 0 and gear_id == "rope" and rope_lv >= target_lv) or (target_lv > 0 and gear_id == "bit" and bit_lv >= target_lv)
+				if done:
+					q_done += 1
+		var is_done := (not demo_locked) and pct >= 100
+		var is_open := (not demo_locked) and ((sid == 1) or prev_done or story_done or deepest_m >= int(g.open_depth) or pct > 0 or (sid == 5 and (boss_dead or repaired >= 3)))
 		out.append({
 			"sid": sid,
 			"num": str(g.num),
 			"title": str(g.title),
 			"pct": pct,
 			"ratio": ratio,
-			"state": "done" if is_done else ("active" if is_open else "locked"),
+			"state": "demo_locked" if demo_locked else ("done" if is_done else ("active" if is_open else "locked")),
 			"banner": int(g.banner),
 			"tint": g.tint,
 			"q_done": q_done,
-			"q_total": qids.size(),
+			"q_total": 0 if demo_locked else qids.size(),
 		})
 		prev_done = is_done
 	return out
@@ -777,7 +780,8 @@ func _character_profile(host: Control) -> void:
 			var st_kind: String = ch.state
 			var is_done := st_kind == "done"
 			var is_active := st_kind == "active"
-			var is_locked := st_kind == "locked"
+			var is_demo_locked := st_kind == "demo_locked"
+			var is_locked := st_kind == "locked" or is_demo_locked
 			var pct: int = clampi(int(ch.get("pct", 0)), 0, 100)
 			var ratio: float = float(pct) / 100.0
 			var cy := 2.0 + float(ci) * (card_h + card_gap)
@@ -847,13 +851,19 @@ func _character_profile(host: Control) -> void:
 			stack.draw_style_box(_parch_box(Color("2b1b0e", 0.78 if not is_locked else 0.50), Color("d6a45c", 0.85), 5, 1), num_r)
 			Ink.text(stack, Vector2(num_r.position.x, num_r.position.y + 13.0), str(ch.num), 11, CREAM_TEXT, num_r.size.x, UI.CENTER, false)
 
-			# Single unified rightmost percentage overlay on banner
-			var pct_txt := "%d%%" % pct
-			var pct_pos := Vector2(art_r.end.x - 92.0, art_r.position.y + 37.0).round()
-			var pct_col := Color("96f2df") if is_done else (Color("fff7df") if pct > 0 else Color("dfd3bc", 0.88))
-			stack.draw_string_outline(UI.FONT, pct_pos, pct_txt, UI.RIGHT, 84.0, 22, 5, Color("1a0f06f0"))
-			stack.draw_string(UI.FONT, pct_pos, pct_txt, UI.RIGHT, 84.0, 22, pct_col)
-			stack.draw_string(UI.FONT, pct_pos + Vector2(0.8, 0.0), pct_txt, UI.RIGHT, 84.0, 22, pct_col)
+			# Single unified rightmost percentage or Full-Game seal overlay on banner
+			if is_demo_locked:
+				var demo_txt := "正式版开放"
+				var demo_pos := Vector2(art_r.end.x - 120.0, art_r.position.y + 35.0).round()
+				stack.draw_string_outline(UI.FONT, demo_pos, demo_txt, UI.RIGHT, 112.0, 17, 4, Color("1a0f06f0"))
+				stack.draw_string(UI.FONT, demo_pos, demo_txt, UI.RIGHT, 112.0, 17, Color("f6d591"))
+			else:
+				var pct_txt := "%d%%" % pct
+				var pct_pos := Vector2(art_r.end.x - 92.0, art_r.position.y + 37.0).round()
+				var pct_col := Color("96f2df") if is_done else (Color("fff7df") if pct > 0 else Color("dfd3bc", 0.88))
+				stack.draw_string_outline(UI.FONT, pct_pos, pct_txt, UI.RIGHT, 84.0, 22, 5, Color("1a0f06f0"))
+				stack.draw_string(UI.FONT, pct_pos, pct_txt, UI.RIGHT, 84.0, 22, pct_col)
+				stack.draw_string(UI.FONT, pct_pos + Vector2(0.8, 0.0), pct_txt, UI.RIGHT, 84.0, 22, pct_col)
 
 			# Clean Bottom Header Ribbon: Stratum Name + Unified Progress Bar + Status Badge
 			var rib_r := Rect2(6.0, cy + 61.0, 378.0, 25.0)
@@ -883,8 +893,8 @@ func _character_profile(host: Control) -> void:
 						stack.draw_set_transform(Vector2(px, py), fx_t * 1.6 + fpi, Vector2.ONE)
 						stack.draw_texture_rect(SPARK_MOTE, Rect2(-psz * 0.5, -psz * 0.5, psz, psz), false, Color(pcol, penv * 0.92))
 						stack.draw_set_transform_matrix(Transform2D.IDENTITY)
-			var badge_txt := "已完成" if is_done else ("进行中" if is_active else "未解锁")
-			var badge_col := INK_TEAL if is_done else (INK_OCHRE if is_active else SEPIA_SOFT)
+			var badge_txt := "正式版" if is_demo_locked else ("已完成" if is_done else ("进行中" if is_active else "未解锁"))
+			var badge_col := INK_OCHRE if is_demo_locked else (INK_TEAL if is_done else (INK_OCHRE if is_active else SEPIA_SOFT))
 			_parch_pill(stack, Rect2(318.0, cy + 63.5, 62.0, 20.0), badge_txt, badge_col, 11, 0.16)
 	)
 
@@ -1442,28 +1452,31 @@ func _dock(host: Control) -> void:
 	plus_btn.name = "BuyFuelPlus"
 
 	# Single Unified Bottom Yellow Launch Button (整备检查中 muted -> 起飞启航 bright golden-ochre!)
-	var leave_caption := ("起飞启航" if str(s.mode) == "story" else "打开星图") if ready else "整备检查中"
-	var leave_tip := "查看转让与航行费用，准备起飞" if ready else status_line
-	var leave_btn := Ink.key(host, Rect2(616 + 152, 120 + 558, 480, 66), _leave if ready else Callable(), leave_tip, func(b: Button):
+	var demo_mode := Demo.is_demo()
+	var btn_enabled := true if demo_mode else ready
+	var leave_caption := "试玩说明 · 愿望单" if demo_mode else (("起飞启航" if str(s.mode) == "story" else "打开星图") if ready else "整备检查中")
+	var leave_tip := "星海多星球航行将于正式版开放 · 点击查看试玩版终章与愿望单" if demo_mode else ("查看转让与航行费用，准备起飞" if ready else status_line)
+	var leave_cb: Callable = func(): Game.menu_requested.emit("demo_finale") if demo_mode else _leave()
+	var leave_btn := Ink.key(host, Rect2(616 + 152, 120 + 558, 480, 66), leave_cb if btn_enabled else Callable(), leave_tip, func(b: Button):
 		var hot: bool = b.is_hovered() and not b.disabled
 		var pressed: bool = b.button_pressed and not b.disabled
 		var dy := 2.0 if pressed else 0.0
 		var r := Rect2(0, 0, b.size.x, b.size.y)
-		if ready:
+		if btn_enabled:
 			var bg := GOLD_BTN_PRESS if pressed else (GOLD_BTN_HOT if hot else GOLD_BTN)
 			var rim := Color("9a5f14") if hot else GOLD_BTN_RIM
 			b.draw_style_box(_parch_box(bg, rim, 11, 2, 1 if pressed else 3), r)
 			if not pressed:
 				b.draw_line(Vector2(14, 3), Vector2(b.size.x - 14, 3), Color("fff7d8", 0.55), 1.4)
-			Cast.item(b, Vector2(174.0, b.size.y * 0.5 + dy), "ship", 3.15 if hot else 3.0)
-			Ink.text(b, Vector2(206.0, b.size.y * 0.5 + 8.5 + dy), leave_caption, 24, INK_DARK, 220.0, HORIZONTAL_ALIGNMENT_LEFT, false)
+			Cast.item(b, Vector2(142.0 if demo_mode else 174.0, b.size.y * 0.5 + dy), "ship", 3.15 if hot else 3.0)
+			Ink.text(b, Vector2(174.0 if demo_mode else 206.0, b.size.y * 0.5 + 8.5 + dy), leave_caption, 23 if demo_mode else 24, INK_DARK, 270.0 if demo_mode else 220.0, HORIZONTAL_ALIGNMENT_LEFT, false)
 		else:
 			b.draw_style_box(_parch_box(Color("e6d4ae"), Color("a48559"), 11, 1), Rect2(0, 2, b.size.x, b.size.y - 4))
 			Ink.text(b, Vector2(0, b.size.y * 0.5 + 8.0), leave_caption, 22, Color("7b5f3e"), b.size.x, UI.CENTER, false)
 	)
 	leave_btn.name = "Leave"
-	leave_btn.disabled = not ready
-	if not ready:
+	leave_btn.disabled = not btn_enabled
+	if not btn_enabled:
 		leave_btn.mouse_default_cursor_shape = Control.CURSOR_ARROW
 
 

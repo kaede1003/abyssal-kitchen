@@ -644,6 +644,8 @@ func on_defeat(fauna, m: Dictionary, _source: Vector2, _crush: bool) -> void:
 	var disc_key := "midboss/" + id
 	if not Game.s["discoveries"].has(disc_key):
 		Game.s["discoveries"][disc_key] = int(Game.s.day)
+	if id == "jelly" and Game.story_quest_done("story_rope_lv3"):
+		preload("res://game/core/demo.gd").queue_finale_if_ready(Game.s)
 
 	# Spawn strict 1:1 full-size defeated corpse rendered via MonsterLive2D ("dead" pose)
 	corpses.append({

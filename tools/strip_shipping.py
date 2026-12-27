@@ -142,19 +142,23 @@ def strip_code_comments(gd_source: str) -> str:
     return '\n'.join(out)
 
 
-def audit_snapshot(root: Path) -> None:
+def audit_snapshot(root: Path, expected_mode: str = 'shipping') -> None:
     game_dir = root / 'game'
     if (game_dir / 'replay').exists():
-        raise ValueError('Shipping audit failed: game/replay directory still exists')
+        raise ValueError(f'{expected_mode} audit failed: game/replay directory still exists')
     if (game_dir / 'i18n/reels.json').exists():
-        raise ValueError('Shipping audit failed: game/i18n/reels.json still exists')
+        raise ValueError(f'{expected_mode} audit failed: game/i18n/reels.json still exists')
     if (root / 'steam_appid.txt').exists():
-        raise ValueError('Shipping audit failed: steam_appid.txt must not ship')
+        raise ValueError(f'{expected_mode} audit failed: steam_appid.txt must not ship')
 
     cfg_path = game_dir / 'steam/steam_config.json'
     cfg = json.loads(cfg_path.read_text(encoding='utf-8'))
-    if cfg.get('build_mode') != 'shipping':
-        raise ValueError(f'Shipping audit failed: steam_config.json build_mode={cfg.get("build_mode")!r}')
+    if cfg.get('build_mode') != expected_mode:
+        raise ValueError(f'{expected_mode} audit failed: steam_config.json build_mode={cfg.get("build_mode")!r}')
+
+    proj_text = (root / 'project.godot').read_text(encoding='utf-8')
+    if 'config/custom_user_dir_name="AbyssalKitchenTides"' not in proj_text:
+        raise ValueError(f'{expected_mode} audit failed: custom_user_dir_name must stay AbyssalKitchenTides for save transfer')
 
     hits: list[str] = []
     for path in sorted(game_dir.rglob('*')):
@@ -171,16 +175,61 @@ def audit_snapshot(root: Path) -> None:
                 if token in raw:
                     hits.append(f'{path.relative_to(root)}: {token!r}')
     if hits:
-        raise ValueError('Shipping audit failed — residual replay references:\n  ' + '\n  '.join(hits))
+        raise ValueError(f'{expected_mode} audit failed — residual replay references:\n  ' + '\n  '.join(hits))
 
 
-def strip_shipping(root: Path) -> None:
+def configure_demo_snapshot(root: Path) -> None:
+    """Configure Demo display metadata & feature tag without touching user save directory."""
+    proj_path = root / 'project.godot'
+    proj_text = proj_path.read_text(encoding='utf-8')
+    proj_updated, count = re.subn(
+        r'^config/name="[^"]*"$',
+        'config/name="深渊厨房：地心美食 Demo"',
+        proj_text,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    if count != 1:
+        raise ValueError('Demo configure failed: could not update config/name in project.godot')
+    if 'config/custom_user_dir_name="AbyssalKitchenTides"' not in proj_updated:
+        raise ValueError('Demo configure failed: custom_user_dir_name missing or altered')
+    proj_path.write_text(proj_updated, encoding='utf-8')
+
+    presets_path = root / 'export_presets.cfg'
+    if presets_path.is_file():
+        presets = presets_path.read_text(encoding='utf-8')
+        presets = re.sub(
+            r'^custom_features="([^"]*)"$',
+            lambda m: 'custom_features="demo"' if not m.group(1) else (
+                m.group(0) if 'demo' in m.group(1).split(',') else f'custom_features="{m.group(1)},demo"'
+            ),
+            presets,
+            flags=re.MULTILINE,
+        )
+        presets = re.sub(
+            r'^application/product_name="[^"]*"$',
+            'application/product_name="Abyssal Kitchen Demo"',
+            presets,
+            flags=re.MULTILINE,
+        )
+        presets = re.sub(
+            r'^application/file_description="[^"]*"$',
+            'application/file_description="Abyssal Kitchen Demo"',
+            presets,
+            flags=re.MULTILINE,
+        )
+        presets_path.write_text(presets, encoding='utf-8')
+
+
+def strip_shipping(root: Path, demo: bool = False) -> None:
     root = root.resolve()
     if (root / '.git').exists():
         raise ValueError(f'Refusing to strip a git repository directly: {root}')
     game_dir = root / 'game'
     if not (root / 'project.godot').is_file() or not game_dir.is_dir():
         raise ValueError(f'Invalid Godot snapshot directory: {root}')
+
+    mode = 'demo' if demo else 'shipping'
 
     # 1. Remove replay subsystem, replay localization table, internal README, and dev appid file.
     replay_dir = game_dir / 'replay'
@@ -204,23 +253,33 @@ def strip_shipping(root: Path) -> None:
         if strip_gd_file(gd_path):
             modified_scripts += 1
 
-    # 4. Switch Steam configuration to shipping build mode.
+    # 4. Switch Steam configuration to shipping or demo build mode.
     cfg_path = game_dir / 'steam/steam_config.json'
     cfg = json.loads(cfg_path.read_text(encoding='utf-8'))
-    cfg['build_mode'] = 'shipping'
+    cfg['build_mode'] = mode
     cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
-    # 5. Strictly audit the resulting snapshot.
-    audit_snapshot(root)
+    # 5. For commercial Demo builds, inject demo feature flag & display names while keeping AbyssalKitchenTides.
+    if demo:
+        configure_demo_snapshot(root)
+
+    # 6. Strictly audit the resulting snapshot.
+    audit_snapshot(root, expected_mode=mode)
+    tag = 'Demo' if demo else 'Shipping'
     print(
-        f'Shipping strip OK · removed game/replay + reels.json, '
+        f'{tag} strip OK · removed game/replay + reels.json, '
         f'stripped {modified_scripts} scripts, removed {removed_keys} shell i18n keys, '
-        f'build_mode=shipping, 0 replay references remaining'
+        f'build_mode={mode}, 0 replay references remaining'
     )
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        sys.stderr.write('Usage: python3 tools/strip_shipping.py <snapshot_dir>\n')
+    args = sys.argv[1:]
+    demo_flag = False
+    if '--demo' in args:
+        demo_flag = True
+        args = [a for a in args if a != '--demo']
+    if len(args) != 1:
+        sys.stderr.write('Usage: python3 tools/strip_shipping.py [--demo] <snapshot_dir>\n')
         sys.exit(2)
-    strip_shipping(Path(sys.argv[1]))
+    strip_shipping(Path(args[0]), demo=demo_flag)

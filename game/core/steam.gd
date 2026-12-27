@@ -94,6 +94,10 @@ func load_config(path := CONFIG_PATH) -> void:
 
 
 func _resolve_app_id() -> int:
+	if build_mode == "demo":
+		var demo_raw := str(config.get("demo_app_id", "")).strip_edges()
+		if demo_raw.is_valid_int() and int(demo_raw) > 0:
+			return int(demo_raw)
 	var raw := str(config.get("app_id", "")).strip_edges()
 	if raw.is_valid_int() and int(raw) > 0:
 		return int(raw)
@@ -101,7 +105,7 @@ func _resolve_app_id() -> int:
 	if env_id.is_valid_int() and int(env_id) > 0:
 		return int(env_id)
 	# In dev builds only, allow dropping a local steam_appid.txt beside the exe for quick testing.
-	if build_mode != "shipping":
+	if not is_store_build():
 		var exe_dir := OS.get_executable_path().get_base_dir()
 		for candidate in [exe_dir.path_join("steam_appid.txt"), "res://steam_appid.txt"]:
 			if FileAccess.file_exists(candidate):
@@ -111,12 +115,30 @@ func _resolve_app_id() -> int:
 	return 0
 
 
+func full_store_app_id() -> int:
+	var full_raw := str(config.get("full_app_id", "")).strip_edges()
+	if full_raw.is_valid_int() and int(full_raw) > 0:
+		return int(full_raw)
+	var raw := str(config.get("app_id", "")).strip_edges()
+	if raw.is_valid_int() and int(raw) > 0:
+		return int(raw)
+	return 0
+
+
 func is_shipping() -> bool:
 	return build_mode == "shipping"
 
 
+func is_demo_build() -> bool:
+	return build_mode == "demo"
+
+
+func is_store_build() -> bool:
+	return build_mode in ["shipping", "demo"]
+
+
 func is_dev_build() -> bool:
-	return build_mode != "shipping"
+	return not is_store_build()
 
 
 func _ensure_bridge() -> bool:
@@ -160,7 +182,7 @@ func initialize(override_app_id := -1) -> bool:
 		last_error = "Steam App ID is not configured yet"
 		return false
 
-	if build_mode == "shipping" and bool(config.get("require_steam_restart_in_shipping", true)):
+	if is_store_build() and bool(config.get("require_steam_restart_in_shipping", true)):
 		if bool(bridge.call("restart_app_if_necessary", configured_app_id)):
 			status = "restarting"
 			if is_inside_tree():
@@ -473,9 +495,17 @@ func open_achievements_overlay() -> void:
 		bridge.call("activate_overlay", "Achievements")
 
 
-func open_store_page() -> void:
-	if initialized and is_instance_valid(bridge) and app_id > 0 and bool(bridge.call("is_overlay_enabled")):
-		bridge.call("activate_overlay_store", app_id)
+func open_store_page(target_app_id: int = 0) -> bool:
+	var store_id := target_app_id if target_app_id > 0 else full_store_app_id()
+	if initialized and is_instance_valid(bridge) and store_id > 0 and bool(bridge.call("is_overlay_enabled")):
+		bridge.call("activate_overlay_store", store_id)
+		return true
+	var url := str(config.get("store_url", "")).strip_edges()
+	if url.is_empty() and store_id > 0:
+		url = "https://store.steampowered.com/app/%d" % store_id
+	if not url.is_empty():
+		return OS.shell_open(url) == OK
+	return false
 
 
 func trigger_screenshot() -> void:

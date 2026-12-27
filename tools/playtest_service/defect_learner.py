@@ -65,6 +65,8 @@ MONITORED_ROIS = [
     ("03_credits", "credits_chef_meadow", (780, 440, 1140, 665)),
     ("31_dive_map", "dive_map_sidebar", (980, 135, 1340, 665)),
     ("27_journey_log", "journey_log_ruler", (105, 165, 360, 720)),
+    ("50_v42_demo_title", "demo_title_badge_cta", (96, 220, 620, 740)),
+    ("51_v42_demo_finale", "demo_finale_modal", (110, 50, 1330, 760)),
 ]
 
 

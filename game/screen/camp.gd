@@ -756,7 +756,7 @@ func close_modal(pop_stack := true) -> void:
 		return
 	nav_stack.clear()
 	rebuild()
-	if was_modal in ["haul", "workshop", "story_quest"]:
+	if was_modal in ["haul", "workshop", "story_quest", "visitor"]:
 		StoryFlow.check_camp_triggers(self)
 
 func _open_restaurant_check() -> void:

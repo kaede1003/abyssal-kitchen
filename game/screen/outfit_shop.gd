@@ -7,6 +7,7 @@ signal source_requested(index:int,choice:int)
 signal report_requested(key:String)
 const Salvage=preload("res://game/screen/material_source.gd")
 const Outfit = preload("res://game/core/outfit.gd")
+const Demo = preload("res://game/core/demo.gd")
 const Cave = preload("res://game/world/caverns.gd")
 const Art = preload("res://game/field/artwork.gd")
 const UI = preload("res://game/ui/ui.gd")
@@ -243,7 +244,9 @@ func _ruler() -> void:
 
 func _figure(lv: int) -> String:
 	match selected:
-		"bit": return "%d m" % Game.depth_meters(Outfit.LIMIT[lv])
+		"bit":
+			var cap_t: int = mini(Outfit.LIMIT[lv], Demo.demo_cap_tiles()) if Demo.is_demo() else Outfit.LIMIT[lv]
+			return "%d m" % Game.depth_meters(cap_t)
 		"rod": return str(Outfit.SHOCK[lv])
 		"lamp": return "+%d m" % lv
 		"shell": return str(Outfit.HEAT[lv])
@@ -284,18 +287,22 @@ func _compare(x:int,lv:int,maxed:bool)->void:
 func _order() -> void:
 	var bill:=Outfit.cost(Game.s,selected,use_core)
 	var lv:=Outfit.level(Game.s,selected)
+	var demo_bit_capped:bool=(selected=="bit" and Demo.is_bit_capped(lv))
 	var maxed:=bill.is_empty()
 	var color:Color=ACCENT[selected]
 	var x:=971
 	var width:=398
 	var title:=L.label(frame,Outfit.LABEL[selected],x,149,275,60,33,color)
 	UI.tip(title,DETAIL[selected])
-	L.label(frame,"满级" if maxed else "升至 %d 级"%(lv+1),x+257,153,141,54,22,Ink.Fog,UI.RIGHT)
+	L.label(frame,"试玩上限" if demo_bit_capped else ("满级" if maxed else "升至 %d 级"%(lv+1)),x+257,153,141,54,22,Ink.Fog,UI.RIGHT)
 	var risk:String=_risk_text(selected)
 	if selected=="bit":
-		var next:int=Outfit.LIMIT[lv+1] if not maxed else Outfit.LIMIT[lv]
+		var raw_next:int=Outfit.LIMIT[lv+1] if not maxed else Outfit.LIMIT[lv]
+		var next:int=mini(raw_next,Demo.demo_cap_tiles()) if Demo.is_demo() else raw_next
 		var depth:=Cave.dimensions(Game.cave_seed(),Game.s.world.continent.story).y
-		if Outfit.LIMIT[lv]>=depth:
+		if demo_bit_capped:
+			risk="试玩版抗压罩已达 %dm 上限（正式版解锁更深地层）"%Game.depth_meters(Demo.demo_cap_tiles())
+		elif Outfit.LIMIT[lv]>=depth:
 			risk="抵御深层地压，已覆盖本星球全部岩层"
 		elif maxed:
 			risk="抵御深层地压，已达 %dm 下潜上限"%Game.depth_meters(Outfit.LIMIT[lv])
@@ -330,9 +337,9 @@ func _order() -> void:
 			L.label(frame,_figure(lv+1),x+217,327,181,63,35,Ink.Aqua,UI.RIGHT)
 	L.rule(frame,x,401,width)
 	if maxed:
-		L.label(frame,"已全部装配",x,452,width,62,26,Ink.Aqua)
-		L.para(frame,DETAIL[selected],Rect2(x,525,width,96),21,Ink.Fog)
-		purchase_button=L.action(frame,"Complete",Rect2(x,660,width,76),"armor","已满级",Callable(),"已装配最高等级",false)
+		L.label(frame,"试玩版已达上限" if demo_bit_capped else "已全部装配",x,452,width,62,26,Ink.Gold if demo_bit_capped else Ink.Aqua)
+		L.para(frame,"S3–S5 深层岩压与 4–8 级抗压罩将于正式版开放，试玩版存档可无缝继承。" if demo_bit_capped else DETAIL[selected],Rect2(x,525,width,96),21,Ink.Fog)
+		purchase_button=L.action(frame,"Complete",Rect2(x,660,width,76),"armor","正式版开放" if demo_bit_capped else "已满级",Callable(),"正式版开放更高抗压等级" if demo_bit_capped else "已装配最高等级",false)
 		return
 	var requirement:=Outfit.requirement(Game.s,selected)
 	if selected=="bit" and requirement.is_empty():

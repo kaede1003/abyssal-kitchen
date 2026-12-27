@@ -6,6 +6,7 @@ const Book=preload("res://game/core/journey.gd")
 const Catalog=preload("res://game/core/catalog.gd")
 const Strata=preload("res://game/core/strata.gd")
 const Outfit=preload("res://game/core/outfit.gd")
+const Demo=preload("res://game/core/demo.gd")
 const SALVAGE:=["servo","gyro","igniter"]
 # Old campaigns keep the original manifests below. New ones receive
 # samples, keeping the rest of each upgrade tied to the field. A dish made
@@ -180,6 +181,8 @@ static func story_offers(s: Dictionary) -> Array:
 	var prev_claimed := true
 	for i in STORY_ORDER.size():
 		var qid: String = STORY_ORDER[i]
+		if Demo.is_quest_locked(qid):
+			continue
 		var spec: Dictionary = Catalog.STORY_QUESTS[qid]
 		var stratum_id: int = int(spec.get("stratum", 1))
 		var layer: Dictionary = Strata.layer_info(stratum_id)

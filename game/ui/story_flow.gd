@@ -8,6 +8,7 @@ const StoryComic = preload("res://game/ui/story_comic.gd")
 const TutorialMask = preload("res://game/ui/tutorial_mask.gd")
 const Commissions = preload("res://game/core/commissions.gd")
 const Strata = preload("res://game/core/strata.gd")
+const Demo = preload("res://game/core/demo.gd")
 
 
 static func suppressed() -> bool:
@@ -199,6 +200,14 @@ static func check_camp_triggers(camp) -> bool:
 		show_comic(camp, "ch2_rope_lv2")
 		return true
 
+	# Demo Mode: stop before S3-S5 comics and trigger Demo Finale ceremony when queued
+	if Demo.is_demo():
+		if bool(Game.s.get("pending_demo_finale", false)) and Demo.can_trigger_finale(Game.s):
+			Game.s.erase("pending_demo_finale")
+			Game.menu_requested.emit("demo_finale")
+			return true
+		return false
+
 	# 3. Sanctum Seals comic on story_s4_sanctum completion
 	if Game.story_quest_done("story_s4_sanctum") and not comic_seen("ch5_sanctum_seals"):
 		show_comic(camp, "ch5_sanctum_seals")
@@ -239,6 +248,8 @@ static func try_npc_story_turn_in(camp, visitor: Dictionary) -> bool:
 		var cid := str(spec.get("comic", ""))
 		if not cid.is_empty() and not comic_seen(cid) and not suppressed():
 			show_comic(camp, cid)
+		elif Demo.is_demo() and bool(Game.s.get("pending_demo_finale", false)):
+			check_camp_triggers(camp)
 	return true
 
 

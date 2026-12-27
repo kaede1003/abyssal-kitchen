@@ -4,6 +4,8 @@ const Instruments=preload("res://game/ui/instruments.gd")
 const UI = preload("res://game/ui/ui.gd")
 const Surface = preload("res://game/art/surface.gd")
 const Mark = preload("res://game/art/wordmark.gd")
+const Demo = preload("res://game/core/demo.gd")
+const DEMO_BADGE: Texture2D = preload("res://game/art/v42/demo_badge_ribbon.png")
 
 var selection := 0
 var buttons: Array[Button] = []
@@ -52,13 +54,22 @@ func _ready() -> void:
 	UI.place(self,shade,Rect2(0,0,760,810))
 	var mark := Mark.new()
 	UI.place(self,mark,Rect2(69,106,556,160))
+	if Demo.is_demo() and DEMO_BADGE != null:
+		var badge_rect := TextureRect.new()
+		badge_rect.name = "DemoTitleBadge"
+		badge_rect.texture = DEMO_BADGE
+		badge_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		badge_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		badge_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UI.place(self, badge_rect, Rect2(564, 72, 178, 100))
 	Instruments.label(self,"地 心 美 食",Rect2(150,258,386,60),36,UI.IVORY,UI.CENTER,9)
 	for x in [58,548]:
 		UI.swatch(self,Rect2(x-3,286,88,7),Color("2c273d"))
 		UI.swatch(self,Rect2(x,288,82,3),Color("ffe092"))
 	layer = UI.layer(self)
 	_menu()
-	Instruments.label(self,"v"+str(ProjectSettings.get_setting("application/config/version")),Rect2(1284,751,126,40),18,Color("dfd0b8"),UI.RIGHT)
+	var ver_str := "v" + str(ProjectSettings.get_setting("application/config/version")) + (" DEMO" if Demo.is_demo() else "")
+	Instruments.label(self, ver_str, Rect2(1184, 751, 226, 40), 18, Color("dfd0b8"), UI.RIGHT)
 
 func _menu() -> void:
 	UI.clear(layer)
@@ -71,22 +82,25 @@ func _menu() -> void:
 	if most_recent>0:
 		items.append(["航行存档",_slots])
 	items.append(["录像舱",Game.menu_requested.emit.bind("replays")]) # DEV_REPLAY
+	if Demo.is_demo():
+		items.append(["加入愿望单",Game.menu_requested.emit.bind("demo_finale")])
 	items.append(["游戏设置",_settings])
 	items.append(["制作名单",_credits])
 	if not OS.has_feature("web"):
 		items.append(["退出游戏",_quit])
-	var y0 := 334 if most_recent else 352
-	var step := 50 if most_recent else 58
-	var h := 44 if most_recent else 50
-	var fsize := 31 if most_recent else 35
+	var compact := most_recent > 0 or items.size() >= 6
+	var y0 := 326 if compact else 352
+	var step := 48 if compact else 58
+	var h := 43 if compact else 50
+	var fsize := 30 if compact else 35
 	for i in range(items.size()):
 		var b:=UI.button(layer,items[i][0],Rect2(169,y0+i*step,287,h),items[i][1],"bare",fsize)
 		b.add_theme_font_override("font",Instruments.TYPE)
 		b.add_theme_constant_override("outline_size",9)
 		# DEV_REPLAY_BEGIN
-		UI.tip(b,{"录像舱":"录制与回放    F8","故事模式":"从迫降开始","新的旅程":"选择模式" if unlocked else "从迫降开始","航行存档":"读取存档","游戏设置":"画面与声音","制作名单":"查看制作团队与开源致谢","退出游戏":"退出","继续旅程":"读取最近的存档"}.get(items[i][0],""))
+		UI.tip(b,{"录像舱":"录制与回放    F8","加入愿望单":"查看试玩版亮点并加入 Steam 愿望单","故事模式":"从迫降开始","新的旅程":"选择模式" if unlocked else "从迫降开始","航行存档":"读取存档","游戏设置":"画面与声音","制作名单":"查看制作团队与开源致谢","退出游戏":"退出","继续旅程":"读取最近的存档"}.get(items[i][0],""))
 		# DEV_REPLAY_ELSE
-		# UI.tip(b,{"故事模式":"从迫降开始","新的旅程":"选择模式" if unlocked else "从迫降开始","航行存档":"读取存档","游戏设置":"画面与声音","制作名单":"查看制作团队与开源致谢","退出游戏":"退出","继续旅程":"读取最近的存档"}.get(items[i][0],""))
+		# UI.tip(b,{"加入愿望单":"查看试玩版亮点并加入 Steam 愿望单","故事模式":"从迫降开始","新的旅程":"选择模式" if unlocked else "从迫降开始","航行存档":"读取存档","游戏设置":"画面与声音","制作名单":"查看制作团队与开源致谢","退出游戏":"退出","继续旅程":"读取最近的存档"}.get(items[i][0],""))
 		# DEV_REPLAY_END
 		b.mouse_entered.connect(_select.bind(i))
 		buttons.append(b)

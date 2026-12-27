@@ -233,7 +233,15 @@ def replay_files(root):
     return files
 
 
-def build_zip(stage, dest, target, replays=None, shipping=False):
+def project_version():
+    project = (ROOT / 'project.godot').read_text(encoding='utf-8')
+    match = re.search(r'^config/version="([^"]+)"', project, re.MULTILINE)
+    require(match, 'Expected config/version in project.godot')
+    return match.group(1)
+
+
+def build_zip(stage, dest, target, replays=None, shipping=False, demo=False):
+    store_build = shipping or demo
     filename = f"{LABEL}-{target}.zip"
     final = dest / filename
     tmp = final.with_suffix('.zip.tmp')
@@ -257,14 +265,17 @@ def build_zip(stage, dest, target, replays=None, shipping=False):
                              'abyssal_steam.windows.x86_64.dll', 'steam_api64.dll'):
                     put(out, folder+name, (stage/'Windows'/name).read_bytes())
                 cer_path = find_windows_public_cert(stage)
-                if cer_path is not None and not (shipping and os.environ.get('WIN_SIGN_PFX')):
+                if cer_path is not None and not (store_build and os.environ.get('WIN_SIGN_PFX')):
                     put(out, folder+CERT_FILENAME, cer_path.read_bytes())
                     put(out, folder+CERT_INSTALLER_FILENAME, windows_cert_installer_cmd())
                     put(out, folder+CERT_README_FILENAME, windows_codesign_readme())
                     bundled_win_cert = True
             else:
                 raise ValueError(target)
-            if not shipping:
+            if demo:
+                note = (ROOT / 'docs/试玩版说明.txt').read_text(encoding='utf-8').replace('\n', '\r\n')
+                put(out, folder + '试玩版说明.txt', note.encode('utf-8-sig'))
+            elif not shipping:
                 note_path = 'docs/体验说明.txt' if LABEL.endswith('-Review') else 'docs/试玩说明.txt'
                 note = (ROOT/note_path).read_text(encoding='utf-8').replace('\n','\r\n')
                 put(out,folder+'试玩说明.txt',note.encode('utf-8-sig'))
@@ -273,7 +284,7 @@ def build_zip(stage, dest, target, replays=None, shipping=False):
                     <= {p.name for p in legal if p.stat().st_size}, 'Incomplete license notices')
             for f in legal:
                 put(out,folder+'Licenses/'+f.name,f.read_bytes())
-            if not shipping:
+            if not store_build:
                 for name, path in (replays or {}).items():
                     put(out, folder+name, path.read_bytes())
     with ZipFile(tmp) as archive:
@@ -288,9 +299,9 @@ def build_zip(stage, dest, target, replays=None, shipping=False):
                 require(LABEL+'/'+req_name in names, f'Missing Windows signing helper in zip: {req_name}')
             require(b'PRIVATE KEY' not in archive.read(LABEL+'/'+CERT_FILENAME),
                     'Private key leaked into packaged PrimoraStudio-CodeSign.cer')
-        if shipping:
+        if store_build:
             require(not any('Replays/' in n or n.endswith('.akrep') or n.endswith('steam_appid.txt') for n in names),
-                    f'Shipping archive leaked dev/replay files: {names}')
+                    f'Store/Demo archive leaked dev/replay files: {names}')
     tmp.replace(final)
     print(f"OK    {filename}    {final.stat().st_size:,} bytes", flush=True)
 
@@ -310,10 +321,16 @@ if __name__=='__main__':
     args.add_argument('--replay',type=Path,help='Copy .akrep files and an optional readme to Replays/ beside the game')
     args.add_argument('--review',action='store_true')
     args.add_argument('--shipping',action='store_true',help='Verify and package a store shipping build (zero replay code/files)')
+    args.add_argument('--demo',action='store_true',help='Verify and package a commercial S1-S2 Demo build (zero replay code/files)')
     opts=args.parse_args()
-    if opts.review and opts.shipping:
-        args.error('--review and --shipping cannot be combined')
-    if opts.shipping:
+    if sum(bool(x) for x in (opts.review, opts.shipping, opts.demo)) > 1:
+        args.error('--review, --shipping, and --demo are mutually exclusive')
+    if opts.demo:
+        if opts.replay:
+            args.error('--replay is forbidden in --demo builds')
+        LABEL = f'AbyssalKitchen-Demo-v{project_version()}'
+        opts.only = 'desktop'
+    elif opts.shipping:
         if opts.replay:
             args.error('--replay is forbidden in --shipping builds')
         LABEL += '-Shipping'
@@ -326,10 +343,10 @@ if __name__=='__main__':
         args.error('--replay requires desktop packaging')
     if opts.only!='source':
         selected = tuple(dict.fromkeys(opts.platform))
-        tracks = {} if opts.shipping else replay_files(opts.replay)
-        check_exports(opts.stage,opts.review,selected,opts.shipping)
+        tracks = {} if (opts.shipping or opts.demo) else replay_files(opts.replay)
+        check_exports(opts.stage,opts.review,selected,opts.shipping,opts.demo)
         for platform in selected:
-            build_zip(opts.stage,opts.out,SUFFIXES[platform],tracks,opts.shipping)
+            build_zip(opts.stage,opts.out,SUFFIXES[platform],tracks,opts.shipping,opts.demo)
     if opts.only!='desktop':
         build_zip(opts.stage,opts.out,'Source')
     sums(opts.out)

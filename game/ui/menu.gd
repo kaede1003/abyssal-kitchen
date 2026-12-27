@@ -2,6 +2,7 @@ extends Control
 
 const UI = preload("res://game/ui/ui.gd")
 const Ink = preload("res://game/ui/breeze.gd")
+const Demo = preload("res://game/core/demo.gd")
 var page := ""
 var previous := ""
 var help_index := 0
@@ -41,14 +42,25 @@ func back() -> void:
 		owner_game.close_menu()
 
 func _pause() -> void:
-	var p := Ink.backplate(self, Rect2(490, 178, 460, 454), 0.98)
+	var demo := Demo.is_demo()
+	var ph := 526.0 if demo else 454.0
+	var py := (810.0 - ph) * 0.5
+	var p := Ink.backplate(self, Rect2(490, py, 460, ph), 0.98)
 	UI.label(p, "旅程暂停", Rect2(40, 26, 380, 56), 34, Ink.Gold, UI.CENTER)
 	UI.swatch(p, Rect2(56, 90, 348, 2), Color("7d583066"))
-	UI.button(p, "继续游戏", Rect2(64, 114, 332, 64), back, "primary", 24)
-	UI.button(p, "游戏设置", Rect2(64, 198, 332, 58), draw_page.bind("settings"), "default", 22)
-	UI.button(p, "保存并返回标题", Rect2(64, 274, 332, 58), owner_game.return_title, "default", 22)
+	var y := 114.0
+	UI.button(p, "继续游戏", Rect2(64, y, 332, 64), back, "primary", 24)
+	y += 84.0
+	if demo:
+		var wb := UI.button(p, "试玩版说明 / 愿望单", Rect2(64, y, 332, 58), owner_game.show_menu.bind("demo_finale"), "mint", 21)
+		wb.name = "PauseDemoWishlistBtn"
+		y += 74.0
+	UI.button(p, "游戏设置", Rect2(64, y, 332, 58), draw_page.bind("settings"), "default", 22)
+	y += 76.0
+	UI.button(p, "保存并返回标题", Rect2(64, y, 332, 58), owner_game.return_title, "default", 22)
+	y += 76.0
 	if not OS.has_feature("web"):
-		UI.button(p, "退出游戏", Rect2(64, 350, 332, 58), draw_page.bind("quit"), "danger", 22)
+		UI.button(p, "退出游戏", Rect2(64, y, 332, 58), draw_page.bind("quit"), "danger", 22)
 
 func _exit_dialog() -> void:
 	var p := Ink.backplate(self,Rect2(410,249,620,312),.98)

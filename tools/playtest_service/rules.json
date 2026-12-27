@@ -1704,7 +1704,7 @@
       "id": "R120",
       "category": "packaging",
       "screen": "windows_signing",
-      "title": "Windows DEV 压缩包内置 Authenticode 签名公钥 PrimoraStudio-CodeSign.cer、一键信任脚本 Install-PrimoraStudio-Cert.cmd 与说明文档，严禁泄露私钥（v0.41.0 同步）",
+      "title": "Windows DEV 压缩包内置 Authenticode 签名公钥 PrimoraStudio-CodeSign.cer、一键信任脚本 Install-PrimoraStudio-Cert.cmd 与说明文档，严禁泄露私钥（v0.42.0 同步）",
       "source": "round12_user_feedback",
       "check_type": "code_pattern",
       "file": "tools/package.py",
@@ -1717,7 +1717,7 @@
         },
         {
           "file": "project.godot",
-          "must_contain": "config/version=\"0.41.0\""
+          "must_contain": "config/version=\"0.42.0\""
         },
         {
           "file": "project.godot",
@@ -1726,7 +1726,7 @@
         },
         {
           "file": "export_presets.cfg",
-          "must_contain": "0.41.0.0"
+          "must_contain": "0.42.0.0"
         },
         {
           "file": "export_presets.cfg",
@@ -2513,6 +2513,125 @@
       "file": "game/world/camp_dummies.gd",
       "regex_must_not_contain": "Sound\\.fx\\(\"(hit|break|ion_snap)\"",
       "fix_pattern": "remove_extra_hit_break_and_ion_snap_sfx_from_camp_training_dummies"
+    },
+    {
+      "id": "R157",
+      "category": "logic",
+      "screen": "demo",
+      "title": "商业试玩版核心门控（demo.gd）：开放 S1–S2（0–700m / 140 格、抗压罩与牵引绳 3 级上限、6 项 S1–S2 主线委托），锁定 S3–S5、无尽模式、多舰队与星际离港",
+      "source": "v042_commercial_demo",
+      "check_type": "code_pattern",
+      "file": "game/core/demo.gd",
+      "must_contain": "const MAX_DEPTH_TILES := 140",
+      "regex_must_contain": "(?s)(?=.*const MAX_STRATUM := 2)(?=.*const MAX_BIT_LEVEL := 3)(?=.*const MAX_ROPE_LEVEL := 3)(?=.*story_rope_lv3)(?=.*func is_demo\\()(?=.*func collect_summary\\()",
+      "file_checks": [
+        {
+          "file": "game/core/outfit.gd",
+          "must_contain": "Demo.demo_cap_tiles()"
+        },
+        {
+          "file": "game/core/commissions.gd",
+          "must_contain": "Demo.is_quest_locked(qid)"
+        },
+        {
+          "file": "game/core/game.gd",
+          "regex_must_contain": "(?s)(?=.*if Demo\\.is_demo\\(\\):\\s*\\n\\s*return false)(?=.*Demo\\.is_quest_locked\\(qid\\))(?=.*Demo\\.is_rope_capped)(?=.*Demo\\.queue_finale_if_ready)"
+        }
+      ],
+      "fix_pattern": "implement_central_demo_controller_and_s1_s2_700m_boundary_gating"
+    },
+    {
+      "id": "R158",
+      "category": "ui",
+      "screen": "demo_finale",
+      "title": "商业试玩终章与 Steam 愿望单弹窗（demo_finale.gd）及标题 DEMO 丝带徽章、暂停入口、工坊 S3–S5 正式版封签与自由续玩闭环",
+      "source": "v042_commercial_demo",
+      "check_type": "code_pattern",
+      "file": "game/ui/demo_finale.gd",
+      "must_contain": "demo_finale_keyart.png",
+      "regex_must_contain": "(?s)(?=.*demo_badge_ribbon\\.png)(?=.*加入 Steam 愿望单)(?=.*继续自由试玩)(?=.*存档无缝继承)",
+      "file_checks": [
+        {
+          "file": "game/screen/title.gd",
+          "must_contain": "DemoTitleBadge"
+        },
+        {
+          "file": "game/ui/menu.gd",
+          "must_contain": "demo_finale"
+        },
+        {
+          "file": "game/main.gd",
+          "must_contain": "func open_demo_finale()"
+        },
+        {
+          "file": "game/ui/story_flow.gd",
+          "must_contain": "pending_demo_finale"
+        },
+        {
+          "file": "game/screen/workshop.gd",
+          "must_contain": "demo_locked"
+        }
+      ],
+      "fix_pattern": "wire_commercial_demo_finale_wishlist_modal_and_title_badge"
+    },
+    {
+      "id": "R159",
+      "category": "logic",
+      "screen": "steam",
+      "title": "Steam 商店配置预留 demo_app_id / full_app_id / store_url，支持 is_demo_build() / is_store_build() 与愿望单商店页跳转兜底",
+      "source": "v042_commercial_demo",
+      "check_type": "code_pattern",
+      "file": "game/core/steam.gd",
+      "must_contain": "func is_demo_build()",
+      "regex_must_contain": "(?s)(?=.*func full_store_app_id\\()(?=.*func is_store_build\\()(?=.*func open_store_page\\(target_app_id)(?=.*OS\\.shell_open)",
+      "file_checks": [
+        {
+          "file": "game/steam/steam_config.json",
+          "regex_must_contain": "(?s)(?=.*\"demo_app_id\")(?=.*\"full_app_id\")(?=.*\"store_url\")"
+        }
+      ],
+      "fix_pattern": "reserve_steam_demo_full_app_ids_and_upgrade_wishlist_store_opener"
+    },
+    {
+      "id": "R160",
+      "category": "packaging",
+      "screen": "demo_build",
+      "title": "商业 --demo 构建流水线（strip_shipping / export / check_exports / package）彻底剥离录像代码与 steam_appid.txt、写入 build_mode=demo 并严格保持 AbyssalKitchenTides 存档互通",
+      "source": "v042_commercial_demo",
+      "check_type": "code_pattern",
+      "file": "tools/strip_shipping.py",
+      "must_contain": "def configure_demo_snapshot(",
+      "regex_must_contain": "(?s)(?=.*AbyssalKitchenTides)(?=.*custom_features=\"demo\")(?=.*Abyssal Kitchen Demo)",
+      "file_checks": [
+        {
+          "file": "tools/export.sh",
+          "must_contain": "--demo)"
+        },
+        {
+          "file": "tools/check_exports.py",
+          "must_contain": "'--demo'"
+        },
+        {
+          "file": "tools/package.py",
+          "must_contain": "AbyssalKitchen-Demo-v"
+        },
+        {
+          "file": "docs/试玩版说明.txt",
+          "must_contain": "AbyssalKitchenTides"
+        }
+      ],
+      "fix_pattern": "add_commercial_demo_strip_export_check_package_pipeline"
+    },
+    {
+      "id": "R161",
+      "category": "packaging",
+      "screen": "shipping_strip",
+      "title": "game.gd delete_slot 中的 replay_playing 受 DEV_REPLAY_BEGIN/ELSE/END 包裹，确保 --shipping 与 --demo 零残留通过严审",
+      "source": "v042_commercial_demo",
+      "check_type": "code_pattern",
+      "file": "game/core/game.gd",
+      "regex_must_contain": "(?s)func delete_slot\\(save_slot: int\\) -> bool:\\s*\\n\\s*# DEV_REPLAY_BEGIN\\s*\\n\\s*if replay_playing or save_slot < 1 or save_slot > 3:",
+      "fix_pattern": "wrap_delete_slot_replay_playing_guard_in_dev_replay_block"
     }
   ]
 }

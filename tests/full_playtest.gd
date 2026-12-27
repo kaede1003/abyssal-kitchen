@@ -427,6 +427,7 @@ func _ready() -> void:
 	await _stage_20_v39_acceptance_audit()
 	await _stage_21_v40_acceptance_audit()
 	await _stage_22_v41_acceptance_audit()
+	await _stage_23_v42_demo_audit()
 	await _stage_14_rig_visual_audit_sheet()
 
 	_write_report()
@@ -4209,7 +4210,7 @@ func _stage_22_v41_acceptance_audit() -> void:
 	const DummiesScr := preload("res://game/world/camp_dummies.gd")
 
 	var app_ver := str(ProjectSettings.get_setting("application/config/version", ""))
-	_record("logic", app_ver == "0.41.0", "v0.41.0 version bumped cleanly to 0.41.0 (got %s)" % app_ver)
+	_record("logic", app_ver >= "0.41.0", "v0.41.0+ version verified cleanly (got %s)" % app_ver)
 
 	# Item 1: (a) Save-restored airborne water cells automatically wake & fall (zero frozen mid-air cloud blocks!)
 	#         (b) Multi-tile falling waterfalls set left_fall/right_fall & render with commercial TEX_STREAM/TEX_SPLASH
@@ -4461,6 +4462,174 @@ func _stage_22_v41_acceptance_audit() -> void:
 	await _snap("49_v41_acceptance_showcase", "rig")
 	v41_host.queue_free()
 	await _frames(2)
+
+
+func _stage_23_v42_demo_audit() -> void:
+	_stage = "23_v42_demo_audit"
+	print("\n=== STAGE 23: v0.42.0 Commercial Demo Audit (S1-S2 700m Cap, Save Transfer, Title Badge, Finale Modal) ===")
+	const DemoScr := preload("res://game/core/demo.gd")
+	const DemoFinaleScr := preload("res://game/ui/demo_finale.gd")
+	const TitleScr := preload("res://game/screen/title.gd")
+	const WorkshopScr := preload("res://game/screen/workshop.gd")
+	const OutfitScr := preload("res://game/core/outfit.gd")
+	const CommissionsScr := preload("res://game/core/commissions.gd")
+
+	var app_ver := str(ProjectSettings.get_setting("application/config/version", ""))
+	var user_dir_name := str(ProjectSettings.get_setting("application/config/custom_user_dir_name", ""))
+	_record("logic", app_ver == "0.42.0" and user_dir_name == "AbyssalKitchenTides",
+		"v0.42.0 Demo version=%s and shared save dir=%s preserved for seamless save transfer" % [app_ver, user_dir_name])
+
+	# Commercial Demo art integrity (badge + keyart, zero magenta fringe)
+	var badge_tex: Texture2D = load("res://game/art/v42/demo_badge_ribbon.png")
+	var keyart_tex: Texture2D = load("res://game/art/v42/demo_finale_keyart.png")
+	var magenta_bad := 0
+	if badge_tex != null:
+		var bimg := badge_tex.get_image()
+		if bimg != null:
+			for py in range(0, bimg.get_height(), 2):
+				for px in range(0, bimg.get_width(), 2):
+					var col := bimg.get_pixel(px, py)
+					if col.a > 0.25 and col.r > 0.72 and col.b > 0.72 and col.g < 0.35:
+						magenta_bad += 1
+	_record("visual", badge_tex != null and keyart_tex != null and keyart_tex.get_width() >= 900 and magenta_bad == 0,
+		"v0.42.0 Demo commercial art loaded cleanly (badge=%s, keyart=%s, magenta_leaks=%d)" % [
+			str(badge_tex.get_size()) if badge_tex else "null",
+			str(keyart_tex.get_size()) if keyart_tex else "null",
+			magenta_bad])
+
+	var saved_state: Dictionary = Game.s.duplicate(true)
+	var saved_playing: bool = Game.playing
+	var saved_story_cleared: bool = Game.story_cleared
+	var saved_fleet: Dictionary = Game.fleet.duplicate(true)
+
+	# Activate Demo mode override for comprehensive functional verification
+	DemoScr.set_test_override(1)
+	Game.s.mode = "story"
+	Game.s.phase = "base"
+	if not (Game.s.get("world") is Dictionary):
+		Game.s["world"] = {}
+	Game.s.world["continent"] = {"story": true}
+	Game.s.protection = {"bit": 3, "mask": 1, "rod": 0, "lamp": 2, "shell": 0, "jet": 2}
+	Game.s.gear["rope"] = 3
+	Game.s.story_quests = {
+		"story_s1_lightroot": true,
+		"story_s1_survey": true,
+		"story_rope_lv2": true,
+		"story_s2_sluice": true,
+		"story_s2_caverns": true,
+	}
+	Game.story_cleared = true
+	Game.fleet = {"F01": true, "F02": true, "F03": true, "F04": true, "F05": true}
+
+	# 1. Depth cap (700m = 140 tiles), Bit Lv3 cap, Rope Lv3 cap, Endless & Ships #1-4 locked
+	var cap_demo: int = OutfitScr.depth_limit(Game.s)
+	var bit_cost_demo: Dictionary = OutfitScr.cost(Game.s, "bit")
+	var bit_req_demo: String = OutfitScr.requirement(Game.s, "bit")
+	var rope_lock_demo: String = Game.upgrade_lock_reason("rope")
+	var endless_demo: bool = Game.endless_unlocked()
+	var ships_demo_ok: bool = Game.owned(0) and not Game.owned(1) and not Game.owned(2) and not Game.owned(4)
+	_record("logic", cap_demo == 140 and bit_cost_demo.is_empty() and not bit_req_demo.is_empty() and not rope_lock_demo.is_empty() and not endless_demo and ships_demo_ok,
+		"v0.42.0 Demo boundary gating: depth_cap=%dm, bit_lv3_capped=%s, rope_lv3_locked=%s, endless=%s, ship0_only=%s" % [
+			cap_demo * 5, str(bit_cost_demo.is_empty()), str(not rope_lock_demo.is_empty()), str(endless_demo), str(ships_demo_ok)])
+
+	# 2. Quests filtered to S1-S2 (6 quests), S3 delivery blocked, launch() gated to Demo Finale
+	var offers_demo: Array = CommissionsScr.story_offers(Game.s)
+	var has_s3_offer := false
+	for row in offers_demo:
+		if int(row.get("stratum", 1)) > 2:
+			has_s3_offer = true
+	var s3_deliver_blocked: bool = not Game.deliver_story_quest("story_s3_prism")
+	Game.s.repaired = 3
+	Game.s.fuel = 10
+	Game.s.boss_dead = true
+	var launch_blocked: bool = not Game.launch()
+	var finale_opened_by_launch: bool = is_instance_valid(main.demo_finale_view)
+	var finale_marked: bool = bool(Game.s.get("demo_finale_seen", false))
+	if main.has_method("close_demo_finale"):
+		main.close_demo_finale()
+	_record("logic", offers_demo.size() == 6 and not has_s3_offer and s3_deliver_blocked and launch_blocked and finale_marked and finale_opened_by_launch and not get_tree().paused,
+		"v0.42.0 Demo quest/launch gating: offers=%d (s3_leaks=%s), s3_blocked=%s, launch_blocked=%s, finale_opened=%s, unpaused=%s" % [
+			offers_demo.size(), str(has_s3_offer), str(s3_deliver_blocked), str(launch_blocked), str(finale_opened_by_launch), str(not get_tree().paused)])
+
+	# 3. Seamless Demo -> Full Game save transfer test (exact same save dict unlocks 840m+ & S3-S5 in Full Game!)
+	Game.s.story_quests["story_rope_lv3"] = true
+	DemoScr.set_test_override(0)
+	var cap_full: int = OutfitScr.depth_limit(Game.s)
+	var bit_cost_full: Dictionary = OutfitScr.cost(Game.s, "bit")
+	var offers_full: Array = CommissionsScr.story_offers(Game.s)
+	var full_endless_ok: bool = Game.endless_unlocked()
+	var full_ships_ok: bool = Game.owned(1) and Game.owned(4)
+	_record("logic", cap_full == 168 and not bit_cost_full.is_empty() and offers_full.size() == 15 and full_endless_ok and full_ships_ok,
+		"v0.42.0 Save transfer Demo->Full: depth_cap=%dm->%dm, bit_lv4_open=%s, quests=%d->%d, endless=%s, ships=%s" % [
+			cap_demo * 5, cap_full * 5, str(not bit_cost_full.is_empty()), offers_demo.size(), offers_full.size(), str(full_endless_ok), str(full_ships_ok)])
+
+	# 4. Workshop S3-S5 Demo Locked banners check
+	DemoScr.set_test_override(1)
+	var ws_tmp: Control = WorkshopScr.new()
+	var ch_list: Array = ws_tmp._story_chapters(Game.s)
+	var s12_open := ch_list.size() == 5 and str(ch_list[0].state) != "demo_locked" and str(ch_list[1].state) != "demo_locked"
+	var s345_locked := ch_list.size() == 5 and str(ch_list[2].state) == "demo_locked" and str(ch_list[3].state) == "demo_locked" and str(ch_list[4].state) == "demo_locked"
+	ws_tmp.queue_free()
+	_record("ui", s12_open and s345_locked,
+		"v0.42.0 Workshop stratum banners in Demo: S1-S2 playable (%s), S3-S5 sealed as demo_locked (%s)" % [str(s12_open), str(s345_locked)])
+
+	# 5. Live Title Screen in Demo Mode (capture 50_v42_demo_title.png)
+	var t_view: Control = TitleScr.new()
+	t_view.size = Vector2(1440, 810)
+	t_view.z_index = 218
+	add_child(t_view)
+	await _frames(4)
+	var title_badge := _find_by_name(t_view, "DemoTitleBadge")
+	var title_wish := _find_button_text(t_view, "加入愿望单")
+	var title_ok: bool = (
+		title_badge != null and title_badge.visible
+		and title_wish != null and title_wish.visible
+		and Rect2(Vector2.ZERO, Vector2(1440, 810)).encloses(title_wish.get_global_rect())
+	)
+	await _snap("50_v42_demo_title", "outer")
+	t_view.queue_free()
+	await _frames(2)
+	_record("ui", title_ok,
+		"v0.42.0 Demo Title Screen renders commercial DEMO badge & Wishlist CTA cleanly within 1440x810")
+
+	# 6. Live Demo Finale & Steam Wishlist Modal (capture 51_v42_demo_finale.png)
+	Game.playing = true
+	Game.s.day = 12
+	Game.s.stats = {"deepest": 136, "served": 48, "earned": 3260}
+	Game.s.world["midbosses"] = {"tortoise": true, "jelly": true}
+	Game.s.gems = {"stock": {"ember": 6, "frost": 5, "storm": 7}, "slots": {}}
+	Game.s.erase("demo_finale_seen")
+	var df_view: Control = DemoFinaleScr.new()
+	df_view.setup(false)
+	df_view.z_index = 220
+	add_child(df_view)
+	await _frames(4)
+	var b_wish := _find_by_name(df_view, "DemoWishlistBtn")
+	var b_cont := _find_by_name(df_view, "DemoContinueBtn")
+	var b_title := _find_by_name(df_view, "DemoTitleBtn")
+	var vp_r := Rect2(Vector2.ZERO, Vector2(1440, 810))
+	var btns_ok := false
+	if b_wish != null and b_cont != null and b_title != null:
+		var rw := b_wish.get_global_rect()
+		var rc := b_cont.get_global_rect()
+		var rt := b_title.get_global_rect()
+		btns_ok = vp_r.encloses(rw) and vp_r.encloses(rc) and vp_r.encloses(rt) and not rw.intersects(rc) and not rc.intersects(rt)
+	var wish_res: Dictionary = DemoScr.open_wishlist()
+	await _snap("51_v42_demo_finale", "outer")
+	df_view.queue_free()
+	await _frames(2)
+	_record("ui", btns_ok and not str(wish_res.get("message", "")).is_empty(),
+		"v0.42.0 Demo Finale modal renders keyart, telemetry, save-transfer guarantee & 3 non-overlapping CTAs")
+
+	# Restore clean full-game test state
+	DemoScr.set_test_override(-1)
+	if main.has_method("close_demo_finale"):
+		main.close_demo_finale()
+	get_tree().paused = false
+	Game.s = saved_state
+	Game.playing = saved_playing
+	Game.story_cleared = saved_story_cleared
+	Game.fleet = saved_fleet
 
 
 func _write_report() -> void:

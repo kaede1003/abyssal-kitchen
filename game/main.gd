@@ -3,6 +3,7 @@ extends Control
 const UI = preload("res://game/ui/ui.gd")
 const Ink = preload("res://game/ui/breeze.gd")
 const Menu = preload("res://game/ui/menu.gd")
+const DemoFinale = preload("res://game/ui/demo_finale.gd")
 const SCENES := {
 	"splash":"res://game/screen/splash.gd",
 	"title":"res://game/screen/title.gd",
@@ -22,6 +23,8 @@ var phase := "title"
 var menu: Control
 var credits_view: Control
 var credits_owns_pause := false
+var demo_finale_view: Control
+var demo_owns_pause := false
 var curtain: ColorRect
 var dive_loader: Control
 var displayed_toast: Panel
@@ -440,7 +443,7 @@ func _process(delta: float) -> void:
 	if replay and replay.opened:deck_open=true # DEV_REPLAY
 	if get_tree().paused and not changing and not focus_hold and not steam_overlay_hold \
 		and not is_instance_valid(menu) and not is_instance_valid(credits_view) \
-		and not deck_open:
+		and not is_instance_valid(demo_finale_view) and not deck_open:
 		_stale_pause += delta
 		if _stale_pause >= .5:
 			_stale_pause = 0.
@@ -477,7 +480,10 @@ func show_menu(id: String="pause") -> void:
 	if id=="credits":
 		open_credits()
 		return
-	if changing or is_instance_valid(credits_view):
+	if id=="demo_finale":
+		open_demo_finale()
+		return
+	if changing or is_instance_valid(credits_view) or is_instance_valid(demo_finale_view):
 		return
 	if is_instance_valid(menu):
 		menu.draw_page(id)
@@ -491,6 +497,47 @@ func show_menu(id: String="pause") -> void:
 	UI.place(self,menu,UI.RECT,Control.MOUSE_FILTER_STOP)
 	menu.draw_page(id)
 	Sound.fx("open")
+
+func open_demo_finale() -> void:
+	# DEV_REPLAY_BEGIN
+	if Game.replay_playing or changing or is_instance_valid(demo_finale_view):
+		return
+	# DEV_REPLAY_ELSE
+	# if changing or is_instance_valid(demo_finale_view):
+	# 	return
+	# DEV_REPLAY_END
+	if is_instance_valid(menu):
+		close_menu()
+	if not get_tree().paused:
+		get_tree().paused = true
+		demo_owns_pause = true
+	var view := DemoFinale.new()
+	view.setup(phase == "title")
+	view.z_index = 85
+	view.process_mode = Node.PROCESS_MODE_ALWAYS
+	view.continue_requested.connect(close_demo_finale)
+	view.title_requested.connect(func():
+		close_demo_finale()
+		return_title()
+	)
+	UI.place(self, view, UI.RECT, Control.MOUSE_FILTER_STOP)
+	demo_finale_view = view
+	Sound.fx("open")
+
+func close_demo_finale() -> void:
+	if is_instance_valid(demo_finale_view):
+		remove_child(demo_finale_view)
+		demo_finale_view.queue_free()
+		demo_finale_view = null
+	if demo_owns_pause:
+		demo_owns_pause = false
+		# DEV_REPLAY_BEGIN
+		if not is_instance_valid(menu) and not is_instance_valid(credits_view) and not steam_overlay_hold and not (replay and replay.opened):
+			get_tree().paused = false
+		# DEV_REPLAY_ELSE
+		# if not is_instance_valid(menu) and not is_instance_valid(credits_view) and not steam_overlay_hold:
+		# 	get_tree().paused = false
+		# DEV_REPLAY_END
 
 func open_credits() -> void:
 	# DEV_REPLAY_BEGIN
@@ -522,10 +569,10 @@ func close_credits() -> void:
 	if credits_owns_pause:
 		credits_owns_pause = false
 		# DEV_REPLAY_BEGIN
-		if not is_instance_valid(menu) and not steam_overlay_hold and not (replay and replay.opened):
+		if not is_instance_valid(menu) and not is_instance_valid(demo_finale_view) and not steam_overlay_hold and not (replay and replay.opened):
 			get_tree().paused = false
 		# DEV_REPLAY_ELSE
-		# if not is_instance_valid(menu) and not steam_overlay_hold:
+		# if not is_instance_valid(menu) and not is_instance_valid(demo_finale_view) and not steam_overlay_hold:
 		# 	get_tree().paused = false
 		# DEV_REPLAY_END
 	# DEV_REPLAY_BEGIN
@@ -545,7 +592,10 @@ func close_menu() -> void:
 
 func return_title() -> void:
 	if not checkpoint():
-		menu.draw_page("failed")
+		if is_instance_valid(menu):
+			menu.draw_page("failed")
+		else:
+			show_menu("failed")
 		return
 	Game.playing = false
 	queue.clear()
@@ -587,6 +637,12 @@ func _input(event: InputEvent) -> void:
 		if is_instance_valid(menu) and menu.page=="settings":
 			menu.draw_page("settings")
 		get_viewport().set_input_as_handled()
+	elif is_instance_valid(demo_finale_view):
+		if event.keycode==KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			close_demo_finale()
+		elif event.keycode in [KEY_F1,KEY_F5]:
+			get_viewport().set_input_as_handled()
 	elif is_instance_valid(credits_view):
 		if event.keycode==KEY_ESCAPE:
 			get_viewport().set_input_as_handled()

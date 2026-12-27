@@ -1,5 +1,8 @@
 {
   "app_id": "",
+  "demo_app_id": "",
+  "full_app_id": "",
+  "store_url": "",
   "build_mode": "dev",
   "require_steam_restart_in_shipping": true,
   "enable_cloud_saves": true,

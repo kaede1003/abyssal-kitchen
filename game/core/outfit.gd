@@ -4,6 +4,7 @@ extends RefCounted
 const Habitats = preload("res://game/world/habitats.gd")
 const Catalog = preload("res://game/core/catalog.gd")
 const Strata = preload("res://game/core/strata.gd")
+const Demo = preload("res://game/core/demo.gd")
 const IDS := ["bit","mask","rod","lamp","shell","jet"]
 const LABEL := {"bit":"深层抗压罩","mask":"防毒面具","rod":"避雷针","lamp":"随行探灯","shell":"隔热甲","jet":"喷气背包"}
 const LIMIT := [48,84,124,168,220,276,336,404,460]
@@ -88,13 +89,18 @@ static func level(state: Dictionary, id: String) -> int:
 
 
 static func depth_limit(state: Dictionary) -> int:
-	return LIMIT[level(state,"bit")] if enabled(state) else 80
+	var raw: int = LIMIT[level(state,"bit")] if enabled(state) else 80
+	if Demo.is_demo() and enabled(state):
+		return mini(raw, Demo.demo_cap_tiles())
+	return raw
 
 
 static func cost(state: Dictionary, id: String, core:=false) -> Dictionary:
 	if not enabled(state) or not PRICES.has(id):
 		return {}
 	var lv := level(state,id)
+	if id == "bit" and Demo.is_bit_capped(lv):
+		return {}
 	if lv>=PRICES[id].size():return {}
 	var bill:Dictionary=PRICES[id][lv].duplicate()
 	if id=="bit" and not core and preload("res://game/core/journey.gd").blueprint(state,lv+1):
@@ -108,6 +114,8 @@ static func cost(state: Dictionary, id: String, core:=false) -> Dictionary:
 static func requirement(state:Dictionary,id:String)->String:
 	if id=="bit":
 		var rank:=level(state,id)
+		if Demo.is_bit_capped(rank):
+			return "试玩版探索上限（正式版开放 2000m 深渊）"
 		if str(state.get("mode",""))=="story" and state.get("world",{}).has("continent"):
 			var done:Dictionary=state.get("story_quests",{})
 			if rank==0 and not done.has("story_s1_survey"):
@@ -217,9 +225,12 @@ static func depth_darkness(world_y: float, continental: bool = true, max_depth_t
 static func subtitle(state: Dictionary, id: String) -> String:
 	if id == "bit":
 		var lv := level(state, "bit")
+		if Demo.is_bit_capped(lv):
+			return "试玩版抗压罩已达上限（%dm），正式版解锁更深地层" % Game.depth_meters(Demo.demo_cap_tiles())
 		if lv >= PRICES.bit.size():
 			return "抵御深层地压，已达 %dm 极限下潜权限" % Game.depth_meters(LIMIT[lv])
-		return "抵御深层地压，解锁 %dm 岩层下潜权限" % Game.depth_meters(LIMIT[lv + 1])
+		var next_tiles: int = mini(LIMIT[lv + 1], Demo.demo_cap_tiles()) if Demo.is_demo() else LIMIT[lv + 1]
+		return "抵御深层地压，解锁 %dm 岩层下潜权限" % Game.depth_meters(next_tiles)
 	match id:
 		"mask": return "隔绝深层毒雾与毒液侵蚀，降低额外耗氧"
 		"rod": return "吸收深层强电场落雷，减免电弧伤害"
@@ -237,6 +248,12 @@ func _blocked(dive) -> void:
 	if float(dive.elapsed) < _warn_at:
 		return
 	_warn_at = float(dive.elapsed)+2.5
+	if Demo.is_demo() and cap >= Demo.demo_cap_tiles():
+		dive.hint("已抵达试玩版 %d 米深渊封印  ·  S3–S5 更深地层将于正式版开放" % Game.depth_meters(Demo.demo_cap_tiles()), 3.0)
+		Sound.fx("deny")
+		if Demo.can_trigger_finale(Game.s):
+			Game.menu_requested.emit("demo_finale")
+		return
 	var req := requirement(Game.s,"bit")
 	var target_lv := maxi(1,LIMIT.find(cap)+1)
 	if not req.is_empty():
